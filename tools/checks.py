@@ -71,7 +71,7 @@ for f in files("src/**/*.cs") + files("unity/**/*.cs") + files("tools/to-csharp/
 
 
 # Store.Run reads each cell with Cell.At, which has no check in IL2CPP. The place moves by 1 there, and the last cell of a function does not go on. Whoever moves it by more, or takes other code, has to go to one of these labels, where the main loop looks at it, or leave the loop.
-STEPS = {"Taken": "Fuel += go; pc += go; if (Fuel < pc || (uint)pc >= (uint)c.Length) { if (go >= 0 && pc < c.Length) break; Stop(f, pc, fp); return; }",
+STEPS = {"Taken": "Fuel += go; pc += go; if (Fuel < pc || (uint)pc >= (uint)c.Length) { if (go >= 0 && (uint)pc < (uint)c.Length) break; Stop(f, pc, fp); return; }",
          "Look": "if ((uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; }",
          "Go": "if ((uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; } for (; ; ) { long i = Cell.At(c, pc++); switch ((byte)i) {"}
 LOOKS = {"Taken", "Look", "Go", "Resume", "Enter", "Outside"}

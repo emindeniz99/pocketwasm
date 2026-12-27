@@ -398,8 +398,8 @@ namespace WasmCore
                         // Each loop goes through here, through a table of jumps or through Rare. Cell.At needs the second comparison.
                         if (Fuel < pc || (uint)pc >= (uint)c.Length)
                         {
-                            // A jump forward is no loop. See Look.
-                            if (go >= 0 && pc < c.Length)
+                            // A jump forward is no loop. See Look. A wrong length can bring pc below 0, so without a sign here too.
+                            if (go >= 0 && (uint)pc < (uint)c.Length)
                                 break;
                             Stop(f, pc, fp);
                             return;

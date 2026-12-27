@@ -3598,7 +3598,12 @@ static class Program
                     outside++;
                 // .NET sees a read behind the array and makes another trap of it. IL2CPP would not see it.
                 Check(
-                    way > 1 || end == "returned" || end == "unreachable" || end == "a jump out of the code",
+                    way > 1 && Array.IndexOf(bodies, body) > 1
+                        || end == "returned"
+                        || end == "paused"
+                        || end == "unreachable"
+                        || end == "a jump out of the code"
+                        || end.StartsWith("out of fuel"),
                     "damaged code: " + end
                 );
             }
