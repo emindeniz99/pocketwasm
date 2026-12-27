@@ -1,6 +1,5 @@
 // Writes the Unity package into a folder: the sources of the core, the source generator for [Guest], the component, the importer, the page of settings, the samples, and a .meta file for everything.
 //   node unity/stage.mjs OUT [ZIP]
-//   node unity/stage.mjs --meta PACKAGE        only the .meta files, for a package into which somebody put more files: unity/Trial
 // OUT can be MyGame/Packages/com.emindeniz99.csharp-wasm-core: Unity finds it there by itself. An older package there is replaced. With ZIP also as a zip with that one folder in it, for the folder Packages of a project.
 // Needs Node 18 or later and nothing else, on Windows too. All is read and made before anything is deleted.
 import crypto from "node:crypto";
@@ -12,47 +11,13 @@ import { fileURLToPath } from "node:url";
 const unity = path.dirname(fileURLToPath(import.meta.url)), project = path.dirname(unity), name = "com.emindeniz99.csharp-wasm-core";
 const stop = why => { console.error(why); process.exit(1); };
 const [out, zip] = process.argv.slice(2);
-if (!out || out === "--meta" && !zip || out.startsWith("-") && out !== "--meta") {
+if (!out || out.startsWith("-")) {
   console.log(fs.readFileSync(fileURLToPath(import.meta.url), "utf8").split("\n").filter(line => line.startsWith("//")).map(line => line.slice(3)).join("\n"));
   process.exit(2);
 }
 
-// The .meta files, as Unity would write them. The GUID of a file is made from the name of the package and the path in it, so it is the same each time and in every copy: Unity finds a script on a component by it.
-// Moving or renaming a file that games refer to breaks them.
-const guid = (kind, file) => crypto.createHash("sha1").update(`${kind}:${name}:${file}`).digest("hex").slice(0, 32);
-const end = "  userData:\n  assetBundleName:\n  assetBundleVariant:\n", outside = "  externalObjects: {}\n";
-const plugin = "PluginImporter:\n" + outside + "  serializedVersion: 2\n  iconMap: {}\n  executionOrder: {}\n  defineConstraints: []\n  isPreloaded: 0\n  isOverridable: 0\n  isExplicitlyReferenced: 0\n  validateReferences: 1\n  platformData:\n";
-const forNone = "  - first:\n      Any:\n    second:\n      enabled: 0\n      settings: {}\n  - first:\n      Editor: Editor\n    second:\n      enabled: 0\n      settings:\n        DefaultValueInitialized: true\n";
-const importers = {
-  ".cs": "MonoImporter:\n" + outside + "  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n" + end,
-  ".asmdef": "AssemblyDefinitionImporter:\n" + outside + end,
-  // For no platform, with the label RoslynAnalyzer: Unity gives it to the compiler only, for WasmCore and each assembly that refers to it.
-  ".dll": "labels:\n- RoslynAnalyzer\n" + plugin + "  - first:\n      : Any\n    second:\n      enabled: 0\n      settings:\n" + ["Editor", "Linux64", "OSXUniversal", "Win", "Win64"].map(one => `        Exclude ${one}: 1\n`).join("") + forNone + end,
-  ".wasm": "ScriptedImporter:\n  internalIDToNameTable: []\n" + outside + "  serializedVersion: 2\n" + end + `  script: {fileID: 11500000, guid: ${guid("file", "Editor/WasmImporter.cs")}, type: 3}\n`,
-  ".shader": "ShaderImporter:\n" + outside + "  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n" + end,
-  ".jslib": plugin + forNone + "  - first:\n      WebGL: WebGL\n    second:\n      enabled: 1\n      settings: {}\n" + end,
-  ".txt": "TextScriptImporter:\n" + outside + end,
-};
-const meta = file => `fileFormatVersion: 2\nguid: ${guid("file", file)}\n${importers[path.extname(file)] ?? "DefaultImporter:\n" + outside + end}`;
-const folderMeta = folder => `fileFormatVersion: 2\nguid: ${guid("dir", folder)}\nfolderAsset: yes\nDefaultImporter:\n${outside}${end}`;
-// The path of each .meta file that these files need, with its text. Unity does not import a folder with ~, and warns about a .meta file of it.
-const metas = paths => {
-  const all = new Map(), folders = new Set();
-  for (const file of paths) {
-    all.set(file + ".meta", meta(file));
-    for (let folder = path.posix.dirname(file); folder !== "."; folder = path.posix.dirname(folder)) folders.add(folder);
-  }
-  for (const folder of folders) if (!folder.endsWith("~")) all.set(folder + ".meta", folderMeta(folder));
-  return all;
-};
-if (out === "--meta") {
-  const paths = fs.readdirSync(zip, { recursive: true, withFileTypes: true }).filter(one => one.isFile() && !one.name.endsWith(".meta")).map(one => path.relative(zip, path.join(one.parentPath ?? one.path, one.name)).split(path.sep).join("/"));
-  for (const [file, text] of metas(paths)) fs.writeFileSync(path.join(zip, file), text);
-  process.exit(0);
-}
-
 // Path in the package, with "/", and what is in the file. Git on Windows writes \r\n into files of text: the package is the same from everywhere.
-const files = new Map();
+const files = new Map(), folders = new Set();
 const isBinary = one => /\.(wasm|dll)$/.test(one);
 const lines = (file, bytes) => isBinary(file) ? bytes : Buffer.from(bytes.toString("latin1").replace(/\r\n/g, "\n"), "latin1");
 const read = file => {
@@ -98,7 +63,29 @@ const pages = [...files.keys()].filter(one => /^[^/]*\.md$/.test(one));
 for (const page of pages)
   files.set(page, Buffer.from(files.get(page).toString().replace(/\[([^\]]*)\]\((?!https?:|#)([^)#]*)[^)]*\)/g, (link, text, to) => pages.includes(to) ? link : text)));
 
-for (const [file, text] of metas([...files.keys()])) files.set(file, Buffer.from(text));
+// The .meta files, as Unity would write them. The GUID of a file is made from the name of the package and the path in it, so it is the same each time and in every copy: Unity finds a script on a component by it.
+// Moving or renaming a file that games refer to breaks them.
+const guid = (kind, file) => crypto.createHash("sha1").update(`${kind}:${name}:${file}`).digest("hex").slice(0, 32);
+const end = "  userData:\n  assetBundleName:\n  assetBundleVariant:\n", outside = "  externalObjects: {}\n";
+const plugin = "PluginImporter:\n" + outside + "  serializedVersion: 2\n  iconMap: {}\n  executionOrder: {}\n  defineConstraints: []\n  isPreloaded: 0\n  isOverridable: 0\n  isExplicitlyReferenced: 0\n  validateReferences: 1\n  platformData:\n";
+const forNone = "  - first:\n      Any:\n    second:\n      enabled: 0\n      settings: {}\n  - first:\n      Editor: Editor\n    second:\n      enabled: 0\n      settings:\n        DefaultValueInitialized: true\n";
+const importers = {
+  ".cs": "MonoImporter:\n" + outside + "  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n" + end,
+  ".asmdef": "AssemblyDefinitionImporter:\n" + outside + end,
+  // For no platform, with the label RoslynAnalyzer: Unity gives it to the compiler only, for WasmCore and each assembly that refers to it.
+  ".dll": "labels:\n- RoslynAnalyzer\n" + plugin + "  - first:\n      : Any\n    second:\n      enabled: 0\n      settings:\n" + ["Editor", "Linux64", "OSXUniversal", "Win", "Win64"].map(one => `        Exclude ${one}: 1\n`).join("") + forNone + end,
+  ".wasm": "ScriptedImporter:\n  internalIDToNameTable: []\n" + outside + "  serializedVersion: 2\n" + end + `  script: {fileID: 11500000, guid: ${guid("file", "Editor/WasmImporter.cs")}, type: 3}\n`,
+  ".shader": "ShaderImporter:\n" + outside + "  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n" + end,
+  ".jslib": plugin + forNone + "  - first:\n      WebGL: WebGL\n    second:\n      enabled: 1\n      settings: {}\n" + end,
+  ".txt": "TextScriptImporter:\n" + outside + end,
+};
+const meta = (file, kind, text) => files.set(file + ".meta", Buffer.from(`fileFormatVersion: 2\nguid: ${guid(kind, file)}\n${text}`));
+for (const file of [...files.keys()]) {
+  meta(file, "file", importers[path.extname(file)] ?? "DefaultImporter:\n" + outside + end);
+  for (let folder = path.posix.dirname(file); folder !== "."; folder = path.posix.dirname(folder)) folders.add(folder);
+}
+for (const folder of folders)
+  if (!folder.endsWith("~")) meta(folder, "dir", "folderAsset: yes\nDefaultImporter:\n" + outside + end); // Unity does not import such a folder, and warns about a .meta file of it
 
 const there = path.join(out, "package.json");
 if (fs.existsSync(out) && !(fs.existsSync(there) && fs.readFileSync(there, "utf8").includes(`"${name}"`))) stop(`${out} is there and is not this package`);
