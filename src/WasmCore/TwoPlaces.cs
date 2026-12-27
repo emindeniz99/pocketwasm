@@ -7,8 +7,6 @@ namespace WasmCore
     // A file that is there whole or not at all. It has two places, path.0 and path.1. A new one goes to the place that does not have the newest good one, and when it is on the disk the other one is deleted, or stays as the version before. So when the game ends in between, or the battery dies, one of the two is whole.
     static class TwoPlaces
     {
-        public delegate bool Takes(int version, int mark, byte[] file);
-
         // One thread of a game at a time. For another process of the same game see Write.
         static readonly object turn = new object();
 
@@ -26,14 +24,14 @@ namespace WasmCore
             }
         }
 
-        // The newest file that the caller takes, or null. takes gets the version and the bytes.
-        public static byte[] Find(string path, Takes takes)
+        // The newest file that the caller takes, or null. takes gets the version, the mark and the bytes. A Func, because a delegate type of its own adds 550 bytes more to a game.
+        public static byte[] Find(string path, Func<int, int, byte[], bool> takes)
         {
             lock (turn)
                 return Find(path, takes, out int place, out int version);
         }
 
-        static byte[] Find(string path, Takes takes, out int place, out int version)
+        static byte[] Find(string path, Func<int, int, byte[], bool> takes, out int place, out int version)
         {
             byte[] a,
                 b;
@@ -74,38 +72,36 @@ namespace WasmCore
             int version,
             int mark,
             byte[] file,
-            Takes takes,
+            Func<int, int, byte[], bool> takes,
             int last = int.MinValue,
             bool keepsOlder = false
         )
         {
-            try
-            {
-                lock (turn)
-                    using (
-                        new FileStream(
-                            path + ".lock",
-                            FileMode.OpenOrCreate,
-                            FileAccess.ReadWrite,
-                            FileShare.None,
-                            1,
-                            FileOptions.DeleteOnClose
-                        )
+#if UNITY_EDITOR || !UNITY_5_3_OR_NEWER
+            // For whoever writes the game. In the game itself the exception of .NET, which names the path, does.
+            if (!Directory.Exists(Path.GetDirectoryName(Path.GetFullPath(path))))
+                throw new DirectoryNotFoundException("make the folder first: there is none for " + path);
+#endif
+            lock (turn)
+                using (
+                    new FileStream(
+                        path + ".lock",
+                        FileMode.OpenOrCreate,
+                        FileAccess.ReadWrite,
+                        FileShare.None,
+                        1,
+                        FileOptions.DeleteOnClose
                     )
-                    {
-                        Find(path, takes, out int good, out int there);
-                        if (good >= 0 && there > version && there <= last)
-                            return;
-                        int place = good == 0 ? 1 : 0;
-                        KeptFile.Write(path + "." + place, version, mark, file);
-                        if (!keepsOlder || good < 0 || there >= version)
-                            File.Delete(path + "." + (1 - place));
-                    }
-            }
-            catch (DirectoryNotFoundException e)
-            {
-                throw new DirectoryNotFoundException("make the folder first: there is none for " + path, e);
-            }
+                )
+                {
+                    Find(path, takes, out int good, out int there);
+                    if (good >= 0 && there > version && there <= last)
+                        return;
+                    int place = good == 0 ? 1 : 0;
+                    KeptFile.Write(path + "." + place, version, mark, file);
+                    if (!keepsOlder || good < 0 || there >= version)
+                        File.Delete(path + "." + (1 - place));
+                }
         }
     }
 }

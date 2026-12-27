@@ -1362,7 +1362,8 @@ namespace WasmCore
             Ins i = Cell.Read(f.Code, pc),
                 more = Cell.More(f.Code, pc + 1);
             long[] s = Stack;
-            At(f, pc++);
+            At(f, pc);
+            pc++;
             switch (i.Op)
             {
                 // Of a function with more registers than the window.

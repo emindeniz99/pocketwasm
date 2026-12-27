@@ -842,7 +842,12 @@ static class Program
         {
             says = e.Message;
         }
+#if ENABLE_IL2CPP
+        // In a game it is the message of .NET.
+        Check(says.Contains(cache + "-no/plugin"), "no folder: " + says);
+#else
         Check(says == "make the folder first: there is none for " + cache + "-no/plugin", "no folder: " + says);
+#endif
         Check(loader.Keep("plugin", 5, good) != null && Directory.GetFiles(cache).Length == 1, "kept");
         Check(
             loader.Find("plugin", 5) != null && new Loader(cache, signed).Find("plugin").ExportNames.Length > 0,

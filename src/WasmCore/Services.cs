@@ -98,7 +98,7 @@ namespace WasmCore
                         return -1;
                     byte[] b = Encoding.UTF8.GetBytes(text);
                     c.Spend(b.Length);
-                    m.Write(c.Int(2), b.AsSpan(0, (int)Math.Min((uint)c.Int(3), (uint)b.Length)));
+                    m.Write(c.Int(2), b.AsSpan(0, (int)Ints.Min((uint)c.Int(3), (uint)b.Length)));
                     return b.Length;
                 case 1:
                     return Time(c.Int(0));
@@ -196,7 +196,7 @@ namespace WasmCore
             m.Check(p, n);
             c.Spend(n);
             byte[] b = Read?.Invoke(n) ?? new byte[0];
-            n = Math.Min(n, b.Length);
+            n = Ints.Min(n, b.Length);
             m.Write(p, b.AsSpan(0, n));
             return n;
         }

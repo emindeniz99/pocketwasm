@@ -156,7 +156,7 @@ namespace WasmCore
             }
             // Of the 16 bytes of a GUID, 7 and 8 have fixed bits, so take the first six.
             for (int i = 0; i < count; i += 6)
-                Array.Copy(Guid.NewGuid().ToByteArray(), 0, r, i, Math.Min(6, count - i));
+                Array.Copy(Guid.NewGuid().ToByteArray(), 0, r, i, Ints.Min(6, count - i));
             return r;
         }
 

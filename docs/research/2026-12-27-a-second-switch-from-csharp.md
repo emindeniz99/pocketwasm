@@ -171,7 +171,7 @@ It is in the core since the evening of 2026-12-27, on top of [the fewer cells](2
 | Instructions, QuickJS | **103 / 107** | 104 / 108 | 105 / 110 |
 | Instructions, event `hunt` | **100 / 104** | 103 / 107 | 104 / 108 |
 
-The tick costs 1.0 KB of a download with stripping Minimal and 0.2 KB with High (`docs/sizes.md`).
+The tick costs 0.8 to 1.4 KB of a download with stripping Minimal and 0.2 to 0.4 KB with High, in three measurements of `tools/sizes.py`.
 
 No other choice is better by 3 %, so the devices were not asked again. **Their times are of the core before the fewer cells;** what both bring together no device has measured.
 

@@ -39,7 +39,7 @@ namespace WasmCore
                 {
                     byte[] text = Encoding.UTF8.GetBytes(error);
                     c.Spend(text.Length);
-                    c.Memory.Write(c.Int(0), text.AsSpan(0, Math.Min(text.Length, Math.Max(c.Int(1), 0))));
+                    c.Memory.Write(c.Int(0), text.AsSpan(0, Ints.Min(text.Length, Ints.Max(c.Int(1), 0))));
                     return text.Length;
                 });
         }
@@ -132,7 +132,7 @@ namespace WasmCore
             store.Part(all[id]);
             all[id] = null;
             leaving--;
-            next = Math.Min(next, id);
+            next = Ints.Min(next, id);
         }
 
         // Lets go of those whose functions do not run. A joiner can have callers in several stores: those of another one wait for a call from there, because only it knows their numbers and what runs.
@@ -295,7 +295,7 @@ namespace WasmCore
 
         // Stands for one that is gone.
         internal Function(Function gone)
-            : base(gone.Store)
+            : base(gone.Store, ExternKind.Function)
         {
             Type = gone.Type;
             TypeId = gone.TypeId;

@@ -35,7 +35,7 @@ if [[ "$parts" == *torn* && -f "$bin/modules/files.wasm" ]]; then
   seq "$calls" | xargs -P 4 -I{} bash -c "torn {} 2> /dev/null" > "$top/torn.txt"; sort -V "$top/torn.txt" | head -10; echo "torn: $(grep -c . "$top/torn.txt") of $calls wrong"
 fi
 if [[ "$parts" == *host* && -d "$bin/host/bin" ]]; then
-  # The first reward changes the disk 24 times, each other one 20 times, and one that has to finish the one before 30 times.
-  { for ((n = 1; n <= 24; n++)); do echo "host 0 $n"; echo "host 0 $n 1"; done; for ((n = 1; n <= 20; n++)); do echo "host 20 $n 1"; for ((m = n % 4 + 1; m <= 30; m += 4)); do echo "host $n $m"; done; done; } > "$top/hosts"; xargs -P 4 -I{} bash -c "{} 2> /dev/null" < "$top/hosts" > "$top/host.txt"
+  # The first reward changes the disk 14 times, each other one 10 times, and one that has to finish the one before 15 times.
+  { for ((n = 1; n <= 14; n++)); do echo "host 0 $n"; echo "host 0 $n 1"; done; for ((n = 1; n <= 10; n++)); do echo "host 10 $n 1"; for ((m = 1; m <= 15; m++)); do echo "host $n $m"; done; done; } > "$top/hosts"; xargs -P 4 -I{} bash -c "{} 2> /dev/null" < "$top/hosts" > "$top/host.txt"
   sort -V "$top/host.txt" | head -20; echo "host: $(grep -c . "$top/host.txt") of $(grep -c . "$top/hosts") wrong"
 fi

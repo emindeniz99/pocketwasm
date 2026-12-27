@@ -59,6 +59,7 @@ On .NET 10, x64, by [cost.cs](research/2026-12-26-a-stranger-follows-the-guides/
 | the code of all functions of QuickJS, when all were called | 2,275 KB | [1,049 KB](research/2026-12-26-cells-in-the-core.md#memory-and-starts) |
 
 - **A store** begins with 1,024 registers and places for 256 calls, 40 KB. It doubles them when a module needs more, and what is more counts against `Limits.Bytes` ([how](research/2026-12-27-registers-that-grow.md)).
+- **A store that nobody holds goes.** In a game and in Unity's editor the collector takes each number on a stack for an address. So the store that was called last can stay until later calls write over that place. With 100 stores it was one of them on Mono.
 - **Code** is made at the first call of each function, 8 bytes for a cell, and counts too. Few modules run all of theirs.
 - **The file** and what is known of it belong to the `Module`: 316 KB beside the 660 of QuickJS, once for all instances.
 

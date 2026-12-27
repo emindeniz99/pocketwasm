@@ -7,13 +7,13 @@ namespace WasmCore
     {
         public readonly Module Module;
         public readonly Store Store;
-        internal readonly FuncType[] Types;
+        internal FuncType[] Types;
 
         // By kind and by the numbers that the module uses.
         internal readonly Extern[][] Items = new Extern[5][];
 
         // The memory that instructions mean. Without one, an empty one, so that nobody has to ask.
-        internal readonly Memory Main;
+        internal Memory Main;
 
         // Lets functions that wait go on.
         internal Function On;
@@ -24,11 +24,11 @@ namespace WasmCore
 #endif
 
         // Segments for memory.init and table.init. Length 0 after they were dropped.
-        internal readonly int[] DataLengths;
-        internal readonly int[][] Elements;
+        internal int[] DataLengths;
+        internal int[][] Elements;
 
         // For each function that it imports: the number in the store that was made for this instance alone, or 0. See Link.
-        readonly int[] mine;
+        int[] mine;
 
         /// <summary>Links a module and runs its start function.</summary>
         /// <param name="store">Where it lives. Modules that import from each other share one; without it the instance gets its own.</param>
@@ -38,8 +38,9 @@ namespace WasmCore
         // begin: false when a saved state follows, then neither its data nor its start function are used.
         Instance(Module module, Imports imports, Store store, bool begin)
         {
-            Function start = null;
-            Module = module ?? throw new ArgumentNullException(nameof(module));
+            Function start;
+            Fail.IfNull(module, nameof(module));
+            Module = module;
             Store = store = store ?? new Store();
             store.Refuel();
 #if !WASM_NO_JOIN
@@ -47,114 +48,7 @@ namespace WasmCore
 #endif
             try
             {
-                // The lists of this instance, and about 500 bytes for itself. What they name counts where it is made.
-                long lists = 500 + module.Types.Length * 20L + module.Data.Length * 4L + module.Elements.Length * 32L;
-                foreach (Item[] one in module.Items)
-                    lists += one.Length * 8L;
-                lists += (module.Items[2].Length - module.Imported[2]) * 128L + module.Imported[0] * 4L;
-                store.Take(lists, "an instance");
-#if !WASM_NO_JOIN
-                store.Making(lists);
-#endif
-                Types = new FuncType[module.Types.Length];
-#if !WASM_NO_FUNCTION_REFERENCES
-                Link();
-#else
-                for (int i = 0; i < Types.Length; i++)
-                    Types[i] = store.Intern(module.Types[i]);
-#endif
-                for (int kind = 0; kind < 5; kind++)
-                    Items[kind] = new Extern[module.Items[kind].Length];
-                var here = new int[5];
-                mine = new int[module.Imported[0]];
-                foreach (Item one in module.Imports)
-                {
-                    int kind = (int)one.Kind,
-                        i = here[kind]++;
-#if !WASM_NO_FUNCTION_REFERENCES
-                    Extern found = (imports ?? new Imports()).Find(store, Here(one), out bool made);
-#else
-                    Extern found = (imports ?? new Imports()).Find(store, one, out bool made);
-#endif
-                    Items[kind][i] = found;
-                    if (made)
-                        mine[i] = found.Address;
-                }
-#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
-                imports?.Looks?.Invoke(module);
-#endif
-                var r = new Reader(module.Bytes, 0, module.Bytes.Length);
-#if !WASM_NO_FUNCTION_REFERENCES
-                r.Known = store.List;
-                r.Numbers = Numbers;
-#endif
-                for (int kind = 0; kind < 5; kind++)
-                for (int i = here[kind]; i < Items[kind].Length; i++)
-                    Items[kind][i] = Make(module.Items[kind][i], (ExternKind)kind, (i - here[kind]) * 2, r);
-#if WASM_ATOMICS
-                for (int i = here[2]; i < Items[2].Length; i++)
-                    ((Memory)Items[2][i]).Shared = module.Items[2][i].Shared;
-#endif
-                Main = Memory ?? store.NoMemory;
-#if WASM_COMPILED
-                if (module.Native != null)
-                    module.Native(this);
-#endif
-                DataLengths = new int[module.Data.Length];
-                Elements = new int[module.Elements.Length][];
-#if !WASM_NO_GC
-                for (int i = 0; i < Elements.Length; i++)
-                    Elements[i] = new int[0];
-                store.Add(this);
-#endif
-                for (int i = 0; i < Elements.Length; i++)
-                {
-                    store.Take(module.Elements[i].Length * 4L, "elements");
-#if !WASM_NO_JOIN
-                    store.Making(module.Elements[i].Length * 4L);
-#endif
-                    Elements[i] = Segment(module.Elements[i]);
-                }
-                for (int i = 0; i < Elements.Length; i++)
-                {
-                    Segment one = module.Elements[i];
-                    if (!one.Active || !begin)
-                        continue;
-                    int[] table = Table(one.Target).Items;
-                    long at = Constant(r, one.Offset);
-#if !WASM_NO_MEMORIES
-                    at = Table(one.Target).Wide ? Store.Narrow(at) : (uint)at;
-#else
-                    at = (uint)at;
-#endif
-                    store.Within(at, one.Length, table.Length, "out of bounds table access");
-                    Array.Copy(Elements[i], 0, table, (int)at, one.Length);
-                    Elements[i] = new int[0];
-                }
-                for (int i = 0; i < DataLengths.Length; i++)
-                {
-                    Segment one = module.Data[i];
-                    DataLengths[i] = one.Length;
-                    if (!one.Active || !begin)
-                        continue;
-                    long to = Constant(r, one.Offset);
-#if !WASM_NO_MEMORIES
-                    var memory = (Memory)Items[2][one.Target];
-                    to = memory.Wide ? Store.Narrow(to) : (uint)to;
-#else
-                    Memory memory = Main;
-                    to = (uint)to;
-#endif
-                    store.Within(to, one.Length, memory.Size, "out of bounds memory access");
-                    memory.Copy(new ReadOnlySpan<byte>(module.Bytes, one.Start, one.Length), to);
-                    DataLengths[i] = 0;
-                }
-                Moves(begin);
-                // Without the validator it can be anything.
-                if (begin && module.Start >= 0)
-                    start = (Function)Items[0][module.Start];
-                if (start != null && start.Type.Key != ":")
-                    Fail.Trap("the start function has parameters or results");
+                start = Fill(module, imports, store, begin);
             }
             catch (Exception e) when (!(e is WasmTrap))
             {
@@ -166,6 +60,119 @@ namespace WasmCore
 #endif
             if (start != null)
                 start.Call();
+        }
+
+        // What the constructor does, and the start function if there is one. Not in the constructor itself: in a try clang gives each check of C# a jump and an entry of its own, 1 KB in this case.
+        Function Fill(Module module, Imports imports, Store store, bool begin)
+        {
+            // The lists of this instance, and about 500 bytes for itself. What they name counts where it is made.
+            long lists = 500 + module.Types.Length * 20L + module.Data.Length * 4L + module.Elements.Length * 32L;
+            foreach (Item[] one in module.Items)
+                lists += one.Length * 8L;
+            lists += (module.Items[2].Length - module.Imported[2]) * 128L + module.Imported[0] * 4L;
+            store.Take(lists, "an instance");
+#if !WASM_NO_JOIN
+            store.Making(lists);
+#endif
+            Types = new FuncType[module.Types.Length];
+#if !WASM_NO_FUNCTION_REFERENCES
+            Link();
+#else
+            for (int i = 0; i < Types.Length; i++)
+                Types[i] = store.Intern(module.Types[i]);
+#endif
+            for (int kind = 0; kind < 5; kind++)
+                Items[kind] = new Extern[module.Items[kind].Length];
+            var here = new int[5];
+            mine = new int[module.Imported[0]];
+            foreach (Item one in module.Imports)
+            {
+                int kind = (int)one.Kind,
+                    i = here[kind]++;
+#if !WASM_NO_FUNCTION_REFERENCES
+                Extern found = (imports ?? new Imports()).Find(store, Here(one), out bool made);
+#else
+                Extern found = (imports ?? new Imports()).Find(store, one, out bool made);
+#endif
+                Items[kind][i] = found;
+                if (made)
+                    mine[i] = found.Address;
+            }
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+            imports?.Looks?.Invoke(module);
+#endif
+            var r = new Reader(module.Bytes, 0, module.Bytes.Length);
+#if !WASM_NO_FUNCTION_REFERENCES
+            r.Known = store.List;
+            r.Numbers = Numbers;
+#endif
+            for (int kind = 0; kind < 5; kind++)
+            for (int i = here[kind]; i < Items[kind].Length; i++)
+                Items[kind][i] = Make(module.Items[kind][i], (ExternKind)kind, (i - here[kind]) * 2, r);
+#if WASM_ATOMICS
+            for (int i = here[2]; i < Items[2].Length; i++)
+                ((Memory)Items[2][i]).Shared = module.Items[2][i].Shared;
+#endif
+            Main = Memory ?? store.NoMemory;
+#if WASM_COMPILED
+            if (module.Native != null)
+                module.Native(this);
+#endif
+            DataLengths = new int[module.Data.Length];
+            Elements = new int[module.Elements.Length][];
+#if !WASM_NO_GC
+            for (int i = 0; i < Elements.Length; i++)
+                Elements[i] = new int[0];
+            store.Add(this);
+#endif
+            for (int i = 0; i < Elements.Length; i++)
+            {
+                store.Take(module.Elements[i].Length * 4L, "elements");
+#if !WASM_NO_JOIN
+                store.Making(module.Elements[i].Length * 4L);
+#endif
+                Elements[i] = Segment(module.Elements[i]);
+            }
+            for (int i = 0; i < Elements.Length; i++)
+            {
+                Segment one = module.Elements[i];
+                if (!one.Active || !begin)
+                    continue;
+                int[] table = Table(one.Target).Items;
+                long at = Constant(r, one.Offset);
+#if !WASM_NO_MEMORIES
+                at = Table(one.Target).Wide ? Store.Narrow(at) : (uint)at;
+#else
+                at = (uint)at;
+#endif
+                store.Within(at, one.Length, table.Length, "out of bounds table access");
+                Array.Copy(Elements[i], 0, table, (int)at, one.Length);
+                Elements[i] = new int[0];
+            }
+            for (int i = 0; i < DataLengths.Length; i++)
+            {
+                Segment one = module.Data[i];
+                DataLengths[i] = one.Length;
+                if (!one.Active || !begin)
+                    continue;
+                long to = Constant(r, one.Offset);
+#if !WASM_NO_MEMORIES
+                var memory = (Memory)Items[2][one.Target];
+                to = memory.Wide ? Store.Narrow(to) : (uint)to;
+#else
+                Memory memory = Main;
+                to = (uint)to;
+#endif
+                store.Within(to, one.Length, memory.Size, "out of bounds memory access");
+                memory.Copy(new ReadOnlySpan<byte>(module.Bytes, one.Start, one.Length), to);
+                DataLengths[i] = 0;
+            }
+            Moves(begin);
+            // Without the validator it can be anything.
+            Function start = begin && module.Start >= 0 ? (Function)Items[0][module.Start] : null;
+            if (start != null && start.Type.Key != ":")
+                Fail.Trap("the start function has parameters or results");
+            return start;
         }
 
         // With WASM_BROWSER in a browser: gives the instance to the browser's own engine, when the module is one for it. Otherwise the compiler leaves out the calls of both.
@@ -329,7 +336,7 @@ namespace WasmCore
         {
             Store.Idle();
             var watch = System.Diagnostics.Stopwatch.StartNew();
-            prepared = Math.Max(prepared, Module.Imported[0]);
+            prepared = Ints.Max(prepared, Module.Imported[0]);
             while (prepared < Items[0].Length)
             {
                 if (watch.Elapsed.TotalMilliseconds >= milliseconds)
