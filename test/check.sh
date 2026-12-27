@@ -10,7 +10,7 @@
 #   safety      damaged and hostile modules
 #   compiled    modules as C#, which tools/to-csharp writes
 #   sizes       fails when the tables of sizes are of another core. Only when it is named: a full run says it in a note, because tools/sizes.py takes ten minutes and one run before a release does for many changes
-# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py and test/Lower/faults.py, which take longer.
+# Not here: test/il2cpp.sh, test/mono.sh, most parts of test/AttackAround, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py and test/Lower/faults.py, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 for one in "$@"; do case $one in core | spec | components | guests | pages | languages | lower | safety | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
@@ -115,6 +115,7 @@ if part safety; then
   start attack attack; wait_for attack
   start review "$here/Review/run.sh"; wait_for review
   # From a server to the phone: the loader, the component and the sample.
+  start around env PARTS="loader unity examples" "$here/AttackAround/run.sh"; wait_for around
   start way "$here/AttackWay/run.sh"; wait_for way; start order "$here/AttackOrder/run.sh"; wait_for order; start tools "$here/AttackTools/run.sh"; wait_for tools; start stage "$here/AttackStage/run.sh"; wait_for stage; start month "$here/Month/run.sh"; wait_for month
 fi
 if part compiled; then
