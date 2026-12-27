@@ -12,6 +12,9 @@ for f in sorted(Path(sys.argv[1]).glob("*")):
         head = re.match(r"(.*?runtime error: .*|==\d+==ERROR: .*|WARNING: ThreadSanitizer: .*)", part)
         if not head:
             continue
+        # il2cpp marks in each method that its texts and classes are there, with a plain write, and a fence stands before it.
+        if re.search(r"Location is global '[^']*::s_Il2CppMethodInitialized'", part):
+            continue
         frames = re.findall(r"^\s+#\d+ (?:0x[0-9a-f]+ in )?(\S+)", part, re.M)
         what = re.sub(r"0x[0-9a-f]+|==\d+==|\(pid=\d+\)|-?\d[\d.e+]*", "N", re.sub(r".*/", "", head[1]))
         key = (what, tuple(frames[:4]))

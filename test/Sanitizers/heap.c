@@ -7,6 +7,7 @@
 #include <string.h>
 
 typedef size_t word;
+int all_fences; /* fences.h */
 static size_t used, most;
 static pthread_mutex_t lock = PTHREAD_RECURSIVE_MUTEX_INITIALIZER_NP;
 
