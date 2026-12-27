@@ -73,3 +73,8 @@ docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/La
 docs/languages.md | // Java | the same
 docs/lua.md | unpack, loadstring | test/Guests/run.sh takes these lines from the page and runs them
 unity/settings.md | behaviour.Make = (module, imports, store) => | a part of a script: unity/Check/Program.cs plays it, and test/Browser/web.sh the same calls in a browser
+tools/scripts/docs/after-release.md | {"stop":true} | the part release of test/AttackGuests2 puts this in the place of all.json, for closed and open events
+tools/scripts/docs/after-release.md | node tools/scripts/mcp/approve.mjs EVENTS weekend --stop | tools/scripts/mcp/test.mjs takes an event back with the same command
+tools/scripts/docs/after-release.md | string Given(UnityGame game | test/AttackGuests2/money/Money.cs has the same function and calls it
+tools/scripts/docs/after-release.md | weekend: | what that function gives
+tools/scripts/docs/after-release.md | git pull | test/AttackGuests2/release/team.mjs lets two people publish with gather.mjs

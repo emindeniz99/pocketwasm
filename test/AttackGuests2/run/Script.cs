@@ -798,14 +798,23 @@ static class Script
             );
         }
 
-        // A thousand scripts wait, and the game ends the scene. Up to three looks at the time, for other work on the machine makes one of them slow.
-        long fastest = long.MaxValue;
-        for (int look = 0; look < 3 && fastest >= 2000; look++)
+        // Many scripts wait, and the game ends the scene. Four times as many take four times as long, and 16 times if each looked at all the others.
+        // The best of up to five looks at both, for other work on the machine makes one of them slow.
+        double few = double.MaxValue,
+            thousand = double.MaxValue;
+        for (int look = 0; look < 5 && (look == 0 || thousand >= 7 * few); look++)
+        {
+            few = Math.Min(few, Wait(250));
+            thousand = Math.Min(thousand, Wait(1000));
+        }
+        tests.Check("1,000 scripts wait as cheaply as 250", thousand < 7 * few, thousand + " ms, 250 of them " + few);
+
+        double Wait(int many)
         {
             var game = new Game();
             ScriptHost s = New(game);
             var watch = Stopwatch.StartNew();
-            for (int i = 0; i < 1000; i++)
+            for (int i = 0; i < many; i++)
                 s.Run(
                     Of(
                         "(async () => { const a = await game.ask(''); game.say(a); })(); 1",
@@ -818,14 +827,13 @@ static class Script
             for (int i = 0; i < 100; i++)
                 s.Update();
             long made = Allocated.Bytes - before;
-            tests.Check("garbage of 100 frames while 1,000 scripts wait", made < 100, made + " bytes");
-            for (int i = 999; i >= 0; i--)
+            tests.Check("garbage of 100 frames while " + many + " scripts wait", made < 100, made + " bytes");
+            for (int i = many - 1; i >= 0; i--)
                 game.Asked[i].SetResult(i + "");
             s.Update();
-            tests.Same("1,000 scripts that wait", game.Said.Count + " " + s.IsWaiting, "1000 False");
-            fastest = Math.Min(fastest, watch.ElapsedMilliseconds);
+            tests.Same(many + " scripts that wait", game.Said.Count + " " + s.IsWaiting, many + " False");
+            return watch.Elapsed.TotalMilliseconds;
         }
-        tests.Check("1,000 scripts in two seconds", fastest < 2000, fastest + " ms");
     }
 
     // ---- limits
