@@ -1529,6 +1529,9 @@ static class Program
             TwoPlaces.Write(both, 4, 40, module, (version, mark, b) => true, 5);
             Same(TwoPlaces.Find(both, (version, mark, b) => version == 4) == null, true, "4 does not come beside a 5");
         }
+        // An empty place is no version 0, which would be newer than one below it.
+        TwoPlaces.Write(Path.Combine(own, "below"), -1, 0, module, (version, mark, b) => true, 9);
+        Same(File.Exists(Path.Combine(own, "below.0")), true, "the version -1");
         // What nobody takes goes.
         string stale = Path.Combine(own, "stale");
         KeptFile.Write(stale + ".1", 9, 0, module);
