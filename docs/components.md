@@ -2,7 +2,7 @@
 
 A module of WebAssembly knows numbers and its own memory. A component is a file with modules in it that also says which types its functions take: texts, lists, records, results, resources, streams. The [Component Model](https://github.com/WebAssembly/component-model) is the standard for it, and compilers for WASI 0.2 and 0.3 make such files.
 
-Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this.
+Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this. When only your game runs the plugins, [a class with `[Guest]`](guests.md) gives plain modules the same types, and scripts too.
 
 In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
 
@@ -10,7 +10,7 @@ In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*
 |---|---:|---|
 | none | 93 KB | everything on this page |
 | `WASM_NO_ASYNC` | 73 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
-| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 60 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 61 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
 For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 

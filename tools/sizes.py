@@ -29,7 +29,7 @@ LEVELS = {"Minimal": "Minimal", "High": "Experimental"}  # Unity's name for the 
 def core():
     """A hash of the code that is measured."""
     h = hashlib.sha256()
-    for folder in ("src/WasmCore", "src/WasmCore.Components", "unity/Components"):
+    for folder in ("src/WasmCore", "src/WasmCore.Components", "src/WasmCore.Guests", "unity/Components"):
         for f in sorted((project / folder).glob("*.cs")):
             h.update("\0".join([f.name] + list(tokens(f.read_text(encoding="utf-8-sig"))[0])).encode())
     h.update("\0".join(tokens((project / "unity/Size/Program.cs").read_text(encoding="utf-8"))[0]).encode())
@@ -60,7 +60,7 @@ LEAST = "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_NO_VALIDATOR"
 # What the first use of UnityWebRequest adds to this game, as C#. It has nothing of the engine, so nothing measures it again: the game with NONE less the game with NO_WEB, on 2026-12-26.
 WEB = {"Minimal": 135156, "High": 231151}
 # Parts that have no tick on the page, because only a project with sources of the core uses them.
-MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("The instructions of the stack switching proposal", "WASM_SWITCHING"), ("Modules as C#, only the place for them", "WASM_COMPILED"), ("Modules that tools/lower made simple, with objects, on top of Tiny", "WASM_LOWERED")]
+MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("The instructions of the stack switching proposal", "WASM_SWITCHING"), ("Modules as C#, only the place for them", "WASM_COMPILED")]
 
 
 def totals(symbols, own={}):
@@ -80,6 +80,8 @@ def totals(symbols, own={}):
             return defines("TINY") + ";WASM_LOWERED"
         if symbol == "WASM_NO_ASYNC":
             return "WASM_COMPONENTS;WASM_NO_ASYNC"
+        if symbol.startswith("WASM_NO_GUEST_"):
+            return "WASM_GUESTS;" + symbol
         if symbol == "LEAST":
             return LEAST
         if symbol in ("CORE", "CHECKED"):
@@ -100,7 +102,8 @@ def totals(symbols, own={}):
             bash('ONLY=package TICKS="$2" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$3/package" "$1/csc" > /dev/null; mv "$1"/csc/player/WasmCore*.dll "$1/"; rm -r "${1:?}/csc"', folder, defines(symbol), work)
         if alone(symbol):
             (folder / "WasmCore.Unity.dll").unlink()
-        (work / (symbol + ".rsp")).write_text("-define:%s\n%s\n" % ("NONE" if empty else ("ALONE;" if alone(symbol) else "") + "WASM;" + defines(symbol), project / "unity/Size/Program.cs"))
+        (work / (symbol + ".rsp")).write_text("-define:%s\n%s%s\n" % ("NONE" if empty else ("ALONE;" if alone(symbol) else "") + "WASM;" + defines(symbol),
+            "-analyzer:%s\n" % (work / "package/Runtime/Analyzers/WasmCore.Guests.Generator.dll") if "WASM_GUESTS" in defines(symbol) else "", project / "unity/Size/Program.cs"))
 
     def built(symbol, level):
         # il2cpp reads all of .NET with Minimal, and four of them side by side are quicker with one thread each.
@@ -130,7 +133,7 @@ def measure():
     for level in LEVELS:
         none, full = total["NONE", level], total["FULL", level]
         for s in symbols:
-            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "LEAST": total["WASM_NO_VALIDATOR", level], "WASM_LOWERED": total["TINY", level]}.get(s, full)
+            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "WASM_NO_GUEST_PLUGINS": total["WASM_GUESTS", level], "WASM_NO_GUEST_SCRIPTS": total["WASM_GUESTS", level], "LEAST": total["WASM_NO_VALIDATOR", level], "WASM_LOWERED": total["TINY", level]}.get(s, full)
             r[s, level] = abs(total[s, level] - base)
         r["WEB", level] = WEB[level]
     return r
@@ -166,6 +169,8 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
 %s
+The line about translated modules is on top of Tiny, for a game with Full has no use for them.
+
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|
 | Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | %d | %d |

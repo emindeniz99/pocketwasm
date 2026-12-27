@@ -21,11 +21,11 @@ sealed class Game : IEventGame
 	public void AskToPay(int price, Action<bool> answer) { answer(said > 4); }
 	public void Give(string giving, Item[] items) { Say(giving); }
 	public void Sold(string offer) { Say(offer); }
-	public void ShowOffer(Offer offer, double secondsLeft) { Say(offer); }
-	public void HideOffer(string id) { Say(id); }
-	public void ShowBadge(string text, double secondsLeft) { Say(text); }
-	public void HideBadge() { Say(null); }
-	public void ShowWindow(WindowContent content, Action<int> answer) { answer(said); }
+	public void ShowOffer(string eventName, Offer offer, double secondsLeft) { Say(offer); }
+	public void HideOffer(string eventName, string id) { Say(id); }
+	public void ShowBadge(string eventName, string text, double secondsLeft) { Say(text); }
+	public void HideBadge(string eventName) { Say(null); }
+	public void ShowWindow(string eventName, WindowContent content, Action<int> answer) { answer(said); }
 	public string Load(string key) { return said > 5 ? key : null; }
 	public void Save(string key, string text) { Say(text); }
 	public string Setting(string name) { return name; }

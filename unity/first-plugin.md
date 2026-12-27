@@ -91,6 +91,30 @@ void Greet(WasmBehaviour plugin, string name)
 }
 ```
 
+## One class for plugins and scripts
+
+With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("wallet")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
+
+```csharp Assets/Wallet.cs
+using UnityEngine;
+using WasmCore;
+
+[Guest("wallet")]
+public sealed partial class Wallet
+{
+	public int Gold { get; private set; } = 100;
+	public void Log(string text) { Debug.Log(text); }
+}
+```
+
+In `Awake`, before the module starts:
+
+```csharp
+new Wallet().AddTo(plugin.Imports);
+```
+
+*Tools > WebAssembly > Write Files For Guests* writes `wallet.wit`, `wallet.d.ts` and `wallet.d.lua` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts.
+
 ## When something is wrong
 
 The Console says the name of the module, what the component wanted to do and why it could not: `WebAssembly: shop: could not call update, which is not called any more: Trap: unreachable`. After an error in the function of a frame

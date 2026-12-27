@@ -17,7 +17,9 @@ def given(name):
     type_ = re.search(r"\n  \(func \(;" + re.search(r'\(export "' + name + r'" \(func (\d+)\)\)', wat)[1] + r";\)[^\n]*", wat)[0]
     return f"    export {name}: func({'n: s32' if 'param' in type_ else ''}){' -> s32' if 'result' in type_ else ''};\n"
 end = wit.index("}", wit.index("world guest {"))
-print(wit[:end] + "".join(map(given, ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget"))) + wit[end:])
+# Only the guest in Rust has ask.
+names = [n for n in ("values", "members", "objects", "now", "wait", "ask", "wait-bad", "broken", "nothing", "forget") if f'(export "{n}" (func' in wat]
+print(wit[:end] + "".join(map(given, names)) + wit[end:])
 P
   wasm-tools component embed "$out/$one.wit" -w guest "$out/bare.wat" -o "$out/with.wasm"; wasm-tools component new "$out/with.wasm" -o "$out/$one.component"
   node "$core/plugins/components/join/join.mjs" "$out/join.wasm" "$out/$one.component" "$out/back.wasm"; wasm-tools print "$out/back.wasm" 2> /dev/null | sed 's/(export "wait-bad"/(export "wait_bad"/' > "$out/back.wat"
