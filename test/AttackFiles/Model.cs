@@ -538,7 +538,8 @@ sealed class Model
                 : long.MaxValue;
             // Refused twice in a row, a change may be there after all, and whole: that is kind o.
             flash.Many = what == 'f' || kinds.Contains('o') ? random.Next(1, 4) : 1;
-            bool gone = false;
+            bool gone = false,
+                refused = false;
             Node of_ = null;
             int calls = random.Next(3, 30),
                 steps = what == 's' ? random.Next(calls) : -1;
@@ -580,8 +581,8 @@ sealed class Model
                         return;
                     }
                     long f = box[".flush", 0];
-                    // Only a call of the game can break off, when it has as few steps as here. Flush says it once, when something of a program was lost by it.
-                    if (f == -29 && a.Name.StartsWith("put", StringComparison.Ordinal))
+                    // Only a call of the game can break off, when it has as few steps as here, WriteFile and Flush. The next Flush says it once, when something of a program was lost by it.
+                    if (f == -29 && (a.Name == "flush" || a.Name.StartsWith("put", StringComparison.Ordinal)))
                         f = box[".flush", 0];
                     if (f < 0)
                         Fail("flush after the steps ended: " + f);
@@ -601,10 +602,11 @@ sealed class Model
                 }
                 box.Fuel = 1L << 50;
                 log[log.Count - 1] += " = " + r;
-                // The file system may have saved by itself for room, and has nothing more to do for this file.
-                if (tight && of_ != null && of_ != a.Of)
+                // The file system may have saved by itself for room, or when a file was closed that a refused write had touched, and has nothing more to do for this file.
+                if ((tight || refused) && of_ != null && of_ != a.Of)
                     a.Sure = a.Sure && a.Of == null;
                 of_ = a.Writes ?? of_;
+                refused |= a.Can && r < 0 && a.Writes != null;
                 bool faulty = flash.Hit && "fel".Contains(what) && flash.Changes >= flash.At;
                 if (faulty && !hit)
                     Faults++;
