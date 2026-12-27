@@ -59,6 +59,8 @@ The module walks as WebAssembly along what C# walked along as machine code. The 
 
 The converter itself is slower too, because it reads a larger tool and gives each component more code: 45 ms in place of 37 for the shop of 77 KB, 155 in place of 147 for a program in Go of 379 KB, IL2CPP on x64, the best of 12 on a machine that took 1.8 times as long as the one of the older tables. The tables in the pages have 5 ms more for that and were not measured again.
 
+**Can a component without async functions go a shorter way?** It has one already. When nothing stands in the middle of a call, C# calls into the module, and that runs the function where it is, without a task and without the scheduler. Counted with callgrind, an empty call takes 35,600 machine instructions, and 23,600 of them are the interpreter on its way through `game.c`, for 950 steps. The five crossings between the module and C# take 5%. Leaving out one of them changed nothing that could be measured. Only C# that lays out the values itself would be faster, and that is what left the app.
+
 ## What the attack found
 
 The tests that found fourteen faults in the class before were the judge: games at random against the loader, the official tests, modules that lie. Four things came out that no test had seen:

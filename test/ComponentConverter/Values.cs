@@ -182,6 +182,13 @@ static class ValueTests
                 "a value that does not fit at " + place
             );
         }
+        // The one that was there the last time does not count.
+        one.Call("echo", new object[] { All() });
+        Same(
+            Error(() => one.Call("echo", new object[] { All().Take(All().Length - 1).ToArray() })).Split(':')[0],
+            "ArgumentException",
+            "a record without its last value"
+        );
     }
 
     static void Later(ComponentInstance one)
@@ -417,15 +424,14 @@ static class ValueTests
             Same(bad, "", "texts, " + name);
         }
         // Without the bytes behind it each of these is no text: a letter of two bytes, one of four, half of a pair.
-        // C# itself takes half of a pair, for its own texts may have one, so "sixteen" and "latin" are not here.
-        foreach (string name in new[] { "eight", "wide", "narrow", "large" })
+        foreach (string name in new[] { "eight", "wide", "narrow", "large", "sixteen", "latin" })
         {
             string said = "";
-            uint tag = name == "large" ? 0x80000000u : 0;
+            uint tag = name == "large" || name == "latin" ? 0x80000000u : 0;
             foreach (
                 var (at, length) in name == "eight" || name == "wide"
                     ? new[] { (600u, 3u), (600u, 2u), (604u, 4u), (604u, 3u) }
-                    : new[] { (620u, 2u | tag), (620u, 1u | tag), (622u, 1u | tag) }
+                    : new[] { (620u, 2u | tag), (620u, 1u | tag), (622u, 1u | tag), (640u, 2u | tag) }
             )
                 said +=
                     Error(() =>
@@ -438,7 +444,7 @@ static class ValueTests
                         .Split(':')[0] + " ";
             Same(
                 said,
-                name == "eight" || name == "wide" ? "none Trap none Trap " : "none Trap Trap ",
+                name == "eight" || name == "wide" ? "none Trap none Trap " : "none Trap Trap Trap ",
                 "a text that is cut, " + name
             );
         }
@@ -647,7 +653,6 @@ static class ValueTests
         Order(Program.Convert(tool, true, File.ReadAllBytes(Path.Combine(folder, "order.wasm"))));
         Edges(Get("edges"));
         Leaks(component);
-#if !WASM_NO_ASYNC
         Uses(Get("uses", "things"));
         Same(
             Error(() => Get("odd", "things")).Contains("not what its user says").ToString(),
@@ -671,7 +676,18 @@ static class ValueTests
             "65 Trap a Trap",
             "what a task returns"
         );
-#endif
+        // C# has no words for a stream of streams. A stranger may name such a function, and only a call of it is a trap.
+        ComponentModule unknown = Get("unknown");
+        Same(
+            string.Join(
+                " ",
+                new[] { "neither", "plain", "slow" }.Select(name =>
+                    Error(() => new ComponentInstance(unknown, null).Call(name)).Split(':')[0]
+                )
+            ),
+            "none Trap Trap",
+            "functions of the game with a stream of streams"
+        );
         Same(
             Error(() => new ComponentInstance(Get("twice"), new ComponentImports().Add("say", c => null))),
             "none",

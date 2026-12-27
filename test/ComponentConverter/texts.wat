@@ -17,7 +17,7 @@
       ;; a text that is longer than the place that was asked for
       (func (export "fits") (param i32) (if (i32.gt_u (local.get 0) (global.get $at)) (then unreachable)))
       ;; what is no text without the bytes behind it
-      (data (i32.const 600) "a\c3\a9 \f0\9f\98\80") (data (i32.const 620) "\3d\d8\00\de")
+      (data (i32.const 600) "a\c3\a9 \f0\9f\98\80") (data (i32.const 620) "\3d\d8\00\de") (data (i32.const 640) "\3d\d8\61\00")
       (func (export "again") (param i32) (global.set $at (i32.const 1024))))
     (core instance $mem (instantiate $Memory))
     (core func $next (canon lower (func $next) string-encoding=utf8 (memory (core memory $mem "m")) (realloc (core func $mem "r"))))
@@ -44,7 +44,7 @@
       ;; a text that is longer than the place that was asked for
       (func (export "fits") (param i32) (if (i32.gt_u (local.get 0) (global.get $at)) (then unreachable)))
       ;; what is no text without the bytes behind it
-      (data (i32.const 600) "a\c3\a9 \f0\9f\98\80") (data (i32.const 620) "\3d\d8\00\de")
+      (data (i32.const 600) "a\c3\a9 \f0\9f\98\80") (data (i32.const 620) "\3d\d8\00\de") (data (i32.const 640) "\3d\d8\61\00")
       (func (export "again") (param i32) (global.set $at (i32.const 1024))))
     (core instance $mem (instantiate $Memory))
     (core func $next (canon lower (func $next) string-encoding=utf16 (memory (core memory $mem "m")) (realloc (core func $mem "r"))))
@@ -71,7 +71,7 @@
       ;; a text that is longer than the place that was asked for
       (func (export "fits") (param i32) (if (i32.gt_u (local.get 0) (global.get $at)) (then unreachable)))
       ;; what is no text without the bytes behind it
-      (data (i32.const 600) "a\c3\a9 \f0\9f\98\80") (data (i32.const 620) "\3d\d8\00\de")
+      (data (i32.const 600) "a\c3\a9 \f0\9f\98\80") (data (i32.const 620) "\3d\d8\00\de") (data (i32.const 640) "\3d\d8\61\00")
       (func (export "again") (param i32) (global.set $at (i32.const 1024))))
     (core instance $mem (instantiate $Memory))
     (core func $next (canon lower (func $next) string-encoding=latin1+utf16 (memory (core memory $mem "m")) (realloc (core func $mem "r"))))

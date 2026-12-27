@@ -131,7 +131,7 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
 
-The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md) makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
+The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
 
 In C the names are long, such as `guest_game_game_pay`. A `#define` for each function that you use is friendlier than one more generator.
 
@@ -157,7 +157,7 @@ string thanks = market.Buy(offers[0].Name);
 ```
 
 - **For who writes the plugin** there is `market.wit`, written with the other files. It has `export market;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it.
-- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md) made a plain module of it.
+- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` made a plain module of it.
 - **With `[GuestCanFail]`** the plugin gives a `result`, and its error is a `GuestFailed` in C#. The plugin goes on after it. A `WasmTrap` ends a plugin, as everywhere.
 - **The constructor looks for each function**, and a missing one is an error there. `new Market(plugin, canLack: true)` is for plugins that are older than the game: ask `market.Has(nameof(market.Buy))` first.
 - **The types** are those of the table above, without objects of the game and without `Task`. A plugin that waits for an answer inside of such a call ends in a trap; begin its function with `plugin.Begin` instead.
@@ -317,4 +317,4 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 
 ## Tests
 
-`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript, Lua and Python, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust offers. Python takes minutes to build, so the tests say `LEFT OUT Python` until `PYTHON=1` allowed that once. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.
+`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript, Lua and Python, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust offers. Python takes minutes to build, so the tests say `LEFT OUT Python` until `WITH_PYTHON=1` allowed that once. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.

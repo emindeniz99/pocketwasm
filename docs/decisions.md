@@ -63,7 +63,7 @@ What is settled and why. Change this page before the code that it describes.
 
 ## Not built, and why
 
-- **An interpreter that Unity's Burst compiles.** It could win 14 % at most and needs checks of its own. [Why](research/2026-12-26-speed.md#would-unitys-burst-help)
+- **An interpreter that Unity's Burst compiles.** It needs checks of its own, and nobody measured what it would win here. WaaS has one, so it is worth a trial. [Why](research/2026-12-26-speed.md#would-unitys-burst-help)
 - **One NaN on all devices, for games that replay.** Measured: 0.1 to 0.8 KB, and up to 19 % on code with much floating point. [Report](research/2026-12-26-same-bits.md)
 - **Threads, stack switching, custom descriptors, half precision.** Later, in this order of use. [features.md](features.md) has the reasons.
 - **`wasi:sockets`.** A game has better ways. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets)
