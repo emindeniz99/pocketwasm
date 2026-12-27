@@ -193,12 +193,14 @@ Each is an interface of its own in `EventOutside.cs`. **The host has the limits,
 
 | | What the host sees to | What your game does |
 |---|---|---|
-| `remind` | 3 that wait for each event, 60 seconds to 30 days, 120 letters | asks the player for permission, at a good moment of its own: a phone lets a game ask once. Moves a message out of the night. For Unity: the package Mobile Notifications |
-| `showAd` | only after a touch, once for each, one at a time, 10 a day for all events of the game together | says `watched` only when the ad ran to its end |
-| `share` | only after a touch | opens the phone's window, with a plugin |
-| `askForRating` | once in a run of the event, within half a minute after a touch, and not just after a window was closed | keeps its own count. Not for a button: iOS may show nothing. For iOS: `Device.RequestStoreReview` |
-| `vibrate` | 5 times a second, and 10 times until the player touches the event again | obeys the player's own setting |
+| `remind` | 3 that wait for each event and 6 for all, 60 seconds to 30 days, 120 letters | asks the player for permission, at a good moment of its own: a phone lets a game ask once. Moves a message out of the night. For Unity: the package Mobile Notifications |
+| `showAd` | only after a touch, once for each, one at a time, 10 a day | says `watched` only when the ad ran to its end |
+| `share` | only after a touch, 10 a day | opens the phone's window, with a plugin |
+| `askForRating` | once in 60 days, not in the first 3 minutes, and not just after a window was closed. No touch is asked for: iOS may show nothing behind a button | shows the phone's window. For iOS: `Device.RequestStoreReview` |
+| `vibrate` | 2 seconds in 10. A light one counts as a tenth of a second, a strong one as half of one | **puts the player's own setting first,** and does nothing when vibration is off |
 
+- **These limits belong to the player and not to the event.** Five events that are open at a time share them, and a new version does not start them anew. So do the statistics of a day, the screens that events open, and the peace after a window was closed. What an event may *give* counts for each event, because you sign that for each: with `--times 1` for five events, a player can have five gifts a day.
+- **It works when all events of a player get the same `IEventGame`.** Make one object of your game, and an `EventHost` for each event.
 - **What an ad gives, the game gives,** as with purchases: the script hears `"watched"` and calls `giveReward`, which has its own limits. When a reward is worth something, let the ad service tell your server.
 - **A reminder stays when the event ends.** Take it back with `remind(id, "", 0)`, or let its text be true on any day.
 
