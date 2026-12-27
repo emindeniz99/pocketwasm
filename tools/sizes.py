@@ -202,7 +202,7 @@ In a WebGL build Full adds 148 KB with gzip, which Unity takes by itself, and 11
     thousands = lambda s: [round(r[s, level] / 1000) for level in LEVELS]
     put(readme, r"(?<=\|---\|---:\|---:\|\n)(\| (The core alone|The same with|Tiny|Full).*\n)+", "".join("| %s | %d | %d |\n" % (name, *thousands(s)) for name, s in (
         ("The core alone, as sources", "CORE"), ("The same with the validator", "CHECKED"), ("Tiny: the package for modules from a server", "TINY"), ("Full: the package with all of WebAssembly 3.0", "FULL"))))
-    put(readme, r"adds \d+ KB to a game's download with its validator, \d+ KB with every part", "adds %d KB to a game's download with its validator, %d KB with every part" % (thousands("CHECKED")[0], thousands("FULL")[0]))
+    put(readme, r"its C# files add \d+ KB to a game's download, with the validator\. The Unity package adds \d+ to \d+ KB", "its C# files add %d KB to a game's download, with the validator. The Unity package adds %d to %d KB" % tuple(thousands(s)[0] for s in ("CHECKED", "TINY", "FULL")))
     put(readme, r"adds \d+ to \d+ KB to a game that has the define", "adds %d to %d KB to a game that has the define" % (thousands("LEAST")[0], thousands("WASM_COMPONENTS")[0]))
     largest = sorted(((r[p["Symbol"], "Minimal"], p["Name"]) for p in parts() if p["Symbol"].startswith("WASM_NO_") and not p["IsExtra"]), reverse=True)[:6]
     put(readme, r"^The largest parts that a game can leave out: .*", "The largest parts that a game can leave out: " + ", ".join("%s (%d KB)" % (name, round(b / 1000)) for b, name in largest) + ".")
