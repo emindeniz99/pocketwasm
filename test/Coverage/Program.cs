@@ -11,37 +11,154 @@ using Mono.Cecil.Rocks;
 //   branch FILE LINE COLUMN METHOD PART WAY HINT        a condition went this way. A condition with && and || is several, which PART counts, because C# makes a jump of each
 //   value FILE LINE COLUMN METHOD PART false|true HINT       a comparison or a call that gives a bool had this value, where no jump follows it, as the last part of "return a && b"
 //   case FILE LINE COLUMN METHOD NUMBER                 a switch went to this one of its ends
+// What cannot be reached is left out: what follows a call of a method that always throws, such as the "return null;" behind a Fail that C# asks for. This program finds those methods itself.
 // What only the compiler wrote is left out: the test whether a cached delegate is there, whether what a catch with "when" got is an exception, Dispose of nothing at the end of a using or foreach, the end of a lock, and the search for the case of a text by its hash.
+// coverage -plant DLL OUT FOLDER... -- NUMBER...: for each number of a line in places.txt a copy of DLL without marks and with a fault, OUT/NUMBER/DLL: the code never goes that way. A jump goes the other way, a comparison always gives the other value, and a case of a switch is the next one.
 static class Program
 {
     static int Main(string[] arguments)
     {
+        if (arguments[0] == "-plant")
+            return Plant(arguments);
+
         string dll = arguments[0],
             to = arguments[1];
         string[] folders = arguments.Skip(2).Select(x => Path.GetFullPath(x) + "/").ToArray();
         Directory.CreateDirectory(to);
-        var resolver = new DefaultAssemblyResolver();
-        resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(dll)));
-        resolver.AddSearchDirectory(Path.GetDirectoryName(typeof(object).Assembly.Location));
-        using ModuleDefinition module = ModuleDefinition.ReadModule(
-            dll,
-            new ReaderParameters { ReadSymbols = true, AssemblyResolver = resolver }
-        );
+        using ModuleDefinition module = Read(dll);
         MethodReference hit = module.ImportReference(typeof(Covered).GetMethod("Hit")),
             value = module.ImportReference(typeof(Covered).GetMethod("Value"));
         var places = new List<string>();
 
-        foreach (TypeDefinition type in module.GetTypes())
-        foreach (MethodDefinition method in type.Methods)
-            if (method.HasBody && method.DebugInformation.HasSequencePoints)
-                Instrument(method, hit, value, folders, places);
-
+        Instrument(module, hit, value, folders, places);
         string name = Path.GetFileName(dll);
         module.Write(Path.Combine(to, name), new WriterParameters { WriteSymbols = true });
         File.WriteAllLines(Path.Combine(to, "places.txt"), places);
         File.Copy(typeof(Covered).Assembly.Location, Path.Combine(to, "Covered.dll"), true);
         Console.WriteLine(places.Count + " places");
         return 0;
+    }
+
+    static ModuleDefinition Read(string dll)
+    {
+        var resolver = new DefaultAssemblyResolver();
+        resolver.AddSearchDirectory(Path.GetDirectoryName(Path.GetFullPath(dll)));
+        resolver.AddSearchDirectory(Path.GetDirectoryName(typeof(object).Assembly.Location));
+        return ModuleDefinition.ReadModule(
+            dll,
+            new ReaderParameters
+            {
+                ReadSymbols = true,
+                AssemblyResolver = resolver,
+                InMemory = true,
+            }
+        );
+    }
+
+    // The place that the code never comes to, or -1.
+    static int s_Planted = -1;
+    static bool s_IsDone;
+
+    static int Plant(string[] arguments)
+    {
+        int end = Array.IndexOf(arguments, "--");
+        string dll = arguments[1];
+        string[] folders = arguments.Skip(3).Take(end - 3).Select(x => Path.GetFullPath(x) + "/").ToArray();
+
+        foreach (string one in arguments.Skip(end + 1))
+        {
+            s_Planted = int.Parse(one);
+            s_IsDone = false;
+            using ModuleDefinition module = Read(dll);
+            Instrument(module, null, null, folders, new List<string>());
+
+            if (!s_IsDone)
+                throw new ArgumentException("no fault can be planted at " + one);
+
+            string to = Path.Combine(arguments[2], one);
+            Directory.CreateDirectory(to);
+            module.Write(Path.Combine(to, Path.GetFileName(dll)));
+        }
+
+        return 0;
+    }
+
+    static void Instrument(
+        ModuleDefinition module,
+        MethodReference hit,
+        MethodReference value,
+        string[] folders,
+        List<string> places
+    )
+    {
+        MethodDefinition[] methods = module.GetTypes().SelectMany(t => t.Methods).Where(m => m.HasBody).ToArray();
+        Throws.Clear();
+
+        // A method that only calls such ones is one too, so again until no more are found.
+        for (int before = -1; before != Throws.Count; )
+        {
+            before = Throws.Count;
+
+            foreach (MethodDefinition method in methods)
+                if (!method.IsVirtual && !Reached(method.Body).Any(x => x.OpCode.Code == Code.Ret))
+                    Throws.Add(method);
+        }
+
+        foreach (MethodDefinition method in methods)
+            if (method.DebugInformation.HasSequencePoints)
+                Instrument(method, hit, value, folders, places);
+    }
+
+    // The methods that never return.
+    static readonly HashSet<MethodReference> Throws = new HashSet<MethodReference>();
+
+    // The instructions of a method that something can come to.
+    static HashSet<Instruction> Reached(MethodBody body)
+    {
+        var all = new HashSet<Instruction>();
+        var next = new Stack<Instruction>();
+        next.Push(body.Instructions[0]);
+
+        // A handler can be reached when something in its try can.
+        for (bool more = true; more; )
+        {
+            while (next.Count > 0)
+            {
+                Instruction x = next.Pop();
+
+                if (x == null || !all.Add(x))
+                    continue;
+
+                if (x.Operand is Instruction to)
+                    next.Push(to);
+
+                if (x.Operand is Instruction[] many)
+                    foreach (Instruction one in many)
+                        next.Push(one);
+
+                FlowControl flow = x.OpCode.FlowControl;
+                bool isEnd = flow == FlowControl.Branch || flow == FlowControl.Return || flow == FlowControl.Throw;
+
+                if (!isEnd && !(flow == FlowControl.Call && Throws.Contains((MethodReference)x.Operand)))
+                    next.Push(x.Next);
+            }
+
+            more = false;
+
+            foreach (ExceptionHandler h in body.ExceptionHandlers)
+            foreach (Instruction start in new[] { h.FilterStart, h.HandlerStart })
+                if (
+                    start != null
+                    && !all.Contains(start)
+                    && all.Any(x => x.Offset >= h.TryStart.Offset && x.Offset < h.TryEnd.Offset)
+                )
+                {
+                    next.Push(start);
+                    more = true;
+                }
+        }
+
+        return all;
     }
 
     static void Instrument(
@@ -69,6 +186,7 @@ static class Program
             return p.Document.Url.Substring(folder.Length) + "\t" + p.StartLine + "\t" + p.StartColumn + "\t" + name;
         }
 
+        HashSet<Instruction> reached = Reached(body);
         body.SimplifyMacros();
         ILProcessor il = body.GetILProcessor();
         Instruction[] code = body.Instructions.ToArray();
@@ -106,7 +224,7 @@ static class Program
 
         for (int k = 0; k < code.Length; k++)
             if (code[k].OpCode.Code == Code.Switch || code[k].OpCode.FlowControl == FlowControl.Cond_Branch)
-                if (!IsOfCompiler(body, code, k))
+                if (reached.Contains(code[k]) && !IsOfCompiler(body, code, k))
                 {
                     var key = (statement[k].StartLine, statement[k].StartColumn);
 
@@ -120,6 +238,9 @@ static class Program
 
         foreach (KeyValuePair<int, SequencePoint> one in starts)
         {
+            if (!reached.Contains(code[one.Key]))
+                continue;
+
             // A } is reached or not as what stands before it
             if (Text(one.Value).StartsWith("}", StringComparison.Ordinal))
                 continue;
@@ -221,6 +342,7 @@ static class Program
             if (
                 !IsBool(code, k)
                 || isFilter
+                || !reached.Contains(code[k])
                 || isTurned
                 || next == Code.Pop
                 || code[k + 1].OpCode.FlowControl == FlowControl.Cond_Branch
@@ -256,6 +378,53 @@ static class Program
                             + Short(code[k])
                     );
             }
+        }
+
+        if (s_Planted >= 0)
+        {
+            foreach (KeyValuePair<int, int> one in values)
+                if (s_Planted == one.Value || s_Planted == one.Value + 1)
+                {
+                    il.InsertAfter(
+                        code[one.Key],
+                        il.Create(s_Planted == one.Value ? OpCodes.Ldc_I4_1 : OpCodes.Ldc_I4_0)
+                    );
+                    il.InsertAfter(code[one.Key], il.Create(OpCodes.Pop));
+                    s_IsDone = true;
+                }
+
+            foreach (List<int> group in groups.Values)
+            {
+                var own = ways.Where(w => group.Contains(w.Key.Item1)).ToArray();
+                var gone = own.Where(w => w.Value == s_Planted).Select(w => w.Key).ToArray();
+
+                if (gone.Length == 0)
+                    continue;
+
+                // The other way of the same jump, or the next case, or the first one for the last.
+                int jump = gone[0].Item1;
+                bool isCase = places[s_Planted].StartsWith("case", StringComparison.Ordinal);
+                (int from, int way) = (
+                    isCase
+                        ? own.OrderBy(w => w.Value < s_Planted ? w.Value + places.Count : w.Value)
+                            .First(w => w.Value != s_Planted)
+                        : own.First(w => w.Key.Item1 == jump && w.Value != s_Planted)
+                ).Key;
+                Instruction to = Targets(code, from)[way];
+
+                foreach ((int k, int t) in gone)
+                    if (t == 0)
+                        il.InsertAfter(code[k], il.Create(OpCodes.Br, to));
+                    else if (code[k].Operand is Instruction[] many)
+                        many[t - 1] = to;
+                    else
+                        code[k].Operand = to;
+
+                s_IsDone = true;
+            }
+
+            body.OptimizeMacros();
+            return;
         }
 
         // Now the code changes, from the end to the beginning so that the numbers stay right.
@@ -378,7 +547,10 @@ static class Program
     // A switch with few cases or far ones is a row of comparisons of the same variable with constants.
     static bool IsSwitch(SequencePoint at, List<int> group, Instruction[] code)
     {
-        return Text(at).StartsWith("switch", StringComparison.Ordinal);
+        // The value may have a line of its own before, and then only that one is in the .pdb.
+        return Text(at).StartsWith("switch", StringComparison.Ordinal)
+            || group.Count > 1
+                && Sources[at.Document.Url][at.EndLine].Trim().StartsWith("switch", StringComparison.Ordinal);
     }
 
     // The line of the source from where a statement begins.

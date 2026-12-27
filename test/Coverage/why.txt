@@ -1,5 +1,49 @@
-# The places of Tiny that no test takes, each with the reason why it stays: ../coverage.sh looks that there are no others, and that none of these is taken by now. FILE METHOD: WHAT, WHAT; the line of the source; the reason.
+# The places of Tiny that no test takes, each with the reason why it stays: ../coverage.sh looks that there are no others, and that none of these is taken by now. Three lines: FILE METHOD: WHAT, WHAT; the line of the source; the reason.
 
 Checks.cs Il2CppSetOptionAttribute..ctor: statement
     public Il2CppSetOptionAttribute(Option option, object value) { }
-    Unity's il2cpp reads the attribute in the file. Nobody makes an object of it.
+    Unity's il2cpp reads the attribute in the DLL. Nobody makes an object of it.
+
+Tooltip.cs TooltipAttribute..ctor: statement
+    public TooltipAttribute(string text) { }
+    The same: it takes the place of Unity's attribute in a player, so that the texts are not in the app.
+
+Interpreter.cs Store.Run: statement
+    return;
+    Twice behind "if ((uint)pc >= (uint)c.Length)": the last cell of each function does not go on, so pc is in the array. Cell.At reads without a check of its own and relies on these comparisons, whatever the compiler does wrong.
+
+LoopTwice.cs Store.Run: statement
+    return;
+    As in Interpreter.cs, from which tools/twice.py makes it.
+
+Interpreter.cs Store.Run: branch 1/1 goes on
+    if (go < 0)
+    Only a cast jumps so, and Tiny has none. The cells of the main loop are proved as they stand, and one comparison behind the call of Rare costs nothing that can be measured.
+
+Interpreter.cs Store.Run: statement
+    go = ~go - pc;
+    Only a cast jumps so.
+
+Interpreter.cs Store.Run: statement
+    goto Taken;
+    Only a cast jumps so.
+
+LoopTwice.cs Store.Run: branch 1/1 goes on
+    if (go < 0)
+    As in Interpreter.cs.
+
+LoopTwice.cs Store.Run: statement
+    go = ~go - pc;
+    As in Interpreter.cs.
+
+LoopTwice.cs Store.Run: statement
+    goto Taken;
+    As in Interpreter.cs.
+
+ServicesFiles.cs Services.Forget: statement, value 1/1 false, value 1/1 true
+    catch (Exception e) when (KeptFile.IsOfFiles(e)) { }
+    .NET on a PC ends a file without a word when the disk is gone. The libraries of Unity throw an IOException there, and the error that led here is the one to tell.
+
+Stacks.cs Store.Lost: branch 1/1 jumps
+    if (one != null)
+    With traces a filter of an outer call looks at the waiting functions while those of an inner one still stand there, and the inner one took the stack away already. Tiny has no traces. A wrong guess here would be an exception in a finally, for the price of one comparison.
