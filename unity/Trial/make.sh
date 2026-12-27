@@ -18,7 +18,7 @@ tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1; [ -d "$tools/node_mod
 for event in offer daily wheel questions hunt; do node "$tools/build.mjs" "$project/samples/scripts/templates/$event.ts" -o "$to/Assets/Resources/trial/$event.wasm" > /dev/null & all+=($!); done
 dotnet build "$project/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary > "$work/tool.log" & all+=($!)
 for one in "${all[@]}"; do wait "$one"; done
-modules="$("$project/bench/modules.sh")"; wasm-tools parse "$here/stack.wat" -o "$work/stack.wasm"
+modules="$("$project/bench/modules.sh")"; wasm-tools parse "$here/stack.wat" -o "$work/stack.wasm"; wasm-tools parse "$here/late.wat" -o "$work/late.wasm"
 python3 "$here/files.py" "$work" "$cache" "$modules" "$project" "$commit" "$to"
 
 # The package, with the modules of the official tests as C#, which a game would get from tools/to-csharp. One line in the constructor of Module looks for them, as in tools/to-csharp/test/run.sh.
