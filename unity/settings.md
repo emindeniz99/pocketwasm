@@ -106,19 +106,19 @@ The functions of your own game belong here too. A plugin can do later only what 
 
 | Part | KB | *Tiny* | Without it |
 |---|---:|---|---|
-| Validator, Memory in pieces, Faster on phones | 15 | yes | a wrong module is found late, a module takes more memory, phones are slower |
-| Pausing, Stacks, Services, Kept modules, Unity components | 51 | yes | a plugin cannot wait, have tasks, print or read the clock, and is asked for at each start |
-| **Files for programs** | 10 | yes | no program can keep a file, ever |
-| **Translated modules** | 5 to 7 | yes | no plugin in Kotlin, Java, Dart, OCaml or MoonBit, ever |
+| Validator, Memory in pieces, Faster on phones | 13 | yes | a wrong module is found late, a module takes more memory, phones are slower |
+| Pausing, Stacks, Services, Kept modules, Unity components | 50 | yes | a plugin cannot wait, have tasks, print or read the clock, and is asked for at each start |
+| **Files for programs** | 8 to 10 | yes | no program can keep a file, ever |
+| **Translated modules** | 4 to 7 | yes | no plugin in Kotlin, Java, Dart, OCaml or MoonBit, ever |
 | **Calls of a trap** | 5 | yes | an error of a player's phone does not say where it was |
-| SIMD, Relaxed SIMD, Exceptions, Tail calls, Objects with Typed references, Other memories | 44 | no | `lower.mjs` takes them out of a module before you publish it. It runs 1.1 to 1.4 times as long |
+| SIMD, Relaxed SIMD, Exceptions, Tail calls, Objects with Typed references, Other memories | 43 | no | `lower.mjs` takes them out of a module before you publish it. It runs 1.1 to 1.4 times as long |
 | WASI | 4 | no | `alone.mjs` or `wasi.wasm` brings it |
 | Component Model | 100 | no | the converter makes modules of components |
-| Programs for threads | 3 | no | modules with atomic instructions do not run. `lower.mjs` does not translate them yet, so take the tick when you plan one |
-| Saved states, Saved starts | 8 | no | your C# does not compile. A started engine can come from a server without them |
-| Joining | 5 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
-| One class for all guests, with `ScriptHost` | 54 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
-| Signed modules, The browser's engine | 6, 0.4 | no | your C# does not compile, or the component says that the key has no use |
+| Programs for threads | 2 | no | modules with atomic instructions do not run. `lower.mjs` does not translate them yet, so take the tick when you plan one |
+| Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
+| Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
+| One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
+| Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
 | Modules from a server | 6, and 550 to 620 for Unity's network | no | the source *Url* is not in the Inspector. Take it, or load files with your own C# |
 
 And the C# that one copies from the repository. Each needs C# of yours that names it, so you see before the release whether it is there:
@@ -141,11 +141,11 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 
 | Take away | KB | What you give up, for as long as people have this app |
 |---|---:|---|
-| Files for programs | 10 | programs that keep files. A module can still give its state to your C# |
-| Translated modules | 5 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit |
+| Files for programs | 8 to 10 | programs that keep files. A module can still give its state to your C# |
+| Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit |
 | Calls of a trap | 5 | the place of an error |
 | Stacks | 7 | async functions of components, WASI 0.3, plugins with tasks |
-| Services | 6 | programs with a `main`, script engines, and all above that needs them |
+| Services | 7 | programs with a `main`, script engines, and all above that needs them |
 
 A game that makes its modules in C# can take *Unity components* away too, 21 KB. Set *Player > Managed Stripping Level* to High, and try the whole game then: it takes code out of your other packages too. Nothing here needs a `link.xml`.
 
