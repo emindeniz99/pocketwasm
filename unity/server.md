@@ -71,6 +71,8 @@ The component keeps a new version only when its start and its first frame ended 
 - Version 1 runs then though it is below *Lowest Version*. If an old version must never run again, such as after a hole in it, change *Signed Name*.
 - Without a *Signed Name* nothing stays on the device, and so there is no version before.
 
+**A game with many players** wants more: a switch on the server, a new version for 1 percent first, and reports. [A kit to copy, and check lists](../docs/live-game.md).
+
 ## Events for a live game
 
 The sample Event shows how a team can give players a new event without a new game. `offer.ts.txt` is the script; `game.d.ts.txt` lists the functions of the game that it may call, and `EventGame.cs` has them. `EventSample.cs` loads the
