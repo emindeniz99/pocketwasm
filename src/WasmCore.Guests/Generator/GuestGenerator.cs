@@ -56,11 +56,12 @@ namespace WasmCore.Guests.Generator
                 string reason = null,
                     root = Shapes.Given(t);
                 if (t.IsGenericType)
-                    reason = "it is generic";
+                    reason = "it is generic; mark a class that extends it and is not";
                 else if (t.ContainingType != null)
                     reason = "it stands inside of another type; put it outside";
                 else if (t.IsStatic || t.IsAbstract && t.TypeKind == TypeKind.Interface)
-                    reason = "guests need an object of it";
+                    reason =
+                        "guests need an object of it; make a class that is not static, and has methods that use this one";
                 else if (!t.DeclaringSyntaxReferences.All(IsPartial))
                     reason = "it has to be partial, because its other part is generated";
                 else if (!Shapes.IsName(t.Name) || root != null && !Shapes.IsName(root))
