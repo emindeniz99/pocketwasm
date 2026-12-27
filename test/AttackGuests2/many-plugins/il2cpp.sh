@@ -4,5 +4,5 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "WASM_GUESTS;WASM_SIGNATURES;WASM_LOWERED"
-{ echo "-define:MONO;WASM_GUESTS;WASM_LOWERED"; generator; ls "$here"/*.cs; echo "$here/../../AttackAround/Tests.cs"; } > "$dll/partners.rsp"
+{ echo "-define:MONO;WASM_GUESTS;WASM_LOWERED"; generator; ls "$here"/*.cs; echo "$here/../../AttackAround/Tests.cs"; echo "$here/../../AttackAround/Cost.cs"; } > "$dll/partners.rsp"
 app="$(il2cpp partners "$dll" "@$dll/partners.rsp" Experimental)"; run "$app" "$@"

@@ -145,12 +145,9 @@ static class Program
         {
             Crew crew = New(2000000);
             crew.Game.Partner = (who, x) => (int)crew.All[who].Call("burn", x);
-            var watch = Stopwatch.StartNew();
-            End(() => crew.All[1].Call("burn", 0));
-            double alone = watch.Elapsed.TotalMilliseconds;
-            watch.Restart();
-            string end = End(() => crew.All[0].Call("many", 1, 100));
-            double all = watch.Elapsed.TotalMilliseconds;
+            double alone = global::Cost.Milliseconds(() => End(() => crew.All[1].Call("burn", 0)));
+            string end = "";
+            double all = global::Cost.Milliseconds(() => end = End(() => crew.All[0].Call("many", 1, 100)));
             tests.Check(
                 "one call that asks an endless partner 100 times" + how,
                 all < alone * 10 + 20,
@@ -192,12 +189,8 @@ static class Program
                 from.Store.Fuel -= Math.Min(gives, gives - to.Store.Fuel);
             }
         };
-        var watch = Stopwatch.StartNew();
-        End(() => crew.All[1].Call("burn", 0));
-        double alone = watch.Elapsed.TotalMilliseconds;
-        watch.Restart();
-        End(() => crew.All[0].Call("many", 1, 100));
-        double all = watch.Elapsed.TotalMilliseconds;
+        double alone = global::Cost.Milliseconds(() => End(() => crew.All[1].Call("burn", 0)));
+        double all = global::Cost.Milliseconds(() => End(() => crew.All[0].Call("many", 1, 100)));
         tests.Check(
             "the same when the game shares the steps",
             all < alone * 10 + 20,

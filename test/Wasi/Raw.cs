@@ -21,6 +21,13 @@ static class Raw
         return b;
     }
 
+    // A symbolic link at path, for which Mono has no function.
+    public static void Link(string path, string target)
+    {
+        if (symlink(target, path) != 0)
+            throw new IOException("no link " + path);
+    }
+
     // An app on iOS has the system's functions in itself.
 #if UNITY_IOS && !UNITY_EDITOR
     const string System_ = "__Internal";
@@ -36,4 +43,7 @@ static class Raw
 
     [DllImport(System_)]
     static extern int close(int file);
+
+    [DllImport(System_)]
+    static extern int symlink(string target, string path);
 }

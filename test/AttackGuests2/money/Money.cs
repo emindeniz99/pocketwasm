@@ -921,12 +921,17 @@ static class Money
     // A game that is started again in the editor without a new domain: the static fields stay.
     static DemoGame Play()
     {
+        // Nobody may count on the collector to let the files go: it comes when it likes.
+        object before = typeof(UnityGame)
+            .GetField("files", BindingFlags.Static | BindingFlags.NonPublic)
+            .GetValue(null);
         // What Unity calls all the same.
         foreach (MethodInfo m in typeof(UnityGame).GetMethods(BindingFlags.Static | BindingFlags.NonPublic))
             if (m.IsDefined(typeof(RuntimeInitializeOnLoadMethodAttribute)))
                 m.Invoke(null, null);
         demo = new DemoGame();
         typeof(DemoGame).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(demo, null);
+        GC.KeepAlive(before);
         return demo;
     }
 

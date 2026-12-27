@@ -1,7 +1,6 @@
 // KNOWN: how long the generator takes for a game with many classes. It runs at each compilation, and in an editor at each pause while one types.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -53,11 +52,14 @@ static class Many
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
             );
             c.GetDiagnostics();
-            var watch = Stopwatch.StartNew();
-            CSharpGeneratorDriver
-                .Create(new ISourceGenerator[] { new GuestGenerator() }, null, options)
-                .RunGenerators(c);
-            best = Math.Min(best, watch.Elapsed.TotalSeconds);
+            best = Math.Min(
+                best,
+                Cost.Milliseconds(() =>
+                    CSharpGeneratorDriver
+                        .Create(new ISourceGenerator[] { new GuestGenerator() }, null, options)
+                        .RunGenerators(c)
+                ) / 1000
+            );
         }
         return best;
     }

@@ -48,12 +48,35 @@
 - Two programs on one `Services`, and one ends in a trap again and again: the other keeps its files. The game closes the files in the middle of a print of the program: nothing is lost.
 - A full disk: ext4 as before, all 20 deletes work. btrfs as before, none does, and nothing is lost. As an IL2CPP program on a disk in memory: all work. 40 real kills.
 
+**After the repairs of 1 and 2** (`files.wasm` f7552d0f), 92 tests, 0 wrong, 2 known faults, which are 3 and 4:
+
+- **A start without a list**, or with damaged ones, and an accident at any place in it, three lives each: 108,000 starts, nothing sure was lost. The version before the repair fails 6 of these 12 tests.
+- **The version before the repair and this one by turns** on one folder: 3,000 rounds, 0 wrong.
+- `FileNames` with 20,000 names that begin alike, and with 15,000 files below 2,000 folders in each other.
+
 ## The long run
 
-It is still running: `long.sh hours` with `LOG`, so that it goes on after a restart. So far 13,000 rounds and SQLite before three mistakes of my test were repaired, and it began anew then.
+**Nothing new.** `long.sh hours` plays a random program and a random game with random accidents against a dictionary, and SQLite with a cut in the middle.
 
-Two findings of the long run were mistakes of my test, and one is what the page says: bytes that a program wrote over others, that the disk refused once, and that the app never flushed before it was killed, can go back when the battery dies later.
+| `files.wasm` | Rounds | SQLite, cut | Wrong |
+|---|---:|---:|---:|
+| Before the repairs of this page, 2 h 15 min | 144,000 | 31,000 | 6 |
+| After them, first part | 13,000 | 2,000 | 1 |
+| After them, with the corrected test, 1 h 57 min | 135,000 | 24,000 | 0 |
+
+The core with files as a tick of their own (2d40bd190) has the same `files.wasm` and a shorter `Services.cs`. On it all 92 tests give the same, and 10,000 more rounds, without SQLite, 0 wrong.
+
+All 7 were mistakes of my test: it asked for more than the page promises. I played each again with the corrected test, and none is wrong. They were of these kinds:
+
+- A flush of the game that its limit of steps breaks off is reported once more at the next flush (3).
+- After a write that the disk refused, a close or an `fd_sync` may have had nothing left to save, so it promises nothing for the other files (1).
+- A transaction of SQLite counted as sure after I had seen it in a copy of the folder. No start on the real folder had finished with it (2, one cut with two sorts of journal).
+- With almost no room left, a later `fd_sync` counted as sure although the one before it had saved nothing (1).
+
+An earlier piece found one thing that the page says: bytes that a program wrote over others, that the disk refused once, and that the app never flushed before it was killed, can go back when the battery dies later.
+
+The corrected test still finds faults: SQLite's loss in da1a32652, and each of three that I planted (a close that saves nothing, an `fd_sync` that saves nothing, a list without its flush).
 
 ## Not tried
 
-A phone and APFS with the lists of today, Mono, components.
+By me, with the lists of today: a phone, APFS, Mono, components. `RealFolder.cs`, which came after this attack: I have not run it. [The page](../../plugins/files/README.md) has the author's measurements on APFS and f2fs.
