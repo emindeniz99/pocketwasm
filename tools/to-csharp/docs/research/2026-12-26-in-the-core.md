@@ -61,5 +61,6 @@ Official tests 2.0 and 3.0, whole and with half of the functions, on .NET and as
 
 ## Open
 
-- Not tried: a phone, Unity's editor, Mono with compiled modules, Visual C++, 32-bit ARM.
+- [On a phone, on 2026-12-27](../../../../docs/research/2026-12-27-in-real-players.md#modules-as-c).
+- Not tried: Unity's editor, Mono with compiled modules, Visual C++, 32-bit ARM.
 - I did not read wasm2c or w2c2.
