@@ -1,16 +1,16 @@
 # What a component of any type costs the app
 
-2026-12-27, on 1c59b402. ARM64, `-Os`, zipped, Unity 6000.0's own il2cpp on Linux, `bench/converter.sh`. The question: a component comes from the server, and so does the converter that makes a module of it. What of the C# beside it has to be in the app? The goal was 20 KB for any component and 5 for one whose types the game knows when it is built.
+2026-12-27, on f431c8c7, and "before" on 0d4e8964. ARM64, `-Os`, zipped, Unity 6000.0's own il2cpp on Linux, `bench/converter.sh`. The question: a component comes from the server, and so does the converter that makes a module of it. What of the C# beside it has to be in the app? The goal was 20 KB for any component and 5 for one whose types the game knows when it is built.
 
 | Bytes, beside a game with files, texts, slices and stacks | High | Minimal |
 |---|---:|---:|
 | `ComponentTasks.cs`, known types, before | 7,800 | 7,150 |
-| now | **5,496** | **4,522** |
+| now | **5,290** | **5,435** |
 | with `ConvertedComponent.cs`, any type, before | 44,224 | 41,871 |
-| now | **20,014** | **21,519** |
+| now | **20,353** | **20,676** |
 | with [`[Guest]`](../guests.md) and no async function: none of the two files | 0 | 0 |
 
-20 KB is reached with High and not with Minimal, 5 with Minimal and not with High. Each number holds the few lines with which the measured game calls the files. `[Guest]` has [a price of its own](../guests.md#turn-it-on). A game that has no slices or stacks yet pays some 6 KB more for them. `join.wasm` grew from 28 to 32 KB with gzip, and that comes from the server, once.
+**20 KB is reached: 19.9 with High and 20.2 with Minimal, of 1,024 bytes. 5 is missed by 0.2 and 0.3.** A zipped program is not the sum of its parts: the same two files gave 20,014 and 21,519, and 5,496 and 4,522, on the core of some hours before. So a difference below 1 KB in this table says nothing. Each number holds the few lines with which the measured game calls the files. `[Guest]` has [a price of its own](../guests.md#turn-it-on). A game that has no slices or stacks yet pays some 6 KB more for them. `join.wasm` grew from 28 to 32 KB with gzip, and that comes from the server, once.
 
 ## What the module took over
 
@@ -29,7 +29,7 @@
 - **Doubt.** The module comes from a server and may lie. C# believes no length, no depth, no number of a call or an object, and it counts what it keeps against `Limits.Bytes`. `test/AttackTasks/lies.py` has a lie for each check, and `faults.py` takes each one out and looks whether somebody notices.
 - **What a game calls**: 33 public methods and constructors and 13 properties, with their errors for mistakes of the game.
 
-To get far below 20 KB one of these has to go. Streams with the game are some 2 KB of it, and a define for them would make "any component" untrue.
+To get far below 20 KB one of these has to go, and to get known types below 5 the same: what is left there is the table of calls, what C# wants from the module, the slices, and the errors. Streams with the game are some 2 KB of it, and a define for them would make "any component" untrue.
 
 ## What a line of C# costs
 
