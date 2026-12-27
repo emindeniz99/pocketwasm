@@ -107,7 +107,7 @@ Objects.cs
 
 a new continuation shows what stood in its place
 Switching.cs
-< clean = Math.Min(clean, at);
+< clean = Ints.Min(clean, at);
 > ;
 
 registers of a continuation that goes on show what stood there

@@ -100,15 +100,15 @@ namespace WasmCore
                     // Half is free after a collection, so that the next one is far away; an eighth when the limit allows no more.
                     long more = (live + (long)words) * 2 - heap.Length;
                     if (more > 0)
-                        Enlarge(Math.Max(more, heap.Length >> 1), 0);
+                        Enlarge(Ints.Max(more, heap.Length >> 1), 0);
                     if (live + (long)words > heap.Length - (heap.Length >> 3))
                         Fail.Memory("objects");
                     cursor = end = 2;
                 }
                 else
                 {
-                    int before = Math.Max(heap.Length, 2);
-                    if (!Enlarge(Math.Max(heap.Length, words + 2), words + 2))
+                    int before = Ints.Max(heap.Length, 2);
+                    if (!Enlarge(Ints.Max(heap.Length, words + 2), words + 2))
                         Fail.Memory("objects");
                     cursor = end = before;
                 }
@@ -119,9 +119,9 @@ namespace WasmCore
         bool Enlarge(long more, int least)
         {
             // 4 bytes for each word, and an eighth of a byte for the two bits.
-            more = Math.Min(
-                Math.Max(more + 63 & ~63, (1 << 14) - heap.Length),
-                Math.Min((limits.Bytes - taken) * 8 / 33 & ~63, (1 << 28) - heap.Length)
+            more = Ints.Min(
+                Ints.Max(more + 63 & ~63, (1 << 14) - heap.Length),
+                Ints.Min((limits.Bytes - taken) * 8 / 33 & ~63, (1 << 28) - heap.Length)
             );
             if (more <= 0 || more < least)
                 return false;
@@ -749,7 +749,7 @@ namespace WasmCore
             if (nextOutside == outside.Length)
             {
                 // The more objects a collection goes through, the more room.
-                int size = Math.Max(Math.Max(1024, nextOutside * 2), heap.Length >> 8);
+                int size = Ints.Max(Ints.Max(1024, nextOutside * 2), heap.Length >> 8);
                 Take((size - nextOutside) * 32L, "objects of C#");
                 crowded = nextOutside > 0;
                 chance = size / 4 * 3;
@@ -803,7 +803,7 @@ namespace WasmCore
                         held[n++] = held[i];
                 heldCount = n;
                 if (n * 2 >= held.Length)
-                    Array.Resize(ref held, Math.Max(16, held.Length * 2));
+                    Array.Resize(ref held, Ints.Max(16, held.Length * 2));
             }
             held[heldCount++] = new WeakReference(x);
             return x;

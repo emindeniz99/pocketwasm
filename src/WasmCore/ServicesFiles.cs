@@ -299,7 +299,7 @@ namespace WasmCore
                 // What the game reads or writes takes 1.2 for each byte.
                 r = Call(f, Enough() + 4L * (bytes == null ? 0 : bytes.Length), a);
                 if (more > 0 && r >= 0)
-                    there = Math.Max(there, Disk(0).Length + Disk(1).Length + Disk(2).Length);
+                    there = Ints.Max(there, Disk(0).Length + Disk(1).Length + Disk(2).Length);
             }
             finally
             {
@@ -430,7 +430,7 @@ namespace WasmCore
                             f.Flush(true);
                         }
                         if (at >= 0)
-                            f.SetLength(Math.Min(at, f.Length));
+                            f.SetLength(Ints.Min(at, f.Length));
                         return f.Length;
                 }
             }
@@ -484,7 +484,7 @@ namespace WasmCore
             for (int k = i / 3 * 3; k < i / 3 * 3 + 3; k++)
                 if (k != i)
                     size += Disk(k).Length;
-            return size - more - (1 << 20) <= Math.Max(MostBytes, there);
+            return size - more - (1 << 20) <= Ints.Max(MostBytes, there);
         }
 
         void Forget(int i)

@@ -93,7 +93,7 @@ namespace WasmCore
             if ((count += end - start) > Reader.Most)
                 Fail.Limit("too many types");
             if (count > All.Length)
-                Array.Resize(ref All, Math.Max(count, All.Length * 2));
+                Array.Resize(ref All, Ints.Max(count, All.Length * 2));
             for (int i = start; i < end; i++)
                 numbers[i] = at + i - start;
             for (int i = start; i < end; i++)

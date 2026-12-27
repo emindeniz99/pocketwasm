@@ -51,7 +51,7 @@ namespace WasmCore
                     Fail.Malformed("malformed kind in an environment");
                 ref int[] list = ref one.Lists[kind];
                 if (counts[kind] == list.Length)
-                    Array.Resize(ref list, Math.Max(4, list.Length * 2));
+                    Array.Resize(ref list, Ints.Max(4, list.Length * 2));
                 list[counts[kind]++] = r.U();
             }
             for (int kind = 0; kind < 6; kind++)
@@ -139,7 +139,7 @@ namespace WasmCore
             // To check a byte takes as long as some instructions.
             start = (uint)start;
             length = (uint)length;
-            Store.Within(start, (int)Math.Min(length, int.MaxValue), memory.Size, "out of bounds memory access");
+            Store.Within(start, (int)Ints.Min(length, int.MaxValue), memory.Size, "out of bounds memory access");
             Store.Spend(1000 + length * 10 + sees.Count * 4L);
             Store.Take(1000 + length + sees.Count * 16L, "new code");
             var code = new byte[length];

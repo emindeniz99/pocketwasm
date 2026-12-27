@@ -271,7 +271,7 @@ namespace WasmCore
             }
             if (n + k > all.Length)
             {
-                Array.Resize(ref all, Math.Max(n + k, all.Length * 2));
+                Array.Resize(ref all, Ints.Max(n + k, all.Length * 2));
                 Array.Resize(ref Numbers, all.Length);
             }
             for (int i = 0; i < k; i++)
@@ -593,7 +593,7 @@ namespace WasmCore
                 case Op.StructSet:
                     {
                         int value = Pop();
-                        Emit(Op.FieldSet + Math.Max(Type.Size(t.Params[Y]) - 2, 0), t.Places[Y], Pop(), value);
+                        Emit(Op.FieldSet + Ints.Max(Type.Size(t.Params[Y]) - 2, 0), t.Places[Y], Pop(), value);
                     }
                     break;
                 case Op.ArrayNew:

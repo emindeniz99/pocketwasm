@@ -11,11 +11,6 @@ namespace WasmCore
     /// </summary>
     public sealed partial class Memory : Extern
     {
-        public override ExternKind Kind
-        {
-            get { return ExternKind.Memory; }
-        }
-
         // Whole words, because an access to one is a single check for .NET. The bytes stand as WebAssembly wants them, the lowest first, on each processor that Unity supports.
         // The main loop has the list in a register, and calls the static functions with it. Their check of the list is the check of the standard: a memory whose size no piece ends at has another check before.
 #if !WASM_NO_PIECES
@@ -172,13 +167,13 @@ namespace WasmCore
 
 #if !WASM_NO_MEMORIES
         internal Memory(Store store, long min, long max, bool wide = false, int pageLog = 16)
-            : base(store)
+            : base(store, ExternKind.Memory)
         {
             Wide = wide;
             PageLog = pageLog;
 #else
         internal Memory(Store store, long min, long max)
-            : base(store)
+            : base(store, ExternKind.Memory)
         {
 #endif
             Max = max;
@@ -218,7 +213,11 @@ namespace WasmCore
         partial void Stays();
 
         /// <summary>How many bytes it has.</summary>
-        public long Size { get; private set; }
+        public long Size
+        {
+            get { return size; }
+        }
+        long size;
 
         /// <summary>The size in pages of 65,536 bytes, or in those that the module chose for it.</summary>
         public long Pages
@@ -259,7 +258,7 @@ namespace WasmCore
         /// <summary>Makes it larger by so many pages, as <c>memory.grow</c> does, and gives the size before, in pages. -1 when <see cref="Limits.Bytes"/> or its own greatest size does not allow it, and then nothing changed. In a function that a module called it costs fuel.</summary>
         public long Grow(long pages)
         {
-            return Grow(pages, Store.IsRunning);
+            return Grow(pages, Store.IsBusy);
         }
 
         // The size before in pages, or -1. pay: a module asks, so its fuel pays for the work.
@@ -274,7 +273,7 @@ namespace WasmCore
 #else
             const long most = 1L << 32;
 #endif
-            if (by < 0 || by > most >> PageLog || was + by > Math.Min(Max, most >> PageLog))
+            if (by < 0 || by > most >> PageLog || was + by > Ints.Min(Max, most >> PageLog))
                 return -1;
             if (by == 0)
                 return was;
@@ -307,7 +306,7 @@ namespace WasmCore
             }
 #endif
             Store.Take(more);
-            Size = size;
+            this.size = size;
             return was;
         }
 
@@ -317,7 +316,7 @@ namespace WasmCore
         {
             Store.Take(-Counted(Size));
             Words = NoWords.List;
-            Size = 0;
+            this.size = 0;
             if ((size & (1L << PageLog) - 1) != 0)
                 Fail.Malformed("the state is damaged");
             if (Grow(size >> PageLog) < 0)
@@ -376,7 +375,7 @@ namespace WasmCore
         Span<byte> Part(long at, long size, bool make)
         {
             int from = (int)at & Piece - 1,
-                n = (int)Math.Min(size, Piece - from);
+                n = (int)Ints.Min(size, Piece - from);
             int[] q = Words[(int)(at >> Log)] ?? (make ? Make(Words, at) : null);
             return q == null ? default : MemoryMarshal.AsBytes(new Span<int>(q)).Slice(from, n);
         }
@@ -416,7 +415,7 @@ namespace WasmCore
                     b = back ? to + size - 1 : to;
                 int here = (int)a & Piece - 1,
                     there = (int)b & Piece - 1,
-                    n = (int)Math.Min(size, back ? Math.Min(here, there) + 1 : Piece - Math.Max(here, there));
+                    n = (int)Ints.Min(size, back ? Ints.Min(here, there) + 1 : Piece - Ints.Max(here, there));
                 long x = back ? a - n + 1 : a,
                     y = back ? b - n + 1 : b;
                 Span<byte> part = other.Part(x, n, false);
@@ -441,7 +440,7 @@ namespace WasmCore
 #if !WASM_NO_PIECES
             while (size > 0)
             {
-                int n = (int)Math.Min(size, Piece - ((int)to & Piece - 1));
+                int n = (int)Ints.Min(size, Piece - ((int)to & Piece - 1));
                 // A piece without anything but 0 need not be there.
                 if (value == 0 && n == Piece)
                     Words[(int)(to >> Log)] = null;
@@ -511,7 +510,7 @@ namespace WasmCore
             {
                 part = Part(e + i, length - i, false);
                 part.CopyTo(r.AsSpan(i));
-                i += part.Length > 0 ? part.Length : (int)Math.Min(length - i, Piece - (e + i & Piece - 1));
+                i += part.Length > 0 ? part.Length : (int)Ints.Min(length - i, Piece - (e + i & Piece - 1));
             }
             return r;
 #else

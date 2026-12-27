@@ -6,7 +6,7 @@ Read [README.md](README.md), then [docs/decisions.md](docs/decisions.md): what i
 
 1. **Safe C# only.** No `unsafe`, no `Unsafe.*`, no reflection, no native code, nothing that makes code while the app runs.
 2. **C# 9 and .NET Standard 2.1** in `src`. Tests and tools may use .NET 10; a test that also runs as an IL2CPP program keeps to C# 9.
-3. **Every byte counts.** IL2CPP makes machine code of each generic type with a struct in it: no `List<T>` or `Dictionary<K,V>` of a struct, no LINQ, no array of a new struct without a reason. `bench/size.sh` before and after a change.
+3. **Every byte counts.** IL2CPP makes machine code of each generic type with a struct in it: no `List<T>` or `Dictionary<K,V>` of a struct, no LINQ, no array of a new struct without a reason. A method costs 60 bytes beside its code, a long body in a `try` twice its checks, and a generic method of .NET that nothing else uses up to some KB ([what costs bytes](docs/research/2026-12-27-bytes-that-buy-nothing.md)). `bench/size.sh` before and after a change.
 4. **A module ends in a `WasmTrap` and in nothing else**, whatever is in it, and within its limits. Each loop over something that a module chose costs fuel or is in proportion to the size of the file.
 5. **Nothing static that changes.** Many stores live in one process.
 

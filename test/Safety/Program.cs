@@ -2012,12 +2012,24 @@ static class Program
 #endif
 
     // C# functions of one store that call a module of another one: the thread's stack and the steps are the same ones.
-    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
-    static int Far(int depth, Action run)
+    static void Deeper(int calls, Action what)
     {
-        if (depth == 0)
-            run();
-        return depth == 0 ? 0 : Far(depth - 1, run) + 1;
+        long a = calls,
+            b = a * 3,
+            c = b ^ a;
+        if (calls == 0)
+            what();
+        else
+            Deeper(calls - 1, what);
+        GC.KeepAlive(a + b + c);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static WeakReference RunsLast(Module module)
+    {
+        var one = new Instance(module, new Imports().Add("e", "h", "i:i", c => 0), new Store());
+        one.Call("work", 1);
+        return new WeakReference(one.Store);
     }
 
     static void Stores()
@@ -2205,24 +2217,40 @@ static class Program
         a.Call("ask", 0);
         Check(all - a.Store.Fuel > 11000, "two calls of another store: " + (all - a.Store.Fuel));
 
-        // A thread keeps no store alive.
-        WeakReference gone = null;
-        Action runs = () =>
+        // A thread keeps no store alive. Eight threads that go on, each after its last store: whoever keeps that one keeps eight.
+        // The collectors of Mono and of IL2CPP take each number on a stack for an address, so they may find one or two of them there.
+        var last = new WeakReference[8];
+        using (var let = new System.Threading.CountdownEvent(last.Length))
+        using (var looked = new System.Threading.ManualResetEventSlim())
         {
-            var last = new Instance(module, new Imports().Add("e", "h", "i:i", c => 0), new Store());
-            last.Call("work", 1);
-            gone = new WeakReference(last.Store);
-        };
-        Far(100, runs);
-#if !ENABLE_IL2CPP
-        // The collectors of IL2CPP and Mono look at the stack as it is, and may find an old address there. So the store ran far below what they look at; for IL2CPP that is not enough.
-        for (int i = 0; i < 5 && gone.IsAlive; i++)
-        {
-            GC.Collect();
-            GC.WaitForPendingFinalizers();
+            var threads = new System.Threading.Thread[last.Length];
+            for (int i = 0; i < last.Length; i++)
+            {
+                int mine = i;
+                threads[i] = new System.Threading.Thread(() =>
+                {
+                    Deeper(20, () => last[mine] = RunsLast(module));
+                    // Over what the calls left on the stack.
+                    Deeper(40, () => { });
+                    let.Signal();
+                    looked.Wait();
+                });
+                threads[i].Start();
+            }
+            let.Wait();
+            for (int i = 0; i < 5; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+            int stay = 0;
+            foreach (WeakReference one in last)
+                stay += one.IsAlive ? 1 : 0;
+            looked.Set();
+            foreach (var one in threads)
+                one.Join();
+            Check(stay <= 2, "stores that ran last on their threads stay in memory: " + stay + " of " + last.Length);
         }
-        Check(!gone.IsAlive, "a store that ran last on this thread stays in memory");
-#endif
 #endif
 #if !WASM_NO_PAUSE
 

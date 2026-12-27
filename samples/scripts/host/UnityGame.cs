@@ -140,25 +140,30 @@ namespace EventSample
         public abstract void HideBadge(string eventName);
         public abstract void ShowWindow(string eventName, WindowContent content, Action<int> answer);
 
-        // The files of the engine: each save is whole or not there, whenever the game ends. A player can change them: when a reward is worth something, keep it on your server. tools/scripts/docs/your-server.md says what that has to do.
-        static Services files;
+        // The class Loader, which keeps the modules of events too: each save is whole or not there, whenever the game ends, and the one before stays beside it. A player can change them: when a reward is worth something, keep it on your server. tools/scripts/docs/your-server.md says what that has to do.
+        static Loader files;
+
+        // Held as long as the game runs: a second one, on a computer, would write over what this one saved.
+        static FileStream mine;
 
         // What was read or written before: a script may look as often as it likes.
         static readonly Dictionary<string, string> texts = new Dictionary<string, string>();
+        static readonly Dictionary<string, int> versions = new Dictionary<string, int>();
+        static string whose,
+            folder;
 
-        static string whose;
+        // The file that Loader looks at.
+        static byte[] seen;
+        static int version;
 
-        // One for all games of this kind: two for one folder would not know of each other. Two players of one phone share nothing.
-        Services Files()
+        // One folder for all games of this kind. Two players of one phone share nothing.
+        Loader Files()
         {
             string player = Player ?? "";
             if (files != null && whose == player)
                 return files;
-            // The player before may come back, and a folder has one Services at a time.
-            Services before = files;
-            files = null;
-            before?.Close();
-            string folder = Path.Combine(Application.persistentDataPath, "events");
+            Forget();
+            folder = Path.Combine(Application.persistentDataPath, "events");
             // An account can have any letters.
             if (player != "")
                 using (var sha = System.Security.Cryptography.SHA256.Create())
@@ -170,11 +175,19 @@ namespace EventSample
                                 .Replace("-", "")
                     );
             Directory.CreateDirectory(folder);
-            texts.Clear();
+            mine = new FileStream(
+                Path.Combine(folder, "in-use"),
+                FileMode.OpenOrCreate,
+                FileAccess.ReadWrite,
+                FileShare.None
+            );
             whose = player;
-            // files.wasm of the package, in a folder Resources of the game.
-            WasmFile system = Resources.Load<WasmFile>("files");
-            return files = new Services { Files = system != null ? new Module(system.Bytes) : null, Folder = folder };
+            return files = new Loader(folder, (name, of, file) =>
+            {
+                seen = file;
+                version = of;
+                return file.Length >= Head;
+            }) { Validate = false };
         }
 
         // New projects of Unity 6.6 keep the static fields when somebody presses Play again. Who deleted the files meanwhile wants a new player.
@@ -182,25 +195,66 @@ namespace EventSample
         static void Forget()
         {
             // Else the folder stays taken, and the second Play has no event.
-            files?.Close();
+            mine?.Dispose();
+            mine = null;
             files = null;
             texts.Clear();
+            versions.Clear();
+        }
+
+        // Loader keeps modules. A text goes into an empty one, in a section that means nothing to WebAssembly: its number, its length in five bytes, and a name of one letter.
+        const int Head = 16;
+
+        static byte[] Dressed(string text)
+        {
+            int length = Encoding.UTF8.GetByteCount(text);
+            var file = new byte[Head + length];
+            new byte[] { 0, 0x61, 0x73, 0x6D, 1, 0, 0, 0, 0 }.CopyTo(file, 0);
+            for (int i = 0; i < 5; i++)
+                file[9 + i] = (byte)(length + 2 >> 7 * i & 127 | (i < 4 ? 128 : 0));
+            file[14] = 1;
+            file[15] = (byte)'t';
+            Encoding.UTF8.GetBytes(text, 0, text.Length, file, Head);
+            return file;
+        }
+
+        // Loader takes small letters, digits and -, and Windows does not know weekend from Weekend: weekend/given is key-weekend-2fgiven.
+        static string FileOf(string key)
+        {
+            var name = new StringBuilder("key-");
+            foreach (byte one in Encoding.UTF8.GetBytes(key))
+                if (one >= 'a' && one <= 'z' || one >= '0' && one <= '9')
+                    name.Append((char)one);
+                else
+                    name.Append('-').Append(one.ToString("x2"));
+            return name.ToString();
         }
 
         public virtual string Load(string key)
         {
-            Services from = Files();
+            Loader from = Files();
             if (texts.TryGetValue(key, out string text))
                 return text;
-            byte[] file = from.ReadFile(key);
-            return texts[key] = file == null ? null : Encoding.UTF8.GetString(file);
+            string name = FileOf(key);
+            // One that another program has open is not a player who has nothing yet: an IOException. Loader would say that there is none.
+            for (int i = 0; i < 2; i++)
+                if (File.Exists(folder + "/" + name + "." + i))
+                    File.OpenRead(folder + "/" + name + "." + i).Dispose();
+            bool isThere = from.Find(name) != null;
+            versions[key] = isThere ? version : 0;
+            return texts[key] = isThere ? Encoding.UTF8.GetString(seen, Head, seen.Length - Head) : null;
         }
 
         public virtual void Save(string key, string text)
         {
-            Services to = Files();
+            Loader to = Files();
+            if (!versions.ContainsKey(key))
+                Load(key);
+            int next = versions[key] == int.MaxValue ? 1 : versions[key] + 1;
             texts.Remove(key);
-            to.WriteFile(key, Encoding.UTF8.GetBytes(text));
+            // This one counts, whatever version a file says that it has.
+            to.Keep(FileOf(key), next, Dressed(text), next);
+            versions[key] = next;
             texts[key] = text;
         }
 

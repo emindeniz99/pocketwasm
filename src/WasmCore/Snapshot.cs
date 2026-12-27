@@ -99,7 +99,7 @@ namespace WasmCore
                 var r = new Reader(state, 0, state.Length);
                 if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
                     Fail.Malformed("the state is not one of this module");
-                Given = Math.Max(Given, (int)r.Fixed(4));
+                Given = Ints.Max(Given, (int)r.Fixed(4));
                 foreach (Extern one in Items[3])
                 {
                     var g = (Global)one;
@@ -238,8 +238,8 @@ namespace WasmCore
                 // The longest array of C#.
                 const int most = 0x7FFFFFC7;
                 if (n + (long)more > most)
-                    throw new InvalidOperationException("the state is larger than an array of C# can be");
-                Array.Resize(ref b, (int)Math.Min(Math.Max(b.Length * 2L, n + more), most));
+                    Fail.State("the state is larger than an array of C# can be");
+                Array.Resize(ref b, (int)Ints.Min(Ints.Max(b.Length * 2L, n + more), most));
             }
 
             public void Int(int x)

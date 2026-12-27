@@ -210,7 +210,7 @@ namespace WasmCore
                     while (from < to)
                     {
                         int[] q = m[from >> 16];
-                        long end = Math.Min(to, (from | 0xFFFF) + 1);
+                        long end = Ints.Min(to, (from | 0xFFFF) + 1);
                         if (q != null)
                             for (int k = (int)(from & 0xFFFF) >> 2, last = k + (int)(end - from >> 2); k < last; k++)
                                 MarkAt(m, q[k]);
@@ -233,7 +233,7 @@ namespace WasmCore
                 uint place = at + PagesAt + 4 * (uint)i,
                     a = heap + ((uint)i << 14);
                 int kind = Word(m, place),
-                    pages = kind >= 64 ? Math.Min(Math.Max(kind >> 8, 1), top - i) : 1;
+                    pages = kind >= 64 ? Ints.Min(Ints.Max(kind >> 8, 1), top - i) : 1;
                 if (kind == 0)
                     continue;
                 bool live = kind == ValueKind;
@@ -266,7 +266,7 @@ namespace WasmCore
                 i += pages - 1;
             }
             Put(m, at + 132, 0);
-            Put(m, at + 136, Math.Max(used, 64));
+            Put(m, at + 136, Ints.Max(used, 64));
             Put(m, at + 140, 0);
         }
     }

@@ -313,7 +313,7 @@ namespace WasmCore
         {
             if (high == null)
             {
-                Take(Math.Max(0, Stack.Length - Cell.Window - 1024) * 8L, "registers");
+                Take(Ints.Max(0, Stack.Length - Cell.Window - 1024) * 8L, "registers");
                 high = new long[Stack.Length];
             }
             return high;
@@ -644,12 +644,12 @@ namespace WasmCore
                     up = Two((int)b * (int)d, (int)(b >> 32) * (int)(d >> 32));
                     return true;
                 case 182:
-                    low = Two(Math.Min((int)a, (int)c), Math.Min((int)(a >> 32), (int)(c >> 32)));
-                    up = Two(Math.Min((int)b, (int)d), Math.Min((int)(b >> 32), (int)(d >> 32)));
+                    low = Two(Ints.Min((int)a, (int)c), Ints.Min((int)(a >> 32), (int)(c >> 32)));
+                    up = Two(Ints.Min((int)b, (int)d), Ints.Min((int)(b >> 32), (int)(d >> 32)));
                     return true;
                 case 184:
-                    low = Two(Math.Max((int)a, (int)c), Math.Max((int)(a >> 32), (int)(c >> 32)));
-                    up = Two(Math.Max((int)b, (int)d), Math.Max((int)(b >> 32), (int)(d >> 32)));
+                    low = Two(Ints.Max((int)a, (int)c), Ints.Max((int)(a >> 32), (int)(c >> 32)));
+                    up = Two(Ints.Max((int)b, (int)d), Ints.Max((int)(b >> 32), (int)(d >> 32)));
                     return true;
                 case 228:
                     low = Two(

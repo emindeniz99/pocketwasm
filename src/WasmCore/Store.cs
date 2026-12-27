@@ -76,9 +76,9 @@ namespace WasmCore
             // Code that was compiled with the game keeps the array while it runs, and a switch goes on in the main loop.
             Stack = new long[limits.Registers + Cell.Window];
 #else
-            Stack = new long[Math.Min(limits.Registers, 1024) + Cell.Window];
+            Stack = new long[Ints.Min(limits.Registers, 1024) + Cell.Window];
 #endif
-            deep = Math.Min(limits.Depth, 256);
+            deep = Ints.Min(limits.Depth, 256);
             frames = new int[deep * 3 + 3];
             NoMemory = new Memory(this, 0L, 0L);
 #if !WASM_NO_FUNCTION_REFERENCES
@@ -107,14 +107,14 @@ namespace WasmCore
         /// <summary>What <see cref="Limits.Fuel"/> gives to a call from outside.</summary>
         public long MostSteps
         {
-            get { return Math.Min(limits.Fuel, MostFuel / 2); }
+            get { return Ints.Min(limits.Fuel, MostFuel / 2); }
         }
 
         // What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
         internal void Refuel()
         {
             Refused &= nesting > 0;
-            Fuel = Math.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
+            Fuel = Ints.Min(nesting == 0 ? limits.Fuel : Fuel, MostFuel);
         }
 
         // Whether the limit allows so many more. What costs fuel or asks .NET for memory asks this first and takes them when it is done: a call that ends between the two would leave them counted for good.
@@ -160,7 +160,7 @@ namespace WasmCore
                 Fail.Limit("call stack exhausted");
             if (calls <= deep)
                 return;
-            int most = Math.Min(limits.Depth, Math.Max(calls, deep * 2));
+            int most = Ints.Min(limits.Depth, Ints.Max(calls, deep * 2));
             Take((most - deep) * 12L, "waiting calls");
             Array.Resize(ref frames, most * 3 + 3);
             deep = most;
@@ -192,7 +192,7 @@ namespace WasmCore
             int had = Stack.Length - Cell.Window;
             if (end <= had)
                 return false;
-            int size = Math.Min(limits.Registers, Math.Max(end, had * 2));
+            int size = Ints.Min(limits.Registers, Ints.Max(end, had * 2));
 #if !WASM_NO_SIMD
             Take((size - had) * (high == null ? 8L : 16L), "registers");
             if (high != null)
@@ -219,8 +219,8 @@ namespace WasmCore
             bool grew = Need(end);
             if (end > clean)
             {
-                int from = Math.Max(clean, variables);
-                clean = Math.Min(end + 64, Stack.Length - Cell.Window);
+                int from = Ints.Max(clean, variables);
+                clean = Ints.Min(end + 64, Stack.Length - Cell.Window);
                 Array.Clear(Stack, from, clean - from);
             }
             Array.Clear(Stack, variables, f.Locals - f.Given);
@@ -283,23 +283,17 @@ namespace WasmCore
         }
 #endif
 
-        // Whether a module runs now, also when it waits for C#.
-        internal bool IsRunning
-        {
-            get { return nesting > 0; }
-        }
-
         internal void Idle()
         {
             if (nesting > 0)
-                throw new InvalidOperationException("a module of the store is running");
+                Fail.State("a module of the store is running");
 #if !WASM_NO_STACKS
             if (stackCount > 0)
-                throw new InvalidOperationException("a module of the store has stacks");
+                Fail.State("a module of the store has stacks");
 #endif
 #if !WASM_NO_PAUSE
             if (paused != null || apartCount > 0)
-                throw new InvalidOperationException("a call into the store is paused");
+                Fail.State("a call into the store is paused");
 #endif
         }
 
@@ -369,7 +363,7 @@ namespace WasmCore
         {
 #if !WASM_NO_PAUSE
             if (nesting == 0 && !IsTurnOf(null))
-                throw new InvalidOperationException(
+                Fail.State(
                     "a paused call stands in the middle of its work: run it to its end, or call an instance of another store (Store.AnyOrder)"
                 );
             Aside();
@@ -403,7 +397,7 @@ namespace WasmCore
             bool inside = CanStop && from == null;
             if (inside)
             {
-                all = Fuel = Math.Min(Fuel + reserve, MostFuel);
+                all = Fuel = Ints.Min(Fuel + reserve, MostFuel);
                 reserve = 0;
             }
 #endif
@@ -432,7 +426,9 @@ namespace WasmCore
             catch (Exception e) when (!inHost && !(e is WasmTrap))
             {
                 WasmTrap trap = Converted(e, true);
+#if !WASM_NO_TRACES
                 Note(trap, was, isLast);
+#endif
                 throw trap;
             }
             finally
@@ -479,7 +475,7 @@ namespace WasmCore
             if (Functions[f.Address] != f)
                 Fail.Trap("the function belongs to a joined module that is gone");
 #endif
-            Need(at + Math.Max(parameters.Length, f.Type.Results.Length) + 1);
+            Need(at + Ints.Max(parameters.Length, f.Type.Results.Length) + 1);
             int n = 0;
             for (int i = 0; i < parameters.Length; i++)
             {
@@ -495,11 +491,13 @@ namespace WasmCore
                 {
                     if (!Bits.Fits(arguments[n], parameters[i]))
                     {
-                        string why = "argument " + n + " is " + arguments[n] + ", and the function takes 32 bits there";
+                        // In two steps: from five pieces on C# makes an array for them, which is 150 bytes of a game.
+                        string why = "argument " + n + " is " + arguments[n];
+                        why += ", and the function takes 32 bits there";
                         // In a C# function that a module called, the number can be one of the module.
                         if (nesting > 0)
                             Fail.Trap(why);
-                        throw new ArgumentException(why);
+                        Fail.Argument(why);
                     }
                     Stack[at + i] = arguments[n];
                 }
@@ -514,7 +512,7 @@ namespace WasmCore
 #endif
             }
             if (n != arguments.Length)
-                throw new ArgumentException("the function takes " + n + " arguments and got " + arguments.Length);
+                Fail.Argument("the function takes " + n + " arguments and got " + arguments.Length);
 #if !WASM_NO_GC
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)
@@ -554,7 +552,7 @@ namespace WasmCore
                 return;
             }
 #endif
-            int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
+            int end = at + Ints.Max(f.Type.Params.Length, f.Type.Results.Length);
             Need(end + 1);
 #if !WASM_NO_GC
             if (crowded)
@@ -579,7 +577,7 @@ namespace WasmCore
             // It may have caught that a call inside ran out of fuel. Without new fuel this call ends too.
             if (Fuel < 0)
                 Spend(0);
-            Fuel = Math.Min(Fuel, MostFuel);
+            Fuel = Ints.Min(Fuel, MostFuel);
 #if !WASM_NO_PAUSE
             if (Waits)
             {
@@ -670,7 +668,7 @@ namespace WasmCore
             if (Fuel < 0)
                 Spend(0);
             again = had != Stack;
-            Fuel = Math.Min(Fuel, MostFuel) + pc;
+            Fuel = Ints.Min(Fuel, MostFuel) + pc;
             int r = depth * 3;
             frames[r] = f.Address;
             frames[r + 1] = pc;
