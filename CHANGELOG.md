@@ -9,8 +9,11 @@ There is no release yet. The first one will have:
 - WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
 - Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
+- `Services`: files, time and streams for programs. Its file system is a module, `files.wasm`, that you give to `Services.Files`. `Flush` puts on the disk what a program wrote and did not close; call it when the game goes to the background. One `Services` for a folder and one thread at a time: a second one gets an exception. `Services.End` says that a program with `Begin` ended. Folders from before 2026-12-26 are not read.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
+- The message of a `ScriptError` begins with the place in the script, in JavaScript too: `shop:2:8: TypeError: not a function`. Code that compares the whole message has to look for its end.
+- The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
 - [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript or Lua, without a compiler.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
 - QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game three to nine times as fast.

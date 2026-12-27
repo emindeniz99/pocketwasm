@@ -18,7 +18,7 @@ for part in "$@"; do
     host) app="$(program host "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$core/unity/Components/WasmFile.cs" "$core"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$here"/{Tests,HostStub,HostPart}.cs)" || { code=1; continue; }; mkdir "$out/host"; arguments=("$here/known.txt" "$bin/host" "$out/host") ;;
     comp*) [ -d "$core/src/WasmCore.Components" ] || { echo "NOT TRIED: comp, for this core has no components"; continue; }
       app="$(program comp "$core"/src/WasmCore/*.cs "$core"/src/WasmCore.Components/*.cs -- "$here"/{Tests,CompPart}.cs)" || { code=1; continue; }; arguments=("$here/known.txt" "$bin/components"); [ "$part" = comp ] || arguments+=("${part#comp:}") ;;
-    *) app="$(program around "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$here"/{Tests,Around,LoaderPart,StatesPart,ScriptsPart,FilesPart,CutPart}.cs)" || { code=1; continue; }
+    *) app="$(program around "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$here"/{Tests,Around,LoaderPart,StatesPart,ScriptsPart,FilesPart,CutPart}.cs "$here/../Wasi/Raw.cs")" || { code=1; continue; }
       arguments=("$part" "$here/known.txt" "$bin/modules"); [ "$part" != loader ] || arguments=(loader "$here/known.txt"); [ "$part" != states ] || arguments+=(1 "${COUNT:-3000}") ;;
   esac
   run "$app" "${arguments[@]}" > "$out/$part.txt" 2>&1 || { code=1; echo "FAILED $part: $?"; }; echo "== $part"; cut -c1-400 "$out/$part.txt"

@@ -258,16 +258,15 @@ namespace Tests
             Is(e != null && e.Message.Contains("not enough gold: 100"), l.Name + ", an exception of C#: " + e);
             Is(e != null && e.InnerException is InvalidOperationException, l.Name + ", the exception itself");
             Is(e != null && e.Calls.Contains("shop:2") && e.Calls.Contains("bad"), l.Name + ", the calls: " + e?.Calls);
+            // The log of a phone often has the message and nothing else. The function of C# has no place, so it is that of its caller.
+            Is(e != null && e.Message.StartsWith("shop:2:"), l.Name + ", the place in the message: " + e?.Message);
             e = Error(() => s.Call("mine"));
             Is(
                 e != null && e.Message.Contains("mine") && e.InnerException == null,
                 l.Name + ", an error of the script: " + e
             );
             e = Error(() => s.Run(l.Of("let = 5 5", "local = 5", "x = 5 5"), "typo"));
-            Is(
-                e != null && (e.Message + e.Calls).Contains("typo:1"),
-                l.Name + ", a typo: " + e?.Message + "|" + e?.Calls
-            );
+            Is(e != null && e.Message.StartsWith("typo:1:"), l.Name + ", a typo: " + e?.Message + "|" + e?.Calls);
             e = Error(() => s.Call("nobody"));
             Is(e != null && e.Message.Contains("no function nobody"), l.Name + ", no such function: " + e);
             e = Error(() => s.Run(l.Of("throw null", "error()", "raise ValueError")));

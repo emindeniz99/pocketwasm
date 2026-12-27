@@ -12,7 +12,7 @@ cat > "$cache/projects/$name/attack.csproj" <<X
     <!-- Times count here, and code that .NET has not optimized yet says nothing. -->
     <TieredCompilation>false</TieredCompilation><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>\$(DefineConstants);INSIDE;$ticks</DefineConstants>
   </PropertyGroup>
-  <ItemGroup><Compile Include="$src/**/*.cs" Exclude="$src/obj/**;$src/bin/**" /><Compile Include="$here/*.cs;$core/test/Safety/Build.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="$src/**/*.cs" Exclude="$src/obj/**;$src/bin/**" /><Compile Include="$here/*.cs;$here/../Wasi/Raw.cs;$core/test/Safety/Build.cs" /></ItemGroup>
 </Project>
 X
 dotnet build "$cache/projects/$name" -c Release -v q -nologo -clp:NoSummary -o "$cache/bin/$name" > "$cache/projects/$name/log.txt" || { grep -m 10 error "$cache/projects/$name/log.txt" | sort -u >&2; exit 1; }

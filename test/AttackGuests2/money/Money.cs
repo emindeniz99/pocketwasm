@@ -255,9 +255,17 @@ static class Money
     static int phones;
     static DemoGame demo;
 
+    // The app ends, and lets its folder go: nobody else gets into it before.
+    static void Ends()
+    {
+        FieldInfo files = typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic);
+        ((WasmCore.Services)files.GetValue(null))?.Close();
+        files.SetValue(null, null);
+    }
+
     static void Restart()
     {
-        typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+        Ends();
         (
             (Dictionary<string, string>)
                 typeof(UnityGame).GetField("texts", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)
@@ -377,6 +385,7 @@ static class Money
         demo.gameId = "game-a";
         Reward(demo, "a", 100);
         string other = NewPhone();
+        Ends();
         Copy(rich, other);
         Restart();
         demo.gameId = "game-b";
@@ -387,6 +396,7 @@ static class Money
         {
             string phone = NewPhone();
             Reward(demo, "a");
+            Ends();
             int files = 0;
             foreach (string f in Directory.GetFiles(phone, "*", SearchOption.AllDirectories))
             {

@@ -4,7 +4,7 @@
 # IL2CPP=1: as programs of Unity's il2cpp for x64 with -O3, for the times. ONLY=loader or ONLY=converted: one of the two.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/published-run.XXXX")"; code=0
-export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 CONVERTER="$out/join.wasm"
+export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 CONVERTER="$out/join.wasm" FILES_WASM="$core/plugins/files/files.wasm"
 "$core/plugins/components/join/build.sh" "$out/join.wasm"; for one in wasi2http wasi3 http3; do "$core/plugins/components/build.sh" $one "$out/$one.wasm"; done
 if [ "${1:-}" = made ]; then shift; list="$here/made/list.txt"; files="$cache/published-made"; mkdir -p "$files"; "$here/made/make.sh" "$files" "$@"; else list="$here/list.txt"; files="$(python3 "$here/get.py")"; fi
 [ -z "${IL2CPP:-}" ] || { . "$core/bench/common.sh"; "$bench/unity.sh" >&2; export OPT=-O3; }

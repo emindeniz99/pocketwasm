@@ -1,6 +1,6 @@
 package app:services;
 
-// The functions of the class Services as an interface of components, for the plugins of this folder. What each one does stands in src/WasmCore/Services.cs.
+// The functions of the class Services as an interface of components, for the plugins of this folder. What each one does stands in plugins/files/files.c.
 // A list is only a place and a length here: the game's function reads or writes there, and nothing is copied. So this interface works only when the game gives it with ComponentImports.Add(name, functions, "app").
 interface raw {
     text: func(which: s32, i: s32, to: list<u8>) -> s32;

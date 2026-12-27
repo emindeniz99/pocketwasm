@@ -8,6 +8,7 @@
 		<DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
 	</PropertyGroup>
 	<ItemGroup>
+		<Compile Include="../Wasi/Raw.cs" />
 		<ProjectReference Include="../../src/WasmCore.Components/WasmCore.Components.csproj" />
 	</ItemGroup>
 </Project>

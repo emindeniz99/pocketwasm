@@ -11,6 +11,20 @@ using WasmCore;
 
 static class CompPart
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                System.IO.File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     static Tests t;
     static string modules;
 
@@ -1270,6 +1284,7 @@ static class CompPart
         var said = new StringBuilder();
         var services = new Services
         {
+            Files = FileSystem(),
             Folder = folder,
             Arguments = new[] { "p" },
             Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),

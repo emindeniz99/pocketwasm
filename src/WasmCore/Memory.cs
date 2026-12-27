@@ -182,8 +182,13 @@ namespace WasmCore
         {
 #endif
             Max = max;
+            // Megabytes, rounded up: what Limits.Bytes needs at least.
             if (min < 0 || Grow(min, false) < 0)
-                Fail.Limit("memory too large");
+                Fail.Limit(
+                    "memory too large: it begins with "
+                        + ((min - 1 >> 20 - PageLog) + 1)
+                        + " MB, above Limits.Bytes or what the core can hold"
+                );
             Least = Size;
         }
 

@@ -1,4 +1,4 @@
-// Speed.cs FOLDER [files.wasm]: what a program does with files, in ms, the best of three. The same functions of "app" from both shapes.
+// Files.cs FOLDER files.wasm: what a program does with files through the class Services, in ms, the best of three. For files.sh.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -31,7 +31,7 @@ static class Speed
         {
             string folder = a[0] + "/" + round;
             Directory.CreateDirectory(folder);
-            var services = new Services { Folder = folder };
+            var services = new Services { Files = new Module(File.ReadAllBytes(a[1])), Folder = folder };
             var b = new Build();
             for (int i = 0; i < names.Length; i++)
             {
@@ -47,12 +47,7 @@ static class Speed
                 b.Type(p[1], p[2]).Add(2, "app", p[0], 0, i).Function(i, null, code.ToArray()).Export(p[0], 0, names.Length + i);
             }
             b.Add(5, 0, 2).Export("memory", 2, 0);
-#if THIN_TEST
-            Services.Shipped = new Module(File.ReadAllBytes(a[1]));
-            app = new Instance(new Module(b.Bytes()), services.AddAll(new Imports()), new Store(new Limits()));
-#else
             app = new Instance(new Module(b.Bytes()), services.AddTo(new Imports()), new Store(new Limits()));
-#endif
             void Time(string what, Action run)
             {
                 var w = Stopwatch.StartNew();

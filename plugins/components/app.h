@@ -1,4 +1,4 @@
-// What both plugins for components need: the functions of Services.cs, memory, errors and the times of files.
+// What both plugins for components need: the functions of the class Services, memory, errors and the times of files.
 #include <stdint.h>
 #include <stddef.h>
 typedef uint8_t u8; typedef uint16_t u16; typedef uint32_t u32; typedef int64_t i64; typedef uint64_t u64;

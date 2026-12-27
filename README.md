@@ -10,10 +10,10 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 | | |
 |---|---|
-| **Small** | adds 63 to 71 KB to a game's download with its validator, 196 to 204 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | adds 65 to 72 KB to a game's download with its validator, 192 to 198 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
-| **Slow** | it interprets. A program in C takes 2.4 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, on the mean of eight. [Numbers](docs/research/2026-12-26-speed.md) |
+| **Slow** | it interprets. A program in C takes 1.7 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, on the mean of eight, and a script in QuickJS 1.45 times. [Numbers](docs/research/2026-12-27-speed.md) |
 | **New** | begun on 2026-12-25. No finished game uses it, a first version ran on one Android phone, one iPad and in a browser, and names can still change |
 
 ## Begin here
@@ -103,7 +103,7 @@ Hello from the plugin
 - **The download.** MoonSharp, a Lua in C#, adds 1.2 MB to a game, or 0.85 with the stripping level High ([measured](docs/lua.md#the-numbers)). With this core a script engine is a file of 0.1 to 0.3 MB that comes when the game needs it.
 - **iPhones.** An app from the App Store may not make machine code while it runs, and a native engine is a library that you build for each platform. This core is C# that Unity compiles with the game.
 - **Do iOS and Android not have an engine for this already?** They do, and for a web page or a mini game in a web view it is the better one: it makes machine code. Your C# reaches it only through a native plugin for each platform, and a web view and Android's sandbox live in another process, so an answer comes later. JavaScriptCore inside an app interprets too, since iOS 18.4, and this core is faster in all 20 programs that we tried on an iPad. [What each gives, with sources, and when to take it](docs/phones-engine.md)
-- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS with Unity's Burst runs some programs in C faster. On the mean of 18 programs it [takes 1.25 times as long as this core on an Android phone, 1.14 on an iPad](docs/research/2026-12-27-in-real-players.md). [All numbers, and what they do not show](docs/research/2026-12-26-speed.md): measure your own game.
+- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They are slower for most programs, and not for all.** WACS takes 1.08 to 1.17 times as long as this core for scripts in QuickJS on a PC, and as long for a program that only calls its own functions. WaaS with Unity's Burst [takes 1.25 times as long on an Android phone and 1.14 on an iPad](docs/research/2026-12-27-in-real-players.md), on the mean of 18 programs, and runs some programs in C faster. [All numbers, and what they do not show](docs/research/2026-12-27-speed.md): measure your own game.
 
 ### The rules of the stores
 
@@ -127,11 +127,11 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 
 **What can run on it:**
 
-- **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [a plugin of 4 KB](plugins/wasi/README.md).
+- **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [two modules of 23 and 4 KB](docs/use.md#programs-with-files).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
-- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
+- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](docs/guests.md). The define `WASM_GUESTS` adds 18 KB for plugins, 31 for scripts or 45 for both, and nothing to other games.
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
-- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 62 to 100 KB to a game that has the define, and nothing to others.
+- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 65 to 100 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
@@ -145,13 +145,14 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 | ARM64, `-Os`, as small Android builds have it | Minimal, Unity's default | High |
 |---|---:|---:|
-| The core alone, as sources | 65 | 57 |
-| The same with the validator | 71 | 63 |
-| Tiny: the package for modules from a server | 135 | 124 |
-| Full: the package with all of WebAssembly 3.0 | 204 | 196 |
+| The core alone, as sources | 68 | 59 |
+| The same with the validator | 72 | 65 |
+| Tiny: the package for modules from a server | 127 | 117 |
+| Full: the package with all of WebAssembly 3.0 | 198 | 192 |
 
-The largest parts that a game can leave out: Typed references (24 KB), Services (24 KB), Unity components (22 KB), Objects (18 KB), Validator (12 KB), SIMD (11 KB).
+The largest parts that a game can leave out: Services (26 KB), Typed references (25 KB), Objects (19 KB), Unity components (17 KB), SIMD (10 KB), Validator (9 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
+A game that asks no server at all saves another 550 to 620 KB without the tick *Modules from a server*: that is Unity's own code for the network.
 SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.
 
 [docs/decisions.md](docs/decisions.md) has what is decided, why, and what is open. [docs/how-it-works.md](docs/how-it-works.md) is the code explained, for whoever wants to check it.

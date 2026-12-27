@@ -11,6 +11,20 @@ using WasmCore.Converted;
 
 static class Tasks_
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
 #if WASM_CONVERTED
     const string which = "converter ";
 #else
@@ -577,7 +591,7 @@ static class Tasks_
         Func<Services> give = () =>
         {
             sleepers.Clear();
-            return new Services { Sleep = (call, time) => sleepers.Add(call.Wait()) };
+            return new Services { Files = FileSystem(), Sleep = (call, time) => sleepers.Add(call.Wait()) };
         };
         Action wake = () =>
         {
