@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh: the second attack on the bindings for guests, against known.txt. Brings its tools itself, each by its hash: test/Guests, test/AttackGuests.
-# ONLY: names, files, plug, js, lua, crowd, chaos, two, many, update, component or partners. TALK=1: names also says what the generator said of each case.
+# ONLY: names, files, plug, js, lua, crowd, chaos, two, many, update, component, scene or partners. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$cache/attack-guests2"; mkdir -p "$out/modules" "$out/rust/src"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 . "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server"
@@ -48,6 +48,9 @@ if want component; then
   about() { node "$core/tools/sign.mjs" about event "$1" "$files/$2.plain" "$files/$1.wasm" > /dev/null; }; about 1 1; about 3 3; about 4 1
   (cd "$files" && dotnet "$out/component/component.dll" "$here/known.txt" 1.wasm 1.wasm 3.wasm 4.wasm) > "$said/component" 2>&1
 fi
+if want scene; then
+  build scene; files="$(mktemp -d "$out/scene.XXXX")"; (cd "$files" && dotnet "$out/scene/scene.dll" "$here/known.txt") > "$said/scene" 2>&1
+fi
 if want partners; then
   dotnet build "$here/many-plugins" -c Release -v q -nologo -clp:NoSummary -o "$out/partners" > "$out/partners.txt" || { grep -m 5 " error " "$out/partners.txt" >&2; exit 1; }
   "$here/many-plugins/build.sh" "$out/partners/partners.dll" "$out/modules" "$(mktemp -d "$out/partners.XXXX")" >&2 || exit 1
@@ -55,6 +58,6 @@ if want partners; then
 fi
 if want many; then build many; dotnet "$out/many/many.dll" "$here/known.txt" > "$said/many" 2>&1; fi
 # Each part ends in a line "N tests, W wrong, K known faults"; the last line has their sum. A part that did not come to its end is wrong.
-for part in names ways files plug js lua crowd chaos two many update app component partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
+for part in names ways files plug js lua crowd chaos two many update app component scene partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
 echo "== all"; echo "$out/modules"
 cat "$said"/* | awk '/^[0-9]+ tests, / { n += $1; w += $3; k += $5 } END { print n " tests, " w " wrong, " k " known faults"; exit w > 0 || n == 0 }'
