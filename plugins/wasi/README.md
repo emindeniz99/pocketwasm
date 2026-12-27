@@ -45,11 +45,11 @@ A saved state does not hold open files. Save between two runs, or when the progr
 
 ## The class `Wasi` or this plugin?
 
-| ARM64, `-Os`, zipped, what a game saves without it ([sizes](../../docs/sizes.md)) | Minimal | High |
-|---|---:|---:|
-| `Wasi`: arguments, time, random numbers, streams | 5 KB | 5 KB |
-| `Services` without files: the same, for this plugin | 7 KB | 5 KB |
-| Files for programs, a tick of their own | 9 KB | 10 KB |
+| ARM64, `-Os`, zipped, what a game saves without it ([sizes](../../docs/sizes.md)) | Stripping Minimal and High |
+|---|---:|
+| `Wasi`: arguments, time, random numbers, streams | 4 to 6 KB |
+| `Services` without files: the same, for this plugin | 4 to 7 KB |
+| Files for programs, a tick of their own | 10 to 11 KB |
 
 A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`. A game with the stripping level High already has nothing of what it does not use.
 

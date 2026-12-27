@@ -1,4 +1,4 @@
-// The plugin for WASI and the functions below it: wasi TESTS PLUGIN.wasm FOLDER FILES.wasm [-known FILE]. TESTS is what prepare.py prints: the official tests. FOLDER is an empty one that this may fill.
+// The plugin for WASI and the functions below it: wasi TESTS PLUGIN.wasm FOLDER FILES.wasm [-known FILE [-few]]. TESTS is what prepare.py prints: the official tests. FOLDER is an empty one that this may fill. -few: a twentieth of the random rounds, for a phone, where each of 63,000 flushes takes 6 ms.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -33,7 +33,29 @@ static partial class Program
     {
         string r = Path.Combine(folder, "f" + folders++);
         Directory.CreateDirectory(r);
+        made.Add(r);
         return r;
+    }
+
+    // The folders of a test go when it found nothing wrong: a phone would keep 25,000 files. but: this one is still wanted.
+    static readonly List<string> made = new List<string>();
+    static int before;
+
+    static void Clear(string but = null)
+    {
+        foreach (string one in made)
+            if (wrong == before && one != but && Directory.Exists(one))
+                Directory.Delete(one, true);
+        made.Clear();
+        if (but != null)
+            made.Add(but);
+        before = wrong;
+    }
+
+    static void Do(Action test)
+    {
+        test();
+        Clear();
     }
 
     static string[] Texts(string s)
@@ -59,27 +81,29 @@ static partial class Program
             Cuts(int.Parse(a[5]), int.Parse(a[6]));
             return wrong == 0 ? 0 : 1;
         }
+        int part = a.Length > 6 && a[6] == "-few" ? 20 : 1;
         Official(a[0], plugin, a.Length > 5 ? a[5] : null, false);
         Official(a[0], plugin, a.Length > 5 ? a[5] : null, true);
         Console.WriteLine("official: " + tests + " tests, " + wrong + " wrong");
-        Paths();
-        Files();
-        Ends();
-        Fails(plugin);
-        Damaged();
-        Lies();
-        Twice(1, 100);
-        Cuts(1, 60);
-        Full();
-        Limited();
-        Room();
-        Costs();
-        Preview1(plugin);
-        Streams(plugin, system);
-        Streams(plugin, null);
-        Alone();
-        Real();
-        Linking();
+        Do(Paths);
+        Do(Files);
+        Do(Ends);
+        Do(() => Fails(plugin));
+        Do(() => Damaged(3000 / part));
+        Do(Lies);
+        // 25 rounds have each accident after each other one.
+        Do(() => Twice(1, Math.Max(25, 100 / part)));
+        Do(() => Cuts(1, 60 / part));
+        Do(Full);
+        Do(Limited);
+        Do(Room);
+        Do(Costs);
+        Do(() => Preview1(plugin));
+        Do(() => Streams(plugin, system));
+        Do(() => Streams(plugin, null));
+        Do(Alone);
+        Do(Real);
+        Do(Linking);
         Console.WriteLine(tests + " tests, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }
@@ -1249,7 +1273,7 @@ static partial class Program
     }
 
     // An index that somebody changed and whose sum is right counts as damaged: no names, no exception, and the game goes on.
-    static void Damaged()
+    static void Damaged(int rounds)
     {
         string root = New();
         var services = new Services { Files = system, Folder = root };
@@ -1424,7 +1448,7 @@ static partial class Program
         }
         // At random: never an exception, and never without end.
         var random = new Random(3);
-        for (int i = 0; i < 3000; i++)
+        for (int i = 0; i < rounds; i++)
         {
             byte[] b = (byte[])good.Clone();
             for (int n = random.Next(1, 4); n > 0; n--)
