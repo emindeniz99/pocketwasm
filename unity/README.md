@@ -84,7 +84,13 @@ while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
 Debug.Log(call.Result);
 ```
 
-Several calls can be paused at the same time, and they do not wait for each other. **But a module in C, C++ or Rust has one heap and one stack in its memory, and a slice can end in the middle of `malloc`.** Then run `solve` in an instance of its own, or in a second component, and not beside a *Frame Function* that can take more than one frame. While a call waits for a C# function (`call.IsWaiting`), you may call the instance; let that call end before the other goes on.
+Calls of one component wait for each other, because a frame can end in the middle of the module's `malloc`:
+
+- While `solve` runs, the *Frame Function* is not called. Run `solve` in a second component when both have to go on.
+- `b.Call` ends a *Frame Function* first that needs more than one frame, up to *Million Steps*, all in this frame. While `solve` runs, `b.Call` is an error.
+- A call that waits for a C# function lets others in, and goes on when they have ended.
+
+[The README](../docs/use.md#calls-over-many-frames) has the rule, and `AnyOrder` for modules that need none.
 
 A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 

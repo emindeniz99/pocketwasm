@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # run.sh android|ios PROJECT OUT: builds the app of make.sh when PROJECT has no build yet, installs it, starts it, starts it again whenever it has ended, and copies its report and pictures into the folder OUT. Ends with 1 when a part is wrong.
-# UNITY: the program of the editor, such as /Applications/Unity/Hub/Editor/6000.3.27f2/Unity.app/Contents/MacOS/Unity. MINUTES: how long it waits, 60 without it.
+# UNITY: the program of the editor, such as /Applications/Unity/Hub/Editor/6000.3.27f2/Unity.app/Contents/MacOS/Unity. MINUTES: how long it waits, 60 without it. SMALL=1: with the tick for smaller code on Android.
 # android: SERIAL names the phone, as "adb devices" shows it. Do not run Unity beside it, whose adb cuts the connection.
 # ios: DEVICE and TEAM name the iPad or iPhone and the team that signs, and Xcode has to be signed in.
 set -euo pipefail
 case "${1:-}" in android|ios) ;; *) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 [ $# = 3 ] || { echo "run.sh $1 PROJECT OUT" >&2; exit 2; }
 kind=$1; project="$(cd "$2" && pwd)"; mkdir -p "$3"; out="$(cd "$3" && pwd)"; app=com.example.wasmtrial; most=$((${MINUTES:-60} * 6)); starts=0
-built="$project/trial.apk"; method=Android; target=Android; [ $kind = android ] || { built="$project/trial-ios"; method=Ios; target=iOS; }
+built="$project/trial${SMALL:+-small}.apk"; method=Android; target=Android; [ $kind = android ] || { built="$project/trial-ios"; method=Ios; target=iOS; }
 if [ ! -e "$built" ]; then
   # Without this file Unity takes the project for a new one and adds its usual packages, 47 in place of 9.
   version="$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+[abfp][0-9]+' <<< "${UNITY:?names the program of the editor}" | tail -1)" || version="$("$UNITY" -version | tail -1)"

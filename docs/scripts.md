@@ -84,7 +84,7 @@ too much time
 - **After an endless loop** the engine goes back to the state that it had after `First`. Scripts that you ran later are gone: run them again.
 - **In Unity** copy the same three files and `Checks.cs` of `src/WasmCore`. The sample *JavaScript* of [the package](../unity/README.md#install) has them, with QuickJS from an address.
 - **QuickJS is ready faster** when your computer did its start: [tools/started](../tools/started/README.md).
-- **A call runs to its end.** `QuickJs.cs` does not go on in the next frame, and `c.Wait()` in a function that it calls is a trap. What stands behind an `await` or in a `then` does not run, and no error says so. Events in TypeScript [can stand still](../tools/scripts/README.md#in-c) and wait for the player.
+- **A call runs to its end,** with what stands behind an `await` or in a `then`. The value of an `async` function is what it came to, and an error in it that nobody catches is a `ScriptError`. `QuickJs.cs` does not go on in the next frame, and `c.Wait()` in a function that it calls is a trap. Events in TypeScript [can stand still](../tools/scripts/README.md#in-c) and wait for the player.
 
 ## Lua or Python as a program
 
