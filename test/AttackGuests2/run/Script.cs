@@ -553,7 +553,13 @@ static class Script
         game.Back = what => grew = Living() - at >> 20;
         string end = End(() => s.Run(script));
         tests.Note(how + ": C# holds " + grew + " MB, " + end);
-        tests.Check("memory of C# for " + how, grew < 64, "C# holds " + grew + " MB, " + end);
+        tests.Check(
+            "memory of C# for " + how,
+            grew >= -1 && grew < 64,
+            grew < -1
+                ? "not measured: the collector of IL2CPP freed more meanwhile"
+                : "C# holds " + grew + " MB, " + end
+        );
         // The best of three: .NET compiles Update when it runs the first time.
         double best = double.MaxValue;
         for (int i = 0; i < 3; i++)
@@ -753,7 +759,7 @@ static class Script
             );
             tests.Check(
                 "time of an answer among many",
-                many < few * 5,
+                many < few * 3,
                 many.ToString("0") + " µs, among 3,000 " + few.ToString("0") + " µs"
             );
         }
