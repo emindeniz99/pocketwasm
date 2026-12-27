@@ -99,6 +99,8 @@ def attack(copy, modules, program, file):
 def attack2(copy, modules, file):
     """The second attack, which names no known fault. Its way of telling is that of the first."""
     here = copy / "test/AttackGuests2"
+    # It has a plugin in Rust of its own, with the name of the one in test/Guests.
+    shutil.copy(modules / "rust-attack2.wasm", modules / "rust.wasm")
     made = subprocess.run(["dotnet", "build", here / "run", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", copy / "run2"], capture_output=True, text=True)
     if made.returncode:
         return "the build of the second attack: " + next(line for line in made.stdout.split("\n") if "error" in line)[-200:]
@@ -128,6 +130,7 @@ def main():
     subprocess.run([TOOLS["WASM_TOOLS"], "parse", project / "test/AttackGuests/run/plug.wat", "-o", Path(filled) / "plug.wasm"], check=True)
     subprocess.run([project / "test/AttackGuests2/run.sh"], env={**os.environ, "ONLY": "plug"}, capture_output=True, check=True)
     shutil.copy(cache / "attack-guests2/modules/plugin.wasm", filled)
+    shutil.copy(cache / "attack-guests2/modules/rust.wasm", Path(filled) / "rust-attack2.wasm")
     with tempfile.TemporaryDirectory(dir=cache) as folder:
         if not only and (said := notice(("", "", "", ""), folder, filled)):
             sys.exit("without a fault the tests say: " + said)
