@@ -1021,6 +1021,11 @@ static class Money
             "both live, and the first one gets no frame any more"
         );
 
+        // An editor on Windows put a mark (BOM) in front of a JSON of the server. JsonUtility of a phone does not read it.
+        int coins = 0;
+        string marked = End(() => coins = demo.Read<Owned>("\uFEFF{\"coins\":7}").coins);
+        t.Same("a JSON of the server, saved with a BOM", marked + coins, "7");
+
         // Numbers of files and messages in the language of the phone.
         NewPhone();
         string half = new Event(demo).Try("pay", "", "2.5");

@@ -138,6 +138,8 @@ It works on your computer and not on a phone? Make a *Development Build*. The Co
 | `out of fuel` | A loop without an end, or *Million Steps* is too low |
 | `unreachable` | The module ended itself, as Rust does after a panic |
 | `out of bounds memory access` | A wrong pointer in the plugin, or a stack that is too small |
+| `Assembly with name 'WasmCore' already exists`, or hundreds of warnings `CS0436` | Two copies of the engine: the package, and its C# files in `Assets`. Delete those in `Assets` |
+| `Multiple scripted importers are targeting the extension 'wasm'` | Another package reads `.wasm` files too, and Unity takes neither. Only one of them can stay in the project |
 | `no .wasm file. A web page, zipped, text?` | A page of the server that says "not found", a file that is still zipped, or `.wat` |
 | `a component, for ComponentFile and WASM_COMPONENTS` | [A component](README.md#use) and not a module |
 | `illegal opcode` | Often the old exceptions, which many compilers still make: [what to tell them](../docs/languages.md#old-exceptions) |

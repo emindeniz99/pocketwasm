@@ -300,7 +300,8 @@ namespace WasmCore
                     tasks.IsDead = true;
                 throw;
             }
-            catch (Exception e) when (!tasks.InGame)
+            // IL2CPP of Unity 2022.3 also asks this filter about what the catch above throws on.
+            catch (Exception e) when (!tasks.InGame && !(e is WasmTrap))
             {
                 throw Store.Converted(e);
             }
