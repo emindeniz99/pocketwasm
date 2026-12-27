@@ -17,8 +17,8 @@ wasm-tools parse -o "$out/component.wasm" - <<< '(component (import "log" (func 
 # A call of many frames, and one that waits for the game.
 wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func $ask (result i32))) (global $n (mut i32) (i32.const 0)) (func (export "ask") (result i32) call $ask) (func (export "frame") global.get $n i32.const 1 i32.add global.set $n) (func (export "count") (result i32) global.get $n) (func (export "fail") unreachable) (func (export "again") (local $i i32) call $ask drop loop local.get $i i32.const 1 i32.add local.tee $i i32.const 1000000 i32.ne br_if 0 end)
   (func (export "solve") (param i32) (result i32) (local $i i32) loop local.get $i i32.const 1 i32.add local.tee $i local.get 0 i32.ne br_if 0 end local.get $i))'
-# An event in five versions: 3 ends at its start, 4 and 6 in their first frame.
-for one in 1:: 3:unreachable: 4::unreachable 5:: 6::unreachable; do IFS=: read -r version start frame <<< "$one"
+# An event in six versions: 2 calls the game in each frame, 3 ends at its start, 4 and 6 in their first frame.
+for one in 1:: "2::call \$seen" 3:unreachable: 4::unreachable 5:: 6::unreachable; do IFS=: read -r version start frame <<< "$one"
   wasm-tools parse -o "$out/plain.wasm" - <<< "(module (import \"game\" \"seen\" (func \$seen)) (func (export \"start\") call \$seen $start) (func (export \"frame\") $frame) (func (export \"version\") (result i32) i32.const $version))"
   node "$here/../../tools/sign.mjs" about event "$version" "$out/plain.wasm" "$out/event$version.wasm" > /dev/null; done
 echo 'this is no module' > "$out/text.wasm"

@@ -209,28 +209,35 @@ namespace WasmCore
                 {
                     if (gone != null)
                     {
+                        error = new InvalidOperationException(gone);
+                        // An error when it runs now, and asked the game for this end.
                         call.Stop();
-                        throw new InvalidOperationException(gone);
                     }
-                    double left = MillisecondsPerFrame - watch.Elapsed.TotalMilliseconds;
-                    if (isHeld && call.Steps == 0 || left < 0)
-                        continue;
-                    limits.Fuel = Steps(MillionSteps);
-                    if (!call.RunFor(left))
+                    else
                     {
-                        if (call.Steps < Steps(MillionSteps))
+                        double left = MillisecondsPerFrame - watch.Elapsed.TotalMilliseconds;
+                        if (isHeld && call.Steps == 0 || left < 0)
                             continue;
-                        call.Stop();
-                        throw TooLong();
+                        limits.Fuel = Steps(MillionSteps);
+                        if (!call.RunFor(left))
+                        {
+                            if (call.Steps < Steps(MillionSteps))
+                                continue;
+                            call.Stop();
+                            throw TooLong();
+                        }
                     }
                 }
-                catch (Exception e)
+                catch (Exception e) when (gone == null)
                 {
                     error = e;
-                    if (gone == null)
-                        Fail("call " + one.Function, e);
+                    Fail("call " + one.Function, e);
                 }
-                begun.RemoveAt(--i);
+                catch (InvalidOperationException) { }
+                // The module may have asked the game to load it anew, or to let it go. Then this one has heard of its end already.
+                if (!begun.Remove(one))
+                    return;
+                i--;
                 one.Done?.Invoke(call, error);
             }
         }
@@ -529,7 +536,14 @@ namespace WasmCore
         void OnApplicationPause(bool isPaused)
         {
             if (isPaused)
+            {
+#if !WASM_NO_LOADER
+                // From here on the player or the phone may end the app, which is no fault of a version on trial.
+                if (trial >= 0)
+                    Mark(trial, false);
+#endif
                 return;
+            }
             isBack = download != null;
             if (isCut)
                 Load();
@@ -756,6 +770,8 @@ namespace WasmCore
 
         void CallFrame()
         {
+            // When its function has the game load another one, what comes behind that is not about the other one.
+            Instance now = Instance;
             try
             {
 #if !WASM_NO_PAUSE
@@ -779,10 +795,11 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
                 if (running == null)
 #endif
-                    EndTrial(true);
+                    if (Instance == now)
+                        EndTrial(true);
 #endif
             }
-            catch (Exception e)
+            catch (Exception e) when (Instance == now)
             {
                 EndFrames(e);
             }

@@ -592,13 +592,13 @@ namespace UnityEngine
                 Routines.Add(routine);
         }
 
-        // The app comes back to the front.
-        public static void Return()
+        // The app comes back to the front, or goes to the back.
+        public static void Return(bool isPaused = false)
         {
             foreach (WasmCore.WasmBehaviour b in All.OfType<WasmCore.WasmBehaviour>().ToArray())
                 b.GetType()
                     .GetMethod("OnApplicationPause", BindingFlags.Instance | BindingFlags.NonPublic)
-                    ?.Invoke(b, new object[] { false });
+                    ?.Invoke(b, new object[] { isPaused });
         }
 
         public static void Frame()

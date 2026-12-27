@@ -707,6 +707,19 @@ static class Program
         Frames(1);
         Is("an object that goes in the middle of a trial", all("trial-*").Length, 0);
 
+        // A phone puts the app to the back before the player can end it, and that is no fault of the version.
+        again = new GameObject().AddComponent<WasmBehaviour>();
+        (again.Source, again.Place, again.SignedName) = (WasmSource.Url, url, "event");
+        again.Imports.Add("game", "seen", ":", c => 0);
+        int marked = -1;
+        again.Started += x =>
+        {
+            Scene.Return(true);
+            marked = all("trial-*").Length;
+        };
+        Frames(1);
+        Is("the app goes to the back in the middle of a trial", marked, 0);
+
         // A kept one that does not start any more, such as after an update of the app.
         string name = Path.GetFileName(all("wasm-event-*").First());
         name = name.Substring(0, name.Length - 2);
@@ -742,6 +755,26 @@ static class Program
             runs(go(1, 0)) + ", started " + started + ", " + Lines().Split(" | ").Length,
             "nothing, asked 1, started 2, 2"
         );
+        // Version 2 asks the game for the next one in the middle of its frame. That one is on trial then, and the call of version 2 says nothing about it.
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        loader.Keep(name, 2, file(2));
+        loader.Keep(name, 4, file(4));
+        Scene.Clear();
+        three = new GameObject().AddComponent<WasmBehaviour>();
+        (three.Source, three.Place, three.SignedName) = (WasmSource.Url, url, "event");
+        (three.HighestVersion, three.FrameFunction) = (2, "frame");
+        three.Imports.Add("game", "seen", ":", c =>
+        {
+            if (three.HighestVersion == 2)
+            {
+                three.HighestVersion = 0;
+                three.Load();
+            }
+            return 0;
+        });
+        Frames(4);
+        Is("a bad version that the old one asked for", three.Call("version"), 2);
         UnityWebRequest.Server[url] = file(5);
         foreach (string left in all("*wasm-event-*"))
             File.Delete(left);
@@ -1090,6 +1123,31 @@ static class Program
         Frames(1);
         UnityEngine.Object.Destroy(one.gameObject);
         Is("its component goes", said + end(() => one.Call("count")) + Lines(), "0 calls is gone; 0 calls is gone; ");
+
+        // The module asks the game in the middle of such a call, and the game loads it anew, or takes it away.
+        foreach (bool goes in new[] { false, true })
+        {
+            one = calls("frame");
+            bool isFirst = true;
+            one.Imports.Add("game", "ask", ":i", c =>
+            {
+                if (isFirst && goes)
+                    UnityEngine.Object.Destroy(one.gameObject);
+                else if (isFirst)
+                    one.Load();
+                isFirst = false;
+                return 0;
+            });
+            said = "";
+            Frames(1);
+            one.Begin("again", say);
+            one.Begin("solve", say, 4);
+            Frames(1);
+            string why = goes ? "is gone" : "is loaded anew";
+            Is("its component " + why + " in a call", said + Lines(), "0 calls " + why + "; 0 calls " + why + "; ");
+            if (!goes)
+                Is("and the new one has its frames", one.Call("count") + one.Error, "0");
+        }
 
         // As a coroutine whose window has closed.
         one = calls("frame");
