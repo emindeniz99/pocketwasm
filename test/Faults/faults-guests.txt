@@ -37,8 +37,8 @@ src/WasmCore.Guests/GuestHost.cs
 
 a task that is told twice
 src/WasmCore.Guests/GuestHost.cs
-- waiting.RemoveAt(i); n--; one.End(one.Task);
-+ i++; one.End(one.Task);
+- Remove(one); bool isFirst
++ bool isFirst
 
 an answer that comes later has no value
 src/WasmCore.Guests/GuestMemory.cs
@@ -377,7 +377,7 @@ src/WasmCore.Guests/GuestMemory.cs
 
 an answer comes in the middle of a call
 src/WasmCore.Guests/GuestHost.cs
-- if (!one.Task.IsCompleted || !one.Store.IsOpen)
+- if (!one.Task.IsCompleted || !store.IsOpen)
 + if (!one.Task.IsCompleted)
 
 a guest never gets its room back
@@ -489,3 +489,38 @@ a Map is an empty list
 plugins/guests/quickjs.c
 - if (JS_IsMap(v) || JS_IsSet(v)) {
 + if (0) {
+
+one Update gives answers without end
+src/WasmCore.Guests/GuestHost.cs
+- >= store.MostSteps) return;
++ < 0) return;
+
+an array of texts is the list of arguments
+src/WasmCore.Guests/ScriptHost.cs
+- if (arguments != null && arguments.GetType() != typeof(object[]))
++ if (false)
+
+the name of an enum ends in the next one
+src/WasmCore.Guests/Packed.cs
+- size = (to < 0 ? names.Length : to) - from;
++ size = names.Length - from;
+
+QuickJS gives an answer to the next question
+plugins/guests/quickjs.c
+- if (waiting[half].id < id) from
++ if (waiting[half].id <= id) from
+
+a struct of another assembly is always lent
+src/WasmCore.Guests/Generator/Writer.cs
+- s.HasObject && (owns || IsGiven(s)) ? ".GuestOwn" : ".Guest"
++ ".Guest"
+
+what the generator wrote is a member of the game
+src/WasmCore.Guests/Generator/Members.cs
+- && (m.Name == "AddTo" || Array.IndexOf(Writer.Own, m.Name) >= 0)
++ && m.Name == "AddTo"
+
+all types are walked through for each enum
+src/WasmCore.Guests/Generator/GuestGenerator.cs
+- if (from.TryGetValue(c.Code, out List<Shape> r)) return r; r =
++ List<Shape> r =

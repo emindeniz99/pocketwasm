@@ -326,7 +326,8 @@ static class Script
         );
         tests.Same("an array of numbers as an argument", s.Call("count", new[] { 1, 2, 3 }), "1 3");
         tests.Same("an array of texts as an argument", s.Call("count", new[] { "a", "b", "c" }), "1 3");
-        tests.Same("an array of heroes as an argument", s.Call("count", new Hero[2]), "1 2");
+        // Two that are there: a table of nothing but nil has no length in Lua.
+        tests.Same("an array of heroes as an argument", s.Call("count", new[] { new Hero(), new Hero() }), "1 2");
         tests.Same("a list of texts as an argument", s.Call("count", new List<string> { "a", "b", "c" }), "1 3");
         // An error of several lines.
         object got = Get(() => s.Run(Of("throw new Error('one\\ntwo')", "error('one\\ntwo')")));
@@ -730,22 +731,23 @@ static class Script
             {
                 var game = new Game();
                 ScriptHost s = New(game);
+                s.MostQuestions = count;
                 s.Run(
                     Of(
                         "for (let i = 0; i < " + count + "; i++) game.never(); 1",
-                        "for i = 1, "
-                            + count
-                            + " do local c = coroutine.create(game.never) coroutine.resume(c) pcall(coroutine.resume, c) end"
+                        "for i = 1, " + count + " do coroutine.wrap(game.never)() end"
                     )
                 );
                 game.Silence.SetResult("");
                 var watch = Stopwatch.StartNew();
-                s.Update();
+                // One Update gives as many as the steps of one call allow.
+                while (s.IsWaiting)
+                    s.Update();
                 return watch.Elapsed.TotalMilliseconds * 1000 / count;
             }
             each(1000);
             double few = each(3000),
-                many = each(isLua ? 150000 : 60000);
+                many = each(60000);
             tests.Note(
                 "an answer among 3,000: " + few.ToString("0.0") + " µs, among many: " + many.ToString("0.0") + " µs"
             );
@@ -786,6 +788,14 @@ static class Script
             watch.Restart();
             string end = End(s.Update);
             double all = watch.Elapsed.TotalMilliseconds;
+            int frames = 1;
+            for (; end == "" && s.IsWaiting && frames < 1000; frames++)
+                end = End(s.Update);
+            tests.Check(
+                "the other answers come in later frames",
+                end == "" && !s.IsWaiting && frames > 5 && frames <= 50,
+                frames + " frames, " + end
+            );
             tests.Check(
                 "one Update while 50 answers are there",
                 all < one * 10 + 50,

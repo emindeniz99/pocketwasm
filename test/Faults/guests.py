@@ -70,12 +70,12 @@ def notice(fault, folder, filled):
     except subprocess.TimeoutExpired:
         return "it does not end"
     if run.returncode == 0:
-        return attack(copy, modules, program)
+        return attack(copy, modules, program, file)
     lines = (run.stdout + run.stderr).split("\n")
     return next((line for line in lines if line.startswith("WRONG") or "Unhandled" in line), lines[0])[:160]
 
 
-def attack(copy, modules, program):
+def attack(copy, modules, program, file):
     """The same for test/AttackGuests, whose known faults are no news."""
     for part in ["run", "names", "checked"]:
         made = subprocess.run(["dotnet", "build", copy / "test/AttackGuests" / ("names" if part == "names" else "run"), "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", *(["-p:Checked=true"] if part == "checked" else []), "-o", copy / part], capture_output=True, text=True)
@@ -87,16 +87,28 @@ def attack(copy, modules, program):
         said = [line for line in (run.stdout + run.stderr).split("\n") if line.startswith("WRONG") or "Unhandled" in line]
         if said or run.returncode:
             return (said or [run.stdout[-160:]])[0][:160]
-    return attack2(copy, modules)
+    return attack2(copy, modules, file)
 
 
-def attack2(copy, modules):
+def attack2(copy, modules, file):
     """The second attack, which names no known fault. Its way of telling is that of the first."""
     here = copy / "test/AttackGuests2"
     made = subprocess.run(["dotnet", "build", here / "run", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", copy / "run2"], capture_output=True, text=True)
     if made.returncode:
         return "the build of the second attack: " + next(line for line in made.stdout.split("\n") if "error" in line)[-200:]
-    for command in [["names/names.dll", here / "names/cases.txt", copy / "cases2", here / "known.txt"]] + [["run2/attack2.dll", modules, here / "known.txt", part] for part in ["plug", "js", "lua"]]:
+    more = []
+    if "Generator" in file:
+        two = copy / "two"
+        two.mkdir()
+        for project_, to in [("two/game", copy / "two.bin"), ("many", copy / "many")]:
+            made = subprocess.run(["dotnet", "build", here / project_, "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", to], capture_output=True, text=True)
+            if made.returncode:
+                return "the build of the second attack: " + next(line for line in made.stdout.split("\n") if "error" in line)[-200:]
+            if project_ != "many":
+                (two / "build.txt").write_text(made.stdout)
+        (two / "tools.txt").write_text("")
+        more = [["two.bin/two.dll", modules, here / "known.txt", two], ["many/many.dll", here / "known.txt"]]
+    for command in more + [["names/names.dll", here / "names/cases.txt", copy / "cases2", here / "known.txt"]] + [["run2/attack2.dll", modules, here / "known.txt", part] for part in ["plug", "js", "lua"]]:
         run = subprocess.run(["dotnet", copy / command[0], *command[1:]], capture_output=True, text=True, timeout=400, env={**os.environ, **TOOLS})
         said = [line for line in (run.stdout + run.stderr).split("\n") if line.startswith("WRONG") or "Unhandled" in line]
         if said or run.returncode:
