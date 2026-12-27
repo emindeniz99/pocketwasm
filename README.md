@@ -102,7 +102,7 @@ Hello from the plugin
 
 - **The download.** MoonSharp, a Lua in C#, adds 1.2 MB to a game, or 0.85 with the stripping level High ([measured](docs/lua.md#the-numbers)). With this core a script engine is a file of 0.1 to 0.3 MB that comes when the game needs it.
 - **iPhones.** An app from the App Store may not make machine code while it runs, and a native engine is a library that you build for each platform. This core is C# that Unity compiles with the game.
-- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS with Unity's Burst is [about as fast as this core](docs/research/2026-12-27-in-real-players.md), on an Android phone 12 % faster. [All numbers, and what they do not show](docs/research/2026-12-26-speed.md): measure your own game.
+- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS with Unity's Burst runs some programs in C faster. On the mean of 18 programs it [takes 1.25 times as long as this core on an Android phone, 1.14 on an iPad](docs/research/2026-12-27-in-real-players.md). [All numbers, and what they do not show](docs/research/2026-12-26-speed.md): measure your own game.
 
 ### The rules of the stores
 
@@ -134,7 +134,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
-**Two tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game. It ran 7 to 10 times as fast on a PC, and QuickJS adds some 0.3 MB to the game that way. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app.
+**Two tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game. Scripts ran [6 to 8 times as fast on a phone, an iPad and a Mac](docs/research/2026-12-27-in-real-players.md#modules-as-c), and QuickJS adds some 0.3 MB to the game that way. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app.
 
 ## What it runs, and what each part adds
 
