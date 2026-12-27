@@ -18,6 +18,6 @@ static partial class Engine
 		context.Invoke(f, items.AsSpan(0, x.Length));
 		if (name == "_initialize") return 0;
 		context.TakeResults(items.AsSpan(0, 1));
-		return name == "qjs_get_float64" || name == "planets" || name == "matrix" || name == "particles" ? items[0].ExpectValueF64() : (int)items[0].ExpectValueI32();
+		return name == "qjs_get_float64" || name == "run" || name == "planets" || name == "matrix" || name == "particles" ? items[0].ExpectValueF64() : (int)items[0].ExpectValueI32();
 	}
 }
