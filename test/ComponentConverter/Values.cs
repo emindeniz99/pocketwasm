@@ -424,6 +424,32 @@ static class ValueTests
                     bad += " " + Escaped(text);
             Same(bad, "", "texts, " + name);
         }
+        // Without the bytes behind it each of these is no text: a letter of two bytes, one of four, half of a pair.
+        // C# itself takes half of a pair, for its own texts may have one, so "sixteen" and "latin" are not here.
+        foreach (string name in new[] { "eight", "wide", "narrow", "large" })
+        {
+            string said = "";
+            uint tag = name == "large" ? 0x80000000u : 0;
+            foreach (
+                var (at, length) in name == "eight" || name == "wide"
+                    ? new[] { (600u, 3u), (600u, 2u), (604u, 4u), (604u, 3u) }
+                    : new[] { (620u, 2u | tag), (620u, 1u | tag), (622u, 1u | tag) }
+            )
+                said +=
+                    Error(() =>
+                            new ComponentInstance(component, new ComponentImports().Add("say", c => c[0])).Call(
+                                name + "-raw",
+                                at,
+                                length
+                            )
+                        )
+                        .Split(':')[0] + " ";
+            Same(
+                said,
+                name == "eight" || name == "wide" ? "none Trap none Trap " : "none Trap Trap ",
+                "a text that is cut, " + name
+            );
+        }
         Same(one.Call("letter", 0x10FFFFu) + " " + one.Call("letter", 0xD7FFu), "1114111 55295", "letters");
         foreach (uint c in new[] { 0x110000u, 0xD800u, 0xDFFFu, 0xFFFFFFFFu })
             Same(
@@ -467,6 +493,13 @@ static class ValueTests
             "1 -1 -1 -1 1 -1 3",
             "a memory grows to its limit"
         );
+        Same(one.Call("second") + "", "3", "a function in a second table");
+        Same(one.Call("bools") + "", (0x01010100u) + "", "each yes is a 1 for the next component");
+        // 1 + 0x200 of the lane that was loaded, 10, 5, two times 10.
+        Same(one.Call("vectors", 10u) + "", (1 + 0x200 + 10 + 5 + 20) + "", "vectors");
+        // 1: at the start of the first module nothing was there yet. 100 from the memory, and two functions.
+        Same(one.Call("filled") + "", "21101", "places that are filled after the start of their module");
+        Same(one.Call("hello") + "", "hello", "a text in a memory that no code uses");
         Same(one.Call("other") + "", "1", "one that cannot grow");
         Same(
             one.Call("unused", 0u) + " " + one.Call("unused", 1u) + " " + one.Call("unused", 2u),
@@ -563,6 +596,11 @@ static class ValueTests
             Error(() => Get("odd", "things")).Contains("not what its user says").ToString(),
             "True",
             "a plugin whose function gives something else"
+        );
+        Same(
+            new ComponentInstance(Get("errors"), null).Call("why") + "",
+            "",
+            "an error context for another component: its message may be empty"
         );
         ComponentModule returns = Get("returns");
         string Gives(string name)
