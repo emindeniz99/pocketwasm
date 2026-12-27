@@ -44,7 +44,7 @@ Programs that look at the answer go on with one thread. Some do not look: Tensor
 
 ## A host that runs the threads
 
-`Begin` and `Notify` are enough for more, in some 40 lines of C# outside of the core: [test/Threads/Program.cs](../test/Threads/Program.cs). `thread-spawn` puts the thread in a queue. The host makes another instance with the same memory for it, and all of them take turns until the first call is done. Mutexes, channels and `join` of Rust work so, and threads that wait for each other by turns.
+`Begin` and `Notify` are enough for more, in some 40 lines of C# outside of the core: [test/Threads/Program.cs](../test/Threads/Program.cs). Its store has `AnyOrder = true`: threads go on by turns wherever each of them stands, because each has a stack of its own and `malloc` has a lock. `thread-spawn` puts the thread in a queue. The host makes another instance with the same memory for it, and all of them take turns until the first call is done. Mutexes, channels and `join` of Rust work so, and threads that wait for each other by turns.
 
 ## What it costs
 

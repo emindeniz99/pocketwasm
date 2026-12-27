@@ -54,6 +54,9 @@ static class Atomics
         long clock = long.MaxValue - 5000;
         HostFunction h = c => 0;
         var store = new Store { Now = () => clock };
+#if !WASM_NO_PAUSE
+        store.AnyOrder = true;
+#endif
         var memory = new Memory(store, 1, 2) { Shared = true };
         var imports = new Imports().Add("e", "h", "i:i", c => h(c)).Add("e", "m", memory);
         imports.Add("e", "own", new Memory(store, 1, 2));

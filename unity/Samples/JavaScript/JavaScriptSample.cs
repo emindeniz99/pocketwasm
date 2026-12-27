@@ -47,7 +47,7 @@ namespace WasmCore.Samples
                 quickjs.Place = Address;
                 quickjs.SignedName = "quickjs";
             }
-            scripts.AddTo(quickjs.Imports).MissingFunctionsTrap = true; // of modules and other things that this game has no use for
+            scripts.AddTo(quickjs.Imports);
             string library = Resources.Load<TextAsset>("heroes").text;
             saved = gameObject.AddComponent<WasmSavedStart>();
             // Another library is another start. This sum is the same on each device, that of GetHashCode is not.

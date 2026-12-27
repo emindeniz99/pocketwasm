@@ -5,32 +5,36 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 200.2 | 194.6 |
-| **Tiny**, for modules from a server | 130.2 | 122.7 |
-| Validator | 9.2 | 12.8 |
-| SIMD | 9.8 | 11.6 |
-| Relaxed SIMD | 0.2 | 0.5 |
-| Exceptions | 3.7 | 4.9 |
-| Tail calls | 0.0 | 0.6 |
-| Typed references | 23.9 | 24.3 |
-| Objects | 19.1 | 19.4 |
-| Other memories | 2.1 | 1.8 |
-| Memory in pieces | 1.1 | 2.1 |
-| WASI | 3.9 | 5.3 |
-| Saved states | 5.3 | 7.3 |
-| Saved starts | 1.7 | 3.0 |
-| Pausing | 5.8 | 6.4 |
-| Stacks | 6.3 | 8.3 |
-| Joining | 4.4 | 5.8 |
-| Services | 23.8 | 24.7 |
-| Calls of a trap | 3.3 | 3.7 |
-| Unity components | 17.1 | 21.4 |
-| Modules from a server | 3.2 | 3.5 |
-| Kept modules | 3.4 | 3.6 |
-| Programs for threads | 3.8 | 2.3 |
-| Signed modules | 6.4 | 8.9 |
-| Component Model | 99.6 | 92.7 |
-| Async in components | 21.2 | 20.5 |
+| **Full**, which a new project has | 201.4 | 195.2 |
+| **Tiny**, for modules from a server | 130.6 | 122.4 |
+| Validator | 10.4 | 11.7 |
+| SIMD | 10.7 | 11.9 |
+| Relaxed SIMD | 1.1 | 0.6 |
+| Exceptions | 4.0 | 4.8 |
+| Tail calls | 0.7 | 0.4 |
+| Typed references | 24.6 | 23.9 |
+| Objects | 19.4 | 19.2 |
+| Other memories | 2.3 | 1.4 |
+| Memory in pieces | 2.4 | 1.3 |
+| WASI | 4.9 | 4.1 |
+| Saved states | 6.9 | 7.0 |
+| Saved starts | 3.3 | 2.1 |
+| Pausing | 7.6 | 6.4 |
+| Stacks | 7.1 | 7.0 |
+| Joining | 4.9 | 6.0 |
+| Services | 24.7 | 24.3 |
+| Calls of a trap | 5.0 | 3.4 |
+| Unity components | 17.4 | 20.7 |
+| Modules from a server | 3.5 | 3.8 |
+| Kept modules | 3.7 | 2.9 |
+| Programs for threads | 3.2 | 3.0 |
+| The browser's engine | 0.3 | 0.1 |
+| Signed modules | 5.1 | 9.2 |
+| One class for all guests | 42.5 | 36.1 |
+| Plugins for them | 12.2 | 8.5 |
+| Scripts for them | 26.2 | 23.7 |
+| Component Model | 98.3 | 93.3 |
+| Async in components | 20.8 | 20.2 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.

@@ -1,0 +1,162 @@
+# Faults of what lets a browser run modules, src/WasmCore/Counter.cs and Glue.cs: browser.py. The form is that of faults.txt.
+# What a step may cost in time, only a browser shows: test/Browser/web.sh attacks.
+
+a loop goes round without a payment
+Counter.cs
+< Begins(Look); Opens(now);
+> Begins(Pay); Opens(now);
+
+a payment does not look whether steps are left
+Counter.cs
+< cost); Less(s, wide); break; case Fill:
+> cost).Byte(0x7D).At(0x24, steps); break; case Fill:
+
+a function that calls is free
+Counter.cs
+< case 0x10: // call
+> case 0x10: Skip(); continue;
+
+a tail call through a table is free
+Counter.cs
+< case 0x13: // return_call_indirect
+> Skip(); Skip(); plain = false; continue; case 0x13: Skip(); Skip(); continue; case 0x13 + 0x1000:
+
+a tail call through a reference is free
+Counter.cs
+< case 0x15: // return_call_ref
+> Skip(); plain = false; continue; case 0x15: Skip(); continue; case 0x15 + 0x1000:
+
+a branch with much work in it is free
+Counter.cs
+< cost = count; }
+> ; }
+
+memory.fill costs one step
+Counter.cs
+< case 11: // memory.fill what = Fill; break;
+> what = Fill; break; case 11: break;
+
+table.fill costs one step
+Counter.cs
+< case 17: // table.fill: 18 to 30 ns
+> what = Elements; cost = 3; break; case 17: break; case 17 + 1000:
+
+memory.grow does not ask how much is left
+Counter.cs
+< p = start; Cut(Memory, 0);
+> p = start;
+
+memory.grow in a small function does not ask
+Counter.cs
+< count += GrowMemory; plain = false;
+> count += GrowMemory;
+
+what memory.grow gave is not counted
+Counter.cs
+< .Byte(0x86).Byte(0x7D).At(0x24, left).Byte(0x0B)
+> .Byte(0x86).Byte(0x7C).At(0x24, left).Byte(0x0B)
+
+a table grows and nobody counts it
+Counter.cs
+< what = Table; cost = U();
+> cost = U();
+
+the module itself may change the counter
+Counter.cs
+< Known(steps);
+> Skip();
+
+a module keeps names of its own beside those of the counter
+Counter.cs
+< s.Name("f" + i).Byte(0).U(functions[i]);
+> s.Name(m.Exports[i].Name).Byte(0).U(functions[i]);
+
+the start function is forgotten
+Counter.cs
+< list[n++] = m.Start;
+> ;
+
+objects are taken, though no browser limits them
+Counter.cs
+< if (op <= 1 || op >= 6 && op <= 10)
+> if (op <= 1 || op >= 7 && op <= 10)
+
+a table may keep exceptions
+Counter.cs
+< if (!IsHarmless(one.Type))
+> if (!IsHarmless(one.Type) && false)
+
+an instruction that is not known is no reason to refuse
+Counter.cs
+< else if (op > 0x113)
+> else if (op > 0x11300)
+
+a family of types is taken, which the browser refuses at the first instance
+Counter.cs
+< if (f.Group > 1 || f.Super >= 0 || !f.Final)
+> if (f.Group > 1 || f.Super >= 0)
+
+a clause of try_table is read with a wrong length
+Counter.cs
+< if (kind < 2) Skip();
+> if (kind < 1) Skip();
+
+C# runs below a deep module without a look at the stack
+Glue.cs
+< Often + "V"
+> Often + "S"
+
+the look is not remembered, so each call makes one
+Glue.cs
+< + AtSeen + "\u000B"
+> + AtTop + "\u000B"
+
+the module goes on when C# has an exception
+Glue.cs
+< \u0010\0\u0004@\0\u000B
+> \u0010\0\u0004@\u0001\u000B
+
+results of C# go to the wrong place
+Glue.cs
+< Load(s.At(0x20, at), f.Results[i], i);
+> Load(s.At(0x20, at), f.Results[i], 0);
+
+steps that C# took are not taken from the module
+Glue.cs
+< "A\u0001\u0011\u0002\0"
+> "A\0\u0011\u0002\0"
+
+a variable with a name does not reach C#
+Glue.cs
+< Store(save.Code("#\0#").U(i + 3), type, Variables + i);
+> Store(save.Code("#\0#").U(3), type, Variables + i);
+
+several results come in the wrong order
+Glue.cs
+< s.At(0x21, 1 + i);
+> s.At(0x21, f.Results.Length - i);
+
+a large payment loses its low bits, so a loop of 100 instructions is free
+Counter.cs
+< for (; x > 63 || x < -64; x >>= 7) Byte((int)x & 127 | 128);
+> for (; x > 63 || x < -64; x >>= 7) Byte(128);
+
+the flags of br_on_cast are read as two bytes
+Counter.cs
+< Skip(1); Skip(); Skip(); Skip(); Ends();
+> Skip(2); Skip(); Skip(); Skip(); Ends();
+
+table.fill costs next to nothing
+Counter.cs
+< .Code("\u00ADB").S(cost).Byte(0x86);
+> .Code("\u00ADB").S(cost).Byte(0x88);
+
+throw costs what other instructions cost
+Counter.cs
+< count += Throw;
+> ;
+
+a start function that is not there is looked up without a check
+Counter.cs
+< No("its start function is not there");
+> ;

@@ -23,7 +23,7 @@ The first seven have a class that a game can copy. The last three are one call e
 
 SQLite from sqlite.org keeps a database in memory, and `Save` gives it as bytes for one file. [samples/sqlite](../samples/sqlite) also builds it with wasi-sdk for a database that stays in a file.
 
-**A program that nobody made for this engine:** `test/Verifier` takes `aprv.wasm` of [apple-purchase-receipt-verifier](https://github.com/emindeniz99/apple-purchase-receipt-verifier), 3 MB of Rust and OpenSSL that verify purchases of Apple's stores. All 764 calls of its tests give the answers of V8, byte for byte, also on a core without any optional part. The C# class that talks to it has some 50 lines.
+**A program that nobody made for this engine:** `test/Verifier` takes `aprv.wasm` of [apple-purchase-receipt-verifier](https://github.com/emindeniz99/apple-purchase-receipt-verifier), 3 MB of Rust and OpenSSL that verify purchases of Apple's stores. All 764 calls of its tests give the answers of V8, byte for byte, also on a core without any optional part. The C# class that talks to it is [four methods without a body](guests.md#call-what-a-plugin-offers), and one function gives the program its random bytes.
 
 ### On a cheap phone
 

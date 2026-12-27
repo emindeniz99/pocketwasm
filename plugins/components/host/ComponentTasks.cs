@@ -2,6 +2,7 @@
 #if !WASM_NO_PAUSE && !WASM_NO_STACKS
 using System;
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
@@ -73,6 +74,8 @@ namespace WasmCore.Converted
         public ComponentTasks(Imports imports, Store store)
         {
             this.store = store;
+            // This knows itself when C# may come in.
+            store.AnyOrder = true;
             stacks = new Stacks(store);
             stacks.AddTo(imports);
             imports.Add("component", "ask", "iiili:l", Ask);
@@ -134,7 +137,7 @@ namespace WasmCore.Converted
             return new WasmTrap(TrapKind.Trap, why);
         }
 
-        // Of the game. A place that makes its own exception costs the app some 100 bytes more than one that calls this.
+        // Of the game. A place that makes its own exception costs the app some 50 bytes more than one that calls this.
         internal static Exception Mistake(string why)
         {
             return new InvalidOperationException(why);

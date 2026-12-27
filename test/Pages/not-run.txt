@@ -1,5 +1,6 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
+docs/browser.md | var module = new Module(bytes); | needs a browser: test/Browser/web.sh makes, calls and disposes instances that way
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
 docs/how-it-works.md | 20 02 | the same
@@ -8,6 +9,7 @@ docs/how-it-works.md |       Op        D  A  B | the same
 docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
 docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
+docs/rust-plugin.md | CARGO_PROFILE_RELEASE_DEBUG=1 | the place depends on the version of Rust. Tried by hand on 2026-12-26
 docs/scripts.md | var services = new Services | test/Languages/run.sh lua python runs both with the same calls, and needs 1 GB of tools
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
@@ -23,6 +25,7 @@ tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with an
 tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh | needs a Mac with Unity
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
+unity/MAC.md | SMALL=1 SERIAL=... | needs a Mac with Unity and a phone
 unity/README.md | unity/stage.sh MyGame | the first thing that pages.py does
 tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh runs each of these
 tools/started/README.md | node out/start.mjs plugin.wasm | the same
@@ -55,3 +58,4 @@ docs/languages.md | moon build --release | the same
 docs/languages.md | node lower.mjs -room 4 | the same
 docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/Languages/Plugin.cs calls the five plugins this way
 docs/languages.md | // Java | the same
+unity/settings.md | behaviour.Make = (module, imports, store) => | a part of a script: unity/Check/Program.cs plays it, and test/Browser/web.sh the same calls in a browser

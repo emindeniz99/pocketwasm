@@ -45,7 +45,7 @@ var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 
 The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 20 KB to the download of a game, zipped, with everything: async, streams, resources, programs. It runs on slices and [stacks](../../../docs/stacks.md) of the core, which are 6 KB more in a game that did not use them before; with `WASM_NO_PAUSE` or `WASM_NO_STACKS` it is not there. [What of it has to be C#, and what the module does](../../../docs/research/2026-12-27-values-in-the-module.md).
 
-A call costs some 3 µs more than one of a plain module on a computer, and 7 more for each function of the game that it calls, because values go through the module's list on their way. That is nothing for a shop and too much for a function that runs ten thousand times in a frame. For those take the way that follows.
+A call costs 3 µs on a computer, and 8 more for each function of the game that it calls, because values go through a list on their way. That is nothing for a shop and too much for a function that runs a thousand times in a frame. For those take the way that follows.
 
 ### Without this class
 
@@ -59,7 +59,7 @@ A game that knows the functions of a plugin when it is built can go without the 
 | room for what the game gives | `cabi_realloc` |
 | to call after a result was read | `cabi_post_game:shop/shop@1.0.0#buy` |
 
-Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` can give the imports, and a source generator write the code for them; both are not in this version yet. `test/ComponentConverter/guests.sh` shows it: guests in Rust and C, made to components and converted, pass all 355 checks of that work.
+Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` can give the imports, and a source generator writes the code for them: [docs/guests.md](../../../docs/guests.md). `test/ComponentConverter/guests.sh` makes components of the guests in Rust and C of `test/Guests`, converts them, and runs all checks of that test.
 
 Some components need the class after all, and the converter says so in a reason: one that shares a resource of the game between two of its parts, that gives a resource of its own or a stream to the game, or in which two parts with a memory each call the game.
 

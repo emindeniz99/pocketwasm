@@ -1,0 +1,2 @@
+# Faults that stand, for names.dll, files.py and attack.dll: the part and the name of the test | file:line and cause | how bad it is for a game. A line whose fault is repaired has to go out.
+files root named name, TypeScript with a browser's types | src/WasmCore.Guests/Generator/Files.cs:249: the types of a browser, which an editor takes without a tsconfig.json, have a name already | small
