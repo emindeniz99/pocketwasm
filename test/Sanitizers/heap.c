@@ -1,5 +1,5 @@
 /* heap.c: in the place of the garbage collector of il2cpp, for run.sh. Each object of C# is a block of malloc, so AddressSanitizer sees its ends, which it does not in the heap of the collector. Nothing is ever freed, no finalizer runs, and a weak reference stays. The names are those of bdwgc that libil2cpp calls.
- * HEAP_MOST: how many MB all of it may take together, 9,000 without it. Then the program is told that there is no memory, as by the collector.
+ * HEAP_MOST: how many MB all of it may take together, 6,000 without it. Then the program is told that there is no memory, as by the collector.
  */
 #include <pthread.h>
 #include <stddef.h>
@@ -17,7 +17,7 @@ static void *get(size_t size) {
     return calloc(1, size);
 }
 
-void GC_init(void) { const char *mb = getenv("HEAP_MOST"); most = (mb ? strtoull(mb, NULL, 10) : 9000) << 20; }
+void GC_init(void) { const char *mb = getenv("HEAP_MOST"); most = (mb ? strtoull(mb, NULL, 10) : 6000) << 20; }
 void *GC_malloc(size_t size) { return get(size); }
 void *GC_malloc_atomic(size_t size) { return get(size); }
 void *GC_malloc_uncollectable(size_t size) { return get(size); }

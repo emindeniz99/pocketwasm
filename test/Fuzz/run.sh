@@ -48,10 +48,10 @@ if [[ "$target" =~ ^(module|unchecked|calls)$ && ! -e "$learned/seeded" ]]; then
   if [ -n "${OFFICIAL:-}" ]; then find "$cache/../tests-3.0" -name '*.wasm' -size -2k -printf '%s %p\n' | sort -n | awk '!seen[$1]++ { print $2 }' | xargs -I{} cp {} "$learned/"; fi
   touch "$learned/seeded"
 fi
-export FUZZ="$target"; code=0; "$driver" --target_path=dotnet --target_arg="$out/fuzz.dll" "$learned" "$out/kept" -max_total_time="${2:-3600}" -timeout=20 -rss_limit_mb=0 -max_len=4096 -artifact_prefix="$found/" -fork="${3:-1}" -ignore_crashes=1 -ignore_timeouts=1 -ignore_ooms=1 > "$out/log" 2>&1 || code=$?
+export FUZZ="$target"; code=0; "$driver" --target_path=dotnet --target_arg="$out/fuzz.dll" "$learned" "$out/kept" -max_total_time="${2:-3600}" -timeout=20 -report_slow_units=30 -rss_limit_mb=0 -max_len=4096 -artifact_prefix="$found/" -fork="${3:-1}" -ignore_crashes=1 -ignore_timeouts=1 -ignore_ooms=1 > "$out/log" 2>&1 || code=$?
 grep -E '^#[0-9]+: ' "$out/log" | tail -1; ls "$found" | wc -l | sed 's/$/ files that end wrong/'
 if [ -n "${SMALL:-}" ] && [ -z "${OFFICIAL:-}" ]; then
-  mkdir "$out/small"; "$driver" --target_path=dotnet --target_arg="$out/fuzz.dll" -merge=1 -timeout=20 -rss_limit_mb=0 -max_len=1024 "$out/small" "$out/kept" "$learned" > "$out/merge" 2>&1 || true
+  mkdir "$out/small"; "$driver" --target_path=dotnet --target_arg="$out/fuzz.dll" -merge=1 -timeout=20 -report_slow_units=30 -rss_limit_mb=0 -max_len=1024 "$out/small" "$out/kept" "$learned" > "$out/merge" 2>&1 || true
   pack "$out/small" "$target"
 fi
 [ "$(ls "$found" | wc -l)" = 0 ]

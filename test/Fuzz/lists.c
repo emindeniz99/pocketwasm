@@ -97,7 +97,7 @@ static u32 look_(int *many) {
 	list[n] = 0;
 	for (char *p = list; n && p <= list + n; p += strlen(p) + 1) {
 		path_ = p; own = 0; ownSize = 0; TRY(r, get_(0)); if (r == -1000 || r < 0) { continue; }
-		u32 size_of = r; u8 *b = malloc(size_of ? size_of : 1); own = b; ownSize = size_of; TRY(r, get_(1));
+		u32 size_of = r; u8 *b = calloc(1, size_of ? size_of : 1) /* as an array of C#: holes stay as they are */; own = b; ownSize = size_of; TRY(r, get_(1));
 		u32 one_ = 2166136261u; for (char *c = p; *c; c++) one_ = (one_ ^ (u8)*c) * 16777619u; one_ = (one_ ^ size_of) * 16777619u;
 		if (r == size_of) for (u32 i = 0; i < size_of; i++) one_ = (one_ ^ b[i]) * 16777619u;
 		h += one_; ++*many; free(b);
