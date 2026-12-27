@@ -3,6 +3,9 @@
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- The test counts what the processor does for all threads. Without these lines .NET compiles the generator a second time beside it, and 300 classes took 0.8 to 2.1 s in place of 0.4. -->
+    <TieredCompilation>false</TieredCompilation>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NoWarn>$(NoWarn);NU1608;NU1605;RS1035</NoWarn>
   </PropertyGroup>
