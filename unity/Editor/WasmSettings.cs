@@ -300,7 +300,7 @@ namespace WasmCore.Editor
                 Inside = "WASM_GUESTS",
                 IsExtra = true,
                 Text =
-                    "scripts run 5 times as fast, and their calls into the game 3 times. For Engines/quickjs.wasm of this package and no other file: ScriptHost finds out by itself. "
+                    "scripts run 4.5 times as fast, and their calls into the game 3 times. For Engines/quickjs.wasm of this package and no other file: ScriptHost finds out by itself. "
                     + "Worth it for scripts that work in each frame, not for an event now and then. The editor and builds with Mono run scripts as without it",
                 Without = "scripts in JavaScript are interpreted",
             },
