@@ -1099,7 +1099,11 @@ static class Program
         Is(
             "a call that nobody runs any more",
             Lines(),
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
             "Warning: WebAssembly: calls: frame is not called, because a call that another script began stands in the middle of its work for 5 seconds. Use Begin of this component, which goes on when the object of the script ends"
+#else
+            ""
+#endif
         );
         one = calls("frame");
         Frames(1);
