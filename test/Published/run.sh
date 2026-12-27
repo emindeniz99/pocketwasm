@@ -22,10 +22,12 @@ for way in ${ONLY:-loader converted}; do
   echo "== $way"; "${app[@]}" "$list" "$files" "$out/wasi2http.wasm" "$out/wasi3.wasm" "$out/http3.wasm" "$@" || code=1
 done
 # What publish.mjs puts in and says: pages.py publishes one that needs nothing.
-says() { # NAME WHAT: the lines behind the size
+says() { # NAME WHAT [-known]: the lines behind the size
   local got; [ -f "$files/$1.wasm" ] || return 0
-  got="$(node "$core/plugins/components/publish.mjs" test 1 "$files/$1.wasm" "$out/published.wasm" | sed -n 2,3p | tr '\n' ';')"; [ "$got" = "plugins in it: $2;" ] || { echo "WRONG publish.mjs says of $1: $got"; code=1; }
+  got="$(node "$core/plugins/components/publish.mjs" ${3:-} test 1 "$files/$1.wasm" "$out/published.wasm" | sed -n 2,3p | tr '\n' ';')"; [ "$got" = "plugins in it: $2;" ] || { echo "WRONG publish.mjs says of $1 ${3:-}: $got"; code=1; }
 }
-says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs, ConvertedComponent.cs or a class with [Guest] for functions with texts, lists or records"
+says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs, ComponentTasks.cs, ConvertedComponent.cs"
 says logging-to-stdout "wasi2, wasi3;C# beside the core: ComponentTasks.cs, ConvertedComponent.cs"
+says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs" -known
+says zed-html "wasi2;C# beside the core: none" -known
 exit $code

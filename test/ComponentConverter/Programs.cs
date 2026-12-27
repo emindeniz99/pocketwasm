@@ -134,7 +134,7 @@ static class Programs
                 byte[][] files = wasi.Where((x, i) => i == 0 || i == 2 == p[0].StartsWith("3-"))
                     .Prepend(File.ReadAllBytes(Path.Combine(from, p[0])))
                     .ToArray();
-                byte[] made = Program.Convert(tool, files);
+                byte[] made = Program.Convert(tool, p[0].StartsWith("3-"), files);
                 problem = One(from, made, Path.Combine(empty, p[0]), p);
             }
             catch (WasmTrap e)
