@@ -149,6 +149,11 @@ namespace WasmCore
         const int PageLog = 16;
 #endif
 
+#if WASM_ATOMICS
+        /// <summary>Whether it is one that agents may share: a module that imports a shared memory takes no other. Set it before.</summary>
+        public bool Shared;
+#endif
+
         /// <summary>A memory for modules to import.</summary>
         public Memory(Store store, int pages, int maxPages = 65536)
             : this(store, (long)pages, maxPages) { }
@@ -173,11 +178,19 @@ namespace WasmCore
 #if !WASM_NO_MEMORIES
         internal override bool Fits(Item wanted)
         {
+#if WASM_ATOMICS
+            if (Shared != wanted.Shared)
+                return false;
+#endif
             return Wide == wanted.Wide && PageLog == wanted.PageLog && Inside(Pages, Max, wanted);
         }
 #else
         internal override bool Fits(Item wanted)
         {
+#if WASM_ATOMICS
+            if (Shared != wanted.Shared)
+                return false;
+#endif
             return Inside(Pages, Max, wanted);
         }
 #endif

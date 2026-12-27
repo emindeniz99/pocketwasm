@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# run.sh [OUT] [SEED]: builds the converters, runs check.py against known.txt, a minute. RANDOM_ONES=1: also 6,000 components at random in four ways and 60,000 damaged ones, five minutes; these print kinds of differences and judge nothing, because each fault of known.txt shows there again.
-# WASMTIME: wasmtime 52 or newer. Needs what the two build.sh of the converters need, wasm-tools 1.264, Python 3 and .NET 10.
+# run.sh [OUT] [SEED]: builds the converter, runs check.py against known.txt, a minute. RANDOM_ONES=1: also 6,000 components at random in three ways and 60,000 damaged ones, five minutes; these print kinds of differences and judge nothing, because each fault of known.txt shows there again.
+# WASMTIME: wasmtime 52 or newer. Needs what the build.sh of the converter needs, wasm-tools 1.264, Python 3 and .NET 10.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; mkdir -p "${1:-${TMPDIR:-/tmp}/attack-join}"; out="$(cd "${1:-${TMPDIR:-/tmp}/attack-join}" && pwd)"; seed="${2:-1}"; built="$("$here/build.sh")" || exit 1; code=0
 python3 "$here/check.py" "$built" "$out" "$here/known.txt" || code=1

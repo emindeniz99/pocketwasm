@@ -50,4 +50,4 @@ cat > "$copy/app/app.csproj" <<'X'
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup><ItemGroup><ProjectReference Include="../src/WasmCore/WasmCore.csproj" /></ItemGroup></Project>
 X
 dotnet build "$copy/app" -c Release -v q -nologo -clp:NoSummary -o "$copy/out" > "$copy/log" || { grep -m 5 error "$copy/log"; exit 1; }
-dotnet "$copy/out/app.dll" "$modules/plain.wasm" "$modules/quickjs-alone.wasm" "$bench/programs/games.js" ${1:+"$1"} 2>&1 > /dev/null
+dotnet "$copy/out/app.dll" "$modules/plain.wasm" "$modules/quickjs-alone.wasm" "$bench/programs/games.js" ${1:+"$1"} 2>&1 > /dev/null # only what it says on the second stream

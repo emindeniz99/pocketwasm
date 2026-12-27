@@ -20,6 +20,10 @@ Leave these for a tool or an editor: Python (32 MB), Ruby (37 MB, 323 MB of memo
 
 C# as a mod is 4 MB (1.2 MB zipped) and quick. It suits a team that wants to replace rules in C# without a new version of the game.
 
+**To run one:** [a program with a `main`](net.md#a-program-with-a-main) in .NET, or [in Unity](../unity/README.md#a-program-with-a-main). `Beside WASI` in the next table names the file of C# that some languages need too.
+
+**To make one**, take the compiler's release build and strip it. Rust with `rustc -O` alone writes 2.2 MB for a program that has 80 KB with `-C strip=symbols`. The commands for all languages stand in `test/Languages/run.sh`, each in a function such as `build_kotlin`.
+
 ## The numbers
 
 The program counts 20,000 words in a map, sorts them, throws and catches an error and prints some lines with letters outside of ASCII. "Time" is all of it, from reading the file to the last line, as IL2CPP code for x64 with `-O3` on one core of a cloud machine, one run. No phone ran it. The parts are those that the module needs beside the plain core; [features.md](features.md) has the bytes of each.
@@ -100,7 +104,7 @@ It did so for eight published files, among them MuPDF, Pyodide and DuckDB, in at
 We looked at the 213 `.wasm` files of 83 packages on npm. The core reads 166 of them as they are.
 
 - 13 have old exceptions: translate them.
-- 25 want threads. Most of these packages have a second file for one thread; take that.
-- 9 have both.
+- 25 want threads. Most of these packages have a second file for one thread; take that. With the define `WASM_ATOMICS` the core loads these 25 as well: [atomics.md](atomics.md).
+- 9 have both. Translated, they load with `WASM_ATOMICS`.
 
 A file that the core can read may still want functions of its JavaScript. `new Module(file).ImportNames` lists them.

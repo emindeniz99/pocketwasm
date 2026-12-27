@@ -52,7 +52,7 @@ static void drop_(void *p, u32 bytes) { if (!p) return; void **one = p; u32 k = 
 
 typedef struct Frame Frame;
 typedef struct { u32 resource, thing; Frame *lentTo; u32 lends; } Handle; // lentTo: 0 for one that is owned
-typedef struct { Handle *all; u32 n, room, free, cannotLeave, isBusy; } Inst;
+typedef struct { Handle *all; u32 n, room, free, cannotLeave; } Inst;
 static Inst *insts;
 static Inst *inst(u32 i) {
 	if (!insts) { u32 n = world()->insts * sizeof(Inst); insts = make(n); __builtin_memset(insts, 0, n); }
@@ -77,7 +77,7 @@ static void removeHandle(Inst *i, u32 k) { i->all[k] = (Handle){0, i->free, 0, 0
 // ---- calls that run, the newest first
 
 typedef struct Loan { struct Loan *next; Inst *inst; u32 handle; } Loan;
-struct Frame { Frame *up; const Call *call; u32 results, borrows, context, wasBusy; Loan *loans; u64 slots[17]; };
+struct Frame { Frame *up; const Call *call; u32 results, borrows, context; Loan *loans; u64 slots[17]; };
 static Frame *now;
 static u32 contextNow;
 
@@ -87,20 +87,16 @@ EXPORT(reset) void reset(void) { contextNow = 0; }
 
 static void mayLeave(u32 i) { if (inst(i)->cannotLeave) trap(); }
 
-// Calls a function of a component by its place in the table, in a task of its own that may not call out.
-static u32 calls(u32 i, u32 f, u32 a, u32 b, u32 c, u32 d, int isRealloc) {
-	Inst *its = inst(i); u32 was = its->cannotLeave, kept = contextNow, r = 0;
-	its->cannotLeave = 1; contextNow = 0;
-	if (isRealloc) r = ((u32 (*)(u32, u32, u32, u32))f)(a, b, c, d); else ((void (*)(u32))f)(a);
-	its->cannotLeave = was; contextNow = kept;
-	return r;
-}
 
 static void within(u32 memory, u32 at, u32 bytes, u32 align) { if (at & (align - 1) || at + (u64)bytes > (u64)pages(memory) << 16) trap(); }
 
 static u32 allocate(const Side *s, u32 old, u32 had, u32 align, u32 bytes) {
 	if (!s->realloc) trap();
-	u32 at = calls(s->inst, s->realloc, old, had, align, bytes, 1);
+	// It runs in a task of its own that may not call out.
+	Inst *its = inst(s->inst); u32 was = its->cannotLeave, kept = contextNow;
+	its->cannotLeave = 1; contextNow = 0;
+	u32 at = ((u32 (*)(u32, u32, u32, u32))s->realloc)(old, had, align, bytes);
+	its->cannotLeave = was; contextNow = kept;
 	within(s->memory, at, bytes, align);
 	return at;
 }
@@ -212,7 +208,10 @@ static void copyText(Place a, Place b) {
 
 static void giveBack(u32 resource, u32 thing) {
 	u32 f = world()->of[resource - 1].drop;
-	if (f) calls(world()->of[resource - 1].home, f, thing, 0, 0, 0, 0);
+	u32 kept = contextNow;
+	contextNow = 0;
+	if (f) ((void (*)(u32))f)(thing);
+	contextNow = kept;
 }
 
 static void copyHandle(const Type *t, Place a, Place b, Frame *lends, Frame *borrows) {
@@ -244,6 +243,12 @@ EXPORT(drop) void drop(u32 i, u32 resource, u32 k) {
 	removeHandle(inst(i), k);
 	if (h.lentTo) h.lentTo->borrows--; else giveBack(resource, h.thing);
 }
+
+// For the game, which is no instance: it holds things, never handles.
+static Frame game;
+EXPORT(take) u32 take(u32 i, u32 resource, u32 k) { Handle h = *handle(inst(i), k, resource); if (h.lentTo || h.lends) trap(); removeHandle(inst(i), k); return h.thing; }
+EXPORT(lend) u32 lend(u32 i, u32 resource, u32 thing) { game.borrows++; return addHandle(inst(i), (Handle){resource, thing, &game, 0}); }
+EXPORT(end) void end(u32 resource, u32 thing) { giveBack(resource, thing); }
 
 // ---- one value from here to there
 
@@ -299,9 +304,8 @@ static void copy(const Type *t, Place a, Place b, Frame *f) {
 
 EXPORT(begin) u64 *begin(const Call *c) {
 	mayLeave(c->from.inst);
-	if (inst(c->to.inst)->isBusy || c->to.inst == c->from.inst) trap();
 	Frame *f = make(sizeof(Frame));
-	*f = (Frame){.up = now, .call = c, .context = contextNow, .wasBusy = inst(c->from.inst)->isBusy};
+	*f = (Frame){.up = now, .call = c, .context = contextNow};
 	now = f;
 	return f->slots;
 }
@@ -320,23 +324,31 @@ EXPORT(enter) void enter(void) {
 		f->slots[0] = to;
 	}
 	copy(t, a, b, f);
-	inst(c->from.inst)->isBusy = inst(c->to.inst)->isBusy = 1;
 	contextNow = 0;
+}
+
+// It takes what the function gave, in the type that this has as a register.
+static void callAfter(u32 f, const Type *t, u64 given) {
+	while (t && t->registers == 1 && (t->kind == RECORD || t->kind == TUPLE || t->kind == FIXED)) t = t->of[0].type;
+	if (!t) ((void (*)(void))f)();
+	else if (t->registers > 1) ((void (*)(u32))f)(given);
+	else if (t->kind == S64 || t->kind == U64) ((void (*)(u64))f)(given);
+	else if (t->kind == F32) { union { u32 bits; float x; } as = {given}; ((void (*)(float))f)(as.x); }
+	else if (t->kind == F64) { union { u64 bits; double x; } as = {given}; ((void (*)(double))f)(as.x); }
+	else ((void (*)(u32))f)(given);
 }
 
 EXPORT(leave) void leave(void) {
 	Frame *f = now; const Call *c = f->call; const Type *t = c->result;
-	u32 raw = f->slots[0];
+	u64 given = f->slots[0]; u32 raw = given;
 	if (f->borrows) trap();
 	if (t) {
 		int isLong = t->registers > 1;
 		if (isLong) { within(c->to.memory, raw, t->size, t->align); within(c->from.memory, f->results, t->size, t->align); }
-		u64 given = f->slots[0];
 		copy(t, (Place){&c->to, raw, isLong ? 0 : &given}, (Place){&c->from, f->results, isLong ? 0 : f->slots}, f);
 	}
 	while (f->loans) { Loan *l = f->loans; l->inst->all[l->handle].lends--; f->loans = l->next; drop_(l, sizeof(Loan)); }
-	if (c->after) { Inst *i = inst(c->to.inst); i->cannotLeave = 1; if (t) ((void (*)(u32))c->after)(raw); else ((void (*)(void))c->after)(); i->cannotLeave = 0; }
-	inst(c->to.inst)->isBusy = 0; inst(c->from.inst)->isBusy = f->wasBusy;
+	if (c->after) { Inst *i = inst(c->to.inst); i->cannotLeave = 1; callAfter(c->after, t, given); i->cannotLeave = 0; }
 	contextNow = f->context;
 	now = f->up;
 	// Its registers are read once more, before anybody else can ask for a frame.

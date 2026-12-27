@@ -10,6 +10,7 @@ A file NAME.txt has a line for each command, with tabs between the fields:
 A value is i:NUMBER, f:BITS, d:BITS, b:0 or b:1, c:NUMBER, s:HEX, n (none), [ VALUES ], < NAME [VALUE] > for a case, { NAMES } for flags.
 """
 from concurrent.futures import ThreadPoolExecutor
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -88,6 +89,10 @@ def convert_all(folder, out):
         list(pool.map(lambda f: convert(f, folder, out), sorted(folder.glob("**/*.wast"))))
 
 
+# Two at the same time: the second one waits, and finds what the first one made.
+home.mkdir(exist_ok=True, parents=True)
+lock = open(home / "components.lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX)
 out, spec = home / "components", home / "component-model"
 if not (out / "complete").exists():
     if not (spec / ".git").exists():

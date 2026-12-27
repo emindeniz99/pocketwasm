@@ -1,8 +1,18 @@
 # Attacks on the converters of components
 
-Done on 2026-12-26 at 1dd1a996a by the session that attacked the core before. `plugins/components/join` (`join.wasm`) shall make a module of a component on the phone. `tools/join-component` does it on the developer's computer and writes the C# as well. The attacker is whoever made the component. The judges are wasmtime 52 and the loader in C#. Tests: [test/AttackJoin](../../test/AttackJoin/README.md). Nothing in `src`, `plugins` or `tools` was changed.
+Done on 2026-12-26 by an AI agent that did not write them and had attacked the core before. `plugins/components/join` (`join.wasm`) shall make a module of a component on the phone. `tools/join-component` does it on the developer's computer and writes the C# as well. The attacker is whoever made the component. The judges are wasmtime 52 and the loader in C#. Tests: [test/AttackJoin](../../test/AttackJoin/README.md). Nothing in `src`, `plugins` or `tools` was changed.
 
 **In none of these tests did a component reach the game's memory or put a word of its own into the C#. The bad faults hit right components, which get wrong data or stop.** 89 tests with a name, 35 known faults with some 20 causes, all in [known.txt](../../test/AttackJoin/known.txt).
+
+## Repaired on the same day
+
+`tools/join-component` is gone, and nothing of what follows stands in `join.wasm` or the loader any more. The tests now run without a known fault, together with 6,000 random components that give the same in the converter, the loader and wasmtime, and 60,000 damaged ones.
+
+- **The time of small files** is counted in steps of the engine and not by a clock. `ComponentConverter.MostSteps` is 20 million and 500 for each byte of the files. Good ones take 10 to 90 for each byte. Names and types of functions are found by a hash, so a file of 1 MB with 60,000 names takes 48 million steps.
+- **The loader** counts work too: a million and 32 for each byte. Good components need up to 2 for each byte. A file of 10 KB that asked for 200,000 types ends after 0.2 s in place of 0.9.
+- **Start functions** run module by module. When one runs before the data or tables of a later module, code writes these.
+
+One thing stays by design: all parts of a converted component share one memory.
 
 ## What broke, worst first
 
@@ -46,7 +56,7 @@ Done on 2026-12-26 at 1dd1a996a by the session that attacked the core before. `p
 
 - **The class for C#:** when the tool runs out of memory it says nothing (`make`, `join.c:16`). Set a text first. A saved result needs a name made of the bytes of the component, of its plugins and of the converter, for a component's own name can be anybody's.
 - **Check the result before you trust it.** 1 to 2 in 100 damaged files gave a module that only the engine's validator refused. So a build without the validator must not run this tool.
-- `feat/csharp-wasm-bindings` has a design and no code (e04631a21), so there was nothing to attack.
+- The planned C# classes with `[Guest]` had a design and no code that day, so there was nothing to attack.
 
 ## What nobody tried
 

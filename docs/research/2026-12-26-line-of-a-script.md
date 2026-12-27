@@ -16,7 +16,7 @@ The notes stand in the text itself, so csharp-js-engine and Node say the same li
 
 ## Is it right?
 
-`tools/scripts/test/lines.mjs` fails in eight ways on four engines: directly, in a function of another file, in a timer, after an `await`, in a promise that nobody waits for. Each engine said the right line each time. A loop without an end was tried on WasmCore alone, since the others have no limit.
+`tools/scripts/test/lines.mjs` fails in nine ways on four engines: directly, in a function of another file, in a timer, after an `await`, in a promise that nobody waits for. Each engine said the right line each time. A loop without an end was tried on WasmCore alone, since the others have no limit.
 
 ## What it costs
 
@@ -24,17 +24,17 @@ The notes stand in the text itself, so csharp-js-engine and Node say the same li
 
 | Script | Bytes | With Brotli | Steps |
 |---|---|---|---|
-| `offer.ts` | +1.0 % | +0.8 % | +2.7 % |
+| `offer.ts` | +1.0 % | +0.6 % | +2.7 % |
 | template countdown | +0.6 % | +0.4 % | +0.8 % |
 | template daily | +0.2 % | +0.5 % | +0.2 % |
 | template hunt | +1.4 % | +2.0 % | +4.2 % |
 | template message | +0.6 % | +0.7 % | +0.7 % |
-| template offer | +1.3 % | +1.0 % | +2.2 % |
+| template offer | +1.3 % | +1.0 % | +2.3 % |
 | template questions | +0.7 % | +0.7 % | +0.8 % |
 | template treasure | +0.5 % | +0.5 % | +0.6 % |
-| template wheel | +0.6 % | +0.1 % | +0.6 % |
+| template wheel | +0.6 % | +0.5 % | +0.5 % |
 | a loop that only counts | +0.4 % | +0.2 % | +40.0 % |
-| objects and texts | +0.9 % | +1.5 % | +2.0 % |
+| objects and texts | +1.0 % | +1.5 % | +4.3 % |
 
 `build.mjs --fast` leaves the notes out. So does scriptc.
 
@@ -42,7 +42,7 @@ The notes stand in the text itself, so csharp-js-engine and Node say the same li
 
 - The line is that of a statement, or of a short function. A statement over five lines gives its first one.
 - After a function has thrown and the script caught it, the number is the one of that function until the next statement.
-- No phone has run it, and no real server has got a report. `unity/Trial/check.sh` did not get as far as the events here: the module `asks2.wasm` that it wants was empty in this container.
+- No phone has run it, and no real server has got a report. The dry run of the app for phones, `unity/Trial/check.sh`, passes with it as code of Unity's il2cpp for Linux.
 
 ## What it found
 

@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# mono.sh: the tests on Mono, which Unity's editor uses in a version of its own. Needs mono-runtime and libmono-cil-dev of Ubuntu, and what test/check.sh needs: run that first, it downloads the tests.
+# mono.sh: the tests on Mono, which Unity's editor uses in a version of its own. Needs mono-runtime and libmono-cil-dev of Ubuntu, and what test/check.sh needs: run that first, it downloads the tests. TICKS: the parts of the core.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$(mktemp -d "$cache/mono.XXXX")"; library=/usr/lib/mono/4.5
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$(mktemp -d "$cache/mono.XXXX")"; ticks="${TICKS:-WASM_SIGNATURES}"; library=/usr/lib/mono/4.5
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
 program() { # FOLDER
-  local parts=("$here"/../src/WasmCore/*.cs) ticks=WASM_SIGNATURES; [[ "$1" != Component* && "$1" != Wasi?* ]] || { parts+=("$here"/../src/WasmCore.Components/*.cs); ticks+=";WASM_COMPONENTS"; }
+  local parts=("$here"/../src/WasmCore/*.cs) ticks="$ticks"; [[ "$1" != Component* && "$1" != Wasi?* ]] || { parts+=("$here"/../src/WasmCore.Components/*.cs); ticks+=";WASM_COMPONENTS"; }
   local flags=(); [[ "$1" != Guests ]] || { parts+=("$here"/../src/WasmCore.Guests/*.cs); ticks+=";WASM_GUESTS"; flags=("$(. "$here/../bench/common.sh"; generator)"); }
   local more=(); case $1 in Use | Wasi) more=("$here/Safety/Build.cs") ;; WasiHttp) more=("$here/Safety/Build.cs" "$here"/../plugins/components/host/*.cs) ;; WasiMore) more=("$here"/../plugins/components/host/*.cs) ;; Random) more=("$here/Slices.cs") ;; Spec) more=("$here/Slices.cs" "$here/Safety/Build.cs") ;; esac
   mkdir -p "$out/$1"
@@ -13,8 +13,9 @@ program() { # FOLDER
   echo "$out/$1/app.exe"
 }
 code=0
-app="$(program Spec)"; for v in 2.0 3.0 own custom-page-sizes; do mono "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
+app="$(program Spec)"; for v in 2.0 3.0 own custom-page-sizes $([[ "$ticks" != *WASM_ATOMICS* ]] || echo threads); do mono "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
 app="$(program Safety)"; for part in callbacks edges attacks; do mono "$app" $part > "$out/$part.txt" || { code=1; grep WRONG "$out/$part.txt"; }; echo "$part: $(tail -1 "$out/$part.txt")"; done
+app="$(program Stacks)"; mono "$app" "$(FILL=1 TICKS="$ticks" "$here/Stacks/run.sh")" 100000 || code=1
 app="$(program Use)"; mono "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1
 app="$(program Wasi)"; read -ra arguments <<< "$(FILL=1 "$here/Wasi/run.sh")"; "$here/Wasi/small.sh" mono "$app" "${arguments[@]}" || code=1
 app="$(program Components)"; tests="$(python3 "$here/Components/prepare.py")"
@@ -27,5 +28,6 @@ app="$(program Random)"
 for i in 0 1 2; do parts=("simd tail exceptions" "" "simd operations")
   node --experimental-wasm-exnref "$here/Random/make.js" $((8000 + i)) $((i < 2 ? 2000 : 30)) "${parts[$i]}" > "$out/$i.txt"; mono "$app" "$out/$i.txt" || code=1
 done
+[[ "$ticks" != *WASM_ATOMICS* ]] || { node --experimental-wasm-exnref "$here/Random/make.js" 8003 2000 "simd tail exceptions memories atomics" > "$out/3.txt"; mono "$app" "$out/3.txt" || code=1; }
 node --experimental-wasm-exnref "$here/Random/objects.js" 8000 1000 "where simd exceptions" > "$out/objects.txt"; mono "$app" "$out/objects.txt" "" -where || code=1
 exit $code

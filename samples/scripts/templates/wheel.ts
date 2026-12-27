@@ -2,7 +2,7 @@
 import { giveDrawn, level, loadPicture, nameOf, playEffect, playSound, save, saved, showWindow, type Item } from "game"
 
 interface Prize { kind: Item["kind"]; count: number; shares: number }
-interface Settings { title: string; text: string; turn: string; won: string; close: string; picture: string; sound: string; effect: string; prizes: Prize[]; minimumLevel: number }
+interface Settings { title: string; text: string; line: string; turn: string; won: string; close: string; picture: string; sound: string; effect: string; prizes: Prize[]; minimumLevel: number }
 
 const things = (prize: Prize): Item[] => [{ kind: prize.kind, count: prize.count }]
 
@@ -14,7 +14,7 @@ export async function start(settings: Settings): Promise<void> {
   let all = 0
   for (const prize of settings.prizes) all += prize.shares
   // Up to one place behind the point, so that a rare prize does not say 0 %.
-  const chances = settings.prizes.map(prize => `${nameOf(things(prize))}: ${Math.max(0.1, Math.round(prize.shares * 1000 / all) / 10)} %`).join("\n")
+  const chances = settings.prizes.map(prize => settings.line.split("{things}").join(nameOf(things(prize))).split("{chance}").join(String(Math.max(0.1, Math.round(prize.shares * 1000 / all) / 10)))).join("\n")
   const picture = settings.picture !== "" && await loadPicture(settings.picture) ? settings.picture : null
   if (await showWindow({ title: settings.title, text: settings.text.split("{chances}").join(chances), picture, buttons: [settings.turn] }) !== 0) return
   // Null: it was drawn today, and the game ended before it was noted here.

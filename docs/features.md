@@ -2,7 +2,7 @@
 
 `tools/features.py` writes this page; change it there. Phases are those of the [list of proposals](https://github.com/WebAssembly/proposals/tree/d53053c706660f928036b846ba51108f4c09bbd2) of 2026-11-20. The core follows the text of the revision that stands beside each feature, without additions of its own.
 
-KB is what the part adds to a download: ARM64, `-Os`, zipped, at Unity's stripping levels Minimal and High. [sizes.md](sizes.md) has the other builds. A define that begins with `WASM_NO_` takes a part out of a build that has it; `WASM_PROPOSALS` adds the three that can still change.
+KB is what the part adds to a download: ARM64, `-Os`, zipped, at Unity's stripping levels Minimal and High. [sizes.md](sizes.md) has the other builds. A define that begins with `WASM_NO_` takes a part out of a build that has it; `WASM_PROPOSALS` adds the three that can still change, `WASM_ATOMICS` the atomic instructions.
 The tests are the official ones, without those about the text format.
 
 | Feature | State | Revision | Define | KB, Minimal | KB, High | Tests that pass | |
@@ -21,6 +21,7 @@ The tests are the official ones, without those about the text format.
 | memory.discard | phase 1 | [62fac131](https://github.com/WebAssembly/memory-control/tree/62fac131de7e6406c9c05b493457025c2e42a15c) | `WASM_NO_MEMORIES` | | | none yet | no official tests yet; `test/Spec/own/memories.wast` |
 | Compact import section | phase 4 | [c968af85](https://github.com/WebAssembly/compact-import-section/tree/c968af8596355ad5ba4f78a1d2b291bd136ca249) | `WASM_PROPOSALS` | 4.7 | 5.2 | 67 of 67 | all three of these are one part |
 | Wide arithmetic | phase 4 | [93d0a5a7](https://github.com/WebAssembly/wide-arithmetic/tree/93d0a5a7f5a2e09671fd1a6f1320d6af97a10b0a) | `WASM_PROPOSALS` | | | 109 of 109 |  |
+| Atomic instructions and shared memories, for one agent | phase 4 | [cc535ada](https://github.com/WebAssembly/threads/tree/cc535ada1aa21cfaa3cabf3ac73b89acef78a0a0) | `WASM_ATOMICS` | 2.7 | 3.2 | 914 of 927 | [docs/atomics.md](atomics.md). No thread starts: that is for the game. The other 13 tests expect that a module has one memory at most, which 3.0 dropped |
 | JIT interface: func.new | phase 1 | [92ca4e20](https://github.com/WebAssembly/jit-interface/tree/92ca4e20bd8d3c8cc36b5d84af3a638e5451453f) | `WASM_PROPOSALS` | | | none yet | no official tests yet; `test/Safety` |
 
 ## Parts that are not of WebAssembly
@@ -31,7 +32,9 @@ The tests are the official ones, without those about the text format.
 | Saved states | -0.1 | 3.4 |  |
 | Functions as C#, only the place for them (`WASM_COMPILED`) | 9.5 | 1.4 | [tools/to-csharp](../tools/to-csharp/README.md) |
 | Pausing | 6.6 | 5.6 | 2% of time |
+| Stacks for a plugin | ? | ? | many calls of one module by turns: [docs/stacks.md](stacks.md) |
 | Joining | 6.5 | 8.2 |  |
+| The calls of a trap | ? | ? | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
 | Files and the rest for plugins (Services) | 26.9 | 25.8 |  |
 | WASI without files | 7.8 | 7.5 |  |
 | Loader | 5.4 | 2.7 | programs that already use files get it for almost nothing |
@@ -42,8 +45,7 @@ The tests are the official ones, without those about the text format.
 
 | Proposal | Phase | |
 |---|---|---|
-| [threads](https://github.com/WebAssembly/threads) | 4 | late: C# would need locks around each memory. A shared memory and memory in pieces go together: [docs/memory.md](memory.md) |
-| [stack-switching](https://github.com/WebAssembly/stack-switching) | 3 | late: pausing (`Begin`, `Wait`) covers what a game needs of it |
+| [stack-switching](https://github.com/WebAssembly/stack-switching) | 3 | late: no compiler makes it yet. [Four functions](stacks.md) give a plugin the same without types and tags |
 | [custom-descriptors](https://github.com/WebAssembly/custom-descriptors) | 3 | late, with garbage collection |
 | [extended-name-section](https://github.com/WebAssembly/extended-name-section) | 3 | nothing to do: names of parts are for debuggers, and the core skips that section |
 | [relaxed-dead-code-validation](https://github.com/WebAssembly/relaxed-dead-code-validation) | 2 | waits: it would replace a few lines, and wrong modules of 3.0 would pass. Only when it is in the standard |

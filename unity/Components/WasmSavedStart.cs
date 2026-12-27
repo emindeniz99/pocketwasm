@@ -6,7 +6,7 @@ namespace WasmCore
     /// <summary>
     /// For a <see cref="WasmBehaviour"/> on the same object whose module has much to do at its start, such as a script engine with a library of the game: the first start does it and saves the state on the device,
     /// and the next ones go on from there. A file that is damaged, or of another module or version, is not used and is written again.
-    /// Without the tick Saved states each start is a first one.
+    /// Without the tick Saved starts each start is a first one.
     /// </summary>
     [AddComponentMenu("Scripts/WebAssembly Saved Start")]
     [RequireComponent(typeof(WasmBehaviour))]
@@ -38,7 +38,7 @@ namespace WasmCore
 
         Instance Make(Module module, Imports imports, Store store)
         {
-#if !WASM_NO_SNAPSHOTS
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
             var behaviour = GetComponent<WasmBehaviour>();
             // The device may delete what is there when it needs room, and no backup has it. No folder of its own: the code of .NET that makes one weighs 4 KB.
             var saved = new SavedStart(
