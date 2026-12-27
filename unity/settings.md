@@ -105,7 +105,7 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 
 **One class for all guests** and **Component Model** have ticks of their own and are in neither: a game needs them only when its code uses them.
 
-**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
+**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)). A game with *Tiny* does not need it: `tools/lower` translates such a module, and it wants *Translated modules* only.
 
 **The browser's engine** has a tick of its own: [WebGL](#webgl).
 
@@ -119,7 +119,7 @@ for all platforms, and Unity compiles once. A build script can set them too: `WA
 
 A module that comes with the game can run as C# of its own, for scripts 6 to 8 times as fast on a phone: `tools/to-csharp` of the repository writes that file. It needs the define `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
 
-**Translated modules** is a tick for a game with *Tiny* that runs plugins in Kotlin, Java, Dart, OCaml or MoonBit: `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ needs no tick. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
+**Translated modules** is a tick for a game with *Tiny* that runs plugins in Kotlin, Java, Dart, OCaml or MoonBit, or programs that were built for threads: `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ needs no tick. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 

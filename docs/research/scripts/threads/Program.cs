@@ -30,11 +30,16 @@ static class Program
                     imports.Add(one.Module, one.Name, memory);
                 else if (one.Kind == ExternKind.Global)
                     imports.Add(one.Module, one.Name, new Global(store, one.Type == 0x7E ? 'l' : 'i', one.Type == 0x7E ? 0 : one.Name == "__memory_base" ? 1024 : one.Name.Contains("stack") ? 1 << 20 : 0, one.Mutable));
+#if !WASM_NO_EXCEPTIONS
                 else if (one.Kind == ExternKind.Tag)
                     imports.Add(one.Module, one.Name, new Tag(store, store.Intern(one.Function)));
+#endif
                 else if (one.Kind == ExternKind.Table)
                     imports.Add(one.Module, one.Name, new Table(store, 'r', (int)one.Min));
             }
+#if WASM_LOWERED
+            Lowered.AddTo(imports);
+#endif
             try
             {
                 var i = new Instance(m, imports, store);
