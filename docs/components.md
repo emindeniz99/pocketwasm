@@ -1,10 +1,19 @@
 # Components: plugins with texts, lists and records
 
-A module of WebAssembly knows numbers and its own memory. A component is a file with modules in it that also says which types its functions take: texts, lists, records, results, resources, streams. The [Component Model](https://github.com/WebAssembly/component-model) is the standard for it, and compilers for WASI 0.2 and 0.3 make such files.
+**Most games do not need components.** Plugins in Rust, C, C++ or Go that only your game runs get the same from [a class with `[Guest]`](guests.md): texts, lists, records and objects of the game, in a plain module, with fewer tools, and scripts can use the class too. You need a component for
 
-Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this. When only your game runs the plugins, [a class with `[Guest]`](guests.md) gives plain modules the same types, and scripts too.
+- a plugin that **somebody else** made as one. [35 published ones](ready-components.md) start here;
+- a plugin **in C#**, or in JavaScript or Python as a file of its own, because their compilers make nothing else;
+- functions that the game **does not know** when it is built;
+- a program for **WASI 0.2 or 0.3**.
 
-In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
+**The app can stay without any of it.** [One command](publish-component.md) makes an ordinary module of a component before the game gets it. 20 KB of C# then read values of any type, or none, when you write the calls yourself.
+
+A module of WebAssembly knows numbers and its own memory. A component is a file with modules in it that also says which types its functions take: texts, lists, records, results, resources, streams. The [Component Model](https://github.com/WebAssembly/component-model) is the standard for it, and compilers for WASI 0.2 and 0.3 make such files. [Write a component](write-component.md) goes from an empty folder to a call in the game.
+
+## The loader
+
+It runs a component as it is, without a converter. In Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
@@ -38,71 +47,9 @@ Times are for IL2CPP on x64. A game takes the converter, unless its first start 
 
 The rest of this page is about the loader. The C# of the converter has the same names in another namespace.
 
-## A plugin in Rust
+## A plugin
 
-[samples/component](../samples/component) has a larger one, with a download, and `run.sh` runs it. First write down what the game gives and what the plugin gives, in a file `wit/shop.wit`:
-
-```wit wit/shop.wit
-package game:shop@1.0.0;
-
-interface host {
-    log: func(text: string);
-    price: func(item: string) -> option<u32>;
-}
-
-interface shop {
-    record offer { name: string, price: u32, tags: list<string> }
-    variant answer { sold(u32), refused(string) }
-    offers: func(level: u32) -> list<offer>;
-    buy: func(name: string, gold: u32) -> answer;
-}
-
-world plugin {
-    import host;
-    export shop;
-}
-```
-
-You need Rust with `rustup target add wasm32-unknown-unknown`, and [wasm-tools](https://github.com/bytecodealliance/wasm-tools/releases): take the finished file for your system, or `cargo install --locked wasm-tools`, which compiles for some minutes.
-
-The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of the interface. Without the `crate-type` no `.wasm` comes out.
-
-```sh run
-cargo new --lib shop
-cargo add --manifest-path shop/Cargo.toml wit-bindgen@0.57.1
-printf '\n[lib]\ncrate-type = ["cdylib"]\n' >> shop/Cargo.toml
-```
-
-```rust shop/src/lib.rs
-wit_bindgen::generate!({ path: "../wit", world: "plugin" });
-use exports::game::shop::shop::{Answer, Guest, Offer};
-use game::shop::host;
-
-struct Plugin;
-export!(Plugin);
-
-impl Guest for Plugin {
-    fn offers(level: u32) -> Vec<Offer> {
-        vec![Offer { name: "sword".to_string(), price: 20 + level, tags: vec!["sharp".to_string()] }]
-    }
-    fn buy(name: String, gold: u32) -> Answer {
-        match host::price(&name) {
-            None => Answer::Refused(format!("no {name} here")),
-            Some(price) if price > gold => Answer::Refused("too little gold".to_string()),
-            Some(price) => Answer::Sold(gold - price),
-        }
-    }
-}
-```
-
-```sh run
-cargo build --release --target wasm32-unknown-unknown --manifest-path shop/Cargo.toml
-wasm-tools component new shop/target/wasm32-unknown-unknown/release/shop.wasm -o shop.component.wasm
-```
-
-With this target the plugin needs only what your game gives it. `--target wasm32-wasip2` makes a component in one step, but Rust's library then asks for WASI, so you have to give it that too (below).
-
-In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as an ordinary module](scripts.md), 303 KB zipped, is far smaller.
+The rest of this page takes the shop of [Write a component](write-component.md#the-interface): its interface `wit/shop.wit` and its file `shop.component.wasm`. [samples/component](../samples/component) has a larger one, with a download, and `run.sh` runs it.
 
 ## Call it from C#
 
