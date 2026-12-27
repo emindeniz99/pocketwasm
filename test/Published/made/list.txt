@@ -1,0 +1,8 @@
+js | made/make.sh | | test:tools/shop@1.0.0#offers | [ "tea" "moon" "sword" ] | ^ok\(\[\[tea, 4\], \[sword, 340\]\]\)$
+qjs | made/make.sh | | test:tools/shop@1.0.0#offers | [ "tea" "moon" "sword" ] | ^ok\(\[\[tea, 4\], \[sword, 340\]\]\)$
+python | made/make.sh | | test:tools/shop@1.0.0#offers | [ "tea" "moon" "sword" ] | ^ok\(\[\[tea, 4\], \[sword, 340\]\]\)$
+rust | made/make.sh | | test:tools/shop@1.0.0#offers | [ "tea" "moon" "sword" ] | ^ok\(\[\[tea, 4\], \[sword, 340\]\]\)$
+go | made/make.sh | | test:tools/shop@1.0.0#offers | [ "tea" "moon" "sword" ] | ^ok\(\[\[tea, 4\], \[sword, 340\]\]\)$
+c | made/make.sh | | test:tools/shop@1.0.0#offers | [ "tea" "moon" "sword" ] | ^ok\(\[\[tea, 4\], \[sword, 340\]\]\)$
+cargo-component | made/make.sh | | test:tools/shop@1.0.0#offers | [ "tea" "moon" "sword" ] | ^ok\(\[\[tea, 4\], \[sword, 340\]\]\)$
+csharp | made/make.sh | | test:tools/shop@1.0.0#offers | [ "tea" "moon" "sword" ] | ^ok\(\[\[tea, 4\], \[sword, 340\]\]\)$

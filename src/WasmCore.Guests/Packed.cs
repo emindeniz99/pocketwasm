@@ -134,6 +134,12 @@ namespace WasmCore.Generated
             return this;
         }
 
+        /// <summary>Whether the script left the value out. null is one that it gave.</summary>
+        public bool IsMissing()
+        {
+            return at >= end;
+        }
+
         /// <summary>Whether the value is null or missing. Then it is read.</summary>
         public bool IsNull()
         {
@@ -316,6 +322,10 @@ namespace WasmCore.Generated
                 while (k < size && start + k < names.Length && names[start + k] == came[from + k])
                     k++;
                 int stop = start + k;
+                // A name has no blank: "easy hard" is none, though it stands there.
+                for (int j = 0; j < k; j++)
+                    if (names[start + j] == ' ')
+                        return -1;
                 if (k == size && (stop == names.Length || names[stop] == ' '))
                     return i;
                 int next = names.IndexOf(' ', start);

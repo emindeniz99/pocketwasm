@@ -15,7 +15,7 @@ Read [README.md](README.md), then [docs/decisions.md](docs/decisions.md): what i
 - `tools/format.sh` gives all C# one form; `test/check.sh` fails when it did not run. A script that looks for code in a `.cs` file does it with `tools/find_code.py`, never by lines and blanks.
 - `test/check.sh` before each push, ten minutes; `test/check.sh -help` names its parts. After a change of the core also `test/il2cpp.sh` and `test/mono.sh`: .NET hides faults that a phone or the editor shows. After a change below `unity` or of what `unity/Trial` carries, `unity/check.sh` and `unity/Trial/check.sh`. After a change of the tests, or a new part, `test/Faults/plant.py`.
 - The official tests decide what is right. A test that fails for a reason stands in `test/Spec/known.txt` with that reason.
-- Each behaviour has a test that fails when it breaks: plant the fault and look, and add it to `test/Faults/faults.txt`.
+- Each behaviour has a test that fails when it breaks: plant the fault and look, and add it to `test/Faults/faults.txt`, or to `faults-converter.txt` there for `plugins/components/join`.
 - The official tests, engines and Unity's files are downloaded into `~/.cache`, never committed. Nothing that holds Unity's code may be published.
 
 ## Work

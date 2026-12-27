@@ -84,6 +84,19 @@ namespace Tests
             Is(e is InvalidOperationException && e.Message == "no such page", name + ", a task that failed: " + e);
         }
 
+        // An exception of the game passes the plugin, which cannot take its stack back. C# does it.
+        public static void Fails5000(byte[] file)
+        {
+            Instance guest = Start(file, New());
+            // A component that was made plain again has no such export.
+            if (guest.Export("__stack_pointer") == null)
+                return;
+            string last = "";
+            for (int i = 0; i < 5000; i++)
+                last = Fails(() => guest.Call("nothing")).Message;
+            Is(last.Contains("null"), "a plugin after 5,000 exceptions of the game: " + last);
+        }
+
         // Many calls of one plugin in slices, whose answers come at any moment. Each has to end as it does alone.
         public static void Turns(byte[] file)
         {
