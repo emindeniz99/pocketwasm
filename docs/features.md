@@ -33,7 +33,9 @@ The tests are the official ones, without those about the text format. For 50 of 
 | Modules that a tool made simple, with objects | 4.1 | 3.4 | in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md) |
 | Saved states | 6.1 | 6.4 | with the saved starts |
 | Saved starts | 3.0 | 2.3 |  |
-| Modules as C#, only the place for them (`WASM_COMPILED`) | 8.0 | 3.3 | [tools/to-csharp](../tools/to-csharp/README.md) |
+| Modules as C#, only the place for them (`WASM_COMPILED`) | 8.3 | 3.3 | [tools/to-csharp](../tools/to-csharp/README.md) |
+| Fast JavaScript (`WASM_FAST_JAVASCRIPT`), on top of it and of the scripts | 205.3 | 205.6 | 5 times as fast: [docs/script-host.md](script-host.md#make-scripts-fast) |
+| Fast Lua (`WASM_FAST_LUA`) | 176.1 | 181.3 | the same |
 | Pausing | 8.9 | 8.1 | 2% of time |
 | Stacks for a plugin | 7.1 | 6.7 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
 | Joining | 5.6 | 5.2 |  |

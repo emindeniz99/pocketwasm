@@ -294,6 +294,38 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Fast JavaScript",
+                Symbol = "WASM_FAST_JAVASCRIPT",
+                Needs = "WASM_COMPILED",
+                Inside = "WASM_GUESTS",
+                IsExtra = true,
+                Text =
+                    "scripts run 5 times as fast, and their calls into the game 3 times. For Engines/quickjs.wasm of this package and no other file: ScriptHost finds out by itself. "
+                    + "Worth it for scripts that work in each frame, not for an event now and then. The editor and builds with Mono run scripts as without it",
+                Without = "scripts in JavaScript are interpreted",
+            },
+            new Part
+            {
+                Name = "Fast Lua",
+                Symbol = "WASM_FAST_LUA",
+                Needs = "WASM_COMPILED",
+                Inside = "WASM_GUESTS",
+                IsExtra = true,
+                Text =
+                    "scripts run 5 times as fast, and their calls into the game 3 times. For Engines/lua.wasm of this package and no other file. The rest is as with Fast JavaScript",
+                Without = "scripts in Lua are interpreted",
+            },
+            new Part
+            {
+                Name = "Modules as C#",
+                Symbol = "WASM_COMPILED",
+                IsExtra = true,
+                Text =
+                    "the place for C# that tools/to-csharp of the repository wrote of a module. Fast JavaScript and Fast Lua need it, and nothing else does without a file of your own",
+                Without = "such a file does not compile",
+            },
+            new Part
+            {
                 Name = "Component Model",
                 Symbol = "WASM_COMPONENTS",
                 Needs = "WASM_NO_PAUSE",

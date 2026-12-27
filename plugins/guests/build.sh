@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build.sh quickjs QUICKJS.wasm OUT.wasm [BRIDGE.c]: joins quickjs.c with the published quickjs.wasm of the npm package quickjs-wasi 3.11.0 (bench/modules.sh brings it). Nothing of QuickJS is compiled.
+# build.sh quickjs OUT.wasm [BRIDGE.c]: QuickJS-ng 0.18.0 with quickjs.patch, which makes scripts twice as fast here, and quickjs.c.
 # build.sh lua OUT.wasm: Lua 5.5.1 from lua.org with lua.c.
 # build.sh python OUT.wasm: CPython 3.15.3 with python.c, started: python/build.sh, some minutes the first time.
 # Brings its tools and sources, each by its hash: tools.sh.
@@ -9,12 +9,12 @@ here="$(cd "$(dirname "$0")" && pwd)"; . "$here/tools.sh"; work="$(mktemp -d "${
 trap 'rm -r "$work"' EXIT
 case "${1:-}" in
   quickjs)
-    from="$2" out="$3"
-    header="$tools/dl/quickjs-0.18.0.h"; [ -s "$header" ] || curl -sSfL --retry 4 -o "$header" https://raw.githubusercontent.com/quickjs-ng/quickjs/v0.18.0/quickjs.h
-    echo "6d3879c856551653a1c64fabe52d6d07dc84e97bac3df45848df626702fc30de  $header" | sha256sum -c --quiet; cp "$header" "$work/quickjs.h"
-    # A module that works in the memory and the table of another one, at places that join.mjs chooses.
-    "$WASI/bin/clang" --target=wasm32-wasip1 -O2 -fPIC -shared -nostdlib -fvisibility=hidden -Wall -Wno-parentheses -Wno-unused-function -I "$work" -I "$here" "${4:-$here/quickjs.c}" -Wl,--allow-undefined,--strip-all,--no-entry -o "$work/bridge.wasm"
-    node "$here/join.mjs" "$from" "$work/bridge.wasm" "$out" "$WASM_TOOLS" "$BINARYEN" "$work" ;;
+    out="$2"; cp "$QUICKJS"/*.[ch] "$work/"; patch -s -p1 -F0 -d "$work" < "$here/quickjs.patch"
+    # Without NDEBUG QuickJS checks itself at each step, for who works on it. clang's own limit for inlining, 225, gives 36 KB more, zipped, and scripts are not faster. Scripts can go 228,000 bytes deep.
+    "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -O2 -mllvm -inline-threshold=75 -DNDEBUG -D_GNU_SOURCE -fvisibility=hidden -w -include "$here/quickjs-settings.h" -I "$work" -I "$here" "$work"/{quickjs,dtoa,libregexp,libunicode}.c "${3:-$here/quickjs.c}" -Wl,--strip-all,-z,stack-size=1048576 -o "$work/one.wasm"
+    # The same code in fewer bytes: wasm-opt's own ways to make it faster make it slower here.
+    "$BINARYEN/wasm-opt" "$work/one.wasm" --duplicate-function-elimination --memory-packing --strip-producers --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int --enable-multivalue --enable-reference-types -o "$out"
+    echo "$out: $(wc -c < "$out") bytes" ;;
   lua)
     out="$2"; files=(); for one in lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser lstate lstring ltable ltm lundump lvm lzio lauxlib lbaselib lcorolib lmathlib lstrlib ltablib lutf8lib; do files+=("$LUA/$one.c"); done
     # Lua allows 200 calls of C inside of each other, which need more than the 64 KB that clang gives.

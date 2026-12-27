@@ -20,7 +20,7 @@ if want files; then
   python3 "$here/../AttackGuests/names/files.py" "$files" "$here/known.txt" > "$said/files" 2>&1
 fi
 if want plug || want js || want lua || want python || want crowd || want chaos || want two || want update || want partners || want money || want week || want release; then
-  { [ -f "$out/modules/lua.wasm" ] && [ -f "$out/modules/quickjs.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ]; } || { "$core/plugins/guests/build.sh" quickjs "$("$core/bench/modules.sh")/quickjs.wasm" "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
+  { [ -f "$out/modules/lua.wasm" ] && [ -f "$out/modules/quickjs.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ]; } || { "$core/plugins/guests/build.sh" quickjs "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
   "$here/../Guests/python.sh" "$out/modules" || exit 1
   build run; wit="$(mktemp -d "$out/wit.XXXX")"; dotnet "$out/run/attack2.dll" files "$wit"
   "$WIT_BINDGEN" c "$wit/game.wit" -w guest --out-dir "$wit" > "$out/wit.txt" 2>&1 || { cat "$out/wit.txt" >&2; exit 1; }

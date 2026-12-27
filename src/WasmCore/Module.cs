@@ -182,6 +182,12 @@ namespace WasmCore
 #if WASM_COMPILED
         // Makes the compiled functions for an instance, or null.
         internal Func<Instance, Compiled> Native;
+
+        // Whether C# of the game was made of this very file.
+        internal bool IsKnown;
+
+        /// <summary>For the log of the game: why scripts are slower than they could be, although the game has their engine as C#. Null when there is nothing to say. <c>ScriptHost</c> writes it when the instance is made.</summary>
+        public string WhySlow { get; internal set; }
 #endif
 
         /// <summary>Reads a module.</summary>

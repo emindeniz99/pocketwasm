@@ -43,6 +43,8 @@ PARTS = [
     ("Saved states", "WASM_NO_SNAPSHOTS", "with the saved starts"),
     ("Saved starts", "WASM_NO_SAVED_START", ""),
     ("Modules as C#, only the place for them (`WASM_COMPILED`)", "WASM_COMPILED", "[tools/to-csharp](../tools/to-csharp/README.md)"),
+    ("Fast JavaScript (`WASM_FAST_JAVASCRIPT`), on top of it and of the scripts", "WASM_FAST_JAVASCRIPT", "5 times as fast: [docs/script-host.md](script-host.md#make-scripts-fast)"),
+    ("Fast Lua (`WASM_FAST_LUA`)", "WASM_FAST_LUA", "the same"),
     ("Pausing", "WASM_NO_PAUSE", "2% of time"),
     ("Stacks for a plugin", "WASM_NO_STACKS", "many calls of one module by turns: [docs/stacks.md](stacks.md)"),
     ("Joining", "WASM_NO_JOIN", ""),

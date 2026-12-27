@@ -71,7 +71,7 @@ def make(out, name, ticks, changes):
     changed = {file for file, _, _ in changes}
     made = []
     if "plugins/guests/guest.h" in changed:
-        made += [run(copy / "plugins/guests/build.sh", "quickjs", os.environ["QUICKJS"], to / "modules/quickjs.wasm"), run(copy / "plugins/guests/build.sh", "lua", to / "modules/lua.wasm")]
+        made += [run(copy / "plugins/guests/build.sh", "quickjs", to / "modules/quickjs.wasm"), run(copy / "plugins/guests/build.sh", "lua", to / "modules/lua.wasm")]
     if "plugins/files/files.c" in changed:
         made += [run(copy / "plugins/files/build.sh", to / "modules/files.wasm")]
     made += [run("dotnet", "build", copy / "test/Versions", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-p:Ticks=\"" + ticks + "\"", "-o", to / "bin")]

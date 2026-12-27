@@ -13,6 +13,8 @@ There is no release yet. The first one will have:
 - `plugins/files/RealFolder.cs` gives your own programs a real folder.
 - Folders from before 2026-12-26 are not read.
 - States that `Save` made before 2026-12-27 are not read: `Restore` and `Continue` say that the state is not one of this module. A saved start is made anew by itself.
+- **Fast JavaScript** and **Fast Lua**, two ticks in *Project Settings > WebAssembly*: scripts run 5 times as fast in builds with IL2CPP, for 173 and 177 KB. The engines are in the package now, `Engines/quickjs.wasm` and `Engines/lua.wasm`, and the sample JavaScript has none of its own any more: pull that one onto *Engine* in a scene from before.
+- C# that `tools/to-csharp` writes counts two instructions as one step, as the interpreter does. In Unity's editor and on Mono its `Attach` gives false: an endless recursion ended the editor there.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
 - *Started* of the Unity component also comes to who listens too late, in a `Start` of the game. An exception in the function for the end of a call holds up nothing else.
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
@@ -25,7 +27,7 @@ There is no release yet. The first one will have:
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
 - [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript or Lua, without a compiler.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
-- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game three to nine times as fast.
+- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. QuickJS runs scripts in half the time that the file of npm needs. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game two to five times as fast.
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
 - A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.

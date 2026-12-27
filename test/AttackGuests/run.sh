@@ -18,7 +18,7 @@ if want files; then
   echo "== files"; python3 "$here/names/files.py" "$files" "$here/known.txt" || code=1
 fi
 if want plug || want js || want lua || want python || want checked; then
-  [ -f "$out/modules/lua.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ] || { "$core/plugins/guests/build.sh" quickjs "$("$core/bench/modules.sh")/quickjs.wasm" "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
+  [ -f "$out/modules/lua.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ] || { "$core/plugins/guests/build.sh" quickjs "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
   "$here/../Guests/python.sh" "$out/modules" || exit 1
   "$WASM_TOOLS" parse "$here/run/plug.wat" -o "$out/modules/plug.wasm" || exit 1
   build run run; for part in plug js lua $([ ! -f "$out/modules/python.wasm" ] || echo python); do ! want $part || { echo "== $part"; dotnet "$out/run/attack.dll" "$out/modules" "$here/known.txt" $part | cut -c1-400 || code=1; }; done

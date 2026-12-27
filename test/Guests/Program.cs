@@ -69,6 +69,9 @@ static class Program
         Offered.Good(file("rust.wasm"));
         Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);
+#if WASM_FAST_JAVASCRIPT && WASM_FAST_LUA && !ENABLE_MONO
+        Fast.All(a[0]);
+#endif
         foreach (string name in new[] { "JavaScript", "Lua", "Python" })
         {
             // It takes minutes to make: python.sh.

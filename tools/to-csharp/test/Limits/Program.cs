@@ -353,7 +353,7 @@ static class Program
             Is(one.Item1, q.Call(one.Item1, one.Item2), p.Call(one.Item1, one.Item2));
             double r = (double)Used(q, one.Item1, one.Item2) / Used(p, one.Item1, one.Item2);
             Console.WriteLine("fuel of " + one.Item1 + ": " + r.ToString("F2") + " of what the interpreter takes");
-            Is(one.Item1 + " takes about as much fuel", r > 0.5 && r < 2.2, true);
+            Is(one.Item1 + " takes about as much fuel", r > 0.45 && r < 1.4, true);
         }
         Console.WriteLine(right + " right, " + wrong + " wrong");
         return wrong > 0 ? 1 : 0;

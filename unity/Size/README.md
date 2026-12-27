@@ -36,6 +36,9 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | One class for all guests | 51.6 | 47.0 |
 | Plugins for them | 20.8 | 18.6 |
 | Scripts for them | 26.3 | 26.2 |
+| Fast JavaScript | 205.3 | 205.6 |
+| Fast Lua | 176.1 | 181.3 |
+| Modules as C# | 8.3 | 3.3 |
 | Component Model | 101.2 | 93.2 |
 | Async in components | 23.0 | 18.3 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |

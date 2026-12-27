@@ -111,10 +111,6 @@ bit32 = {
 
 ## Make it fast
 
-[tools/to-csharp](../tools/to-csharp/README.md) turns the busy functions of `lua.wasm` into C#, which Unity compiles with the game.
-
-1. Take `lua.wasm` and `lua.profile` from `plugins/guests/engines`, and ship this very `.wasm`.
-2. `to-csharp lua.wasm FastLua.cs -class FastLua -profile lua.profile`. The profile names the functions that games and calls keep busy, about a fifth of all.
-3. Call `FastLua.Attach(module)` before you make the instance. [What it brings, and where the file goes](script-host.md#make-scripts-fast).
+*Project Settings > WebAssembly*, tick *Fast Lua*, and give the component `Engines/lua.wasm` of the package. Its busy functions, about a fifth of all, are C# of your game then, and scripts run 5 times as fast. [When it is worth it, and how it goes without Unity](script-host.md#make-scripts-fast).
 
 One thing is different then: a script that goes some hundred calls deep through C, such as `gsub` in `gsub`, ends as an endless loop does and not with an error that it can catch. `scripts.Remember()` is for that too.

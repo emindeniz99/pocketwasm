@@ -57,8 +57,8 @@ for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samp
 put("plugins/wasi/wasi.c", "Samples~/Wasi/wasi.c.txt");
 // The file system of the class Services: a game whose programs have files takes this one along, or loads it from a server.
 put("plugins/files/files.wasm", "Files/files.wasm");
-// The engine of the sample. Only a project that imports the sample has it.
-put("plugins/guests/engines/quickjs.wasm", "Samples~/JavaScript/Resources/quickjs.wasm"); put("plugins/guests/engines/LICENSES.md", "Samples~/JavaScript/LICENSES.md");
+// The engines for scripts. A game has one only when a scene or a script of it refers to it. FastQuickJs.cs and FastLua.cs in Runtime/Guests are C# of these very files, so both come from one checkout.
+for (const one of ["quickjs.wasm", "lua.wasm", "LICENSES.md"]) put(`plugins/guests/engines/${one}`, `Engines/${one}`);
 
 // A link from one page of the package to another stays, one into the repository is only its text.
 const pages = [...files.keys()].filter(one => /^[^/]*\.md$/.test(one));
