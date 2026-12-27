@@ -27,7 +27,15 @@ namespace WasmCore
         {
             AppDomain.CurrentDomain.ProcessExit += (o, e) =>
                 Console.WriteLine(
-                    "landings: " + functions + " functions, " + cells + " cells, " + jumps + " jumps to " + places + " places"
+                    "landings: "
+                        + functions
+                        + " functions, "
+                        + cells
+                        + " cells, "
+                        + jumps
+                        + " jumps to "
+                        + places
+                        + " places"
                 );
         }
 
@@ -87,7 +95,11 @@ namespace WasmCore
             int op = (byte)cell,
                 rare = (int)(cell >> 8) & 0xFFFFFF;
             length = Short(op) ? (int)(cell >> 48) : (int)(cell >> 32);
-            return op == Op.Br || op == Op.BrIf || op == Op.BrIfNot || op >= Op.BrIfCompare && op <= Op.AddBr || op >= Op.BrIfCompareLong && op <= Op.BrIfLong + 1 && op != 0xFE
+            return op == Op.Br
+                || op == Op.BrIf
+                || op == Op.BrIfNot
+                || op >= Op.BrIfCompare && op <= Op.AddBr
+                || op >= Op.BrIfCompareLong && op <= Op.BrIfLong + 1 && op != 0xFE
 #if !WASM_NO_GC
                 || op == Op.Rare && (rare == Op.BrOnCast || rare == Op.BrOnCastFail)
 #endif
@@ -99,9 +111,19 @@ namespace WasmCore
             State s = state;
             for (int i = 0; i < s.Known; i++)
             {
-                long mask = !Jumps(code[i], out _) || s.Raw[i] ? -1 : Short((byte)code[i]) ? 0xFFFFFFFFFFFF : uint.MaxValue;
+                long mask =
+                    !Jumps(code[i], out _) || s.Raw[i] ? -1
+                    : Short((byte)code[i]) ? 0xFFFFFFFFFFFF
+                    : uint.MaxValue;
                 if ((code[i] & mask) != (s.Fixed[i] & mask))
-                    Bad("cell " + i + " was " + s.Fixed[i].ToString("x16") + " when a jump behind it was known, and is " + code[i].ToString("x16"));
+                    Bad(
+                        "cell "
+                            + i
+                            + " was "
+                            + s.Fixed[i].ToString("x16")
+                            + " when a jump behind it was known, and is "
+                            + code[i].ToString("x16")
+                    );
             }
             for (int i = 0; i < cn; )
             {
@@ -115,7 +137,7 @@ namespace WasmCore
                     op == Op.Rare ? more == 1 || more == 3
                     : op == Op.ConstLong || op == Op.CallIndirect
 #if !WASM_NO_TAIL_CALLS
-                        || op == Op.ReturnCallIndirect
+                    || op == Op.ReturnCallIndirect
 #endif
                         ? more == 1
 #if WASM_SWITCHING
@@ -128,7 +150,17 @@ namespace WasmCore
                 {
                     int to = i + 1 + length;
                     if (to < 0 || to > cn || to < cn && s.Raw[to] || !s.Places.Contains(to))
-                        Bad("the jump at " + i + " goes to " + to + (to >= 0 && to < cn && s.Raw[to] ? ", in the middle of an instruction" : ", where the compiler wanted none to land"));
+                        Bad(
+                            "the jump at "
+                                + i
+                                + " goes to "
+                                + to
+                                + (
+                                    to >= 0 && to < cn && s.Raw[to]
+                                        ? ", in the middle of an instruction"
+                                        : ", where the compiler wanted none to land"
+                                )
+                        );
                     if (!s.Jumps.TryGetValue(i, out int aimed) || aimed != to)
                         Bad("the jump at " + i + " goes to " + to + ", and was aimed at another place");
                     jumps++;
@@ -172,7 +204,16 @@ namespace WasmCore
                         One(Convert.FromBase64String(line), ref limits, ref others);
                 else
                     One(System.IO.File.ReadAllBytes(file), ref limits, ref others);
-                Console.WriteLine(System.IO.Path.GetFileName(file) + ": " + (functions - before) + " functions, " + limits + " at a limit, " + others + " modules not for this core");
+                Console.WriteLine(
+                    System.IO.Path.GetFileName(file)
+                        + ": "
+                        + (functions - before)
+                        + " functions, "
+                        + limits
+                        + " at a limit, "
+                        + others
+                        + " modules not for this core"
+                );
             }
             return 0;
         }
@@ -197,7 +238,11 @@ namespace WasmCore
                 else if (one.Kind == ExternKind.Memory)
                     imports.Add(one.Module, one.Name, new Memory(store, (int)one.Min, (int)Math.Min(one.Max, 65536)));
                 else if (one.Kind == ExternKind.Table)
-                    imports.Add(one.Module, one.Name, new Table(store, Letters.Show(one.Type), (int)one.Min, (int)Math.Min(one.Max, int.MaxValue)));
+                    imports.Add(
+                        one.Module,
+                        one.Name,
+                        new Table(store, Letters.Show(one.Type), (int)one.Min, (int)Math.Min(one.Max, int.MaxValue))
+                    );
                 else if (one.Kind == ExternKind.Global)
                     imports.Add(one.Module, one.Name, new Global(store, Letters.Show(one.Type), 0, one.Mutable));
 #if !WASM_NO_EXCEPTIONS

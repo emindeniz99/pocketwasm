@@ -5,13 +5,13 @@ using WasmCore;
 
 foreach (string line in File.ReadLines(args[0]))
 {
-	try
-	{
-		new Module(Convert.FromBase64String(line.Split('\t')[3]));
-		Console.WriteLine("1 ");
-	}
-	catch (WasmTrap e)
-	{
-		Console.WriteLine("0 " + e.Message.Split('\n')[0]);
-	}
+    try
+    {
+        new Module(Convert.FromBase64String(line.Split('\t')[3]));
+        Console.WriteLine("1 ");
+    }
+    catch (WasmTrap e)
+    {
+        Console.WriteLine("0 " + e.Message.Split('\n')[0]);
+    }
 }
