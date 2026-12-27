@@ -38,7 +38,7 @@ if (Fuel < pc || (uint)pc >= (uint)c.Length)
         break;
 ```
 
-With a length near 2^31 the sum is negative. That is less than the length of the array, so the loop takes a cell from in front of it. In a program of IL2CPP nothing checks that: `test/il2cpp.sh safety` ends with a segmentation fault in `edges`, where `Damaged` gives cells such lengths. On .NET all tests are right, for .NET checks. No module can get there while the compiler is right, but the second rule is there for the day when it is not.
+With a length near 2^31 the sum is negative. That is less than the length of the array, so the loop takes a cell from in front of it. In a program of IL2CPP nothing checks that: `test/il2cpp.sh safety` ends with a segmentation fault in `edges`, where `Damaged` gives cells such lengths. On .NET all tests are right, for .NET checks. No module can get there while the compiler is right, but the second rule is there for the day when it is not. `tools/checks.py`, line 74, has the wrong line as the right one, and two entries of `test/Faults/faults.txt` name it: they change with it.
 
 `test/check.sh` does not run the IL2CPP tests, so nobody saw it. **Whoever changes `Store.Run` has to run `test/il2cpp.sh safety`.**
 
