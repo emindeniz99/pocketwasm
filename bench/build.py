@@ -3,15 +3,21 @@
 
 IL2CPP_DIR: Unity's Editor/Data/il2cpp. CPP_DIR: what `il2cpp --convert-to-cpp` wrote. RUNTIME: the folder for the compiled libil2cpp,
 which all programs with the same flags share. CROSS_ROOT, for arm64: a folder with the unpacked packages of the arm64 cross compiler (arm64.sh).
-OPT: -O3 or Android's -Os. ORDER: a number, for the functions in another order. JOBS: compilers at once, all cores without it.
+OPT: -O3 or Android's -Os. ORDER: a number, for the functions in another order. JOBS: compilers at once, all cores without it. FLAGS, LINK: more for the compiler and for the linker, as a game can give them in PlayerSettings.SetAdditionalIl2CppArgs.
+What il2cpp made of .NET and UnityEngine is the same file in many programs, so its object stays in the folder objects beside RUNTIME, under the hash of all that goes into it. That is four fifths of the time.
 The flags are those that Unity 6000.0.85f1 gives clang for a Release build on Linux x64 with the incremental collector, its default. Needs ninja, clang, lld.
 
 From moonsharp's src/DevTools/Research/UnityLocal/il2cpp/build.py; new here: the shared folder for libil2cpp.
 """
+import fcntl
+import hashlib
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
+import time
 
 here = Path(__file__).resolve().parent
 il2cpp, cpp, out, runtime = (Path(p).resolve() for p in sys.argv[1:5])
@@ -25,7 +31,7 @@ if arch == "arm64":
 else:
     machine = "--target=x86_64-linux-gnu -msse2 -mcx16"
 
-common = ("-w -fvisibility=hidden " + os.environ.get("OPT", "-O3") + " -fPIC -fno-strict-overflow -ffunction-sections -fdata-sections -fmessage-length=0 "
+common = ("-w -fvisibility=hidden " + os.environ.get("OPT", "-O3") + " " + os.environ.get("FLAGS", "") + " -fPIC -fno-strict-overflow -ffunction-sections -fdata-sections -fmessage-length=0 "
           # libil2cpp has functions without code (ResolveType). At no size they share the address of the next function and can
           # hide its unwind entry: an exception through that one ends the process. A call of one stops the program.
           "-mllvm -trap-unreachable "
@@ -55,8 +61,9 @@ shuffle = "-Wl,--shuffle-sections=il2cpp=%s -Wl,--shuffle-sections=.text*=%s" % 
 baselib = "" if arch == "arm64" else il2cpp / "build/baselib/release_linux64/baselib.a"
 rules = ["rule cc\n  command = clang -c -MD -MF $out.d $flags $in -o $out\n  depfile = $out.d\n  deps = gcc",
          "rule cxx\n  command = clang++ -std=c++17 -fno-rtti -c -MD -MF $out.d $flags $in -o $out\n  depfile = $out.d\n  deps = gcc",
-         "rule link\n  command = clang++ %s -rdynamic -fuse-ld=lld %s -pie -pthread -Wl,--gc-sections -Wl,--no-undefined "
-         "-Wl,--exclude-libs,ALL @$out.rsp %s -ldl -lm -lrt -o $out\n  rspfile = $out.rsp\n  rspfile_content = $in" % (machine, shuffle, baselib)]
+         "rule header\n  command = clang++ -std=c++17 -fno-rtti -x c++-header -MD -MF $out.d $flags $in -o $out\n  depfile = $out.d\n  deps = gcc",
+         "rule link\n  command = clang++ %s -rdynamic -fuse-ld=lld %s -pie -pthread -Wl,--gc-sections -Wl,--no-undefined %s "
+         "-Wl,--exclude-libs,ALL @$out.rsp %s -ldl -lm -lrt -o $out\n  rspfile = $out.rsp\n  rspfile_content = $in" % (machine, shuffle, os.environ.get("LINK", ""), baselib)]
 
 
 def compiled(folder, files_by_kind):
@@ -78,7 +85,52 @@ def ninja(folder, lines):
         sys.exit(code)
 
 
+def kept(files):
+    """{file: its object in the folder objects, there or not yet} for the C++ of .NET, Unity and generic types, the large files that programs share."""
+    folder = runtime.parent / "objects"
+    folder.mkdir(exist_ok=True)
+    for old in folder.iterdir():
+        if old.stat().st_mtime < time.time() - 14 * 86400:
+            old.unlink(missing_ok=True)
+    clang = subprocess.run(["clang++", "--version"], check=True, capture_output=True).stdout
+    # The headers that il2cpp writes beside the C++ go into all of it, and the paths of this program do not.
+    base = hashlib.sha256(clang + (common + flags["generated"]).replace(str(cpp), "").encode())
+    for h in sorted(f for f in cpp.rglob("*") if f.is_file() and f.suffix not in (".c", ".cpp")):
+        base.update(h.name.encode() + h.read_bytes())
+    r = {}
+    for f in files:
+        if re.match(r"(mscorlib|System|Mono|UnityEngine|Generics|GenericMethods)[\w.]*\.cpp$", f.name):
+            one = base.copy()
+            one.update(f.name.encode() + f.read_bytes())
+            r[f] = folder / (one.hexdigest()[:40] + ".o")
+    return r
+
+
 shared, lines = compiled(runtime, sources)
-ninja(runtime, lines)
-own, lines = compiled(out, {"generated": sorted(cpp.glob("*.cpp")) + sorted(cpp.glob("*.c")) + [here / "hosts/phone.c"]})
+runtime.mkdir(parents=True, exist_ok=True)
+with open(runtime / "lock", "w") as lock:
+    # Two programs at one time would both write into this folder.
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    # The header with which all of il2cpp's C++ begins, read once for all programs: a quarter of a second for each file.
+    header = "build %s: header %s\n  flags = %s %s" % (runtime / "pch-cpp.pch", lib / "pch/pch-cpp.hpp", common, flags["generated"].replace("-I%s " % cpp, ""))
+    ninja(runtime, lines + [header])
+files = sorted(cpp.glob("*.cpp")) + sorted(cpp.glob("*.c")) + [here / "hosts/phone.c"]
+keep = kept(files)
+there = {f: o for f, o in keep.items() if o.exists()}
+own, lines = [], []
+for f in files:  # in this order into the program, wherever the object is
+    if f in there:
+        os.utime(there[f])
+        own.append(str(there[f]))
+    else:
+        o, line = compiled(out, {"generated": [f]})
+        if f.suffix == ".cpp" and '#include "pch-cpp.hpp"' in f.read_text(encoding="utf-8-sig", errors="replace")[:200]:
+            line = [one + " -include-pch %s" % (runtime / "pch-cpp.pch") for one in line]
+        own += o
+        lines += line
 ninja(out, lines + ["build %s: link %s" % (out / "app", " ".join(own + shared))])
+for f, o in keep.items():
+    if f not in there:
+        new = o.with_suffix(".%d" % os.getpid())
+        shutil.copyfile(out / "obj/generated" / (f.name + ".o"), new)
+        os.replace(new, o)

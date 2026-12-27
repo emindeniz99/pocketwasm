@@ -99,6 +99,44 @@ static class QuickPart
             );
         t.Same("quick many arguments", Run(q, "log(...new Array(20000).fill(7))"), "7");
 
+        // What stands behind an await runs before Run comes back, and an error there is one of the script.
+        const string later = "async function later(x) { await null; await 0; log(x); return x + 1 } ";
+        foreach (
+            var one in new[]
+            {
+                new[] { later + "later(1); 5", "5", "1" },
+                new[] { later + "later(2)", "3", "2" },
+                new[] { "Promise.resolve(3).then(log); 0", "0", "3" },
+                new[]
+                {
+                    "let order = ''; Promise.resolve().then(() => { order += 'b'; log(order) }); order += 'a'; 1",
+                    "1",
+                    "\"ab\"",
+                },
+                new[] { "new Promise(() => {})", "null", "null" },
+                new[]
+                {
+                    "(async () => { await null; throw new Error('gone') })(); 7",
+                    "ScriptError: Error: gone",
+                    "null",
+                },
+                new[] { "(async () => { await null; throw new Error('gone') })()", "ScriptError: Error: gone", "null" },
+                new[] { "(async () => { try { await Promise.reject(4) } catch (e) { log(e) } })(); 8", "8", "4" },
+                new[] { "Promise.reject(1).catch(() => {}); 9", "9", "null" },
+                new[] { "(function f() { Promise.resolve().then(f) })()", "ScriptError: too much time", "null" },
+                new[] { "Promise.resolve().then(() => { for (;;); }); 1", "ScriptError: too much time", "null" },
+                // A script inside of a function of the game does not run the jobs of the one that called it.
+                new[] { "let n = 0; Promise.resolve().then(() => log(++n)); again('1'); n", "0", "1" },
+            }
+        )
+        {
+            seen = null;
+            string code = one[0].Replace("let ", "var ");
+            t.Same("quick " + code, Run(q, code), one[1]);
+            t.Same("quick, what it said: " + code, Show(seen), one[2]);
+            t.Same("quick after " + code, Run(q, "1 + 1"), "2");
+        }
+
         // The functions of the sample's game: a script may give any number.
         foreach (string price in new[] { "-1000", "NaN" })
         {

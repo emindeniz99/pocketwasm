@@ -1,5 +1,5 @@
 // expected.mjs FOLDER > Expected.cs: what the packages give in Node with their own JavaScript. FOLDER has them as npm installs them (node_modules).
-//   npm install --prefix FOLDER md4w@0.2.7 harfbuzzjs@1.6.4 @dimforge/rapier2d@0.21.0 yoga-wasm-web@0.3.3 box2d-wasm@7.0.0 @jsquash/webp@1.5.0 dejavu-fonts-ttf@2.37.3
+//   npm install --prefix FOLDER md4w@0.2.7 harfbuzzjs@1.6.4 @dimforge/rapier2d@0.21.0 yoga-wasm-web@0.3.3 box2d-wasm@7.0.0 @jsquash/webp@1.5.0 dejavu-fonts-ttf@2.37.3 @recast-navigation/core@0.44.0 @recast-navigation/generators@0.44.0
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
@@ -88,6 +88,18 @@ await enc.init(new WebAssembly.Module(readFileSync(folder + '@jsquash/webp/codec
 const data = Uint8ClampedArray.from({ length: 512 }, (_, i) => (i % 4 === 3 ? 255 : (i * 7) % 251))
 const picture = Buffer.from(await enc.default({ data, width: 16, height: 8 }, { lossless: 1, exact: 1 })).toString('base64')
 
+// A floor of 40 x 40 with three walls that leave a way around, and a place behind the last one that is too high.
+const { init: recast, NavMeshQuery } = await of('@recast-navigation/core/dist/index.mjs'), { generateSoloNavMesh } = await of('@recast-navigation/generators/dist/index.mjs')
+await recast()
+const points = [], sides = [2, 6, 3, 3, 6, 7, 0, 1, 4, 1, 5, 4, 0, 2, 1, 1, 2, 3, 4, 5, 6, 5, 7, 6, 0, 4, 2, 2, 4, 6, 1, 3, 5, 3, 7, 5], triangles = []
+for (const [x, y, z, X, Y, Z] of [[0, -1, 0, 40, 0, 40], [10, 0, 0, 11, 3, 30], [20, 0, 10, 21, 3, 40], [30, 0, 0, 31, 3, 30], [34, 0, 34, 38, 3, 38]]) {
+  for (const i of sides) triangles.push(points.length / 3 + i)
+  for (let i = 0; i < 8; i++) points.push(i & 1 ? X : x, i & 2 ? Y : y, i & 4 ? Z : z)
+}
+const { navMesh } = generateSoloNavMesh(points, triangles, { cs: 0.25, ch: 0.125, walkableSlopeAngle: 45, walkableRadius: 2, walkableHeight: 16, walkableClimb: 3 })
+const query = new NavMeshQuery(navMesh, { maxNodes: 2048 })
+const ways = [[2, 0, 2, 38, 0, 2], [2, 0, 2, 36, 3, 36], [5, 0, 5, 100, 0, 100], [2, 0, 2, 2, 0, 2]].map(([x, y, z, X, Y, Z]) => query.computePath({ x, y, z }, { x: X, y: Y, z: Z }, { halfExtents: { x: 2, y: 4, z: 2 } }).path.map((p) => [p.x, p.y, p.z].map(bits).join(' ')).join(' '))
+
 console.log(`// Made by expected.mjs. Do not change it by hand.
 static class Expected
 {
@@ -99,5 +111,8 @@ static class Expected
     public const string Places = ${text(places)};
     public const string Window = ${text(window)};
     public const string Box = ${text(boxed)};
+    public static readonly float[] Level = { ${points.map((x) => `${x}f`).join(', ')} };
+    public static readonly int[] Triangles = { ${triangles.join(', ')} };
+    public static readonly string[] Ways = { ${ways.map(text).join(', ')} };
     public const string Picture = ${text(picture)};
 }`)

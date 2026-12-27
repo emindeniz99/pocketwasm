@@ -141,6 +141,7 @@ namespace WasmCore
                     memory.Copy(new ReadOnlySpan<byte>(module.Bytes, one.Start, one.Length), to);
                     DataLengths[i] = 0;
                 }
+                Moves(begin);
                 // Without the validator it can be anything.
                 if (begin && module.Start >= 0)
                     start = (Function)Items[0][module.Start];
@@ -158,6 +159,12 @@ namespace WasmCore
             if (start != null)
                 start.Call();
         }
+
+        // With WASM_BROWSER in a browser: gives the instance to the browser's own engine, when the module is one for it. Otherwise the compiler leaves out the calls of both.
+        partial void Moves(bool begin);
+
+        // An error when the instance is there: C# cannot do this with it.
+        partial void Here(string what);
 
         Extern Make(Item one, ExternKind kind, int body, Reader r)
         {
@@ -261,7 +268,7 @@ namespace WasmCore
         {
             var f = Export(name) as Function;
             if (f == null)
-                Fail.Unlinkable("the module exports no function " + name);
+                Fail.Unlinkable("the module exports no function " + name + ". See Module.ExportNames");
             return f;
         }
 

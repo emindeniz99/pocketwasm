@@ -27,6 +27,7 @@ namespace WasmCore
         public byte[] Save()
         {
             Store.Idle();
+            Here("saved");
             var w = new Writer();
             w.Int(Magic);
             w.Int(Reader.Sum(Module.Bytes, Module.Bytes.Length));
@@ -86,6 +87,7 @@ namespace WasmCore
         public void Restore(byte[] state)
         {
             Store.Idle();
+            Here("restored");
             // The last call may have left no fuel, such as an endless one, after which a game brings back a state.
             Store.Refuel();
             try
@@ -168,7 +170,11 @@ namespace WasmCore
             if (reference == 0 || type != Type.Func && (reference & 1) != 0)
                 return reference;
 #else
-            if (reference == 0 || type == Type.Extern)
+            if (reference == 0 || type == Type.Extern
+#if WASM_LOWERED
+                    && Store.Object(reference) == null
+#endif
+            )
                 return reference;
 #endif
             if (type == Type.Func)

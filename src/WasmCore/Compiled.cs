@@ -152,13 +152,13 @@ namespace WasmCore
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void Dry()
         {
-            Fail.Limit("out of fuel");
+            Fail.Limit(Fail.NoFuel);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal void Unreachable()
         {
-            Fail.Trap("unreachable");
+            Fail.Trap(Dead());
         }
 
         // From outside into a compiled function. An exception of a module goes through it, and what changes here comes back also then.

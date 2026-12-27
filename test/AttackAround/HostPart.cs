@@ -524,6 +524,66 @@ static class HostPart
         t.Same("a path leaves the server or its folder", bad, "");
     }
 
+    // The things of events in a scene: a prefab, its places, and what goes while it moves.
+    static void Stage()
+    {
+        Transform At(string name, float x)
+        {
+            return new Transform { name = name, position = new Vector3(x, 0, 0) };
+        }
+        Transform sky = At("sky", 0),
+            sea = At("sea", 10);
+        var stage = new UnityStage { places = new[] { sky, null, sea } };
+        Resources.Things["events/balloon"] = new GameObject { name = "balloon", Animator = new Animator() };
+        string said = "";
+        object one = new object(),
+            two = new object();
+        void Put(object thing, string asset, string place)
+        {
+            stage.Put(thing, asset, place, () => said += "touched ", good => said += good + " ");
+        }
+        Put(one, "moon", "sky");
+        Put(one, "balloon", "moon");
+        stage.Play(one, "wave");
+        stage.Move(one, "sea", 1);
+        stage.TakeAway(one);
+        t.Same("no such asset, no such place, no such thing", said, "False False ");
+        Put(one, "balloon", "sky");
+        var things = (System.Collections.IDictionary)
+            typeof(UnityStage).GetField("things", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(stage);
+        GameObject Object(object thing)
+        {
+            object kept = things[thing];
+            return (GameObject)kept.GetType().GetField("Object").GetValue(kept);
+        }
+        GameObject balloon = Object(one);
+        typeof(EventThing)
+            .GetMethod("OnMouseUpAsButton", BindingFlags.Instance | BindingFlags.NonPublic)
+            .Invoke(balloon.Has[0], null);
+        t.Same("a touch", said, "False False True touched ");
+        stage.Move(one, "sea", 1);
+        for (int i = 0; i < 31; i++)
+            stage.Step();
+        t.Check("half of the way", Math.Abs(balloon.transform.position.x - 5) < 0.3, balloon.transform.position.x + "");
+        stage.Move(one, "sky", 0);
+        for (int i = 0; i < 5; i++)
+            stage.Step();
+        t.Same("a second move ends the first", balloon.transform.position.x + " " + stage.Running.Count, "0 0");
+        stage.Play(one, "wave");
+        t.Same("an animation", balloon.Animator.Plays, "wave");
+        stage.Move(one, "sea", 60);
+        stage.TakeAway(one);
+        stage.Step();
+        stage.Step();
+        t.Same("gone while it moves", (balloon == null) + " " + stage.Running.Count, "True 0");
+        Put(two, "balloon", "sky");
+        UnityEngine.Object.Destroy(Object(two));
+        stage.Move(two, "sea", 1);
+        stage.Play(two, "wave");
+        stage.TakeAway(two);
+        t.Same("the scene took it first", things.Count, 0);
+    }
+
     static void Demo()
     {
         const BindingFlags all = BindingFlags.Instance | BindingFlags.NonPublic;
@@ -729,6 +789,7 @@ static class HostPart
         Pictures();
         Demo();
         Parts();
+        Stage();
 #if !MONO && !IL2CPP
         Templates();
 #endif

@@ -255,6 +255,16 @@ namespace UnityEngine
             return null;
         }
     }
+
+    public sealed class WaitForSecondsRealtime
+    {
+        internal readonly double End;
+
+        public WaitForSecondsRealtime(float seconds)
+        {
+            End = Scene.Clock + seconds;
+        }
+    }
 #endif
 
     public class GameObject : Object
@@ -559,6 +569,9 @@ namespace UnityEngine
         public static readonly List<GameObject> Made = new List<GameObject>();
         public static readonly List<IEnumerator> Routines = new List<IEnumerator>();
         public static Func<string, Object> Import;
+#if !TRIAL
+        static readonly Dictionary<IEnumerator, double> Waits = new Dictionary<IEnumerator, double>();
+#endif
         public static double Clock = 100;
         public static readonly List<AsyncOperation> Loading = new List<AsyncOperation>();
 
@@ -593,8 +606,20 @@ namespace UnityEngine
                 Send(b, "Update");
             }
             foreach (IEnumerator r in Routines.ToArray())
+            {
+#if !TRIAL
+                // Before the first step there is no Current.
+                if (Waits.TryGetValue(r, out double end) && Clock < end)
+                    continue;
+                Waits.Remove(r);
+#endif
                 if (!r.MoveNext())
                     Routines.Remove(r);
+#if !TRIAL
+                else if (r.Current is WaitForSecondsRealtime wait)
+                    Waits[r] = wait.End;
+#endif
+            }
         }
 
         public static void Clear()
@@ -709,6 +734,9 @@ namespace UnityEngine.Networking
 
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
+            // As Unity does where "Allow downloads over HTTP" says no.
+            if (url.StartsWith("http://", StringComparison.Ordinal))
+                throw new InvalidOperationException("Insecure connection not allowed");
             Asked++;
             LastTimeout = timeout;
             LastRedirects = redirectLimit;
@@ -833,6 +861,21 @@ namespace UnityEditor
 {
     public class InitializeOnLoadMethodAttribute : Attribute { }
 
+    public class MenuItem : Attribute
+    {
+        public MenuItem(string itemName) { }
+    }
+
+    public static class EditorUtility
+    {
+        public static string Folder = ""; // what the user chooses
+
+        public static string SaveFolderPanel(string title, string folder, string defaultName)
+        {
+            return Folder;
+        }
+    }
+
     public class CustomEditor : Attribute
     {
         public CustomEditor(Type inspectedType) { }
@@ -951,6 +994,18 @@ namespace UnityEditor
         Minimal,
     }
 
+    public enum AndroidSdkVersions
+    {
+        AndroidApiLevel22 = 22,
+        AndroidApiLevel23 = 23,
+    }
+
+    public enum BuildTarget
+    {
+        iOS = 9,
+        Android = 13,
+    }
+
     public static class PlayerSettings
     {
         public static readonly Dictionary<string, string[]> Defines = new Dictionary<string, string[]>();
@@ -970,6 +1025,23 @@ namespace UnityEditor
         public static void SetScriptingDefineSymbols(Build.NamedBuildTarget buildTarget, string[] defines)
         {
             Defines[buildTarget.TargetName] = defines;
+        }
+
+        static string args = "";
+
+        public static string GetAdditionalIl2CppArgs()
+        {
+            return args;
+        }
+
+        public static void SetAdditionalIl2CppArgs(string additionalArgs)
+        {
+            args = additionalArgs;
+        }
+
+        public static class Android
+        {
+            public static AndroidSdkVersions minSdkVersion = AndroidSdkVersions.AndroidApiLevel23;
         }
     }
 
@@ -1043,8 +1115,33 @@ namespace UnityEditor
     }
 }
 
+namespace UnityEditor.Build.Reporting
+{
+    public class BuildReport
+    {
+        public BuildSummary summary;
+    }
+
+    public struct BuildSummary
+    {
+        public BuildTarget platform;
+    }
+}
+
 namespace UnityEditor.Build
 {
+    public interface IPreprocessBuildWithReport
+    {
+        int callbackOrder { get; }
+        void OnPreprocessBuild(Reporting.BuildReport report);
+    }
+
+    public interface IPostprocessBuildWithReport
+    {
+        int callbackOrder { get; }
+        void OnPostprocessBuild(Reporting.BuildReport report);
+    }
+
     public struct NamedBuildTarget
     {
         public static readonly NamedBuildTarget Standalone = new NamedBuildTarget { TargetName = "Standalone" },

@@ -2,7 +2,7 @@
 
 An event is a new file, and the game is not. **What the game does not offer on the day it goes to the store, no later event can use.** This is the list of what to offer, with the shape of each function for the author and what the game's team writes for it in C#.
 
-The functions of version 1 are in [What a game offers to events](../README.md#what-a-game-offers-to-events). Here is version 2, and what may come after it.
+The functions of version 1 are in [What a game offers to events](../README.md#what-a-game-offers-to-events). Here are versions 2 and 3.
 
 | | For the author | For the game, in C# | State |
 |---|---|---|---|
@@ -12,8 +12,8 @@ The functions of version 1 are in [What a game offers to events](../README.md#wh
 | 4 | `facts`, `group` | `IEventFacts` | built |
 | 5 | `openScreen` | `IEventScreens` | built |
 | 6 | `track` | `IEventStatistics` | built |
-| 7 | `remind`, `showAd`, `share`, `askForRating`, `vibrate` | an interface for each | shape only |
-| 8 | `put`, `move`, `play`, `takeAway` | `IEventStage` | shape only |
+| 7 | `remind`, `showAd`, `share`, `askForRating`, `vibrate` | `IEventReminders`, `IEventAds`, `IEventSharing`, `IEventRating`, `IEventVibration` | built |
+| 8 | `put`, `move`, `play`, `takeAway`; `used` hears of a touch | `IEventStage` | built, with `UnityStage` for a scene |
 
 **A game takes only what it wants.** Each group is a small interface in C#. A game that does not implement it changes nothing, and `has` says no to its functions.
 
@@ -180,8 +180,6 @@ export function track(name: string, facts: Fact[]): void
 
 ## 7. Outside of the game
 
-Shapes only. Each is a small interface like the ones above.
-
 ```ts
 /** A message on the phone later, once for each id. False: the player does not allow it. "" as text takes it back. */
 export function remind(id: string, text: string, seconds: number): boolean
@@ -191,31 +189,60 @@ export function askForRating(): void
 export function vibrate(strength: "light" | "strong"): void
 ```
 
-- `remind` needs the player's permission, and asking at a bad moment loses it for good. The game asks, not the script.
-- What an ad gives, the game gives, as with purchases: the script hears `"watched"` and calls `giveReward`, which has its own limits.
-- iOS shows the question for a rating three times a year at most. The game should keep its own count.
-- Limits: 3 reminders for an event, one ad at a time and 10 a day.
+Each is an interface of its own in `EventOutside.cs`. **The host has the limits, and your game has the service behind them:** Unity has no window for sharing and no ads, and your team has chosen its own. `DemoGame` has a stand-in for each that says on the screen what a real game does.
+
+| | What the host sees to | What your game does |
+|---|---|---|
+| `remind` | 3 that wait for each event, 60 seconds to 30 days, 120 letters | asks the player for permission, at a good moment of its own: a phone lets a game ask once. Moves a message out of the night. For Unity: the package Mobile Notifications |
+| `showAd` | only after a touch, once for each, one at a time, 10 a day for all events of the game together | says `watched` only when the ad ran to its end |
+| `share` | only after a touch | opens the phone's window, with a plugin |
+| `askForRating` | once in a run of the event, within half a minute after a touch, and not just after a window was closed | keeps its own count. Not for a button: iOS may show nothing. For iOS: `Device.RequestStoreReview` |
+| `vibrate` | 5 times a second, and 10 times until the player touches the event again | obeys the player's own setting |
+
+- **What an ad gives, the game gives,** as with purchases: the script hears `"watched"` and calls `giveReward`, which has its own limits. When a reward is worth something, let the ad service tell your server.
+- **A reminder stays when the event ends.** Take it back with `remind(id, "", 0)`, or let its text be true on any day.
 
 ## 8. Things in the scene
 
-Shapes only. This is the group with the most work, and the one that a player sees most.
+This is the group that a player sees most.
 
 ```ts
-/** Puts a prefab of the game, or an asset that came from its server, at a place that the game has named. */
+/** Puts a prefab of the game, or an asset that came from its server, at a place that the game has named. False: there is no such asset or place. */
 export function put(id: string, asset: string, place: string): Promise<boolean>
 export function move(id: string, place: string, seconds: number): void
 export function play(id: string, animation: string): void
 export function takeAway(id: string): void
 ```
 
-Places are names too (`"square"`, `"sky"`), so a new version of the scene does not break an old event. Touching a thing calls `used(id, "")`. Assets from a server are AssetBundles or Addressables; **they can carry no new C#**, so all components on them have to be in the game already. Limits: 10 things, and the megabytes of an asset.
+A touch on a thing calls `used(id, "")`, as a button does. Places are names too (`"square"`, `"sky"`), so a new version of the scene does not break an old event. **Name more places than you need today:** they cannot be added later without a new game.
+
+For Unity, put `UnityStage` on an object of your scene, give it the objects that are **Places**, and hand the four calls of `IEventStage` in your game on to it. The prefabs stand in `Resources/events`; a thing with a collider hears a touch, with the old input of Unity. Override `Bring` for Addressables or an AssetBundle from your server.
+
+- **An asset from a server brings no new C#,** so all components on it have to be in the game already.
+- **Nothing here checks such a file.** The signature of an event covers its module and not its assets: check them as you check a module, or take them from Addressables that your game's own build made.
+
+**Limits:** 10 things, 20 changes in a frame, a minute for a move. All go when the event ends, also one that was still loading.
 
 ## What it costs
 
-**17 to 23 KB in the download of a game**, for all six groups together and also when a game implements none of them, because the host asks for them while it runs. A game that never wants them leaves `EventBlocks.cs` away, and takes out the few lines of `EventHost.cs` that the compiler then names. Your own drawing of the parts comes on top. [How that was measured](../../../docs/research/2026-12-26-building-blocks.md).
+**You pay for the files that you copy.** `EventHost.cs` is the only one that an event needs. Leave another one away and nothing else changes: its functions are not there, and `has` says so to each event. KB in the download, more than the host of version 1:
 
-## An event that uses 1 to 6
+| Stripping, optimization | `EventHost.cs`, group 1 and prices | `EventViews.cs`, group 2 | `EventBlocks.cs`, groups 3 to 6 | `EventOutside.cs`, group 7 | `EventStage.cs`, group 8 | all |
+|---|---:|---:|---:|---:|---:|---:|
+| Minimal, `-Os` | 8.6 | 6.8 | 5.4 | 5.8 | 2.4 | 29.1 |
+| Minimal, `-O3` | 11.1 | 6.4 | 6.1 | 6.4 | 4.5 | 34.5 |
+| High, `-Os` | 7.5 | 7.9 | 4.6 | 3.9 | 5.4 | 29.2 |
+| High, `-O3` | 8.0 | 10.0 | 4.8 | 2.8 | 4.9 | 30.5 |
+
+- **What you leave away, no later event can have.** Without a reason, take all of them: 30 KB is a small picture.
+- **Windows and nothing else** are some 15 to 18 KB.
+- **`DemoGame` uses all of them.** In a game that leaves one away, take its interfaces and their functions out of your copy.
+- Your own drawing of the parts comes on top. [How this was measured](../../../docs/research/2026-12-26-building-blocks.md).
+
+## Two events that use them
 
 [templates/race.ts](../../../samples/scripts/templates/race.ts): win so many levels in the time of the event and get a reward. It shows a bar and a clock, hears of each level that is won, sends the player to the levels, tries two titles against each other, and counts who finishes. On a game without these functions it does not appear.
+
+[templates/balloon.ts](../../../samples/scripts/templates/balloon.ts): once a day a balloon flies over the scene. Whoever touches it gets a reward, the same again for an ad, and a message on the phone a day later. In a game without ads or messages it does the rest.
 
 ![The race in the preview: a chest, a bar at 2 of 5, a clock and a button to play](pictures/event-race-en.png)

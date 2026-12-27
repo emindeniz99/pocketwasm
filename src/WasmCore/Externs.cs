@@ -40,14 +40,15 @@ namespace WasmCore
             get { return ExternKind.Function; }
         }
         internal readonly FuncType Type;
-#if WASM_COMPILED
+#if WASM_COMPILED || WASM_BROWSER
         internal HostFunction Host;
-
+#else
+        internal readonly HostFunction Host;
+#endif
+#if WASM_COMPILED
         // Made C# when the game was built: its object, and the number of its type there. Host is Store.Native then.
         internal Compiled Native;
         internal int Shape;
-#else
-        internal readonly HostFunction Host;
 #endif
 
         // A function of C# that was added without a signature: it does not know that the module takes what it gives for a reference.
@@ -139,7 +140,7 @@ namespace WasmCore
     }
 
     /// <summary>A table: references to functions, or numbers that C# gave out.</summary>
-    public sealed class Table : Extern
+    public sealed partial class Table : Extern
     {
         public override ExternKind Kind
         {
@@ -181,11 +182,13 @@ namespace WasmCore
 #if !WASM_NO_MEMORIES
         internal override bool Fits(Item wanted)
         {
+            Stays();
             return Type == wanted.Type && Wide == wanted.Wide && Inside(Items.Length, Max, wanted);
         }
 #else
         internal override bool Fits(Item wanted)
         {
+            Stays();
             return Type == wanted.Type && Inside(Items.Length, Max, wanted);
         }
 #endif
@@ -205,22 +208,37 @@ namespace WasmCore
             return was;
         }
 
+        // As Memory.Stays: for a table in the browser, which nobody here can see.
+        partial void Stays();
+
         /// <summary>How many elements it has.</summary>
         public int Length
         {
-            get { return Items.Length; }
+            get
+            {
+                Stays();
+                return Items.Length;
+            }
         }
 
         /// <summary>An element: the function there, or null.</summary>
 #if !WASM_NO_FUNCTION_REFERENCES
         public Function this[int i]
         {
-            get { return WasmCore.Type.Family(Type) == WasmCore.Type.Func ? Store.Functions[Items[i]] : null; }
+            get
+            {
+                Stays();
+                return WasmCore.Type.Family(Type) == WasmCore.Type.Func ? Store.Functions[Items[i]] : null;
+            }
         }
 #else
         public Function this[int i]
         {
-            get { return Type == WasmCore.Type.Func ? Store.Functions[Items[i]] : null; }
+            get
+            {
+                Stays();
+                return Type == WasmCore.Type.Func ? Store.Functions[Items[i]] : null;
+            }
         }
 #endif
     }
@@ -298,6 +316,8 @@ namespace WasmCore
                 if (WasmCore.Type.IsReference(Type))
                     Store.Admit(value, Type);
 #endif
+                if (!Bits.Fits(value, Type))
+                    throw new ArgumentException(value + " is more than the 32 bits of the global");
                 Store.Globals[Address] = value;
             }
         }
@@ -372,6 +392,18 @@ namespace WasmCore
         {
             return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x;
         }
+
+        // Whether C# gave a number that a type has room for: an int or a uint where it has 32 bits.
+        internal static bool Fits(long x, ValType type)
+        {
+            long clean = Clean(x, type);
+            return x == clean || x == (uint)clean;
+        }
+
+        internal static void TooLarge(long x)
+        {
+            Fail.Trap("a C# function gave " + x + ", and the module takes 32 bits");
+        }
     }
 
     static class Letters
@@ -406,7 +438,7 @@ namespace WasmCore
         {
             int i = Names.IndexOf(c);
             if (i < 0)
-                throw new ArgumentException("no type is called " + c);
+                throw new ArgumentException("no type is called " + c + ". Take i, l, f or d");
             return (ValType)Types[i];
         }
 
@@ -414,6 +446,11 @@ namespace WasmCore
         {
 #if !WASM_NO_FUNCTION_REFERENCES
             type = Type.Family(type);
+#if WASM_SWITCHING
+            // C# can only hand it on.
+            if (type == Type.Cont)
+                type = Type.Any;
+#endif
 #endif
             return Names[Types.IndexOf((char)type)];
         }

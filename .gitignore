@@ -6,6 +6,7 @@ __pycache__/
 # what the pages tell you to make here
 /tools/scripts/events/
 /tools/scripts/*.wasm
+!/tools/scripts/lower.wasm
 # keys, and what a system leaves
 *.pem
 .env*

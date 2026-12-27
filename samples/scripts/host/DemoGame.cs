@@ -1,3 +1,4 @@
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // A whole small game for one event: put it on an object, give it NAME.VERSION.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone.
 using System;
@@ -15,41 +16,6 @@ using WasmCore.Scripts;
 
 namespace EventSample
 {
-    /// <summary>What NAME.json says. start: what the function start gets, as text, and startIs what it is: json, string, number, boolean, or nothing.</summary>
-    [Serializable]
-    public sealed class About
-    {
-        public string name = "",
-            begins = "",
-            ends = "",
-            start = "",
-            startIs = "";
-        public int version;
-        public ModuleFile module = new ModuleFile();
-        public string[] functions = new string[0],
-            optional = new string[0];
-
-        public object[] Start()
-        {
-            return string.IsNullOrEmpty(startIs)
-                ? new object[0]
-                : new object[]
-                {
-                    startIs == "number" ? double.Parse(start, System.Globalization.CultureInfo.InvariantCulture)
-                    : startIs == "boolean" ? start == "true"
-                    : (object)start,
-                };
-        }
-    }
-
-    /// <summary>The module beside NAME.json. sha256: that of the file, in small letters.</summary>
-    [Serializable]
-    public sealed class ModuleFile
-    {
-        public string file = "",
-            sha256 = "";
-    }
-
     /// <summary>What the player has. given: of each event, the last giving that is in here.</summary>
     [Serializable]
     public sealed class Owned
@@ -60,7 +26,18 @@ namespace EventSample
             given = new string[0];
     }
 
-    public sealed class DemoGame : UnityGame, IEventViews, IEventHappenings, IEventScreens, IEventStatistics
+    public sealed class DemoGame
+        : UnityGame,
+            IEventViews,
+            IEventHappenings,
+            IEventScreens,
+            IEventStatistics,
+            IEventReminders,
+            IEventAds,
+            IEventSharing,
+            IEventRating,
+            IEventVibration,
+            IEventStage
     {
         public WasmFile module;
         public TextAsset about;
@@ -76,6 +53,8 @@ namespace EventSample
             coinsWord = "coins",
             closeWord = "Close",
             payWord = "Pay",
+            adWord = "Here is an ad",
+            watchedWord = "Watch to the end",
             noEvent = "No event",
             notNow = "not now";
         public string playerName = "Ayşe";
@@ -90,7 +69,8 @@ namespace EventSample
         string badge,
             wrong;
         double offerLeft,
-            badgeLeft;
+            badgeLeft,
+            until = double.MaxValue;
         WindowContent window;
         Action<int> answer;
 
@@ -254,6 +234,89 @@ namespace EventSample
             Debug.Log("counts " + eventName + " " + version + " " + name + " " + Write(new FactList { list = facts }));
         }
 
+        // ---- version 3: building-blocks.md, groups 7 and 8. Each of these says on the screen what a real game does.
+
+        // Unity's package Mobile Notifications goes here.
+        public bool Remind(string eventName, string id, string text, double seconds)
+        {
+            wrong = "in " + Clock(seconds) + ": " + text;
+            return true;
+        }
+
+        public void Forget(string eventName, string id)
+        {
+            wrong = null;
+        }
+
+        // Your ad service. This one is a window.
+        public void ShowAd(string place, Action<string> answer)
+        {
+            if (window != null)
+            {
+                answer("none");
+                return;
+            }
+            var ad = new WindowContent { title = adWord, buttons = new[] { watchedWord } };
+            ShowWindow(ad, button => answer(button == 0 ? "watched" : "closed"));
+        }
+
+        // Unity has no window of the phone for this: a plugin has. The text goes to where a player can paste it.
+        public void Share(string text, string picture, Action<bool> answer)
+        {
+            GUIUtility.systemCopyBuffer = text;
+            wrong = text;
+            answer(true);
+        }
+
+        // On iOS UnityEngine.iOS.Device.RequestStoreReview, on Android Google's plugin.
+        public void AskForRating()
+        {
+            wrong = "*****";
+        }
+
+        // Handheld.Vibrate has one strength, and Unity then asks for the permission on Android.
+        public void Vibrate(bool isStrong)
+        {
+            Debug.Log(isStrong ? "vibrates" : "vibrates a little");
+        }
+
+        sealed class Thing
+        {
+            public string Asset,
+                Place;
+            public Action Touched;
+        }
+
+        // A real scene has UnityStage. Here a thing is a button with its picture and the name of its place.
+        readonly Dictionary<object, Thing> stage = new Dictionary<object, Thing>();
+
+        public void Put(object thing, string asset, string place, Action touched, Action<bool> answer)
+        {
+            stage[thing] = new Thing
+            {
+                Asset = asset,
+                Place = place,
+                Touched = touched,
+            };
+            answer(true);
+        }
+
+        public void Move(object thing, string place, double seconds)
+        {
+            if (stage.TryGetValue(thing, out Thing one))
+                one.Place = place;
+        }
+
+        public void Play(object thing, string animation)
+        {
+            Debug.Log("plays " + animation);
+        }
+
+        public void TakeAway(object thing)
+        {
+            stage.Remove(thing);
+        }
+
         // The plainest form of each part. The moves are left out here.
         void Draw(Part p)
         {
@@ -338,10 +401,15 @@ namespace EventSample
         /// <summary>Begins an event: NAME.VERSION.wasm, and the text of NAME.json.</summary>
         public void Begin(Module wasm, string json)
         {
+            Try(() => Begin(wasm, JsonUtility.FromJson<About>(json)));
+        }
+
+        /// <summary>The same with what <see cref="UnityGame.Follow"/> gave.</summary>
+        public void Begin(Module wasm, About what)
+        {
             Try(() =>
             {
-                var what = JsonUtility.FromJson<About>(json);
-                DateTime now = DateTime.UtcNow;
+                DateTime now = new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc).AddMilliseconds(Now);
                 if (
                     !anyTime
                     && (
@@ -353,7 +421,8 @@ namespace EventSample
                     wrong = notNow;
                     return;
                 }
-                var rules = new EventRules { May = what.functions, Optional = what.optional };
+                EndsAt(what);
+                EventRules rules = what.Rules();
                 host = new EventHost(what.name, this, rules) { Version = what.version };
                 script = new JzScript(
                     wasm,
@@ -361,6 +430,8 @@ namespace EventSample
                     new Limits { Fuel = rules.Steps, Bytes = rules.Megabytes << 20 }
                 );
                 script.Log = (level, line) => Debug.Log(line);
+                if (HasServerTime)
+                    script.Clock = () => Now;
                 script.Unhandled = e =>
                 {
                     Say(e);
@@ -370,9 +441,29 @@ namespace EventSample
             });
         }
 
+        /// <summary>When the open event ends, by a newer order for it: a team takes an event back with an end that is now.</summary>
+        public void EndsAt(About what)
+        {
+            until =
+                anyTime || string.IsNullOrEmpty(what.ends)
+                    ? double.MaxValue
+                    : (Moment(what.ends) - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
+        }
+
         void OnDestroy()
         {
             host?.End();
+        }
+
+        // Nothing of the event stays.
+        void End()
+        {
+            host?.End();
+            host = null;
+            offer = null;
+            badge = null;
+            window = null;
+            view = null;
         }
 
         static DateTime Moment(string text)
@@ -391,6 +482,13 @@ namespace EventSample
                 Try(Keep);
             if (host == null)
                 return;
+            // A game can stay open for days.
+            if (Now >= until)
+            {
+                End();
+                wrong = notNow;
+                return;
+            }
             offerLeft -= Time.unscaledDeltaTime;
             if (badgeLeft >= 0)
                 badgeLeft = Math.Max(0, badgeLeft - Time.unscaledDeltaTime);
@@ -427,12 +525,7 @@ namespace EventSample
             {
                 wrong = e.Message;
                 host?.Failed(e);
-                host?.End();
-                host = null;
-                offer = null;
-                badge = null;
-                window = null;
-                view = null;
+                End();
                 if (script != null)
                     Debug.LogWarning(script.Report(e));
                 Debug.LogWarning(e.Message);
@@ -464,6 +557,11 @@ namespace EventSample
             // For a try: what the game itself tells.
             if (host != null && script != null && script.Has("happened") && GUILayout.Button("Win a level"))
                 Try(() => host.Tell("levelWon", level));
+            Action touch = null;
+            foreach (Thing one in stage.Values)
+                if (GUILayout.Button(one.Asset + " (" + one.Place + ")", GUILayout.MinHeight(40)))
+                    touch = one.Touched;
+            touch?.Invoke();
             if (window == null && view != null)
             {
                 width = Screen.width / scale - 20;

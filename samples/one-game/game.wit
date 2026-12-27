@@ -1,0 +1,44 @@
+// Made from Game in C#. Change it there.
+package guest:game;
+
+/// The game, as guests see it.
+interface game {
+    enum rarity {
+        common,
+        rare,
+        epic,
+    }
+
+    /// Something that the shop sells. A struct is copied.
+    record offer {
+        name: string,
+        price: s32,
+        rarity: rarity,
+    }
+
+    /// A hero of the player. The object stays in C#, and guests hold a number for it.
+    resource hero {
+        name: func() -> string;
+        hp: func() -> s32;
+        /// Drinks a potion.
+        heal: func(points: s32) -> s32;
+    }
+
+    /// What the player owns.
+    gold: func() -> s32;
+    /// A line in the log of the game.
+    log: func(text: string);
+    /// Takes gold for something.
+    pay: func(price: s32) -> result<_, string>;
+    /// What the shop has today.
+    offers: func() -> list<offer>;
+    /// The hero with this name, or nothing.
+    find: func(name: string) -> option<hero>;
+    /// Asks the player. Gives the number of the button from 0 on, or nothing when the window was closed.
+    /// The answer can take a while, and the caller waits.
+    ask: func(text: string, buttons: list<string>) -> option<s32>;
+}
+
+world guest {
+    import game;
+}

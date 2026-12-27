@@ -28,47 +28,84 @@ export function start(): void {
 ```csharp LiveEvent.cs
 using System;
 using System.Collections;
-using System.Security.Cryptography;
+using System.IO;
 using EventSample;
 using UnityEngine;
-using UnityEngine.Networking;
 using WasmCore;
 
 public class LiveEvent : MonoBehaviour
 {
 	public string address = "https://example.com/events/", eventName = "weekend";
+	public float secondsToLookAgain = 300;
 
 	IEnumerator Start()
 	{
-		using var json = UnityWebRequest.Get(address + eventName + ".json");
-		yield return json.SendWebRequest();
-		if (json.result != UnityWebRequest.Result.Success) yield break;    // no event today
-		string text = json.downloadHandler.text;
-		var about = JsonUtility.FromJson<About>(text);
-		// Only the module that NAME.json names.
-		var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == about.module.sha256);
-		Module wasm = loader.Find(about.name, about.version);
+		var game = GetComponent<DemoGame>();
+		byte[] json = null, file = null;
+		yield return game.Download(address + eventName + ".json", 100000, got => json = got);
+		// No event today, or one that this game does not follow. Then the Console says why.
+		About about = json == null ? null : game.Follow(eventName, json);
+		if (about == null) yield break;
+		// Only the module that NAME.json names, also when it goes back to an older version.
+		var loader = new Loader(Application.persistentDataPath, about.Takes);
+		Module wasm = loader.Find(about.name, about.version, about.version);
 		if (wasm == null)
 		{
-			using var module = UnityWebRequest.Get(address + about.module.file);
-			yield return module.SendWebRequest();
-			if (module.result != UnityWebRequest.Result.Success) yield break;
+			yield return game.Download(address + about.module.file, 5000000, got => file = got);
+			if (file == null) yield break;
+			try { wasm = Keep(loader, about, file); }
 			// Not the file that NAME.json names, such as in the middle of an upload.
-			try { wasm = loader.Keep(about.name, about.version, module.downloadHandler.data); }
 			catch (WasmTrap e) { Debug.LogWarning(e.Message); yield break; }
 		}
-		GetComponent<DemoGame>().Begin(wasm, text);
+		game.Begin(wasm, about);
+		StartCoroutine(Watch(game));
 	}
 
-	static string Hash(byte[] file)
+	// The team can take an event back while somebody plays it. A new version waits for the next start.
+	IEnumerator Watch(DemoGame game)
 	{
-		using var sha = SHA256.Create();
-		return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+		while (true)
+		{
+			yield return new WaitForSecondsRealtime(secondsToLookAgain);
+			byte[] json = null;
+			yield return game.Download(address + eventName + ".json", 100000, got => json = got);
+			About about = json == null ? null : game.Follow(eventName, json);
+			if (about != null) game.EndsAt(about);
+		}
+	}
+
+	static Module Keep(Loader loader, About about, byte[] file)
+	{
+		try { return loader.Keep(about.name, about.version, file, about.version); }
+		// The phone is full: play it now, and download it again the next time.
+		catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return loader.Read(about.name, about.version, file); }
 	}
 }
 ```
 
-Put the module on the server first and `NAME.json` last. Whoever can change `NAME.json` on your server can change the event. A key prevents that: [signed modules](../../../README.md#modules-from-a-server).
+`Download` takes files over HTTPS only, follows no other server, stops at the size that you give, and has a timeout. It also reads the time of your server: then the event begins and ends by that, and `Date.now()` in the script is that time too.
+
+Put the module on the server first and `NAME.json` last.
+
+### Sign what the game does
+
+**Without a key you trust whoever can write on your server:** they can change what an event gives, when it ends, and bring an old one back. With a key they can do none of that.
+
+1. Make a key once: `node tools/sign.mjs new-key key.pem`. Keep the file out of the repository. It prints the public half.
+2. Write the name of your game into `apps.json` beside `game.d.ts`: `{ "game": "com.example.mygame", "oldest": 1 }`.
+3. In Unity, tick *Signed modules* in the settings of this package. Write the public half into **Public Key** of your `DemoGame`, and the same name into **Game Id**. **Channel** is `store` for players; give the build for your test server another one.
+4. Sign each event: choose the key in the panel, or give `--key key.pem` to `approve.mjs`. From the second version on the panel also asks for the `NAME.json` that your server has now, for the number.
+5. When another person has the key, `--to-sign` leaves the order in `to-sign/`, and they run `node tools/sign.mjs order key.pem EVENTS/to-sign/NAME.json EVENTS/live/NAME.json`. It shows what the order says and asks them. **They are the last to look,** so compare the gifts and the SHA-256 with what was approved.
+
+**What is signed is `NAME.json`, every byte of it.** It is the order to the game: which event, for which game and channel, its number, begin and end, the functions, the most that it may give, its settings, and the SHA-256 of the module. So the module needs no signature of its own.
+
+- **The number only grows.** A phone remembers the highest `serial` that it followed for a name, and the SHA-256 of that order. It takes no lower number and no other order with the same one, so an old event does not come back.
+- **To go back to version 1,** give a new order that names it: `approve.mjs EVENTS weekend --again 1 --key key.pem`. It takes only an order that has the signature of your key in `archive/`; with `--to-sign`, write the public half as `"publicKey"` into `apps.json` for that. In the panel, open the source file of version 1 and save it as the next version.
+- **Do not change a signed file,** not even a space at its end or the ends of its lines. Git and some editors do that by themselves.
+- **An order that somebody changed is not signed.** The tools sign only a text that they would write themselves, and go on from no order in `live/` with a wrong signature.
+- **What a key does not prevent:** whoever holds your server can keep the newest event from players. A phone that follows its first event ever knows no number yet and takes any order that you signed. An end for each event helps against an old file that a CDN still has.
+- **Whoever holds your server says what time it is.** They can let an event go on after its end, and they can say that each start of the game is another day. Then the gifts of a day come with each start. So the most that they get is what `gifts` allows, as often as they like. For a reward that is worth something, let your own server count.
+- **An event ends while the game is open too.** `DemoGame` looks at the end in each frame; do the same in your game.
 
 ## When it fails
 
@@ -76,6 +113,31 @@ Put the module on the server first and `NAME.json` last. Whoever can change `NAM
 - **On a phone** the game sends a report to its server: the event, its version, the class of the error, the line, and which function of the game refused. It does so once a day for each event and version on a phone. It never sends the message, because a script can write the name of a player into it.
 - **To find the line**, open **An event failed on a phone** in the panel, paste what the server got, and choose `NAME.VERSION.source.json`. The editor shows the text of that version at the line.
 - **Keep the source file of each version.** The panel saves it beside the two files, and `approve.mjs` puts it into `EVENTS/archive`. It is for your team; do not put it on the server for games.
+
+### How your team notices
+
+A report goes to `POST /events/failed` of your server: `{ "name", "version", "report" }`, 2 KB at most. Let the server write each body as one line into a file, and add nothing about who sent it: no address, no account. Then look at the file every few minutes:
+
+```sh
+node tools/scripts/reports.mjs failed.txt --events EVENTS --more-than 20
+```
+
+It says how often each version failed, where, and with what, the most frequent first. With `--events` it shows the line of the script. It ends with 1 when one failure came more often than `--more-than` says, so your usual alarm can hang on that. In the panel, paste the same lines under **An event failed on a phone**.
+
+**A report is a hint and no proof.** Each phone sends one a day for a version, and anybody can send as many as they like. The file has all failures and not how many players had none.
+
+### How to take an event back
+
+```sh
+node tools/scripts/mcp/approve.mjs EVENTS weekend --stop --key key.pem
+```
+
+Then put `live/weekend.json` on your server. It is the same order with a new number and an end that is now. In the panel, choose your key and the `NAME.json` of your server, and press **Take it back**. To go back to the version before in place of nothing, take `--again`.
+
+- **A game that starts** does not begin the event any more.
+- **A game that is open** ends it when it looks again: `secondsToLookAgain` of `LiveEvent`, five minutes. An event of a game without `Watch` goes on until the game closes.
+- **Both wait for your CDN.** Send `NAME.json` with `Cache-Control: max-age=60`, and the modules, which never change, with a year.
+- **What players got stays with them.** Nothing here takes a reward back.
 
 **What to know**
 

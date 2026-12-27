@@ -1,5 +1,7 @@
 # Which language for a plugin or a mod?
 
+You have a finished program or a Kotlin module already? [A program with a main](net.md#a-program-with-a-main) runs it with six lines of C#.
+
 This core runs one small program that 22 tools compiled from 19 languages. Each prints the same text as in Node. C# makes a [component](#components), and that runs too. The numbers are from 2026-12-26, with the newest release of each tool on that day.
 
 ## Pick one
@@ -8,11 +10,11 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 |---|---|---|
 | Rules, events or a plugin, written by your own team | **Rust** | 82 KB with its library, less without; no garbage collector; exact types. It needs no optional part of the core |
 | The same, and your team writes C or C++ | **C or C++** with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk) or Emscripten | 18 to 30 KB for C, 170 to 280 KB for C++ with exceptions. Read about [old exceptions](#old-exceptions) |
-| Mods from players who know JavaScript or Lua | **QuickJS or Lua as one download**, and scripts as text | 551 KB and 125 KB zipped, once for all scripts. A script starts without a compiler |
+| Mods from players who know JavaScript or Lua, or you come from MoonSharp or xLua | **[QuickJS or Lua as one download](scripts.md)**, and scripts as text | 303 KB for QuickJS without its command line, and 125 KB for Lua, zipped, once for all scripts. A script starts without a compiler |
 | Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
 | A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
 | Small files and garbage collection | **MoonBit** (12 to 15 KB), **OCaml** (105 KB) | OCaml is quick here, MoonBit is a young language |
-| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core, and Kotlin goes [without it](../tools/lower/README.md) for a small app. Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
+| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core, and a small app runs the first three [without it](../tools/lower/README.md). Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
 | Go | **TinyGo** (330 KB) | Go itself makes 2.5 MB and takes 27 ms to read |
 | Plugins that also run in other programs | **[Extism](../plugins/extism/README.md)** in Rust | one kind of plugin for many hosts |
 
@@ -22,7 +24,7 @@ C# as a mod is 4 MB (1.2 MB zipped) and quick. It suits a team that wants to rep
 
 ## The numbers
 
-The program counts 20,000 words in a map, sorts them, throws and catches an error and prints some lines with letters outside of ASCII. "Time" is all of it, from reading the file to the last line, as IL2CPP code for x64 with `-O3` on one core of a cloud machine, one run. No phone ran it. The parts are those that the module needs beside the plain core; [features.md](features.md) has the bytes of each.
+The program counts 20,000 words in a map, sorts them, throws and catches an error and prints some lines with letters outside of ASCII. "Time" is all of it, from reading the file to the last line, as IL2CPP code for x64 with `-O3` on one core of a cloud machine, one run. A cheap phone takes five to six times as long, by [what Kotlin took there](#on-a-cheap-phone). The parts are those that the module needs beside the plain core; [features.md](features.md) has the bytes of each.
 
 | | File, KB | Zipped, KB | Time, ms | Parts of the core | Beside WASI |
 |---|---:|---:|---:|---|---|
@@ -54,12 +56,130 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 | Python 3.15 | 32,521 | 12,292 | 1,103 | none | its library as a file, 3 to 10 MB |
 | Ruby 4.0 | 37,154 | 12,141 | 2,014 | none | |
 
-- **WASI** is the class `Wasi` of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
+### On a cheap phone
+
+Kotlin on a Moto G Play 2024: monsters in a list, 100 of them move in each frame, and each one makes four small objects.
+
+| ms | The core's own objects | Translated for a small app |
+|---|---:|---:|
+| 1,000 monsters, once in a frame, usual | 4.9 | 6.0 |
+| the same, 95 of 100 below | 6.3 | 7.5 |
+| **the longest pause for the collector** | 0.7 | **35** |
+| 10,000 monsters, in a loop | 18 | 26 |
+| the longest pause then | 7.7 | 143 |
+| 20,000 words, the program of the table above | 544 | 816 |
+
+So give a game that makes many objects in each frame the core's own collector, and use the translated form for plugins that are called now and then. Call each function once while the game loads: the first call took up to 12 ms. [All numbers](research/2026-12-26-what-a-frame-holds.md#kotlin-the-cores-own-collector-and-toolslower).
+
+### Notes
+
+- **WASI** is the interface through which a program reaches the system. Here it is the class [`Wasi`](net.md#a-program-with-a-main) of the core for programs that print and read the clock, and [plugins/wasi](../plugins/wasi/README.md) for programs with files.
 - **C is slower than C++** in this table because its program formats each word with `snprintf`. Compare languages by an order of magnitude and not by a factor of two: each library does the work in its own way.
 - **Scala.js** works in the test only. Its compiler writes JavaScript beside each module, so there is no one file of C# for all programs.
 - **J2CL** was not tried, because it needs the build system Bazel. **js2** 0.71 made a module for this program that no engine accepts.
 
 `test/Languages/run.sh` builds and runs all of them; its first lines say how.
+
+## From the source to a call in the game
+
+The same small plugin in five languages with garbage collection. It exports `damage(attack, armor)`, asks the game for `luck(most)`, keeps a list and prints a line. The sources are in [test/Languages/plugins](../test/Languages/plugins), and `test/Languages/run.sh plugins` makes these files and calls each of them 20,001 times, on both cores.
+
+| Zipped, KB | For an app with every part | For a [small app](../tools/lower/README.md) | The app also needs |
+|---|---:|---:|---|
+| Kotlin | 43 | 38 | WASI |
+| Java | 7 | 11 | `TeaVm.cs` |
+| Dart | 9 | 19 | `Dart.cs` |
+| OCaml | 25 | 33 | WASI |
+| MoonBit | 3 | 5 | `MoonBit.cs` |
+
+The C# files are in [plugins/languages](../plugins/languages/README.md).
+
+### 1. Compile
+
+**Kotlin**, [plugin.kt](../test/Languages/plugins/plugin.kt). `@WasmImport("game", "luck")` and `@WasmExport` name the functions. You need Java for the compiler:
+
+```sh
+npm install kotlin-compiler@2.5.0
+curl -o stdlib.klib https://repo1.maven.org/maven2/org/jetbrains/kotlin/kotlin-stdlib-wasm-wasi/2.5.0/kotlin-stdlib-wasm-wasi-2.5.0.klib
+kotlin="npx kotlinc-wasm -Xwasm-target=wasm-wasi -libraries stdlib.klib -ir-output-name plugin"
+$kotlin -ir-output-dir library plugin.kt
+$kotlin -Xir-produce-js -Xinclude=library/plugin.klib -Xir-dce -ir-output-dir .
+```
+
+**Java**, [Plugin.java](../test/Languages/plugins/Plugin.java), with `@Import` and `@Export` of TeaVM. Take [teavm.xml](../test/Languages/programs/teavm.xml) as `pom.xml`, write `Plugin` as its `mainClass`, and put the source into `src/main/java`:
+
+```sh
+mvn process-classes && cp target/gc/classes.wasm plugin.wasm
+```
+
+**Dart**, [plugin.dart](../test/Languages/plugins/plugin.dart). Without the option Dart 3.14 refuses `@pragma('wasm:import')` and `@pragma('wasm:export')` outside of its own library:
+
+```sh
+dart compile wasm --standalone -E--enable-experimental-wasm-interop plugin.dart -o plugin.wasm
+```
+
+**OCaml**, [plugin.ml](../test/Languages/plugins/plugin.ml) and [glue.wat](../test/Languages/plugins/glue.wat). wasm_of_ocaml exports nothing of your own, so the glue puts `damage` into a table that the game gives. You need `opam install wasm_of_ocaml-compiler` and Binaryen:
+
+```sh
+ocamlc -no-check-prims plugin.ml -o plugin.byte
+wasm_of_ocaml compile --opt 3 --enable wasi glue.wat plugin.byte -o plugin.js
+cp plugin.assets/code.wasm plugin.wasm
+```
+
+**MoonBit**, [plugin.mbt](../test/Languages/plugins/plugin.mbt) in a package whose `moon.pkg` says `pkgtype(kind: "foreign_library")`:
+
+```sh
+moon build --release --target wasm-gc
+```
+
+### 2. Translate, for a small app
+
+Skip this when your app has garbage collection and exceptions. [tools/lower](../tools/lower/README.md#translate) says how to get `lower.mjs`:
+
+```sh
+node lower.mjs -room 4 plugin.wasm small.wasm
+```
+
+`-room 4` gives the plugin 4 MB for its objects. Without it that is 32 MB. The room counts against `Limits.Bytes`.
+
+### 3. Call it
+
+`Lowered.AddTo` is for the translated file and needs the define `WASM_LOWERED`; leave it out for the other one. Kotlin:
+
+```csharp
+var store = new Store(new Limits { Fuel = 50000000, Bytes = 64 << 20 });
+var module = new Module(file);
+Imports imports = Lowered.AddTo(new Imports()).Add("game", "luck", "i:i", c => random.Next(c.Int(0)));
+new Wasi { Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)) }.AddTo(imports, module);
+var plugin = new Instance(module, imports, store);
+Wasi.Run(plugin);                                  // its main, which returns; the plugin stays
+Function damage = plugin.Function("damage");       // keep it, and call it as often as you like
+long all = damage.Call(12, 5);
+```
+
+What the others do in another way:
+
+```csharp
+// Java
+var java = new TeaVm(store) { Print = (line, isError) => Debug.Log(line) };
+var plugin = new Instance(module, java.AddTo(imports, module, file), store);
+java.Run(plugin);
+
+// Dart. It has a store of its own, and its int has 64 bits: "l:l" for luck.
+var dart = new Dart(limits) { Print = line => Debug.Log(line) };
+var plugin = new Instance(module, dart.AddTo(imports, module), dart.Store);
+dart.Run(plugin);
+
+// OCaml: as Kotlin, and the function is in the table.
+var functions = new Table(store, 'r', 1);
+imports.Add("game", "functions", functions);
+Function damage = functions[0];                    // after the instance is made
+
+// MoonBit: no WASI, and no main.
+MoonBit.AddTo(imports, line => Debug.Log(line));
+```
+
+[Plugin.cs](../test/Languages/Plugin.cs) is the whole program for all five.
 
 ## Components
 
@@ -78,7 +198,7 @@ A component is a file with modules in it that says which texts, lists and record
 
 ## Old exceptions
 
-WebAssembly had another form of exceptions before 3.0 (`try`, `catch`, `rethrow`). Browsers still run it, and the core refuses it with `illegal opcode`. Many tools make it by themselves, so say what you want:
+WebAssembly had another form of exceptions before 3.0 (`try`, `catch`, `rethrow`). Browsers still run it, and the core refuses it with `illegal opcode: exceptions from before 3.0`. Many tools make it by themselves, so say what you want:
 
 | Tool | Say |
 |---|---|

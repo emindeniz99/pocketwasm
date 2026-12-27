@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # unity-csc.sh DATA PACKAGE OUT: compiles the staged package as the editor whose folder Editor/Data is DATA does: with its own compiler, its reference assemblies, and the defines of the editor and then of a
-# player. A warning is an error. The DLLs are in OUT. TICKS: symbols of the page of settings. KINDS: editor, player or both. bench/unity.sh brings one DATA.
+# player. A warning is an error. The DLLs are in OUT. TICKS: symbols of the page of settings. KINDS: editor, player or both. ONLY=package: without the samples. bench/unity.sh brings one DATA.
 set -euo pipefail
 data="$1"; package="$2"; out="$3"
 refs=(-r:"$data/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=(-r:"$dll"); done < <(find "$data/NetStandard/compat/2.1.0/shims" -name '*.dll')
@@ -20,7 +20,14 @@ for kind in ${KINDS:-editor player}; do
   o="$out/$kind"; mkdir -p "$o"
   csc "$o/WasmCore.dll" "$package/Runtime" "-define:$d"
   csc "$o/WasmCore.Unity.dll" "$package/Components" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll"
+  if [[ "$d" = *WASM_GUESTS* ]]; then
+    # The generator runs in this editor's compiler, which can be older than the one that made it.
+    mkdir -p "$o/guests"; printf '%s\n' '[WasmCore.Guest("shop")] public sealed partial class Shop { public int Gold { get; set; } public System.Threading.Tasks.Task<string> Ask(string text, int[] numbers) { return null; } }' \
+      'static class Use {' '#if !WASM_NO_GUEST_SCRIPTS' 'static object Scripts(Shop s) { return new WasmCore.ScriptHost().Give(s); }' '#endif' '#if !WASM_NO_GUEST_PLUGINS' 'static object Plugins(Shop s) { return s.AddTo(new WasmCore.Imports()); }' '#endif' '}' > "$o/guests/Shop.cs"
+    csc "$o/guests.dll" "$o/guests" "-define:$d" "-analyzer:$package/Runtime/Analyzers/WasmCore.Guests.Generator.dll" "-r:$o/WasmCore.dll"
+  fi
   [ "$kind" != editor ] || csc "$o/WasmCore.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"
+  [ "${ONLY:-}" != package ] || continue
   if [ -d "$ui" ]; then
     [ -f "$o/UnityEngine.UI.dll" ] || csc "$o/UnityEngine.UI.dll" "$ui" "-define:$d;PACKAGE_PHYSICS;PACKAGE_PHYSICS2D;PACKAGE_ANIMATION" "${r[@]}" -unsafe+ -warnaserror- -warn:0
     csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d;WASM_SAMPLE_UI" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll" "-r:$o/UnityEngine.UI.dll"

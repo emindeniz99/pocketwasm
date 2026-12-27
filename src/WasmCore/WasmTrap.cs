@@ -63,7 +63,7 @@ namespace WasmCore
             r.Append(Kind).Append(": ").Append(Message).Append('\n');
             if (Way != null)
             {
-                Module module = Way.Outermost;
+                Module module = Way.Outermost?.Module;
                 if (module != null && module.Name != null)
                     r.Append("module: ").Append(module.Name).Append('\n');
                 if (Way.Steps >= 0)
@@ -114,10 +114,21 @@ namespace WasmCore
             throw new WasmTrap(TrapKind.Trap, message);
         }
 
+        // The official tests compare the beginning of a message. What to do next stands behind it.
+        public const string NoFuel = "out of fuel: more steps than Limits.Fuel. An endless loop?",
+            NoMagic = "magic header not detected: no .wasm file. A web page, zipped, text?";
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void Limit(string message)
         {
             throw new WasmTrap(TrapKind.Limit, message);
+        }
+
+        // For what counts against Limits.Bytes.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        public static void Memory(string what)
+        {
+            Limit("too much memory: " + what + ", above Limits.Bytes");
         }
     }
 }

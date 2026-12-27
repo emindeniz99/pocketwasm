@@ -18,30 +18,35 @@ using Task = System.Threading.Tasks.Task;
 
 namespace EventSample
 {
-    // Stands for the one of samples/scripts/host, which its own tests compile and play.
+    // Stands for the one of samples/scripts/host, which test/AttackWay plays with this script. The rest of that folder is the real one.
     public class DemoGame : MonoBehaviour
     {
         public static readonly List<string> Begun = new List<string>();
 
-        public void Begin(Module wasm, string json)
+        public void Begin(Module wasm, About about)
         {
-            Begun.Add(wasm.ExportNames.Length + " " + JsonUtility.FromJson<About>(json).name);
+            Begun.Add(wasm.ExportNames.Length + " " + about.name);
         }
-    }
 
-    [Serializable]
-    public class About
-    {
-        public string name = "";
-        public int version;
-        public ModuleFile module = new ModuleFile();
-    }
+        public static string Ends;
 
-    [Serializable]
-    public class ModuleFile
-    {
-        public string file = "",
-            sha256 = "";
+        public void EndsAt(About about)
+        {
+            Ends = about.ends;
+        }
+
+        public Coroutine Download(string address, int most, Action<byte[]> answer)
+        {
+            UnityWebRequest.Asked++;
+            answer(UnityWebRequest.Server.TryGetValue(address, out byte[] file) && file.Length <= most ? file : null);
+            return null;
+        }
+
+        public About Follow(string name, byte[] json)
+        {
+            var about = JsonUtility.FromJson<About>(Encoding.UTF8.GetString(json));
+            return about.name == name ? about : null;
+        }
     }
 }
 
@@ -50,6 +55,31 @@ public class Offer
 {
     public string id = "";
     public int price;
+}
+
+namespace OneClass
+{
+    using EventSample;
+
+    //@ docs/guests.md: [Guest("game")] // what guests begin with
+    //@ docs/guests.md: [Guest("events")]
+    //@ docs/guests.md: [GuestExports("shop")]
+    static class Offered
+    {
+        public static string Play(Instance plugin)
+        {
+            //@ docs/guests.md: var shop = new Shop(plugin);
+            return offers.Length + thanks;
+        }
+    }
+
+    class Screens : IEventScreens
+    {
+        public bool OpenScreen(string name, string data)
+        {
+            return name == "shop";
+        }
+    }
 }
 
 class Library
@@ -121,6 +151,7 @@ static class Pages
         cases = a[0];
         walk = a[1];
         Directory.CreateDirectory("persistent");
+        Both();
         Runs(Slices());
         Runs(Turns());
         Runs(Later());
@@ -131,6 +162,7 @@ static class Pages
         Component();
         Unity();
         Scripts();
+        Runs(OneClassForAll());
         return bad;
     }
 
@@ -145,11 +177,23 @@ static class Pages
         return new Instance(new Module(Bytes(name)), imports.Add("game", "say", "ii:", c => 0));
     }
 
+    static void Both()
+    {
+        string shown = "";
+        void Show(string text)
+        {
+            shown += text;
+        }
+        var module = new Module(Bytes("plugin.wasm"));
+        //@ docs/use.md: var imports = new Imports().Add("game", "say"
+        Is("use.md, both ways", shown + sum, "adding5");
+    }
+
     static IEnumerator Slices()
     {
         Instance instance = Plugin();
         long script = 1000000;
-        //@ README.md: Execution call = instance.Begin("eval", script);
+        //@ docs/use.md: Execution call = instance.Begin("eval", script);
         Is("README, slices", result, script);
     }
 
@@ -162,7 +206,7 @@ static class Pages
             return 0;
         });
         byte[] file = Bytes("stacks.wasm");
-        //@ docs/stacks.md: var stacks = new Stacks();
+        //@ docs/stacks.md: var store = new Store();
         Is("stacks.md, two tasks", said + run.Result, "10 20 11 21 12 22 4");
     }
 
@@ -176,7 +220,7 @@ static class Pages
             asked = name;
             started.Add(then);
         }
-        //@ README.md: imports.Add("game", "load"
+        //@ docs/use.md: imports.Add("game", "load"
         Instance instance = Plugin(imports, "later.wasm");
         Execution call = instance.Begin("page");
         while (!call.RunFor(2))
@@ -209,7 +253,7 @@ static class Pages
             count();
             return Task.FromResult(Bytes("plugin.wasm"));
         }
-        //@ README.md: var loader = new Loader(
+        //@ docs/use.md: var loader = new Loader(
         return quickjs;
     }
 
@@ -260,6 +304,35 @@ static class Pages
         Is("a module as C#", fast + " " + instance.Call("solve", 4), "True 8");
     }
 
+    static IEnumerator OneClassForAll()
+    {
+        var game = new OneClass.Game();
+        var hero = game.Find("Ada");
+        File.WriteAllText("shop.lua", "function onHit(hero, points) return hero:heal(points) + #game:offers() end");
+        {
+            var module = new Module(Bytes("guest.wasm"));
+            //@ docs/guests.md: var host = new GuestHost();
+            Is("a plugin with the class", game.Gold, 70);
+            game.Window.SetResult(0);
+            //@ docs/guests.md: Execution call = plugin.Begin("shop");
+            Is("a plugin that waits", game.Gold, 40);
+            Is("what a plugin offers", OneClass.Offered.Play(plugin), "1you have a sword");
+        }
+        {
+            var module = new Module(Bytes("lua.wasm"));
+            //@ docs/guests.md: var scripts = new ScriptHost()
+            Is("a script with the class", answer, 46.0);
+            var events = new OneClass.Events(new OneClass.Screens());
+            string code =
+                "return tostring(events:has('openScreen')) .. tostring(events:has('language')) .. tostring(events:openScreen('shop', '')) .. tostring(pcall(events.language, events))";
+            scripts = new ScriptHost().Give(events);
+            engine = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module));
+            engine.Call("_initialize");
+            scripts.First(engine);
+            Is("blocks for events as one class", scripts.Run(code) + "", "truefalsetruefalse");
+        }
+    }
+
     static void Files()
     {
         string folder = Path.GetFullPath("scores"),
@@ -285,7 +358,7 @@ static class Pages
         {
             shown.Add(name + " " + price);
         }
-        //@ docs/components.md: .Add("game:shop/host@1.0.0", "price"
+        //@ docs/components.md: c => { Debug.Log((string)c[0]); return null; }
         Is(
             "a component",
             gold + " " + shown.Count,
@@ -345,7 +418,7 @@ static class Pages
         }
         void Texts(WasmBehaviour one)
         {
-            //@ unity/README.md: void Greet(WasmBehaviour plugin, string name)
+            //@ unity/first-plugin.md: void Greet(WasmBehaviour plugin, string name)
             Greet(one, "Ayşe");
             Greet(one, new string('x', 300));
         }
@@ -390,6 +463,10 @@ static class Pages
         }
         Runs(Solve());
         Is("a call over frames", Debug.Lines.Last(), "84");
+        {
+            WasmBehaviour plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
+            //@ unity/first-plugin.md: new Wallet().AddTo(plugin.Imports);
+        }
         // A saved start.
         Scene.Clear();
         var fast = new Library();
@@ -431,6 +508,22 @@ static class Pages
                 "an event of a server " + round,
                 wrong + " " + EventSample.DemoGame.Begun.Count + " " + UnityWebRequest.Asked,
                 new[] { "nothing 1 2", "nothing 2 1", "nothing 2 2" }[round]
+            );
+            // The team takes the event back, and an open game hears of it when it looks again.
+            if (round != 1)
+                continue;
+            UnityWebRequest.Server["https://example.com/events/weekend.json"] = Encoding.UTF8.GetBytes(
+                "{\"name\":\"weekend\",\"version\":2,\"ends\":\"2026-12-26T00:00:00Z\"}"
+            );
+            for (int i = 0; i < 1190; i++)
+                Scene.Frame();
+            string before = UnityWebRequest.Asked + " " + EventSample.DemoGame.Ends;
+            for (int i = 0; i < 20; i++)
+                Scene.Frame();
+            Is(
+                "an event that is taken back",
+                before + ", " + UnityWebRequest.Asked + " " + EventSample.DemoGame.Ends,
+                "1 , 2 2026-12-26T00:00:00Z"
             );
         }
     }

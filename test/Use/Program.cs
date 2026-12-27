@@ -795,6 +795,16 @@ static class Program
         byte[] good = Bytes("good.wasm"),
             newer = Bytes("signed-twice.wasm");
         Check(loader.Find("plugin") == null, "nothing there yet");
+        string says = "";
+        try
+        {
+            new Loader(cache + "-no", signed).Keep("plugin", 5, good);
+        }
+        catch (DirectoryNotFoundException e)
+        {
+            says = e.Message;
+        }
+        Check(says == "make the folder first: there is none for " + cache + "-no/plugin", "no folder: " + says);
         Check(loader.Keep("plugin", 5, good) != null && Directory.GetFiles(cache).Length == 1, "kept");
         Check(
             loader.Find("plugin", 5) != null && new Loader(cache, signed).Find("plugin").ExportNames.Length > 0,
@@ -1469,7 +1479,8 @@ static class Program
         Func<string, Execution> begin = s => js.Begin("qjs_eval", put(s), s.Length, put("a.js"), 0);
         Func<Execution, double> number = e => Bits.Double(js.Call("qjs_get_float64", e.Result));
 
-        // The same script in one go and in frames, with another script between two of them.
+        // The same script in one go and in frames, with a script of another instance between two of them: in the same one it could come in the middle of malloc.
+        Instance beside = Instance.Continue(state, module, imports, null);
         const string work =
             "var l = []; for (let i = 0; i < 20000; i++) l.push((i * 7919) % 10007); l.sort((a, b) => a - b); l.map(x => x * 2).filter(x => x % 3 == 0).reduce((a, b) => a + b, 0) + JSON.stringify(l).length";
         double want = number(Done(begin(work), 1000000000));
@@ -1485,7 +1496,7 @@ static class Program
             if (done)
                 break;
             frames++;
-            others += Eval(js, "counter + " + frames);
+            others += Eval(beside, "counter + " + frames);
         }
         Check(
             number(x) == want && want > 0 && frames > 2 && others == frames * 40.0 + frames * (frames + 1.0) / 2,
@@ -1520,7 +1531,16 @@ static class Program
         x = begin("for (;;) ;");
         for (int i = 0; i < 100; i++)
             x.Run(10000);
-        Check(!x.IsDone && Eval(js, "counter") == 40, "a script without end");
+        string busy = "";
+        try
+        {
+            Eval(js, "counter");
+        }
+        catch (InvalidOperationException e)
+        {
+            busy = e.Message;
+        }
+        Check(!x.IsDone && busy.StartsWith("a paused call stands in the middle"), "a script without end: " + busy);
         x.Stop();
         js.Restore(state);
         Check(Eval(js, "counter") == 40, "after it was given up");

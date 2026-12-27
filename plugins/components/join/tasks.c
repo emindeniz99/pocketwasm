@@ -1,20 +1,27 @@
 // Tasks, streams and futures for runtime.c, which includes this. It follows src/WasmCore.Components/Tasks.cs, Streams.cs and Builtins.cs.
 //
-// Each thread of the Component Model has a stack that the engine keeps, a paused call of worker(): host/ComponentTasks.cs gives resume and suspend. So code here that has to wait calls block() in the middle, as if it had a thread of the system. One stack at a time runs. tasks() at the end is the first one: the game begins it once, and it resumes whoever can go on.
+// Each thread of the Component Model has a stack that the engine keeps, a call of worker(): docs/stacks.md. So code here that has to wait calls block() in the middle, as if it had a thread of the system. One stack at a time runs. tasks() at the end is the first one: the game begins it once, and it resumes whoever can go on.
 //
 // C keeps some variables in memory, below one pointer that all stacks share. So nobody may have any there while another stack runs: alone() ends the module when that is not so.
 
-#define GAME(name) __attribute__((import_module("component"), import_name(name))) extern
-// Goes on with a stack, or makes one for 0. Gives its number times 4, and 0: it suspended itself, 1: it ended, 2: it waits for a function of the game.
-GAME("resume") u32 resumeStack(u32 stack);
-GAME("suspend") void suspend(void);
+#define FROM(module, name) __attribute__((import_module(module), import_name(name))) extern
+#define GAME(name) FROM("component", name)
+// Goes on with a stack. 0: it suspended itself, 1: it ended, 2: it waits for a function of the game.
+FROM("stacks-1", "resume") u32 resumeStack(u32 stack);
+FROM("stacks-1", "suspend") void suspend(void);
+// A new stack of worker().
+GAME("new") u32 newStack(void);
 // The result of a call that the game began: its registers, or where it stands. Not `is`: it was cancelled.
 GAME("returned") void returned(u32 task, u32 registers, u32 is);
 // Nobody can go on: 0, or 1 when somebody waits for the game. 2: a call of the game is done, and it may not want more now.
 GAME("idle") void idle(u32 why);
 
-// A component does not want the result of this call any more.
-GAME("cancelled") void cancelled(u32 task);
+// A component does not want the result of this call any more, or it is over and its number is free again: the number that C# gave it, see which.
+GAME("cancelled") void cancelled(u32 number, u32 isOver);
+// C# does what it kept, for now nothing stands in the middle.
+GAME("enter") void enterGame(void);
+// The arguments of a call that the game began. They come when it begins to run, because they may ask its component for memory. 0: they were wrong, and the call is over.
+GAME("arguments") u32 arguments(u32 task);
 
 typedef struct Thread Thread; typedef struct Task Task; typedef struct Set Set; typedef struct Waitable Waitable; typedef struct End End;
 
@@ -56,7 +63,7 @@ static void hush(u32 more) { if (current) current->inside += more; }
 
 enum { INITIAL, STARTED, CANCELS, CANCELLED, DONE }; // the state of a task
 enum { STARTING, STARTED_, RETURNED, CANCELLED_BEFORE, CANCELLED_AFTER }; // what its caller sees
-struct Task { Waitable w; Frame f; Thread *implicit; u64 result; u8 state, seen, isCancelling, isDelivered, holds; };
+struct Task { Waitable w; Frame f; Thread *implicit; u64 result; u8 state, seen, isCancelling, isDelivered, holds; u32 number; };
 static Task *taskOf(u64 *slots) { return (Task *)((u8 *)slots - __builtin_offsetof(Task, f.slots)); }
 static int resolved(Task *t) { return t->seen >= RETURNED; }
 
@@ -116,10 +123,9 @@ static int go(Thread *t) {
 	do {
 		instead = 0;
 		wake(t); current = t; contextNow = t->context;
-		if (!t->stack && spares) t->stack = spare[--spares];
+		u32 stack = t->stack ? t->stack : spares ? spare[--spares] : newStack();
 		alone();
-		u32 stack = resumeStack(t->stack);
-		how = stack & 3; stack >>= 2;
+		how = resumeStack(stack);
 		// A thread that is done is gone.
 		if (isSpare) { isSpare = 0; spare[spares++] = stack; } else if (how != 1) t->stack = stack;
 		if (how == 2) { t->context = contextNow; wait_(t, HOST, 0); }
@@ -130,7 +136,7 @@ static int go(Thread *t) {
 }
 
 static void runTask(Task *t);
-EXPORT(worker) void worker(void) {
+EXPORT(worker) void worker(u32 nothing) {
 	for (;;) {
 		Thread *me = current;
 		if (me->run) { ((void (*)(u32, u32))me->run)(me->k, me->argument); removeHandle(&inst(me->inst)->threads, me->index); } else runTask(me->task);
@@ -200,6 +206,7 @@ static void runTask(Task *t) {
 		// Both sides of it are C#: the registers of the caller are its arguments.
 		change(t, STARTED_);
 		((void (*)(u64 *))c->run)(t->f.slots);
+		if (t->number) cancelled(t->number, 1);
 		if (!resolved(t)) change(t, RETURNED);
 		let(t);
 		return;
@@ -214,12 +221,14 @@ static void runTask(Task *t) {
 	me->index = addHandle(&inst(i)->threads, 1, (u32)me, 0);
 	t->state = STARTED;
 	if (!(c->flags & FROM_GAME)) { change(t, STARTED_); enterFrame(&t->f, c->flags & FROM_ASYNC ? 4 : 16); }
+	else { u32 has = arguments((u32)t); contextNow = 0; if (!has) { giveUp(t); goto over; } }
 	((void (*)(u64 *))c->run)(t->f.slots);
 	if (c->flags & TO_ASYNC) { if (c->callback) callbacks(t, t->f.slots[0]); }
 	else {
 		if (!(c->flags & TO_SERVICE && resolved(t))) giveSync(t); // It was cancelled.
 		if (c->after) { inst(i)->cannotLeave = 1; callAfter(c->after, c->result, t->f.slots[0]); inst(i)->cannotLeave = 0; }
 	}
+over:
 	removeHandle(&inst(i)->threads, me->index);
 	if (isAlone(c)) inst(i)->exclusive = 0;
 	t->implicit = 0;
@@ -281,7 +290,7 @@ EXPORT(cancelCall) u32 cancelCall(u32 i, u32 isAsync, u32 k) {
 	if (resolved(t)) return takeEvent(&t->w);
 	t->isCancelling = 1;
 	// What the game still gives does not count.
-	if (t->f.call->flags & (TO_GAME | TO_SERVICE)) { cancelled((u32)t); change(t, CANCELLED_AFTER); return takeEvent(&t->w); }
+	if (t->f.call->flags & (TO_GAME | TO_SERVICE)) { if (t->number) cancelled(t->number, 0); change(t, CANCELLED_AFTER); return takeEvent(&t->w); }
 	t->w.hasWaiter = 1;
 	int begins = t->state == INITIAL; Thread *one = t->implicit;
 	t->state = CANCELS;
@@ -299,8 +308,8 @@ EXPORT(dropCall) void dropCall(u32 i, u32 k) {
 	t->w.index = 0;
 	let(t);
 }
-// Which call of a function of the game runs, for cancelled.
-EXPORT(which) Task *which(void) { return current ? current->task : 0; }
+// The function of the game that runs now gives its result later. Its call gets this number, for cancelled. Those of Services have none, and hear nothing.
+EXPORT(which) void which(u32 number) { if (current && current->task) current->task->number = number; }
 EXPORT(press) void press(u32 i, u32 more) { Inst *its = inst(i); its->pressure += more; if (its->pressure >> 16) trap(); }
 
 // ---- sets
@@ -501,9 +510,9 @@ EXPORT(gamesTake) End *gamesTake(u32 i, u32 k, u32 id, u32 isFuture) {
 	if (!e->isReader || e->isFuture != isFuture || e->id != id) trap();
 	return takeAway(i, k, e);
 }
-// 0: it is of another type, or not free.
+// 0: it is of another type, or not free. That the game closed the other end already is no reason: whoever reads it hears of it.
 EXPORT(gamesGive) u32 gamesGive(u32 i, End *e, u32 id, u32 isFuture) {
-	if (!e->isReader || e->isFuture != isFuture || e->id != id || e->state != IDLE || e->w.hasEvent) return 0;
+	if (!e->isReader || e->isFuture != isFuture || e->id != id || e->state != IDLE) return 0;
 	dropBlocks(e);
 	e->owner = i + 1;
 	return e->w.index = hold(i, END, e);
@@ -518,14 +527,23 @@ static void copyFault(Place a, Place b) { held(a.side->inst, load(&a, 4), FAULT)
 
 // ---- for the game
 
-// A new call. Then room says where in the one memory its registers go, and start lets it run: here and to its end, or when its turn comes.
-EXPORT(ofGame) Task *ofGame(const Call *c) { Task *t = newTask(c); t->holds = 1; return t; }
+// A slice can end anywhere: in the middle of an allocator of a component, or of this file. So C# comes in only between two turns, where tasks() asks it. wish is the one thing that it may call at any time, for it touches nothing else.
+static int wishes;
+EXPORT(wish) void wish(void) { wishes = 1; }
+// Where in the one memory the registers of a call go. It changes when a component gets more memory, so C# asks after it has the arguments there.
 EXPORT(room) u32 roomFor(Task *t) { return base(world()->memory) + (u32)t->f.slots; }
-EXPORT(start) void start(Task *t, u32 isHere) { if (isHere) runHere(t); else wait_(t->implicit = newThread(t, t->f.call->to.inst), ALWAYS, 0); }
+// A new call. It runs here and to its end, or when its turn comes.
+EXPORT(start) Task *start(const Call *c, u32 isHere) {
+	Task *t = newTask(c);
+	t->holds = 1;
+	if (isHere) runHere(t); else wait_(t->implicit = newThread(t, c->to.inst), ALWAYS, 0);
+	return t;
+}
 // The first stack, which never ends. Who waits for the game is asked now and then, and before all stand still.
 EXPORT(tasks) void tasks(void) {
 	for (u32 turns = 1;; turns++) {
 		if (isBack) { isBack = 0; idle(2); }
+		if (wishes) { wishes = 0; enterGame(); contextNow = 0; }
 		Thread *t = first;
 		while (t && !isReady(t)) t = t->next;
 		if (t && turns & 15) { go(t); continue; }

@@ -191,9 +191,9 @@ Atomics.cs
 > ;
 
 a memory for a module is not shared
-Atomics.cs
-< { Shared = one.Shared }
-> { Shared = false }
+Memory.cs
+< memory.Shared = one.Shared;
+> memory.Shared = false;
 
 the clock of the game is not asked
 Atomics.cs
@@ -222,10 +222,15 @@ Module.cs
 
 a paused call does not see that its time is over
 Pause.cs
-< Function.Store.Look(Waits);
+< store.Look(this);
 > ;
 
 a call whose time is over takes a wake-up
 Atomics.cs
 < Look(p); bool sleeps
 > bool sleeps
+
+a stack that sleeps is not woken
+Atomics.cs
+< first = Sooner(first, stacks[i].Waits, memory, at);
+> ;

@@ -2,14 +2,14 @@
 
 A module of WebAssembly knows numbers and its own memory. A component is a file with modules in it that also says which types its functions take: texts, lists, records, results, resources, streams. The [Component Model](https://github.com/WebAssembly/component-model) is the standard for it, and compilers for WASI 0.2 and 0.3 make such files.
 
-Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this.
+Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this. When only your game runs the plugins, [a class with `[Guest]`](guests.md) gives plain modules the same types, and scripts too.
 
 In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
-| none | 95 KB | everything on this page |
-| `WASM_NO_ASYNC` | 76 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
+| none | 93 KB | everything on this page |
+| `WASM_NO_ASYNC` | 73 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
 | `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 61 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
 For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
@@ -18,8 +18,8 @@ For ARM64, with `-Os` and the stripping level High ([docs/sizes.md](sizes.md)).
 
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
-| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 22 to 30 KB for C# that reads any value by itself | 61 to 76 KB |
-| the same with async | 7 KB for programs of WASI 0.3, 41 for functions with any values | 87 to 95 KB |
+| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 23 to 37 KB for C# that reads any value by itself | 61 to 76 KB |
+| the same with async | 10 KB for programs of WASI 0.3, 52 for functions with any values | 87 to 95 KB |
 | from the server, once | 28 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
 | first start of a component of 77 KB | 32 ms, of them 25 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |
@@ -61,7 +61,9 @@ world plugin {
 }
 ```
 
-The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of it. Without the `crate-type` no `.wasm` comes out.
+You need Rust with `rustup target add wasm32-unknown-unknown`, and [wasm-tools](https://github.com/bytecodealliance/wasm-tools/releases): take the finished file for your system, or `cargo install --locked wasm-tools`, which compiles for some minutes.
+
+The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes Rust types of the interface. Without the `crate-type` no `.wasm` comes out.
 
 ```sh run
 cargo new --lib shop
@@ -98,9 +100,42 @@ wasm-tools component new shop/target/wasm32-unknown-unknown/release/shop.wasm -o
 
 With this target the plugin needs only what your game gives it. `--target wasm32-wasip2` makes a component in one step, but Rust's library then asks for WASI, so you have to give it that too (below).
 
-In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as a module](../README.md) is far smaller when you write the glue yourself.
+In JavaScript: `npm install @bytecodealliance/jco @bytecodealliance/componentize-js`, then `npx jco componentize shop.js --wit wit -n plugin --disable all -o shop.component.wasm`. The package that is called only `jco` is another one. The file is 11 MB (3.8 MB with gzip), because a JavaScript engine is in it. [QuickJS as an ordinary module](scripts.md), 303 KB zipped, is far smaller.
 
 ## Call it from C#
+
+A whole program for .NET, beside the file that you just made. `WASM` is your clone of this repository, as `export WASM=~/csharp-wasm-core`:
+
+```sh run
+dotnet new console -o game
+dotnet add game reference $WASM/src/WasmCore.Components/WasmCore.Components.csproj
+```
+
+```csharp game/Program.cs
+using WasmCore;
+
+var prices = new Dictionary<string, uint> { ["sword"] = 23 };
+var imports = new ComponentImports()
+    .Add("game:shop/host@1.0.0", "log", c => { Console.WriteLine((string)c[0]); return null; })
+    .Add("game:shop/host@1.0.0", "price", c => prices.TryGetValue((string)c[0], out uint price) ? (object)price : null);
+var plugin = new ComponentInstance(new ComponentFile(File.ReadAllBytes("shop.component.wasm")), imports);
+
+foreach (object[] offer in (object[])plugin.Call("game:shop/shop@1.0.0#offers", 3u))
+    Console.WriteLine($"{offer[0]} costs {offer[1]}");
+var answer = (Case)plugin.Call("game:shop/shop@1.0.0#buy", "sword", 30u);
+Console.WriteLine($"{answer.Name} {answer.Value}");
+```
+
+```sh run
+dotnet run --project game
+```
+
+```text
+sword costs 23
+sold 7
+```
+
+In a game the same looks like this:
 
 ```csharp
 using WasmCore;
@@ -131,7 +166,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 | a resource of your game | your own object. `imports.AddResource(interface, name, dropped)` tells you when the component lets go of it |
 | `stream`, `future` | `ComponentStream`, with `Read`, `Write` and `Close`; nothing in it waits |
 
-When you give a wrong type or too few arguments, you get an `ArgumentException`. The component cannot be called after that, as after every error: make a new one.
+When you give a wrong type or too few arguments, you get an `ArgumentException`. The component cannot be called after that, as after every error: make a new one. Only a name that is not there does no harm: that is a `WasmTrap`, and the component goes on.
 
 ## Functions that take their time
 
@@ -149,9 +184,10 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame
 Show((object[])call.Result);
 ```
 
-- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `call.Stop()`. That ends its other calls too, and nothing can call it again: go on with a new instance in a new store.
-- `call.IsWaiting` says that nothing can go on before a `Done` comes.
-- Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser.
+- `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `call.Stop()`. A call that did not begin yet is just gone then. After any other one the component is over, as after an error, because nobody knows in the middle of what it stands.
+- `call.IsWaiting` says that nothing can go on before a `Done` comes, or before the game writes or reads a stream that it has.
+- Arguments go into the component when the call begins to run, not at `Begin`. So a wrong one shows in the first `Run`, and an array must not change before the call is done.
+- Several calls may be open at a time. They take turns, and no thread of the system is needed, so this works in a browser. A component in Rust or C has the variables of all its functions without `async` on one stack: when such a function waits for your `Done`, end the newest call first. The converter keeps to that order by itself.
 - `Call` runs to the end at once. It throws when the plugin has to wait for C#.
 - A plugin can leave work behind when a function returns, such as a stream that it still writes. Any later call does some of it; `plugin.Run(steps)` does only that.
 - For a parameter that is a stream, `plugin.Stream(name, 0, out writer)` makes one. For a result, `c.Stream(-1, out writer)` does in your own function.
@@ -242,7 +278,7 @@ A player can change what is on the device. Keep values that are worth something 
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
 - The same holds for an exception of your own function, which passes through the component unchanged.
 - `trap.Report()` counts from the module inside of the component. For [the line of the source](net.md#a-server-with-plugins-of-customers), give `addr2line` the `.wasm` from before `wasm-tools component new`.
-- C# and a component can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250, and 12 times in a build with -O0, where it is 50: each time takes about 2 KB of the thread's stack.
+- C# and components can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250, and 12 times in a build with -O0, where it is 50: each time takes about 2 KB of the thread's stack. All components of a thread count together, also those with stores of their own.
 - Types may stand in each other 100 deep, as in wasmtime.
 - What the type of an export leaves out is not there, for C# and for other components.
 - When a function of yours does work whose size the component chose, call `c.Spend(steps)`.

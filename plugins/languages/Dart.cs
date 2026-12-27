@@ -1,9 +1,10 @@
-#if !WASM_NO_GC
+#if !WASM_NO_GC || WASM_LOWERED
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 
+#nullable disable
 #if UNITY_5_3_OR_NEWER
 // Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
@@ -21,7 +22,7 @@ namespace WasmCore.Languages
         sealed class Task
         {
             public Function Callback;
-            public Held Argument;
+            public Kept Argument;
             public long When,
                 Again;
         }
@@ -64,7 +65,7 @@ namespace WasmCore.Languages
             Add(imports, "stringFromAsciiBytes", c => New(c, bridge.Text(c, c.Long(0), c.Int(1), c.Int(2), true)));
             Add(imports, "stringToCodeUnits", c =>
             {
-                bridge.Write(c.Long(1), c.Int(2), Text(c, 0));
+                bridge.Write(c, c.Long(1), c.Int(2), Text(c, 0));
                 return 0;
             });
             Add(imports, "stringLength", c => Text(c, 0).Length);
@@ -253,8 +254,8 @@ namespace WasmCore.Languages
             Add(imports, "scheduleRepeated", c => Later(New(c, c.Long(0), Math.Max(c.Long(0), 1000), 2)));
             Add(imports, "clearSchedule", c =>
             {
-                if (store.Object(c.Long(0)) is Task one)
-                    later.Remove(one);
+                if (store.Object(c.Long(0)) is Task one && later.Remove(one))
+                    one.Argument.Release();
                 return 0;
             });
             return imports;
@@ -263,7 +264,9 @@ namespace WasmCore.Languages
         /// <summary>Runs main, and what it left to do at once.</summary>
         public void Run(Instance program, params string[] arguments)
         {
-            program.Call("$invokeMain", bridge.List(arguments).Reference);
+            Kept list = bridge.List(program, arguments);
+            program.Call("$invokeMain", list.Reference);
+            list.Release();
             Update();
         }
 
@@ -303,6 +306,8 @@ namespace WasmCore.Languages
         void Do(Task one)
         {
             Calls.Call(one.Callback, one.Argument.Reference);
+            if (one.Again == 0)
+                one.Argument.Release();
             spent += limits.Fuel - store.Fuel + 1000;
         }
 
@@ -317,7 +322,7 @@ namespace WasmCore.Languages
             if (later.Count + soon.Count > 100000)
                 throw new WasmTrap(TrapKind.Limit, "too many tasks of Dart");
             // The function comes last: finding it calls the module of the bridge.
-            Held kept = store.Hold(c.Long(argument));
+            var kept = new Kept(c.Caller, c.Long(argument));
             return new Task
             {
                 Argument = kept,

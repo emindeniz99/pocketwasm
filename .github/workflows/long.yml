@@ -24,6 +24,8 @@ jobs:
         include:
           - name: programs of 14 languages
             run: test/check.sh languages
+          - name: the tables of sizes are of this core
+            run: test/check.sh sizes
           - name: planted faults
             run: python3 test/Faults/plant.py && python3 test/Faults/hosts.py && python3 test/Faults/components.py
           - name: attacks

@@ -1,5 +1,6 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
+docs/browser.md | var module = new Module(bytes); | needs a browser: test/Browser/web.sh makes, calls and disposes instances that way
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
 docs/how-it-works.md | 20 02 | the same
@@ -8,6 +9,8 @@ docs/how-it-works.md |       Op        D  A  B | the same
 docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
 docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
+docs/rust-plugin.md | CARGO_PROFILE_RELEASE_DEBUG=1 | the place depends on the version of Rust. Tried by hand on 2026-12-26
+docs/scripts.md | var services = new Services | test/Languages/run.sh lua python runs both with the same calls, and needs 1 GB of tools
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
 plugins/components/join/README.md | Imports imports = services.AddTo(new Imports()); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls
@@ -16,10 +19,13 @@ tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/ru
 tools/scripts/README.md | declare module "game" | an example of a list, not a whole one
 tools/scripts/README.md | node scriptc/build.mjs | needs scriptc, 1.1 GB
 tools/scripts/docs/ai.md | node mcp/server.mjs | mcp/test.mjs starts both; approve.mjs asks at a terminal
+tools/scripts/docs/programmer.md | node tools/scripts/reports.mjs | mcp/test.mjs runs it with reports of its own
+tools/scripts/docs/programmer.md | node tools/scripts/mcp/approve.mjs | mcp/test.mjs runs it; it asks at a terminal
 tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with another module
 tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh | needs a Mac with Unity
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
+unity/MAC.md | SMALL=1 SERIAL=... | needs a Mac with Unity and a phone
 unity/README.md | unity/stage.sh MyGame | the first thing that pages.py does
 tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh runs each of these
 tools/started/README.md | node out/start.mjs plugin.wasm | the same
@@ -35,8 +41,8 @@ tools/scripts/docs/building-blocks.md | host.Tell("levelWon", level); | samples/
 tools/scripts/docs/building-blocks.md | export interface Facts { | a part of game.d.ts
 tools/scripts/docs/building-blocks.md | export function openScreen( | the same
 tools/scripts/docs/building-blocks.md | export interface Fact { | the same
-tools/scripts/docs/building-blocks.md | export function remind( | a shape that nobody has built
-tools/scripts/docs/building-blocks.md | export function put( | a shape that nobody has built
+tools/scripts/docs/building-blocks.md | export function remind( | a part of game.d.ts
+tools/scripts/docs/building-blocks.md | export function put( | a part of game.d.ts
 tools/lower/README.md | tools/lower/build.sh out | test/Lower/run.sh module runs both
 tools/lower/README.md | node out/lower.mjs -map | the same
 tools/lower/README.md | Imports imports = Lowered.AddTo | needs WASM_LOWERED; test/Lower/Program.cs does it
@@ -44,3 +50,12 @@ tools/lower/README.md | long hero = plugin.Call("hero") | a module that is not t
 tools/lower/README.md | static byte[] Lower(byte[] tool | test/Lower/Program.cs has the same function, and test/Lower/run.sh module plays it
 docs/ready-programs.md | string[] wants = | one line with a file that is not there
 samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these
+docs/languages.md | npm install kotlin-compiler@2.5.0 | test/Languages/run.sh plugins builds the five plugins with the same commands
+docs/languages.md | mvn process-classes | the same
+docs/languages.md | dart compile wasm | the same
+docs/languages.md | ocamlc -no-check-prims | the same
+docs/languages.md | moon build --release | the same
+docs/languages.md | node lower.mjs -room 4 | the same
+docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/Languages/Plugin.cs calls the five plugins this way
+docs/languages.md | // Java | the same
+unity/settings.md | behaviour.Make = (module, imports, store) => | a part of a script: unity/Check/Program.cs plays it, and test/Browser/web.sh the same calls in a browser

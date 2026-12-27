@@ -796,7 +796,7 @@ static Ref *rt(const char *n) {
 		for (u32 i = 0; i < sizeof inlines / sizeof *inlines; i++) name_(all, name(inlines[i].name), thing(FUNC, helperOf((Helper){.what = INLINE, .calls = (const char *)inlines[i].op, .number = inlines[i].n}, sigFor(inlines[i].sig))));
 		for (int i = 0; i < 2; i++) name_(all, name(i ? "pages" : "base"), thing(FUNC, helperOf((Helper){.what = WHERE, .number = i}, sigFor("i:i"))));
 		name_(outer, name("in"), thing(COREINSTANCE, all));
-		static const char *const doors[][3] = {{"component", "resume", "i:i"}, {"component", "suspend", ":"}, {"component", "returned", "iii:"}, {"component", "idle", "i:"}, {"component", "cancelled", "i:"}};
+		static const char *const doors[][3] = {{"stacks-1", "resume", "i:i"}, {"stacks-1", "suspend", ":"}, {"component", "new", ":i"}, {"component", "returned", "iii:"}, {"component", "idle", "i:"}, {"component", "cancelled", "ii:"}, {"component", "enter", ":"}, {"component", "arguments", "i:i"}};
 		static Options plain;
 		for (u32 i = 0; i < sizeof doors / sizeof *doors; i++) {
 			Func *f = NEW(Func); f->interface = name(doors[i][0]); f->name = name(doors[i][1]); f->isDoor = 1;
@@ -1424,7 +1424,7 @@ static Out *finish(void) {
 		Func *f = ((Export *)lifted.at[i])->f;
 		if (f->o->memory && !first) first = f->o->memory;
 		slotless(f->o->realloc); useForGame(f->type); instNumber(f->inst);
-		if (hasTasks) { useTask(f); use(rt("which")); use(rt("ofGame")); use(rt("room")); use(rt("start")); use(rt("tasks")); use(rt("worker")); }
+		if (hasTasks) { useTask(f); use(rt("which")); use(rt("start")); use(rt("room")); use(rt("wish")); use(rt("tasks")); use(rt("worker")); }
 	}
 	if (first) use(first);
 	program->isLive = 1;
@@ -1553,7 +1553,7 @@ static Out *finish(void) {
 	}
 	u32 exported = 0;
 	if (gamesStreams.n) for (u32 i = 0; i < sizeof flowsOfGame / sizeof *flowsOfGame; i++) { text(&exports, name(flowsOfGame[i][0])); byte(&exports, FUNC); num(&exports, rt(flowsOfGame[i][1])->number); exported++; }
-	if (hasTasks && lifted.n) for (int i = 0; i < 6; i++) { static const char *const its[][2] = {{"task stack", "worker"}, {"task which", "which"}, {"task new", "ofGame"}, {"task room", "room"}, {"task start", "start"}, {"task loop", "tasks"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
+	if (hasTasks && lifted.n) for (int i = 0; i < 6; i++) { static const char *const its[][2] = {{"task stack", "worker"}, {"task room", "room"}, {"task wish", "wish"}, {"task which", "which"}, {"task start", "start"}, {"task loop", "tasks"}}; text(&exports, name(its[i][0])); byte(&exports, FUNC); num(&exports, rt(its[i][1])->number); exported++; }
 	// A task cannot be called from outside: ComponentTasks.cs starts it, and wants the place of its words.
 	if (hasTasks) for (u32 i = 0; i < lifted.n; i++) { Export *e = lifted.at[i]; byte(&globals, 0x7F); byte(&globals, 0); constant(&globals, e->words); byte(&globals, END); text(&exports, e->name); byte(&exports, GLOBAL); num(&exports, numbers[GLOBAL]++); exported++; }
 	else for (u32 i = 0; i < lifted.n; i++) {

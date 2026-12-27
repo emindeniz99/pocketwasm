@@ -1,0 +1,30 @@
+shop.js
+  bought sword (common), 70 gold left
+  bought größter Schild (rare), 15 gold left
+  no crown: not enough gold: 15
+  [Ada has 40 points. Heal? yes / no]
+  Ada has 90 points now
+shop.lua
+  bought sword (common), 70 gold left
+  bought größter Schild (rare), 15 gold left
+  no crown: not enough gold: 15
+  [Ada has 40 points. Heal? yes / no]
+  Ada has 90 points now
+rust.wasm
+  bought sword (common), 70 gold left
+  bought größter Schild (rare), 15 gold left
+  no crown: not enough gold: 15
+  [Ada has 40 points. Heal? yes / no]
+  Ada has 90 points now
+cpp.wasm
+  bought sword (common), 70 gold left
+  bought größter Schild (rare), 15 gold left
+  no crown: not enough gold: 15
+  [Ada has 40 points. Heal? yes / no]
+  Ada has 90 points now
+go.wasm
+  bought sword (common), 70 gold left
+  bought größter Schild (rare), 15 gold left
+  no crown: not enough gold: 15
+  [Ada has 40 points. Heal? yes / no]
+  Ada has 90 points now
