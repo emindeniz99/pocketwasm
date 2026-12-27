@@ -2,7 +2,7 @@
 
 2026-12-27, on the core at `febbc9f8a`. A developer puts `WasmBehaviour`, `WasmFile`, `ScriptHost` and the event host of the sample into an ordinary game, and does ordinary things wrong or in another order. What happens, and does anybody tell them?
 
-The tests are the part `week` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 79 checks, on .NET 10 with stand-ins for Unity. 13 failed when I began. All pass now, with repairs of a few lines each, which are in the same commit. **No real editor has run them;** [the list for the Mac](#for-the-mac-session) says what only it can show.
+The tests are the part `week` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 79 checks, on .NET 10 with stand-ins for Unity. 13 failed when I began. All pass now, with repairs of a few lines each, which are in the same commit. [Real editors, a Moto and an iPad](#in-real-editors-and-on-two-devices) then showed what the stand-ins cannot.
 
 ## What broke, the worst first
 
@@ -52,20 +52,22 @@ When the component stands above this script, its module has started already. The
 
 Somebody installs the package and still has the C# files of an older try in `Assets`. As a C# project of .NET that gave 1,356 warnings `CS0436` and an error where both meet, "Cannot implicitly convert type `WasmCore.Imports` to `WasmCore.Imports`". Unity has rules of its own for two assemblies with one name, so this is on the list below.
 
-## For the Mac session
+## In real editors and on two devices
 
-What the stand-ins cannot show. Each is a minute or two.
+The same day, at 76bb2ee4e: Unity 6000.3.27f2, and 6000.6.7f1 for the second line, which was on the Mac. A Moto G Play 2024 with Android 14, and an iPad Pro 11" with an M5 and iPadOS 27.2.1. The programs are in [scripts/first-week](scripts/first-week).
 
-| | Do | Look |
+| | Tried | What came |
 |---|---|---|
-| 1 | Set the Mac to Swedish, open a project with a class with `[Guest]` | does it compile? With the DLL from before this commit it should not, for about every second class |
-| 2 | A new project of Unity 6.6 with the sample Event. Play, take the gift, Stop, delete the folder `events` in `persistentDataPath`, Play | the gift is there again, and no red line comes |
-| 3 | A script and a `NAME.json` saved with a BOM, as a *TextAsset* | is the mark in `TextAsset.text`? Does `JsonUtility` read a text with it? The stand-in's JSON does not |
-| 4 | A module at an address with a blank and with an `ä`, not escaped | does `UnityWebRequest` escape it, or refuse it? |
-| 5 | A file `Käse.wasm` that a Mac wrote, as *Place* of a component | does an iPhone find it? A Mac may write `ä` as two letters |
-| 6 | The package, and beside it a copy of `src/WasmCore` in `Assets`: once with its `.asmdef` and once without | which words does the Console have, and is the package's component still there? |
-| 7 | Another package that imports `.wasm` files | what does Unity say to two importers for one ending? |
-| 8 | A phone: the app asleep for two minutes, then `Time.realtimeSinceStartup` and `Time.unscaledDeltaTime` of the first frame | does the first one count the sleep? The time of the server rests on it, and so does the next `Look` |
+| 1 | Six classes with `[Guest]` compiled in Swedish | **With the DLL from before 20 errors,** `Unexpected character '−'`, **and with the new one none.** The language was that of the process, `LC_ALL=sv_SE.UTF-8`. `-AppleLocale sv_SE` behind the arguments of the editor reaches neither it nor the compiler, so a Mac that is set to Swedish was not tried |
+| 2 | Play, take the gift, Stop, delete the folder `events`, Play, in a new project of 6.6 | **Without `Forget` the gift stays taken and the files stay away; with it the player is new,** and no line of ours is in the Console. Such a project does keep static fields (`DisableDomainReload`) |
+| 3 | A script and a JSON with a BOM as a *TextAsset* | Unity takes the mark out of `TextAsset.text`, in the editor and on both devices. **`JsonUtility` refuses a text with it:** "JSON parse error: Invalid value". So an `all.json` or a `NAME.json` on a server that a Windows editor had saved began no event. *Repaired* in `UnityGame.Read`, with a test |
+| 4 | `two words.wasm`, `Käse.wasm`, `İş.wasm?x=1 2`, `a%20b.wasm` as an address | all arrive: `UnityWebRequest` escapes them, and leaves `%20` as it is. `#` ends the address. The same in the editor and on both devices |
+| 5 | `Käse.wasm` with `ä` as one letter and as two, as *Place* | The Mac and the iPad find either by either. **Android finds only the same one,** and says "Could not find file" with a name that looks right. A file that was copied from a Mac to the iPad is found |
+| 6 | A copy of `src/WasmCore` in `Assets` | With its `.asmdef`: `Assembly with name 'WasmCore' already exists`, with both paths, and nothing compiles. Without it: 2,085 warnings `CS0436`, and an error only where both meet, "Cannot implicitly convert type `WasmCore.Instance`". [first-plugin.md](../../unity/first-plugin.md#when-something-is-wrong) has both now |
+| 7 | Another package with an importer for `.wasm` | **Unity refuses both:** "Multiple scripted importers are targeting the extension 'wasm' and have all been rejected". Each `.wasm` is a file without a type then, and no field takes it. It is in first-plugin.md too |
+| 8 | Two minutes away, then the first frame | `realtimeSinceStartup`, `Stopwatch` and `unscaledDeltaTime` count all of it, 120 of 120 s and 122.5 of 122.5; `deltaTime` is 0.02. On the Moto with the screen off and with another app in front, on the iPad with another app in front. **No device was in deep sleep:** the Moto was on its charger, and the iPad's screen was on |
+
+**Open:** line 8 with a phone that is not on a charger, whose processor may stop; there the clock of a server rests on `realtimeSinceStartup`. A Mac that is set to Swedish. For line 5, `Place` could look for the other way to write the name on Android. For line 7, the package could keep its files with an ending of their own when another importer is there.
 
 ## All tests after the repairs
 
