@@ -281,7 +281,7 @@ static class Chaos
             if (s.Objects > 1)
                 bad += " objects are left: " + (s.Objects - 1);
             object two = s.Run(Script.Of(l, "1 + 1", "return 1 + 1", "1 + 1"));
-            if (!2.0.Equals(two))
+            if (Convert.ToDouble(two) != 2)
                 bad += " 1 + 1 is " + two;
         }
         catch (Exception e)

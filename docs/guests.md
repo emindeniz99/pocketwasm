@@ -1,8 +1,8 @@
 # One class for every guest
 
-You write a class of the game once and mark it with `[Guest]`. Plugins in Rust, C, C++ and Go can use it, and so can scripts in JavaScript, Lua and Python. A source generator writes the code while the game compiles, so nothing here uses reflection.
+You write a class of the game once and mark it with `[Guest]`. Plugins in Rust, C, C++, Go and Kotlin can use it, and so can scripts in JavaScript, Lua and Python. A source generator writes the code while the game compiles, so nothing here uses reflection.
 
-[samples/one-game](../samples/one-game) does the same thing with six guests on one class: `shop.js`, `shop.lua`, `shop.py`, and plugins in Rust, C++ and Go. All six print the same lines. [The research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.
+[samples/one-game](../samples/one-game) does the same thing with seven guests on one class: `shop.js`, `shop.lua`, `shop.py`, and plugins in Rust, C++, Go and Kotlin. All of them print the same lines. [The research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.
 
 ## Turn it on
 
@@ -100,16 +100,22 @@ var plugin = new Instance(module, game.AddTo(new Imports(), host));
 plugin.Call("sword");
 ```
 
+**Each instance gets a `GuestHost` of its own,** the next version of a plugin too. A second instance with the host of the first is an error, for it could reach the objects of the first by their numbers.
+
 A function that answers later needs `Begin` in place of `Call`, and `host.Update()` in each frame:
 
 ```csharp
 Execution call = plugin.Begin("shop");
-while (!call.RunFor(2))
+
+void Frame()    // in each frame, such as from Update of the object that has the plugin
 {
     host.Update();
-    yield return null;
+    if (call != null && call.RunFor(2))
+        call = null;
 }
 ```
+
+In Unity, with the component: `b.Begin("shop", null)`, and `host.Update()` in an `Update` of yours. [Why no coroutine](../unity/README.md#saved-states-and-pausing).
 
 **Several calls at a time.** While one call stands in the middle of its work, at the end of a `RunFor`, no other one of the same store may come in: it can stand in its `malloc`. `host.Update()` keeps answers back until then, a plain `Call` is an error, and a call that began earlier goes on when the newest has ended. A call that waits for an answer lets others begin.
 
@@ -117,7 +123,11 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 
 **A plugin that such a thing happened to** goes on, when it exports its stack: add `-Wl,--export=__stack_pointer` for C and C++, and `RUSTFLAGS="-C link-arg=--export=__stack_pointer"` for Rust. A call that an exception, a trap or `Stop` ends leaves the plugin's own stack in its memory where it stood. C# puts it back when no call is open. Without the export some hundred or thousand of such calls use the stack up, so make a new instance after each. A component that `join.wasm` made plain has no such export. What the call had taken with `malloc` stays taken in either case.
 
-**The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.d.ts`, `game.d.lua` and `game.pyi`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
+**[One store or many](stores.md):** plugins of different people get a `Store` each.
+
+**[A new version](new-version.md)** gets a `Store` and a `GuestHost` of its own. That page has the change from one to the other while the game runs.
+
+**The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.kt`, `guest.kt`, `game.d.ts`, `game.d.lua` and `game.pyi`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
 
 [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.58 makes the guest's side of `game.wit`:
 
@@ -130,6 +140,41 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 | C#, D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
+
+**Kotlin** needs no wit-bindgen: `game.kt` has the class, and `guest.kt` what all such files share. This is [the plugin of the sample](../samples/one-game/plugin/shop.kt):
+
+```kotlin
+import guest.GuestFailed
+import guest.game.*
+import kotlin.wasm.*
+
+@OptIn(ExperimentalWasmInterop::class)
+@WasmExport
+fun shop() {
+    for (offer in game.offers()) {
+        try {
+            game.pay(offer.price)
+            game.log("bought ${offer.name}, ${game.gold} gold left")
+        } catch (e: GuestFailed) {
+            game.log("no ${offer.name}: ${e.message}")
+        }
+    }
+    game.find("Ada")!!.use { hero ->
+        if (game.ask("Heal ${hero.name}?", listOf("yes", "no")) == 0) hero.heal(50)
+    }
+}
+
+fun main() {}
+```
+
+- **Compile all the files together** with Kotlin 2.5 for `wasm-wasi`: `plugins/guests/kotlin.sh shop.wasm game.kt guest.kt shop.kt` does it. Take Binaryen behind it, as that script does. Without it the plugin is twice as large and takes twice as long.
+- **Close each object of the game**, best with `use { }`. Kotlin does not tell when one is gone, and a plugin may hold 10,000. A list of heroes is a list of objects to close. A hero that you give away in a struct is closed for you.
+- **`[GuestCanFail]` throws a `GuestFailed`.** Arguments with a default can be left out.
+- **The app gives it WASI** for some random bytes: `new Wasi().AddTo(imports, module)`. It has garbage collection and exceptions, or takes the file through [tools/lower](../tools/lower/README.md).
+- **A call with numbers costs as much as in Rust, one with texts ten times as much:** 10 µs for a text both ways on a PC, for Kotlin's own memory is slow. So ask for a list once and not for each entry.
+- **What the plugin offers:** `market.kt` has an interface `Market`. Set `market = object : Market { ... }` in `main`, and let the game run `main` before the first call, with `Wasi.Run(plugin)`. Throw a `GuestFailed` for an error.
+
+**Java and Dart** have no such file. [The report](research/2026-12-27-kotlin-from-the-class.md) says what they would take. Until then name each function by hand, with numbers alone.
 
 The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
 
@@ -156,8 +201,8 @@ Offer[] offers = market.Offers(3);
 string thanks = market.Buy(offers[0].Name);
 ```
 
-- **For who writes the plugin** there is `market.wit`, written with the other files. It has `export market;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it.
-- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` made a plain module of it.
+- **For who writes the plugin** there is `market.wit`, written with the other files. It has `export market;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it, and Kotlin has the interface in `market.kt`.
+- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `[GuestExports("")]` is for functions that stand in the world itself, as `export fetch: func(...)`. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` made a plain module of it.
 - **With `[GuestCanFail]`** the plugin gives a `result`, and its error is a `GuestFailed` in C#. The plugin goes on after it. A `WasmTrap` ends a plugin, as everywhere.
 - **The constructor looks for each function**, and a missing one is an error there. `new Market(plugin, canLack: true)` is for plugins that are older than the game: ask `market.Has(nameof(market.Buy))` first.
 - **The types** are those of the table above, without objects of the game and without `Task`. A plugin that waits for an answer inside of such a call ends in a trap; begin its function with `plugin.Begin` instead.
@@ -181,9 +226,11 @@ scripts.Update(); // in each frame: answers that came
 
 `Run` gives the last value of the script, in Python that of its last line when it is an expression, `Call` what the function returns. An array of texts or of objects, such as `new[] { "a", "b" }`, is one argument; only an `object[]` is the list of them. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`. A script gives lists as arrays; a `Map` or a `Set` is an error.
 
+**Numbers.** A whole number of Lua or Python is a `long` in C#, one with a point a `double`. JavaScript has one kind of number, always a `double` here, and a `BigInt` is a `long`. So `(double)scripts.Call("price")` works for JavaScript and is an `InvalidCastException` for `return 30` in Lua; `Convert.ToInt32(scripts.Call("price"))` works for all. What one script gives can go to another one, and 42 stays 42. In your classes with `[Guest]` the type of the member counts, and none of this matters.
+
 **Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
-`plugins/guests/build.sh` makes the three engines:
+QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plugins/guests/engines/LICENSES.md) for the credits of your game. `plugins/guests/build.sh` made them, and makes Python, on Linux x64: on Windows take WSL for that, on a Mac a container.
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
@@ -219,7 +266,20 @@ For Python put `game.pyi` and `__builtins__.pyi` into the first folder of the pr
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
 
-**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. A function that calls itself without end is an error that the script can catch, and needs none of this.
+**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
+
+**Save the start** when your libraries take long:
+
+```csharp
+Instance engine = new SavedStart(path, 1).Start(module, imports, () => new Store(), first =>
+{
+    first.Call("_initialize"); // not for Python
+    scripts.First(first);
+    scripts.Run(library, "library.js");
+}, scripts.Use);
+```
+
+A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.Use` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.Use(Instance.Continue(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held, which mean nothing later, so save it while `host.Objects` is 0.
 
 ## Leave room for later
 
@@ -257,7 +317,7 @@ public sealed partial class Events
 ```
 
 - **Do not put `[Guest]` on the class that implements `IEventViews`.** Its `ShowView` takes a delegate, which no guest can give, and it trusts what it gets: the limits stand in the host before it. Put those checks into your class for guests.
-- **Never change a struct that players have.** A compiled plugin counts bytes, so a new field in `Offer` moves everything behind it, and an old plugin reads the wrong places without an error. Add a method with a new struct, `OffersWithPictures()`. For things that will grow for sure, give a list of a struct with two texts, name and value. Scripts read a struct by its names, so a new field does not disturb them.
+- **Never change a struct or an enum that players have.** A compiled plugin counts bytes, so a new field in `Offer` moves everything behind it, and an old plugin reads the wrong places without an error. It has a number for each name of an enum too. Add a method with a new struct, `OffersWithPictures()`. For things that will grow for sure, give a list of a struct with two texts, name and value. Scripts read a struct and an enum by their names, so a new one does not disturb them.
 - **`plugins/guests/grown.sh OLD.wit NEW.wit` finds this mistake** before your players do. Keep the `game.wit` of each version that you publish, and let your build compare them. It asks `wasm-tools` whether a plugin for the old file runs on the new one.
 - **A list of parts is an array of a struct** with `[Guest]`, and the part says in which other one it stands. A struct cannot contain itself.
 - **All members are always there, and `Has` says which of them work.** A compiled plugin does not start when the game lacks a function that it imports, whether it asks or not. Give it `new Imports { MissingFunctionsTrap = true }`: it starts, and only a call of a missing function ends in a trap. A script starts in any case.
@@ -293,7 +353,7 @@ A value is a byte for its kind, and then its content. Numbers have their lowest 
 | 0, 1, 2 | null, false, true | |
 | 3 | whole number | 4 bytes |
 | 4 | whole number | 8 bytes |
-| 5 | number | 8 bytes, a double |
+| 5 | number | 8 bytes, a double. For `Run` and `Call` JavaScript gives each number so |
 | 6, 7 | text in UTF-8, bytes | length in 4 bytes, then the bytes |
 | 8 | list | count in 4 bytes, then the values |
 | 9 | object with names | count in 4 bytes, then a text without its kind and a value for each |
@@ -304,12 +364,12 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 
 | The engine exports | |
 |---|---|
-| `guest_start(at, length)` | the names of all types and members, as text. guest.h reads it |
+| `guest_start(at, length, sum)` | the names of all types and members, as text, and a sum of them. guest.h reads it |
 | `guest_room(length)` | gives the place where C# may write so many bytes |
 | `guest_run(at, length)`, `guest_call(at, length)` | runs a script, calls a function. Gives the place of the answer, with its length before it |
 | `guest_done(number, at, length)` | an answer that came later |
 | `guest_collect()` | collects, so that forgotten objects go |
-| `guest_forget()` | the engine goes on from a saved state: the objects that it held are gone |
+| `guest_forget()` | the engine goes on from a saved state: the objects that it held are gone. Gives the sum that it started with |
 
 | It imports from `guest` | |
 |---|---|
@@ -319,4 +379,4 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 
 ## Tests
 
-`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript, Lua and Python, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust offers. Python takes minutes to build, so the tests say `LEFT OUT Python` until `WITH_PYTHON=1` allowed that once. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.
+`test/Guests/run.sh` sends each type both ways through Rust, C, Kotlin (when there is Java), JavaScript, Lua and Python, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust or Kotlin offers. Python takes minutes to build, so the tests say `LEFT OUT Python` until `WITH_PYTHON=1` allowed that once. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.

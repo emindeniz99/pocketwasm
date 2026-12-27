@@ -3,23 +3,44 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using WasmCore;
-using WasmCore.Samples;
+
+[Guest("game")]
+public sealed partial class Game
+{
+    [GuestHidden]
+    public readonly List<string> Said = new List<string>();
+
+    public double Gold { get; private set; } = 100;
+
+    public void Log(string text)
+    {
+        Said.Add(text);
+    }
+
+    public double Pay(double price)
+    {
+        if (!(price >= 0 && price <= Gold))
+            throw new InvalidOperationException("not enough gold: " + Gold);
+        return Gold -= price;
+    }
+}
 
 static class Tower
 {
-    static double gold = 100;
-    static readonly List<string> said = new List<string>();
+    static readonly Game game = new Game();
     static int wrong;
 
-    static void Want(string floor, QuickJs js, string code, string text, double left)
+    static void Want(string floor, ScriptHost js, string code, string text, double left)
     {
-        said.Clear();
+        game.Said.Clear();
         js.Run(code);
-        string got = string.Join(" / ", said);
-        if (got == text && gold == left)
+        string got = string.Join(" / ", game.Said);
+        if (got == text && game.Gold == left)
             return;
         wrong++;
-        Console.WriteLine("WRONG " + floor + ": " + got + ", gold " + gold + "; wanted " + text + ", gold " + left);
+        Console.WriteLine(
+            "WRONG " + floor + ": " + got + ", gold " + game.Gold + "; wanted " + text + ", gold " + left
+        );
     }
 
     static string Quoted(string text)
@@ -29,25 +50,13 @@ static class Tower
 
     static int Main(string[] a)
     {
-        var js = new QuickJs();
-        js.Give("log", x =>
-        {
-            said.Add((string)x[0]);
-            return null;
-        });
-        js.Give("pay", x =>
-        {
-            var price = (double)x[0];
-            if (!(price >= 0 && price <= gold))
-                throw new InvalidOperationException("not enough gold: " + gold);
-            return gold -= price;
-        });
+        ScriptHost js = new ScriptHost().Give(game);
         var module = new Module(File.ReadAllBytes(a[0]));
-        Imports imports = new Wasi().AddTo(js.AddTo(new Imports { MissingFunctionsTrap = true }), module);
+        Imports imports = new Wasi().AddTo(js.AddTo(new Imports()), module);
         var instance = new Instance(module, imports);
         instance.Call("_initialize");
         js.First(instance);
-        Want("JavaScript", js, "log('left ' + pay(1))", "left 99", 99);
+        Want("JavaScript", js, "game.log('left ' + game.pay(1))", "left 99", 99);
 
         // Fengari looks for the names of a browser.
         js.Run("var window = globalThis, self = globalThis, module = { exports: {} }, exports = module.exports;");
@@ -56,7 +65,7 @@ static class Tower
         Want(
             "Lua in JavaScript",
             js,
-            "lua(`local js = require 'js'; js.global:log('left ' .. js.global:pay(2))`)",
+            "lua(`local js = require 'js'; js.global.game:log('left ' .. js.global.game:pay(2))`)",
             "left 97.0",
             97
         );
@@ -66,7 +75,7 @@ static class Tower
         Want(
             "an error of C# in Lisp, caught in Lua",
             js,
-            "lua(`local good, e = pcall(lisp, '(pay 1000)'); require('js').global:log(tostring(good) .. ' ' .. tostring(e))`)",
+            "lua(`local good, e = pcall(lisp, '(pay 1000)'); require('js').global.game:log(tostring(good) .. ' ' .. tostring(e))`)",
             "false Error: not enough gold: 94",
             94
         );
@@ -84,7 +93,7 @@ static class Tower
             wrong++;
             Console.WriteLine("WRONG an error that nobody catches on the way: " + (late ?? "none"));
         }
-        Want("the engine goes on after it", js, "log('left ' + pay(4))", "left 90", 90);
+        Want("the engine goes on after it", js, "game.log('left ' + game.pay(4))", "left 90", 90);
         Console.WriteLine("6 floors and errors, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }

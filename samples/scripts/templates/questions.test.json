@@ -1,5 +1,5 @@
 {
-  "game": {"level": 12, "saved": null, "giveReward": true},
+  "game": {"bought": [], "facts": {"language": "en", "country": "US", "platform": "ios", "app": "1.0.0", "days": 40}, "has": true, "level": 12, "saved": null, "giveReward": true},
   "tests": [
     {
       "name": "answers all",
@@ -53,6 +53,13 @@
         {"call": "start", "with": [{"id": "spring-questions", "title": "Your opinion", "text": "Three short questions. Your answers go to the makers of this game.", "begin": "Begin", "picture": "questions", "questions": [{"text": "How do you like the new levels?", "answers": ["Very much", "They are fine", "Not much"]}, {"text": "How hard are they?", "answers": ["Too easy", "Just right", "Too hard"]}, {"text": "What do you want next?", "answers": ["More levels", "More skins", "Play with friends"]}], "thanks": "Thank you! This is for you.", "close": "Great", "gift": [{"kind": "gem", "count": 10}], "minimumLevel": 3}]},
         {"answer": true},
         {"answer": null}
+      ]
+    },
+    {
+      "name": "not for a player of this level",
+      "game": {"level": 4},
+      "steps": [
+        {"call": "start", "with": [{"id": "spring-questions", "title": "Your opinion", "text": "Three short questions. Your answers go to the makers of this game.", "begin": "Begin", "picture": "questions", "questions": [{"text": "How do you like the new levels?", "answers": ["Very much", "They are fine", "Not much"]}, {"text": "How hard are they?", "answers": ["Too easy", "Just right", "Too hard"]}, {"text": "What do you want next?", "answers": ["More levels", "More skins", "Play with friends"]}], "thanks": "Thank you! This is for you.", "close": "Great", "gift": [{"kind": "gem", "count": 10}], "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
       ]
     }
   ]

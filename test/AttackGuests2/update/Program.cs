@@ -426,15 +426,54 @@ function show() return 'gold ' .. state.gold end";
             Imports imports = s.AddTo(new Imports());
             if (!lua)
                 new Wasi().AddTo(imports, module);
-            string path = file + (lua ? ".lua" : ".js");
+            string path = file + (lua ? ".lua" : ".js"),
+                buy = lua ? "function buy() return game.pay(30) end" : "function buy() { return game.pay(30) }";
+            // As the page says: the game never says that its classes changed.
+            var start = new SavedStart(path + ".start", 1);
+            var again = new ScriptHost().Give(game);
+            Imports its = again.AddTo(new Imports());
+            if (!lua)
+                new Wasi().AddTo(its, module);
+            void begin()
+            {
+                start.Start(
+                    module,
+                    its,
+                    () => new Store(),
+                    i =>
+                    {
+                        if (module.ExportNames.Contains("_initialize"))
+                            i.Call("_initialize");
+                        again.First(i);
+                        again.Run(buy);
+                    },
+                    again.Use
+                );
+            }
+            begin();
 #if APP1
             var engine = new Instance(module, imports);
             if (module.ExportNames.Contains("_initialize"))
                 engine.Call("_initialize");
             s.First(engine);
-            s.Run(lua ? "function buy() return game.pay(30) end" : "function buy() { return game.pay(30) }");
+            s.Run(buy);
             File.WriteAllBytes(path, engine.Save());
 #else
+            tests.Same(
+                "a saved start of the last version of the app, " + (lua ? "lua" : "js"),
+                start.WasSaved + " " + again.Call("buy") + " " + game.Gold,
+                "False paid 70"
+            );
+            again = new ScriptHost().Give(game);
+            its = again.AddTo(new Imports());
+            if (!lua)
+                new Wasi().AddTo(its, module);
+            begin();
+            tests.Same(
+                "the start after that, " + (lua ? "lua" : "js"),
+                start.WasSaved + " " + again.Call("buy") + " " + game.Gold,
+                "True paid 40"
+            );
             object got = null;
             string end = End(() =>
             {
@@ -443,7 +482,7 @@ function show() return 'gold ' .. state.gold end";
             });
             tests.Check(
                 "a state that the last version of the app saved, " + (lua ? "lua" : "js"),
-                got is string t && t == "paid" && game.Gold == 70 || end.Contains("class") || end.Contains("another"),
+                end.Contains("another version of the game") && game.Gold == 40,
                 "the script calls pay(30), and C# runs " + got + "(30): the player has " + game.Gold + " gold. " + end
             );
 #endif

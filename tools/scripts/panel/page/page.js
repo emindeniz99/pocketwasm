@@ -66,8 +66,8 @@ function showLines() {
 function forget() { unseen = []; gone = 0; at('log').replaceChildren() }
 const clock = (s) => { s = Math.max(0, Math.round(s)); const two = (n) => String(n).padStart(2, '0'); return (s >= 86400 ? Math.floor(s / 86400) + 'd ' : '') + two(Math.floor(s / 3600) % 24) + ':' + two(Math.floor(s / 60) % 60) + ':' + two(s % 60) }
 const remote = () => { try { return JSON.parse(at('remote').value || '{}') } catch (e) { log(t('the settings of the server are no JSON: {why}', { why: e.message }), 'error') } }
-const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: [], things: [], saved: null, rewards: [], settings: remote() ?? {}, names: thingNames(), id: String(Math.random()) } }
-const theFacts = () => ({ language, days: at('days').valueAsNumber || 0 })
+const fresh = () => { player = { name: 'Ayşe', level: at('level').valueAsNumber || 0, coins: at('coins').valueAsNumber || 0, bought: at('before').checked ? ['before'] : [], things: [], saved: null, rewards: [], settings: remote() ?? {}, names: thingNames(), id: String(Math.random()) } }
+const theFacts = () => ({ language, days: at('days').valueAsNumber || 0, country: at('country').value.trim().toUpperCase() })
 const thingNames = () => Object.fromEntries(Object.keys(kit.rules.MostOfKind).map(k => [k, [t(k), t(k + 's')]]))
 const thing = (i) => `${number(i?.count)} ${t(i?.count === 1 ? i.kind : i?.kind + 's')}`
 function tick() {
@@ -299,7 +299,7 @@ function inBrowser(job, stop) {
 }
 // A player who fits begins the event with its settings.
 async function begins(wasm, functions, value) {
-  const player = { name: 'Test', level: 1000, coins: 1000000, bought: [], things: [], saved: null, rewards: [], settings: {}, facts: { days: 10000 } }, r = await checker.ask({ do: 'open', wasm, functions, player, rules: kit.rules, now: Date.now(), ...limits() })
+  const player = { name: 'Test', level: 1000, coins: 1000000, bought: value.buyers === 'buyers' ? ['before'] : [], things: [], saved: null, rewards: [], settings: {}, facts: { days: 10000, country: value.countries?.[0] ?? '' } }, r = await checker.ask({ do: 'open', wasm, functions, player, rules: kit.rules, now: Date.now(), ...limits() })
   if (r.error) return r
   const start = functions.ours.find(f => f.name === 'start')
   return start ? checker.ask({ do: 'call', name: 'start', with: start.parameters.length ? [value] : [], functions }) : { error: t('the script exports no function {name}', { name: 'start' }) }

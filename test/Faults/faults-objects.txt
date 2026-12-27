@@ -502,8 +502,8 @@ Joiner.cs
 
 a jump of a cast does not look at the fuel
 Interpreter.cs
-< go = 0; goto Taken;
-> break;
+< go = ~go - pc; goto Taken;
+> go = ~go - pc; Fuel += go; pc += go; break;
 
 the objects of a paused call are gone when another one took its place
 Heap.cs

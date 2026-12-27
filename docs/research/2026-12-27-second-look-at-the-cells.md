@@ -2,7 +2,7 @@
 
 A review of the fast form at a5e78c37 (its own report, `2026-12-26-cells-in-the-core.md`, comes with it) by somebody who knows the core and did not write this part. The question was whether the main loop can read behind the code of a function, now that it takes each cell without a check in a program of IL2CPP.
 
-**It cannot. Both rules hold at each place that I found.** The look found two other things: a hole in the joiner, which is older than the cells and is repaired, and a function that stays broken when .NET runs out of memory at one moment.
+**At a5e78c37 it cannot. Both rules hold at each place that I found. The commit after it, a746fc2d, broke the second one, and 306c8c56 repairs it,** see below. The look found two other things: a hole in the joiner, which is older than the cells and is repaired, and a function that stays broken when .NET runs out of memory at one moment.
 
 ## The two rules
 
@@ -26,6 +26,22 @@ A review of the fast form at a5e78c37 (its own report, `2026-12-26-cells-in-the-
 
 `tools/checks.py` looks for an operation that moves the place and goes on without `Taken`. That is the right guard for the next one who writes an operation.
 
+## Found in a746fc2d, the commit after this look: a jump far ahead ends the process
+
+**Repaired in 306c8c56,** with a test that shows it on .NET too. The commit before let a jump forward go on without steps, and asked with a sign:
+
+```csharp
+if (Fuel < pc || (uint)pc >= (uint)c.Length)
+{
+    if (go >= 0 && pc < c.Length)      // wrong
+    if (go >= 0 && (uint)pc < (uint)c.Length)      // right
+        break;
+```
+
+With a length near 2^31 the sum is negative. That is less than the length of the array, so the loop took a cell from in front of it. In a program of IL2CPP nothing checks that: `test/il2cpp.sh safety` ended with a segmentation fault in `edges`, where `Damaged` gives cells such lengths. On .NET all tests were right, for .NET checks. No module can get there while the compiler is right, but the second rule is there for the day when it is not.
+
+`test/check.sh` does not run the IL2CPP tests, so nobody saw it. **Whoever changes `Store.Run` has to run `test/il2cpp.sh safety`.**
+
 ## Found: a joined module could go while it ran
 
 **A module that may join others could call C# functions that only another plugin of the same store was given.** This is in the core of today too, and it is repaired there (`Joiner.cs`).
@@ -45,11 +61,11 @@ Now the instance that calls the joiner counts as one that runs, and a module tha
 
 `Compile` sets `f.Frame` before `f.Code`. `Enter` used to ask whether there is code, and now it only looks at `Frame`. When .NET has no memory for an array between the two, the function has a size and no code. Each later call ends in "a fault of the core", where the core of today compiles it again. Nothing is read outside of an array.
 
-The repair is to set `Frame` last. The patch for the registers has it. I tried the state with reflection, and not a device without memory.
+The repair is to set `Frame` last, which came with the small registers. I tried the state with reflection, and not a device without memory.
 
 ## Found: a few steps too many
 
-When a stack of a plugin begins and its slice has no steps left, `Store.Turn` gives the place of `resume` back as steps, at most 9 each time. The slices get a little longer, and no limit moves. The patch for the registers changes this line anyway.
+When a stack of a plugin begins and its slice has no steps left, `Store.Turn` gives the place of `resume` back as steps, at most 9 each time. The slices get a little longer, and no limit moves. The small registers changed this line anyway.
 
 ## What I did not look at
 

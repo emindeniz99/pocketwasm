@@ -144,6 +144,8 @@ public static class Work
         game["playerName"] = a => "Ann";
         game["level"] = a => 12.0;
         game["coins"] = a => (double)coins;
+        game["has"] = a => true;
+        game["facts"] = a => "{\"language\":\"en\",\"country\":\"\",\"platform\":\"android\",\"app\":\"1.0.0\",\"days\":40}";
         game["bought"] = a => "[]";
         game["nameOf"] = a => "50 gems, 1 skin";
         game["saved"] = a => kept;

@@ -115,3 +115,14 @@ pub extern "C" fn wait_bad() { k::load("bad"); }
 pub extern "C" fn numbers(count: i32) -> f64 {
     (0..count).map(|i| k::f64(i as f64)).sum()
 }
+
+#[no_mangle]
+pub extern "C" fn texts(count: i32) -> i32 {
+    (0..count).map(|_| k::text("a sword of iron").len() as i32).sum()
+}
+
+#[no_mangle]
+pub extern "C" fn things(count: i32) -> i32 {
+    let all = [thing("a"), thing("sword"), thing("c")];
+    (0..count).map(|_| k::things(&all).len() as i32).sum()
+}

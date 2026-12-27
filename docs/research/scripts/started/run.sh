@@ -8,7 +8,7 @@ if [ "$how" = fits ]; then shift; cargo build --example fits; exec "$cache/rust/
 cargo build --target wasm32-unknown-unknown; started="$cache/rust/wasm32-unknown-unknown/release/started.wasm"; quickjs="$("$project/bench/modules.sh")/quickjs.wasm"; out="$(mktemp -d "$cache/$how.XXXX")"; mkdir "$out/states"
 if [ "$how" = il2cpp ]; then
   . "$project/bench/common.sh"; "$bench/unity.sh"; mkdir "$out/dll"; library "$out/dll" "WASM_SIMD;WASM_EXCEPTIONS;WASM_TAIL_CALLS;WASM_WASI"
-  printf '%s\n' "$here/Started.cs" "$project/samples/two-engines/QuickJs.cs" "$project/samples/two-engines/IScripts.cs" "$project/tools/scripts/csharp/Utf8.cs" > "$out/main.rsp"
+  printf '%s\n' "$here/Started.cs" "$project/docs/research/scripts/published-quickjs/QuickJs.cs" "$project/docs/research/scripts/published-quickjs/IScripts.cs" "$project/tools/scripts/csharp/Utf8.cs" > "$out/main.rsp"
   app="$(il2cpp started "$out/dll" "@$out/main.rsp" Experimental)"; app() { run "$app" "$@"; }
 else
   dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/net" > "$out/log.txt" || { grep -m 8 error "$out/log.txt"; exit 1; }; app() { dotnet "$out/net/started.dll" "$@"; }

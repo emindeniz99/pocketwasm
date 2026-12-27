@@ -165,7 +165,8 @@ namespace WasmCore.Guests.Generator
         /// <summary>A class with [GuestExports]: every method that is partial is a function of the guest.</summary>
         public static Class Offered(INamedTypeSymbol t, string name, Shapes shapes, Action<ISymbol, string> refused)
         {
-            bool isWhole = name.Contains(":");
+            // Without a name: what stands in the world itself.
+            bool isWhole = name.Length == 0 || name.Contains(":");
             var r = new Class
             {
                 Symbol = t,

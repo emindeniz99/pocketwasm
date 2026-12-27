@@ -1,27 +1,90 @@
 # Modules in the browser's own engine
 
-A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives it a module, and the C# of the game stays the same. The 20 programs of `bench/browser.sh speed` run 17 to 19 times as fast as interpreted in Chromium, and 14 to 15 times in the engine of Safari (mean of two runs each, on a PC). A WebGL build grows by 13 KB with Brotli (`bench/browser.sh size`, `-O3`).
+A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives it a module, and the C# of the game stays the same.
+
+**Take it when a module calculates much: from about 1 ms in each frame, or a script engine such as QuickJS.** Such a module runs 14 to 19 times as fast. Leave a module interpreted when it does little between its calls of C#, when you save its state, or when one call has to go on in the next frame.
+
+| | Interpreted | Browser |
+|---|---|---|
+| Speed, mean of 20 programs | 1 | 18 times in Chromium, 15 in WebKit, 16 in Firefox |
+| Load QuickJS (676 KB) and start it | 33 to 38 ms | 51 ms in Chromium, 73 in Firefox, 93 in `jsc` |
+| A call of a module, and a call of C# | 50 to 100 ns | 190 to 370 ns |
+| An endless loop ends | yes | yes |
+| A wrong module ends in a `WasmTrap` | yes | yes |
+| `Begin` and `Run(steps)` | stops after the steps and goes on later | one `Run` does the whole call |
+| `Call.Wait` | yes | no, a `WasmTrap` |
+| Save a state, `Stacks`, `Joiner` | yes | no |
+
+So the browser pays off after 20 ms of interpreted work in Chromium, 40 in Firefox and 60 in WebKit: that is what the start takes longer. A function that you call from C# has to run for some 50 to 100 instructions before the browser is quicker.
+
+Measured on 2026-12-27 on a PC with Chromium, Firefox 162 and WebKitGTK ([all numbers](research/2026-12-27-the-browsers-engine-in-firefox.md)). A WebGL build grows by 24 KB with gzip, or by 13 to 16 with Brotli ([measured](research/2026-12-27-the-size-in-webgl.md)).
 
 It is there with the define `WASM_BROWSER` only: in Unity the tick *The browser's engine* of *Project Settings > WebAssembly*. Without it the compiled core has not one byte more. With it a phone gets less than 1 KB, a method that says `false`.
 
 ```csharp
-var module = new Module(bytes);
-if (!Browser.Use(module, out string why))
-    Debug.Log("interpreted: " + why);
-var instance = new Instance(module, imports, store);
-// ...
-instance.Dispose();
+using System;
+using WasmCore;
+
+public sealed class Enemies : IDisposable
+{
+    public readonly string Engine;
+    readonly Instance instance;
+    readonly Store store = new Store();
+
+    public Enemies(byte[] file, bool isHeavy, Func<int, int> height, Action<string> say)
+    {
+        var module = new Module(file);
+        string why = "it does not calculate much";
+#if WASM_BROWSER
+        // The only lines that know of the browser. Without them, and on a phone, all below is the same.
+        if (isHeavy && Browser.Use(module, out why))
+            why = null;
+#endif
+        Engine = why == null ? "the browser's engine" : "the interpreter: " + why;
+        Imports imports = new Imports()
+            .Add("game", "height", "i:i", c => height(c.Int(0)))
+            .Add("game", "say", "ii:", c =>
+            {
+                say(c.Text(0));
+                return 0;
+            });
+        instance = new Instance(module, imports, store);
+    }
+
+    public int Think(int seed)
+    {
+        store.Fuel = 20000000; // for each call: an endless loop ends after some 0.1 s
+        return (int)instance.Call("think", seed);
+    }
+
+    // Goes on in the next frame when it is interpreted. The browser's engine does it in one go.
+    public Execution Begin(int seed)
+    {
+        store.Fuel = 20000000;
+        return instance.Begin("think", seed);
+    }
+
+    public void Dispose()
+    {
+        instance.Dispose();
+    }
+}
 ```
+
+`test/Page/run.sh sample` takes this class from the page and plays it with both engines in each browser: the results, the texts and the error of an endless loop are the same. A call takes 6 to 9 ms interpreted, and 0.3 to 0.7 in the browser.
+
+`WasmBehaviour` has the same choice in its `Make`: [settings](../unity/settings.md#webgl).
 
 [The trial](research/2026-12-26-the-browsers-engine.md) says why it is this way, which browsers can do it, and what a page needs.
 
 ## What a game has to know
 
-- **Choose for each module.** One that calculates much gains a lot. One that mostly calls C# gains little: a call out takes 170 ns and not 50. A start of QuickJS takes 22 ms and not 17, and 40 in Safari's engine.
+- **Choose for each module**, before its first instance. One game can have both kinds at the same time.
+- **A long call takes its whole time in one frame.** Interpreted, `Run(100000)` spreads the sample's call over 24 parts. In the browser it is one, and `Fuel` is what ends it. Give a call less work, or less fuel.
 - **`Use` reads the module again.** That is 10 ms for 676 KB in Chromium and 16 in `jsc`, beside the 9 of `new Module`. Do it while the game loads.
-- **Dispose of instances.** Chromium has room for some 124 memories in a page. From 100 on `Use` says `false`, and an instance that finds no room ends in a `WasmTrap` that says how many are there. The collector of C# gives them back too, but late.
+- **Dispose of instances.** Chromium has room for some 124 memories in a page, Firefox for more than 300. From 100 on `Use` says `false`, and an instance that finds no room ends in a `WasmTrap` that says how many are there. The collector of C# gives them back too, but late.
 - **Memory is copied.** `Memory.Read` of 1 KB takes 500 ns, `ReadInt` 14. What `Read` gives is a copy, so a change of the module does not show in it.
-- **Words of errors.** The kind is right. The text is what the browser said, or the standard's words where that is clear. `Calls` is empty.
+- **Words of errors.** The kind is right. The text is what the browser said, or the standard's words where that is clear. Firefox says "index out of bounds" for a memory and for a table. `Calls` is empty.
 - **Fuel** is near that of the interpreter and not the same number.
 
 ## What stays interpreted
@@ -83,4 +146,6 @@ To know that a payment is large enough, a game has to count what it pays for. So
 
 Of the official tests 154 fail in the browser for a known reason ([known.txt](../test/Browser/known.txt)). Nearly all need a memory or a table that two modules share. In `jsc` one more fails, by a fault of that engine.
 
-**Not tried: real Safari, an iPhone, Firefox, an Android phone, and a build of the Unity editor.** [unity/MAC.md](../unity/MAC.md) has the steps.
+Firefox runs all of it with `BROWSERS=firefox FIREFOX=the/path/of/firefox`. No script does that by itself.
+
+**Not tried: real Safari, an iPhone, an Android phone, and a build of the Unity editor.** [unity/MAC.md](../unity/MAC.md) has the steps.

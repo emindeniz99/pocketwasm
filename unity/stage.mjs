@@ -55,8 +55,8 @@ all("unity/Samples", "Samples~"); files.delete("Samples~/build.sh");
 for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/WasmCore/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));
 for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samples~/Event/${one}.txt`);
 put("plugins/wasi/wasi.c", "Samples~/Wasi/wasi.c.txt");
-// What C# has to know of QuickJS.
-for (const one of ["tools/scripts/csharp/Utf8.cs", "samples/two-engines/QuickJs.cs", "samples/two-engines/IScripts.cs", "src/WasmCore/Checks.cs"]) put(one, "Samples~/JavaScript/" + path.basename(one));
+// The engine of the sample. Only a project that imports the sample has it.
+put("plugins/guests/engines/quickjs.wasm", "Samples~/JavaScript/Resources/quickjs.wasm"); put("plugins/guests/engines/LICENSES.md", "Samples~/JavaScript/LICENSES.md");
 
 // A link from one page of the package to another stays, one into the repository is only its text.
 const pages = [...files.keys()].filter(one => /^[^/]*\.md$/.test(one));

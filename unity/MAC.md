@@ -14,7 +14,14 @@ unity/Trial/make.sh ~/wasm-trial/project        # a Unity project, 60 MB of test
 
 `ONLY="speed ready-code" unity/Trial/make.sh ...` makes an app that tries only these parts, in a few minutes. The report on [the form of the register code](../docs/research/2026-12-26-is-our-fast-form-right.md#on-the-phone) asks for it twice: once with the core as it is and once with the trial of that report.
 
-**Python on a phone** is still unknown. `ONLY=engines WITH_PYTHON=1 unity/Trial/make.sh ...` makes an app for that question: QuickJS, Lua and Python with one class of the game, their starts, nine small games and a call into C#. `WITH_PYTHON=1` builds Python once, some minutes and 500 MB, on Linux x64; on a Mac make the project in a container. Without it the part tries the other two.
+**Python on a phone** is still unknown, on the Moto first. This app asks for it: QuickJS, Lua and Python with one class of the game, their starts, nine small games and a call into C#.
+
+```sh
+ONLY=engines WITH_PYTHON=1 unity/Trial/make.sh ~/wasm-trial/engines        # on Linux x64
+SERIAL=... unity/Trial/run.sh android ~/wasm-trial/engines ~/wasm-trial/moto-engines        # on the Mac, step 2
+```
+
+`WITH_PYTHON=1` builds Python once, some minutes and 500 MB, on Linux x64; on a Mac make the project in a container. Without it the part tries the other two.
 
 Without those tools, make the project on another computer and copy the folder. Nothing of Unity is in it.
 
@@ -74,3 +81,11 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 4. Load a scene with the component 200 times, with `Dispose` and without. With it nothing changes. Without it the log may say that there is no room, and the page goes on.
 
 **From a server.** A signed module over https, then without the network, then with a changed byte: it runs, it runs, "the signature is wrong". `tools/sign.mjs` makes the key and signs.
+
+**A new version, and the life of an app.** Only a stand-in for Unity has seen these. On an iPhone and an Android phone, with an address that you can change:
+
+1. Version 1 runs. Put a module on the server that ends in its first frame, with *Lowest Version* above it. Version 1 runs, the Console has one red line and one yellow, and so it is without a network.
+2. Send a version that takes all memory until the phone ends the game. The next start has the version before, and the one after that tries again.
+3. Start without a network, put the app into the background, switch the network on and come back: the module starts by itself.
+4. Leave the scene in the middle of a slow download: the server sees the connection end. The same with an object that is switched off and a file without an end, which stops at *Most Megabytes*.
+5. Swipe the app away in its first second, ten times. No version is left out at the next start.

@@ -14,7 +14,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSEMBLIES = ["src/WasmCore"]
-COPIED = ["plugins/**/*.cs", "tools/scripts/csharp/*.cs", "samples/two-engines/QuickJs.cs", "samples/two-engines/IScripts.cs",
+COPIED = ["plugins/**/*.cs", "tools/scripts/csharp/*.cs",
           "samples/scripts/host/DemoGame.cs", "samples/scripts/host/EventBlocks.cs", "samples/scripts/host/EventHost.cs", "samples/scripts/host/EventOrder.cs", "samples/scripts/host/EventOutside.cs", "samples/scripts/host/EventStage.cs", "samples/scripts/host/EventViews.cs", "samples/scripts/host/UnityStage.cs", "samples/scripts/host/UnityEvents.cs", "samples/scripts/host/UnityGame.cs", "samples/sqlite/Sqlite.cs"]
 # The rest of samples/ready are tests.
 COPIED += ["samples/ready/%s.cs" % name for name in ("Embind", "Emscripten", "Layout", "Markdown", "Others", "Physics", "Shaper", "Ways", "Zstd")]
@@ -71,9 +71,10 @@ for f in files("src/**/*.cs") + files("unity/**/*.cs") + files("tools/to-csharp/
 
 
 # Store.Run reads each cell with Cell.At, which has no check in IL2CPP. The place moves by 1 there, and the last cell of a function does not go on. Whoever moves it by more, or takes other code, has to go to one of these labels, where the main loop looks at it, or leave the loop.
-STEPS = {"Taken": "Fuel += go; pc += go; if (Fuel < pc || (uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; }",
+STEPS = {"Taken": "Fuel += go; pc += go; if (Fuel < pc || (uint)pc >= (uint)c.Length) { if (go >= 0 && (uint)pc < (uint)c.Length) break; Stop(f, pc, fp); return; }",
+         "Look": "if ((uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; }",
          "Go": "if ((uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; } for (; ; ) { long i = Cell.At(c, pc++); switch ((byte)i) {"}
-LOOKS = {"Taken", "Go", "Resume", "Enter", "Outside"}
+LOOKS = {"Taken", "Look", "Go", "Resume", "Enter", "Outside"}
 MOVES = r"\bpc\s*(?:\+\+|--|[-+*/%&|^]=|<<=|>>=|=(?!=))|(?:\+\+|--)\s*pc\b|\b(?:ref|out)\s+(?:pc|c)\b|\bc\s*=(?!=)"
 
 
@@ -100,11 +101,12 @@ def steps(text):
                 yield "goto %s: which operation is that?" % label
             elif home[label] not in moved:
                 moved.append(home[label])
-        # Behind Taken the place is right again.
-        one = one.replace("Taken: " + STEPS["Taken"] + " break;", "")
+        # Behind Taken and Look the place is right again.
+        for label in ("Taken", "Look"):
+            one = one.replace("%s: %s break;" % (label, STEPS[label]), "return;")
         if re.search(r"\b(?:break|continue);", one):
-            yield "%s moves the place, or goes on for one that does, and then takes the next cell without a look: goto Taken, with go = 0" % one.split(":")[0]
-        if not re.search(r"(?:\bgoto \w+;|\breturn;)[ }]*$", one) and one.strip() and "Taken: " not in cases[k]:
+            yield "%s moves the place, or goes on for one that does, and then takes the next cell without a look: goto Look, or a jump goto Taken" % one.split(":")[0]
+        if not re.search(r"(?:\bgoto \w+;|\breturn;)[ }]*$", one):
             yield "%s moves the place and runs into the next operation" % one.split(":")[0]
 
 

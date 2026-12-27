@@ -321,9 +321,9 @@ src/WasmCore.Guests/GuestMemory.cs
 + throw;
 
 an answer for a call that was stopped
-src/WasmCore.Guests/GuestMemory.cs
-- if (run.IsDone) return;
-+ 
+src/WasmCore.Guests/GuestHost.cs
+- if (one.IsGone) {
++ if (one.Order < 0) {
 
 an answer costs a plugin nothing
 src/WasmCore.Guests/GuestMemory.cs
@@ -337,7 +337,7 @@ src/WasmCore.Guests/GuestMemory.cs
 
 the trap of another plugin ends this one
 src/WasmCore.Guests/GuestMemory.cs
-- last == null || last.Store == caller.Store
+- last == null || last == caller
 + true
 
 half a letter is three signs
@@ -362,8 +362,8 @@ src/WasmCore.Guests/Generator/Shapes.cs
 
 two types with one name
 src/WasmCore.Guests/Generator/GuestGenerator.cs
-- if (taken.Add(wit)) break;
-+ if (taken.Add(wit) || i > 1) break;
+- if (!Files.IsTaken(script) && taken.Add(wit)) break;
++ if (!Files.IsTaken(script) && (taken.Add(wit) || i > 1)) break;
 
 casts are checked
 src/WasmCore.Guests/Generator/Writer.cs
@@ -558,7 +558,7 @@ src/WasmCore.Guests/GuestHost.cs
 an array of texts is the list of arguments
 src/WasmCore.Guests/ScriptHost.cs
 - if (arguments != null && arguments.GetType() != typeof(object[]))
-+ if (false)
++ if (arguments != null && arguments.Length < 0)
 
 the name of an enum ends in the next one
 src/WasmCore.Guests/Packed.cs
@@ -582,8 +582,58 @@ src/WasmCore.Guests/Generator/Members.cs
 
 all types are walked through for each enum
 src/WasmCore.Guests/Generator/GuestGenerator.cs
-- if (from.TryGetValue(c.Code, out List<Shape> r)) return r; r =
-+ List<Shape> r =
+- if (roots == null)
++ from.Clear();
+
+a saved state of another version of the game goes on
+src/WasmCore.Guests/ScriptHost.cs
+- if ((int)instance.Function("guest_forget").Call() != Sum())
++ if ((int)instance.Function("guest_forget").Call() == 0 && false)
+
+the sum of the members is always the same
+src/WasmCore.Guests/ScriptHost.cs
+- r = unchecked(r * 31 + type.Sum);
++ r = unchecked(r * 31);
+
+a host takes a second plugin when it calls
+src/WasmCore.Guests/GuestMemory.cs
+- if (caller != null) throw Second(); caller = instance;
++ caller = instance;
+
+a host takes a second plugin for its imports
+src/WasmCore.Guests/GuestMemory.cs
+- if (caller != null) throw Second(); string start
++ string start
+
+the trap of a partner in the same store ends who asked
+src/WasmCore.Guests/GuestMemory.cs
+- last == null || last == caller
++ last == null || last.Store == caller.Store
+
+a whole number of Lua is a double
+src/WasmCore.Guests/Packed.cs
+- return Long(long.MinValue, long.MaxValue);
++ return (double)Long(long.MinValue, long.MaxValue);
+
+a number of JavaScript is a long now and then
+plugins/guests/quickjs.c
+- answers = 1;
++ answers = 0;
+
+a script inside of an answer changes the numbers behind it
+plugins/guests/quickjs.c
+- answers = had;
++ answers = 0;
+
+the engine that was cut off runs the next script
+src/WasmCore.Guests/ScriptHost.cs
+- isStopped = true; Back();
++ Back();
+
+an engine goes back only for the next script
+src/WasmCore.Guests/GuestHost.cs
+- Back(); // What an answer
++ // What an answer
 
 Python takes compiled code of a script
 plugins/guests/python/python.c
@@ -624,3 +674,53 @@ the file for Python forgets that an answer comes later
 src/WasmCore.Guests/Generator/Files.cs
 - m.IsLater ? "async "
 + m.IsLater ? ""
+
+Kotlin: the plugin keeps the room of what it gets
+test/Guests/expected/guest.kt
+- { if (size > 0) componentModelRealloc(at, size, 0) }
++ { if (size > 9999999) componentModelRealloc(at, size, 0) }
+
+Kotlin: an answer that comes later has its place among the arguments
+test/Guests/expected/guest.kt
+- val at = take_0(size)
++ val at = place_0(size)
+
+Kotlin: the place of the arguments begins anew in each call
+test/Guests/expected/guest.kt
+- internal fun ready_0(top: Int) { top_0 = if (top in begin..end) top else begin }
++ internal fun ready_0(top: Int) { }
+
+Kotlin: more arguments than there is room for
+test/Guests/expected/guest.kt
+- if (size > end - at) {
++ if (size > end + 100000 - at) {
+
+Kotlin: a closed object is given once more
+test/Guests/expected/guest.kt
+- if (number != 0) number else error("this object of the game is closed")
++ number
+
+Kotlin: closing lets nothing go
+test/Guests/expected/guest.kt
+- if (number != 0) drop_0(give_0())
++ if (number != 0) give_0()
+
+Kotlin: a text with letters beyond ASCII goes byte by byte
+test/Guests/expected/guest.kt
+- if (c > 127) return bytes_0(x.encodeToByteArray())
++ if (c > 255) return bytes_0(x.encodeToByteArray())
+
+Kotlin: a text with letters beyond ASCII comes byte by byte
+test/Guests/expected/guest.kt
+- if (c < 0) return toBytes_0
++ if (c < -200) return toBytes_0
+
+Kotlin: an error is no error
+test/Guests/expected/guest.kt
+- if (getByte_0(at) != 0) throw
++ if (getByte_0(at) > 1) throw
+
+Kotlin: the text of an error stands in another place
+test/Guests/expected/echo.kt
+- catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 8
++ catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 4

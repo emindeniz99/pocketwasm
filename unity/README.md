@@ -20,7 +20,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
-- **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes from an address; the started engine stays on the device.
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes with the sample; the started engine stays on the device. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks).
 - **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server and gives files too. It needs *Services* of the settings.
 
 ## Go on
@@ -29,6 +29,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 |---|---|
 | <a id="your-first-plugin"></a>to write a plugin in C or Rust, and see it run | [Your first plugin](first-plugin.md) |
 | <a id="when-something-is-wrong"></a>to know what an error means, and which line it was | [When something is wrong](first-plugin.md#when-something-is-wrong) |
+| a new version of a plugin while players still have the old one | [A new version](../docs/new-version.md) |
 | to know why the build for a phone fails, or the app on it | [On the phone](first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) |
 | <a id="from-a-file-or-a-server"></a>modules that a server gives, kept and signed | [Modules from a file or a server](server.md) |
 | <a id="limits"></a>limits for time and memory | [Limits](settings.md#limits) |
@@ -50,7 +51,7 @@ back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no 
 
 **A program with a `main`**, in Rust, C, Kotlin or another language, gets WASI from the component: what it prints is in the Console, and it has the clock and random numbers. Write `_start` into *Start Function*, which is the name of `main` in the file. In Rust: `rustc -O -C strip=symbols --target wasm32-wasip1 greet.rs`. For files take the sample *Wasi*.
 
-**A component**, a `.wasm` file whose functions take texts and lists, is an asset like any other when the tick *Component Model* is on. The component *WebAssembly* does not run it: pull it onto a field of the type `WasmFile` and write [`new ComponentFile(file.Bytes)`](../docs/components.md#a-plugin-in-rust) in C#.
+**A component**, a `.wasm` file whose functions take texts and lists, is an asset like any other when the tick *Component Model* is on. The component *WebAssembly* does not run it: pull it onto a field of the type `WasmFile` and write [`new ComponentFile(file.Bytes)`](../docs/components.md#call-it-from-c) in C#.
 
 ## Saved starts
 
@@ -63,11 +64,13 @@ from there. On a server's processor QuickJS with a library of 52 KB was ready af
 var saved = gameObject.AddComponent<WasmSavedStart>();
 saved.Version = 3;
 saved.First = instance => { scripts.First(instance); scripts.Run(library); };
+saved.Again = scripts.Use;
 ```
 
-*Functions* of the component calls functions of the module without any C#. Raise *Version* when the library or the functions of the game change. A new module needs no new version, and a damaged file is written again.
+*Functions* of the component calls functions of the module without any C#. Raise *Version* when the library changes. When a class with `[Guest]` has other members after an update of the app, `scripts.Use` refuses the state, and the start is a first one by itself. A new module needs no new version, and a damaged file is written again.
 
 - What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
+- Unity does not copy a function, so a copy of a template or prefab has no `First` and no `Again`. Set them in an `Awake` of the same object. A start without `First` has a file of its own.
 - The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
 - A player who changes the file changes what the scripts do, as with every file on a device. Let a server decide what is worth money, and keep secrets out of the engine.
 
@@ -80,17 +83,19 @@ b.Make = (module, imports, store) => Instance.Continue(state, module, imports, s
 ```
 
 A call of *Frame Function* that needs more than *Million Steps Per Frame* goes on in the next frame, and the function is called again after its end, with the seconds since the last call. The game draws and plays meanwhile. `Call` of the
-component still ends in an error at its limit. For a call of your own that takes several frames, ask the engine:
+component still ends in an error at its limit. For a call of your own that takes several frames, use `Begin` of the component:
 
 ```csharp
-Execution call = b.Instance.Begin("solve", 42);
-while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
-Debug.Log(call.Result);
+b.Begin("solve", (call, error) => { if (error == null) Debug.Log(call.Result); }, 42);
 ```
+
+The component runs it in each frame for *Milliseconds Per Frame*, 2 at first, up to *Million Steps* in all. The function gets the result once, or the error, which the Console has too. When a window has begun the call and closes, the call goes on; look in your function whether the window is still there. When the component itself goes, the function gets an error.
+
+Do not run a call in a coroutine: Unity ends the coroutine with its object, and then the call stands in the middle of the module for good, so nothing else gets in. After five seconds of that the Console says so, in the editor and in development builds.
 
 Calls of one component wait for each other, because a frame can end in the middle of the module's `malloc`:
 
-- While `solve` runs, the *Frame Function* is not called. Run `solve` in a second component when both have to go on.
+- While `solve` runs, the *Frame Function* is not called, and it comes before the next `Begin`. Run `solve` in a second component when both have to go on.
 - `b.Call` ends a *Frame Function* first that needs more than one frame, up to *Million Steps*, all in this frame. While `solve` runs, `b.Call` is an error.
 - A call that waits for a C# function lets others in, and goes on when they have ended.
 

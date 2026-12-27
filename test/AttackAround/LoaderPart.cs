@@ -57,10 +57,16 @@ static class LoaderPart
         return m == null ? "none" : new Instance(m).Call("which") + "";
     }
 
-    static string Find(string folder, string name = "plugin", int version = 0, FileCheck check = null)
+    static string Find(
+        string folder,
+        string name = "plugin",
+        int version = 0,
+        FileCheck check = null,
+        int last = int.MaxValue
+    )
     {
         string r = null;
-        string end = Tests.End(() => r = Which(new Loader(folder, check).Find(name, version)));
+        string end = Tests.End(() => r = Which(new Loader(folder, check).Find(name, version, last)));
         return end == "" ? r : end;
     }
 
@@ -89,17 +95,23 @@ static class LoaderPart
         return folder + "/" + name + "." + place;
     }
 
-    // The two steps of Keep, by hand: the bytes that it writes and where, and what is there when the game ends after n of them or before the other file is deleted.
-    static void KeepCut(string folder, int version, byte[] file, int written, bool delete, FileCheck check = null)
+    static string At(string folder, int place)
+    {
+        return File.Exists(Place(folder, place))
+            ? Convert.ToBase64String(File.ReadAllBytes(Place(folder, place)))
+            : null;
+    }
+
+    // What is there when the game ends in the middle of Keep, after n bytes, or after all of them. Keep says itself where it writes: to the one place whose file is another one then. The other one it may not touch.
+    static void KeepCut(string folder, int version, byte[] file, int written, FileCheck check = null)
     {
         string whole = Copy(folder);
-        // Longer names, so that what stays shows which one was written.
         new Loader(whole, check).Keep("plugin", version, file);
-        int to = File.Exists(Place(whole, 0)) ? 0 : 1;
+        int to = At(whole, 0) != At(folder, 0) ? 0 : 1;
+        if (At(whole, to) == null || At(whole, 1 - to) != At(folder, 1 - to))
+            throw new InvalidOperationException("Keep changed both places, or none, for version " + version);
         byte[] b = File.ReadAllBytes(Place(whole, to));
         File.WriteAllBytes(Place(folder, to), b.Take(written < 0 ? b.Length : Math.Min(written, b.Length)).ToArray());
-        if (delete)
-            File.Delete(Place(folder, 1 - to));
     }
 
     // Another process of the same game, which keeps a new version again and again.
@@ -165,6 +177,10 @@ static class LoaderPart
         var l = new Loader(folder, null);
         l.Keep("plugin", 1, File_(1));
         l.Keep("plugin", 2, File_(2));
+        // Over version 1, while version 2 lies beside it.
+        l.Keep("plugin", 3, File_(3));
+        // The same number again: another file, and the one before goes.
+        l.Keep("plugin", 3, File_(4));
         return 0;
     }
 
@@ -184,18 +200,24 @@ static class LoaderPart
         Changed(t);
     }
 
-    // The old file may go only when the new one is on the disk. Without fsync, or fdatasync, a file system may write the deletion first, and a battery that dies between leaves an empty new file and no old one.
+    // A good file may go, by a deletion or by another one that is written over it, only when the newer one is on the disk. Without fsync, or fdatasync, a file system may do the second thing first, and a battery that dies between leaves none.
     static void Synced(Tests t, string[] lines)
     {
-        int gone = Array.FindLastIndex(lines, l => l.Contains("unlink(") && l.Contains("plugin.0"));
-        bool wrote = Array.FindIndex(lines, l => l.Contains("plugin.1") && l.Contains("O_CREAT")) >= 0;
-        t.Check("strace saw both steps", wrote && gone >= 0);
-        t.Check(
-            "the new file is on the disk before the old one goes",
-            Array.FindIndex(lines, l => l.Contains("fsync(") || l.Contains("fdatasync(")) is int at
-                && at >= 0
-                && at < gone,
-            "no fsync before unlink of plugin.0"
+        string steps = "";
+        foreach (string l in lines)
+            if (l.Contains("fsync(") || l.Contains("fdatasync("))
+                steps += "disk ";
+            else if (l.Contains("/plugin.") && !l.Contains("plugin.lock"))
+                foreach (int place in new[] { 0, 1 })
+                    if (l.Contains("plugin." + place) && (l.Contains("O_CREAT") || l.Contains("O_TRUNC")))
+                        steps += "write " + place + " ";
+                    // An unlink of what is not there does nothing.
+                    else if (l.Contains("plugin." + place) && l.Contains("unlink(") && !l.Contains("ENOENT"))
+                        steps += "delete " + place + " ";
+        t.Same(
+            "each file is on the disk before the one in the other place goes",
+            steps,
+            "write 0 disk write 1 disk write 0 disk write 1 disk delete 0 "
         );
     }
 
@@ -251,7 +273,7 @@ static class LoaderPart
         t.Same("a damaged file beside a good one", bad, "");
     }
 
-    // Each state of the folder that a chain of three downloads can leave when each of them is cut anywhere.
+    // Each state of the folder that a chain of three downloads can leave when each of them is cut anywhere. There is always the newest one that was kept whole. And beside it the one before, but for a write that was cut over that one, or one of the same number.
     static void Ends(Tests t)
     {
         string bad = "",
@@ -259,17 +281,21 @@ static class LoaderPart
         int states = 0;
         new Loader(start, null).Keep("plugin", 1, File_(1));
         Action<string, int, int> step = null;
+        // cut: so many bytes were written, or -1 for all, or -2 for all and then the same number again.
         step = (folder, version, last) =>
         {
             foreach (int cut in new[] { 0, 1, 20, 40, -1, -2 })
             {
                 string here = Copy(folder);
-                KeepCut(here, version, File_(version), cut < 0 ? -1 : cut, cut == -2);
-                string want = (cut < 0 ? version : last) + "",
-                    got = Find(here);
+                KeepCut(here, version, File_(version), cut < 0 ? -1 : cut);
+                if (cut == -2)
+                    new Loader(here, null).Keep("plugin", version, File_(version));
+                int newest = cut < 0 ? version : last;
+                string want = newest + ", before it " + (cut == -1 ? last + "" : "none"),
+                    got = Find(here) + ", before it " + Find(here, last: newest - 1);
                 states++;
                 if (got != want)
-                    bad += "version " + version + " cut " + cut + ": " + got + " and not " + want + " ";
+                    bad += "version " + version + " cut " + cut + ": " + got + " and not " + want + "; ";
                 if (version < 4)
                     step(here, version + 1, cut < 0 ? version : last);
             }
@@ -288,7 +314,7 @@ static class LoaderPart
         File.Copy(Place(other, 0), Place(f, 0));
         FileCheck check = (n, v, file) => v != 3;
         t.Same("before", Find(f, "plugin", 0, check), "2");
-        KeepCut(f, 4, File_(4), 10, false, check);
+        KeepCut(f, 4, File_(4), 10, check);
         t.Same("a file that the game refuses is written over first", Find(f, "plugin", 0, check), "2");
     }
 
@@ -334,9 +360,19 @@ static class LoaderPart
         {
             f = New();
             new Loader(f, null).Keep("plugin", 1, File_(1));
-            KeepCut(f, 2, File_(2), -1, false);
+            KeepCut(f, 2, File_(2), -1);
             using (new FileStream(Place(f, locked), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
                 t.Same("one file cannot be read: " + locked, Find(f), locked == 0 ? "2" : "1");
+                // A download comes just then. Whether it can be kept or not, a whole one is there at each moment.
+                Tests.End(() => new Loader(f, null).Keep("plugin", 3, File_(3)));
+                t.Check(
+                    "one file cannot be read, and a new one comes: " + locked,
+                    Find(f) is "1" or "2" or "3",
+                    Find(f)
+                );
+            }
+            t.Check("and after that: " + locked, Find(f) is "2" or "3", Find(f));
         }
         // The old one cannot be deleted: Keep has done its work, for the new one is there.
         f = New();
@@ -344,8 +380,8 @@ static class LoaderPart
         using (File.Open(Place(f, 0), FileMode.Open, FileAccess.Read, FileShare.Read))
             t.Same(
                 "while another one reads the old one",
-                Tests.End(() => new Loader(f, null).Keep("plugin", 2, File_(2))),
-                ""
+                Tests.End(() => new Loader(f, null).Keep("plugin", 1, File_(2))) + Find(f),
+                "2"
             );
     }
 

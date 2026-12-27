@@ -1,4 +1,4 @@
-// One class of the game for every guest: shop.js in QuickJS, shop.lua in Lua, shop.py in Python, and plugins in Rust, C++ and Go. run.sh starts it: FOLDER-OF-SCRIPTS FILE.wasm ..., where quickjs.wasm, lua.wasm and python.wasm are engines and the others plugins
+// One class of the game for every guest: shop.js in QuickJS, shop.lua in Lua, shop.py in Python, and plugins in Rust, C++, Go and Kotlin. run.sh starts it: FOLDER-OF-SCRIPTS FILE.wasm ..., where quickjs.wasm, lua.wasm and python.wasm are engines and the others plugins
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -46,7 +46,7 @@ static class Program
         Console.WriteLine(Path.GetFileName(file));
         var module = new Module(File.ReadAllBytes(file));
         var host = new GuestHost();
-        // The libraries of C++ and Go take a few functions of WASI. Rust takes nothing.
+        // The libraries of C++, Go and Kotlin take a few functions of WASI. Rust takes nothing.
         Imports imports = new Wasi().AddTo(new Game(Window).AddTo(new Imports(), host), module);
         var plugin = new Instance(module, imports, new Store(new Limits { Fuel = 200000000, Bytes = 64 << 20 }));
         if (Array.IndexOf(module.ExportNames, "_initialize") >= 0)

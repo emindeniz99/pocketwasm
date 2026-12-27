@@ -126,12 +126,45 @@
         }
       ]
     },
+    "minimumLevel": {
+      "type": "integer",
+      "title": "From which level on",
+      "minimum": 0,
+      "maximum": 1000,
+      "default": 0
+    },
     "minimumDays": {
       "type": "integer",
-      "title": "Days since the first start, at least",
+      "title": "From how many days after the first start on",
+      "description": "0: at once. More than that needs version 2 of the game.",
       "minimum": 0,
       "maximum": 10000,
       "default": 0
+    },
+    "buyers": {
+      "type": "string",
+      "title": "For whom",
+      "description": "Whether the player has bought an offer before.",
+      "enum": [
+        "everybody",
+        "buyers",
+        "others"
+      ],
+      "default": "everybody"
+    },
+    "countries": {
+      "type": "array",
+      "title": "Only in these countries",
+      "description": "Empty: in all. TR, DE, US and so on. It needs version 2 of the game, and a player whose country the game does not know gets nothing.",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "title": "Country",
+        "pattern": "^[A-Z]{2}$",
+        "says": "two capital letters, such as TR",
+        "default": "US"
+      },
+      "default": []
     }
   }
 }

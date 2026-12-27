@@ -1,5 +1,5 @@
 {
-  "game": {"saved": null, "has": true, "giveReward": true, "nameOf": "50 gold", "remind": true},
+  "game": {"level": 12, "bought": [], "facts": {"language": "en", "country": "US", "platform": "ios", "app": "1.0.0", "days": 40}, "saved": null, "has": true, "giveReward": true, "nameOf": "50 gold", "remind": true},
   "tests": [
     {
       "name": "catches it, and again for an ad",
@@ -54,6 +54,13 @@
       "game": {"has": false},
       "steps": [
         {"call": "start", "with": [{"thing": "balloon", "from": "sky-left", "to": "sky-right", "seconds": 40, "items": [{"kind": "gold", "count": 50}], "title": "You caught it!", "text": "The balloon had {things} on board.", "close": "Great", "more": "Again, for an ad", "twice": "{things} more for you!", "sound": "coins", "remind": "A balloon is over your town again."}]}
+      ]
+    },
+    {
+      "name": "not for a player of this level",
+      "game": {"level": 4},
+      "steps": [
+        {"call": "start", "with": [{"thing": "balloon", "from": "sky-left", "to": "sky-right", "seconds": 40, "items": [{"kind": "gold", "count": 50}], "title": "You caught it!", "text": "The balloon had {things} on board.", "close": "Great", "more": "Again, for an ad", "twice": "{things} more for you!", "sound": "coins", "remind": "A balloon is over your town again.", "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
       ]
     }
   ]

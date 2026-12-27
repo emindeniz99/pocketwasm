@@ -137,7 +137,7 @@ Two array checks stood in the way of the speed: one at each register, which the 
 `Cell.At` has no check in a program of IL2CPP. `Store.Run` makes sure of the place before, with two rules:
 
 1. **Each function ends in a cell that does not go on.** The compiler adds it behind everything it wrote, whatever that was: a 0, which is `unreachable`. A step alone moves the place by 1, so it cannot get past that cell.
-2. **Whoever moves the place by anything else looks whether it is in the array**: a jump, a call, a return, and each step of more than one cell. The jump looks at the fuel there already. A place outside ends in a trap, "a jump out of the code".
+2. **Whoever moves the place by anything else looks whether it is in the array**: a jump, a call, a return, and each step of more than one cell. A jump looks at the fuel there already. A place outside ends in a trap, "a jump out of the code".
 
 So this does not rest on the compiler being right. `Damaged` in `test/Safety` cuts the code of functions off at each cell, gives each cell wrong lengths and turns single bits around. It runs in a program of IL2CPP without array checks too. Five planted faults, one for each place that looks, are noticed.
 
@@ -162,7 +162,8 @@ The mask also makes arrays longer than the code. The two rules cost one cell for
 
 - **Steps are counted differently.** A loop costs nothing by itself, joined operations cost one, a constant of 64 bits costs two. `Limits.Fuel` means about the same work as before.
 - **"Out of fuel" in a loop names the first instruction in it**, and no longer the `loop`.
-- **A run may stop once more** behind a rare operation that took all its steps, such as a large `memory.fill`.
+- **A run stops at a loop or a call and nowhere else**, as `Execution.Run` says. An earlier state broke that, see below.
+- **A function pays once for its translation**, though one with a loop is translated from its start again when the loop comes.
 - **A function with a loop takes 8 registers more**, and clears those that it has no constant for. At first it did not, and a collector kept objects that nobody held; a test of the newest core found that.
 - **A function without code, or one that meets old registers, starts in `Store.Begin`** and then goes on as after a call. A function without code says that it needs 2^30 registers, so one comparison finds both.
 - **A deep call ends a little earlier** when the function has a loop, because of those 8 registers.
@@ -176,6 +177,8 @@ The mask also makes arrays longer than the code. The two rules cost one cell for
 The official tests, 14 languages and thousands of random modules passed. One of the 500 modules that `test/Lower` translates showed it, a test that came with the newest core. The random modules had missed it because they hardly ever read a variable right after they wrote it, and programs do that all the time. `test/Random/make.js` writes conditions, sums and places in arrays as compilers do now, and finds the fault by itself. After the repair 3.7 million calls of 225,000 modules agree with V8.
 
 **A second look at each rule that joins or drops steps found one more**. No official test and no program had shown it. After `i += c` had gone into the jump of an endless loop, the place of that sum stayed marked. The next jump, in code that nothing reaches, took the first jump for a sum and removed it, so the endless loop came to an end. `Jump` forgets the mark now, and `test/Safety` has the module.
+
+**And a promise was broken that nobody had a test for.** A run of a paused call stopped behind a long `memory.fill`, a call of C# and a jump forward, and this report called that harmless. It is not. The converter of components moves a memory in straight code and then writes down where it is, and C# may ask the module something between two runs. 9 of 300 mixed games of `test/AttackTasks` went wrong, a test that came with a merge. Now a run stops at a jump back or a call of a function of the module, and all of 12,000 games are right, as with the core before. The main loop does not pay for it: only when no steps are left does it look which way the jump went. `Whole` in `test/Safety` holds the promise.
 
 Whoever joins steps next has these questions to answer for each rule:
 
@@ -198,11 +201,14 @@ A `catch` and a handler of a suspended stack begin behind a jump of their own, s
 
 | | |
 |---|---|
-| `test/check.sh` | all 66 lines `ok`. `test/grows.txt` has the new size of the DLL |
-| `test/il2cpp.sh` | x64, all 12 parts; ARM64 in qemu, `spec` and `random`; `CHECKS=off`, as WebGL is built, `spec`, `random` and `safety` |
-| `test/mono.sh` | all right |
-| `test/Faults/plant.py` | 403 faults in the core, 118 with objects, 47 with atomics, 23 with switching. Eleven got through at first because of the cells. They had eight gaps in the tests behind them, which are closed; two were no faults, and one only lost speed. Three get through in the core before too: "a deep call above a paused one", "the objects of a paused call are gone when another one took its place", "the list of paused calls mixes up the last one" |
-| `unity/check.sh`, `unity/Trial/check.sh` | both right, with 22 parts in the app, `ready-code` among them, which was wrong in the report from the devices |
+| `test/check.sh` | all 76 lines `ok`. A note says that the tables of sizes belong to an earlier state |
+| `test/il2cpp.sh`, x64, all parts | right, but for five numbers whose last digits il2cpp writes in another way, as before |
+| the same with `CHECKS=off`, as WebGL is built | `spec`, `random` and `safety` right, damaged code among them |
+| the same for ARM64 in qemu | `spec` and `random` right |
+| `test/mono.sh` | right, but for the same five numbers |
+| `unity/check.sh`, `unity/Trial/check.sh` | right, with 23 parts in the app |
+| `test/AttackTasks`, mixed games | 12,000 of 12,000 right |
+| `test/Faults/plant.py` | each fault that was new or changed here is noticed. The whole lists, 614 faults, have not run on the last state yet. In the last whole run seven got through, three of them in the core before too; all seven have a test now or were none |
 
 ## What I did not do
 

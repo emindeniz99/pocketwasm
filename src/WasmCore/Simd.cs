@@ -311,7 +311,12 @@ namespace WasmCore
         // The upper halves of the registers.
         internal long[] High()
         {
-            return high ?? (high = new long[Stack.Length]);
+            if (high == null)
+            {
+                Take(Math.Max(0, Stack.Length - Cell.Window - 1024) * 8L, "registers");
+                high = new long[Stack.Length];
+            }
+            return high;
         }
 
 #if !WASM_NO_PIECES
