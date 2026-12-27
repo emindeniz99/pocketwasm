@@ -22,6 +22,8 @@ module that reaches a limit ends in an error, and the game goes on.
 
 ## What is in the game
 
+**Two words:** each part has a *tick* on the page *Project Settings > WebAssembly*, and a *define*, which is its name in code and in errors, such as `WASM_NO_SIMD`. The tick sets the define or takes it away. A define with `NO` in it means that the part is not there.
+
 A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
 - **Full**: everything.
@@ -32,19 +34,27 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 
 Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A game that makes its modules in C# can take the tick *Unity components* away too. For a source *Url* add the tick *Modules from a server*.
 
-**What your app does not have on the day it goes to the store, no download brings later.** So look at the rows with **no** before you choose:
+**What your app does not have on the day it goes to the store, no download brings later.** So look here before you choose:
 
 | You want later | With *Tiny*, from a server |
 |---|---|
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
 | [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
 | programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
-| components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 30 to 41 KB in the app |
+| components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 37 to 52 KB in the app |
 | a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
-| plugins in Kotlin, Java, Dart, OCaml or C++ with exceptions, Lua 5.5, modules with SIMD, a module that you made with JZ itself | yes, when you [translate them](../tools/lower/README.md) before you publish them. Those with objects, all but C++ and Lua, need the symbol `WASM_LOWERED` in the app |
+| plugins in Kotlin, Java, Dart, OCaml or C++ with exceptions, Lua 5.5, modules with SIMD, a module that you made with JZ itself | yes, when you [translate them](../tools/lower/README.md) before you publish them. Those with objects, all but C++ and Lua, need the define `WASM_LOWERED` in the app |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
+
+## A smaller game for Android
+
+The tick *Smaller code for Android* is not about this engine. It builds all C++ of the game with two more flags, that of Unity's il2cpp too: a small game had 2.51 MB of code to download in place of 2.72, [more than Tiny adds](../docs/research/2026-12-26-what-tiny-weighs.md#flags-for-the-whole-game). It is off, because nobody has tried it on a phone yet.
+
+- The flags are `-fno-asynchronous-unwind-tables` for clang and `--pack-dyn-relocs=android` for the linker. Exceptions work as before. A crash report can have fewer lines.
+- Android reads the second one since version 6 (API 23). If your game allows older ones, it gets the first flag only, about a third of what both save.
+- The package puts them into `PlayerSettings.SetAdditionalIl2CppArgs` when a build for Android begins, and takes them out when it ends. Unity gives these arguments to all platforms, and Xcode would stop at the second one. If your project has compiler or linker flags of its own there, the Console names the two, and you add them.
 
 ## Other ticks
 
@@ -55,12 +65,12 @@ A module that needs a part that is not there ends in an error with the name of t
 **Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads some 620 KB more, about 400 of them Unity's own C++. The tick is on all the same: a game
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets, take it away.
 
-A module that needs a part that is off gets an error with the symbol of that part, when its file is imported. A finished game names the symbol too, and not where its tick is. **Apply** writes all changes at once, as scripting define symbols
+A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
 for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, and `WASM_ATOMICS` for programs for threads.
 
-A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the symbol `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
+A module that comes with the game can run as C# of its own, for scripts five to six times as fast: `tools/to-csharp` of the repository writes that file. It needs the define `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
 
-A game with *Tiny* can run plugins in Kotlin, Java, Dart, OCaml, MoonBit or C++ that `tools/lower` of the repository translated before. Those with objects need the symbol `WASM_LOWERED`, which has no tick either, and *Memory in pieces*. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
+A game with *Tiny* can run plugins in Kotlin, Java, Dart, OCaml, MoonBit or C++ that `tools/lower` of the repository translated before. Those with objects need the define `WASM_LOWERED`, which has no tick either, and *Memory in pieces*. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 

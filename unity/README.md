@@ -45,7 +45,7 @@ unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
 A module that wants functions of the game gets them in C#, in an `Awake` as in [your first plugin](first-plugin.md), because the module starts in `Start`. Each field of the Inspector has the same name in C# without spaces: *Million Steps* is `MillionSteps`.
 
 The type of such a function is a text: `"iif:"` says two whole numbers, a float and no result. The letters are `i` and `l` for 32 and 64 bits, `f` for float and `d` for double. A call takes and gives `long`; `Bits.Of` and `Bits.Float` or `Bits.Double` turn floating point into it and
-back. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
+back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no error says so. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
 
 ## Saved starts
 
@@ -83,12 +83,18 @@ while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
 Debug.Log(call.Result);
 ```
 
-Several calls can be paused at the same time, and they do not wait for each other. **But a module in C, C++ or Rust has one heap and one stack in its memory, and a slice can end in the middle of `malloc`.** Then run `solve` in an instance of its own, or in a second component, and not beside a *Frame Function* that can take more than one frame. While a call waits for a C# function (`call.IsWaiting`), you may call the instance; let that call end before the other goes on.
+Calls of one component wait for each other, because a frame can end in the middle of the module's `malloc`:
+
+- While `solve` runs, the *Frame Function* is not called. Run `solve` in a second component when both have to go on.
+- `b.Call` ends a *Frame Function* first that needs more than one frame, up to *Million Steps*, all in this frame. While `solve` runs, `b.Call` is an error.
+- A call that waits for a C# function lets others in, and goes on when they have ended.
+
+[The README](../docs/use.md#calls-over-many-frames) has the rule, and `AnyOrder` for modules that need none.
 
 A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 
 ## What was tried
 
-`unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with and without the ticks, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
-own linker and il2cpp at all four stripping levels. The samples Orbit, Offer and Event of a first version ran in the editors 2022.3 and 6000.3, on an iPad, on an Android phone and as WebGL. **What came after that was not tried there**: the sample
+`unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with each part in and out, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
+own linker and il2cpp at all four stripping levels. The samples Orbit, Offer and Event of a first version ran in the editors 2022.3 and 6000.3, on an iPad, on an Android phone and as WebGL. **What came after that was not tried there**: [the five events of the panel](../tools/scripts/docs/five-events.md), the sample
 JavaScript, saved starts, the plugin for WASI and the repairs of Orbit and Event. [MAC.md](MAC.md) has the steps.

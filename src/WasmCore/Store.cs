@@ -78,6 +78,12 @@ namespace WasmCore
         /// <summary>The steps that are left. Each call from outside starts with <see cref="Limits.Fuel"/>; a function of C# may add or take some.</summary>
         public long Fuel;
 
+        /// <summary>Whether a module of this store runs now, so that C# works for a call.</summary>
+        public bool IsBusy
+        {
+            get { return nesting > 0; }
+        }
+
         /// <summary>The bytes that count against <see cref="Limits.Bytes"/>.</summary>
         public long BytesUsed
         {
@@ -86,6 +92,12 @@ namespace WasmCore
 
         // So that the place in the code can be added: see Run.
         const long MostFuel = long.MaxValue / 2;
+
+        /// <summary>What <see cref="Limits.Fuel"/> gives to a call from outside.</summary>
+        public long MostSteps
+        {
+            get { return Math.Min(limits.Fuel, MostFuel / 2); }
+        }
 
         // What C# starts gets the fuel for a call. What a module starts through C# shares its own, which C# may just have changed.
         internal void Refuel()
@@ -116,7 +128,8 @@ namespace WasmCore
                 Fail.Memory("a copy of " + bytes + " bytes");
         }
 
-        internal void Take(long bytes, string what)
+        /// <summary>Counts bytes that C# keeps for a module against <see cref="Limits.Bytes"/>, or ends in a <see cref="WasmTrap"/> that names <paramref name="what"/>. Less than 0 gives them back.</summary>
+        public void Take(long bytes, string what)
         {
             if (!Take(bytes))
                 Fail.Memory(what);
@@ -260,6 +273,10 @@ namespace WasmCore
         internal long Call(Function f, long[] arguments, long[] results)
         {
 #if !WASM_NO_PAUSE
+            if (nesting == 0 && !IsTurnOf(null))
+                throw new InvalidOperationException(
+                    "a paused call stands in the middle of its work: run it to its end, or call an instance of another store (Store.AnyOrder)"
+                );
             Aside();
 #endif
             int at = top,

@@ -93,6 +93,7 @@ static class Program
             {
                 int few = slice < 1000 ? count / 20 : count;
                 var one = Make(module, out Stacks stacks, new Limits { Fuel = 1L << 40, Bytes = 32 << 20 });
+                one.Store.AnyOrder = true;
                 Execution call = one.Begin("tasks", seed, few);
                 long free = one.Store.BytesUsed;
                 while (!call.Run(slice))
@@ -446,6 +447,7 @@ static class Program
     {
         var limits = new Limits { Fuel = 1 << 24, Bytes = 8 << 20 };
         Instance one = Make(module, out Stacks stacks, limits);
+        one.Store.AnyOrder = true;
         Execution last = null;
         string Ends(string name, params long[] x)
         {

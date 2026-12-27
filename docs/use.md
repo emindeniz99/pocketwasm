@@ -20,7 +20,7 @@ var instance = new Instance(module, imports);
 long sum = instance.Call("add", 2, 3);                                                         // the game calls the plugin
 ```
 
-`"ii:"` is the type of a function: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
+`"ii:"` is the type of a function: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`. For a float that is 3 write `Bits.Of(3f)`: `Call` takes only `long`, cannot see that a plain 3 is a mistake, and the plugin reads next to 0.
 
 ## Errors
 
@@ -29,6 +29,7 @@ long sum = instance.Call("add", 2, 3);                                          
 | the file is damaged, the module wrong or hostile, a limit is reached, `Call` has a name that is not there | a `WasmTrap`. Its `Kind` says which of these |
 | too few or too many arguments | an `ArgumentException` |
 | your own C# function threw | your exception. It passes through the module unchanged |
+| `Call("half", 3)`, and `half` takes a float | a wrong result and no error. `Bits.Of(3f)` is a float, `Bits.Of(3.0)` a double |
 | the module exports no memory | `Memory` is null |
 
 `Kind` is `Engine` when this library made a mistake: please report it.
@@ -61,7 +62,7 @@ while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; 
 long result = call.Result;
 ```
 
-**`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, count the slices and call `call.Stop()`, as [the server](net.md#a-server-with-plugins-of-customers) does.
+**`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, look at `call.Steps` after each and call `call.Stop()`, as [the server](net.md#a-server-with-plugins-of-customers) does.
 
 A C# function can say that its result comes later. The module sees a plain call, so a script writes `let page = load(url)` and needs no promise:
 
@@ -73,9 +74,10 @@ imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownlo
 
 It works without a thread, so also in a browser. While a call is paused:
 
-- More calls can be paused at the same time, and they go on in any order. Each counts against `Limits.Bytes` with its registers.
-- **For a module in C, C++, Rust or Zig, give each of them an instance of its own.** Such a module has one heap and one stack in its memory, and a slice can end anywhere, also in the middle of `malloc`. Four calls of one small C program by turns ended in a trap within a second.
-- You may call an instance whose call waits for a C# function (`call.IsWaiting`), and `Done` often needs that, to make a text in the module's memory. Let that call end before the other goes on.
+- **The instance is busy.** A slice can end anywhere, also in the middle of the module's `malloc`. So `instance.Call` is an error then, and a second call that you `Begin` waits for its turn: `Run` gives false, and `IsWaiting` is true. For work side by side, give each call an instance with a store of its own, as `new Instance(module)` has.
+- While it waits for the result of a C# function, you may call the instance, and `Done` often needs that, to make a text in the module's memory. Calls that you begin meanwhile have to end first; then it goes on.
+- `store.AnyOrder = true` takes this rule away, for modules that can take it: threads that have a stack each, or a plugin that knows itself when others may come in. Four calls of one small C program by turns ended in a trap within a second.
+- Each paused call counts against `Limits.Bytes` with its registers.
 - `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance.
 - A state cannot be saved.
 - **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.

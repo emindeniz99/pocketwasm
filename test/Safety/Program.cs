@@ -2546,7 +2546,7 @@ static class Program
         var module = new Module(build.Bytes());
 #endif
         HostFunction now = null;
-        var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 });
+        var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 }) { AnyOrder = true };
         var one = new Instance(module, new Imports().Add("e", "h", "i:i", c => now(c)), store);
 
         // Steps.
@@ -3836,6 +3836,106 @@ static class Program
     }
 
 #if !WASM_NO_PAUSE
+    // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
+    static void Order()
+    {
+        // work(n) runs around n times and gives n, asks(n) gives what the game says and n, calls(n) lets the game call work.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Add(2, "e", "ask", 0, 0)
+            .Add(2, "e", "in", 0, 0)
+            .Function(
+                0,
+                Join(1, U(1), 0x7F),
+                0x03,
+                0x40,
+                0x20,
+                1,
+                0x41,
+                1,
+                0x6A,
+                0x22,
+                1,
+                0x20,
+                0,
+                0x48,
+                0x0D,
+                0,
+                0x0B,
+                0x20,
+                1
+            )
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x20, 0, 0x10, 2, 0x6A)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Function(0, null, 0x20, 0, 0x10, 2, 0x1A, 0x00)
+            .Export("work", 0, 2)
+            .Export("asks", 0, 3)
+            .Export("calls", 0, 4)
+            .Export("fails", 0, 5)
+            .Bytes();
+        Pending later = null;
+        var imports = new Imports()
+            .Add("e", "ask", "i:i", c =>
+            {
+                later = c.Wait();
+                return 0;
+            })
+            .Add("e", "in", "i:i", c => c.Caller.Call("work", c.Int(0)));
+        var one = new Instance(new Module(file), imports);
+        const string busy = "InvalidOperationException";
+        Execution x = one.Begin("work", 1000),
+            y = one.Begin("work", 500);
+        Check(!y.IsWaiting && End(() => one.Call("work", 5)) == "returned", "two that did not begin");
+        Check(!x.Run(100) && End(() => one.Call("work", 5)) == busy, "a call into the middle of another one");
+        Check(y.IsWaiting && !y.Run(100000) && y.Steps == 0 && !y.RunFor(10), "one that waits for its turn");
+        Check(!x.IsWaiting && x.Run(100000) && x.Result == 1000, "the first one");
+        Check(!y.IsWaiting && y.Run(100000) && y.Result == 500, "and then the other one");
+
+        x = one.Begin("asks", 1000);
+        Check(!x.Run(100000) && one.Call("work", 5) == 5, "a call while one waits for the game");
+        Pending first = later;
+        y = one.Begin("work", 500);
+        Check(!y.IsWaiting && !y.Run(100), "another one that begins then");
+        first.Done(3);
+        Check(x.IsWaiting && !x.Run(100000) && End(() => one.Call("work", 5)) == busy, "it lets that one end");
+        Check(y.Run(100000) && !x.IsWaiting, "that one ends");
+        // Its result came, but it still stands where it asked.
+        Check(one.Call("work", 5) == 5 && x.Run(100000) && x.Result == 1003, "and it goes on");
+
+        // The answers come in the wrong order. The newest one is in the middle, and one below it is given up.
+        x = one.Begin("asks", 10);
+        x.Run(1000);
+        first = later;
+        y = one.Begin("asks", 1000);
+        y.Run(1000);
+        Pending second = later;
+        first.Done(1);
+        Check(x.IsWaiting && !x.Run(1000), "the older one waits for a newer one that waits");
+        Execution z = one.Begin("work", 1000);
+        z.Run(100);
+        second.Done(2);
+        Check(x.IsWaiting && y.IsWaiting && !z.IsWaiting, "a pile of three");
+        y.Stop();
+        Check(!y.IsWaiting && x.IsWaiting && z.Run(100000) && !x.IsWaiting, "without the middle one");
+        Check(x.Run(100000) && x.Result == 11, "the oldest one");
+
+        x = one.Begin("work", 1000);
+        x.Run(100);
+        x.Stop();
+        Check(one.Call("work", 5) == 5, "one that was given up is in nobody's way");
+        x = one.Begin("fails", 1000);
+        x.Run(100);
+        Check(End(() => x.Run(100000)) == "Trap" && one.Call("work", 5) == 5, "nor is one that failed");
+        x = one.Begin("calls", 7);
+        Check(x.Run(100000) && x.Result == 7, "the C# function of a paused call comes in");
+
+        one.Store.AnyOrder = true;
+        x = one.Begin("work", 1000);
+        y = one.Begin("work", 500);
+        Check(!x.Run(100) && !y.Run(100) && !x.IsWaiting && one.Call("work", 5) == 5, "in any order");
+        Check(x.Run(100000) && y.Run(100000) && x.Result == 1000 && y.Result == 500, "and all are right");
+    }
+
     // A call that is paused with nearly all of the stack in use does not take it from others.
     static void Deep()
     {
@@ -3879,7 +3979,7 @@ static class Program
             }
         )
         {
-            var one = new Instance(new Module(file), null, new Store(limits));
+            var one = new Instance(new Module(file), null, new Store(limits) { AnyOrder = true });
             int most = 0;
             try
             {
@@ -3909,6 +4009,7 @@ static class Program
         Numbers();
 #if !WASM_NO_PAUSE
         Deep();
+        Order();
 #endif
         byte[] none = null;
 #if WASM_PROPOSALS

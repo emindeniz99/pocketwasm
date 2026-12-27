@@ -47,27 +47,12 @@ Tasks.cs
 
 C# and components call each other without a limit
 Tasks.cs
-< if ((deep += Turn + Store.Nested) > Store.MostNested)
+< if (deep + more > Store.MostNested)
 > if (false)
 
 values take no memory of the limits
 Values.cs
 < held += bytes;
-> ;
-
-registers of a paused call are not put aside
-Tasks.cs
-< Array.Copy(Stack, x.At, one.Registers = new long[size], 0, size);
-> one.Registers = new long[size];
-
-the upper halves of vectors of a paused call are not put aside
-Tasks.cs
-< Array.Copy(high, x.At, one.High = new long[size], 0, size);
-> ;
-
-objects in registers of a paused call are not kept
-Tasks.cs
-< one.Roots.Items = roots;
 > ;
 
 versions that work together have different names

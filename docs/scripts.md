@@ -46,8 +46,7 @@ scripts.Give("log", a => { Console.WriteLine(a[0]); return null; });
 scripts.Give("price", a => (string)a[0] == "sword" ? 23.0 : null);
 
 var store = new Store(new Limits { Fuel = 50_000_000, Bytes = 16 << 20 });
-// QuickJS names functions for modules of its own, which a script like this never calls.
-Imports imports = scripts.AddTo(new Imports { MissingFunctionsTrap = true });
+Imports imports = scripts.AddTo(new Imports());
 var instance = new Instance(quickjs, new Wasi().AddTo(imports, quickjs), store);
 instance.Call("_initialize");
 scripts.First(instance);
@@ -68,11 +67,9 @@ try { scripts.Run("for (;;);"); } catch (ScriptError e) { Console.WriteLine(e.Me
 object Buy(string item) => scripts.Run($"buy({JsonSerializer.Serialize(item)})");
 ```
 
-The copied files do not use C#'s checks for null, so switch those off:
-
 ```sh run
 cd scripts
-dotnet run -p:Nullable=disable
+dotnet run
 ```
 
 ```text
@@ -87,7 +84,7 @@ too much time
 - **After an endless loop** the engine goes back to the state that it had after `First`. Scripts that you ran later are gone: run them again.
 - **In Unity** copy the same three files and `Checks.cs` of `src/WasmCore`. The sample *JavaScript* of [the package](../unity/README.md#install) has them, with QuickJS from an address.
 - **QuickJS is ready faster** when your computer did its start: [tools/started](../tools/started/README.md).
-- **A call runs to its end.** `QuickJs.cs` does not go on in the next frame, and `c.Wait()` in a function that it calls is a trap. Events in TypeScript [can stand still](../tools/scripts/README.md#in-c) and wait for the player.
+- **A call runs to its end,** with what stands behind an `await` or in a `then`. The value of an `async` function is what it came to, and an error in it that nobody catches is a `ScriptError`. `QuickJs.cs` does not go on in the next frame, and `c.Wait()` in a function that it calls is a trap. Events in TypeScript [can stand still](../tools/scripts/README.md#in-c) and wait for the player.
 
 ## Lua or Python as a program
 

@@ -84,3 +84,24 @@
 (assert_trap (invoke "another" (i32.const 3)) "cast failure")
 (assert_return (invoke "behind" (i32.const 1)) (i32.const 11))
 (assert_trap (invoke "behind" (i32.const 2)) "cast failure")
+
+;; After a cast that did not jump the value has the type that the instruction names, not the closer one of what was there. V8 takes this module.
+(assert_invalid
+  (module
+    (type $s (struct))
+    (func (result structref)
+      (block $out (result structref)
+        (block $no (result anyref)
+          (struct.new $s)
+          (br_on_cast_fail $no anyref eqref)
+          (br $out))
+        (unreachable))))
+  "type mismatch")
+(assert_invalid
+  (module
+    (type $s (struct))
+    (func (result structref)
+      (block $yes (result structref)
+        (struct.new $s)
+        (br_on_cast $yes anyref structref))))
+  "type mismatch")

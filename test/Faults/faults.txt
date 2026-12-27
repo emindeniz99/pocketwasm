@@ -2014,3 +2014,23 @@ a number without sign does not fit into 32 bits
 Externs.cs
 < return x == clean || x == (uint)clean;
 > return x == clean;
+
+a call comes into the middle of a paused one
+Store.cs
+< if (nesting == 0 && !IsTurnOf(null))
+> if (false && !IsTurnOf(null))
+
+a call that waited goes on before those that began later
+Pause.cs
+< standing.Waits != null && (x == null || x.At < 0)
+> standing.Waits != null
+
+a call begins in the middle of a paused one
+Pause.cs
+< || standing.Waits != null && (x == null || x.At < 0);
+> || x == null && standing.Waits != null || x != null && x.At < 0;
+
+one that was given up below others stays in the pile
+Pause.cs
+< y.Before = x.Before;
+> y.Before = y.Before;
