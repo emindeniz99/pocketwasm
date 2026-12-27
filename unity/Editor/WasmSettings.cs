@@ -23,7 +23,8 @@ namespace WasmCore.Editor
                 Needs, // Needs: the symbol of a part that this one does not work without
                 Inside; // the symbol of an extra that has this one in it: the page shows it with that one only
             public bool InTiny,
-                IsExtra; // an extra is not in Full
+                IsExtra, // an extra is not in Full
+                IsAsked; // a question about the game, whichever of the two it has: the page always shows it
 
             // Whether the symbol leaves the part out, or takes it in.
             public bool IsLeftOut
@@ -219,9 +220,22 @@ namespace WasmCore.Editor
                 Name = "Modules from a server",
                 Symbol = "WASM_NO_URL",
                 Needs = "WASM_NO_BEHAVIOUR",
+                InTiny = true,
+                IsAsked = true,
                 Text =
                     "the source Url of the component. Does nothing in your game ask a server, also no advertising, scores or saved games? Then take it away: a phone downloads 550 to 620 KB less, for Unity's own code for the network stays out too",
                 Without = "modules from a server are not in this game",
+            },
+            new Part
+            {
+                Name = "Requests of modules",
+                Symbol = "WASM_NO_HTTP",
+                Needs = "WASM_NO_URL",
+                InTiny = true,
+                IsAsked = true,
+                Text =
+                    "a module asks a server by itself, over wasi:http, and only the servers in the field Servers of the component or in your C#. Without a list nothing goes out",
+                Without = "each request of a module ends in HTTP-request-denied, for good: no download brings it later",
             },
             new Part
             {
@@ -454,7 +468,7 @@ namespace WasmCore.Editor
         static void Show()
         {
             bool isHigh = PlayerSettings.GetManagedStrippingLevel(Selected) == ManagedStrippingLevel.High;
-            Part[] own = Parts.Where(p => !p.IsExtra).ToArray();
+            Part[] own = Parts.Where(p => !p.IsExtra && !p.IsAsked).ToArray();
             bool isFull = own.All(IsTicked),
                 isTiny = own.All(p => IsTicked(p) == p.InTiny);
             int before =
@@ -488,6 +502,10 @@ namespace WasmCore.Editor
             if (choice == 2)
                 foreach (Part p in own)
                     Show(p, isHigh);
+            EditorGUILayout.Space();
+            Text("Does your game ask a server for anything?");
+            foreach (Part p in Parts.Where(p => p.IsAsked))
+                Show(p, isHigh);
             EditorGUILayout.Space();
             foreach (Part p in Parts)
                 if (p.IsExtra && (p.Inside == null || IsTicked(Parts.First(x => x.Symbol == p.Inside))))

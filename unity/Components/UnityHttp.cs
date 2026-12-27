@@ -1,5 +1,5 @@
 // The network of WasiHttp.cs in a game of Unity: UnityWebRequest. Tried on an iPad and a Moto, see docs/research/2026-12-26-phones.md.
-#if UNITY_2021_3_OR_NEWER && !WASM_NO_SERVICES
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_URL
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -7,14 +7,7 @@ using System.IO;
 using UnityEngine;
 using UnityEngine.Networking;
 
-#nullable disable
-#if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
-[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
-[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
-#endif
-
-namespace WasmCore.Components
+namespace WasmCore
 {
     /// <summary>Sends requests and calls <see cref="WasiHttp.Update"/> in each frame. Unity keeps the cookies of all requests of the game together, so this forgets those for the URL of a request before and after it. The game's own cookies for that URL go too; those for other servers stay.</summary>
     public sealed class UnityHttp : MonoBehaviour
@@ -32,7 +25,7 @@ namespace WasmCore.Components
         public static UnityHttp Make(GameObject on, HttpRules rules)
         {
             var r = on.AddComponent<UnityHttp>();
-            r.Http = new WasiHttp(rules, (q, answer) => r.StartCoroutine(r.Ask(q, answer)))
+            r.Http = new WasiHttp(rules, r.Send)
             {
                 Refused = why => Debug.LogWarning("a plugin may not send this: " + why),
             };
@@ -42,6 +35,11 @@ namespace WasmCore.Components
         void Update()
         {
             Http?.Update();
+        }
+
+        internal void Send(HttpRequest q, Action<HttpAnswer> answer)
+        {
+            StartCoroutine(Ask(q, answer));
         }
 
         // Not private, for unity/Trial.

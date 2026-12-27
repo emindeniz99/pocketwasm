@@ -1,18 +1,11 @@
-// HTTP for programs of WASI, over one function of the game. The plugins wasi2http.wasm and http3.wasm make the interfaces wasi:http of it. Copy this file into your game, change the rules, not the checks.
-#if !WASM_NO_SERVICES
+// HTTP for programs of WASI, over one function of the game. The plugins wasi2http.wasm and http3.wasm make the interfaces wasi:http of it. A game gives the rules.
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 
-#nullable disable
-#if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
-[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
-[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
-#endif
-
-namespace WasmCore.Components
+namespace WasmCore
 {
     /// <summary>What a program may ask of the network. Without a host in <see cref="Hosts"/> it is nothing.</summary>
     public sealed class HttpRules
@@ -187,6 +180,15 @@ namespace WasmCore.Components
                 news = false;
                 w.Done();
             }
+        }
+
+        /// <summary>Lets go of all requests, for the next program. An answer that still comes goes nowhere.</summary>
+        public void Clear()
+        {
+            open.Clear();
+            waits = null;
+            news = false;
+            held = 0;
         }
 
         void Take()

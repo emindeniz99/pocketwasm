@@ -63,6 +63,13 @@ namespace WasmCore
         [Tooltip("For Url: a file that is larger is an error")]
         public float MostMegabytes = 16;
 
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_URL
+        [Tooltip(
+            "The servers that the module may ask by itself, over wasi:http, each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
+        )]
+        public string[] Servers = new string[0];
+#endif
+
         [Tooltip("A function to call when the module is there. Empty: none. _initialize is called by itself")]
         public string StartFunction = "";
 
@@ -111,6 +118,15 @@ namespace WasmCore
 #if !WASM_NO_SERVICES
         // What a program wants of any game, so that one can come from a server later: alone.mjs of the repository makes it ask for nothing else. Without files, for those need a folder of the game.
         readonly Services services;
+
+#if !WASM_NO_HTTP && !WASM_NO_URL
+        /// <summary>How much the module may ask of <see cref="Servers"/>: requests in a minute, bytes and seconds. Its Hosts are taken from there.</summary>
+        public readonly HttpRules HttpRules = new HttpRules();
+
+        /// <summary>The requests of the module. To add a key that it must not see, set <c>Before</c> of the component UnityHttp, which is beside this one when the module starts and has Servers.</summary>
+        public readonly WasiHttp Http;
+        UnityHttp net;
+#endif
 #endif
 
         public WasmBehaviour()
@@ -120,6 +136,10 @@ namespace WasmCore
             // First, so that functions of the game under the same names take their place.
             services = new Services { Write = Print };
             services.AddTo(imports);
+#if !WASM_NO_HTTP && !WASM_NO_URL
+            Http = new WasiHttp(HttpRules, (q, answer) => net.Send(q, answer));
+            Http.AddTo(imports);
+#endif
 #endif
         }
 
@@ -788,6 +808,13 @@ namespace WasmCore
 #endif
 #if !WASM_NO_SERVICES
             services.Arguments = new[] { ModuleName };
+#if !WASM_NO_HTTP && !WASM_NO_URL
+            Http.Clear();
+            HttpRules.Hosts = Servers;
+            Http.Refused = why => Warn("the module may not send this: " + why);
+            if (Servers.Length > 0 && net == null)
+                net = gameObject.AddComponent<UnityHttp>();
+#endif
 #endif
 #if !WASM_NO_STACKS
             new Stacks(store).AddTo(Imports);
@@ -861,6 +888,9 @@ namespace WasmCore
 #endif
 #if !WASM_NO_WASI || !WASM_NO_SERVICES
             EndFrame();
+#endif
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_URL
+            Http.Update();
 #endif
             if (frame != null)
                 CallFrame();

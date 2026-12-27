@@ -37,7 +37,7 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 
 **No download brings a part of the engine that your app does not have.** So *Tiny* follows one rule: a part whose absence nobody sees before the release is in it. A part that your own C# needs may be missing, because without it that C# does not compile.
 
-With *Tiny* all of this can come as files, when the app is in the store already. `test/Later` of the repository builds a game first and then gives it 44 such files:
+With *Tiny* all of this can come as files, when the app is in the store already. `test/Later` of the repository builds a game first and then gives it 49 such files:
 
 | You want later | What you do before you publish it |
 |---|---|
@@ -48,6 +48,7 @@ With *Tiny* all of this can come as files, when the app is in the store already.
 | programs of WASI 0.2 and 0.3, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |
 | plugins in Kotlin and OCaml, C++ with exceptions, Lua 5.5, modules with SIMD, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
 | plugins in Java, Dart and MoonBit | `alone.mjs`, then `lower.mjs` |
+| plugins that ask a server by themselves, over `wasi:http` | the converter. The app has to name the servers: [Servers](#plugins-that-ask-a-server) |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
 
@@ -100,6 +101,29 @@ public class Ready : MonoBehaviour
 
 The functions of your own game belong here too. A plugin can do later only what they allow, so give it more than the first one needs: read what it may know, change what it may change, and one function that takes a name and some bytes for all that you did not think of.
 
+### Plugins that ask a server
+
+Write the names of your servers into *Servers* of the component before the release, such as `api.example.com`. The module can ask those over `wasi:http`, in ordinary Rust, C or JavaScript, and no others. Without a list nothing goes out. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
+
+This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away, and the app is 550 to 620 KB smaller. A plugin that asks a server then hears that it is denied.
+
+### What nobody can put right later
+
+An app stays on phones for years, and many people never update it. A server can replace each plugin. It cannot replace this, so decide it before the release:
+
+- **The names of your servers,** in *Url* and *Servers*. Take a domain that you will still have in ten years, and one of your own rather than that of a service that you rent.
+- **The public key,** when you sign modules. If you lose the private half, that app takes no new module, ever. If somebody steals it, that app believes them. Keep the key in two places, offline.
+- **What your own C# lets a plugin do.** A plugin can use each function of the game in new ways, and cannot reach what no function gives. Give it more than the first plugin needs, and give each a result, so that `imports.AddUnknown("game")` can answer for those that come later: [the rules for functions that stay](../docs/doors.md).
+- **The limits,** if they are numbers in your app. Read *Million Steps* and *Megabytes* from a file of your server when you think that a later plugin needs more.
+- **The switch.** A game needs a way to do without a plugin, and to be told so from your server, before the first bad one.
+- **Speed.** A script engine from a server is interpreted, always.
+- **A fault in the engine.** A plugin can go around it, and only a new app repairs it.
+- **The parts below with "yes" in the last column,** and all ticks with "no" under *Tiny* whose C# you did not write: plugins that write code for themselves, C# for values of any type, Extism, side modules.
+
+What can be put right: every plugin and script, the engine of the scripts, WASI, the file system with what players saved in it, the converter, and each file that a tool here makes.
+
+Your server can also know which app asks: `Module.Parts` says [what it has](../docs/doors.md#what-the-app-says-of-itself), and `lower.mjs -for` makes the file for it.
+
 ### Every part, with one question
 
 *Who notices that it is missing, and when?* KB with the stripping level Minimal, zipped, about ([all numbers](../docs/sizes.md)).
@@ -120,7 +144,7 @@ The functions of your own game belong here too. A plugin can do later only what 
 | One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
 | Modules as C#, with Fast JavaScript and Fast Lua | 8, and some 170 for each | no | scripts run at the usual speed. An engine from a server is never as fast, so take them for logic in each frame |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
-| Modules from a server | 6, and 550 to 620 for Unity's network | no | the source *Url* is not in the Inspector. Take it, or load files with your own C# |
+| **Modules from a server, Requests of modules** | HTTPKB, and 550 to 620 for Unity's network if nothing else uses it | yes, and the page asks | no source *Url*, and no plugin can ask a server, ever |
 
 And the C# that one copies from the repository. Each needs C# of yours that names it, so you see before the release whether it is there:
 
@@ -132,7 +156,6 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 | `SideModules.cs` | 8 | **yes**, if a program should take in libraries that were built with `-shared` |
 | `Extism.cs` | 8 | **yes**, if you want plugins for [Extism](../plugins/extism/README.md) |
 | `ConvertedComponent.cs` | 20 | **yes**, if components should give and take values of any type. Programs, and functions with numbers and texts, run without |
-| `UnityHttp.cs`, `WasiHttp.cs` | [see there](../docs/components.md#ask-a-server) | **yes**, if a plugin should ask servers. Your game says which |
 | `Script.cs`, `JzScript.cs`, `Utf8.cs` and the host for events | [see there](../tools/scripts/README.md) | **yes**, for events of the panel |
 | `RealFolder.cs` | 22 | no: *Files for programs* gives any program files |
 
@@ -142,6 +165,7 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 
 | Take away | KB | What you give up, for as long as people have this app |
 |---|---:|---|
+| Modules from a server, with Requests of modules | HTTPKB, and 550 to 620 | the source *Url*, and plugins that ask a server |
 | Files for programs | 8 to 10 | programs that keep files. A module can still give its state to your C# |
 | Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit |
 | Calls of a trap | 5 | the place of an error |
@@ -212,7 +236,7 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 
 **Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
 
-**Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads 550 to 620 KB more, most of them Unity's own C++. The tick is on all the same: a game
+<a id="modules-from-a-server"></a>**Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads 550 to 620 KB more, most of them Unity's own C++. The tick is on all the same: a game
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets and nothing in the game asks a server, take it away.
 
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity

@@ -93,7 +93,7 @@ Debug.Log(run.Results[0]);    // 0: it ended well
 
 ARM64, `-Os`, stripping level High, measured with `bench/converter.sh`; the loader with `bench/size.sh`.
 
-`WasiHttp.cs`, `UnityHttp.cs`, `WasiConfig.cs`, `WasiKeyValue.cs` and `WasiLogging.cs` work here as well. For HTTP give `http.AddTo(services.AddTo(new Imports()))` to the instance.
+`WasiConfig.cs`, `WasiKeyValue.cs` and `WasiLogging.cs` work here as well, and so do the classes `WasiHttp` and `UnityHttp` of the package. For HTTP give `http.AddTo(services.AddTo(new Imports()))` to the instance.
 
 ## What it does not know
 

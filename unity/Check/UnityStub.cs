@@ -721,6 +721,10 @@ namespace UnityEngine.Networking
 
     public class DownloadHandlerScript : DownloadHandler
     {
+        public DownloadHandlerScript() { }
+
+        public DownloadHandlerScript(byte[] buffer) { }
+
         protected virtual bool ReceiveData(byte[] data, int length)
         {
             return true;
@@ -817,10 +821,37 @@ namespace UnityEngine.Networking
         public static int LastTimeout;
         public static bool IsDown; // no server answers
         public static readonly List<string> Sent = new List<string>(); // what was sent with POST
-        readonly UploadHandlerRaw upload;
+        public UploadHandlerRaw uploadHandler { get; set; }
         byte[] rest;
 
-        public void SetRequestHeader(string name, string value) { }
+        public static readonly List<string> Cookies = new List<string>(); // whose cookies were forgotten
+        readonly List<string> headers = new List<string>();
+        public static string LastHeaders;
+
+        public void SetRequestHeader(string name, string value)
+        {
+            headers.Add(name + ": " + value);
+        }
+
+        public static void ClearCookieCache(Uri domain)
+        {
+            Cookies.Add(domain.Host);
+        }
+
+        public Dictionary<string, string> GetResponseHeaders()
+        {
+            return Headers;
+        }
+
+        public long responseCode
+        {
+            get
+            {
+                return result == Result.Success ? 200
+                    : result == Result.ProtocolError ? 404
+                    : 0;
+            }
+        }
 
         bool isAborted;
 
@@ -858,15 +889,20 @@ namespace UnityEngine.Networking
             return true;
         }
 
-        public DownloadHandler downloadHandler { get; private set; } = new DownloadHandler();
+        public DownloadHandler downloadHandler { get; set; } = new DownloadHandler();
 
         public UnityWebRequest() { }
+
+        public UnityWebRequest(string url, string method)
+        {
+            this.url = url;
+        }
 
         public UnityWebRequest(string url, string method, DownloadHandler downloadHandler, object uploadHandler)
         {
             this.url = url;
             this.downloadHandler = downloadHandler;
-            upload = uploadHandler as UploadHandlerRaw;
+            this.uploadHandler = uploadHandler as UploadHandlerRaw;
         }
 
         public static UnityWebRequest Get(string uri)
@@ -882,8 +918,9 @@ namespace UnityEngine.Networking
             Asked++;
             LastTimeout = timeout;
             LastRedirects = redirectLimit;
-            if (upload != null && !IsDown)
-                Sent.Add(System.Text.Encoding.UTF8.GetString(upload.Data));
+            LastHeaders = string.Join(", ", headers);
+            if (uploadHandler != null && !IsDown)
+                Sent.Add(System.Text.Encoding.UTF8.GetString(uploadHandler.Data));
             if (IsDown)
             {
                 result = Result.ConnectionError;

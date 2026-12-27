@@ -120,6 +120,7 @@ static class Program
 #endif
                 Prints,
                 Alone,
+                Asks,
                 Parts,
                 Translated,
                 Continues,
@@ -944,6 +945,50 @@ static class Program
 #endif
     }
 
+    // A module that asks a server by itself: only those of the field Servers.
+    static void Asks()
+    {
+#if !WASM_NO_SERVICES && !WASM_NO_PAUSE
+        Func<string[], string> gold = servers =>
+        {
+            WasmBehaviour b = Make("asks");
+#if !WASM_NO_HTTP && !WASM_NO_URL
+            b.Servers = servers;
+#endif
+            string said = "it did not end";
+            b.Started += x => x.Begin("gold", (call, error) => said = error != null ? error.Message : call.Result + "");
+            Frames(9);
+            return said + " " + Lines();
+        };
+#if !WASM_NO_HTTP && !WASM_NO_URL
+        UnityWebRequest.Server["https://api.example.com/gold"] = System.Text.Encoding.UTF8.GetBytes("12 gold\n");
+        UnityWebRequest.Cookies.Clear();
+        Is(
+            "a module asks a server of the list",
+            gold(new[] { "other.example.com", "api.example.com" })
+                + " | "
+                + UnityWebRequest.LastHeaders
+                + " | "
+                + UnityWebRequest.LastRedirects
+                + " | "
+                + string.Join(" ", UnityWebRequest.Cookies),
+            "200 asks: 12 gold | x-a: b | 0 | api.example.com api.example.com"
+        );
+        UnityWebRequest.Asked = 0;
+        string no =
+            "-16 Warning: WebAssembly: asks: the module may not send this: the server https://api.example.com 0";
+        Is("without a list", gold(new string[0]) + " " + UnityWebRequest.Asked, no);
+        Is("one that is not on it", gold(new[] { "example.com" }) + " " + UnityWebRequest.Asked, no);
+        UnityWebRequest.IsDown = true;
+        Is("without a network", gold(new[] { "api.example.com" }), "-4 ");
+        UnityWebRequest.IsDown = false;
+        UnityWebRequest.Server.Remove("https://api.example.com/gold");
+#else
+        Is("a game that asks no servers", gold(null), "-52 ");
+#endif
+#endif
+    }
+
     // A module that needs a part: it runs with the part, and without it the importer says which tick is missing.
     static void Parts()
     {
@@ -1490,7 +1535,7 @@ static class Program
     static void Page()
     {
         const string tiny =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_URL";
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN";
         // The line that makes Tiny the choice of a new project, turned and not turned. One that has chosen keeps it, also when that was Full.
         Directory.CreateDirectory("ProjectSettings");
         Func<bool, string> begins = isTiny =>
@@ -1540,7 +1585,7 @@ static class Program
         };
         look();
         Is(
-            "a new project has all but the six extras",
+            "a new project has all but the six extras, and two questions about servers",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -1558,7 +1603,7 @@ static class Program
                 + shows("[ ] Modules as C# (")
                 + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True True True True 6"
+            "True True True True True True True True 8"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
@@ -1569,6 +1614,16 @@ static class Program
             "MINE " + tiny + "," + tiny + "," + tiny
         );
         Is("Tiny stays chosen", shows("WebAssembly in the game: Tiny ("), true);
+        tick("Modules from a server");
+        apply();
+        Is(
+            "Tiny for a game that asks no servers",
+            shows("WebAssembly in the game: Tiny (") + " " + on("iPhone"),
+            "True " + tiny + " WASM_NO_URL WASM_NO_HTTP"
+        );
+        tick("Requests of modules");
+        apply();
+        Is("one brings the other", on("iPhone"), tiny);
         choose(2);
         Is("Custom opens the ticks", shows("[x] Validator (") + " " + shows("[ ] SIMD ("), "True True");
         tick("SIMD");

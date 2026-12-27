@@ -14,14 +14,14 @@ l=languages h=components/host; echo "| $ARCH, $OPT | $(sed 's/ / | /g' <<< "${LE
 linker() { [ "$1" = High ] && echo Experimental || echo "$1"; }
 out="$(mktemp -d "$BENCH/build/glue.XXXX")"
 jobs=(); for level in ${LEVELS:-High Minimal}; do
-  jobs+=("none|$level|NONE" "components|$level|NONE;WASM_COMPONENTS"); for line in "AssemblyScript|ASSEMBLYSCRIPT $l/AssemblyScript $l/Numbers" "MoonBit|MOONBIT $l/MoonBit" "Emscripten|EMSCRIPTEN $l/Emscripten $l/Calls" "Dart|DART $l/Dart $l/Bridge $l/JsStrings $l/Numbers $l/Calls" "TeaVM|TEAVM $l/TeaVm $l/Bridge $l/JsStrings $l/Calls" "SideModules|SIDES $l/SideModules $l/Calls" "Extism|EXTISM extism/Extism" "WasiHttp|HTTP;WASM_COMPONENTS $h/WasiHttp" "WasiKeyValue|VALUES;WASM_COMPONENTS $h/WasiKeyValue" "WasiConfig|CONFIG;WASM_COMPONENTS $h/WasiConfig" "WasiLogging|LOGGING;WASM_COMPONENTS $h/WasiLogging"; do jobs+=("${line%%|*}|$level|${line#*|}"); done
+  jobs+=("none|$level|NONE" "components|$level|NONE;WASM_COMPONENTS"); for line in "AssemblyScript|ASSEMBLYSCRIPT $l/AssemblyScript $l/Numbers" "MoonBit|MOONBIT $l/MoonBit" "Emscripten|EMSCRIPTEN $l/Emscripten $l/Calls" "Dart|DART $l/Dart $l/Bridge $l/JsStrings $l/Numbers $l/Calls" "TeaVM|TEAVM $l/TeaVm $l/Bridge $l/JsStrings $l/Calls" "SideModules|SIDES $l/SideModules $l/Calls" "Extism|EXTISM extism/Extism" "WasiKeyValue|VALUES;WASM_COMPONENTS $h/WasiKeyValue" "WasiConfig|CONFIG;WASM_COMPONENTS $h/WasiConfig" "WasiLogging|LOGGING;WASM_COMPONENTS $h/WasiLogging"; do jobs+=("${line%%|*}|$level|${line#*|}"); done
 done
 # Three at a time: each compiles C++ with several processes of its own.
 for job in "${jobs[@]}"; do
   while [ "$(jobs -rp | wc -l)" -ge 3 ]; do wait -n; done
   IFS='|' read -r name level what <<< "$job"; [[ -z "${SMALL:-}" || "$what" != *WASM_COMPONENTS* ]] || continue; case $name in none | components) ;; *"${ONLY:-}"*) ;; *) continue ;; esac; read -ra what <<< "$what"; one "$(linker "$level")" "${what[@]}" > "$out/$name.$level" &
 done; wait
-for name in AssemblyScript MoonBit Emscripten Dart TeaVM SideModules Extism WasiHttp WasiKeyValue WasiConfig WasiLogging; do
+for name in AssemblyScript MoonBit Emscripten Dart TeaVM SideModules Extism WasiKeyValue WasiConfig WasiLogging; do
   [ -s "$out/$name.${LEVELS%% *}" ] || [ -z "${ONLY:-}${SMALL:-}" ] || continue
   before=none; [[ $name != Wasi* ]] || before=components
   row="| $name |"; for level in ${LEVELS:-High Minimal}; do row="$row $(($(cat "$out/$name.$level") - $(cat "$out/$before.$level"))) |"; done; echo "$row"
