@@ -39,6 +39,6 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.
-The game uses each part that it has. With High a game that does not use a class of the package has nothing of it, so there the lines are the most that a part can weigh. It uses `UnityWebRequest` by itself, as most games do. One that does not also pays the last line for modules from a server, and Unity's C++ behind it: on a phone 620 KB together.
+The game uses each part that it has. With High a game that does not use a class of the package has nothing of it, so there the lines are the most that a part can weigh. It uses `UnityWebRequest` by itself, as most games do. One that does not also pays the last line for modules from a server, and Unity's C++ behind it: in an APK 550 to 620 KB together.
 
 Read a line as good to about 3 KB: zip packs the whole program again each time.

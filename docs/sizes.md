@@ -60,7 +60,7 @@ The line about translated modules is on top of Tiny, for a game with Full has no
 | Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | 65259 | 57107 |
 | The same with the validator | | 70902 | 63033 |
 
-`UnityWebRequest` adds 135156 bytes with Minimal and 231151 with High to a game that does not use it yet, and Unity's C++ behind it: on a phone 620 KB together.
+`UnityWebRequest` adds 135156 bytes with Minimal and 231151 with High to a game that does not use it yet, and Unity's C++ behind it: in an APK 550 to 620 KB together. The tick *Modules from a server* brings it in. Without that tick a game that asks no server has none of it.
 
 In a WebGL build Full adds 148 KB with gzip, which Unity takes by itself, and 113 with Brotli; Tiny adds 101 and 73 ([measured](research/2026-12-27-the-size-in-webgl.md) on 2026-12-27 by `WEB=js tools/sizes.py try FULL TINY`).
 

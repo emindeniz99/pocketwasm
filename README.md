@@ -152,6 +152,7 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 The largest parts that a game can leave out: Services (26 KB), Typed references (25 KB), Objects (19 KB), Unity components (17 KB), SIMD (10 KB), Validator (9 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
+A game that asks no server at all saves another 550 to 620 KB without the tick *Modules from a server*: that is Unity's own code for the network.
 SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.
 
 [docs/decisions.md](docs/decisions.md) has what is decided, why, and what is open. [docs/how-it-works.md](docs/how-it-works.md) is the code explained, for whoever wants to check it.

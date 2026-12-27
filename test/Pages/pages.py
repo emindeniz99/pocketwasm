@@ -240,6 +240,6 @@ if not only:
     print(f"not run: {len(reasons)} blocks, test/Pages/not-run.txt says why")
     # The sentences that say how large something is: the same as docs/sizes.md, or listed in sizes.txt.
     r = run([sys.executable, "tools/sizes.py", "words", "check"])
-    tell("the sizes in the pages", None if r.returncode == 0 else r.stdout + r.stderr)
+    tell("the sizes in the pages", None if r.returncode == 0 else r.stdout)
 print(f"pages: {len(good)} right, {len(bad)} wrong")
 sys.exit(1 if bad else 0)

@@ -2252,5 +2252,5 @@ Stacks.cs
 
 a memory that is too large says fewer megabytes than it needs
 Memory.cs
-< ((min - 1 >> 20 - PageLog) + 1) + " MB
-> (min >> 20 - PageLog) + " MB
+< ((min - 1 >> 20 - PageLog) + 1)
+> (min >> 20 - PageLog)

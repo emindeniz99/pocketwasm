@@ -331,7 +331,8 @@ namespace WasmCore
             }
             catch (Exception e)
             {
-                Fail("load it", e);
+                // The module runs then, and the mistake is in what the game does with it, such as in a script.
+                Fail(Instance != null ? "end what the game does in Started" : "load it", e);
             }
         }
 
@@ -871,6 +872,10 @@ namespace WasmCore
                             + trap.Message
                             + (trap.Kind == TrapKind.Exit ? " with " + trap.Code : Hint(trap.Message))
                             + Calls(trap)
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+                    // The calls in the script say more than those in C#.
+                    : e is ScriptError script ? script.Message + "\n" + script.Calls.TrimEnd('\n')
+#endif
                     : e is IOException || e is InvalidOperationException || e is NotSupportedException ? e.Message
                     : e.ToString()
             );

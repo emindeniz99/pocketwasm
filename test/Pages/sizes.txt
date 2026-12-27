@@ -3,6 +3,7 @@
 README.md | MoonSharp, a Lua in C#, adds 1.2 MB | docs/research/2026-12-26-lua.md
 README.md | this core with all of WebAssembly 3.0 adds 0.19 MB | bench/engine-sizes.sh
 README.md | QuickJS adds some 0.3 MB to the game that way | tools/to-csharp/README.md
+README.md | A game that asks no server at all saves another 550 to 620 KB | docs/research/2026-12-27-first-script-in-an-editor.md, and an older project on a phone
 docs/browser.md | A WebGL build grows by 24 KB | docs/research/2026-12-27-the-size-in-webgl.md
 docs/how-it-works.md | `WASM_NO_MEMORIES` | no size of a game: a page of memory has 64 KB
 docs/lua.md | 119 KB, and the module of 107 KB | docs/research/2026-12-26-lua.md

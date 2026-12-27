@@ -205,7 +205,7 @@ def unknown():
             places = [m.span() for of, before, after in known if of == page for m in re.finditer(re.escape(before) + NUMBERS + re.escape(after), line)]
             for m in re.finditer(r"\d[\d.,]* (KB|MB)\b", line):
                 around = line[max(0, m.start() - 90):m.end() + 60]
-                if not re.search(r"WASM_[A-Z]|\badds?\b|in the app\b|for the app\b|download gets|a game's download|WebGL build", around) or any(a <= m.start() < b for a, b in places):
+                if not re.search(r"WASM_[A-Z]|\badds?\b|\bsaves another\b|in the app\b|for the app\b|download gets|a game's download|WebGL build", around) or any(a <= m.start() < b for a, b in places):
                     continue
                 mine = [k for k, one in enumerate(listed) if one[0] == page and one[1] in line]
                 used.update(mine)
@@ -244,7 +244,7 @@ The line about translated modules is on top of Tiny, for a game with Full has no
 | Numbers, control, tables, bulk memory, and nothing else | all of `WASM_NO_..` | %d | %d |
 | The same with the validator | | %d | %d |
 
-`UnityWebRequest` adds %d bytes with Minimal and %d with High to a game that does not use it yet, and Unity's C++ behind it: on a phone 620 KB together.
+`UnityWebRequest` adds %d bytes with Minimal and %d with High to a game that does not use it yet, and Unity's C++ behind it: in an APK 550 to 620 KB together. The tick *Modules from a server* brings it in. Without that tick a game that asks no server has none of it.
 
 In a WebGL build Full adds 148 KB with gzip, which Unity takes by itself, and 113 with Brotli; Tiny adds 101 and 73 ([measured](research/2026-12-27-the-size-in-webgl.md) on 2026-12-27 by `WEB=js tools/sizes.py try FULL TINY`).
 

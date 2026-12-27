@@ -277,6 +277,23 @@ static class Program
                 )
 #endif
         );
+        WasmBehaviour listened = Make("test");
+        listened.Started += x => throw new InvalidOperationException("shop:2:8: a mistake");
+        Frames(1);
+        Is(
+            "a mistake of the game in Started is not one of the module",
+            (listened.Instance != null) + Lines(),
+            "TrueError: WebAssembly: test: could not end what the game does in Started: shop:2:8: a mistake"
+        );
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+        Make("test").Started += x => throw new ScriptError("shop:2:8: a mistake", "    at open (shop:2:8)\n");
+        Frames(1);
+        Is(
+            "one of a script comes with the calls of the script",
+            Lines(),
+            "Error: WebAssembly: test: could not end what the game does in Started: shop:2:8: a mistake\n    at open (shop:2:8)"
+        );
+#endif
         WasmBehaviour small = Make("test");
         small.Megabytes = 0;
         Frames(1);
