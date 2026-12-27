@@ -43,6 +43,11 @@ The main loop hands a C# function to `Store.Further` when more than four calls s
 
 ## Tests
 
-- **On a746fc2d with its jump repaired and the core at a520211f:** `test/check.sh`; `test/il2cpp.sh safety stacks use tasks`; the 128 planted faults of `Visit`, `Interpreter`, `Pause` and `Store`. All right but two of the faults, which nobody noticed.
-- **Those two are repaired.** One aimed at a line that only builds with modules as C# still have. The other was a gap since the cells: no test gave a module all steps that there are and let it jump far.
-- **On 306c8c56 with the core at 78f59725:** `test/Safety`, `Stacks` and `Use`, and `test/il2cpp.sh safety`.
+On d51e4032, together with [the small registers](2026-12-27-registers-that-grow.md): `test/check.sh core safety guests compiled` and `test/il2cpp.sh safety stacks use`, all right. Against that state without both:
+
+| | before | with both |
+|---|---:|---:|
+| 25 programs as IL2CPP code, x64, mean of four layouts | 1.000 | 0.988 |
+| instructions of the main loop on ARM64: loop, calls, sorting | 1.000 | 0.948, 0.994, 0.999 |
+
+126 of 128 planted faults were noticed on an earlier state. The two others are repaired. One aimed at a line that only builds with modules as C# still have. The other was a gap since the cells: no test gave a module all steps that there are and let it jump far.

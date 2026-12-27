@@ -331,9 +331,69 @@ Store.cs
 > catch (Exception e) when (!(e is WasmTrap))
 
 C# and the module call each other without end
+Visit.cs
+< from.level > Math.Min(from.most, limits.Nesting)
+> from.level > 100000
+
+each store counts for itself how deep C# and modules call each other
+Visit.cs
+< level = from == null ? 1 : from.level + 1;
+> level = from == null || from != this ? 1 : from.level + 1;
+
+a store below with a smaller limit does not count
+Visit.cs
+< most = from == null ? limits.Nesting : Math.Min(from.most, limits.Nesting);
+> most = limits.Nesting;
+
+another store has steps of its own
+Visit.cs
+< Fuel = Math.Min(Fuel, left);
+> ;
+
+who calls another store does not pay
+Visit.cs
+< from.Pay(used);
+> ;
+
+another store may take the last step
+Visit.cs
+< left = Math.Max(0, left - (left >> 6));
+> left = Math.Max(0, left);
+
+a store that calls itself through another one pays twice
+Visit.cs
+< Fuel = was.Stood ? was.Fuel : was.Fuel - used;
+> Fuel = was.Fuel - used;
+
+a call does not give the thread back
 Store.cs
-< if (nesting > limits.Nesting)
-> if (nesting > 1000000)
+< GoBack(thread, from, ref visit);
+> ;
+
+a call gives the thread back only when it ends well
+Store.cs
+< GoBack(thread, from, ref visit);
+> if (ended) GoBack(thread, from, ref visit);
+
+a call that paused does not give the thread back
+Pause.cs
+< GoBack(thread, from, ref visit);
+> ;
+
+the store of the thread is one for all threads
+Visit.cs
+< [ThreadStatic] static OnThread here;
+> static OnThread here;
+
+what another store takes ends the slice for good
+Visit.cs
+< if (from.CanStop) left += from.reserve;
+> 
+
+the slice of another store has the reserve of its own
+Visit.cs
+< reserve = Math.Min(reserve, left - Fuel);
+> 
 
 an instance is saved while it runs
 Store.cs
@@ -601,8 +661,8 @@ Store.cs
 > ;
 
 what an instruction takes more than a run has ends the call
-Interpreter.cs
-< if (left >= 0) { Fuel = 0; return; }
+Visit.cs
+< if (left >= 0) { Fuel = 0; return true; }
 > 
 
 a state is saved while a call is paused
@@ -986,12 +1046,12 @@ Imports.cs
 > 
 
 fuel wraps around after many that ran out
-Interpreter.cs
+Visit.cs
 < Fuel = -1;
 > 
 
 the reserve wraps around after many that ran out
-Interpreter.cs
+Visit.cs
 < reserve = Math.Max(left, 0);
 > reserve = left;
 
@@ -2144,6 +2204,11 @@ the main loop goes on with the old registers after its own start of a function
 Store.cs
 < again = grew;
 > again = false;
+
+a function that waits for C# far down is lost
+Interpreter.cs
+< if (pc > 0) Pause(f, pc, fp);\n\t\t\t\t\t\treturn;
+> return;
 
 the main loop goes on with the old registers after a function of C#
 Store.cs

@@ -12,8 +12,6 @@ partners-one an answer for one partner while a later one still waits, one store 
 partners-one the others while one partner stands in the middle of its work, one store | the same: nobody else of the store may run | large
 partners-one a partner that the game let go of is gone, one store | what was made in a store lives as long as the store | middle
 partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
-partners-five one call that asks an endless partner 100 times, five stores | each store has its own Limits.Fuel for each call, also for one from another partner | large: one call takes 100 times the steps that the game allows
-partners-five five that call each other without end on 1 MB of stack, five stores | (only .NET) Limits.Nesting counts for a store: five stores go five times as deep | large: the app ends without an exception
 money-phone two phones of an honest player, each with another reward | samples/scripts/host/EventHost.cs, Finish: a giving is called EVENT/1, EVENT/2 by a count in the files of the phone, so two phones use the same names for other rewards | large when the bag is on a server: the reward is lost, and the script hears true
 money-phone a new phone with a new reward | the same | large when the bag is on a server
 money-phone the second player on one phone gets a reward too | samples/scripts/host/UnityGame.cs, Load and Save: the names of the files do not have the player | large for games with accounts

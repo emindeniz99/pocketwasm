@@ -13,28 +13,8 @@ namespace WasmCore
         /// <summary>Takes fuel for work of C# whose size a module chose, as <see cref="Call.Spend"/> does. At the end of a slice it takes from the next one, which changing <see cref="Fuel"/> does not.</summary>
         public void Spend(long steps)
         {
-            if ((Fuel -= steps) < 0)
-                Empty();
-        }
-
-        void Empty()
-        {
-#if !WASM_NO_PAUSE
-            // It may be in the middle of something, and stops at the next loop or call.
-            if (CanStop)
-            {
-                long left = reserve + Fuel;
-                reserve = Math.Max(left, 0);
-                if (left >= 0)
-                {
-                    Fuel = 0;
-                    return;
-                }
-            }
-#endif
-            // How much is missing says nothing. C# may catch this and go on, and a module that asks for 2^63 again and again must not come out above 0.
-            Fuel = -1;
-            Fail.Limit(Fail.NoFuel);
+            if (!Pay(steps))
+                Fail.Limit(Fail.NoFuel);
         }
 
         // At a loop or a call without fuel. Run returns behind it, and does not ask whether it has to: a call here from which the loop goes on would cost each instruction a sixth of its speed.
@@ -309,8 +289,10 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
                     else if (Waits)
                     {
-                        // Only a tail call comes here: its function is over, so its caller goes on when the result is there.
                         again = false;
+                        // After a tail call the function is over, so its caller goes on when the result is there.
+                        if (pc > 0)
+                            Pause(f, pc, fp);
                         return;
                     }
 #endif
@@ -318,6 +300,7 @@ namespace WasmCore
                 }
                 again = false;
                 Fuel++;
+                // No steps below 0 come here, or Enter would stop behind a call: CallHost and Begin see to that.
                 GoOn(f, at, bottom);
             }
         }
@@ -490,7 +473,7 @@ namespace WasmCore
                         Call:
                         if (to.Host != null)
                         {
-                            if (nesting > Near)
+                            if (level > Near)
                             {
                                 Hand(to, at, f, pc, fp);
                                 return;

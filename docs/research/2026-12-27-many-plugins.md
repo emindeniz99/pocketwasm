@@ -4,7 +4,7 @@
 
 The tests are the part `partners` of [test/AttackGuests2](../../test/AttackGuests2/README.md). With a store each, 2 of 51 checks fail; with one store, 15 of 47. .NET 10 and Unity's IL2CPP at `-O3` with High stripping agree. I changed nothing in `src` or `plugins`.
 
-**Since then:** a store begins with 55 KB, and its registers grow and count ([why](2026-12-27-registers-that-grow.md)). Twenty partners with a store each take 17.7 MB, and `Registers = 1 << 14` changes nothing any more.
+**Since then:** a store begins with 55 KB, and its registers grow and count ([why](2026-12-27-registers-that-grow.md)). Twenty partners with a store each take 17.7 MB, and `Registers = 1 << 14` changes nothing any more. Faults 1 and 2 below are repaired in the core. All stores of a thread count `Limits.Nesting` together, and a partner that is asked lives on the steps of the one that asks. The code under "A game can close both today" is needed no more.
 
 **In short: give each partner a store of its own.** A frame takes as long, and memory costs little. In one store the fault of one partner reaches the others in six ways. Today only a comment in `Lowered.cs` says "modules of strangers get a store each, as always". No page does.
 

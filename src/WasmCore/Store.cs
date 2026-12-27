@@ -360,17 +360,19 @@ namespace WasmCore
             if (nesting == 0)
                 counted = null;
 #endif
-            if (nesting > limits.Nesting)
-                Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
+            OnThread thread = Here();
+            Store from = thread.Runs;
 #if !WASM_NO_PAUSE
             Reach(depth);
 #endif
             Arguments(f, arguments, at);
+            var visit = new Visit();
+            Come(thread, from, ref visit, false);
 #if !WASM_NO_PAUSE
             // What cannot stop does not end where the steps of a frame do.
             long slice = Fuel,
                 all = 0;
-            bool inside = CanStop;
+            bool inside = CanStop && visit.Gave < 0;
             if (inside)
             {
                 all = Fuel = Math.Min(Fuel + reserve, MostFuel);
@@ -431,6 +433,7 @@ namespace WasmCore
                 if (inside && Fuel > 0)
                     Keep(slice, all);
 #endif
+                GoBack(thread, from, ref visit);
                 if (!ended)
                     AtRest();
             }
