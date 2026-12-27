@@ -1,12 +1,12 @@
 # Cells of 8 bytes in the core
 
-**The new form is in the core on this branch: 31 % less time on a Moto, 27 % less on a PC, and less than half the memory for translated code.** It adds 2 to 4 KB to a download of 50 to 200. The wish was that the core does not grow; that did not work out.
+**The new form is in the core on this branch: 31 % less time on a Moto, 27 % less on a PC, and less than half the memory for translated code.** A game's download grows by up to 3 KB: Tiny from 130 to 133, Full from 200 to 202 ([sizes](../sizes.md)). The wish was that the core does not grow; that did not work out.
 
 It puts two trials of 2026-12-26 together: [the cells](2026-12-26-is-our-fast-form-right.md) and the shorter main loop of another session (its report is `2026-12-26-faster-loop.md`).
 
 | | core before | now |
 |---|---:|---:|
-| Time on a Moto G Play 2024, 22 programs ([measured on the device](2026-12-26-combined-form-on-devices.md)) | 100 | **69** |
+| Time on a Moto G Play 2024, 22 programs ([measured on the device](2026-12-26-combined-form-on-devices.md), with an earlier state) | 100 | **69** |
 | Time on the large core of an M2, the same | 100 | **91** |
 | Time on this PC, 25 programs | 100 | **73** |
 | Single operations of an ARM64 processor in the main loop, QuickJS | 100 | **58** |
@@ -115,7 +115,7 @@ Translating takes 9 to 35 % longer, and a script that runs only once does not br
 
 ## Size
 
-`bench/size.sh`, ARM64, stripping High if nothing else is said, zipped, in bytes. *Everything* is without a define. *Before* is 110af101:
+The core alone, without the package, by `bench/size.sh`, ARM64, stripping High if nothing else is said, zipped, in bytes. *Everything* is without a define. *Before* is 110af101:
 
 | | `-O3` before | now | `-Os` before | now |
 |---|---:|---:|---:|---:|
@@ -164,14 +164,15 @@ Whoever joins steps next: an instruction may only be taken back when its result 
 
 | | |
 |---|---|
-| `test/check.sh` | all lines `ok`. `test/grows.txt` has the new size of the DLL |
+| `test/check.sh` | all 66 lines `ok`. `test/grows.txt` has the new size of the DLL |
 | `test/il2cpp.sh` | x64, all 12 parts; ARM64 in qemu, `spec` and `random`; `CHECKS=off`, as WebGL is built, `spec`, `random` and `safety` |
 | `test/mono.sh` | all right |
-| `test/Faults/plant.py` | FAULTCOUNT Seven of the new ones got through at first. Four were gaps in the tests and are closed, two were no faults, one only lost speed. One old fault gets through, in the core before too: "a deep call that can pause above a paused one" |
-| `unity/check.sh`, `unity/Trial/check.sh` | 147 good, 0 bad; 22 parts right, `ready-code` among them, which was wrong in the report from the devices |
+| `test/Faults/plant.py` | 403 faults in the core, 118 with objects, 47 with atomics, 23 with switching. Eleven got through at first because of the cells. They had eight gaps in the tests behind them, which are closed; two were no faults, and one only lost speed. Three get through in the core before too: "a deep call above a paused one", "the objects of a paused call are gone when another one took its place", "the list of paused calls mixes up the last one" |
+| `unity/check.sh`, `unity/Trial/check.sh` | both right, with 22 parts in the app, `ready-code` among them, which was wrong in the report from the devices |
 
 ## What I did not do
 
 - **No device ran the repaired version.** The Moto and the M2 had f204e607, whose cells are the same; the way into a function is new. The iPad waits. `before.sh` makes the app with the core before, to compare.
+- `tools/lower` gives two wrong results that the core before gives too: `SEED=22 COUNT=4000 test/Lower/run.sh random`, seeds 1517693576 and -1620885260. The sharper random modules found them.
 - The second `switch` behind the most common cells, see above.
 - Cells of 4 bytes, and translating single blocks.

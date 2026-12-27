@@ -4187,6 +4187,29 @@ static class Program
         Check(Start(list(60, true), new Limits { Bytes = 5000 }) == "returned", "60 objects in 5000 bytes");
 #endif
 
+        // A function pays for its registers, also at its first call, and stops there without the steps for them.
+        byte[] large = new Build()
+            .Type()
+            .Type("", "i")
+            .Function(1, Join(1, U(8000), I32), 0x41, 7)
+            .Function(1, null, 0x10, 0)
+            .Export("f", 0, 1)
+            .Export("large", 0, 0)
+            .Bytes();
+        var pays = new Instance(new Module(large), null, new Store(new Limits { Fuel = 100000 }));
+        pays.Call("large");
+        long first = 100000 - pays.Store.Fuel;
+        pays.Call("large");
+        long second = 100000 - pays.Store.Fuel;
+        Check(second >= 1000 && first >= second, "8,000 variables cost " + first + ", then " + second);
+#if !WASM_NO_PAUSE
+        Execution begun = new Instance(new Module(large)).Begin("f");
+        int slices = 1;
+        while (!begun.Run(100))
+            slices++;
+        Check(begun.Result == 7 && slices > 1 && slices < 5, "a first call that pauses at its start: " + slices);
+#endif
+
         // Fuel: an instruction costs one, code that a loop does not reach costs that loop nothing, and the same call costs the same each time.
         long empty = Cost(One(none).Bytes()),
             some = Cost(One(none, Repeat(100, 0x23, 0, 0x24, 0)).Add(6, I32, 1, 0x41, 0, 0x0B).Bytes());

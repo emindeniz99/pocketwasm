@@ -219,6 +219,7 @@ static class Program
             Check(ends("thrown") == "300", "exceptions that leave 300 stacks: " + ends("thrown"));
 #endif
             // Wherever a stack begins or goes on, there is room or it is a limit.
+            FieldInfo behind = typeof(Store).GetField("unclean", BindingFlags.NonPublic | BindingFlags.Instance);
             var limits = new[]
             {
                 new Limits { Depth = 14, Fuel = 100000 },
@@ -233,6 +234,9 @@ static class Program
                     if (i % 100 == 0)
                         one = made(limit);
                     string got = ends("deep", i / 200, i / 2 % 100 / 4, i % 2);
+                    // The array of the registers is longer than the limit, so nothing fails by itself when a stack goes behind it.
+                    if ((int)behind.GetValue(one.Store) < 4096)
+                        Check(false, "registers behind the limit");
                     if (got == "0" || got == "1")
                         good++;
                     else if (got == "Limit: call stack exhausted")
