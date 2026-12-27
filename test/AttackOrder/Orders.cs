@@ -38,13 +38,7 @@ static class Orders
     // The sample keeps its folder and its texts in static fields, as one run of the app does.
     static void Restart()
     {
-        FieldInfo files = typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic);
-        ((WasmCore.Services)files.GetValue(null))?.Close();
-        files.SetValue(null, null);
-        (
-            (Dictionary<string, string>)
-                typeof(UnityGame).GetField("texts", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)
-        ).Clear();
+        typeof(UnityGame).GetMethod("Forget", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
     }
 
     static void NewPhone()

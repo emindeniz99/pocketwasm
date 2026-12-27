@@ -10,12 +10,23 @@ static class Program
 {
     // The game's own window. The player answers some frames later.
     static TaskCompletionSource<int?> open;
+    static int frames;
 
     static Task<int?> Window(string text, string[] buttons)
     {
         Console.WriteLine("  [" + text + " " + string.Join(" / ", buttons) + "]");
+        frames = 0;
         open = new TaskCompletionSource<int?>();
         return open.Task;
+    }
+
+    static void Player()
+    {
+        if (open == null || ++frames < 3)
+            return;
+        TaskCompletionSource<int?> answer = open;
+        open = null;
+        answer.SetResult(0);
     }
 
     static void PlayScript(byte[] engine, string file)
@@ -33,10 +44,9 @@ static class Program
         scripts.First(instance);
 
         scripts.Run(File.ReadAllText(file), Path.GetFileName(file));
-        for (int frame = 0; scripts.IsWaiting; frame++)
+        while (scripts.IsWaiting)
         {
-            if (frame == 3)
-                open.SetResult(0);
+            Player();
             scripts.Update();
         }
     }
@@ -52,10 +62,9 @@ static class Program
         if (Array.IndexOf(module.ExportNames, "_initialize") >= 0)
             plugin.Call("_initialize");
         Execution call = plugin.Begin("shop");
-        for (int frame = 0; !call.RunFor(2); frame++)
+        while (!call.RunFor(2))
         {
-            if (frame == 3)
-                open.SetResult(0);
+            Player();
             host.Update();
         }
     }
