@@ -395,6 +395,17 @@ namespace Tests
 
         static void Objects(Language l)
         {
+            if (l.Name == "Lua")
+            {
+                // It throws away what it began with, and has a function of it still.
+                Play own = new Play(l);
+                own.Scripts.Run("text = kinds.text kinds = nil collectgarbage() collectgarbage()");
+                Same(
+                    Show(own.Scripts.Run("return text('a')")),
+                    "'a'",
+                    "Lua, a function of an object that the script threw away"
+                );
+            }
             var play = new Play(l);
             ScriptHost s = play.Scripts;
             s.MostObjects = 100;
