@@ -334,7 +334,7 @@ namespace WasmCore.Generated
             Pending pending = c.Wait();
             Instance instance = c.Caller;
             Execution run = instance.Store.Running;
-            host.Wait(task, t =>
+            host.Wait(instance.Store, task, t =>
             {
                 // The game stopped it, and the place of the answer can belong to somebody else.
                 if (run.IsDone)

@@ -234,8 +234,18 @@ namespace Tests
             Same(k.Log[k.Log.Count - 1], l.Of("answer null", "answer nil"), l.Name + ", the first one");
             Is(!s.IsWaiting, l.Name + ", nothing left");
 
+            // A call that the game began in the engine itself stands in the middle: no script may start there, and no answer comes in.
             s.Call("later", "three");
+            Execution collects = play.Engine.Begin("guest_collect");
+            Is(!collects.Run(100), l.Name + ", the engine stands in the middle");
             k.Asked[2].SetResult(13);
+            s.Update();
+            Is(s.IsWaiting && play.Failed.Count == 0, l.Name + ", an answer for an engine in the middle of its work");
+            Is(
+                Fails(() => s.Run("1")) is InvalidOperationException,
+                l.Name + ", a script in the middle of another call"
+            );
+            while (!collects.Run(100000)) { }
             s.Update();
             Is(
                 play.Failed.Count == 1 && play.Failed[0].Message.Contains("bad luck"),

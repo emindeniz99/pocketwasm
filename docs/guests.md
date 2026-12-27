@@ -107,6 +107,8 @@ while (!call.RunFor(2))
 }
 ```
 
+**Several calls at a time.** While one call stands in the middle of its work, at the end of a `RunFor`, no other one of the same store may come in: it can stand in its `malloc`. `host.Update()` keeps answers back until then, a plain `Call` is an error, and a call that began earlier goes on when the newest has ended. A call that waits for an answer lets others begin.
+
 When the task fails and the method has no `[GuestCanFail]`, `Update` throws its exception and the call of the plugin ends. When you stop a call that waits, its answer is thrown away.
 
 **The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.d.ts` and `game.d.lua`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
@@ -185,6 +187,8 @@ scripts.Update(); // in each frame: answers that came
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts |
 
 **In an editor** `game.d.ts` types JavaScript and TypeScript, and `game.d.lua` works with [LuaLS](https://luals.github.io). A wrong name or a missing check for null is a warning while you type. TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
+
+**A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
 
 **After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. A function that calls itself without end is an error that the script can catch, and needs none of this.
 

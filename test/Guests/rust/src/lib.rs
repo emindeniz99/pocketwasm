@@ -99,6 +99,14 @@ pub extern "C" fn wait() -> i32 {
     check! { a == Some(1); b.is_none(); k::load("later") == "a page"; k::get("good") == Ok("file good".into()); k::get("bad") == Err("no such file".into()); k::soon(7) == 7; }
 }
 
+// One question, for many calls by turns.
+#[no_mangle]
+pub extern "C" fn ask() -> i32 {
+    let words: Vec<String> = (0..50).map(|i| format!("word {i}")).collect();
+    let answer = k::ask("Buy?", &words);
+    check! { answer.is_none() || answer == Some(1); words.iter().enumerate().all(|(i, w)| *w == format!("word {i}")); k::soon(7) == 7; }
+}
+
 #[no_mangle]
 pub extern "C" fn wait_bad() { k::load("bad"); }
 

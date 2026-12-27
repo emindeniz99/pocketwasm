@@ -385,6 +385,11 @@ src/WasmCore.Guests/GuestMemory.cs
 - if (makesRoom) throw Trap("a guest cannot be called while it makes room for a value");
 + if (makesRoom && taken < 0) throw Trap("a guest cannot be called while it makes room for a value");
 
+an answer comes in the middle of a call
+src/WasmCore.Guests/GuestHost.cs
+- if (!one.Task.IsCompleted || !one.Store.IsOpen)
++ if (!one.Task.IsCompleted)
+
 a guest never gets its room back
 src/WasmCore.Guests/GuestCalls.cs
 - if (ends[member] != null) { one[0] = result;
