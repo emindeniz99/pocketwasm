@@ -292,8 +292,7 @@ namespace Tests
                     s.Run("table.sort({1, 2, 3}, function(a, b) return kinds.ask('sort', {}) end)")
                 );
                 Is(e != null && e.Message.Contains("nothing can wait here"), "Lua, waiting where nothing can: " + e);
-                k.Asked[6].SetResult(1);
-                s.Update();
+                Is(k.Asked.Count == 6 && !s.IsWaiting, "Lua, the game heard of a question that nobody can wait for");
             }
             else
             {
@@ -316,6 +315,24 @@ namespace Tests
                     "JavaScript, a promise that nobody looks at"
                 );
             }
+            // One question more than there may be: the game does not hear of it.
+            for (int i = 0; i < 1000 && s.IsWaiting; i++, System.Threading.Thread.Sleep(1))
+                s.Update();
+            int asked = k.Asked.Count;
+            s.MostQuestions = 1;
+            s.Run(
+                l.Of(
+                    "kinds.ask('one', []); kinds.ask('two', []).catch(e => kinds.say(e.message)); 1",
+                    "coroutine.wrap(function() kinds.ask('one', {}) end)() local good, e = pcall(kinds.ask, 'two', {}) kinds.say(e)"
+                )
+            );
+            Is(
+                k.Asked.Count == asked + 1 && k.Log.Last().Contains("wait for 1 answers"),
+                l.Name + ", too many questions: " + k.Log.Last()
+            );
+            Is(Show(s.Call("add", 1, 2)) == "3", l.Name + ", a call beside too many questions");
+            k.Asked[asked].SetResult(1);
+            s.Update();
             Same(Show(s.Call("add", 1, 2)), "3", l.Name + ", afterwards");
         }
 
@@ -340,7 +357,8 @@ namespace Tests
                     "for i = 1, 1000 do local a = {x = kinds.make('x')} a.a = a end"
                 )
             );
-            Is(s.Objects <= 100, l.Name + ", objects in circles: " + s.Objects);
+            // A quarter more, before C# asks the engine to collect.
+            Is(s.Objects <= 125, l.Name + ", objects in circles: " + s.Objects);
             ScriptError e = Error(() =>
                 s.Run(
                     l.Of(
@@ -350,7 +368,7 @@ namespace Tests
                 )
             );
             Is(e != null && e.Message.Contains("hold 100 objects"), l.Name + ", a script that keeps all: " + e);
-            Same(s.Objects, 100, l.Name + ", all of them");
+            Is(s.Objects >= 100 && s.Objects <= 125, l.Name + ", all of them: " + s.Objects);
             s.Run(l.Of("all = null", "all = nil"));
             Same(
                 Show(s.Run(l.Of("kinds.make('y').name", "return kinds.make('y').name"))),
