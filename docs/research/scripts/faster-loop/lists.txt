@@ -1,0 +1,5 @@
+The builds of one session, for FL_LIST of Builds.cs: NAME KIND TICKS ARCHITECTURES OPTIONS
+A="a0 apk 0 64 clean;a1 apk 2 64 -;a2 apk 2 64 -;a3 apk 0 64 -;a4 apk 2 64 clean;a5 apk 1 64 -;a6 apk 2 64 -;k1 apk 2 64 kill,clean;k2 apk 0 64 -;k3 apk 2 64 throw;k4 apk 0 64 -;k5 apk 2 64 -;k6 apk 2 64 kill,clean,reload;k7 apk 2 64 -;k8 apk 0 64 -;f1 apk 2 64 foreign;f2 apk 2 64 -"
+B="b0 aab 0 64 -;b1 aab 2 64 -;m0 apk 0 both -;m1 apk 2 both -;m2 apk 0 both -;d1 apk 2 64 dev;d2 apk 2 64 debug;d3 apk 2 64 dev,scripts;r1 apk 2 64 master;r0 apk 0 64 master;n1 apk 2 64 mono;x0 export 0 64 -;x1 export 2 64 -;x2 export 0 64 -;x3 export 1 64 -"
+C="i0 ios 0 64 -;i1 ios 2 64 -;i2 ios 0 64 -;i3 ios 2 64 -;i4 ios 2 64 -;i5 ios 0 64 replace;i6 ios 2 64 replace"
+D="e1 apk 2 64 broken;e2 apk 2 64 -;e3 apk 2 64 broken,reload;e4 apk 0 64 -;e5 apk 2 64 broken,clean;e6 apk 0 64 -;e7 apk 2 64 clean,kill;e8 apk 0 64 clean"
