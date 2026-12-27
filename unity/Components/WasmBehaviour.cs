@@ -443,6 +443,7 @@ namespace WasmCore
         int found, // the version that the loader looked at last
             trial = -1,
             failed = -1,
+            failedBefore = -1,
             tries;
         byte[] fresh; // came from the server and is kept after the trial
 
@@ -470,8 +471,8 @@ namespace WasmCore
             tries++;
             string mark = MarkOf(version);
             bool isMine = marks.Contains(mark);
-            // The server may give the one that has just failed.
-            if (version == failed || !isMine && File.Exists(mark))
+            // The server may give one that has just failed.
+            if (version == failed || version == failedBefore || !isMine && File.Exists(mark))
             {
                 Fail("start it", "version " + version + " ended the last time. The next start tries it again");
                 EndTrial(false);
@@ -483,7 +484,7 @@ namespace WasmCore
             Begin(module);
         }
 
-        // Two versions at most in one start: after the wanted one the one before, or what the server has when none is there.
+        // In one start: the wanted one, the one before, and what the server has when none of these runs. An app that was updated may refuse all that its device has.
         void EndTrial(bool isGood)
         {
             int version = trial;
@@ -505,13 +506,14 @@ namespace WasmCore
                 GoOnBegun(Error);
 #endif
                 instance = null;
+                failedBefore = failed;
                 failed = version;
                 if (old != null)
                 {
                     Warn("version " + version + " did not start, so version " + found + " runs");
                     Try(old, found);
                 }
-                else if (tries < 2 && file == null)
+                else if (file == null)
                     Ask();
             }
             else if (file != null)
@@ -707,7 +709,7 @@ namespace WasmCore
             // In the middle of a trial, such as with its scene. That says nothing about the version.
             if (trial >= 0)
                 Mark(trial, false);
-            trial = failed = -1;
+            trial = failed = failedBefore = -1;
             tries = 0;
             fresh = null;
 #endif

@@ -21,7 +21,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
 - **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes with the sample; the started engine stays on the device. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks).
-- **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server and gives files too. It needs *Services* of the settings.
+- **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings, and for a program with files also *Files for programs*, which *Tiny* does not have.
 
 ## Go on
 

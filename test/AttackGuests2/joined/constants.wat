@@ -1,0 +1,25 @@
+;; Globals that never change: four of the game, one of the module, and one whose first value is a sum with that of the game.
+(module
+  (import "g" "i" (global $gi i32))
+  (import "g" "l" (global $gl i64))
+  (import "g" "f" (global $gf f32))
+  (import "g" "d" (global $gd f64))
+  (global $own i32 (i32.const 123456))
+  (global $sum i32 (i32.add (global.get $gi) (i32.const 1000)))
+  (global $changes (mut i32) (i32.const 0))
+  (export "gi" (global $gi)) (export "gl" (global $gl)) (export "gf" (global $gf)) (export "gd" (global $gd)) (export "own" (global $own)) (export "sum" (global $sum))
+  (func (export "get_i") (result i32) (global.get $gi))
+  (func (export "get_l") (result i64) (global.get $gl))
+  (func (export "get_f") (result f32) (global.get $gf))
+  (func (export "get_d") (result f64) (global.get $gd))
+  (func (export "get_own") (result i32) (global.get $own))
+  (func (export "get_sum") (result i32) (global.get $sum))
+  ;; As a stack pointer that is a constant: sums, comparisons and jumps with it.
+  (func (export "loop") (param $n i32) (result i64) (local $r i64)
+    (loop $on
+      (global.set $changes (i32.add (global.get $changes) (global.get $gi)))
+      (if (i32.gt_u (i32.and (global.get $changes) (i32.const 15)) (global.get $gi)) (then (local.set $r (i64.add (local.get $r) (i64.shr_u (global.get $gl) (i64.const 33))))))
+      (local.set $r (i64.add (local.get $r) (i64.extend_i32_u (i32.shl (global.get $sum) (i32.const 1)))))
+      (br_if $on (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+    (global.set $changes (i32.const 0))
+    (local.get $r)))

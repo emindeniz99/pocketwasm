@@ -149,7 +149,7 @@ not enough gold
 
 ## Lua or Python as a program
 
-Both run as programs for WASI, with the script as a file. `$WASM/test/Languages/run.sh lua python` builds Lua from its source, fetches Python, and leaves `lua.wasm` and `python.wasm` in `~/.cache/csharp-wasm-core-tests/languages/out`, and `wasi.wasm`, [the plugin for files](../plugins/wasi/README.md), one folder above. The file system is [plugins/files/files.wasm](../plugins/files/README.md).
+Both run as programs for WASI, with the script as a file. `$WASM/test/Languages/run.sh lua python` builds Lua from its source, fetches Python, and leaves `lua.wasm` and `python.wasm` in `~/.cache/csharp-wasm-core-tests/languages/out`, and `wasi.wasm`, [the plugin for files](../plugins/wasi/README.md), one folder above. The file system is [plugins/files/files.wasm](../plugins/files/README.md). **In Unity files need the tick *Files for programs*,** which *Tiny* does not have ([settings](../unity/settings.md#files-of-a-program)).
 
 ```csharp
 var services = new Services { Files = new Module(filesFile), Folder = folder, MostBytes = 64 << 20, Arguments = new[] { "lua", "/hello.lua", "Ada" }, Write = (stream, bytes) => Show(bytes) };

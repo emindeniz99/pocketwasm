@@ -15,7 +15,7 @@ foreach (object[] row in db.Rows("SELECT name, power FROM item WHERE power > ?",
 files.WriteFile("game.db", db.Save());
 ```
 
-`sqlite` is `new Module(bytes)` and serves many databases. `files` is a `Services` with a folder; its `WriteFile` leaves the old file or the new one, also when the battery ends in the middle. The bytes are an ordinary SQLite file, so any tool opens them.
+`sqlite` is `new Module(bytes)` and serves many databases. `files` is a `Services` with a folder, which in Unity needs the tick *Files for programs* ([settings](../../unity/settings.md#files-of-a-program)); its `WriteFile` leaves the old file or the new one, also when the battery ends in the middle. The bytes are an ordinary SQLite file, so any tool opens them.
 
 - What SQLite finds wrong is a `SqliteException` with its message and number. The database goes on.
 - With `Limits` a query that does not end stops in a `WasmTrap`. That database is lost then: open it again from what you saved.

@@ -2,7 +2,8 @@
 
 1. Links of all .md files: the file, and the heading behind a #.
 2. What does not go into the public repository, by the list "exclude" in scripts/split-repo/split.config.json of the repository around this project: no file that goes may name one of those. Only where that file is.
-3. Links and names that lead out of the project, such as ../../AGENTS.md, and words about the sessions of the agents that made it, which nobody outside can follow. Only PLAN.md may, which stays.
+3. A guide that gives a program files says which tick of Unity it needs: Tiny has none, and nobody finds that out before the first file is opened.
+4. Links and names that lead out of the project, such as ../../AGENTS.md, and words about the sessions of the agents that made it, which nobody outside can follow. Only PLAN.md may, which stays.
 """
 import json
 import os
@@ -42,12 +43,18 @@ def slugs(path):
                 yield slug if n == 0 else "%s-%d" % (slug, n)
 
 
+# Files = new Module(..), ReadFile, WriteFile, or the module by its name.
+FILES, TICK = re.compile(r"Files = new Module\(|\bWriteFile\(|files\.wasm"), "Files for programs"
+
 for f in files:
     home = any(f == s or s.endswith("/") and f.startswith(s) for s in stays)
     if f == "tools/links.py" or not re.search(r"\.(md|sh|py|mjs|js|ts|cs|csproj|c|h|txt|yml|json|editorconfig|wat|wit)$", f):
         continue
     with open(f, encoding="utf-8", errors="replace") as g:
         lines = g.read().split("\n")
+    uses = next((i for i, line in enumerate(lines, 1) if FILES.search(line)), 0)
+    if uses and TICK not in "\n".join(lines) and re.search(r"\.md$|^unity/Samples/.*\.cs$", f) and not re.search(r"docs/research/|CHANGELOG|THIRD-PARTY|^test/|^docs/(decisions|versions)\.md", f):
+        bad.append("%s:%d: a program gets files here, and nothing says that Unity needs the tick *%s*" % (f, uses, TICK))
     for number, line in enumerate(lines, 1):
         at = "%s:%d: " % (f, number)
         for what in (NAMED, OUT) if not home else ():
