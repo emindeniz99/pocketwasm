@@ -1164,6 +1164,29 @@ static class Program
         var one = new SavedStart(path, 3);
         Same(run(one, module), anew, "the first start");
         Same(run(one, module) + stores, on + "1", "the second");
+        // What uses the instance can refuse a state, and the start begins anew.
+        string looks = "";
+        var asks = new SavedStart(path + "-asks", 3);
+        for (int i = 0; i < 3; i++)
+        {
+            int time = i;
+            asks.Start(
+                module,
+                null,
+                () => new Store(),
+                x => looks += "first ",
+                x =>
+                {
+                    looks += "again ";
+                    if (time == 1)
+                        throw new WasmTrap(TrapKind.Unlinkable, "of another game");
+                }
+            );
+            looks += asks.WasSaved + " ";
+        }
+        Same(looks, "first False again first False again True ", "a state that its user refuses");
+        foreach (string left in Directory.GetFiles(cache, "plugin-asks*"))
+            File.Delete(left);
         Same(run(new SavedStart(path, 3), new Module(State().Bytes())), on, "after the game was closed");
         byte[] good = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
         Same(run(new SavedStart(path, 4), module) + run(new SavedStart(path, 4), module), anew + on, "a newer version");
