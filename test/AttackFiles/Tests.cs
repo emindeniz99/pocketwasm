@@ -135,14 +135,15 @@ static partial class Program
     {
         string r = New();
         foreach (string one in Directory.GetFiles(at))
-            File.Copy(one, Path.Combine(r, Path.GetFileName(one)));
+            File.WriteAllBytes(Path.Combine(r, Path.GetFileName(one)), Raw.Read(one));
         return r;
     }
 
     static void All()
     {
         // Random programs beside a dictionary, with an end or a fault somewhere: Model.cs. FUZZ in run.sh does more of them.
-        foreach (string kinds in new[] { "n", "khat", "ft", "s" })
+        // With the restarts and refusals too, and three things in a row.
+        foreach (string kinds in new[] { "n", "khat", "ft", "s", "khatr", "feo", "flo", "khafelstor" })
             Test("random/" + kinds, () => Fuzz(kinds, 1, 150, out _));
         Device();
         States();
@@ -191,35 +192,49 @@ static partial class Program
             return r;
         });
         // The same without a file that takes the blocks: what a program saw, wrote and flushed.
-        Test("device/fd_sync and Flush after a kill", () =>
-        {
-            var flash = new Flash();
-            var box = new Box(system, flash);
-            box.Put("a", T("1"));
-            for (int k = 1; k < 12; k++)
+        foreach (
+            string way in new[] { "both", "fd_sync", "Flush", "fd_sync, refused at first", "Flush, refused at first" }
+        )
+            Test("device/fd_sync and Flush after a kill" + (way == "both" ? "" : ": " + way), () =>
             {
-                Flash f = flash.Copy();
-                box = new Box(system, f);
-                f.At = k;
-                f.What = 'k';
-                try
+                var flash = new Flash();
+                var box = new Box(system, flash);
+                box.Put("a", T("1"));
+                for (int k = 1; k < 12; k++)
                 {
-                    box.Put("save", T("saved"));
+                    Flash f = flash.Copy();
+                    box = new Box(system, f);
+                    f.At = k;
+                    f.What = 'k';
+                    try
+                    {
+                        box.Put("save", T("saved"));
+                    }
+                    catch (Gone) { }
+                    f.At = long.MaxValue;
+                    // The disk refuses what the start asks for and what the program asks for, and forgets what it did not write, as Linux does.
+                    if (way.Contains("refused"))
+                    {
+                        f.At = f.Changes;
+                        f.Many = 2;
+                        f.What = 'l';
+                    }
+                    box = new Box(system, f);
+                    long file = box.Open("save", Reads | Writes);
+                    if (file < 0)
+                        continue;
+                    long Flush() =>
+                        way.StartsWith("Flush", StringComparison.Ordinal) ? box[".flush", 0] : box["size", file, -2];
+                    if (way.Contains("refused"))
+                        Flush().ToString();
+                    if (Flush() < 0 || way == "both" && box[".flush", 0] < 0)
+                        return "a flush that does not work";
+                    for (int s = 0; s < 20; s++)
+                        if (S(new Box(system, f.Dead(new Random(s))).Get("save")) != "saved")
+                            return "the program found save, called fd_sync with 0, the game called Flush, and after the battery died there is no save";
                 }
-                catch (Gone) { }
-                f.At = long.MaxValue;
-                box = new Box(system, f);
-                long file = box.Open("save", Reads | Writes);
-                if (file < 0)
-                    continue;
-                if (box["size", file, -2] < 0 || box[".flush", 0] < 0)
-                    return "a flush that does not work";
-                for (int s = 0; s < 20; s++)
-                    if (S(new Box(system, f.Dead(new Random(s))).Get("save")) != "saved")
-                        return "the program found save, called fd_sync with 0, the game called Flush, and after the battery died there is no save";
-            }
-            return null;
-        });
+                return null;
+            });
         // The disk refuses one flush, and the program hears an error. Later the battery dies.
         foreach (bool over in new[] { false, true })
             // With a file that is open before, whose write takes the blocks of the change that did not happen.
@@ -248,6 +263,80 @@ static partial class Program
                 }
                 return null;
             });
+        // A function of the game throws in the middle of a call, and the game goes on with the same Services.
+        Test("device/a call that ends in the middle, and Flush", () =>
+        {
+            int said = 0;
+            for (int k = 0; k < 12; k++)
+            {
+                var flash = new Flash();
+                var box = new Box(system, flash);
+                box.Put("a", T("1"));
+                box.Write(box.Open("log", Create | Writes), T("line"), 0);
+                flash.At = flash.Changes + k;
+                flash.What = 'k';
+                bool ended = false;
+                try
+                {
+                    box.Put("b", Many(5000, 'b'));
+                }
+                catch (Gone)
+                {
+                    ended = true;
+                }
+                flash.At = long.MaxValue;
+                long r = box[".flush", 0];
+                string log = S(new Box(system, flash.Dead(new Random(k))).Get("log"));
+                if (r >= 0 && log != "line")
+                    return "ended at " + k + ": Flush says " + r + ", and log has " + log;
+                said += r < 0 ? 1 : 0;
+                if (S(box.Get("a")) != "1" || ended && box.Get("b") is byte[] b && b.Length != 5000)
+                    return "ended at " + k + ": the game goes on with half a change";
+                if (box.Put("c", T("c")) != 0 || S(new Box(system, flash.Dead(new Random(k))).Get("c")) != "c")
+                    return "ended at " + k + ": the game cannot go on";
+            }
+            return said > 0 ? null : "Flush never says that something is lost";
+        });
+        // The device is full in the middle, and has room again. What did not happen leaves nothing behind.
+        Test("device/a change that found no room, and the next ones", () =>
+        {
+            for (int many = 1; many < 5; many++)
+            for (int k = 0; k < 8; k++)
+                foreach (bool put in new[] { false, true })
+                {
+                    var flash = new Flash();
+                    var box = new Box(system, flash);
+                    box.Put("a", T("1"));
+                    box.Put("b", T("2"));
+                    flash.At = flash.Changes + k;
+                    flash.Many = many;
+                    flash.What = 'f';
+                    long r = put ? box.Put("x/y/z", T("3")) : box.Change(3, "a", new string('n', 200));
+                    flash.At = long.MaxValue;
+                    if (r < 0 && box.All().Count != 2)
+                        return "it said " + r + ", and there is " + string.Join(" ", box.All().Keys);
+                    for (int i = 0; i < 30; i++)
+                    {
+                        if (box.Put("c", T("" + i)) != 0)
+                            return "no room when there is some";
+                        var next = new Box(system, flash.Dead(new Random(i)));
+                        if (
+                            S(next.Get("c")) != "" + i
+                            || S(next.Get("b")) != "2"
+                            || next.All().Count != (r < 0 || !put ? 3 : 6)
+                        )
+                            return "refused at "
+                                + k
+                                + ", "
+                                + many
+                                + " times: after change "
+                                + i
+                                + " there is "
+                                + string.Join(" ", next.All().Keys);
+                    }
+                }
+            return null;
+        });
         // Both indexes are damaged: what stood there is kept aside, also when the app or the battery ends while it is copied.
         foreach (bool dies in new[] { false, true })
             Test("device/an end while damaged files are put aside" + (dies ? ", battery" : ""), () =>
@@ -783,6 +872,91 @@ static partial class Program
             t.Start();
             return t.Join(15000) ? null : "ReadFile still runs after 15 s, and nothing ends it: it has 2^61 steps";
         });
+        // A change that begins may go on with steps beyond those of the program, once for a call.
+        Test("stranger/files.wasm that takes more steps for ever", () =>
+        {
+            // kind: loop door(9, 1, 0, 0, 0, 0), then a million turns, again
+            var s = new Services
+            {
+                Files = Liar(
+                    (
+                        "kind",
+                        new object[]
+                        {
+                            0x03,
+                            0x40,
+                            0x41,
+                            9,
+                            0x41,
+                            1,
+                            0x42,
+                            0,
+                            0x41,
+                            0,
+                            0x41,
+                            0,
+                            0x41,
+                            0,
+                            0x10,
+                            0,
+                            0x1A,
+                            0x41,
+                            Build.S(1000000),
+                            0x21,
+                            0,
+                            0x03,
+                            0x40,
+                            0x20,
+                            0,
+                            0x41,
+                            1,
+                            0x6B,
+                            0x22,
+                            0,
+                            0x0D,
+                            0,
+                            0x0B,
+                            0x0C,
+                            0,
+                            0x0B,
+                            0x41,
+                            0,
+                        }
+                    )
+                ),
+                Folder = New(),
+            };
+            var app = new App(s, new Limits { Fuel = 1000000 });
+            string end = null;
+            var t = new Thread(() => end = End(() => app["kind", 3].ToString())) { IsBackground = true };
+            t.Start();
+            return !t.Join(60000) ? "a call of the program still runs after a minute"
+                : end == "WasmTrap" ? null
+                : "it ends with " + end;
+        });
+        Test("program/FileNames of too many letters", () =>
+        {
+            var s = For(New());
+            var app = new App(s);
+            string part = new string('€', 250);
+            long at = 3;
+            for (int i = 0; i < 300; i++)
+            {
+                app.Change(1, part, "", (int)at).ToString();
+                long next = app.Open(part, IsFolder, (int)at);
+                if (at != 3)
+                    app["close", at, -1].ToString();
+                at = next;
+            }
+            for (int i = 0; i < 300; i++)
+                app["close", app.Open("f" + i, Create | Writes, (int)at), -1].ToString();
+            var watch = Stopwatch.StartNew();
+            string end = End(() => s.FileNames());
+            s.Close();
+            return end == "IOException" && watch.ElapsedMilliseconds < 10000
+                ? null
+                : "68 MB of names: '" + end + "' after " + watch.ElapsedMilliseconds + " ms";
+        });
         // Each name costs an index, and 2 KB of the limit. The paths of all files together have no limit.
         Test("program/FileNames of deep folders", () =>
         {
@@ -901,9 +1075,11 @@ static partial class Program
         Test("names/halves of letters of the game", () =>
         {
             var s = For(New());
-            s.WriteFile("\uD800", T("1"));
-            s.WriteFile("\uD801", T("2"));
-            return S(s.ReadFile("\uD800")) != "1" ? "WriteFile of \\uD801 went over \\uD800" : null;
+            // No name can be told from another one by half a letter, so none has one.
+            string end = End(() => s.WriteFile("\uD800", T("1"))) + End(() => s.WriteFile("\uD801", T("2")));
+            return s.ReadFile("\uD800") != null || s.FileNames().Length > 0 ? "WriteFile of \\uD801 went over \\uD800"
+                : end != "ArgumentExceptionArgumentException" ? "WriteFile says " + end
+                : null;
         });
         Test("names/ReadFile of a file with / behind it", () =>
         {
@@ -1079,6 +1255,22 @@ static partial class Program
             app["close", again, -1].ToString();
             s.Close();
             return r != 1 << 20 ? "after all went: " + r : null;
+        });
+        // A change writes itself and not all names, and what stands behind the names has an end.
+        Test("much/what a change writes among 3,000 names", () =>
+        {
+            var flash = new Flash();
+            var box = new Box(system, flash);
+            for (int i = 0; i < 3000; i++)
+                box.Change(1, "folder" + i).ToString();
+            long before = flash.Written;
+            for (int i = 0; i < 1000; i++)
+                box.Change(3, "folder" + (i % 2 == 0 ? "1" : "x"), "folder" + (i % 2 == 0 ? "x" : "1")).ToString();
+            long each = (flash.Written - before) / 1000;
+            int length = Math.Max(flash.Parts[1].Length, flash.Parts[2].Length);
+            return each > 48 << 10 ? "each change writes " + each + " bytes"
+                : length > 300 << 10 ? "a list has " + length + " bytes"
+                : null;
         });
         Test("much/ReadFile of a file with more than 2 GB", () =>
         {

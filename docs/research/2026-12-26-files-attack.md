@@ -4,6 +4,29 @@
 
 **The heart of it holds. A change that is cut anywhere, once, was whole or not there in all of 2 million starts that I looked at, and SQLite lost nothing in 24,000 cuts. It should not go to main yet: a plugin can hold up the game for a minute, two rare chains of accidents put the bytes of one file into another without an error, and the first release decides whether a later form of the index can ever come. I would repair 1 to 6 before, and 7 to 9 before a release.**
 
+## What became of it
+
+2026-12-27: all 26 faults of `known.txt` are repaired, and their tests stay. Of the list below only 7 stands. The numbers are those below.
+
+| | Now |
+|---|---|
+| 1, 14 | `FileNames` sorts the names and writes each path once; above 64 MB of paths it is an `IOException`. What the game asks for ends after 2,000 million steps. An open folder keeps the numbers of its names and no copy of them |
+| 2, 3 | A start flushes what it found, and the first change writes it once more before it counts on it. A change that the disk refused is taken back for sure before anything else is written. Bytes that the disk forgot are written again |
+| 4 | an `IOException` that says so, and nothing is touched |
+| 5 | `files.0` has a number that the index knows. Another one counts as damaged |
+| 6 | the sample opens without SQLite's locks |
+| 7 | stays, for btrfs only: [APFS and f2fs delete on a full disk](2026-12-27-a-full-phone.md). The page says so |
+| 8 | each program has files of its own open, and its end closes them |
+| 9, 10 | a second thread gets an `InvalidOperationException`, a second `Services` an `IOException` |
+| 11 | what the game wrote does not count against the program |
+| 12 | a change that begins comes to its end; the program pays afterwards |
+| 13 | `InvalidOperationException` for `IsReadOnly`, `IOException` for a file that no array holds |
+| 15 | a change writes some 8 KB, or 40 KB on average among thousands of names. 16,000 files: 38 seconds in place of 160 |
+| smaller | all of them. A `WriteFile` that fails leaves no folders either. Half a letter in a name is an `ArgumentException` |
+
+The repairs found more of the kind: a disk that refuses and forgets, an app that is killed and a battery that dies, three in a row. After the restart the system shows what never reached the disk, and says yes to a flush. Hence the second writing in 2. 24,000 ends of SQLite with restarts lost 4 transactions after the first repair, and none now.
+What stays: when the disk refuses a change and also its taking back, and the battery dies then, the change may be there after all, and whole. Bytes that a program wrote over others in an open file have no promise until they are flushed.
+
 ## What broke, worst first
 
 **1. A plugin hangs the game with 1,000 names.** 500 folders in each other, 500 files in the last one, all with long names: 2 MB of its limit of 64, made in 4 seconds. Then the game calls `FileNames()`. It takes 72 seconds and 218 MB, and the file system keeps that memory. Nothing stops it, for calls of the game have 2^61 steps.

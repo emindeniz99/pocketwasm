@@ -105,7 +105,8 @@ sealed class Flash
 {
     public const int Files = 6;
     public readonly Part[] Parts = new Part[Files];
-    public long Changes;
+    public long Changes,
+        Written;
 
     // What happens at change number At: 'k' the app ends before it, 'h' in the middle of a write, 'a' after it; 'f' no room, for Many changes; 'e' the disk refuses to flush and keeps what is waiting; 'l' it refuses and forgets it, as Linux does.
     public long At = long.MaxValue;
@@ -169,6 +170,8 @@ sealed class Flash
         if (all > Room)
             return -51;
         Parts[file].Write(at, b);
+        if (file > 0)
+            Written += b.Length;
         return b.Length;
     }
 
@@ -421,7 +424,22 @@ sealed class Box
     }
 
     // Files with their bytes and folders with null, as a program finds them.
-    public SortedDictionary<string, byte[]> All(string folder = "", SortedDictionary<string, byte[]> to = null)
+    public SortedDictionary<string, byte[]> All()
+    {
+        // Whoever only looks meets no accident, also when this is the first call of a start.
+        long at = Flash.At;
+        Flash.At = long.MaxValue;
+        try
+        {
+            return All("", null);
+        }
+        finally
+        {
+            Flash.At = at;
+        }
+    }
+
+    SortedDictionary<string, byte[]> All(string folder, SortedDictionary<string, byte[]> to)
     {
         to = to ?? new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
         long f = Open(folder == "" ? "." : folder, 2);

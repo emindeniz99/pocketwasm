@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
+using System.Text.RegularExpressions;
 using WasmCore;
 using static Build;
 
@@ -1634,6 +1635,9 @@ static class New
                             if (
                                 !Walk(d, x, out Entry parent, out string last, out Entry e, out bool isFolder)
                                 || last == null
+                                // As in POSIX nobody makes, removes or names a folder through its own point.
+                                || Regex.IsMatch(x, "(^|/)\\./*$")
+                                || kind == 3 && Regex.IsMatch(y, "(^|/)\\./*$")
                             )
                                 break;
                             if (kind == 1)
@@ -1758,7 +1762,7 @@ static class New
                     services.Flush();
                     Directory.CreateDirectory(copy);
                     foreach (string x in Directory.GetFiles(folder))
-                        File.Copy(x, Path.Combine(copy, Path.GetFileName(x)));
+                        File.WriteAllBytes(Path.Combine(copy, Path.GetFileName(x)), Raw.Read(x));
                     var again = new Services
                     {
                         Files = FileSystem(),
@@ -1784,7 +1788,7 @@ static class New
                     long size = 0;
                     foreach (string x in Directory.GetFiles(copy))
                         size += new FileInfo(x).Length;
-                    if (bad == "" && (Directory.GetFiles(copy).Length != 3 || size > most + 16384))
+                    if (bad == "" && (Directory.GetFiles(copy).Length != 3 || size > most + 80000))
                         bad =
                             "step "
                             + i

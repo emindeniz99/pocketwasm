@@ -111,9 +111,9 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 ## Programs with files
 
-`new Services { Files = new Module(filesFile), Folder = folder }` gives a program one folder, with a limit for what it may fill. The [file system](../plugins/files/README.md) is a module of 17 KB, `files.wasm`. A [plugin of 4 KB](../plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect. The game can download both.
+`new Services { Files = new Module(filesFile), Folder = folder }` gives a program one folder, with a limit for what it may fill. The [file system](../plugins/files/README.md) is a module of 23 KB, `files.wasm`. A [plugin of 4 KB](../plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect. The game can download both.
 
-What a program wrote and neither closed nor flushed is gone when the system ends the app, so call `services.Flush()` when the game goes to the background. [samples/files](../samples/files) keeps high scores that way.
+What a program wrote and neither closed nor flushed is gone when the system ends the app, so call `services.Flush()` when the game goes to the background. One `Services` for a folder, and one thread at a time ([the rules](../plugins/files/README.md#four-rules-for-the-game)). [samples/files](../samples/files) keeps high scores that way.
 
 ## A plugin that writes code
 

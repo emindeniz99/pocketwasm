@@ -278,16 +278,22 @@ namespace WasmCore
             if (start.Type.Params.Length != 0)
                 Fail.Unlinkable("_start takes no arguments");
             int code = 0;
+            bool isRight = false;
             try
             {
                 start.Call();
+                isRight = true;
             }
             catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
             {
                 code = e.Code;
+                isRight = true;
             }
 #if !WASM_NO_SERVICES
-            Store.Services?.Flush();
+            finally
+            {
+                Store.End(isRight);
+            }
 #endif
             return code;
         }

@@ -729,13 +729,7 @@ namespace WasmCore.Converted
             Services services = null,
             Store store = null
         )
-            : this(component, imports, services?.AddTo(new Imports()), store)
-        {
-            this.services = services;
-        }
-
-        // What a program wrote is on the disk when it ends.
-        readonly Services services;
+            : this(component, imports, services?.AddTo(new Imports()), store) { }
 
         /// <param name="raw">What plugins need, such as Services.AddTo gives. This adds to it.</param>
         public ComponentInstance(ComponentModule component, ComponentImports imports, Imports raw, Store store = null)
@@ -1081,7 +1075,7 @@ namespace WasmCore.Converted
             {
                 code = e.Code;
             }
-            services?.Flush();
+            Services.End(store);
             return code;
         }
 

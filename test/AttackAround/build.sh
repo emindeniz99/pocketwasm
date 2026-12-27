@@ -22,7 +22,7 @@ project() { # NAME, the sources
 P
   dotnet build "$out/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1/bin" > "$out/$1/log.txt" || { grep -m 10 error "$out/$1/log.txt" | sort -u >&2; return 1; }
 }
-[ "${ONLY:-}" = comp ] || project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/QuickPart.cs;$here/FilesPart.cs;$here/CutPart.cs;$core/samples/two-engines/QuickJs.cs;$core/samples/two-engines/Game.cs;$core/samples/two-engines/IScripts*.cs" & one=$!
+[ "${ONLY:-}" = comp ] || project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/QuickPart.cs;$here/FilesPart.cs;$here/../Wasi/Raw.cs;$here/CutPart.cs;$core/samples/two-engines/QuickJs.cs;$core/samples/two-engines/Game.cs;$core/samples/two-engines/IScripts*.cs" & one=$!
 if [ -z "${ONLY:-}" ] && [ -f "$here/UnityPart.cs" ]; then
   "$core/unity/stage.sh" "$out/package" > /dev/null
   # A new folder each time: make.sh writes no key over one that is there.

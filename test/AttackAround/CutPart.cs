@@ -219,7 +219,12 @@ static class CutPart
             }
             may = next;
         }
-        string end = Tests.End(() => new FilesPart.App(folder, 1 << 24).Services.FileNames());
+        string end = Tests.End(() =>
+        {
+            Services first = new FilesPart.App(folder, 1 << 24).Services;
+            first.FileNames();
+            first.Close();
+        });
         if (end != "")
         {
             Console.WriteLine("it does not begin: " + end);

@@ -29,20 +29,27 @@ static partial class Program
             new List<(long, byte[])>(),
         };
 
-        // So many changes are done, and what the next one gets: 1 to 4 as in cut.h.
+        // So many changes are done, and what the next ones get, and how many: 1 to 5 as in cut.h.
         public int Left = int.MaxValue,
             Answer = 1,
+            Many = int.MaxValue,
             Changes;
 
         // Asked after each change.
         public Action Changed;
 
-        public Device(string folder, long most = 64 << 20, Limits limits = null)
+        // before: the app of this device was killed, and what it wrote and nobody flushed is still on its way to the disk.
+        public Device(string folder, long most = 64 << 20, Limits limits = null, Device before = null)
         {
             Folder = folder;
             for (int i = 0; i < 3; i++)
-                if (File.Exists(Path(i)))
-                    sure[i].AddRange(File.ReadAllBytes(Path(i)));
+                if (before != null)
+                {
+                    sure[i].AddRange(before.sure[i]);
+                    later[i].AddRange(before.later[i]);
+                }
+                else if (File.Exists(Path(i)))
+                    sure[i].AddRange(Raw.Read(Path(i)));
             App = new App(
                 new Services
                 {
@@ -51,7 +58,7 @@ static partial class Program
                     MostBytes = most,
                     Read = n =>
                     {
-                        if (Left-- > 0)
+                        if (Left-- > 0 || Many < int.MaxValue && Many-- <= 0)
                             return new byte[0];
                         int now = Answer;
                         if (now == 2)
@@ -69,17 +76,6 @@ static partial class Program
             return System.IO.Path.Combine(Folder, "files." + i);
         }
 
-        static byte[] Now(string path)
-        {
-            using (var s = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
-            {
-                var b = new byte[s.Length];
-                for (int n = 0, r; (r = s.Read(b, n, b.Length - n)) > 0; )
-                    n += r;
-                return b;
-            }
-        }
-
         void Say(byte[] b)
         {
             int what = (int)BitConverter.ToInt64(b, 0),
@@ -87,16 +83,21 @@ static partial class Program
             long at = BitConverter.ToInt64(b, 16);
             if (a > 2 || what == Size && at == -1)
                 return;
+            if (what == 99)
+            {
+                later[a].Clear();
+                return;
+            }
             Changes++;
             if (what == Size && at >= 0)
                 later[a].Add((at, null));
             else if (what == Size)
             {
-                sure[a] = new List<byte>(Now(Path(a)));
+                sure[a] = new List<byte>(Raw.Read(Path(a)));
                 later[a].Clear();
             }
             else
-                later[a].Add((at, Now(Path(a)).Skip((int)at).Take((int)BitConverter.ToInt64(b, 24)).ToArray()));
+                later[a].Add((at, Raw.Read(Path(a)).Skip((int)at).Take((int)BitConverter.ToInt64(b, 24)).ToArray()));
             Changed?.Invoke();
         }
 
@@ -246,6 +247,130 @@ static partial class Program
                 break;
         }
         return r;
+    }
+
+    // Two things in a row: the game is killed, the battery dies, the disk refuses to say that it has something, or forgets it then, or is full; and once more. Then the battery dies.
+    static void Twice(int seed, int rounds)
+    {
+        var random = new Random(seed);
+        string[] kinds = { "killed", "battery", "refused", "forgotten", "full" };
+        int bad = 0,
+            looks = 0;
+        var seen = new HashSet<string>();
+        for (int round = 0; round < rounds; round++)
+        {
+            var device = new Device(New());
+            string trail = "";
+            void Run(HashSet<string> to)
+            {
+                foreach (var call in Calls(new Random(random.Next())))
+                {
+                    call(device.App).ToString();
+                    to?.Add(State(device.App.Services));
+                }
+            }
+            for (int i = 0; i < 4; i++)
+                Run(null);
+            device.App.Services.Flush();
+            // What the next start may find: what was there when all was on the disk for the last time, and each state since.
+            var may = new HashSet<string> { State(device.App.Services) };
+            void Flushed()
+            {
+                try
+                {
+                    device.App.Services.Flush();
+                    may.Clear();
+                    trail += " flushed";
+                }
+                catch (IOException)
+                {
+                    trail += " not flushed";
+                }
+                may.Add(State(device.App.Services));
+            }
+            void Look(string found, string when)
+            {
+                looks++;
+                if (!may.Contains(found) && bad++ < 5)
+                    Check(
+                        false,
+                        "round "
+                            + round
+                            + ":"
+                            + trail
+                            + when
+                            + " finds "
+                            + found
+                            + " and not "
+                            + string.Join(" or ", may)
+                    );
+            }
+            for (int e = 0; e < 2; e++)
+            {
+                int kind = e == 0 ? round % 5 : round / 5 % 5,
+                    of = random.Next();
+                trail += ", " + kinds[kind];
+                if (kind < 2)
+                {
+                    // Only in the memory is what an error left there.
+                    if (State(device.App.Services) != Next(device.After(null)))
+                        Flushed();
+                    var whole = new Device(device.After(null));
+                    foreach (var call in Calls(new Random(of)))
+                    {
+                        call(whole.App).ToString();
+                        may.Add(State(whole.App.Services));
+                    }
+                    whole.App.Services.Close();
+                }
+                device.Left = random.Next(16);
+                device.Many = kind < 2 ? int.MaxValue : random.Next(1, 4);
+                device.Answer =
+                    kind < 2 ? random.Next(2, 4)
+                    : kind < 4 ? kind + 2
+                    : 1;
+                foreach (var call in Calls(new Random(of)))
+                {
+                    call(device.App).ToString();
+                    if (kind < 2 && device.Left < 0)
+                        break;
+                    may.Add(State(device.App.Services));
+                }
+                bool hit = device.Left < 0;
+                device.Left = int.MaxValue;
+                if (kind >= 2)
+                {
+                    if (hit)
+                        seen.Add(kinds[kind] + e);
+                    if (random.Next(2) == 0)
+                        Run(may);
+                    if (random.Next(3) == 0)
+                        Flushed();
+                    continue;
+                }
+                seen.Add(kinds[kind] + e);
+                Device was = device;
+                device = kind == 0 ? new Device(device.After(null), before: device) : new Device(device.After(random));
+                was.App.Services.Close();
+                string found = State(device.App.Services);
+                Look(found, " the next start");
+                if (kind == 1)
+                    may.Clear();
+                may.Add(found);
+                if (random.Next(2) == 0)
+                    Run(may);
+                if (random.Next(3) == 0)
+                    Flushed();
+            }
+            for (int i = 0; i < 3; i++)
+                Look(Next(device.After(random)), " and after the battery died the next start");
+            Flushed();
+            Look(Next(device.After(random)), " and after a flush the next start");
+            device.App.Services.Close();
+        }
+        Same(seen.Count, 10, "each of them, first and second");
+        Check(bad == 0, bad + " of " + looks + " starts after two things in a row are wrong");
+        Console.WriteLine(rounds + " times two things in a row, " + looks + " starts");
     }
 
     static void Cuts(int seed, int rounds)

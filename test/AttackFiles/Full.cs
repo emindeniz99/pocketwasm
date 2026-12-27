@@ -1,4 +1,4 @@
-// A real disk that something else fills to the last byte, again and again, while a program deletes its files. FOLDER is on a small disk of its own.
+// A real disk that something else fills to the last byte, once or again after each change, while a program deletes its files. FOLDER is on a small disk of its own.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -25,7 +25,14 @@ static partial class Program
 
     static void Full(string disk)
     {
-        string at = Path.Combine(disk, "files");
+        foreach (bool again in new[] { false, true })
+            Full(disk, again);
+    }
+
+    static void Full(string disk, bool again)
+    {
+        Console.WriteLine(again ? "filled again after each change:" : "filled once:");
+        string at = Path.Combine(disk, "files" + again);
         Directory.CreateDirectory(at);
         var s = For(at);
         var app = new App(s);
@@ -56,7 +63,8 @@ static partial class Program
             Say("a delete says " + r);
             if (i % 10 == 3)
                 Say("Close says '" + End(s.Close) + "'");
-            Fill(disk);
+            if (again)
+                Fill(disk);
         }
         End(s.Close);
         var next = For(at);

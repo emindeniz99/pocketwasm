@@ -123,7 +123,7 @@ static class FilesPart
     {
         string r = NewFolder();
         foreach (string f in Directory.GetFiles(folder))
-            File.Copy(f, Path.Combine(r, Path.GetFileName(f)));
+            File.WriteAllBytes(Path.Combine(r, Path.GetFileName(f)), Raw.Read(f));
         return r;
     }
 

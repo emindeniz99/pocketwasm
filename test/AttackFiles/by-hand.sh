@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # by-hand.sh kill [TIMES] | full FOLDER | much | script FROM PROGRAM.wasm ARGUMENT...: what run.sh leaves out.
-# kill: ends a real app that saves, with SIGKILL, and looks what the next one finds. full: FOLDER is a small disk of its own, such as an image that mkfs.btrfs or mkfs.ext4 made and root mounted; something else takes each block that a program frees. much: names until there is no more room, ten minutes.
+# kill: ends a real app that saves, with SIGKILL, and looks what the next one finds. full: FOLDER is a small disk of its own, such as an image that mkfs.btrfs or mkfs.ext4 made and root mounted; something else fills it, once and then again after each delete. On a Mac: hdiutil create -size 120m -fs APFS -volname small small.dmg; hdiutil attach small.dmg; by-hand.sh full /Volumes/small. much: names until there is no more room, ten minutes.
 # script: a ready program with a copy of the folder FROM: a folder with programs/save.js, qjs-wasi.wasm qjs --std /save.js; a folder with programs/saves.py and lib of Python, python.wasm python /saves.py.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; files="$(cd "$here/../.." && pwd)/plugins/files/files.wasm"; out="$(ONLY=build "$here/run.sh")"; app=(dotnet "$out/program/files.dll" "$files"); at="$out/files"

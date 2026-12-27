@@ -12,10 +12,11 @@ namespace WasmCore
     /// <para>Files: a program sees the folder as its root and nothing else. Names, folders and open files are the work of another module, <see cref="Files"/>. Here are only the bytes of the three files in which it keeps all of them, and the limit for these.
     /// The game reads and writes the files of the program with <see cref="ReadFile"/> and <see cref="WriteFile"/>.</para>
     /// <para>What a program wrote is on the disk when it closes the file or calls fd_sync, when it ends, and after <see cref="Flush"/> or <see cref="Close"/>. When the system ends the app before that, it is gone.</para>
+    /// <para>One thread at a time: a second one gets an InvalidOperationException. One Services for each folder: a second one gets an IOException.</para>
     /// </summary>
     public sealed class Services
     {
-        /// <summary>The file system: plugins/files/files.wasm. Always needed, also by a program without files. It can come from a server.</summary>
+        /// <summary>The file system: plugins/files/files.wasm. Always needed, also by a program without files. It can come from a server: compare its SHA-256 or its signature, as for all code.</summary>
         public Module Files;
 
         /// <summary>The arguments of the program, the first one is its name.</summary>
@@ -45,7 +46,7 @@ namespace WasmCore
         /// <summary>How many bytes the files in the folder may take together, with those that are there at the start; up to 4 GB. Each file counts as a multiple of 4,096, and each file and folder 2,048 more for its name. A file of one byte counts 6,144.</summary>
         public long MostBytes = 64 << 20;
 
-        /// <summary>How many files and folders the program may have open.</summary>
+        /// <summary>How many files and folders a program may have open.</summary>
         public int MostOpen = 64;
 
         /// <summary>Lets the program sleep for so many nanoseconds. With <c>call.Wait()</c> the program pauses until the game says <c>Done()</c>. Without it a sleep ends at once, because nothing here may hold up the game.</summary>
@@ -55,7 +56,8 @@ namespace WasmCore
         const int Denied = 2,
             Failed = 29,
             Missing = 44,
-            NoRoom = 51;
+            NoRoom = 51,
+            Later = 58;
 
         // What a program gets. The first four are no work for the disk.
         const string Functions =
@@ -70,12 +72,26 @@ namespace WasmCore
         Instance system;
         readonly Limits limits = new Limits
         {
-            Bytes = 1L << 32,
+            Bytes = 256 << 20,
             Registers = 1 << 12,
             Depth = 100,
         };
 
         bool isReady;
+
+        // The number of the program that calls, and how many there were: each has files of its own open.
+        int of,
+            programs;
+
+        // The steps that a call got on top of those that its program had left: a change that began comes to its end. The program pays for them then.
+        long held;
+
+        // The thread that is in a call.
+        int user;
+
+        // How many bytes the three files had when somebody wrote for the first time, or after the game wrote; and how many it writes now.
+        long there = -1,
+            more;
 
         // The memory of the program that calls. When the game calls: its path, and its bytes.
         Memory program;
@@ -86,11 +102,13 @@ namespace WasmCore
         /// <summary>Gives a module the functions.</summary>
         public Imports AddTo(Imports imports)
         {
-            Instance of = System();
+            Instance system = System();
+            int number = ++programs;
+            Action ended = () => Own(".left", null, null, number);
             string[] all = Functions.Split(' ');
             for (int i = 0; i < all.Length; i += 2)
             {
-                Function f = of.Function(all[i]);
+                Function f = system.Function(all[i]);
                 var a = new long[f.Type.Params.Length];
                 int cost = i < 8 ? 0 : 5000;
                 imports.Add("app", all[i], all[i + 1], c =>
@@ -98,7 +116,8 @@ namespace WasmCore
                     for (int k = 0; k < a.Length; k++)
                         a[k] = c.Long(k);
                     c.Spend(cost);
-                    return Ask(c, f, a);
+                    c.Memory.Store.Ended = ended;
+                    return Ask(c, f, a, number);
                 });
             }
             // By itself, because the game may answer it later. sleep(nanoseconds)
@@ -111,32 +130,52 @@ namespace WasmCore
         }
 
         // A program calls the file system, which takes its steps from what the program has left.
-        long Ask(Call c, Function f, long[] a)
+        long Ask(Call c, Function f, long[] a, int number)
         {
-            // What is there already is read with steps of its own, at the start and after a call that ended in the middle.
-            if (!isReady)
-                isReady = Call(system.Function(".start"), long.MaxValue / 4, 0) >= 0;
+            int thread = Enter();
             Memory was = program;
+            int wasOf = of;
+            long wasHeld = held;
             Store store = system.Store;
             long before = store.Fuel,
                 left = c.Memory.Store.Left;
             program = c.Memory;
-            bool wasReady = isReady;
-            isReady = false;
-            program.Store.Services = this;
+            of = number;
             try
             {
+                // What is there already is read with steps of its own, at the start and after a call that ended in the middle.
+                held = 1;
+                bool wasReady = isReady || Call(system.Function(".start"), Most, 0) >= 0;
+                isReady = false;
+                held = 0;
                 long r = Call(f, left, a);
-                left -= store.Fuel;
                 isReady = wasReady;
-                c.Spend(left);
+                c.Spend(left + held - store.Fuel);
                 return r;
             }
             finally
             {
                 program = was;
+                of = wasOf;
+                held = wasHeld;
                 store.Fuel = before;
+                user = thread;
             }
+        }
+
+        // What the game asks for has an end too, whatever the file system is: some ten seconds.
+        const long Most = 2000000000;
+
+        // Gives what stood there before, for the end of the call.
+        int Enter()
+        {
+            int me = global::System.Environment.CurrentManagedThreadId,
+                was = global::System.Threading.Interlocked.CompareExchange(ref user, me, 0);
+            if (was != 0 && was != me)
+                throw new InvalidOperationException(
+                    "another thread uses these Services now, and they are for one at a time"
+                );
+            return was;
         }
 
         long Call(Function f, long fuel, params long[] a)
@@ -177,10 +216,16 @@ namespace WasmCore
             return one;
         }
 
-        /// <summary>Runs a program: its function _start. Gives the number that it ends with. What it wrote into files is on the disk then, or this throws an IOException.</summary>
+        /// <summary>Runs a program: its function _start. Gives the number that it ends with. What it wrote into files is on the disk then and all are closed, or this throws an IOException.</summary>
         public static int Run(Instance instance)
         {
             return instance.Run();
+        }
+
+        /// <summary>Says that a program ended which <see cref="Run"/> did not run, such as one with Begin: closes what it has open, and it is on the disk then.</summary>
+        public static void End(Store store)
+        {
+            store.End(true);
         }
 
         /// <summary>Puts what programs wrote and did not close on the disk. Call it when the game goes to the background, from OnApplicationPause: the system may end it there without a word. A program goes on after it.</summary>
@@ -193,6 +238,7 @@ namespace WasmCore
         /// <summary>Closes all files. Call it when the program is not used any more, and before anybody else uses the folder.</summary>
         public void Close()
         {
+            int thread = Enter();
             try
             {
                 if (system != null)
@@ -200,6 +246,8 @@ namespace WasmCore
             }
             finally
             {
+                user = thread;
+                there = -1;
                 isReady = false;
                 for (int i = 0; i < 6; i++)
                     Forget(i);
@@ -224,12 +272,23 @@ namespace WasmCore
         // First how much it is, then all of it.
         byte[] Get(string what, string path)
         {
-            long size = Own(what, path, null, 0);
-            if (size < 0)
-                return null;
-            var r = new byte[size];
-            Own(what, path, r, 1);
-            return r;
+            int thread = Enter();
+            try
+            {
+                long size = Own(what, path, null, 0);
+                if (size < 0)
+                    return null;
+                // The most that an array can have.
+                if (size > 0x7FFFFFC7)
+                    throw new IOException(path + " has " + size + " bytes, and no array has so many");
+                var r = new byte[size];
+                Own(what, path, r, 1);
+                return r;
+            }
+            finally
+            {
+                user = thread;
+            }
         }
 
         /// <summary>Makes a file, with the folders before it, or puts the new content in the place of the old one, in one step. It is on the disk when this ends. The limits of the program do not count here.</summary>
@@ -237,9 +296,12 @@ namespace WasmCore
         {
             if (Folder == null)
                 throw new InvalidOperationException("the services have no Folder");
+            if (IsReadOnly)
+                throw new InvalidOperationException("the services only read: IsReadOnly");
             if (Own(".put", path, bytes, bytes.Length) > 0)
                 throw new ArgumentException(
-                    "a path has names with / between them, and a file cannot have the name of a folder: " + path
+                    "a path has names of whole letters with / between them, and a file cannot have the name of a folder: "
+                        + path
                 );
         }
 
@@ -248,17 +310,26 @@ namespace WasmCore
             Function f = System().Function(what);
             string wasPath = this.path;
             byte[] wasOwn = own;
+            int thread = Enter();
             long before = system.Store.Fuel,
+                wasHeld = held,
                 r;
+            held = 1;
             this.path = path;
             own = bytes;
             error = null;
             try
             {
-                r = Call(f, long.MaxValue / 4, a);
+                more = what == ".put" ? bytes.Length : 0;
+                r = Call(f, Most + 4 * more, a);
+                if (more > 0 && r >= 0)
+                    there = Math.Max(there, Disk(0).Length + Disk(1).Length + Disk(2).Length);
             }
             finally
             {
+                more = 0;
+                held = wasHeld;
+                user = thread;
                 this.path = wasPath;
                 own = wasOwn;
                 system.Store.Fuel = before;
@@ -266,7 +337,15 @@ namespace WasmCore
             // -1: no such file.
             if (r < -1)
                 throw new IOException(
-                    "the files in " + Folder + ": " + (error != null ? error.Message : "error " + -r),
+                    "the files in "
+                        + Folder
+                        + ": "
+                        + (
+                            error != null ? error.Message
+                            : r == -Later
+                                ? "a later files.wasm wrote them. This one does not know the form, and touched nothing"
+                            : "error " + -r
+                        ),
                     error != null ? error.HResult : 0
                 );
             return r;
@@ -343,6 +422,7 @@ namespace WasmCore
                     case 7:
                         return a == 0 ? MostBytes
                             : a == 1 ? MostOpen
+                            : a == 4 ? of
                             : (a == 2 ? Folder != null : IsReadOnly) ? 1
                             : 0;
                     // Between the file system and the others: out of it (1) or into it.
@@ -356,10 +436,12 @@ namespace WasmCore
                         else
                             c.Memory.Write(p, m.Read((int)at, n));
                         return 0;
-                    // Whether a program has so many steps left, and a place in its memory.
+                    // Whether a program has so many steps left, and a place in its memory. 1: from here on the call goes on to its end.
                     case 9:
                         c.Spend(at);
                         c.Memory.Store.Fuel += at;
+                        if (a != 0 && held == 0)
+                            c.Memory.Store.Fuel += held = 1L << 31;
                         return 0;
                 }
                 if (what < 10)
@@ -430,21 +512,23 @@ namespace WasmCore
                     Path(i),
                     IsReadOnly ? FileMode.Open : FileMode.OpenOrCreate,
                     IsReadOnly ? FileAccess.Read : FileAccess.ReadWrite,
-                    FileShare.Read,
+                    // .NET on Linux and macOS lets a second one in with anything else.
+                    IsReadOnly ? FileShare.Read : FileShare.None,
                     1
                 );
         }
 
-        // Whether the three together may have so many bytes, whatever the file system thinks. The index stands beside its limit, and the files of the game do not count.
+        // Whether the three together may have so many bytes, whatever the file system thinks. The index stands beside its limit, and so does what the game wrote.
         bool Fits(int i, long size)
         {
-            if (own != null || size <= Disk(i).Length)
+            if (there < 0)
+                there = Disk(0).Length + Disk(1).Length + Disk(2).Length;
+            if (size <= Disk(i).Length)
                 return true;
-            size -= 1 << 20;
             for (int k = i / 3 * 3; k < i / 3 * 3 + 3; k++)
                 if (k != i)
                     size += Disk(k).Length;
-            return size <= MostBytes;
+            return size - more - (1 << 20) <= Math.Max(MostBytes, there);
         }
 
         void Forget(int i)

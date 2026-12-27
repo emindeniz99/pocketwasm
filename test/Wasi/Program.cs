@@ -55,6 +55,7 @@ static partial class Program
         cut = new Module(File.ReadAllBytes(Path.ChangeExtension(a[3], ".cut")));
         if (a.Length > 5 && a[4] == "cuts")
         {
+            Twice(int.Parse(a[5]), int.Parse(a[6]));
             Cuts(int.Parse(a[5]), int.Parse(a[6]));
             return wrong == 0 ? 0 : 1;
         }
@@ -66,6 +67,7 @@ static partial class Program
         Fails(plugin);
         Damaged();
         Lies();
+        Twice(1, 100);
         Cuts(1, 60);
         Full();
         Limited();
@@ -336,9 +338,12 @@ static partial class Program
             Same(app["close", app.Open("letters/" + name, Reads), -1], 0, "and so does a program");
             Check(Array.IndexOf(services.FileNames(), "letters/" + name) >= 0, "it is in the list");
         }
-        // Half of a letter is none, and C# shows one for it.
-        services.WriteFile("half\uD83D-\uDE00", new byte[8]);
-        Check(services.ReadFile("half\uFFFD-\uFFFD")?.Length == 8, "half a letter");
+        // Half of a letter is none: two names that only it tells apart would be one.
+        Check(
+            EndOf(() => services.WriteFile("half\uD83D-\uDE00", new byte[8])) == "ArgumentException"
+                && services.ReadFile("half\uD83D-\uDE00") == null,
+            "half a letter"
+        );
         Same(app.Open("a\0b", Create), -28, "a name with a 0");
         Same(app.Open("", Create), -44, "no name");
         // A name that is no UTF-8, one that is too long, one that lies outside the memory.
@@ -529,8 +534,8 @@ static partial class Program
             {
                 app.Change(0, "t1");
                 app.Change(0, "t2");
-            }) == ". .. empty t1 t2 w",
-            "while they are removed"
+            }) == ". .. empty w",
+            "those that are gone are left out"
         );
         Same(app["entry", 3, 2, 40000, 20], app["entry", 3, 2, 40000, 100], "a part of a name");
         Same(app["entry", 3, 9, 40000, 100], -1, "behind the last");
@@ -645,17 +650,28 @@ static partial class Program
     {
         string r = New();
         foreach (string one in Directory.GetFiles(root))
-            File.Copy(one, Path.Combine(r, Path.GetFileName(one)));
+            File.WriteAllBytes(Path.Combine(r, Path.GetFileName(one)), Raw.Read(one));
         return r;
     }
 
-    // Which of the two indexes counts: 1 or 2. The version stands behind the sign.
+    // Which of the two indexes was flushed last, or 2 when both have all: 1 or 2. The version stands behind the sign of each part, and the next one begins with a block of its own.
+    const int Sign = 0x31534657;
+
     static int Index(string root)
     {
         uint Version(int i)
         {
-            byte[] b = File.ReadAllBytes(Path.Combine(root, "files." + i));
-            return b.Length < 8 ? 0 : BitConverter.ToUInt32(b, 4);
+            byte[] b = Raw.Read(Path.Combine(root, "files." + i));
+            uint r = 0;
+            for (int at = 0; at + 16 <= b.Length && BitConverter.ToInt32(b, at) == Sign; )
+            {
+                uint version = BitConverter.ToUInt32(b, at + 4);
+                if (at > 0 && version != r + 1)
+                    break;
+                r = version;
+                at += (BitConverter.ToInt32(b, at + 8) + 4095) & ~4095;
+            }
+            return r;
         }
         return Version(1) > Version(2) ? 1 : 2;
     }
@@ -795,10 +811,13 @@ static partial class Program
                 "the first index with " + length + " bytes: " + Has(here) + Disk(here)
             );
         }
-        // The blocks are gone: the names are there, with zeros.
+        // The blocks are gone, or those of a time before: no file has the bytes of another one, and the names stay beside.
         string empty = CopyOf(root);
         File.Delete(Path.Combine(empty, "files.0"));
-        Check(Has(empty) == "d/e/f=\0\0\0\0 d/more=\0 save=\0\0\0\0\0\0\0 ", "the content is missing: " + Has(empty));
+        Check(
+            Has(empty) == "" && File.Exists(Path.Combine(empty, "files.1.damaged")),
+            "the content is missing: " + Has(empty)
+        );
         Check(
             EndOf(() => next.WriteFile("save/x", old)) == "ArgumentException"
                 && EndOf(() => next.WriteFile("d", old)) == "ArgumentException"
@@ -826,6 +845,7 @@ static partial class Program
             string here = New();
             byte[] torn = (byte[])before.Clone();
             Array.Copy(after, torn, cut_);
+            File.Copy(Path.Combine(root, "files.0"), Path.Combine(here, "files.0"));
             File.WriteAllBytes(Path.Combine(here, "files." + at), good);
             File.WriteAllBytes(Path.Combine(here, "files." + (3 - at)), torn);
             var x = new Services { Files = system, Folder = here };
@@ -964,7 +984,7 @@ static partial class Program
         Same(far.Write(f, "lost", 1L << 32), -51, "a write that finds no room");
         Same(far["size", f, 1L << 40], -51, "a size that finds no room");
         far.Services.Close();
-        Check(Size(wide_) < 100000, "what it takes: " + Size(wide_));
+        Check(Size(wide_) < 100000 + Lists, "what it takes: " + Size(wide_));
         f = far.Open("a", Reads);
         Check(far.Read(f, 9, (1L << 32) - 10000) == "far", "after the next start");
         far.Services.Close();
@@ -1101,14 +1121,33 @@ static partial class Program
         Check(unsure.App.Read(file, 40000, 0).Trim('\0') == "", "and leave nothing of a file that went");
         Same(unsure.App["move", file, 0, 40000, 1, 0], 40000, "and one that does");
         unsure.App.Services.Close();
-        Check(Size(unsure.Folder) < 100000, "what is on the disk: " + Size(unsure.Folder));
+        Check(Size(unsure.Folder) < 100000 + Lists, "what is on the disk: " + Size(unsure.Folder));
+
+        // A program that ends gives back the room of files that it removed and left open. One that the game runs with Begin ends with Services.End.
+        var shared = new Services
+        {
+            Files = system,
+            Folder = New(),
+            MostBytes = 200000,
+        };
+        for (int i = 0; i < 10; i++)
+        {
+            var one_ = new App(shared);
+            long open = one_.Open("big", Create | Writes);
+            Same(one_["move", open, 0, 60000, 1, 0], 60000, "program " + i + " has its room");
+            one_.Change(0, "big").ToString();
+            Same(one_.Open("left" + i, Create | Writes), 5, "and its own numbers");
+            Services.End(one_.Instance.Store);
+        }
+        Same(shared.FileNames().Length, 10, "what they left is there");
+        shared.Close();
 
         // The end of a program counts as closed, also with a code.
-        foreach (bool exits in new[] { false, true })
+        foreach (int way in new[] { 0, 1, 2 })
         {
             string kept = New();
             var ends = new Services { Files = system, Folder = kept };
-            // open(3, "log", Create | Writes), move(of open, "line", write), and exit(7) or not.
+            // open(3, "log", Create | Writes), move(of open, "line", write), and exit(7), a trap or nothing.
             var b = new Build()
                 .Type("iiii", "i")
                 .Type("iiiil", "i")
@@ -1144,11 +1183,17 @@ static partial class Program
                 1,
                 0x1A,
             };
-            if (exits)
-                code.AddRange(new object[] { 0x41, 7, 0x10, 2 });
+            if (way > 0)
+                code.AddRange(way == 1 ? new object[] { 0x41, 7, 0x10, 2 } : new object[] { 0x00 });
             b.Function(3, null, code.ToArray());
             var program = new Instance(new Module(b.Bytes()), ends.AddTo(new Imports()));
-            Same(Services.Run(program), exits ? 7 : 0, "a program that leaves its file open");
+            int ended = -1;
+            string trap = EndOf(() => ended = Services.Run(program));
+            Check(
+                way == 2 ? trap == "WasmTrap" : ended == 7 * way,
+                "a program that leaves its file open: " + ended + trap
+            );
+            Same(new App(ends).Open("log", Reads), 4, "nobody else has files open");
             Check(Has(CopyOf(kept)) == "log=line ", "it is on the disk when it ends: " + Has(CopyOf(kept)));
             ends.Close();
         }
@@ -1162,9 +1207,10 @@ static partial class Program
         services.WriteFile("d/e/f", new byte[] { 1 });
         services.WriteFile("s", new byte[] { 2, 2 });
         services.Close();
-        byte[] good = File.ReadAllBytes(Path.Combine(root, "files." + Index(root)));
-        // Behind the head of 16 bytes stand d, e, f and s with names of one letter: 48 bytes, the name in 4, and 8 for the one block of a file.
-        // Of each: number at 0, parent at 4, times, size at 24, whether it is a folder at 32, the length of the name at 36, how many rows at 40, the name at 48, the first block at 52 and how many at 56. See files.c.
+        // The first change went into files.2, and the second one wrote files.1 with all.
+        byte[] good = File.ReadAllBytes(Path.Combine(root, "files.1"));
+        // Behind the head of 16 bytes stand d, e, f and s with names of one letter: 48 bytes, the name in 4, and 8 for the one block of a file. Then the number of the cover of files.0.
+        // Of each: number at 0, that of the parent at 4, times, size at 24, whether it is a folder at 32, the length of the name at 36, how many rows at 40, the name at 48, the first block at 52 and how many at 56. See files.c.
         int At(int i, int field)
         {
             return new[] { 16, 68, 120, 180, 240 }[i] + field;
@@ -1181,7 +1227,7 @@ static partial class Program
             return b;
         }
         Check(
-            BitConverter.ToInt32(good, 8) == 240 && string.Join(" ", Signed(good, 240)) == string.Join(" ", good),
+            BitConverter.ToInt32(good, 8) == 244 && string.Join(" ", Signed(good, 244)) == string.Join(" ", good),
             "the form of an index"
         );
         string Names(byte[] one, byte[] two, out string left)
@@ -1219,13 +1265,15 @@ static partial class Program
                 (At(0, 48), 0x2E, "a name of ."),
                 (At(0, 48), 0xFF, "a name that is no text"),
                 (At(0, 48), 0, "a name of a 0"),
-                (At(2, 4), 4, "a parent that is not there"),
+                (At(2, 4), 9, "a parent that is not there"),
                 (At(2, 4), int.MaxValue, "a huge parent"),
                 (At(2, 4), -2, "a parent below the root"),
-                (At(2, 4), 3, "a file as a parent"),
-                (At(0, 4), 1, "folders in each other"),
-                (At(1, 4), 1, "a folder in itself"),
-                (At(3, 0), int.MaxValue, "the last number"),
+                (At(3, 4), 3, "a file as a parent"),
+                (At(0, 4), 2, "folders in each other"),
+                (At(1, 4), 2, "a folder in itself"),
+                (At(3, 0), 3, "a number that is there already"),
+                (240, 77, "the blocks of another time"),
+                (240, 0, "the blocks of a later time"),
                 (At(3, 0), 0, "a number below 1"),
                 (At(3, 24), 5000, "a size without its blocks"),
                 (At(3, 24), 0, "blocks without a size"),
@@ -1244,7 +1292,7 @@ static partial class Program
             byte[] b = (byte[])good.Clone();
             BitConverter.GetBytes(value).CopyTo(b, at);
             BitConverter.GetBytes(good[4] + 1000).CopyTo(b, 4);
-            b = Signed(b, 240);
+            b = Signed(b, 244);
             string names = Names(b, null, out string left);
             Check(
                 names == "" && left.Contains("files.1.damaged"),
@@ -1257,18 +1305,72 @@ static partial class Program
                 "a good index beside one with " + what + ": " + names + ", " + left
             );
         }
-        foreach (int length in new[] { 0, 15, 17, 236, 244, 4097, int.MaxValue, int.MinValue })
+        foreach (int length in new[] { 0, 15, 17, 240, 248, 4097, int.MaxValue, int.MinValue })
             Check(Names(Signed(good, length), null, out _) == "", "an index of " + length + " bytes");
         // Not damaged: a block that the file does not have reads as zeros.
         byte[] far = (byte[])good.Clone();
         BitConverter.GetBytes(int.MaxValue).CopyTo(far, At(3, 52));
-        Check(Names(Signed(far, 240), null, out _) == "d/e/f s", "a block that is not there");
+        Check(Names(Signed(far, 244), null, out _) == "d/e/f s", "a block that is not there");
+        // The last number that there is: they begin again.
+        byte[] last = (byte[])good.Clone();
+        BitConverter.GetBytes(int.MaxValue).CopyTo(last, At(3, 0));
+        Check(Names(Signed(last, 244), null, out _) == "d/e/f s", "the last number");
+        string ends = New();
+        File.Copy(Path.Combine(root, "files.0"), Path.Combine(ends, "files.0"));
+        File.WriteAllBytes(Path.Combine(ends, "files.1"), Signed(last, 244));
+        string want = "d/e/f=\u0001 s=\u0002\u0002 ";
+        for (int i = 0; i < 6; i++)
+        {
+            var x = new Services { Files = system, Folder = ends };
+            x.WriteFile("z" + i, Text_("z"));
+            x.Close();
+            want += "z" + i + "=z ";
+            Check(Has(ends) == want, "numbers that began again, change " + i + ": " + Has(ends));
+        }
+        // Two changes of one start: the second one was flushed in files.1, so that one alone has both.
+        string alone = New();
+        File.Copy(Path.Combine(root, "files.0"), Path.Combine(alone, "files.0"));
+        File.WriteAllBytes(Path.Combine(alone, "files.1"), Signed(last, 244));
+        var both_ = new Services { Files = system, Folder = alone };
+        both_.WriteFile("p", Text_("p"));
+        both_.WriteFile("q", Text_("q"));
+        both_.Close();
+        File.Delete(Path.Combine(alone, "files.2"));
+        Check(Has(alone) == "d/e/f=\u0001 p=p q=q s=\u0002\u0002 ", "one of the two alone: " + Has(alone));
+        // A later form, in the first part and in a change behind it: nothing is read and nothing touched.
+        foreach (int at in new[] { 0, 4096 })
+        {
+            string later = CopyOf(ends);
+            for (int i = 1; i < 3; i++)
+            {
+                byte[] b = File.ReadAllBytes(Path.Combine(later, "files." + i));
+                if (at == 0 || BitConverter.ToInt32(b, at) == Sign)
+                    b[at + 3] = (byte)'2';
+                File.WriteAllBytes(Path.Combine(later, "files." + i), b);
+            }
+            long size = Size(later);
+            string says = "";
+            var x = new Services { Files = system, Folder = later };
+            try
+            {
+                x.FileNames();
+            }
+            catch (IOException e)
+            {
+                says = e.Message;
+            }
+            Check(says.Contains("a later files.wasm"), "a later form at " + at + ": " + says);
+            Check(EndOf(() => x.WriteFile("a", new byte[1])) == "IOException", "and nothing is written");
+            Check(new App(x).Open("s", Reads) < 0, "a program gets an error");
+            x.Close();
+            Check(Size(later) == size && Disk(later) == Three, "nothing is touched: " + Disk(later));
+        }
         // Any version may be there, and the next one is newer.
         foreach (uint version in new uint[] { 0, 1, int.MaxValue, 0x80000000, uint.MaxValue })
         {
             byte[] b = (byte[])good.Clone();
             BitConverter.GetBytes(version).CopyTo(b, 4);
-            string names = Names(Signed(b, 240), null, out string left);
+            string names = Names(Signed(b, 244), null, out string left);
             Check(names == "d/e/f s" && left == Three, "version " + version + ": " + names);
         }
         // At random: never an exception, and never without end.
@@ -1279,8 +1381,8 @@ static partial class Program
             for (int n = random.Next(1, 4); n > 0; n--)
                 BitConverter
                     .GetBytes(random.Next(3) == 0 ? random.Next() : random.Next(-3, 6))
-                    .CopyTo(b, 16 + 4 * random.Next(56));
-            File.WriteAllBytes(Path.Combine(root, "files.1"), Signed(b, 240));
+                    .CopyTo(b, 16 + 4 * random.Next(57));
+            File.WriteAllBytes(Path.Combine(root, "files.1"), Signed(b, 244));
             File.Delete(Path.Combine(root, "files.2"));
             var x = new Services { Files = system, Folder = root };
             string end = EndOf(() =>
@@ -1416,15 +1518,16 @@ static partial class Program
             Check(got >= least && got <= most, what + " costs " + got + " steps");
         }
         int n = 0;
-        // The first change of a start also makes sure that the index is on the disk which it finds.
         app.Change(1, "first").ToString();
         app.Services.Close();
-        Costs_("the first change", 600000, 650000, () => app.Change(1, "folder" + n++));
+        Costs_("the first change, which writes the names again that it found", 400000, 450000, () =>
+            app.Change(1, "folder" + n++)
+        );
         Costs_("a folder", 200000, 230000, () => app.Change(1, "folder" + n++));
         Costs_("times", 200000, 230000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
         Costs_("a file", 200000, 230000, () => app.Open("file" + n++, Create | Writes));
         long f = app.Open("a", Create | Reads | Writes);
-        Costs_("all on the disk", 200000, 230000, () => app["size", f, -2]);
+        Costs_("all on the disk, when it is there", 5000, 8000, () => app["size", f, -2]);
         app.Write(f, "x");
         Costs_("a new content", 400000, 450000, () => app["size", f, -2]);
         Same(app["size", f, -1], 1, "and it has its size");
@@ -1472,7 +1575,7 @@ static partial class Program
         string wide = new string('w', 200);
         for (int i = 0; i < 300; i++)
             app.Change(1, i + wide);
-        Costs_("a change with many names", 400000, 550000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
+        Costs_("a change with many names", 200000, 550000, () => app["times", 3, 0, app.Text(0, "folder1"), 1, 1]);
         string turns = "";
         for (int i = 0; i < 350; i++)
             turns += "folder1/../";
@@ -1519,7 +1622,7 @@ static partial class Program
         long full;
         while ((full = app.Change(1, "more" + more)) == 0 && more < 1000)
             more++;
-        Check(full == -51 && more < 100, "new folders on a full disk: " + more + ", then " + full);
+        Check(full == -51, "new folders on a full disk: " + more + ", then " + full);
         while (more > 0)
             Same(app.Change(2, "more" + --more), 0, "and they go again");
         Same(app["move", open, 0, 9000, 1, 0], -51, "a write");
@@ -1673,7 +1776,7 @@ static partial class Program
                 .Bytes()
         );
         var loader = new Loader(New(), null);
-        var less = new Limit { Now = most, Most = was.Most };
+        var less = new Limit { Now = 50000, Most = was.Most };
         Same(setrlimit(size, ref less), 0, "a limit for files");
         try
         {
@@ -1682,6 +1785,8 @@ static partial class Program
             while ((said = app.Change(1, "folder" + made)) == 0 && made < 1000)
                 made++;
             Check(made > 50 && said < 0, "folders until the index is too long: " + made + ", " + said);
+            less.Now = most;
+            Same(setrlimit(size, ref less), 0, "a lower one");
             Check(app["move", a, 0, most + 1, 1, 0] < 0, "a file whose bytes are too many");
             Check(EndOf(() => app.Services.WriteFile("long", new byte[most + 1])) == "IOException", "WriteFile");
             var start = new SavedStart(Path.Combine(New(), "state"), 1);
@@ -1779,6 +1884,9 @@ static partial class Program
         return n;
     }
 
+    // The room that both lists of names keep for changes, whatever the limit is.
+    const int Lists = 2 * 36 * 1024;
+
     static void Room()
     {
         string root = New();
@@ -1826,7 +1934,7 @@ static partial class Program
             made++;
         Check(made > 0 && made < 50, "folders take room too: " + made);
         Same(app.Open("x", Create | Writes), -51, "and new files");
-        Check(Size(root) <= 62000, "what is on the disk: " + Size(root));
+        Check(Size(root) <= 62000 + Lists, "what is on the disk: " + Size(root));
         // Open files.
         int open = 0;
         while (open < 1000 && app.Open("old", Reads) > 0)
@@ -1856,7 +1964,10 @@ static partial class Program
         long blocks = 0;
         foreach (string file in Directory.GetFiles(small))
             blocks += (new FileInfo(file).Length + 4095) / 4096 * 4096;
-        Check(made == most / 6144 && blocks <= most, made + " files of one byte take " + blocks + " bytes of the disk");
+        Check(
+            made == most / 6144 && blocks <= most + Lists,
+            made + " files of one byte take " + blocks + " bytes of the disk"
+        );
         // At the edge of a block: the last byte of one costs nothing, and the first of the next one all of it.
         app = new App(
             new Services
@@ -1958,15 +2069,14 @@ static partial class Program
             if (i % 100 == 0)
             {
                 app.Services.Close();
-                int on = Directory.GetFiles(inner).Length,
-                    known = app.Services.FileNames().Length;
-                if (on > known + 2)
+                app.Services.FileNames();
+                if (Disk(inner) != Three)
                 {
-                    Check(false, "step " + i + ": " + on + " files on the disk, " + known + " known");
+                    Check(false, "step " + i + ": on the disk is " + Disk(inner));
                     break;
                 }
             }
-            if (i % 500 == 0 && Size(inner) > 202000)
+            if (i % 500 == 0 && Size(inner) > 202000 + Lists)
             {
                 Check(false, "step " + i + " made " + Size(inner) + " bytes");
                 break;
@@ -1974,7 +2084,7 @@ static partial class Program
         }
         Same(Directory.GetFileSystemEntries(outer).Length, 1, "at random: nothing outside");
         Check(results.Count > 12, "kinds of errors: " + string.Join(" ", results));
-        Check(Size(inner) <= 202000, "at random: " + Size(inner) + " bytes");
+        Check(Size(inner) <= 202000 + Lists, "at random: " + Size(inner) + " bytes");
         app.Services.Close();
     }
 

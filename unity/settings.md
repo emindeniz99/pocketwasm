@@ -40,7 +40,7 @@ Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A g
 |---|---|
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
 | [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
-| programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them and [the file system](../plugins/files/README.md), `files.wasm`, 8 KB zipped |
+| programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them and [the file system](../plugins/files/README.md), `files.wasm`, 10 KB zipped |
 | components | yes, with [a converter](../plugins/components/join/README.md) of 28 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 37 to 52 KB in the app |
 | a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
@@ -50,7 +50,7 @@ A module that needs a part that is not there ends in an error with the name of t
 
 ## Files of a program
 
-The class `Services` gives a program files in one folder, and your game `ReadFile` and `WriteFile`. Its file system is a module of 17 KB (8 KB zipped), `Files/files.wasm` of the package. Unity does not put it into the game by itself: pull it onto a field of type `WasmFile`, copy it into a folder `Resources`, or put it on your server.
+The class `Services` gives a program files in one folder, and your game `ReadFile` and `WriteFile`. Its file system is a module of 23 KB (10 KB zipped), `Files/files.wasm` of the package. Unity does not put it into the game by itself: pull it onto a field of type `WasmFile`, copy it into a folder `Resources`, or put it on your server.
 
 ```csharp
 var services = new Services { Files = new Module(filesAsset.Bytes), Folder = folder };
@@ -62,6 +62,8 @@ services.WriteFile("save", bytes);
 ```csharp
 void OnApplicationPause(bool pauses) { if (pauses) services.Flush(); }
 ```
+
+One `Services` for each folder, and one thread at a time. [The rules, and what happens when a phone dies](../plugins/files/README.md#four-rules-for-the-game).
 
 ## Other ticks
 

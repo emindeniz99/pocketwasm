@@ -50,6 +50,6 @@ A saved state does not hold open files. Save between two runs, or when the progr
 
 A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`; stripping level High does it for you when nothing uses it.
 
-`files.wasm` has 8 KB zipped more, in the game or as a download.
+`files.wasm` has 10 KB zipped more, in the game or as a download.
 
 Another interface can stand on `Services` in the same way. Its functions and what they take are described in [files.c](../files/files.c).

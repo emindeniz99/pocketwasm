@@ -175,8 +175,20 @@ namespace WasmCore
                 return Fuel; }
         }
 
-        // Whom to tell that a program ended: those that it used last.
-        internal Services Services;
+        // Whom to tell that a program ended: those Services that it used last.
+        internal Action Ended;
+
+        // isRight: a program that ended in a trap says that, and not what became of its files.
+        internal void End(bool isRight)
+        {
+            Action all = Ended;
+            Ended = null;
+            try
+            {
+                all?.Invoke();
+            }
+            catch (System.IO.IOException) when (!isRight) { }
+        }
 #endif
 
         // Whether a module runs now, also when it waits for C#.

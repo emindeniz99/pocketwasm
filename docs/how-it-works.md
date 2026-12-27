@@ -206,16 +206,16 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 | 2 | `Reader`, `Module` | 1,354 | 2.0 | nothing is read beyond the end, no list is longer than the file |
 | 3 | `Validator`, `References`, `Objects` | 2,200 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
 | 4 | `Compiler` | 1,034 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
-| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,455 | 3.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,467 | 3.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
 | 6 | `Memory`, `Memories` | 683 | 1.0 | sizes near 2^31 and 2^32, values across two pieces |
-| 7 | `Instance` | 378 | 0.6 | the order of what is made, and what a failure in the middle leaves |
+| 7 | `Instance` | 384 | 0.6 | the order of what is made, and what a failure in the middle leaves |
 | 8 | `Heap`, `Exceptions`, `Lowered` | 1,414 | 2.1 | what the collector sees, and when |
 | 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,318 | 3.4 | what waits while something else runs or goes |
 | 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,202 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
-| 11 | `Services`, `Wasi` | 680 | 1.0 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
+| 11 | `Services`, `Wasi` | 764 | 1.1 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
 | 13 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
-| | all | 17,853 | 26 | |
+| | all | 17,955 | 26 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

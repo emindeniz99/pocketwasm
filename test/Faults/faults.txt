@@ -1512,56 +1512,6 @@ files.c
 < if (!isName(b + i, to - i)) return 1;
 > 
 
-the older index counts
-files.c
-< (int)(b - a) > 0) ? 2 : 1
-> (int)(b - a) < 0) ? 2 : 1
-
-the index goes over the only good one
-files.c
-< r = write_(3 - slot, 0, AT(b), size, OURS); if (r >= 0) r = size_(3 - slot, -2);
-> r = write_(slot, 0, AT(b), size, OURS); if (r >= 0) r = size_(slot, -2);
-
-an index that is no index hides the other one
-files.c
-< if (!r) r = load(3 - newer);
-> 
-
-an index is not on the disk when the change ends
-files.c
-< if (r >= 0) r = size_(3 - slot, -2);
-> 
-
-the content is not on the disk before its index
-files.c
-< if (dirty) { if ((r = size_(0, -2)) < 0) return r; dirty = 0; }
-> 
-
-the index of the last start is not on the disk before the next one
-files.c
-< if (unsure) { if ((r = size_(slot, -2)) < 0) return r; unsure = 0; }
-> 
-
-an index that did not happen stays
-files.c
-< if (r < 0) { write_(3 - slot, 0, AT(zeros), 16, OURS); return r; }
-> if (r < 0) return r;
-
-no room is kept for the next index
-files.c
-< for (int k = 1; k < 3; k++) while (have[k] < size)
-> for (int k = 3 - slot; k; k = 0) while (have[k] < size)
-
-a block is used again before the next index
-files.c
-< mark(block, map[block] == FRESH ? FREE : LATER);
-> mark(block, FREE);
-
-the steps end in the middle of an index
-files.c
-< door(CHECK, 0, 200000LL * (1 + !!unsure + !!dirty) + 20000 + size * 5LL + work * 40LL, 0, 0, OURS);
-> 
-
 a change that ended in the middle stays
 files.c
 < if (begun && !busy) return 0;
@@ -1571,11 +1521,6 @@ times are lost
 files.c
 < put(put(put(p, n->read), n->written), n->size)
 > put(put(put(p, n->read), 0), n->size)
-
-files that are there take no room
-files.c
-< used += weight(one->size); if (one->number > next)
-> used += next ? weight(one->size) : 0; if (one->number > next)
 
 two names are one
 files.c
@@ -1597,21 +1542,6 @@ files.c
 < if (gone) { gone->parent = from; gone->gone = 0; }
 > 
 
-the blocks of a file that did not go are free
-files.c
-< if (goes) for (u32 i = 0; i < gone->count; i++) if (gone->blocks[i]) mark(gone->blocks[i] - 1, USED);
-> 
-
-times that could not be written stay
-files.c
-< if (e < 0) { n->read = r; n->written = w; }
-> 
-
-a removed file that is open gives its room back
-files.c
-< if (goes) { gone->count = 0; forget(gone); }
-> if (goes) { gone->count = 0; forget(gone); } else if (gone) used -= weight(gone->size);
-
 a new block has what was there
 files.c
 < __builtin_memset(page, 0, BLOCK);\n\t\t\tdoor
@@ -1621,11 +1551,6 @@ what was cut off is there again
 files.c
 < static int blank(Node *n) {
 > static int blank(Node *n) { return n ? 0 : 1;
-
-a write that finds no room leaves its blocks
-files.c
-< if (r < 0) mark(b - 1 + k, FREE); else
-> 
 
 Close keeps nothing
 files.c
@@ -1662,36 +1587,6 @@ files.c
 < if (++steps > count) return 0;
 > if (++steps > count) break;
 
-an index with a parent that is no folder
-files.c
-< (up >= 0 && !all[up]->folder)
-> 0
-
-an index with a name that cannot be
-files.c
-< || !isName((const u8 *)p, n->length)
-> 
-
-an index with a block of two files
-files.c
-< if (b <= blocks && map[b - 1]) return 0;
-> 
-
-an index with a file of any size
-files.c
-< n->size > (i64)(there + (1u << 20)) * BLOCK
-> 0
-
-an index with the wrong sum
-files.c
-< if (sum(b + 4, length - 16) != check ||
-> if (
-
-names of an index that was changed stay
-files.c
-< if (!r) {\n\t\t\tclear();
-> if (!r) {
-
 a file of one byte counts one
 files.c
 < return 2048 + ((size + BLOCK - 1) & -BLOCK);
@@ -1702,15 +1597,345 @@ files.c
 < return 2048 + ((size + BLOCK - 1) & -BLOCK);
 > return (size + BLOCK - 1) & -BLOCK;
 
+the older index counts
+files.c
+< (int)(versions[2] - versions[1]) > 0) ? 2 : 1
+> (int)(versions[2] - versions[1]) < 0) ? 2 : 1
+
+the index goes over the only good one
+files.c
+< int r, o = 3 - slot, goes = 0;
+> int r, o = slot, goes = 0;
+
+an index that is no index hides the other one
+files.c
+< if (!r && x && y) r = load(3 - newer, size);
+> 
+
+an index is not on the disk when the change ends
+files.c
+< if (written) r = size_(o, -2);
+> 
+
+the content is not on the disk before its index
+files.c
+< if ((r = flushed()) < 0) return r;
+> 
+
+the index of a start is not on the disk before a block is used again
+files.c
+< if ((r = ready(1)) < 0) return r; dirty = 1;
+> dirty = 1;
+
+the index of a start is not on the disk before the next one
+files.c
+< if ((r = ready(1)) < 0) return r; for (int i = 0; i < count; i++) {
+> for (int i = 0; i < count; i++) {
+
+fd_sync says nothing of the index of the start
+files.c
+< if (new < 0) { r = n->changed && !n->gone ? save() : ready(0);
+> if (new < 0) { r = n->changed && !n->gone ? save() : 0;
+
+Flush says nothing of the index of the start
+files.c
+< else if (unsure || doubt) { r = ready(0); if (r >= 0) r = flushed(); }
+> 
+
+an index that did not happen stays
+files.c
+< whole[o] = 0; doubt = o; doubtAt = place;
+> whole[o] = 0;
+
+an index that did not happen goes, and nobody makes sure
+files.c
+< if ((r = door(WRITE, doubt, doubtAt, AT(zeros), 16, OURS)) < 0 || (r = size_(doubt, -2)) < 0) return r;
+> if ((r = door(WRITE, doubt, doubtAt, AT(zeros), 16, OURS)) < 0) return r;
+
+bytes that the disk forgot are not written again
+files.c
+< if ((r = size_(0, -2)) < 0) { lost = 1; return r; }
+> if ((r = size_(0, -2)) < 0) return r;
+
+the cover that the disk forgot is not written again
+files.c
+< if (headed && (r = again(0, 0, 16)) < 0) return r;
+> 
+
+what a start shows is not on the disk
+files.c
+< if (unsure && !limit(3) && ready(0) >= 0) flushed();
+> 
+
+the first change counts on an index that only the memory of the system has
+files.c
+< if (changes && found) { found = 0; unsure = 2; }
+> 
+
+an index of a start that the disk forgot is not written again
+files.c
+< { unsure = 2; return r; }
+> return r;
+
+a change goes behind one that the disk refused
+files.c
+< whole[o] = 0; doubt = o;
+> doubt = o;
+
+an old files.0 beside a new index counts
+files.c
+< if (isCover ? cover[1] - content > 1 : isNone && content) return 0;
+> 
+
+no files.0 beside an index counts
+files.c
+< cover[1] - content > 1 : isNone && content) return 0;
+> cover[1] - content > 1 : 0) return 0;
+
+the cover does not go up
+files.c
+< cover[1] = content + 1;
+> cover[1] = 1;
+
+the cover does not go up with the index
+files.c
+< content += headed; headed = 0;
+> headed = 0;
+
+an index of a later form counts as damaged
+files.c
+< if (p[0] != SIGN) return -NOTSUP;
+> if (p[0] != SIGN) break;
+
+a change of a later form is left out
+files.c
+< if (p[0] != SIGN) return -NOTSUP;
+> if (p[0] != SIGN && !at) return -NOTSUP; if (p[0] != SIGN) break;
+
+a change from an older time counts
+files.c
+< if (((at ? (s ^ chain[file]) * 16777619u : s) ^ p[1]) != p[3]) break;
+> if (((at ? (s ^ chain[file]) * 16777619u : s) ^ p[1]) != p[3] && !at) break;
+
+the other file does not get a change
+files.c
+< lay(l, at_[l], b, s) >= 0;
+> 1;
+
+a change that the other file did not get counts as there
+files.c
+< whole[l] = at_[l] - base[l] + UP(size) <= mostChanges() && lay(l, at_[l], b, s) >= 0;
+> { lay(l, at_[l], b, s); }
+
+the index is written anew each time
+files.c
+< int alone = !whole[o] || at_[o] - base[o] + UP(size) > mostChanges();
+> int alone = 1;
+
+the length of a name that did not come stays
+files.c
+< u32 e = n->gone ? 48 : isNew ? entryOf(n) : n->entry;
+> if (isNew && !n->gone) n->entry = entryOf(n); u32 e = n->gone ? 48 : n->entry;
+
+no room is kept for the next index
+files.c
+< for (int k = 1; k < 3; k++) while (have[k] < full)
+> for (int k = o; k; k = 0) while (have[k] < full)
+
+a block is used again before the next index
+files.c
+< mark(block, IS(block) == FRESH ? FREE : LATER);
+> mark(block, FREE);
+
+a change begins without the steps for it
+files.c
+< door(CHECK, 1, cost, 0, 0, OURS);
+> door(CHECK, 1, 0, 0, 0, OURS);
+
+the steps end in the middle of a change
+files.c
+< door(CHECK, 1, cost, 0, 0, OURS);
+> door(CHECK, 0, cost, 0, 0, OURS);
+
+files that are there take no room
+files.c
+< used += weight(size) - (n->known ? 0 : weight(0));
+> 
+
+the blocks of a file that did not go are free
+files.c
+< if (goes) for (u32 i = 0; i < gone->count; i++) if (gone->blocks[i]) mark(gone->blocks[i], USED);
+> 
+
+times that could not be written stay
+files.c
+< if (e < 0) { n->read = r; n->written = w; n->changed = was; }
+> 
+
+a removed file that is open gives its room back
+files.c
+< if (goes) { gone->count = 0; remove(gone); }
+> if (goes) { gone->count = 0; remove(gone); } else if (gone) used -= weight(gone->size);
+
+a write that finds no room leaves its blocks
+files.c
+< if (r < 0) mark(b + k, FREE); else
+> 
+
+folders of a WriteFile that failed stay
+files.c
+< while (count > was) { used -= weight(0); discard(all[--count]); }
+> { }
+
+an index with a parent that is no folder
+files.c
+< (n->up && !n->parent->folder)
+> 0
+
+an index with a name that cannot be
+files.c
+< || !isName((const u8 *)(p + 12), p[9])
+> 
+
+an index with a block of two files
+files.c
+< if (b < blocks && map[b]) return 0;
+> 
+
+an index with a file of any size
+files.c
+< size > (i64)BLOCK << 22
+> 0
+
+an index with a number twice
+files.c
+< if (isFirst && (n || p[8] & 2)) return 0;
+> 
+
+the numbers of files end
+files.c
+< if (next > 1 << 30) {
+> if (0) {
+
+the index of numbers that began again has the old ones
+files.c
+< next = count; whole[file] = 0;
+> next = count;
+
+names of an index that was changed stay
+files.c
+< nothing(); had = 20;
+> had = 20;
+
+what was put aside is put aside again
+files.c
+< if (size <= 0) continue;
+> 
+
+a program has the files of the one before open
+files.c
+< if (!set || set->of != of)
+> if (!set)
+
+the end of a program closes nothing
+files.c
+< if (n && !--n->users && n->gone) forget(n);
+> 
+
+Flush says nothing of a call that ended in the middle
+files.c
+< if (broke) { broke = 0; return -IO; }
+> 
+
+. at the end is a name
+files.c
+< if (p->dot) return what > 1 ? -INVAL : n ? -EXIST : -NOENT;
+> 
+
+half a letter is a name
+files.c
+< { c = 0xFFFD; halves = 1; }
+> c = 0xFFFD;
+
+a file has a / behind it
+files.c
+< !p->node || p->folder || p->node->folder
+> !p->node || p->node->folder
+
+the names of all files have no end
+files.c
+< if ((at += length) > MOST_NAMES) { at = 0; r = -NOSPC; break; }
+> at += length;
+
+the list has the names of one folder only
+files.c
+< if (x->folder) in = x;
+> if (x->folder) ;
+
+what the file system does costs a program nothing
+Services.cs
+< c.Spend(left + held - store.Fuel); return r;
+> return r;
+
+the file system may fill the device
+Services.cs
+< return size - more - (1 << 20) <= Math.Max(MostBytes, there);
+> return true;
+
+what the game wrote takes the room of a program
+Services.cs
+< <= Math.Max(MostBytes, there);
+> <= MostBytes;
+
+the game reads, and the file system fills the device
+Services.cs
+< more = what == ".put" ? bytes.Length : 0;
+> more = bytes != null ? 1 << 30 : 0;
+
+the file system goes on for ever for the game
+Services.cs
+< const long Most = 2000000000;
+> const long Most = 1L << 60;
+
+a call has no end when a change began
+Services.cs
+< if (a != 0 && held == 0)
+> if (a != 0)
+
+a second thread
+Services.cs
+< if (was != 0 && was != me)
+> if (false)
+
+a second Services on the folder
+Services.cs
+< IsReadOnly ? FileShare.Read : FileShare.None
+> FileShare.Read
+
+a size that no array has
+Services.cs
+< if (size > 0x7FFFFFC7)
+> if (false)
+
+a game that only reads writes
+Services.cs
+< if (IsReadOnly) throw new InvalidOperationException("the services only read: IsReadOnly");
+> 
+
+the end of a program keeps nothing
+Instance.cs
+< finally { Store.End(isRight); }
+> finally { }
+
+a program that ended in a trap keeps its files open
+Instance.cs
+< finally { Store.End(isRight); }
+> finally { if (isRight) Store.End(isRight); }
+
 calls for files cost nothing
 Services.cs
 < int cost = i < 8 ? 0 : 5000;
 > int cost = 0;
-
-what the file system does costs a program nothing
-Services.cs
-< c.Spend(left); return r;
-> return r;
 
 a program has all steps for its files
 Services.cs
@@ -1727,11 +1952,6 @@ Services.cs
 < c.Spend(200000);
 > 
 
-the file system may fill the device
-Services.cs
-< return size <= MostBytes;
-> return true;
-
 a full disk is an error of the device
 Services.cs
 < KeptFile.IsNoRoom(e) ? -NoRoom
@@ -1740,11 +1960,6 @@ Services.cs
 Close leaves files open
 Services.cs
 < for (int i = 0; i < 6; i++) Forget(i);
-> 
-
-the end of a program keeps nothing
-Instance.cs
-< Store.Services?.Flush();
 > 
 
 what the disk refuses is no error for the game
