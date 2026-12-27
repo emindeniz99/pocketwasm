@@ -29,12 +29,12 @@ The tests are the official ones, without those about the text format. For 50 of 
 
 | Part | KB, Minimal | KB, High | |
 |---|---:|---:|---|
-| Memory in pieces | 2.2 | 1.3 | memory takes room where it was written; some 2% of time ([docs/memory.md](memory.md)) |
+| Memory in pieces | 2.2 | 1.3 | memory takes room where it was written; 3% of time ([docs/memory.md](memory.md)) |
 | Modules that a tool made simple, with objects (`WASM_LOWERED`, on top of Tiny) | 6.5 | 5.6 | in the place of garbage collection, exceptions and SIMD: [tools/lower](../tools/lower/README.md) |
 | Saved states | 6.1 | 7.2 | with the saved starts |
 | Saved starts | 2.7 | 2.4 |  |
 | Modules as C#, only the place for them (`WASM_COMPILED`) | 8.9 | 2.5 | [tools/to-csharp](../tools/to-csharp/README.md) |
-| Pausing | 7.0 | 6.2 | 2% of time |
+| Pausing | 7.0 | 6.2 | no time that can be measured |
 | Stacks for a plugin | 6.9 | 7.9 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
 | Joining | 5.5 | 6.1 |  |
 | The calls of a trap | 4.8 | 3.3 | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |

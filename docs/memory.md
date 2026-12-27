@@ -23,15 +23,15 @@ The trial, which decided. `bench/speed.sh`, IL2CPP for x64 with `-O3`, 20 progra
 |---|---:|---:|---:|---:|
 | all 20 | 1.04 | **1.04** | 1.12 | 1.09 |
 
-As built, three orders of the linker, the time with `WASM_NO_PIECES` beside that with pieces:
+As built, on 2026-12-27, five orders of the linker, the time with `WASM_NO_PIECES` beside that with pieces ([the whole table](research/2026-12-27-speed.md#what-two-parts-of-this-core-cost)):
 
 | | pieces | one array |
 |---|---:|---:|
-| 8 programs in C | 1.00 | 0.95 |
-| QuickJS starts | 1.00 | 1.13 |
-| 11 scripts in QuickJS | 1.00 | 0.99 |
-| 5 scripts that JZ compiled | 1.00 | 0.99 |
-| all 25 | **1.00** | **0.98** |
+| 8 programs in C | 1.00 | 0.96 |
+| QuickJS starts | 1.00 | 1.14 |
+| 11 scripts in QuickJS | 1.00 | 0.95 |
+| 5 scripts that JZ compiled | 1.00 | 0.96 |
+| all 25 | **1.00** | **0.97** |
 
 At first pieces took 7 percent more time. Two thirds of that came from one static field with a start value in the class `Memory`: IL2CPP then asks at each access whether the class is ready. The field stands in a class of its own now.
 
@@ -45,6 +45,22 @@ What QuickJS holds, from `test/Use`:
 | after `Restore` of the state from the start | 384 KB | 1,344 KB |
 
 Its allocator does not clear what it gets back, so freeing gives nothing back. A saved state does.
+
+## What an instance takes beside its memory
+
+On .NET 10, x64, by [cost.cs](research/2026-12-26-a-stranger-follows-the-guides/cost.cs). *Before* is the core at 9419f9c4, of the night to 2026-12-27:
+
+| | before | now |
+|---|---:|---:|
+| a store with a module of two functions | 1,123 KB | **46 KB** |
+| `shout.wasm` of [net.md](net.md), 28 KB, with its store | 1,198 KB | **123 KB** |
+| the same after a call | 1,402 KB | **298 KB** |
+| QuickJS with its store, before its start | 1,510 KB | **461 KB** |
+| the code of all functions of QuickJS, when all were called | 2,275 KB | [1,049 KB](research/2026-12-26-cells-in-the-core.md#memory-and-starts) |
+
+- **A store** begins with 1,024 registers and places for 256 calls, 40 KB. It doubles them when a module needs more, and what is more counts against `Limits.Bytes` ([how](research/2026-12-27-registers-that-grow.md)).
+- **Code** is made at the first call of each function, 8 bytes for a cell, and counts too. Few modules run all of theirs.
+- **The file** and what is known of it belong to the `Module`: 316 KB beside the 660 of QuickJS, once for all instances.
 
 ## Three ways to an address
 
