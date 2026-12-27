@@ -227,6 +227,7 @@ A whole game for .NET. In Unity the two files go below `Assets` in the same way.
 dotnet new console -o shop-game
 dotnet add shop-game reference $WASM/src/WasmCore/WasmCore.csproj
 cp $WASM/plugins/components/host/ConvertedComponent.cs $WASM/plugins/components/host/ComponentTasks.cs shop-game
+cp $WASM/plugins/files/files.wasm .
 ```
 
 ```csharp shop-game/Program.cs
@@ -237,7 +238,9 @@ var prices = new Dictionary<string, uint> { ["sword"] = 23 };
 var game = new ComponentImports()
     .Add("game:shop/host@1.0.0", "log", c => { Console.WriteLine((string)c[0]); return null; })
     .Add("game:shop/host@1.0.0", "price", c => prices.TryGetValue((string)c[0], out uint price) ? (object)price : null);
-var shop = new ComponentInstance(new ComponentModule(File.ReadAllBytes(args[0])), game, new Services());
+// Time, random numbers, output and files for components come from the C# of Services and this module.
+var services = new Services { Files = new Module(File.ReadAllBytes("files.wasm")) };
+var shop = new ComponentInstance(new ComponentModule(File.ReadAllBytes(args[0])), game, services);
 
 foreach (object[] offer in (object[])shop.Call("game:shop/shop@1.0.0#offers", 3u))
     Console.WriteLine($"{offer[0]} costs {offer[1]}");
