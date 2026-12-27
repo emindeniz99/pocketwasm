@@ -297,8 +297,8 @@ plugins/guests/lua.c
 
 an exception of a handler goes through the engine
 src/WasmCore.Guests/ScriptHost.cs
-- act(); } catch (Exception e) { late = late ?? e; }
-+ act(); } catch (Exception e) { late = late ?? e; throw; }
+- Failed(error); } catch (Exception e) { late = late ?? e; }
++ Failed(error); } catch (Exception e) { late = late ?? e; throw; }
 
 nobody hears of an exception of a handler
 src/WasmCore.Guests/ScriptHost.cs
@@ -542,8 +542,33 @@ plugins/guests/lua.c
 
 a script says of which class an object is
 plugins/guests/quickjs.c
-- if (is_ours && types[object] != member->type) return
-+ if (0) return
+- if ((!object || types[object] != member->type) &&
++ if (!object &&
+
+an object of an argument stays with the engine for ever
+plugins/guests/quickjs.c
+- if (held_count > had) release(had);
++ 
+
+a script that the game let go of an object hears something else
+plugins/guests/quickjs.c
+- if (is_ours && !number_of(self)) JS_ThrowTypeError
++ if (0) JS_ThrowTypeError
+
+a method takes anything before the dot
+plugins/guests/quickjs.c
+- else if (JS_IsUndefined(self) && g_types
++ else if (g_types
+
+undefined at the end is an argument
+plugins/guests/quickjs.c
+- while (count && JS_IsUndefined(values[count - 1])) count--;
++ 
+
+an argument that cannot cross is let through
+plugins/guests/quickjs.c
+- else if (put(values[i], 0) < 0) {
++ else if (put(values[i], 0) < -1) {
 
 a Map is an empty list
 plugins/guests/quickjs.c
@@ -587,13 +612,13 @@ src/WasmCore.Guests/Generator/GuestGenerator.cs
 
 a saved state of another version of the game goes on
 src/WasmCore.Guests/ScriptHost.cs
-- if ((int)instance.Function("guest_forget").Call() != Sum())
+- if ((int)instance.Function("guest_forget").Call() != BitConverter.ToInt32(Beginning(), 0))
 + if ((int)instance.Function("guest_forget").Call() == 0 && false)
 
-the sum of the members is always the same
+the sum of the members knows only how many letters they have
 src/WasmCore.Guests/ScriptHost.cs
-- r = unchecked(r * 31 + type.Sum);
-+ r = unchecked(r * 31);
+- sum = unchecked((sum ^ bytes[i]) * 16777619);
++ sum = unchecked(sum * 16777619);
 
 a host takes a second plugin when it calls
 src/WasmCore.Guests/GuestMemory.cs

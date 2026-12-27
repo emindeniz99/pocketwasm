@@ -481,6 +481,14 @@ namespace Tests
             );
             Same(play.Kinds.Count, 5000, l.Name + ", objects made");
             Is(s.Objects <= 100, l.Name + ", objects that stay: " + s.Objects);
+            s.Run(
+                l.Of(
+                    "for (let i = 0; i < 5000; i++) kinds.strength([], kinds.make('x'))",
+                    "for i = 1, 5000 do kinds.strength({}, kinds.make('x')) end",
+                    "for i in range(5000): kinds.strength([], kinds.make('x'))"
+                )
+            );
+            Is(s.Objects <= 100, l.Name + ", objects that were arguments: " + s.Objects);
             // In a circle, which counting does not find.
             s.Run(
                 l.Of(
@@ -717,14 +725,15 @@ namespace Tests
             Is(Error(() => play.Kinds.Back(1)) != null, l.Name + ", C# and scripts by turns without end");
         }
 
-        // The kinds of a later version of the game, with a member more.
+        // The kinds of a later version of the game, with a member more or with the last one under another name.
         sealed class LaterKinds : IGuest
         {
             public GuestType Type { get; }
 
-            public LaterKinds(GuestType now)
+            public LaterKinds(GuestType now, bool isRenamed)
             {
-                Type = new GuestType(now.Root, now.Text + "\nm gift", now.Sum + 1, null, now.Uses);
+                string text = isRenamed ? now.Text.Substring(0, now.Text.Length - 1) + "z" : now.Text + "\nm gift";
+                Type = new GuestType(now.Root, text, null, now.Uses);
             }
 
             public void Call(int member, Packed p) { }
@@ -748,18 +757,21 @@ namespace Tests
         {
             var play = new Play(l);
             byte[] state = play.Engine.Save();
-            ScriptHost later = new ScriptHost().Give(new LaterKinds(((IGuest)play.Kinds).Type));
-            Imports imports = Play.Imports(l, later);
-            Traps(
-                TrapKind.Unlinkable,
-                "another version of the game",
-                () => later.Use(Instance.Continue(state, l.Module, imports)),
-                l.Name + ", a state with other members"
-            );
-            // The same object can start an engine anew, as SavedStart does it then.
-            var engine = new Instance(l.Module, imports);
-            Play.Begin(engine);
-            Is(Fails(() => later.First(engine)) == null, l.Name + ", a new start after that");
+            foreach (bool isRenamed in new[] { false, true })
+            {
+                ScriptHost later = new ScriptHost().Give(new LaterKinds(((IGuest)play.Kinds).Type, isRenamed));
+                Imports imports = Play.Imports(l, later);
+                Traps(
+                    TrapKind.Unlinkable,
+                    "another version of the game",
+                    () => later.Use(Instance.Continue(state, l.Module, imports)),
+                    l.Name + ", a state with other members"
+                );
+                // The same object can start an engine anew, as SavedStart does it then.
+                var engine = new Instance(l.Module, imports);
+                Play.Begin(engine);
+                Is(Fails(() => later.First(engine)) == null, l.Name + ", a new start after that");
+            }
         }
 
         // The engine cannot go back while a partner in its store waits for the game.

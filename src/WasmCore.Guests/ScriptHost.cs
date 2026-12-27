@@ -232,20 +232,14 @@ namespace WasmCore
                 })
                 .Add("guest", "failed", "ii:", c =>
                 {
-                    ScriptError e = Error(c.Text(0));
-                    if (Failed == null)
-                        late = late ?? e;
-                    else
-                        Tell(() => Failed(e));
+                    Tell(null, Error(c.Text(0)));
                     return 0;
                 })
                 // Where Lua's random numbers begin.
                 .Add("guest", "seed", ":i", c => (int)(System.Diagnostics.Stopwatch.GetTimestamp() >> 4))
                 .Add("guest", "print", "ii:", c =>
                 {
-                    string line = c.Text(0);
-                    if (Printed != null)
-                        Tell(() => Printed(line));
+                    Tell(c.Text(0), null);
                     return 0;
                 });
         }
@@ -264,12 +258,17 @@ namespace WasmCore
             return broken = new WasmTrap(TrapKind.Trap, message);
         }
 
-        // An exception must not go through the engine, which would stay in the middle of its work.
-        void Tell(Action act)
+        // A line or an error, for who listens. An exception must not go through the engine, which would stay in the middle of its work.
+        void Tell(string line, ScriptError error)
         {
             try
             {
-                act();
+                if (error == null)
+                    Printed?.Invoke(line);
+                else if (Failed == null)
+                    throw error;
+                else
+                    Failed(error);
             }
             catch (Exception e)
             {
@@ -340,7 +339,10 @@ namespace WasmCore
             foreach (IGuest root in roots)
                 text.Append("o ").Append(root.Type.Root).Append(' ').Append(types.IndexOf(root.Type)).Append('\n');
             byte[] bytes = Encoding.UTF8.GetBytes(text.ToString());
-            int sum = Sum();
+            // FNV-1a. A saved state has it, so that the next version of the game knows whether its members still have the same numbers.
+            uint sum = 2166136261;
+            for (int i = 4; i < bytes.Length; i++)
+                sum = unchecked((sum ^ bytes[i]) * 16777619);
             for (int i = 0; i < 4; i++)
                 bytes[i] = (byte)(sum >> i * 8);
             return bytes;
@@ -356,7 +358,7 @@ namespace WasmCore
             {
                 three[0] = Put(bytes, bytes.Length) + 4;
                 three[1] = bytes.Length - 4;
-                three[2] = Sum();
+                three[2] = BitConverter.ToInt32(bytes, 0);
                 if (instance.Function("guest_start").Call(three) == 0)
                     throw new WasmTrap(TrapKind.Limit, "the script engine has too little memory to start");
             }
@@ -371,23 +373,12 @@ namespace WasmCore
         public void Use(Instance instance)
         {
             Free();
-            if ((int)instance.Function("guest_forget").Call() != Sum())
+            if ((int)instance.Function("guest_forget").Call() != BitConverter.ToInt32(Beginning(), 0))
                 throw new WasmTrap(
                     TrapKind.Unlinkable,
                     "the state is from another version of the game, in which a class with [Guest] had other members; start the engine anew with First"
                 );
             Take(instance);
-        }
-
-        // Of all types and members, in the order of their numbers. The engine keeps it beside them.
-        int Sum()
-        {
-            int r = roots.Count;
-            foreach (GuestType type in types)
-                r = unchecked(r * 31 + type.Sum);
-            foreach (IGuest root in roots)
-                r = unchecked(r * 31 + types.IndexOf(root.Type));
-            return r;
         }
 
         void Free()
