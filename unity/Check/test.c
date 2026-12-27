@@ -29,6 +29,7 @@ EXPORT("frame_third") void frame_third(void) { if (++count == 3) __builtin_trap(
 EXPORT("frames") int frames(void) { return count; }
 EXPORT("seconds") float all_seconds(void) { return seconds; }
 EXPORT("forever") void forever(void) { while (1) ++*(volatile int *)&count; }
+EXPORT("frame_long") void frame_long(void) { for (volatile int i = 0; i < 300000; i++) { } count++; }
 EXPORT("loop") int loop(int n) { unsigned s = 1; for (int i = 0; i < n; i++) s = s * 31 + i; return s; }
 EXPORT("grow") int grow(int pages) { return __builtin_wasm_memory_grow(0, pages); }
 #endif
