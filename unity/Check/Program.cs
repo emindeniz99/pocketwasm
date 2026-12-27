@@ -1363,7 +1363,11 @@ static class Program
 
     static void Imports()
     {
-        Is("the ticks are known to Unity", AssetDatabase.Known["WasmCore/ticks"], WasmSettings.Compiled);
+        Is(
+            "the ticks and the version of the package are known to Unity",
+            AssetDatabase.Known["WasmCore/ticks"],
+            WasmSettings.Compiled + typeof(WasmCore.Module).Module.ModuleVersionId + ""
+        );
         WasmFile file = Asset("test");
         Is(
             "a good file",

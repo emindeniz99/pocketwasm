@@ -1133,6 +1133,17 @@ static class Money
         instead = null;
         Look(next);
         t.Same("the file of before brings them back", Open(next), "race weekend");
+        // An order of a later form: this game does not know its new limit, and has no function of this name.
+        string known = orders["race"];
+        orders["race"] = known.Replace("\"functions\":null", "\"functions\":[\"giveReward\",\"order-2\"]");
+        next = Start(NewPhone());
+        Look(next);
+        t.Same("a game of before does not begin an event with an order of a later form", Open(next), "weekend");
+        orders["race"] = known.Replace("\"functions\":null", "\"functions\":[\"giveReward\"]");
+        next = Start(NewPhone());
+        Look(next);
+        t.Same("and begins one that names what it has", Open(next), "race weekend");
+        orders["race"] = known;
         // While a module is on its way.
         next = Start(NewPhone());
         next.Look();
@@ -1187,6 +1198,14 @@ static class Money
             "the function of the page for support",
             Given(demo, "weekend") + "|" + Given(demo, "never"),
             "weekend:\n2027-01-04T12:00:00Z v3 reward/chest 5 gem|never:\nnothing"
+        );
+        // The notes of a game from before it wrote down when.
+        demo.Save("old/given", "{\"day\":20822,\"inDay\":1,\"giving\":\"old/reward/a\",\"ids\":[\"a\"],\"open\":[]}");
+        var old = new Event(demo, name: "old");
+        t.Same(
+            "a reward that the version before gave",
+            old.Try("count", "a", "5") + "|" + old.Try("count", "b", "5"),
+            "false|true"
         );
         var many = new Event(demo, name: "many");
         for (int i = 0; i < 30; i++)
