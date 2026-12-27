@@ -5,39 +5,39 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 203.3 | 196.5 |
+| **Full**, which a new project has | 203.6 | 196.2 |
 | **Tiny**, for modules from a server | 131.2 | 122.8 |
-| Validator | 9.2 | 11.2 |
-| SIMD | 9.6 | 10.6 |
-| Relaxed SIMD | 1.0 | 0.2 |
-| Exceptions | 3.7 | 4.6 |
-| Tail calls | 0.2 | 0.4 |
-| Typed references | 24.8 | 23.6 |
-| Objects | 18.8 | 17.9 |
-| Other memories | 2.1 | 2.0 |
-| Memory in pieces | 1.4 | 0.5 |
-| WASI | 5.2 | 4.6 |
-| Saved states | 6.3 | 7.0 |
-| Saved starts | 2.7 | 2.1 |
-| Pausing | 8.2 | 9.1 |
-| Stacks | 6.9 | 7.0 |
-| Joining | 5.5 | 5.9 |
-| Services | 15.3 | 14.2 |
-| Files for programs | 8.2 | 8.8 |
-| Calls of a trap | 4.9 | 4.8 |
-| Faster on phones | 0.8 | 0.3 |
-| Unity components | 24.7 | 26.8 |
-| Modules from a server | 6.3 | 6.0 |
-| Kept modules | 5.7 | 5.4 |
+| Validator | 9.8 | 10.6 |
+| SIMD | 9.6 | 9.8 |
+| Relaxed SIMD | 1.0 | 0.1 |
+| Exceptions | 3.8 | 4.6 |
+| Tail calls | 0.1 | 0.1 |
+| Typed references | 25.6 | 23.4 |
+| Objects | 18.4 | 17.6 |
+| Other memories | 2.4 | 1.0 |
+| Memory in pieces | 1.7 | 0.1 |
+| WASI | 5.2 | 4.8 |
+| Saved states | 6.6 | 6.7 |
+| Saved starts | 2.6 | 2.3 |
+| Pausing | 8.5 | 8.4 |
+| Stacks | 7.0 | 6.5 |
+| Joining | 5.4 | 6.0 |
+| Services | 14.8 | 13.4 |
+| Files for programs | 8.3 | 8.1 |
+| Calls of a trap | 4.8 | 4.2 |
+| Faster on phones | 1.0 | 0.2 |
+| Unity components | 24.4 | 26.1 |
+| Modules from a server | 5.7 | 5.5 |
+| Kept modules | 5.9 | 4.7 |
 | Translated modules | 5.9 | 4.1 |
-| Programs for threads | 2.6 | 2.6 |
-| The browser's engine | 0.2 | 0.3 |
-| Signed modules | 6.9 | 8.6 |
-| One class for all guests | 50.0 | 42.3 |
-| Plugins for them | 15.0 | 11.5 |
-| Scripts for them | 29.6 | 28.1 |
-| Component Model | 101.7 | 94.3 |
-| Async in components | 23.3 | 19.4 |
+| Programs for threads | 2.7 | 2.7 |
+| The browser's engine | 0.4 | 0.2 |
+| Signed modules | 6.1 | 9.3 |
+| One class for all guests | 51.2 | 47.5 |
+| Plugins for them | 18.6 | 16.6 |
+| Scripts for them | 28.0 | 27.2 |
+| Component Model | 102.1 | 94.2 |
+| Async in components | 24.1 | 19.1 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.
