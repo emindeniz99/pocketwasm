@@ -1072,7 +1072,7 @@ static class Program
         Is(
             "files for guests",
             string.Join(" ", Directory.GetFiles("persistent", "shop.*").Select(Path.GetFileName).OrderBy(x => x)),
-            "shop.d.lua shop.d.ts shop.pyi shop.wit"
+            "shop.d.lua shop.d.ts shop.kt shop.pyi shop.wit"
         );
 #endif
 #endif
