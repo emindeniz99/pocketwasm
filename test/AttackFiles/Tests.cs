@@ -907,8 +907,12 @@ static partial class Program
             };
             string end = null;
             var t = new Thread(() => end = End(() => s.ReadFile("a"))) { IsBackground = true };
+            long since = Worked();
             t.Start();
-            return t.Join(15000) ? null : "ReadFile still runs after 15 s, and nothing ends it: it has 2^61 steps";
+            while (!t.Join(100))
+                if (Worked() - since > 10000)
+                    return "ReadFile still runs after 10 s of a processor, and nothing ends it";
+            return end == "WasmTrap" ? null : "ReadFile ends with '" + end + "'";
         });
         // A change that begins may go on with steps beyond those of the program, once for a call.
         Test("stranger/files.wasm that takes more steps for ever", () =>

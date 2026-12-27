@@ -907,7 +907,7 @@ GIVES(".end") int end_(int any) { int r = flush_(any); clear(); return r; }
 
 // How long the paths of all files are, with a 0 between them, folder by folder. all: gives them too.
 GIVES(".names") int names_(int all_) {
-	int r = start(); u32 at = 0;
+	int r = start(); u32 at = 0, deep = 0, room = 0; u8 *way = 0; // way: the path of the folder, with a / behind it
 	if (r < 0 || !count) return r;
 	// The first one in each folder, the root in front, and behind each one the next in the same folder. up is the place of a folder here.
 	int *begins = take(count * 4 + 4), *then = take(count * 4); Node *x;
@@ -917,19 +917,22 @@ GIVES(".names") int names_(int all_) {
 	for (int k = count; k--; ) if (!all[k]->gone) { then[k] = FIRST(all[k]->parent); FIRST(all[k]->parent) = k; }
 	for (Node *in = &root; FIRST(in) >= 0; ) {
 		int i = FIRST(in); x = all[i]; FIRST(in) = then[i];
-		if (x->folder) in = x;
-		else {
-			u32 length = 0; for (Node *u = x; u != &root; u = u->parent) length += u->length + 1;
-			if ((at += length) > MOST_NAMES) { at = 0; r = -NOSPC; break; }
+		if (x->folder) {
+			u32 n = deep + x->length + 1;
+			if (n > room) { way = more(way, room, n); room = n; }
+			__builtin_memcpy(way + deep, x->name, x->length); way[n - 1] = '/'; deep = n; in = x;
+		} else {
+			u32 from = at;
+			if ((at += deep + x->length + 1) > MOST_NAMES) { at = 0; r = -NOSPC; break; }
 			if (all_) {
-				u32 to = at - 1;
-				if (to > length - 1) door(COPY, 1, to - length, AT(zeros), 1, GAME);
-				for (Node *u = x; u != &root; u = u->parent) { to -= u->length; door(COPY, 1, to, AT(u->name), u->length, GAME); if (u->parent != &root) door(COPY, 1, --to, AT("/"), 1, GAME); }
+				if (from) door(COPY, 1, from - 1, AT(zeros), 1, GAME);
+				if (deep) door(COPY, 1, from, AT(way), deep, GAME);
+				door(COPY, 1, from + deep, AT(x->name), x->length, GAME);
 			}
 		}
-		while (in != &root && FIRST(in) < 0) in = in->parent;
+		while (in != &root && FIRST(in) < 0) { deep -= in->length + 1; in = in->parent; }
 	}
-	drop(begins, count * 4 + 4); drop(then, count * 4);
+	drop(way, room); drop(begins, count * 4 + 4); drop(then, count * 4);
 	return r < 0 ? r : at ? at - 1 : 0;
 }
 

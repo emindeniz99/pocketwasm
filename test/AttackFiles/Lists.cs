@@ -314,6 +314,29 @@ static partial class Program
         Test("many/20,000 names that begin alike", () =>
             Uses(With(Names_(20000, i => new string('€', 230) + (100000 + i * 7919 % 100000))), 20000, Say)
         );
+        // The lists as long as they may be: 16 MB each.
+        Test("many/65,000 names of 200 letters", () =>
+            Uses(With(Names_(65000, i => i + new string('x', 200))), 65000, Say)
+        );
+        // It is put aside, which takes steps for each byte.
+        Test("many/900 MB of content, and lists that nobody can read", () =>
+        {
+            string at = New();
+            using (var f = File.Create(Path.Combine(at, "files.0")))
+                f.SetLength(900 << 20);
+            foreach (string list in new[] { "files.1", "files.2" })
+                File.WriteAllBytes(Path.Combine(at, list), Many(5000, 'x'));
+            var s = For(at);
+            s.MostBytes = 1L << 32;
+            string end = End(() => s.WriteFile("new", T("x")));
+            s.Close();
+            long aside = new FileInfo(Path.Combine(at, "files.0.damaged")).Length;
+            foreach (string one in Directory.GetFiles(at))
+                File.Delete(one);
+            return end == "" && aside == 900 << 20
+                ? null
+                : "ends with '" + end + "', and " + aside + " bytes are aside";
+        });
         // What a large game may have.
         Test("many/3 folders in each other, and 5,000 files at the end", () => Uses(With(Deep(3, 5000)), 5000, Say));
         Test("many/2,000 folders in each other, and 15,000 files at the end", () =>

@@ -31,14 +31,14 @@ services.WriteFile("levels/1.txt", bytes);
 
 - **One `Services` for each folder.** A second one gets an `IOException`, also from another program. Call `Close` before you make a new one, and before you copy or back up the folder: the three files belong together.
 - **One thread at a time.** A second one gets an `InvalidOperationException`, and nothing is changed.
-- **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and ends after some seconds, but it can throw the saves away, and take 1 MB more than `MostBytes` at each start.
+- **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and [has an end](#what-it-costs), but it can throw the saves away, and take 1 MB more than `MostBytes` at each start.
 - **`ReadFile` takes as much memory as the file has.** A program can make one of the size of `MostBytes` in one call, so ask for names that you know.
 
 ## The file
 
 `files.wasm` here is what `./build.sh files.wasm` makes of `files.c` with clang 18 and lld: 23 KB, 10 KB zipped. `test/check.sh` builds it again and compares.
 
-Its SHA-256, for your loader when the file comes from a server: `f7552d0fe82d5dba52b30c649ffd15311afc2e097154f4917db801a62065a93a`.
+Its SHA-256, for your loader when the file comes from a server: `3e2c8b4e65478dab747b1dd5a760dce388639d20e931f00eba2bdb59f60ac43b`.
 
 ## On the disk
 
@@ -112,9 +112,20 @@ Each call takes the steps that the file system runs, 5,000 for the call, and 200
 | 1,000 | 3 ms | 3 ms | 3 ms |
 | 16,000 | 40 ms | 64 ms | 5 ms |
 
-5,000 files three folders deep are as quick: 10 ms for the start, 3 for `FileNames`. Only thousands of folders inside of each other take seconds.
+5,000 files three folders deep are as quick: 10 ms for the start, 3 for `FileNames`. 15,000 files below 2,000 folders in each other take 200 ms.
 
 That is .NET on a server's processor and disk; a phone has not run it yet. Among 200 names IL2CPP there needs 1.7 ms for a new file and 8 µs for a question about one, and writes or reads 16 MB in 4 KB pieces in 37 and 21 ms (`bench/files.sh`).
+
+What the game itself asks for has a limit too, so that a wrong `files.wasm` does not hold it up for long: 100 million steps, half a second on that processor. On top come 20 for each byte of the lists, 4 for each byte of the content, and 4 for each that the game reads or writes. An honest one needs less than that:
+
+| The call | Million steps |
+|---|---:|
+| the start with 5,000 files | 6 |
+| `FileNames` with 5,000 files | 1 |
+| `WriteFile` with 64 MB | 77 |
+| the start with lists of 16 MB, the most there can be | 433 |
+| `FileNames` with 60 MB of paths | 62 |
+| `Flush` after a program wrote 1 GB in pieces | 71 |
 
 ## Tests
 
