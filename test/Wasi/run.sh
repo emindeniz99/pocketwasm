@@ -9,5 +9,7 @@ grep -q "$(sha256sum < "$files/files.wasm" | cut -c1-64)" "$files/README.md" || 
 arguments=("$tests" "$out/wasi.wasm" "$out/files" "$out/files.wasm" -known "$here/known.txt")
 [ -z "${FILL:-}" ] || { echo "${arguments[*]}"; exit 0; }
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+# With its switch RealFolder.cs has to compile too.
+{ echo '#define NO_LISTS'; cat "$files/RealFolder.cs"; } > "$out/RealFolder.cs"; dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Real=$out/RealFolder.cs" -o "$out/less" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 [ -z "${CUT:-}" ] || { dotnet "$out/program/wasi.dll" "${arguments[@]:0:4}" cuts $CUT; exit; }
 "$here/small.sh" dotnet "$out/program/wasi.dll" "${arguments[@]}"

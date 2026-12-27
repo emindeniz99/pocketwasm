@@ -2108,62 +2108,82 @@ files.c
 > if (x->folder) ;
 
 what the file system does costs a program nothing
-Services.cs
+ServicesFiles.cs
 < c.Spend(left + held - store.Unused); return r;
 > return r;
 
 the file system may fill the device
-Services.cs
+ServicesFiles.cs
 < return size - more - (1 << 20) <= Math.Max(MostBytes, there);
 > return true;
 
 what the game wrote takes the room of a program
-Services.cs
+ServicesFiles.cs
 < <= Math.Max(MostBytes, there);
 > <= MostBytes;
 
 the game reads, and the file system fills the device
-Services.cs
+ServicesFiles.cs
 < more = what == ".put" ? bytes.Length : 0;
 > more = bytes != null ? 1 << 30 : 0;
 
 the file system goes on for ever for the game
-Services.cs
+ServicesFiles.cs
 < const long Most = 2000000000;
 > const long Most = 1L << 60;
 
 a call has no end when a change began
-Services.cs
+ServicesFiles.cs
 < if (a != 0 && held == 0)
 > if (a != 0)
 
-a second thread
+without files a stream that is closed stays open
 Services.cs
+< (streams[file], notes[file]) = (-1, 0);
+> 
+
+without files a program writes into its input
+Services.cs
+< return writes == (stream == 0) ? -BadFile :
+> return
+
+without files a call costs nothing
+Services.cs
+< c.Spend(what < 4 ? 200 : 5000);
+> 
+
+what the game gives in the place of the functions here is not asked for
+Services.cs
+< More?.Invoke(this, imports);
+> 
+
+a second thread
+ServicesFiles.cs
 < if (was != 0 && was != me)
 > if (false)
 
 a second Services on the folder
-Services.cs
+ServicesFiles.cs
 < IsReadOnly ? FileShare.Read : FileShare.None
 > FileShare.Read
 
 a size that no array has
-Services.cs
+ServicesFiles.cs
 < if (size > 0x7FFFFFC7)
 > if (false)
 
 a program pays for the start of the file system
-Services.cs
+ServicesFiles.cs
 < from.Fuel = 1L << 61;
 > 
 
 a program pays what the file system had before and not what it left
-Services.cs
+ServicesFiles.cs
 < store.Unused);
 > store.Fuel);
 
 a game that only reads writes
-Services.cs
+ServicesFiles.cs
 < if (IsReadOnly) throw new InvalidOperationException("the services only read: IsReadOnly");
 > 
 
@@ -2178,37 +2198,37 @@ Instance.cs
 > throw; } Store.End(true);
 
 calls for files cost nothing
-Services.cs
+ServicesFiles.cs
 < int cost = i < 8 ? 0 : 5000;
 > int cost = 0;
 
 a program has all steps for its files
-Services.cs
+ServicesFiles.cs
 < long r = Call(f, left, a);
 > long r = Call(f, long.MaxValue / 4, a);
 
 random bytes cost a step each
 Services.cs
-< c.Spend(n * 7L);
+< c.Spend(n * 8L);
 > 
 
 fd_sync costs nothing
-Services.cs
+ServicesFiles.cs
 < c.Spend(200000);
 > 
 
 a full disk is an error of the device
-Services.cs
+ServicesFiles.cs
 < KeptFile.IsNoRoom(e) ? -NoRoom
 > KeptFile.IsNoRoom(e) ? -Failed
 
 Close leaves files open
-Services.cs
+ServicesFiles.cs
 < for (int i = 0; i < 6; i++) Forget(i);
 > 
 
 what the disk refuses is no error for the game
-Services.cs
+ServicesFiles.cs
 < if (r < -1) throw new IOException(
 > if (r < -1000) throw new IOException(
 

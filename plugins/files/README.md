@@ -1,5 +1,15 @@
 # The file system of `Services`
 
+A program needs it only when it opens files. The time, random numbers, arguments, output and the end of a program come from `Services` alone.
+
+| Whose program | Take | What it adds to the app, zipped |
+|---|---|---:|
+| anybody's: players, partners, or one that you changed yesterday | `files.wasm`, this page | 8 KB, and 10 for the module, in the app or from your server |
+| your own, and it wants real files with real names | [`RealFolder.cs`](#a-real-folder-for-your-own-programs) | 22 KB, or 102 when it also lists folders |
+| your own, and it wants to save and load | [a class with `Save` and `Load`](#the-shortest-way) | 1 KB beside other classes with `[Guest]` |
+
+The tick *Files for programs* (`WASM_NO_FILES`) takes the first row out of a game. A program that opens a file is told then that there is none, and C# that uses `Folder` does not compile.
+
 **What a program wrote and neither closed nor flushed is gone when the system ends the app.** Closed is what the program closes, what `WriteFile` wrote, and each file of a program that ended: `Services.Run` and `RunProgram` close what it left open. Flushed is `fd_sync`, and `services.Flush()`. Call that when the game goes to the background:
 
 ```csharp
@@ -8,7 +18,7 @@ void OnApplicationPause(bool pauses) { if (pauses) services.Flush(); }
 
 A program that you run over many frames with `Begin` does not say when it ends. Call `Services.End(instance.Store)` then.
 
-`files.wasm` keeps the names, folders and open files of programs, for the class `Services` in the game. C# gives it only the bytes of three files. So the C# is small, and the file system can come from your server with the first program that needs it. Without it `ReadFile`, `WriteFile` and `AddTo` say that it is missing.
+`files.wasm` keeps the names, folders and open files of programs, for the class `Services` in the game. C# gives it only the bytes of three files. So the C# is small, and the file system can come from your server with the first program that needs it. With a `Folder` and without it `AddTo` says that it is missing, and so do `ReadFile` and `WriteFile`.
 
 ```csharp
 var services = new Services { Files = new Module(filesFile), Folder = folder };
@@ -49,6 +59,39 @@ Beside the content that is up to 72 KB with few names, whatever `MostBytes` says
 - **A file that becomes empty and is written anew keeps its old content on the disk** until it is closed, unless the room is needed or something else changes.
 - **The content of a file has no sum,** as in any file system: a bit that turns over on the disk, or that a player turns, reaches the program. The lists have one.
 - Holes take no room. All files together end at 4 GB, and the lists at 16 MB: some 200,000 short names, or 20,000 of 255 letters.
+
+## A real folder for your own programs
+
+Copy [`RealFolder.cs`](RealFolder.cs) into the game. A program sees a folder of the device as it is, and so do your editor and your other tools.
+
+```csharp
+var folder = new RealFolder(path) { MostBytes = 50 << 20 };
+var services = new Services { More = folder.AddTo, Arguments = new[] { "scores", "Ada", "120" } };
+int code = Services.Run(services.Start(program, wasi));
+folder.Close();
+```
+
+- **Not for programs of others.** It keeps a mistake inside the folder: `..`, an absolute path and a link are refused. Nobody has attacked it.
+- **When the battery ends in the middle of a write,** a file has what the device made of it. Write beside the old file and rename, as in any program.
+- **`MostBytes` is no wall.** What somebody else writes there meanwhile does not count. Less than 0 is no limit.
+
+It passes the same official tests of WASI as `files.wasm`, and knows no links either. With `#define NO_LISTS` as its first line no program can list or remove a folder, and a game that does neither itself is 80 KB smaller. So much of .NET stands behind `Directory.GetFiles` and `Directory.Delete`. In a game that does not use `System.IO` at all it adds 10 KB more (`bench/own-files.sh`).
+
+## The shortest way
+
+A plugin or script of your own that only saves and loads needs no files, only [two functions of the game](../../docs/guests.md):
+
+```csharp
+[Guest("saves")]
+public sealed partial class Saves
+{
+    static string At(int slot) => Path.Combine(Application.persistentDataPath, "slot" + slot + ".json");
+    public void Save(int slot, string text) => File.WriteAllText(At(slot), text);
+    public string Load(int slot) => File.Exists(At(slot)) ? File.ReadAllText(At(slot)) : null;
+}
+```
+
+The number instead of a name is on purpose: no guest can say another path with it.
 
 ## A folder from before 2026-12-26
 
