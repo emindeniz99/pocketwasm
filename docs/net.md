@@ -1,12 +1,44 @@
 # In a .NET program or server
 
-From an empty folder to a plugin that answers requests. You need the .NET SDK 10 and Rust with `rustup target add wasm32-unknown-unknown`. Without Rust, [Try it](../README.md#try-it) has a plugin that is ready.
+From an empty folder to a plugin that answers requests. You need the .NET SDK 10 and Rust with `rustup target add wasm32-unknown-unknown`. Without Rust, begin with [a plugin that is ready](#a-plugin-that-is-ready).
 
 There is no package yet, so your project refers to a clone of this repository. Say where it is, and then begin in an empty folder:
 
 ```sh
 export WASM=~/csharp-wasm-core      # your clone
 ```
+
+## A plugin that is ready
+
+```sh run
+dotnet new console -o ready
+dotnet add ready reference $WASM/src/WasmCore/WasmCore.csproj
+```
+
+The plugin stands in the text below. It says something through a function of yours, `say`, and has a function of its own, `add`:
+
+```csharp ready/Program.cs
+using System;
+using WasmCore;
+
+// A plugin of 109 bytes. Yours is File.ReadAllBytes("plugin.wasm").
+byte[] file = Convert.FromBase64String("AGFzbQEAAAABDAJgAn9/AGACf38BfwIMAQRnYW1lA3NheQAAAwIBAQUDAQABBxACBm1lbW9yeQIAA2FkZAABCg8BDQBBCEEVEAAgACABagsLGwEAQQgLFUhlbGxvIGZyb20gdGhlIHBsdWdpbg==");
+var imports = new Imports().Add("game", "say", "ii:", c => { Console.WriteLine(c.Text(0)); return 0; });
+var store = new Store(new Limits { Fuel = 5_000_000, Bytes = 4 << 20 });   // steps for each call, and bytes in all
+var instance = new Instance(new Module(file), imports, store);
+Console.WriteLine(instance.Call("add", 2, 3));
+```
+
+```sh run
+dotnet run --project ready
+```
+
+```text
+Hello from the plugin
+5
+```
+
+`"ii:"` is the type of `say`: two whole numbers and no result. A text goes as two numbers, its place in the plugin's memory and its length, and `c.Text(0)` reads it.
 
 ## A first plugin
 
@@ -99,7 +131,7 @@ ends with 0
 - **`Write` gets what the program prints.** Without it one line on the standard error says that nobody listens.
 - **`strip=symbols` matters:** without it this small program is 2.2 MB, and with it 64 KB.
 - **Other languages:** C and C++ with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk), Go with `GOOS=wasip1 GOARCH=wasm`, Kotlin with the target `wasmWasi`. The C# is the same. [What each needs of the engine](languages.md#the-numbers): Kotlin wants garbage collection, exceptions and SIMD, which a plain build has.
-- **A program that opens files** ends in an error of its own here, such as `No such file or directory`. Give it a folder with [plugins/wasi](../plugins/wasi/README.md).
+- **A program that opens files** ends in an error of its own here, such as `No such file or directory`, also when it wants to make one: the class `Wasi` gives no files. Give it a folder with [plugins/wasi](../plugins/wasi/README.md).
 - **`unknown import: ...`** with another module than `wasi_snapshot_preview1` is a function that your game has to give, as `say` above. `module.ImportNames` lists them all.
 
 ## A server with plugins of customers
