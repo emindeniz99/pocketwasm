@@ -71,7 +71,7 @@ namespace WasmCore
                 memories = m.Items[2],
                 globals = m.Items[3];
             foreach (Item one in tables)
-                if (one.Min > one.Max && one.Max != long.MaxValue)
+                if (one.Min > one.Max)
                     Fail.Invalid("size minimum must not be greater than maximum");
             foreach (Item one in memories)
             {
@@ -91,7 +91,7 @@ namespace WasmCore
                 if (one.Min > one.Max)
                     Fail.Invalid("size minimum must not be greater than maximum");
             }
-#if !WASM_SWITCHING
+#if !WASM_SWITCHING && !WASM_NO_EXCEPTIONS
             foreach (Item one in m.Items[4])
                 if (one.Function.Results.Length > 0)
                     Fail.Invalid("non-empty tag result type");
@@ -188,7 +188,7 @@ namespace WasmCore
         void Pop(byte want)
         {
             byte t = Pop();
-            if (t != want && t != Any && want != Any)
+            if (t != want && t != Any)
                 Mismatch();
         }
 #endif
@@ -662,13 +662,10 @@ namespace WasmCore
                         Pop(Type.I32);
                         ValType x = Pop(),
                             y = Pop();
-                        if (
-                            x != Any && Type.IsReference(x)
-                            || y != Any && Type.IsReference(y)
-                            || x != y && x != Any && y != Any
-                        )
+                        // Nothing stands below an Any, so y is one too when x is.
+                        if (x != Any && Type.IsReference(x) || y != Any && Type.IsReference(y) || x != y && y != Any)
                             Mismatch();
-                        Push(x == Any ? y : x);
+                        Push(x);
                     }
                     break;
                 case Op.SelectTyped:
@@ -883,7 +880,8 @@ namespace WasmCore
                         break;
                     }
 #endif
-                    if (op >= Op.FirstLoad && op <= Op.LastStore)
+                    // The smaller ones have cases above, or the reader refused them.
+                    if (op <= Op.LastStore)
                     {
                         int access = Op.Access(op);
                         ValType t = (ValType)(Type.I32 - (access & 3));
@@ -911,8 +909,12 @@ namespace WasmCore
 
         void Copies(ValType to, ValType from)
         {
+#if !WASM_NO_MEMORIES
             // The length has the type of the shorter one.
             Three(to, from, to == from ? to : (ValType)Type.I32);
+#else
+            Three(to, from, Type.I32);
+#endif
         }
     }
 }

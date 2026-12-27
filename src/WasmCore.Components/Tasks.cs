@@ -933,10 +933,11 @@ namespace WasmCore
             return f.Host(new Call(this, caller, f.Type, top - Math.Max(f.Type.Params.Length, f.Type.Results.Length)));
         }
 
+        // One that runs lies on the stack while nesting is more than 0, so it stays.
         internal void Abandon(Thread one)
         {
             Execution x = one == null ? null : one.Run;
-            if (x != null && !x.IsDone && !x.Runs && (nesting == 0 || x.At < 0 || x.Apart >= 0))
+            if (x != null && !x.IsDone && (nesting == 0 || x.At < 0 || x.Apart >= 0))
                 Stop(x);
         }
 

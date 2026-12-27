@@ -136,7 +136,7 @@ namespace WasmCore
             for (int i = 0; i < Elements.Length; i++)
             {
                 Segment one = module.Elements[i];
-                if (!one.Active || !begin)
+                if (!one.Active || With.Snapshots && !begin)
                     continue;
                 int[] table = Table(one.Target).Items;
                 long at = Constant(r, one.Offset);
@@ -153,7 +153,7 @@ namespace WasmCore
             {
                 Segment one = module.Data[i];
                 DataLengths[i] = one.Length;
-                if (!one.Active || !begin)
+                if (!one.Active || With.Snapshots && !begin)
                     continue;
                 long to = Constant(r, one.Offset);
 #if !WASM_NO_MEMORIES
@@ -169,7 +169,7 @@ namespace WasmCore
             }
             Moves(begin);
             // Without the validator it can be anything.
-            Function start = begin && module.Start >= 0 ? (Function)Items[0][module.Start] : null;
+            Function start = (!With.Snapshots || begin) && module.Start >= 0 ? (Function)Items[0][module.Start] : null;
             if (start != null && start.Type.Key != ":")
                 Fail.Trap("the start function has parameters or results");
             return start;

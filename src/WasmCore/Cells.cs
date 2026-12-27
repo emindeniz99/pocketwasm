@@ -103,8 +103,10 @@ namespace WasmCore
         // The last cell that adds a constant to a global variable, or gives it such a sum.
         int movedAt;
 
+#if !WASM_NO_GC
         // The last jump that casts.
         int leaped;
+#endif
 
         // Where a constant of 32 bits was just put into a register, and into which.
         int constantAt,
@@ -171,12 +173,14 @@ namespace WasmCore
             Put((uint)x | (long)y << 32);
         }
 
+#if !WASM_NO_SIMD || !WASM_NO_GC
         // Four numbers more for it.
         void More(int p, int q, int r, int s)
         {
             Put((uint)p | (long)q << 32);
             Put((uint)r | (long)s << 32);
         }
+#endif
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         void Copy(int to, int from)
@@ -267,12 +271,14 @@ namespace WasmCore
         int Leap(int op, int x, int y)
         {
             int at = cn;
+#if !WASM_NO_GC
             if (op > 255)
             {
                 leaped = at;
                 Emit(op, 0, x, y);
             }
             else
+#endif
             {
                 x = In(x, 0);
                 if (IsShort(op))

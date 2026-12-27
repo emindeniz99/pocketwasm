@@ -255,12 +255,14 @@ namespace WasmCore
             return bytes;
         }
 
+#if !WASM_NO_SNAPSHOTS
         // Lets the code of all functions go.
         internal void Remake()
         {
             for (int i = 1; i < functionCount; i++)
                 Take(-Drop(Functions[i]));
         }
+#endif
 
 #if !WASM_NO_SERVICES
         // The steps that a C# function may use which a module called: those of the next frames too.
@@ -701,7 +703,7 @@ namespace WasmCore
         // False when the registers have grown: the main loop has to begin anew with them. After a tail call it does so in any case.
         bool Same(long[] had, Function f, int pc, int fp)
         {
-            if (had == Stack || pc == 0)
+            if (had == Stack || With.TailCalls && pc == 0)
                 return true;
             Stay(f, pc, fp);
             again = true;

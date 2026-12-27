@@ -168,7 +168,10 @@ namespace WasmCore
             cn = n = max = clean = floor = ln = 0;
             last = target = -1;
             // Never near cn.
-            constantAt = copyAt = sumAt = movedAt = leaped = -3;
+            constantAt = copyAt = sumAt = movedAt = -3;
+#if !WASM_NO_GC
+            leaped = -3;
+#endif
 #if !WASM_NO_EXCEPTIONS
             regionCount = clauseCount = 0;
 #endif
@@ -183,7 +186,7 @@ namespace WasmCore
                 int op = Next(module);
                 if (skip && !(dead == 0 && (op == Op.End || op == Op.Else)))
                 {
-                    if (op >= Op.Block && op <= Op.If || op == Op.TryTable)
+                    if (op >= Op.Block && op <= Op.If || With.Exceptions && op == Op.TryTable)
                         dead++;
                     else if (op == Op.End)
                         dead--;
@@ -483,7 +486,8 @@ namespace WasmCore
                     case 0xBF:
                         break;
                     default:
-                        if (op >= Op.FirstLoad && op <= Op.LastStore)
+                        // The smaller ones have cases above, or the reader refused them.
+                        if (op <= Op.LastStore)
                         {
                             int value = op >= Op.FirstStore ? Pop() : 0,
                                 at = Pop();
@@ -528,7 +532,7 @@ namespace WasmCore
 #endif
                         else if (op >= Op.MemoryInit)
                         {
-                            Take(op == Op.TableGrow || op == Op.MemoryDiscard ? 2 : 3);
+                            Take(op == Op.TableGrow || With.Memories && op == Op.MemoryDiscard ? 2 : 3);
 #if !WASM_NO_MEMORIES
                             Narrow(op);
 #endif
@@ -611,7 +615,7 @@ namespace WasmCore
                     return;
                 }
             }
-            compares = op > Op.I32Eqz && op <= Op.I32GeU;
+            compares = op <= Op.I32GeU;
             int y = Pop(),
                 x = Pop();
             compares = false;
@@ -1097,15 +1101,15 @@ namespace WasmCore
             {
                 if (from != to)
                 {
-                    int op = Op.CopyRange;
 #if !WASM_NO_SIMD
                     if (wide)
-                        op = Op.CopyRangeWide;
-#endif
-                    if (op == Op.CopyRange && !far)
-                        Put(op, to, from, k);
+                        Emit(Op.CopyRangeWide, to, from, k);
                     else
-                        Emit(op, to, from, k);
+#endif
+                    if (!far)
+                        Put(Op.CopyRange, to, from, k);
+                    else
+                        Emit(Op.CopyRange, to, from, k);
                 }
             }
             else if (k == 1)
@@ -1211,19 +1215,21 @@ namespace WasmCore
         // The registers of a call begin at L + n, which can be behind the window. An indirect one also reads the number of the function in a register.
         void Invoke(int op, int target, int register)
         {
-            if (op == Op.Call || op == Op.ReturnCall)
+            if (op == Op.Call || With.TailCalls && op == Op.ReturnCall)
             {
                 Row(op, target);
                 return;
             }
             register = In(register, 0);
-            if (op == Op.CallIndirect || op == Op.ReturnCallIndirect)
+#if !WASM_NO_FUNCTION_REFERENCES
+            if (op == Op.CallRef || op == Op.ReturnCallRef)
             {
-                Put(op, 0, register, target);
-                Put((long)(L + n) << 32);
-            }
-            else
                 Put(op, 0, register, L + n);
+                return;
+            }
+#endif
+            Put(op, 0, register, target);
+            Put((long)(L + n) << 32);
         }
 
         void Row(int op, int c)
@@ -1231,7 +1237,7 @@ namespace WasmCore
             if (L + n >= 1 << 24)
                 Fail.Limit("a function needs too many registers");
             // The last argument was just copied: the call does that, if the number of the function leaves room for the register.
-            if (op == Op.Call && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
+            if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
             {
                 long copy = code[--cn];
                 c |= Cell.D(copy) << 20;

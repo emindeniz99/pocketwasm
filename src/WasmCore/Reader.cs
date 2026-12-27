@@ -453,7 +453,7 @@ namespace WasmCore
                         Y = OneMemory();
                         break;
                     }
-                    if (op == Op.MemoryFill || op == Op.MemoryDiscard)
+                    if (op == Op.MemoryFill || With.Memories && op == Op.MemoryDiscard)
                     {
                         X = OneMemory();
                         break;
