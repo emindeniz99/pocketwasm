@@ -64,9 +64,9 @@ What `WASM_LOWERED` adds to *Tiny*, in bytes of a download (`tools/sizes.py`: IL
 | | Minimal | High |
 |---|---:|---:|
 | before | 4,887 | 4,935 |
-| now | 7,115 | 6,567 |
+| now | 7,100 | 5,942 |
 
-Waiting is some 1.5 of these 1.6 to 2.2 KB, and the owners of stacks are the rest. An app without the define grows by nothing, and the main loop is the same code. The define `WASM_ATOMICS` would have been 3.6 and 2.3 KB on top.
+Waiting is most of these 1.0 to 2.2 KB, and the owners of stacks are the rest. (The linker makes numbers of a few hundred bytes jump: *Tiny* itself is 0.3 to 1 KB larger in the same run, where the component got three lines.) An app without the define grows by nothing, and the main loop is the same code. The define `WASM_ATOMICS` would have been 3.6 and 2.3 KB on top.
 
 A game that wants the old size can leave the waiting out only together with all pausing, `WASM_NO_PAUSE`. A tick of its own for 1.5 KB seemed one choice too many.
 
