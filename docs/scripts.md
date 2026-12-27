@@ -6,7 +6,7 @@ A script engine is a module like any other: the game ships or downloads one file
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| The engine, zipped | 279 KB | 107 KB | 2,994 KB |
+| The engine, zipped | 276 KB | 103 KB | 2,994 KB |
 | | [ready in the repository](../plugins/guests/engines/LICENSES.md) | the same | you build it, on Linux x64 |
 
 In the app `ScriptHost` takes 30 to 32 KB, zipped, once for all three. An engine can come from your server.

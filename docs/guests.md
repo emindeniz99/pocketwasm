@@ -200,17 +200,38 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 | | JavaScript | Lua | Python |
 |---|---|---|---|
 | Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 19 KB joined to it | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
-| File | 620 KB, 279 zipped | 295 KB, 107 zipped. `LUA_OPT=-Os` makes 235, 96 zipped | 8,614 KB, 2,994 zipped |
+| File | 620 KB, 276 zipped | 260 KB, 103 zipped. `LUA_OPT=-Os` makes 206, 92 zipped | 8,614 KB, 2,994 zipped |
 | Needs | WASI | the part *Exceptions* | WASI |
 | Read, then started, on a PC | 7 and 6 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
 | Nine small games, geometric mean of their times | 122 ms | 32 ms | 59 ms |
-| the same, its busy functions as C# by [tools/to-csharp](../tools/to-csharp/README.md) | 13 ms, 144 KB more in the app | 4.3 ms, 148 KB | 8.8 ms, 450 KB |
+| the same, [its busy functions as C#](#make-scripts-fast) | 13 ms, 168 KB more in the app | 4.3 ms, 172 KB | 8.8 ms, 450 KB |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
 
-**As C#**, an engine runs seven to ten times as fast, and scripts stay text. One thing differs: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`.
+### Make scripts fast
+
+As C#, an engine runs scripts seven to ten times as fast and lets them call your class three to nine times as fast. Scripts stay text. For JavaScript, and for Lua with its names:
+
+1. Take `quickjs.wasm` and `quickjs.profile` from `plugins/guests/engines`, and ship this very `.wasm`. The profile names the functions that are busy, so the rest of the engine adds nothing to your app.
+2. `dotnet run -c Release --project tools/to-csharp -- quickjs.wasm FastQuickJs.cs -class FastQuickJs -profile quickjs.profile`
+3. Put `FastQuickJs.cs` into a folder with an Assembly Definition Reference to `WasmCore`, and set the define `WASM_COMPILED`.
+4. `FastQuickJs.Attach(module);` before you make the instance. It gives `false` for another file, which then runs as before.
+
+| One call from a script, IL2CPP on a PC | JavaScript | as C# | Lua | as C# |
+|---|---:|---:|---:|---:|
+| two numbers there, one back | 1.6 µs | 0.42 µs | 2.0 µs | 0.48 µs |
+| a short text there and back | 2.9 µs | 0.86 µs | 2.4 µs | 0.69 µs |
+| read a property | 1.2 µs | 0.33 µs | 1.0 µs | 0.29 µs |
+| a record with three fields there | 21 µs | 2.3 µs | 6.8 µs | 1.7 µs |
+| C# calls a function of the script | 2.4 µs | 0.81 µs | 3.6 µs | 1.3 µs |
+
+A record costs as much as five to ten calls with numbers, for each field crosses with its name. In a loop, give numbers.
+
+Your own profile serves better when you have it: build with `WASM_PROFILE`, play, and write `instance.Profile()` into a file. Scripts have to call your class in that time. A profile without calls leaves the way to C# interpreted, and calls are 1.2 to 1.9 times as fast then in the place of four.
+
+One thing differs as C#: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`. [How this was measured](research/2026-12-27-what-a-script-call-costs.md).
 
 **Python** is the CPython of python.org, so scripts have the whole language and 71 modules of its library, among them `json`, `re`, `dataclasses`, `enum`, `random`, `datetime` and `decimal`. [The report](research/2026-12-26-python.md) says why it is this one and what it costs. What to know:
 
