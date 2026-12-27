@@ -2,8 +2,8 @@ Faults for guests.py: a name, the file, what stands there, what stands there ins
 
 room by calling
 src/WasmCore.Guests/GuestMemory.cs
-- if (makesRoom) throw
-+ if (makesRoom && taken < 0) throw
+- if (makesRoom) throw Trap("a guest cannot call the game while it makes room for a value");
++ if (makesRoom && taken < 0) throw Trap("a guest cannot call the game while it makes room for a value");
 
 no limit for what the arguments take
 src/WasmCore.Guests/GuestMemory.cs
@@ -337,8 +337,8 @@ src/WasmCore.Guests/GuestMemory.cs
 
 an answer costs a plugin nothing
 src/WasmCore.Guests/GuestMemory.cs
-- if (!isLate) call.Spend(four[3] >> 2);
-+ if (!isLate) call.Spend(0);
+- Spend(four[3] >> 2);
++ Spend(0);
 
 an object in a record stays
 src/WasmCore.Guests/GuestMemory.cs
@@ -379,3 +379,43 @@ casts are checked
 src/WasmCore.Guests/Generator/Writer.cs
 - Line("unchecked");
 + Line("");
+
+a guest is called while it makes room
+src/WasmCore.Guests/GuestMemory.cs
+- if (makesRoom) throw Trap("a guest cannot be called while it makes room for a value");
++ if (makesRoom && taken < 0) throw Trap("a guest cannot be called while it makes room for a value");
+
+an answer comes in the middle of a call
+src/WasmCore.Guests/GuestHost.cs
+- if (!one.Task.IsCompleted || !one.Store.IsOpen)
++ if (!one.Task.IsCompleted)
+
+a guest never gets its room back
+src/WasmCore.Guests/GuestCalls.cs
+- if (ends[member] != null) { one[0] = result;
++ if (member < 0) { one[0] = result;
+
+a guest offers a function with other registers
+src/WasmCore.Guests/GuestCalls.cs
+- if (f == null || f.Signature != signature) throw
++ if (f == null) throw
+
+a guest without a function
+src/WasmCore.Guests/GuestCalls.cs
+- if (f == null && canLack) continue;
++ if (f == null) continue;
+
+an answer to a guest that runs is read for nothing
+src/WasmCore.Guests/GuestMemory.cs
+- if (caller.Store.IsBusy)
++ if (taken < 0)
+
+the error of a guest is a value
+src/WasmCore.Guests/Generator/Writer.cs
+- if (m.CanFail) { Line("if (m.Which(m.Byte(to), 2) != 0)");
++ if (m.CanFail) { Line("if (false)");
+
+the arguments of a guest's function in memory lie close
+src/WasmCore.Guests/Generator/Writer.cs
+- size = Shape.Up(size, a.Shape.Align); at.Add(size);
++ at.Add(size);

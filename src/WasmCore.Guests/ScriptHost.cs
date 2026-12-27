@@ -527,7 +527,7 @@ namespace WasmCore
         internal int Await(AnyTask task, Action<Packed, AnyTask> end)
         {
             int number = ++nextTask;
-            Wait(task, t =>
+            Wait(engine.Store, task, t =>
             {
                 Begin();
                 try

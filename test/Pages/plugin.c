@@ -29,4 +29,8 @@ EXPORT(shop) void shop(void) {
     ask("Buy?", 4, buttons, 2, result);
     if ((result[0] & 255) == 1 && result[1] == 0) buy();
 }
+#define OFFERS(n) __attribute__((export_name("guest:shop/shop#" n)))
+static int answer[3], list[3];
+OFFERS("offers") int *offers(int level) { list[0] = (int)"sword"; list[1] = 5; list[2] = level; answer[0] = (int)list; answer[1] = 1; return answer; }
+OFFERS("buy") int *buy_one(const char *name, int length) { answer[0] = 0; answer[1] = (int)"you have a sword"; answer[2] = length == 5 ? 16 : 0; return answer; }
 #endif

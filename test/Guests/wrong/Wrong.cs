@@ -71,3 +71,51 @@ public sealed partial class Good
 
     public void Over(string x) { }
 }
+
+[GuestExports("offers")]
+public sealed partial class Offers
+{
+    public partial void Works();
+
+    public partial System.Threading.Tasks.Task<int> Later();
+
+    public partial Good Object();
+
+    public partial DateTime When();
+
+    private partial int Closed();
+
+    public partial int Twice(int x);
+
+    [Guest("twice")]
+    public partial int Again(int x);
+}
+
+[GuestExports("nothing")]
+public sealed partial class NoFunctions { }
+
+[GuestExports("no name")]
+public sealed partial class NoName
+{
+    public partial void F();
+}
+
+[GuestExports("both"), Guest("both2")]
+public sealed partial class Both
+{
+    public partial void F();
+}
+
+[GuestExports("made")]
+public sealed partial class HasConstructor
+{
+    public HasConstructor() { }
+
+    public partial void F();
+}
+
+[GuestExports("good")]
+public sealed partial class NameOfAnother
+{
+    public partial void F();
+}

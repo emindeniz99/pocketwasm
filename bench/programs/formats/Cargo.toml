@@ -1,0 +1,31 @@
+[package]
+name = "formats"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[features]
+json = ["dep:serde", "dep:serde_json"]
+messagepack = ["dep:serde", "dep:rmp-serde"]
+cbor = ["dep:serde", "dep:ciborium"]
+protobuf = ["dep:prost"]
+flatbuffers = ["dep:flatbuffers"]
+unchecked = ["flatbuffers"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"], optional = true }
+serde_json = { version = "1", optional = true }
+rmp-serde = { version = "1", optional = true }
+ciborium = { version = "0.2", optional = true }
+prost = { version = "0.14", optional = true }
+flatbuffers = { version = "25", optional = true }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

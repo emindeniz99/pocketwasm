@@ -28,6 +28,24 @@ namespace WasmCore
     /// <summary>An exception of this method is an answer for compiled guests: the function gives a result with the message in place of the value. Without it the exception passes through the module and reaches the game. Scripts get an error either way.</summary>
     [AttributeUsage(AttributeTargets.Method)]
     public sealed class GuestCanFailAttribute : Attribute { }
+
+    /// <summary>
+    /// The functions that a compiled plugin offers to the game. The class is partial, and so is each of its methods: <c>public partial string Greet(string name);</c>. A source generator writes them, and a constructor that takes the plugin.
+    /// <para>With <see cref="GuestCanFailAttribute"/> a method throws a <see cref="GuestFailed"/> when the plugin gives an error.</para>
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class)]
+    public sealed class GuestExportsAttribute : Attribute
+    {
+        /// <param name="name">Such as "shop" for the interface guest:shop/shop, or the whole name of an interface that somebody else wrote: "aprv:verifier/verify@0.2.0".</param>
+        public GuestExportsAttribute(string name) { }
+    }
+
+    /// <summary>A plugin gave an error in place of a value. The plugin goes on, and the message is its own.</summary>
+    public sealed class GuestFailed : Exception
+    {
+        public GuestFailed(string message)
+            : base(message) { }
+    }
 }
 
 // Only generated code uses what is in here.

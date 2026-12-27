@@ -6,7 +6,7 @@ in the place of the core. `where.py` lists the functions that make the differenc
 `speed.sh` runs 20 programs, small ones in C and JavaScript in QuickJS, on this core and on [WaaS](https://github.com/ruccho/WaaS) and [WACS](https://github.com/kelnishi/WACS), which it downloads by hash. Each engine is linked in several orders, because the place of a function alone changes its time by some percent.
 Leave the machine alone meanwhile. `ONLY=fib` runs one of them; `speed.sh before=FOLDER ours` compares with another checkout.
 
-`guests.sh` measures classes with `[Guest]`: the time and the garbage of a call from a plugin in C, from QuickJS and from Lua. `guest-size.sh` says what they add to a game.
+`guests.sh` measures classes with `[Guest]`: the time and the garbage of a call from a plugin in C, from QuickJS and from Lua. `guest-size.sh` says what they add to a game. `formats.sh` compares ten forms for the same values, from the layout of WIT to JSON: [what came out](../docs/research/2026-12-27-ways-to-pass-values.md).
 
 `web.sh` brings Unity's own emscripten. With `WEB=js` or `WEB=wasm` the scripts then build for a browser, and `web.mjs` runs such a program in Playwright's Chromium. It has no engine of Unity around it, and one long run in the place of frames. `CHECKS=off` leaves out il2cpp's checks of arrays and of null, as Unity does for WebGL at first.
 

@@ -201,6 +201,8 @@ The half for scripts has more to do: it reads values of any kind, says what is w
 - **One lambda for each member** was the obvious code. It made a class for plugins four times as large as the same class for scripts, which have one `switch`.
 - **Unity's package has a namespace `WasmCore.Scripts`**, so our first name for `ScriptHost` did not compile there. Only the package's own check found it.
 
+**Later:** [other formats, old games with new plugins, and the other direction](2026-12-27-ways-to-pass-values.md).
+
 ## Not done
 
 - Python. Its engine needs a file like `lua.c`; C# is ready.
