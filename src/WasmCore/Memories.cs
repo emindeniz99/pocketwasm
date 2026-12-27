@@ -23,14 +23,14 @@ namespace WasmCore
                 Emit(Op.CheckPlace, M << 8 | bytes, a, X);
             }
             if (M != 0)
-                Emit(Op.UseMemory, M, 0, 0);
+                Put(Op.UseMemory, 0, 0, M);
             return a;
         }
 
         void Reached()
         {
             if (M != 0)
-                Emit(Op.UseMemory, 0, 0, 0);
+                Put(Op.UseMemory, 0, 0, 0);
         }
 
         // The register behind the operands gets the 32 bits.

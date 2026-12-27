@@ -36,6 +36,7 @@ This is the list of 2026-12-27. Each folder of attacks has a `known.txt` with th
 ## What `Limits.Bytes` does not count
 
 - **Reading a file** comes before there is a store. It took up to 44 times the size of the file in what we tried, and its lists take 256 MB at most: `new Module(file, true, 16 << 20)` allows less.
+- **One store for each stranger.** In a shared one, a plugin can take the memory and the turn of the others. [One store or many](stores.md).
 - **The registers of a store** are 1 MB. `Limits.Registers = 1 << 14` makes it 128 KB, and a plugin that needs more ends in a `WasmTrap`.
 - **What your own functions keep.**
 

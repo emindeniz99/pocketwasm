@@ -82,8 +82,8 @@ References.cs
 
 a jump with a value forgets to move it
 References.cs
-< int over = cn;\n\t\t\tEmit(Opposite(jump), -1, jumpA, jumpB);\n\t\t\tGo(l);
-> int over = cn;\n\t\t\tEmit(Opposite(jump), -1, jumpA, jumpB);\n\t\t\tJump(Op.Br, 0, 0, l);
+< int over = Leap(jump, jumpA, jumpB); Go(l);
+> int over = Leap(jump, jumpA, jumpB); Jump(Op.Br, 0, 0, l);
 
 a constant has no register
 References.cs
@@ -102,8 +102,8 @@ Externs.cs
 
 a reference is not checked for null
 Interpreter.cs
-< case Op.RefAsNonNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
-> case Op.RefAsNonNull: break;
+< case Op.NotNull: if ((int)s[fp + i.A] == 0) Fail.Trap("null reference"); break;
+> case Op.NotNull: break;
 
 registers are no roots
 Heap.cs
@@ -247,8 +247,8 @@ Interpreter.cs
 
 a jump after a test goes the wrong way when it is the opposite
 Compiler.cs
-< if (jump == Op.BrOnCast) return Op.BrOnCastFail;
-> if (jump == Op.BrOnCast) return Op.BrOnCast;
+< jump = Op.BrOnCast + Op.BrOnCastFail - jump;
+> ;
 
 a test before an if is turned around
 Compiler.cs
@@ -317,12 +317,12 @@ Module.cs
 
 a cast behind a block is left out because of a jump in front of its end
 Objects.cs
-< if (cn == 0 || target == cn ||
-> if (cn == 0 ||
+< if (target == cn ||
+> if (
 
 a cast to another type is left out behind a jump
 Objects.cs
-< || code[cn - 1].B != Y) Emit
+< || jumpB != Y) Emit
 > ) Emit
 
 a relaxed product with the other sign keeps its sign
@@ -500,6 +500,11 @@ Joiner.cs
 < store.Tidy();\n#endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");
 > #endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");\n\t\t\tstore.Tidy();
 
+a jump of a cast does not look at the fuel
+Interpreter.cs
+< go = ~go - pc; goto Taken;
+> go = ~go - pc; Fuel += go; pc += go; break;
+
 the objects of a paused call are gone when another one took its place
 Heap.cs
 < Mark((int)x.Registers[k], ref n);
@@ -517,7 +522,7 @@ Store.cs
 
 a function clears its own arguments
 Store.cs
-< from = Math.Max(clean, fp + f.Type.Params.Length);
+< from = Math.Max(clean, variables);
 > from = clean;
 
 nobody owns a stack
@@ -562,7 +567,7 @@ Stacks.cs
 
 registers of a new stack show what stood there
 Stacks.cs
-< clean = Math.Min(clean, entry);
+< clean = Math.Min(clean, fp + 1);
 > 
 
 a stack has the place of another in the list
@@ -579,6 +584,11 @@ registers of a stack that goes on show what stood there
 Stacks.cs
 < Array.Clear(Stack, end, most - end);
 > ;
+
+a function with a loop keeps what stood in its registers for constants
+Interpreter.cs
+< for (int k = f.Given; k < f.Locals; k++)
+> for (int k = f.Given; k < (f.Constants == null ? f.Locals : f.Locals - Compiler.MostKept); k++)
 
 the collection at a call does not reach the reference the call carries
 Store.cs

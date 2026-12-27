@@ -45,7 +45,7 @@ static class Component_
         tests.Same("version 1 from the device", Shown(Start(1)), "version 1");
         // The team raises the lowest version, by its configuration. The new one ends at its start.
         string first = Shown(Start(3));
-        tests.Check("version 3 ends at its start", first.StartsWith("nothing runs"), first);
+        tests.Same("version 3 ends at its start: the one before runs", first, "version 1");
         // The team puts version 1 back on the server and into the configuration.
         UnityWebRequest.Server[url] = file(1);
         WasmBehaviour b = Start(1);

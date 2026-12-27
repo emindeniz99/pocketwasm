@@ -6,7 +6,7 @@ using AnyTask = System.Threading.Tasks.Task;
 
 namespace WasmCore
 {
-    /// <summary>What C# keeps for one guest: the objects that it holds, and the tasks that it waits for. Each instance has one of its own. <see cref="ScriptHost"/> is the one for a script engine.</summary>
+    /// <summary>What C# keeps for one guest: the objects that it holds, and the tasks that it waits for. Each instance has one of its own, and the next version of a plugin gets a new one. <see cref="ScriptHost"/> is the one for a script engine.</summary>
     public class GuestHost
     {
         /// <summary>The most bytes that the arguments of one call may take in C#.</summary>
@@ -93,6 +93,7 @@ namespace WasmCore
         /// <summary>Gives the guest the answers of the tasks that have ended. Call it in each frame, on the thread of the instance. While a call that <see cref="Function.Begin"/> made stands in the middle of its work, answers stay for a later Update, see <see cref="Store.AnyOrder"/>. So they do when those before them have used as many steps as one call may have, <see cref="Limits.Fuel"/>.</summary>
         public void Update()
         {
+            Back();
             // What an answer sets going gets its turn in the next call.
             long until = orders,
                 spent = 0;
@@ -101,6 +102,7 @@ namespace WasmCore
             {
                 if (one.IsOut)
                     continue;
+                // The game stopped it, and the place of the answer can belong to somebody else.
                 if (one.IsGone)
                 {
                     Remove(one);
@@ -120,6 +122,9 @@ namespace WasmCore
                     return;
             }
         }
+
+        // An engine that was stopped goes back to what it remembered, when it could not do so at once.
+        internal virtual void Back() { }
 
         void Add(Waiting one)
         {

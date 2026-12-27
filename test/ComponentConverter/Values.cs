@@ -463,6 +463,60 @@ static class ValueTests
             );
     }
 
+    // How often a component is asked for memory, and for how much: it can see that. The numbers are those of the loader; the last one is for the answer of C#, which asks once.
+    static void Asked(ComponentModule component)
+    {
+        var one = new ComponentInstance(component, new ComponentImports().Add("say", c => c[0]));
+        string got = "";
+        foreach (
+            var (outer, inner) in new[]
+            {
+                ("narrow", "eight"),
+                ("wide", "sixteen"),
+                ("odd", "latin"),
+                ("large", "eight"),
+            }
+        )
+        {
+            foreach (string text in new[] { "aaaa", "aaa\u00e9", "\u4e00a" })
+            {
+                one.Call(inner + "-asked");
+                one.Call(outer, text);
+                got += one.Call(inner + "-asked") + " ";
+            }
+            got += "| ";
+        }
+        Same(
+            got,
+            "404 4120505 2060404 | 808 100808 80404 | 404 50404 4080404 | 404 4080505 2060404 | ",
+            "the sizes that a text asks for"
+        );
+    }
+
+    static void Flow(ComponentModule component)
+    {
+        var one = new ComponentInstance(component, null);
+        ComponentStream texts = one.Stream("first", 0, out ComponentStream into);
+        ComponentCall call = one.Begin("first", texts);
+        call.Run(100000);
+        into.Write(new object[] { "a \u4e00", "b" });
+        call.Run(100000);
+        Same(call.Result + " " + into.IsClosed, "a \u4e00 True", "a stream of texts and nothing beside it");
+    }
+
+    // For a game that knows the functions, a place is one in the first memory.
+    static void Order(byte[] module)
+    {
+        string said = "";
+        var imports = new Imports().Add("test:game/log@1.0.0", "log", "ii:", c =>
+        {
+            said = Encoding.UTF8.GetString(c.Memory.Read(c.Int(0), c.Int(1)).ToArray());
+            return 0;
+        });
+        new Instance(new Module(module), imports).Call("go");
+        Same(said, "right", "the memory of the function of the game is the first one");
+    }
+
     static string Escaped(string text)
     {
         var b = new StringBuilder();
@@ -586,6 +640,17 @@ static class ValueTests
         Memories(Get("memories"));
         GamesResources(Get("lone"), Get("lends"));
         Texts(Get("texts"));
+        Asked(Get("texts"));
+        Flow(Get("flow"));
+        Same(
+            Error(() => Program.Convert(tool, true, File.ReadAllBytes(Path.Combine(folder, "flow.wasm"))))
+                .Split(':')
+                .Last()
+                .Trim(),
+            "a stream or a future",
+            "a stream for a game that knows the functions"
+        );
+        Order(Program.Convert(tool, true, File.ReadAllBytes(Path.Combine(folder, "order.wasm"))));
         Edges(Get("edges"));
         Leaks(component);
         Uses(Get("uses", "things"));

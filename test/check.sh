@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check.sh [PART...]: all tests on .NET, side by side, or some parts of them. Ends with 1 when one fails. Ten minutes with 4 cores.
-#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, and what goes into modules for a browser
+#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, and what goes into modules for a browser
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   guests      classes with [Guest]: plugins, scripts, the types for editors, a sample in five languages, and attacks on all of it
@@ -48,6 +48,8 @@ if part core; then
   start grows "$here/grows.sh"; wait_for grows
   python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"; wait_for links
+  # The converter of components that lies in the repository is the one of its sources.
+  start made node "$here/../plugins/components/made/made.mjs" -check; wait_for made
   start where node "$here/Where/where.mjs"; wait_for where
   start wasi "$here/Wasi/run.sh"; wait_for wasi
   start started "$here/../tools/started/test/run.sh"; wait_for started
@@ -101,6 +103,7 @@ if part languages; then
   # Programs that others published. The database in a file wants the wasi-sdk that languages brought.
   start ready "$here/../samples/ready/run.sh"; wait_for ready; start sqlite "$here/../samples/sqlite/run.sh"; wait_for sqlite
   start published "$here/Published/run.sh"; wait_for published
+  start write-component python3 "$here/Pages/pages.py" own; wait_for write-component
   start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
 fi
 if part lower; then

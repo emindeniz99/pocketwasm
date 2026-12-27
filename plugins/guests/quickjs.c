@@ -178,9 +178,12 @@ static int put_object(JSValueConst v, int deep) {
     return bad ? -1 : 0;
 }
 
+// While an answer for C# is written, all numbers go as double. Whether QuickJS keeps one as a whole number inside is not for a game to see.
+static int answers;
+
 static int put(JSValueConst v, int deep) {
     switch (JS_VALUE_GET_NORM_TAG(v)) {
-    case JS_TAG_INT: g_put_head(G_WHOLE, JS_VALUE_GET_INT(v)); return 0;
+    case JS_TAG_INT: if (answers) g_put_float(JS_VALUE_GET_INT(v)); else g_put_head(G_WHOLE, JS_VALUE_GET_INT(v)); return 0;
     case JS_TAG_BOOL: g_put(JS_VALUE_GET_BOOL(v) ? G_TRUE : G_FALSE); return 0;
     case JS_TAG_NULL: case JS_TAG_UNDEFINED: g_put(G_NULL); return 0;
     case JS_TAG_FLOAT64: g_put_float(JS_VALUE_GET_FLOAT64(v)); return 0;
@@ -452,8 +455,12 @@ static void *answer(JSValue v, int start, int is_script) {
     }
     g_used = start;
     int at = g_open(G_GOOD);
-    int is_error = JS_IsException(v);
-    if (!is_error && put(v, 0) < 0) {
+    int is_error = JS_IsException(v), had = answers;
+    answers = 1;
+    int bad = !is_error && put(v, 0) < 0;
+    // A script inside of this one can have ended meanwhile.
+    answers = had;
+    if (bad) {
         g_used = at + 5;
         // The last line of a script has some value, such as a function, and nobody asked for it.
         if (is_script) { JS_FreeValue(ctx, JS_GetException(ctx)); g_put(G_NULL); }
@@ -558,11 +565,12 @@ GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
 GUEST_EXPORT("guest_collect") void guest_collect(void) { release(floor_); JS_RunGC(rt); }
 
 // After a saved state: the objects of that time are gone, and nobody answers what was asked.
-GUEST_EXPORT("guest_forget") void guest_forget(void) {
+GUEST_EXPORT("guest_forget") int guest_forget(void) {
     for (int i = g_root_count + 1; i < live_count; i++) if (!JS_IsUndefined(live[i])) { JS_SetOpaque(live[i], NULL); live[i] = JS_UNDEFINED; }
     held_count = floor_ = 0;
     while (waiting_count) { struct waiting *w = &waiting[--waiting_count]; if (JS_IsUndefined(w->resolve[0])) continue; JS_FreeValue(ctx, w->resolve[0]); JS_FreeValue(ctx, w->resolve[1]); }
     waiting_dead = 0;
+    return g_sum;
 }
 
 // What quickjs-wasi wants of its host. No script needs them here: there are no modules to load, the time zone is UTC, and fuel stops what runs too long.

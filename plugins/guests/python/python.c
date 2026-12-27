@@ -687,12 +687,13 @@ GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
 
 GUEST_EXPORT("guest_collect") void guest_collect(void) { Py_CLEAR(given); PyGC_Collect(); }
 
-GUEST_EXPORT("guest_forget") void guest_forget(void) {
+GUEST_EXPORT("guest_forget") int guest_forget(void) {
     turn++;
     for (int i = g_root_count + 1; i < live_size; i++) live[i] = NULL;
     PyDict_Clear(waiting);
     seed();
     PyErr_Clear();
+    return g_sum;
 }
 
 // There are no files, and nothing to wait for. So the module asks its host for the clock, random numbers and its end, and for the functions of guest.h. 8: no such file is open. 52: there is no such function.

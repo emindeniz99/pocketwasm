@@ -886,15 +886,6 @@ static List reallocs;
 static u32 slotless(Ref *r) { if (!r) return 0; for (u32 i = 0; i < reallocs.n; i++) if (reallocs.at[i] == r) return i; push(&reallocs, r); use(r); return reallocs.n - 1; }
 static int begins(Name n, const char *with) { u32 l = length(with); return n.n >= l && memcmp(n.p, with, l) == 0; }
 
-// The streams between the game and a component.
-static List gamesStreams;
-static void streamsOf(Type *t) {
-	if (!t || !t->hasStream) return;
-	for (u32 i = 0; i < gamesStreams.n; i++) if (gamesStreams.at[i] == t) return;
-	push(&gamesStreams, t);
-	if (!talks) needsClass("a stream or a future");
-	if (t->kind != STREAM && t->kind != FUTURE) { for (u32 i = 0; i < t->of.n; i++) streamsOf(t->of.at[i]); return; }
-}
 // Whether the game cannot give or take it: an error context, or a stream of resources or of streams.
 static int isUnknown(Type *t) {
 	if (!t || !t->hasStream) return 0;
@@ -906,11 +897,10 @@ static int isUnknown(Type *t) {
 static int hasUnknown(Type *f) { int is = isUnknown(f->result); for (u32 i = 0; i < f->of.n; i++) is |= isUnknown(f->of.at[i]); return is; }
 static u32 describe(Type *t);
 static void useForGame(Type *f) {
-	streamsOf(f->result);
-	for (u32 i = 0; i < f->of.n; i++) streamsOf(f->of.at[i]);
-	int has = owns(f->result);
-	for (u32 i = 0; i < f->of.n; i++) has |= owns(f->of.at[i]);
+	int has = owns(f->result), flows = f->result && f->result->hasStream;
+	for (u32 i = 0; i < f->of.n; i++) { Type *t = f->of.at[i]; has |= owns(t); flows |= t->hasStream; }
 	useResources(f);
+	if (flows && !talks) needsClass("a stream or a future");
 	if (has && !talks) needsClass("a resource that several parts use, or one of its own");
 }
 

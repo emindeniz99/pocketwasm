@@ -49,7 +49,7 @@ def expectations():
     if ATOMICS:
         choices = [("where simd atomics operations", 1), ("where simd tail exceptions memories atomics", 2000), ("atomics", 1000)]
     else:
-        choices = [("where simd operations", 40), ("", 1200), ("where simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions damage", 6000)]
+        choices = [("where simd operations", 40), ("", 1200), ("where simd tail exceptions", 1200), ("simd", 1200), ("tail exceptions", 2000), ("simd tail exceptions many", 1200), ("simd tail exceptions damage", 6000)]
     for i, (parts, count) in enumerate(choices):
         file = cache / ("faults-%s%d-%d-%d.txt" % ("atomics-" if ATOMICS else "", i, count, hash_of(project / "test/Random/make.js")))
         if not file.exists():

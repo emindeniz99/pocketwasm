@@ -41,12 +41,17 @@ One line is new in the list of known faults, for five partners in **one** store:
 
 The main loop hands a C# function to `Store.Further` when more than four calls stand on the thread, so that it is not on the stack itself. That way did not know that a function can wait there: nothing could wait so deep, because each store counted for itself. With one count it can, and then the function that had called was lost. The long run of `test/AttackTasks` found it, in 159 of 300 mixed games. The quick tests had all been right.
 
+## Tests
+
+- **On a746fc2d with its jump repaired and the core at a520211f:** `test/check.sh`; `test/il2cpp.sh safety stacks use tasks`; the 128 planted faults of `Visit`, `Interpreter`, `Pause` and `Store`. All right but two of the faults, which nobody noticed.
+- **Those two are repaired in the first patch.** One aimed at a line that only builds with modules as C# still have. The other was a gap since the cells: no test gave a module all steps that there are and let it jump far.
+- **On 306c8c56 with the core at 78f59725, as the patches stand here:** `test/Safety`, `Stacks` and `Use`, and `test/il2cpp.sh safety`.
+
 ## To take it in
 
-Three patches in [after-the-fast-form](scripts/after-the-fast-form), one after the other with `git apply --3way`, on the fast form at a746fc2d joined with the core at a520211f:
+Two patches in [after-the-fast-form](scripts/after-the-fast-form), one after the other with `git apply --3way`, on the fast form at 306c8c56 joined with the core at 78f59725:
 
 | | |
 |---|---|
-| `1-jump.patch` | the comparison that [the second look](2026-12-27-second-look-at-the-cells.md) found, in `Interpreter.cs`, `tools/checks.py` and two planted faults |
-| `2-registers.patch` | [registers that begin small](2026-12-27-registers-that-grow.md) |
-| `3-thread.patch` | this page, with its texts in `use.md`, `decisions.md`, `how-it-works.md`, `security-check.md` and the changelog |
+| `1-registers.patch` | [registers that begin small](2026-12-27-registers-that-grow.md) |
+| `2-thread.patch` | this page, with its texts in `use.md`, `decisions.md`, `how-it-works.md`, `security-check.md` and the changelog |

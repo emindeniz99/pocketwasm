@@ -149,6 +149,15 @@ namespace WasmCore.Guests.Generator
             return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
         }
 
+        // FNV-1a. A saved state has it, so that the next version of the game knows whether its members still have the same numbers.
+        static int SumOf(string s)
+        {
+            uint r = 2166136261;
+            foreach (char c in s)
+                r = unchecked((r ^ c) * 16777619);
+            return unchecked((int)r);
+        }
+
         void TypeText(string root, string lines, string above, IEnumerable<string> uses, bool hides)
         {
             Line(
@@ -163,6 +172,8 @@ namespace WasmCore.Guests.Generator
                     + (root == null ? "null" : Quote(root))
                     + ", "
                     + Quote(lines)
+                    + ", "
+                    + SumOf(root + "\n" + lines)
                     + ", "
                     + (above ?? "null")
                     + ", () => new "

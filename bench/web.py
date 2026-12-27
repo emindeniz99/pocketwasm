@@ -6,10 +6,15 @@ new: exceptions, vectors and conversions of WebAssembly itself, as "Target WebAs
 OPT: -O3 or -Oz. The flags come from the names in Unity's build program and from its documentation, not from a log of the editor; so a size here is near that of a game and not the same.
 Nothing of DATA, OUT and RUNTIME may be published.
 """
+import fcntl
+import hashlib
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
+import time
 
 data, cpp, out, runtime = (Path(p).resolve() for p in sys.argv[1:5])
 new = "new" in sys.argv[5:]
@@ -18,6 +23,8 @@ lib, gc, sdk = il2cpp / "libil2cpp", il2cpp / "external/bdwgc", web / "BuildTool
 cache = runtime.parent / ("emscripten-" + data.name)
 cache.mkdir(parents=True, exist_ok=True)
 node = subprocess.run(["sh", "-c", "command -v node"], capture_output=True, text=True).stdout.strip()
+lock = open(cache / "lock", "w")
+fcntl.flock(lock, fcntl.LOCK_EX)  # Two programs at one time would both write the files that all share.
 (cache / "config").write_text("LLVM_ROOT = '%s'\nBINARYEN_ROOT = '%s'\nNODE_JS = '%s'\nCACHE = '%s'\n" % (sdk / "llvm", sdk / "binaryen", node, cache / "cache"))
 os.environ["EM_CONFIG"] = str(cache / "config")
 os.environ["EMCC_SKIP_SANITY_CHECK"] = "1"
@@ -66,5 +73,32 @@ def ninja(folder, lines):
 
 shared, lines = compiled(runtime, sources)
 ninja(runtime, lines)
-own, lines = compiled(out, {"generated": sorted(cpp.glob("*.cpp")) + sorted(cpp.glob("*.c"))})
+fcntl.flock(lock, fcntl.LOCK_UN)
+# What il2cpp made of .NET and UnityEngine is the same in many programs, so its objects stay, as in build.py.
+objects = runtime.parent / "objects"
+objects.mkdir(exist_ok=True)
+for old in objects.iterdir():
+    if old.stat().st_mtime < time.time() - 14 * 86400:
+        old.unlink(missing_ok=True)
+base = hashlib.sha256(("emscripten " + str(sdk) + common + flags["generated"]).replace(str(cpp), "").encode())
+for h in sorted(f for f in cpp.rglob("*") if f.is_file() and f.suffix not in (".c", ".cpp")):
+    base.update(h.name.encode() + h.read_bytes())
+own, lines, new = [], [], {}
+for f in sorted(cpp.glob("*.cpp")) + sorted(cpp.glob("*.c")):  # in this order into the program, wherever the object is
+    made, line = compiled(out, {"generated": [f]})
+    if re.match(r"(mscorlib|System|Mono|UnityEngine|Generics|GenericMethods)[\w.]*\.cpp$", f.name):
+        one = base.copy()
+        one.update(f.name.encode() + f.read_bytes())
+        kept = objects / (one.hexdigest()[:40] + ".o")
+        if kept.exists():
+            os.utime(kept)
+            own.append(str(kept))
+            continue
+        new[made[0]] = kept
+    own += made
+    lines += line
 ninja(out, lines + ["build %s: link %s" % (out / "app.js", " ".join(own + shared))])
+for made, kept in new.items():
+    part = kept.with_suffix(".%d" % os.getpid())
+    shutil.copyfile(made, part)
+    os.replace(part, kept)

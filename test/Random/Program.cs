@@ -532,6 +532,7 @@ static class Program
             feature =
                 why.Contains("only ")
                 || why.Contains(" took out ")
+                || why.Contains(" needs a build with ")
                 || why == "malformed memop flags"
                 || why.StartsWith("illegal opcode", StringComparison.Ordinal)
                 || why == "malformed value type"

@@ -1,5 +1,5 @@
 // make.js SEED COUNT PARTS: makes random WebAssembly modules, runs them in V8 and prints the modules with what V8 did, for Program.cs. The same SEED gives the same modules.
-// PARTS: some of "simd tail exceptions memories atomics", or nothing. memories: three of them, the last one with addresses of 64 bits. atomics: instructions of the proposal for threads, and shared memories. And one of these for another kind of test:
+// PARTS: some of "simd tail exceptions memories atomics many", or nothing. memories: three of them, the last one with addresses of 64 bits. atomics: instructions of the proposal for threads, and shared memories. many: most functions have some 4,000 variables more than they use, so that the core cannot name all registers with 12 bits. And one of these for another kind of test:
 //   where: beside any of these: a trap also says which functions it ended, and where each was.
 //   alone: beside any of these: the two modules have nothing to do with each other, and export only what a browser below C# can give: numbers. test/Browser uses them.
 //   operations: each plain operation with all pairs of edge values, each vector operation with COUNT vectors, each memory operation at the ends of the memory.
@@ -15,7 +15,7 @@ const fs = require("fs");
 let state = Number(process.argv[2]) || 1;
 const COUNT = Number(process.argv[3]) || 10, PARTS = (process.argv[4] || "").split(/[ ,]+/);
 const WHERE = PARTS.includes("where"); if (WHERE) Error.stackTraceLimit = Infinity;
-const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories"), ATOMICS = PARTS.includes("atomics"), ALONE = PARTS.includes("alone");
+const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories"), ATOMICS = PARTS.includes("atomics"), MANY = PARTS.includes("many"), ALONE = PARTS.includes("alone");
 
 function random() { // mulberry32
 	state = (state + 0x6D2B79F5) | 0;
@@ -119,6 +119,9 @@ class Body {
 		this.index = index;
 		this.scratch = {};
 		this.locals = [...takes];
+		// So many unused ones come behind the parameters. The edge of the window lies in the variables, or in the operands behind them.
+		this.takes = takes.length;
+		this.unused = MANY && chance(40) ? 4040 + below(60) : 0;
 		for (let i = 2 + below(6); i > 0; i--) this.locals.push(someType());
 		if (EXCEPTIONS && chance(50)) this.locals.push(EXN);
 		for (const t of [I32, F32, F64, ...(SIMD ? [V] : [])]) { this.scratch[t] = this.locals.length; this.locals.push(t); }
@@ -131,18 +134,31 @@ class Body {
 		this.fill(0);
 		this.finish(gives, 0);
 		this.code.push(0x0B);
-		const groups = this.locals.slice(takes.length).map(t => [1, t]);
+		const groups = [...(this.unused ? [[...u(this.unused), I32]] : []), ...this.locals.slice(takes.length).map(t => [1, t])];
 		const body = [...vec(groups), ...this.code];
 		this.bytes = [...u(body.length), ...body];
 	}
+	local(i) { return u(i < this.takes ? i : i + this.unused); }
 	put(...b) { for (const x of b) if (Array.isArray(x)) for (const y of x) this.code.push(y); else this.code.push(x); }
-	takeFuel() { this.put(0x23, FUEL, 0x41, 1, 0x6B, 0x24, FUEL, 0x23, FUEL, 0x41, 0, 0x48, 0x04, 0x40, 0x00, 0x0B); }
+	// The stack of V8 has room for some 30 functions with 4,000 variables.
+	takeFuel() { this.put(0x23, FUEL, 0x41, MANY ? 7 : 1, 0x6B, 0x24, FUEL, 0x23, FUEL, 0x41, 0, 0x48, 0x04, 0x40, 0x00, 0x0B); }
 
 	// One new operand.
 	value(t) {
 		const same = []; for (let i = 0; i < this.usable; i++) if (this.locals[i] === t) same.push(i);
+		// What compilers write: a variable or a global plus a constant, the place in an array, a global that counts.
+		if (t === I32 && same.length && chance(12)) {
+			const wide = () => s(chance(70) ? below(300) - 100 : int()), one = () => chance(75) ? [0x20, ...this.local(pick(same))] : [0x23, FUEL];
+			const shifted = [...one(), 0x41, ...s(chance(80) ? below(5) : int()), 0x74], parts = [shifted, one()]; if (chance(50)) parts.reverse();
+			const g = []; for (let i = 1; i < globals.length; i++) if (globals[i] === I32) g.push(i);
+			if (g.length && chance(30)) { const to = pick(g), from = chance(60) ? to : pick(g); this.put(0x23, u(from), 0x41, wide(), 0x6A, 0x24, u(to)); }
+			this.put(...chance(50) ? [...parts, 0x6A] : [one(), 0x41, wide(), 0x6A]);
+			this.stack.push(t); return;
+		}
+		// The variable that got a value last, as programs do.
+		if (this.recent !== undefined && this.locals[this.recent] === t && chance(25)) { this.put(0x20, this.local(this.recent)); this.stack.push(t); return; }
 		const globalsOf = []; for (let i = 1; i < globals.length; i++) if (globals[i] === t) globalsOf.push(i);
-		if (same.length && chance(65)) this.put(0x20, u(pick(same)));
+		if (same.length && chance(65)) this.put(0x20, this.local(pick(same)));
 		else if (globalsOf.length && chance(30)) this.put(0x23, u(pick(globalsOf)));
 		else this.put(constant(t));
 		this.stack.push(t);
@@ -156,14 +172,25 @@ class Body {
 		for (const t of wanted) this.value(t);
 	}
 	pop(n) { this.stack.length -= n; }
+	// Half of the conditions are what programs have there: a comparison of a variable with another one or a constant, which often got its value just before.
+	condition(base) {
+		const same = []; for (let i = 0; i < this.usable; i++) if (this.locals[i] === I32) same.push(i);
+		if (!same.length || chance(50)) return this.need([I32], base);
+		const one = () => { const i = pick(same); if (chance(25)) { this.put(constant(I32), 0x21, this.local(i)); this.recent = i; } return i; };
+		const a = one(), b = one(), last = this.locals[this.recent] === I32 ? this.recent : a, constantly = chance(35);
+		if (chance(15)) this.put(0x20, this.local(a), 0x41, s(pick([1, -1, 4, 100])), 0x6A, 0x21, this.local(this.recent = a));
+		const operands = [[0x20, ...this.local(chance(60) ? last : a)], constantly ? constant(I32) : [0x20, ...this.local(b)]]; if (chance(50)) operands.reverse();
+		this.put(...operands, chance(15) ? [0x1A, 0x45] : 0x46 + below(10));
+		this.stack.push(I32);
+	}
 	// Makes the topmost operand the plain NaN if it is one.
 	plain(t) {
 		if (t !== F32 && t !== F64) return;
-		const x = u(this.scratch[t]);
+		const x = this.local(this.scratch[t]);
 		this.put(0x22, x, t === F32 ? [0x43, 0, 0, 0xC0, 0x7F] : [0x44, 0, 0, 0, 0, 0, 0, 0xF8, 0x7F], 0x20, x, 0x20, x, t === F32 ? 0x5B : 0x61, 0x1B);
 	}
 	plainLanes(t) {
-		const x = u(this.scratch[V]), one = t === "f32" ? [0, 0, 0xC0, 0x7F] : [0, 0, 0, 0, 0, 0, 0xF8, 0x7F];
+		const x = this.local(this.scratch[V]), one = t === "f32" ? [0, 0, 0xC0, 0x7F] : [0, 0, 0, 0, 0, 0, 0xF8, 0x7F];
 		this.put(0x22, x, 0xFD, 12, ...Array(16 / one.length).fill(one), 0x20, x, 0x20, x, 0xFD, t === "f32" ? 65 : 71, 0xFD, 82);
 	}
 	// Mixes the topmost operand into a global, so that a wrong one shows at the end.
@@ -171,7 +198,7 @@ class Body {
 		if (t === F32 || t === F64) { this.plain(t); this.put(t === F32 ? 0xBC : 0xBD); }
 		if (t === FUNC || t === EXN) this.put(0xD1);
 		if (t === V) {
-			const x = u(this.scratch[V]);
+			const x = this.local(this.scratch[V]);
 			this.put(0x22, x, 0xFD, 29, 0, 0x42, 13, 0x89, 0x20, x, 0xFD, 29, 1, 0x7C);
 		}
 		if (t === I64 || t === F64 || t === V) this.put(0x23, 3, 0x42, 5, 0x89, 0x85, 0x24, 3); else this.put(0x23, 1, 0x41, 5, 0x77, 0x73, 0x24, 1);
@@ -222,7 +249,7 @@ class Body {
 	blockType(takes, gives) { return takes.length === 0 && gives.length < 2 ? [gives.length ? gives[0] : 0x40] : s(typeAt(takes, gives)); }
 	block(base) {
 		const kind = pick(EXCEPTIONS ? [0x02, 0x03, 0x04, 0x1F] : [0x02, 0x03, 0x04]);
-		if (kind === 0x04) this.need([I32], base);
+		if (kind === 0x04) this.condition(base);
 		if (kind === 0x04) this.pop(1);
 		const k = Math.min(this.stack.length - base, chance(60) ? 0 : below(4)), takes = this.stack.slice(this.stack.length - k);
 		const gives = kind === 0x04 && chance(40) ? takes : chance(40) ? [] : someTypes(3);
@@ -281,7 +308,7 @@ class Body {
 		const depth = this.labels.length, label = below(depth), wanted = this.labels[depth - 1 - label].types;
 		switch (below(TAIL ? 7 : 6)) {
 			case 0: this.need(wanted, base); this.put(0x0C, u(label)); this.afterJump(base); break;
-			case 1: case 2: case 3: this.need([...wanted, I32], base); this.pop(1); this.put(0x0D, u(label)); break;
+			case 1: case 2: case 3: this.need(wanted, base); this.condition(this.stack.length); this.pop(1); this.put(0x0D, u(label)); break;
 			case 4: {
 				const targets = []; for (let i = 0; i < depth; i++) if (String(this.labels[depth - 1 - i].types) === String(wanted)) targets.push(i);
 				this.need([...wanted, I32], base); if (chance(80)) this.put(0x41, 7, 0x71);
@@ -347,11 +374,11 @@ class Body {
 		}
 	}
 	set(base) {
-		if (this.stack.length === base) this.value(someType());
+		if (this.stack.length === base || chance(15)) { const t = chance(50) ? I32 : someType(); if (chance(50)) { this.put(constant(t)); this.stack.push(t); } else this.value(t); }
 		const t = this.stack[this.stack.length - 1], same = [];
 		for (let i = 0; i < this.usable; i++) if (this.locals[i] === t) same.push(i);
 		const other = []; for (let i = 1; i < globals.length; i++) if (globals[i] === t) other.push(i);
-		if (same.length && chance(85)) { if (chance(50)) { this.put(0x21, u(pick(same))); this.pop(1); } else this.put(0x22, u(pick(same))); }
+		if (same.length && chance(85)) { const i = this.recent = pick(same); if (chance(50)) { this.put(0x21, this.local(i)); this.pop(1); } else this.put(0x22, this.local(i)); }
 		else if (other.length) { this.plain(t); this.put(0x24, u(pick(other))); this.pop(1); }
 		else if (chance(30)) { this.put(0x1A); this.pop(1); }
 	}

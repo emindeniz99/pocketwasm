@@ -10,6 +10,7 @@ For somebody who writes C#, in Unity or in .NET. Begin with [Try it](../README.m
 | a start that takes too long | [States and starts](#states-and-starts) |
 | a call that is longer than a frame, a download in the middle of one | [Calls over many frames](#calls-over-many-frames) |
 | files that a server gives | [Modules from a server](#modules-from-a-server) |
+| plugins of different people in one game | [One store or many](stores.md) |
 | a crash without an exception | [What a thread needs](#what-a-thread-needs) |
 
 ## Functions and their types
@@ -49,7 +50,7 @@ long sum = instance.Call("add", 2, 3);                                          
 **A start that takes long**, such as a script engine with a library of the game: do it once on your computer. [tools/started](../tools/started/README.md) writes a module that stands where the start ended, and the game downloads it as any other.
 QuickJS with a library of 52 KB is ready after 5 ms instead of 160, at the first start on a device too, and the app has nothing for it.
 
-**Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts.
+**Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. A function behind `first` gets the instance that goes on from the file; when it ends in a `WasmTrap`, the state is of no use and the module starts from its beginning. [Scripts](guests.md#give-it-to-scripts) need it.
 A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
 
 ## Calls over many frames
@@ -58,9 +59,17 @@ A damaged file, or one of another module or version, is not used. [What a file c
 
 ```csharp
 Execution call = instance.Begin("eval", script);
-while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; Run(100000) counts steps instead
-long result = call.Result;
+
+void Update()    // two milliseconds in each frame; Run(100000) counts steps instead
+{
+    if (call == null || !call.RunFor(2))
+        return;
+    Show(call.Result);
+    call = null;
+}
 ```
+
+**Let the object that owns the instance call `RunFor`,** and no coroutine of a window: Unity ends that with the window, and the call stands in the middle for good. [The component for Unity](../unity/README.md#saved-states-and-pausing) has `b.Begin` for it, which gives the result to a function of yours.
 
 **`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, look at `call.Steps` after each and call `call.Stop()`, as [the server](net.md#a-server-with-plugins-of-customers) does.
 
@@ -87,12 +96,19 @@ It works without a thread, so also in a browser. While a call is paused:
 
 ## Modules from a server
 
-The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
+The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole, and beside it as the version before. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
 
 ```csharp
 var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
-Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
+byte[] file = null;
+Module quickjs = loader.Find("quickjs", 3) ?? loader.Read("quickjs", 3, file = await Download("quickjs.wasm"));
+var instance = new Instance(quickjs, imports, store);    // and what your game calls first, such as _initialize
+if (file != null)
+    loader.Keep("quickjs", 3, file);
 ```
+
+**Start a new version before you keep it.** One that ends in its start would be there at each start of the game. When version 3 does not start, `loader.Find("quickjs", 0, 2)` gives the one before, if your check takes that one too: with a SHA-256, the configuration has to name both.
+A module can also end the game itself, such as with too much memory on an old phone. For that write down what you start, and clear it afterwards. [The component for Unity](../unity/server.md#a-version-that-does-not-start) does all this.
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](../tools/started/README.md).
 `instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).

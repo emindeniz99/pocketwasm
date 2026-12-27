@@ -767,6 +767,8 @@ static class Money
         New().Keep("shop", 1, one);
         byte[] old = File.ReadAllBytes(Place(at + "/shop"));
         New().Keep("shop", 2, two);
+        // The version before stays beside it. Here only the new one counts.
+        File.Delete(Place(at + "/shop"));
         string path = Place(at + "/shop");
         byte[] good = File.ReadAllBytes(path);
         t.Same("module: as it was kept", Found(1), "taken");

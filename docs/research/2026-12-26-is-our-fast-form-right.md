@@ -1,6 +1,8 @@
 # Is our fast form right?
 
-**The idea is right. The form is twice as large as it has to be.** Tried on 2026-12-26 in a copy; nothing in the core has changed.
+**The idea is right. The form is twice as large as it has to be.** Tried on 2026-12-26 in a copy.
+
+**Update, the same evening:** the better form is in the core now, together with the best parts of another trial: [the report](2026-12-26-cells-in-the-core.md). On the Moto it takes 31 % less time, on this PC 27 %. This page is about the first trial.
 
 Before the engine runs a downloaded module, it rewrites it into steps of its own. All fast engines of this kind do that. Ours writes 16 bytes for each step, and 8 are enough. The small step has a second gain: the engine no longer has to check at each step whether it stays inside its own notes, because the numbers in it cannot get so large.
 
@@ -14,7 +16,7 @@ Before the engine runs a downloaded module, it rewrites it into steps of its own
 | Time to rewrite a module, once at each start | 100 | 113 to 130 |
 | Download of the game | | 3 to 4 KB more |
 
-**Is it faster on a phone?** I expect 15 to 30 % while a script runs, more than on the PC. That is a guess from the count of operations. No phone has measured it; the app for phones can do that now.
+**Is it faster on a phone?** [Yes](2026-12-26-cells-on-a-phone.md): this trial takes 19 % less time on the Moto, and 3 % less on the large core of an M2.
 
 **And the file on the disk?** Your question was fair: the first reports looked at a PC only. What a file with ready steps saves at each start, at most:
 
@@ -52,7 +54,7 @@ Read on 2026-12-26 in their sources, papers and blog posts. "Fits us" means: saf
 Three conclusions:
 
 1. **Slots and translation at the first call are right.** Every fast interpreter without its own machine code arrived there. Titzer's in-place interpreter comes near them only with hand-written machine code: without a jump table of its own the older one of WAMR takes more than twice the time.
-2. **What makes wasm3 and wasmi 2.0 faster than us is the way from one instruction to the next,** and C# cannot say it.
+2. **What makes wasm3 and wasmi 2.0 faster than us is the way from one instruction to the next,** and C# cannot say it. I was half wrong there: when the `switch` is one block without a check, clang writes the jump behind each case for x64, though not for ARM64. [More](2026-12-26-cells-in-the-core.md#the-check-of-the-next-cell).
 3. **Our instruction was the largest of its kind.** wasmi went from 16 to 8 bytes, JavaScriptCore halved its own.
 
 ## 2. What our instructions are
@@ -162,6 +164,25 @@ A phone also reads this code through a small cache: 32 KB hold 2,048 instruction
 - **32 KB more** for the stack of each store. The upper halves of vectors have the same length, so a module with vectors takes 64.
 - **Steps:** `Fuel` counts cells, so a constant of 64 bits or an indirect call costs two. The tests of the limits pass.
 - **Limits:** a function whose registers go beyond 2^24 is refused. Today it ends at the size of the stack, which is smaller.
+
+### Beside the other trial of the main loop
+
+Another session worked on the same loop without knowing of this one: `2026-12-26-faster-loop.md`, a main loop that takes a tenth less time. It keeps instructions of 16 bytes, sees registers through a `Span` too, takes the step out of loops, and joins some steps. Both patches on core `ea9d9044`, by the same tools:
+
+| | today | the other patch | cells |
+|---|---:|---:|---:|
+| Time, x64, `-O3`, 25 programs, 4 placements of the code (`bench/layouts.sh`) | 1.00 | **0.88** | 0.95 |
+| ARM64 instructions, C loop / fib / sort / planets | 1.00 | 0.84 / 0.90 / 0.83 / 0.78 | **0.55 / 0.75 / 0.73 / 0.64** |
+| ARM64 instructions, QuickJS / Lua / `offer` / `hunt` (`count.sh`, `-O3`) | 1.00 | 0.85 / 0.86 / 0.88 / 0.88 | **0.70 / 0.70 / 0.72 / 0.71** |
+| The core with everything, zipped, ARM64 `-O3`, High | 171,321 | 174,202 | 175,518 |
+| the same, `-Os`, High | 155,171 | 158,164 | 158,682 |
+| the same, `-O3`, Minimal | 182,854 | 184,907 | 185,150 |
+| the same, `-Os`, Minimal | 164,700 | 168,434 | 168,402 |
+| Register code of all of QuickJS, KB | 2,275 | 2,094 | **1,140** |
+| Register code of `hunt`, KB | 421 | 402 | **211** |
+| QuickJS starts, ms | 14.8 | 14.5 | 14.7 |
+
+They win in different places: the other patch has fewer steps, the cells have shorter ones. So they add up. `layouts.sh` is the better tool for time, because the place of the code alone moves a program by a tenth; it says 0.95 for the cells, as `again.sh` said 0.94.
 
 ### Is it right?
 
