@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# browser.sh speed|size [BROWSER]: what the browser's own engine (src/WasmCore/Browser.cs) gives a WebGL game and what it costs, built with Unity's own emscripten and without il2cpp's checks of arrays. BROWSER: chromium without it, jsc or webkitgtk. OPT, WEB: common.sh.
+# browser.sh speed|size [BROWSER]...: what the browser's own engine (src/WasmCore/Browser.cs) gives a WebGL game and what it costs, built with Unity's own emscripten and without il2cpp's checks of arrays. BROWSER: chromium without it, or those that web.mjs knows, one after the other. OPT, WEB: common.sh.
 #   speed  the 20 programs of programs/Loads.cs: interpreted, as C# (tools/to-csharp), and in the browser. Milliseconds, the best of three rounds in changing order.
 #   size   .js, .wasm and metadata, each with Brotli 11 as Unity compresses them, less the same program with empty classes (programs/Empty.cs)
 set -euo pipefail
-. "$(dirname "$0")/common.sh"; "$bench/web.sh" >&2; browser="${2:-chromium}"; jslib="$project/unity/Browser/WasmBrowser.jslib"
+. "$(dirname "$0")/common.sh"; "$bench/web.sh" >&2; jslib="$project/unity/Browser/WasmBrowser.jslib"
 export WEB="${WEB:-js}" CHECKS=off OPT="${OPT:--O3}" LINK="--js-library $jslib -DJSLIB=$(sha256sum "$jslib" | cut -c1-12)"
 work="$(mktemp -d "$BENCH/build/speed.XXXX")"
 build() { # NAME TICKS SOURCES...: the program, with the core in work/NAME
@@ -22,6 +22,8 @@ speed) modules="$("$bench/modules.sh")"; cp "$bench/programs/Ours.cs" "$work/"; 
   csc "$work/csharp" -target:library "-define:WASM_COMPILED" "-out:$work/csharp/WasmCore.dll" $(sources "$project/src/WasmCore") "$work"/made/*.cs
   declare -A apps; names=(interpreted csharp browser)
   for one in "${names[@]}"; do apps[$one]="$(build "$one" NONE "$bench/programs/Loads.cs" "$work/Ours.cs" "$work/$one.cs")"; [ -f "${apps[$one]}/app.wasm" ] || { tail -5 "$work/$one.log"; exit 1; }; done
+  shift; [ $# -gt 0 ] || set -- chromium
+  for browser in "$@"; do echo "$browser"
   for round in 1 2 3; do for one in $(shuf -e "${names[@]}"); do
     node "$bench/web.mjs" "${apps[$one]}" --browser "$browser" --files "$modules" --files "$bench/programs" -- "$modules/plain.wasm" "$modules/quickjs-alone.wasm" "$bench/programs/games.js" > "$work/$one.$round"
   done; done
@@ -47,6 +49,7 @@ for what, by in rows.items():
     print("| %s | %s |" % (what, " | ".join("%.3g" % best[n] for n in names)))
 print("| **mean, times as fast** | " + " | ".join("%.1f" % math.exp(sum(map(math.log, faster[n])) / len(faster[n])) for n in names) + " |")
 P
+  done
   ;;
 size) none="$(sed -n 's/^none="\(.*\)"$/\1/p' "$bench/size.sh" | sed 's/WASM_NO_VALIDATOR;//')"
   weigh() { node -e 'const z = require("zlib"), f = require("fs"); console.log(process.argv.slice(1).reduce((n, x) => n + z.brotliCompressSync(f.readFileSync(x)).length, 0), f.statSync(process.argv[2]).size)' "$1/app.js" "$1/app.wasm" "$(find "$1/Data" -name global-metadata.dat)"; }

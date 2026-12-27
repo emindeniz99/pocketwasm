@@ -2,7 +2,7 @@
 
 2026-12-27, on the core at `735c06b3`. Scenes that load again and again, objects that go in the middle of a call, copies, an app that sleeps, an app that is killed, Play and Stop, and a compile while the game plays.
 
-The tests are the part `scene` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 45 checks, 13 fail, with 5 causes. They ran on .NET 10 with a stand-in for Unity that I wrote from its manual. **No real editor has seen them yet**; [the list for the Mac](#for-the-mac-session) is below. I changed nothing in `src`, `plugins` or `unity`.
+The tests are the part `scene` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 45 checks, 13 fail, with 5 causes. They ran on .NET 10 with a stand-in for Unity that I wrote from its manual. **Real editors say the same**: [what came out](#in-real-editors-and-on-a-phone). I changed nothing in `src`, `plugins` or `unity`.
 
 ## What broke, the worst first
 
@@ -36,7 +36,7 @@ The copy starts, loads no library, and writes that state under the same file nam
 
 **3. A download is asked for once.** When the first request fails, the component is dead until its scene is loaded again: 3,000 frames later, with a network, it had asked one time. Switching it off and on changes nothing, and there is no function to load again. A game can only destroy the component and make a new one, with its imports.
 
-The same happens after an hour in the background, if Unity counts the time asleep as part of *Timeout Seconds* (60). My stand-in supposes that it does; a phone has to say.
+The same happens after an hour in the background, because Unity counts the time asleep as part of *Timeout Seconds* (60): [seen on an Android phone](#in-real-editors-and-on-a-phone).
 
 *Repair:* a public `Load()` that starts from the front, also after an error.
 
@@ -103,9 +103,37 @@ The same happens after an hour in the background, if Unity counts the time aslee
 5. **Asleep in a download.** A phone, a component with an address that sends slowly, *Timeout Seconds* 60. Put the app into the background for two minutes and come back. Which error does Unity give, and does it count the time asleep? Do it on iOS and Android.
 6. **A scene that is left in a download.** With the same address: does the server see the connection end, or does the file go on?
 
+## In real editors and on a phone
+
+2026-12-27, the core at 986fc869a, by [the scripts](scripts/scene-in-unity/LifeEditor.cs) that do the six steps in batch mode: Unity 2022.3.62f3, 6000.0.85f1 and 6000.3.27f2 on a Mac, and a build of 6000.3 with IL2CPP, Release, on a Moto G Play 2024 with Android 14.
+
+**`Strict.cs` is right: 26 tests, the same 6 wrong, in all three editors.**
+
+| Step | What came |
+|---|---|
+| 1. The tests | 26 tests, 6 wrong: five of the coroutine, one of the saved start |
+| 2. As a build, on the phone | 7 wrong, the six and one more, which is the test's (below). `a scene 200 times: nothing stays` is right with IL2CPP |
+| 3. Play and Stop 20 times without a new domain, each at another moment | no red or yellow line after Stop, and 0 of some 4,000 instances alive |
+| 4. A compile while it plays | the Console says nothing of the package. The object is there, its `Instance` is gone, the *Frame Function* stands |
+| 5. Asleep in a download | **the time asleep counts** |
+| 6. A scene that is left in a download | the download goes on, in the editors and on the phone |
+
+**Asleep.** *Timeout Seconds* 60, a server that sends 2 KB in a second, the app in the background from the 16th second for two minutes. The component then has the error "Request timeout". The server saw its connection end after 62 seconds, so Unity did not wait for the app to wake: its network goes on while the game stands still. A bare `UnityWebRequest` without a timeout got 265 KB until the app came back, and went on.
+
+- So `timeout` is the whole time of a request, not the time without an answer: **a module that takes longer than 60 seconds on a slow net fails too, also with the app in front.**
+- A repair of the timeout alone does not need the time asleep. `Load()`, as proposed above, helps in both cases.
+
+**A scene that is left.** It went after 5 seconds, and the server sent on until the timeout: 120 KB in the editors and 123 on the phone, not 10.
+
+Where Unity differs from what this page says:
+
+- **After a compile `Error` is an empty text and not null,** for Unity keeps the private field of a string and makes "" of null. `b.Call` then throws an `InvalidOperationException` without any text, and not "is not loaded yet". A game that asks `b.Error != null` hears of an error that has no words.
+- **The seventh on the phone,** `a copy without the functions says what to do`: the advice "in Awake: the module starts in Start" is only in the editor and in development builds, on purpose. The test has to leave it out in other builds.
+
+Not done: iOS, whose iPad was locked, so whether an iPhone counts the time asleep is open. The Memory Profiler: weak references to each instance that was seen say the same. The phone was put to sleep with its Home button, not with the screen off.
+
 ## Not tried
 
-- IL2CPP and Mono: the faults are in the order of Unity's messages and not in the engine. Step 2 covers them.
 - `Application.quitting`, a real scene file with prefabs in it, additive loading with `allowSceneActivation`, Addressables.
 - WebGL, where a tab in the background gets no frames.
 - The importer in a real editor. `unity/check.sh` plays it on its stand-in.

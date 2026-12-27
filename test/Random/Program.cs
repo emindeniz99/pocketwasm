@@ -248,6 +248,11 @@ static class Program
                 }
                 string got = Program1(pair, p, numbers),
                     want = (lowered ? Plain(p[3]) : p[3]) + "\t" + string.Join("\t", p, 4, p.Length - 4);
+#if WASM_BROWSER
+                // Firefox does not say of what.
+                if (got.StartsWith("?index out of bounds\t") && (p[3] == "memory" || p[3] == "table"))
+                    got = p[3] + got.Substring(got.IndexOf('\t'));
+#endif
                 if (got == want)
                     continue;
                 // An exception of the other module does not come in, so nobody catches it, and the call ends there. In V8 it goes on, and may end later for another reason.
