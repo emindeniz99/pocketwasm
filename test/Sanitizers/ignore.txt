@@ -1,0 +1,12 @@
+# What the sanitizers do not look at: findings in il2cpp and in the C# of .NET that it brings, each looked at once. A name of a function, and why it does no harm. run.sh gives this to clang.
+
+# Clears an object in steps of 8 bytes, up to 7 bytes behind its end. The collector gives every object a multiple of 16, malloc does not.
+[address]
+fun:*Object*NewPtrFree*
+
+# Reads and writes numbers where they stand, by a pointer of their type and not by memcpy. x64 and ARM64 do that anywhere.
+[alignment]
+fun:*il2cpp_unsafe_read_unaligned*
+fun:*il2cpp_unsafe_write_unaligned*
+# The same in Buffer.Memcpy of .NET, which copies 2 and 4 bytes at a time from any address.
+fun:*Buffer_Memcpy*

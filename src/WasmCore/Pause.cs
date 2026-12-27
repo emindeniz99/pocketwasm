@@ -393,7 +393,7 @@ namespace WasmCore
                 throw;
             }
 #endif
-            catch (Exception e) when (!inHost && !(e is WasmTrap))
+            catch (Exception e) when ((!inHost || e is OutOfMemoryException) && !(e is WasmTrap))
             {
                 WasmTrap trap = Converted(e, true);
 #if !WASM_NO_TRACES

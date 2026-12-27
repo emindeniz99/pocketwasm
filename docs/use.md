@@ -30,7 +30,7 @@ long sum = instance.Call("add", 2, 3);                                          
 |---|---|
 | the file is damaged, the module wrong or hostile, a limit is reached, `Call` has a name that is not there | a `WasmTrap`. Its `Kind` says which of these |
 | too few or too many arguments | an `ArgumentException` |
-| your own C# function threw | your exception. It passes through the module unchanged |
+| your own C# function threw | your exception. It passes through the module unchanged, but an `OutOfMemoryException` becomes a `WasmTrap` |
 | `Call("half", 3)`, and `half` takes a float | a wrong result and no error. `Bits.Of(3f)` is a float, `Bits.Of(3.0)` a double |
 | the module exports no memory | `Memory` is null |
 

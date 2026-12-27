@@ -63,9 +63,11 @@ namespace WasmCore
                     if (i > Most)
                         Fail.Trap("too many handles");
                     // The list and what is in it.
-                    store.Take(i * 100L, "handles");
-                    Array.Resize(ref items, i * 2);
+                    store.Room(i * 100L, "handles");
+                    // The one whose length says when, last.
                     Array.Resize(ref free, i * 2);
+                    Array.Resize(ref items, i * 2);
+                    store.Take(i * 100L);
                 }
                 count++;
             }

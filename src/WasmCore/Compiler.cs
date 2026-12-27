@@ -104,7 +104,7 @@ namespace WasmCore
 #if !WASM_NO_EXCEPTIONS
             bytes += regionCount * (long)Region.Bytes;
 #endif
-            store.Take(bytes, "code");
+            store.Room(bytes);
             var made = new long[cn + 1];
             Array.Copy(code, made, cn);
             f.Given = f.Type.Params.Length;
@@ -123,6 +123,7 @@ namespace WasmCore
             f.Wide = wide;
 #endif
             f.Code = made;
+            store.Take(bytes);
             // Last: the main loop takes a function that has a size for one that has code. When .NET has no memory for the arrays above, the next call compiles it again.
             f.Frame = Ints.Max(L + max, f.Type.Results.Length) + 1;
         }

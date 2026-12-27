@@ -60,8 +60,8 @@ namespace WasmCore.Samples
         {
             string html = Html(markdown);
             // The links to its own headings, which only a web page needs.
-            for (int at; (at = html.IndexOf(" <a class=\"anchor\"")) >= 0; )
-                html = html.Remove(at, html.IndexOf("</a>", at) + 4 - at);
+            for (int at; (at = html.IndexOf(" <a class=\"anchor\"", StringComparison.Ordinal)) >= 0; )
+                html = html.Remove(at, html.IndexOf("</a>", at, StringComparison.Ordinal) + 4 - at);
             var b = new StringBuilder(html);
             string[] change =
             {

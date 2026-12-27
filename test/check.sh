@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check.sh [PART...]: all tests on .NET, side by side, or some parts of them. Ends with 1 when one fails. Ten minutes with 4 cores.
-#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, and what goes into modules for a browser
+#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, arrays that find no memory, what fuzzers kept, and what goes into modules for a browser
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   guests      classes with [Guest]: plugins, scripts, the types for editors, a sample in five languages, and attacks on all of it
@@ -11,7 +11,7 @@
 #   coverage    test/coverage.sh: each branch of Tiny is taken, or test/Coverage/why.txt says why not
 #   compiled    modules as C#, which tools/to-csharp writes
 #   sizes       fails when the tables of sizes are of another core. Only when it is named: a full run says it in a note, because tools/sizes.py takes ten minutes and one run before a release does for many changes
-# Not here: test/il2cpp.sh, test/mono.sh, most parts of test/AttackAround, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py, test/Lower/faults.py, proof/run.py and proof/test/run.sh, which take longer.
+# Not here: test/il2cpp.sh, test/mono.sh, most parts of test/AttackAround, test/Sanitizers/run.sh, test/Fuzz/run.sh TARGET, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py, test/Lower/faults.py, proof/run.py and proof/test/run.sh, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 for one in "$@"; do case $one in core | spec | components | guests | pages | languages | lower | safety | coverage | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
@@ -71,6 +71,10 @@ if part core; then
   start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_NO_GC" "$here/Stacks/run.sh" 3000; wait_for stacks-atomics; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"; wait_for stacks-proposal
   # The counter that modules get for a browser, run by the interpreter.
   start browser "$here/Browser/run.sh"; wait_for browser; start browser-core env TICKS="${none// /;}" "$here/Browser/run.sh" 300; wait_for browser-core
+  # Each array of the core that finds no memory, and one module for several threads. The same with clang's sanitizers: test/Sanitizers/run.sh.
+  start no-memory "$here/NoMemory/run.sh" 2; wait_for no-memory; start together "$here/Sanitizers/together/run.sh"; wait_for together
+  # What fuzzers found worth keeping, once each. Hours of them: test/Fuzz/run.sh TARGET.
+  start fuzz "$here/Fuzz/run.sh"; wait_for fuzz
   start random-slices env SLICES=1 "$here/Random/run.sh" 300 7; wait_for random-slices
 fi
 if part sizes; then start sizes python3 "$here/../tools/sizes.py" check; wait_for sizes; fi
