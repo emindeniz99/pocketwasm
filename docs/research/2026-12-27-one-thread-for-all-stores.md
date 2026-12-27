@@ -1,6 +1,6 @@
 # One thread for all stores
 
-**Plugins that ask each other through the game now share the stack and the steps of one call.** Before, each `Store` counted for itself: a ring of five plugins ended the app, and one plugin that asked an endless one 100 times took 100 times its steps ([five partners in one game](2026-12-27-many-plugins.md)). The code waits for the fast form and is a patch until then.
+**Plugins that ask each other through the game now share the stack and the steps of one call.** Before, each `Store` counted for itself: a ring of five plugins ended the app, and one plugin that asked an endless one 100 times took 100 times its steps ([five partners in one game](2026-12-27-many-plugins.md)).
 
 ## The rules
 
@@ -43,15 +43,11 @@ The main loop hands a C# function to `Store.Further` when more than four calls s
 
 ## Tests
 
-- **On a746fc2d with its jump repaired and the core at a520211f:** `test/check.sh`; `test/il2cpp.sh safety stacks use tasks`; the 128 planted faults of `Visit`, `Interpreter`, `Pause` and `Store`. All right but two of the faults, which nobody noticed.
-- **Those two are repaired in the first patch.** One aimed at a line that only builds with modules as C# still have. The other was a gap since the cells: no test gave a module all steps that there are and let it jump far.
-- **On 306c8c56 with the core at 78f59725, as the patches stand here:** `test/Safety`, `Stacks` and `Use`, and `test/il2cpp.sh safety`.
+On d51e4032, together with [the small registers](2026-12-27-registers-that-grow.md): `test/check.sh core safety guests compiled` and `test/il2cpp.sh safety stacks use`, all right. Against that state without both:
 
-## To take it in
+| | before | with both |
+|---|---:|---:|
+| 25 programs as IL2CPP code, x64, mean of four layouts | 1.000 | 0.988 |
+| instructions of the main loop on ARM64: loop, calls, sorting | 1.000 | 0.948, 0.994, 0.999 |
 
-Two patches in [after-the-fast-form](scripts/after-the-fast-form), one after the other with `git apply --3way`, on the fast form at 306c8c56 joined with the core at 78f59725:
-
-| | |
-|---|---|
-| `1-registers.patch` | [registers that begin small](2026-12-27-registers-that-grow.md) |
-| `2-thread.patch` | this page, with its texts in `use.md`, `decisions.md`, `how-it-works.md`, `security-check.md` and the changelog |
+126 of 128 planted faults were noticed on an earlier state. The two others are repaired. One aimed at a line that only builds with modules as C# still have. The other was a gap since the cells: no test gave a module all steps that there are and let it jump far.

@@ -18,6 +18,7 @@ There is no release yet. The first one will have:
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
 - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
 - Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it, with Node alone. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built.
+- Stores that call each other through the game share the limits of one call: the depth on the thread, and the steps. A frame takes no longer than its first call may, however many plugins ask each other.
 - An order for paused calls: no call comes in while another one of the store stands in the middle of its work, for a module of C has one heap. `Store.AnyOrder` takes it away.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
 - One class of the game for plugins in Rust, C, C++ and Go and for scripts in JavaScript, Lua and Python, with types for editors, behind a define. The same generator writes the calls of what a plugin offers to the game.
