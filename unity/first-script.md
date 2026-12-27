@@ -4,8 +4,8 @@ A script in JavaScript or Lua uses a class of your game. You need no compiler: c
 
 You need the package in your project: [Install](README.md#install).
 
-1. **Turn it on:** *Project Settings > WebAssembly*, tick *One class for all guests*, *Apply*.
-2. **Get the engine:** *Window > Package Manager > WebAssembly > Samples*, import *JavaScript*. It brings `quickjs.wasm`, which runs the scripts: 279 KB in the game, zipped.
+1. **Turn it on:** *Edit > Project Settings > WebAssembly*, tick *One class for all guests*, *Apply*.
+2. **Get the engine:** *Window > Package Manager > WebAssembly > Samples*, import *JavaScript*. In newer versions, such as 6000.3, the Package Manager is below *Window > Package Management*. It brings `quickjs.wasm`, which runs the scripts: 279 KB in the game, zipped.
 3. **Write the class.** Scripts can use its public members, and nothing else of your game:
 
 ```csharp Assets/ShopGame.cs
@@ -58,7 +58,7 @@ public class ShopScripts : MonoBehaviour
 	void Awake()
 	{
 		scripts = new ScriptHost().Give(new ShopGame());
-		scripts.Failed += e => Debug.LogError(e.Message + "\n" + e.Calls);
+		scripts.Failed += Tell;
 		var engine = GetComponent<WasmBehaviour>();
 		scripts.AddTo(engine.Imports);
 		engine.Started += Begin;
@@ -68,10 +68,16 @@ public class ShopScripts : MonoBehaviour
 	{
 		scripts.First(engine.Instance);
 		scripts.Remember();    // a script that never ends takes the engine back to here
-		scripts.Run(Script.text, Script.name);
-		Debug.Log(scripts.Call("buy", "sword", 30));
-		Debug.Log(scripts.Call("buy", "castle", 500));
+		try
+		{
+			scripts.Run(Script.text, Script.name);
+			Debug.Log(scripts.Call("buy", "sword", 30));
+			Debug.Log(scripts.Call("buy", "castle", 500));
+		}
+		catch (ScriptError e) { Tell(e); }
 	}
+
+	static void Tell(ScriptError e) { Debug.LogError(e.Message + "\n" + e.Calls); }    // what is wrong, and the line in the script
 
 	void Update()
 	{
@@ -103,7 +109,7 @@ end
 ## Go on
 
 - **Your editor knows the class:** *Tools > WebAssembly > Write Files For Guests* writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua. A wrong name is a red line while you type.
-- **A mistake in a script** is a `ScriptError` with the line in the script. The others go on.
+- **A mistake in a script** is a `ScriptError`, and `Tell` writes it with its place, such as `TypeError: not a function` and below it `at buy (shop.js:4:8)`. Without the `catch` in `Begin` the component takes it for a module that does not start, says *could not load it*, and the line is not in the Console. The other scripts go on.
 - **A script that asks the player** and goes on frames later, objects of the game such as a hero, lists and structs: `docs/scripts.md` in the repository has a small game with them, and `docs/guests.md` all types.
 - **A script that never ends** stops at *Million Steps* of the component, 500 at first. Set it to what a frame can bear.
 - **A script from your server** is a text as any other: load it with `UnityWebRequest` and give it to `Run`. The engine can come from there too, as [a module from a server](server.md).
