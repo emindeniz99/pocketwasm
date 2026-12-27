@@ -1,10 +1,10 @@
 # csharp-wasm-core
 
-A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this core and can download the rest as `.wasm` files: QuickJS, Lua, a plugin in Rust or C.
+A small WebAssembly engine in safe C#, for Unity and .NET. A game ships this core and can download the rest as `.wasm` files: QuickJS (an engine for JavaScript), Lua, a plugin in Rust or C.
 
 | | |
 |---|---|
-| **Small** | adds 52 to 73 KB to a game's download with its validator, 147 to 178 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | adds 52 to 73 KB to a game's download with its validator, which checks a module before it runs, 147 to 178 KB with every part. [Table](#what-it-runs-and-what-each-part-adds). A new Unity project has every part, and [the smallest app](unity/README.md#the-smallest-app) says what to choose |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -67,11 +67,11 @@ Hello from the plugin
 
 [The same plugin in Rust](docs/net.md#a-first-plugin). A step is about one instruction. Without limits an endless loop runs for ten billion steps, about half a minute.
 
-**In Unity**, 2022.3 or 6000.0 and later: close Unity and run `csharp-wasm-core/unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core`. It needs Python 3 on Linux or macOS. [unity/README.md](unity/README.md) goes on from there, with five samples.
+**In Unity**, 2022.3 or 6000.0 and later: close Unity and run `csharp-wasm-core/unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core`. It needs Python 3 on Linux or macOS; there is no script for Windows yet. [unity/README.md](unity/README.md) goes on from there, with five samples.
 
 ## Use
 
-- **A wrong or hostile module ends in a `WasmTrap`**. A function that is not there, or takes other numbers than you give, is an `ArgumentException`, and `Memory` is null in a module that exports none. A trap's `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home. The line of the source comes from `tools/where.mjs` [with a source map](docs/research/2026-12-26-where-a-trap-was.md), and from `wasm-tools addr2line` for Rust and C. An exception of your own function passes through the module unchanged.
+- **A wrong or hostile module ends in a `WasmTrap`**. `Call` with the name of a function that is not there is a `WasmTrap` too. Too few or too many arguments are an `ArgumentException`, and `Memory` is null in a module that exports none. A trap's `Kind` says why (`Engine` is a fault of this library: please report it), and `Calls` says where: `at buy (shop 3:wasm-function[12]:0x1a2)`, as a browser prints it. `Report()` is a short text to log or send home. The line of the source comes from `tools/where.mjs` [with a source map](docs/research/2026-12-26-where-a-trap-was.md), and from `wasm-tools addr2line` for Rust and C. An exception of your own function passes through the module unchanged.
 - **`"ii:"` is the type of a function**: two whole numbers of 32 bits, no result. A text takes two of them, its place and its length: `c.Text(0)` reads both. The next number is then `c.Int(2)`, `c.Float(2)` or `c.Double(2)`. l is 64 bits, f and d are float and double, which cross as `Bits.Of(1.5)` and `Bits.Double(x)`.
 - **A place in memory** that a module gives you can be anywhere. `c.Text(0)`, `c.Bytes(0)`, `Memory.Read` and `Memory.Write` check it. When the module also chooses how much work you do, take fuel for it: `c.Spend(length)`.
 - **Memory exists where somebody wrote to it**, in pieces of 64 KB. QuickJS holds 384 KB of its 1,344 KB after the start. A large event takes more, and `instance.Restore(state)` gives it back. [How it works and what it costs](docs/memory.md).
@@ -141,6 +141,8 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 [samples/files](samples/files) keeps high scores that way.
 
 **Components.** With the define `WASM_COMPONENTS` a plugin can take and give texts, lists and records, wait for a function of the game, use WASI 0.2 or 0.3, and ask the servers that you allow: [docs/components.md](docs/components.md). That adds 61 to 95 KB to a game that has the define, and nothing to others.
+
+**A program with a `main`,** in Rust, Kotlin, C or another language, needs the class `Wasi` to print and to look at the clock: [an example](docs/net.md#a-program-with-a-main), and [in Unity](unity/README.md#a-program-with-a-main).
 
 **Many languages.** Rust, C, Go, Kotlin, Dart, Java, Python and others: [docs/languages.md](docs/languages.md) says which to take for a mod, how large and how fast each is, and what to do with files that have old exceptions. Some need a file of [plugins/languages](plugins/languages/README.md) beside the core. Plugins of Extism run with [plugins/extism](plugins/extism/README.md).
 
