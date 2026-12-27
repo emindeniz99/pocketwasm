@@ -9,23 +9,20 @@ A script engine is a module like any other: the game ships or downloads one file
 | Languages | JavaScript, Lua 5.5 and Python 3.15, with one class of the game for all | JavaScript |
 | What scripts get | classes, objects, lists, records and enums of the game, with types for the editor | functions that take and give numbers, texts, true and false |
 | A script waits for the player | yes: `await` in JavaScript and Python, a plain call in Lua | no |
-| The engine, zipped | 279 KB for JavaScript, 107 for Lua, 2,994 for Python. A script of ours builds them, on Linux x64 | 303 KB, as npm has it. Nothing to build |
+| The engine, zipped | 279 KB for JavaScript, 107 for Lua, 2,994 for Python. The first two lie [ready in the repository](../plugins/guests/engines/LICENSES.md); Python is built, on Linux x64 | 303 KB, as npm has it. Nothing to build |
 | In the app | 36 KB, zipped | less: one file of 10 KB source. Not measured |
 | In Unity | the tick *One class for all guests* | copy three files, or import the sample *JavaScript* |
 
 Python takes the same `ScriptHost`: [what to know](guests.md#give-it-to-scripts). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
 
-`WASM` is your clone of this repository in all commands, as `export WASM=~/csharp-wasm-core`. You need the .NET SDK 10, and npm to fetch QuickJS, which is under the MIT licence.
+`WASM` is your clone of this repository in all commands, as `export WASM=~/csharp-wasm-core`. On Windows take the bash that comes with Git. You need the .NET SDK 10, and for the second way npm, to fetch QuickJS. QuickJS and Lua are under the MIT licence.
 
 ## Classes of the game, in JavaScript and Lua
 
-First the two engines. QuickJS is the published one with 19 KB of ours, and Lua comes from lua.org. The script brings its tools the first time, some 350 MB, and runs on Linux x64 only: on Windows take WSL, on a Mac a container. In an empty folder:
+The two engines lie ready in the repository: QuickJS as npm has it, with 19 KB of ours, and Lua from lua.org. They run on each system. In an empty folder:
 
 ```sh run
-npm pack quickjs-wasi@3.11.0
-tar -xzf quickjs-wasi-3.11.0.tgz
-$WASM/plugins/guests/build.sh quickjs package/quickjs.wasm quickjs.wasm
-$WASM/plugins/guests/build.sh lua lua.wasm
+cp $WASM/plugins/guests/engines/quickjs.wasm $WASM/plugins/guests/engines/lua.wasm .
 dotnet new console -o game
 ```
 
@@ -145,6 +142,8 @@ not enough gold
 ```
 
 - **[One class for every guest](guests.md)** has all types, the limits, errors, and files that type your scripts in an editor. The same class serves plugins in Rust, C, C++, Go and Kotlin.
+- **Scripts of different people** get an engine and a store each: [one store or many](stores.md).
+- **[A new version](new-version.md)** of a script while the old one still waits for the player: an engine for each, and the state goes from one to the other.
 - **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Remember()`.
 - **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [a class in Unity](../unity/first-plugin.md#one-class-for-plugins-and-scripts). Call `scripts.Update()` in `Update`.
 

@@ -99,10 +99,17 @@ static class Program
                 FromFile,
                 Signed,
                 FromUrl,
+#if !WASM_NO_URL && !WASM_NO_LOADER
+                NewVersions,
+#endif
                 Prints,
                 Parts,
                 Translated,
                 Continues,
+                Anew,
+#if !WASM_NO_PAUSE
+                Begins,
+#endif
                 InBrowser,
                 SavedStarts,
                 Imports,
@@ -593,6 +600,193 @@ static class Program
 #endif
     }
 
+#if !WASM_NO_URL && !WASM_NO_LOADER
+    // A team sends version 3, and it does not start. What the player has then, now and at the next starts, and how the team goes back.
+    static void NewVersions()
+    {
+        const string url = "https://example.com/event.wasm";
+        byte[] file(int version) => File.ReadAllBytes(Path.Combine(modules, "event" + version + ".wasm"));
+        string[] all(string end) => Directory.GetFiles("persistent", end);
+        int started = 0;
+        string trial = null;
+        Func<int, int, WasmBehaviour> go = (lowest, highest) =>
+        {
+            Scene.Clear();
+            Lines();
+            UnityWebRequest.Asked = started = 0;
+            var b = new GameObject().AddComponent<WasmBehaviour>();
+            (b.Source, b.Place, b.SignedName) = (WasmSource.Url, url, "event");
+            (b.LowestVersion, b.HighestVersion, b.StartFunction, b.FrameFunction) = (lowest, highest, "start", "frame");
+            b.Imports.Add("game", "seen", ":", c =>
+            {
+                trial = all("trial-*")[0]; // it is there before the module runs
+                return 0;
+            });
+            b.Started += x => started++;
+            Frames(5);
+            return b;
+        };
+        Func<WasmBehaviour, string> runs = b =>
+            (b.Instance == null ? "nothing" : b.Call("version") + "") + ", asked " + UnityWebRequest.Asked;
+        // The game itself ended in a trial of these versions, and it begins anew.
+        Action<int[]> dies = versions =>
+        {
+            foreach (int version in versions)
+                File.Create(trial.Replace(trial.Split('-')[1], version + "wasm")).Dispose();
+            typeof(WasmBehaviour).GetField("marks", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, "");
+        };
+
+        UnityWebRequest.Server[url] = file(1);
+        Is("version 1", runs(go(1, 0)) + all("*wasm-event-*").Length, "1, asked 11");
+        UnityWebRequest.Server[url] = file(3);
+        WasmBehaviour three = go(3, 0);
+        Is("version 3 ends at its start: the one before runs", runs(three), "1, asked 1");
+        string[] said = Lines().Split(" | ");
+        Is(
+            "and the Console has both",
+            said[0].Split('\n')[0] + (three.Error == said[0].Substring(7)) + said[1] + said.Length,
+            "Error: WebAssembly: event.wasm: could not call start: Trap: unreachableTrue"
+                + "Warning: WebAssembly: event.wasm: version 3 did not start, so version 1 runs2"
+        );
+        Is("the next start asks again", runs(go(3, 0)), "1, asked 1");
+        Is("the team goes back", runs(go(1, 0)) + Lines(), "1, asked 0");
+        UnityWebRequest.Server[url] = file(4);
+        Is("version 4 ends in its first frame", runs(go(4, 0)) + ", started " + started, "1, asked 1, started 2");
+        UnityWebRequest.Server[url] = file(5);
+        Is("version 5 is good, and the one before stays", runs(go(5, 0)) + all("*wasm-event-*").Length, "5, asked 12");
+        Is("the next start has it", runs(go(5, 0)) + Lines(), "5, asked 0");
+        Is("with Highest Version the team takes it back without a new number", runs(go(1, 1)), "1, asked 0");
+        Is("and forward again", runs(go(1, 0)), "5, asked 0");
+
+        const string ended = "Error: WebAssembly: event.wasm: could not start it: version ";
+        dies(new[] { 5 });
+        Is(
+            "the game ended in the start of 5: once without it",
+            runs(go(5, 0)) + Lines(),
+            "1, asked 0"
+                + ended
+                + "5 ended the last time. The next start tries it again"
+                + " | Warning: WebAssembly: event.wasm: version 5 did not start, so version 1 runs"
+        );
+        Is("then again", all("trial-*").Length + runs(go(5, 0)), "05, asked 0");
+        dies(new[] { 5, 1 });
+        three = go(5, 0);
+        Is(
+            "it ended in the one before too: once with nothing",
+            runs(three) + three.Error.Contains("version 1 ended"),
+            "nothing, asked 0True"
+        );
+        Is("then again, too", all("trial-*").Length + runs(go(5, 0)), "05, asked 0");
+        UnityWebRequest.Server[url] = file(6);
+        dies(new[] { 6 });
+        Is("it ended in one that the server gave", runs(go(6, 0)), "5, asked 1");
+        dies(new[] { 6 });
+        UnityWebRequest.Server[url] = file(5);
+        Is("and then the server has another one", runs(go(6, 0)), "nothing, asked 1");
+        Is("which is wanted", runs(go(5, 0)), "5, asked 0");
+        dies(new int[0]);
+        foreach (string left in all("trial-*"))
+            File.Delete(left);
+        Scene.Clear();
+        var again = new GameObject().AddComponent<WasmBehaviour>();
+        var beside = new GameObject().AddComponent<WasmBehaviour>();
+        foreach (WasmBehaviour b in new[] { again, beside })
+        {
+            (b.Source, b.Place, b.SignedName, b.StartFunction) = (WasmSource.Url, url, "event", "start");
+            b.Imports.Add("game", "seen", ":", c => 0);
+            // Unity calls Start of both before Update of the first.
+            Scene.Send(b, "Start");
+            b.HasStarted = true;
+        }
+        Frames(1);
+        Is("two of them in one frame", again.Call("version") + " " + beside.Call("version") + Lines(), "5 5");
+        again = new GameObject().AddComponent<WasmBehaviour>();
+        (again.Source, again.Place, again.SignedName) = (WasmSource.Url, url, "event");
+        again.Imports.Add("game", "seen", ":", c => 0);
+        again.Started += x => UnityEngine.Object.Destroy(x);
+        Frames(1);
+        Is("an object that goes in the middle of a trial", all("trial-*").Length, 0);
+
+        // A phone puts the app to the back before the player can end it, and that is no fault of the version.
+        again = new GameObject().AddComponent<WasmBehaviour>();
+        (again.Source, again.Place, again.SignedName) = (WasmSource.Url, url, "event");
+        again.Imports.Add("game", "seen", ":", c => 0);
+        int marked = -1;
+        again.Started += x =>
+        {
+            Scene.Return(true);
+            marked = all("trial-*").Length;
+        };
+        Frames(1);
+        Is("the app goes to the back in the middle of a trial", marked, 0);
+
+        // A kept one that does not start any more, such as after an update of the app.
+        string name = Path.GetFileName(all("wasm-event-*").First());
+        name = name.Substring(0, name.Length - 2);
+        var loader = new Loader("persistent", null);
+        loader.Keep(name, 6, file(6));
+        Is("the kept one ends: the one before, and nobody is asked", runs(go(1, 0)), "5, asked 0");
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        loader.Keep(name, 6, file(6));
+        UnityWebRequest.Server[url] = file(1);
+        Is("the kept one ends, and there is none before: the server", runs(go(1, 0)), "1, asked 1");
+        Is("and what it gave stays", runs(go(1, 0)) + Lines(), "1, asked 0");
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        loader.Keep(name, 5, file(5));
+        UnityWebRequest.Server[url] = file(5);
+        dies(new[] { 5 });
+        three = go(5, 0);
+        Is(
+            "the game ended in the only one, and the server has the same: it does not run now",
+            runs(three)
+                + three.Error.EndsWith("version 5 ended the last time. The next start tries it again")
+                + all("trial-*").Length,
+            "nothing, asked 1True0"
+        );
+        Is("and at the next start it does", runs(go(5, 0)), "5, asked 0");
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        loader.Keep(name, 4, file(4));
+        UnityWebRequest.Server[url] = file(6);
+        Is(
+            "two tries and not a third",
+            runs(go(1, 0)) + ", started " + started + ", " + Lines().Split(" | ").Length,
+            "nothing, asked 1, started 2, 2"
+        );
+        // Version 2 asks the game for the next one in the middle of its frame. That one is on trial then, and the call of version 2 says nothing about it.
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        loader.Keep(name, 2, file(2));
+        loader.Keep(name, 4, file(4));
+        Scene.Clear();
+        three = new GameObject().AddComponent<WasmBehaviour>();
+        (three.Source, three.Place, three.SignedName) = (WasmSource.Url, url, "event");
+        (three.HighestVersion, three.FrameFunction) = (2, "frame");
+        three.Imports.Add("game", "seen", ":", c =>
+        {
+            if (three.HighestVersion == 2)
+            {
+                three.HighestVersion = 0;
+                three.Load();
+            }
+            return 0;
+        });
+        Frames(4);
+        Is("a bad version that the old one asked for", three.Call("version"), 2);
+        UnityWebRequest.Server[url] = file(5);
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        Is(
+            "a server with one above Highest Version",
+            runs(go(1, 1)) + Lines(),
+            "nothing, asked 1Error: WebAssembly: event.wasm: could not load it: it is version 5, and Highest Version is 1"
+        );
+        Scene.Clear();
+    }
+#endif
+
     static void Prints()
     {
         WasmBehaviour b = Make("wasi", "", "_start");
@@ -748,6 +942,239 @@ static class Program
 #endif
     }
 
+    // A game loads a module again.
+    static void Anew()
+    {
+        Scene.Clear();
+        Lines();
+        int started = 0;
+        WasmBehaviour b = Make("test", "frame", "start");
+        b.Started += x => started++;
+        Frames(3);
+        b.Load();
+        Frames(1);
+        Is("again from the front", b.Call("frames") + " " + started + Lines(), "1 2");
+        b = Make("test", "none");
+        Frames(1);
+        bool failed = b.Error != null;
+        b.FrameFunction = "frame";
+        b.Load();
+        Frames(1);
+        Is("after an error", failed + " " + b.Error + b.Call("frames"), "True 1");
+        b = Make("test", "frame");
+        b.Load();
+        started = 0;
+        b.Started += x => started++;
+        Frames(2);
+        Is("before its Start", b.Call("frames") + " " + started, "2 0");
+#if !WASM_NO_WASI
+        Lines();
+        b = Make("wasi", "", "_start");
+        Frames(1);
+        string once = Lines();
+        b.Load();
+        Is("a program again", Lines(), once);
+#endif
+#if !WASM_NO_URL
+        const string url = "https://example.com/late.wasm";
+        b = From(WasmSource.Url, url);
+        Frames(3);
+        UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(modules, "test.wasm"));
+        Scene.Return();
+        Frames(3);
+        Is("a download that failed, when the app comes back", b.Call("frames") + b.Error, "3");
+        UnityWebRequest.Asked = 0;
+        Scene.Return();
+        b.Load();
+        b.Load();
+        Frames(3);
+        Is("two at a time: only the last counts", UnityWebRequest.Asked + " " + b.Call("frames") + b.Error, "2 3");
+#endif
+#if !WASM_NO_PAUSE
+        b = Make("calls", "frame");
+        int calls = 0;
+        b.Imports.Add("game", "ask", ":i", c =>
+        {
+            if (++calls == 1)
+                b.Load();
+            return 1;
+        });
+        b.FrameFunction = "again";
+        b.MillionStepsPerFrame = 1;
+        Frames(2);
+        // The rest of the call of before is gone with its instance.
+        Is("from its own call for a frame", calls + " " + b.Error, "2 ");
+#endif
+        Lines();
+    }
+
+#if !WASM_NO_PAUSE
+    // A window begins a call that takes many frames, and goes.
+    static void Begins()
+    {
+        Func<string, WasmBehaviour> calls = frame =>
+        {
+            Scene.Clear();
+            Lines();
+            WasmBehaviour b = Make("calls", frame);
+            b.Imports.Add("game", "ask", ":i", c =>
+            {
+                asked = c.Wait();
+                return 0;
+            });
+            b.MillisecondsPerFrame = 1000;
+            return b;
+        };
+        string said = "";
+        Action<Execution, Exception> say = (call, error) => said += call.Result + " " + error?.Message + "; ";
+        Func<Action, string> end = act =>
+        {
+            try
+            {
+                act();
+                return "";
+            }
+            catch (Exception e)
+            {
+                return e.Message;
+            }
+        };
+        Func<int> done = () =>
+        {
+            int frames = 0;
+            for (; said == "" && frames < 5000; frames++)
+                Frames(1);
+            return frames;
+        };
+        const int large = 3000000;
+
+        WasmBehaviour one = calls("frame");
+        Is("before the start", end(() => one.Begin("solve", say, 5)), "calls is not loaded yet: use Started");
+        Frames(1);
+        Is("a function that is not there", end(() => one.Begin("none", say)).Length > 0, "True");
+        one.Begin("solve", say, 5);
+        one.Begin("solve", null, 5);
+        Is("nothing runs before the next frame", said, "");
+        Frames(1);
+        Is("a short one", said + Lines(), "5 ; ");
+
+        said = "";
+        one.Begin("solve", say, large);
+        one.MillisecondsPerFrame = 0.2f;
+        Frames(1);
+        Is(
+            "nobody else enters while it stands in the middle",
+            end(() => one.Call("count")).Contains("a paused call stands in the middle of its work"),
+            "True"
+        );
+        Is("it takes many frames, and not more than its time in each", done() > 3, "True");
+        Is("its result", said, large + " ; ");
+        said = "";
+        long count = one.Call("count") + 1; // the first of these frames
+        one.Begin("solve", null, large);
+        Frames(2);
+        one.MillisecondsPerFrame = 1000;
+        one.Begin("solve", (call, error) => said = call.Result + one.Call("count") - count + "", 7);
+        Frames(1);
+        // The function for a frame waited, so it is called before the next one begins.
+        Is("the next one does not go in front", said, "");
+        Frames(1);
+        Is("and comes behind", said + Lines(), "8");
+
+        said = "";
+        one.Begin("fail", say);
+        one.Begin("solve", say, 2);
+        Frames(1);
+        Is(
+            "one that fails, and the next",
+            said + Lines().Split('\n')[0],
+            "0 unreachable; 2 ; Error: WebAssembly: calls: could not call fail: Trap: unreachable"
+        );
+        said = "";
+        one.MillionSteps = 1;
+        one.MillisecondsPerFrame = 0.2f;
+        one.Begin("solve", say, large);
+        Is("Million Steps are for all of its frames", done() > 0, "True");
+        Is(
+            "and an error",
+            said.Contains("one call took more than Million Steps") && Lines().Contains("call solve"),
+            "True"
+        );
+        Is("the others go on", end(() => one.Call("count")), "");
+
+        // One that waits for the game lets the others in.
+        said = "";
+        one.MillionSteps = 500;
+        one.MillisecondsPerFrame = 1000;
+        one.Begin("ask", say);
+        Frames(1);
+        one.Begin("solve", say, 3);
+        count = one.Call("count");
+        Frames(1);
+        Is("while one waits", said + (one.Call("count") - count), "3 ; 1");
+        asked.Done(8);
+        Frames(1);
+        Is("the answer", said, "3 ; 8 ; ");
+
+        said = "";
+        one.MillisecondsPerFrame = 0.2f;
+        one.Begin("solve", say, large);
+        one.Begin("solve", say, 1);
+        Frames(1);
+        UnityEngine.Object.Destroy(one.gameObject);
+        Is("its component goes", said + end(() => one.Call("count")) + Lines(), "0 calls is gone; 0 calls is gone; ");
+
+        // The module asks the game in the middle of such a call, and the game loads it anew, or takes it away.
+        foreach (bool goes in new[] { false, true })
+        {
+            one = calls("frame");
+            bool isFirst = true;
+            one.Imports.Add("game", "ask", ":i", c =>
+            {
+                if (isFirst && goes)
+                    UnityEngine.Object.Destroy(one.gameObject);
+                else if (isFirst)
+                    one.Load();
+                isFirst = false;
+                return 0;
+            });
+            said = "";
+            Frames(1);
+            one.Begin("again", say);
+            one.Begin("solve", say, 4);
+            Frames(1);
+            string why = goes ? "is gone" : "is loaded anew";
+            Is("its component " + why + " in a call", said + Lines(), "0 calls " + why + "; 0 calls " + why + "; ");
+            if (!goes)
+                Is("and the new one has its frames", one.Call("count") + one.Error, "0");
+        }
+
+        // As a coroutine whose window has closed.
+        one = calls("frame");
+        Frames(1);
+        one.Instance.Begin("solve", large).RunFor(0.1);
+        Frames(30);
+        Is(
+            "a call that nobody runs any more",
+            Lines(),
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            "Warning: WebAssembly: calls: frame is not called, because a call that another script began stands in the middle of its work for 5 seconds. Use Begin of this component, which goes on when the object of the script ends"
+#else
+            ""
+#endif
+        );
+        one = calls("frame");
+        Frames(1);
+        one.MillisecondsPerFrame = 0.01f;
+        one.Begin("solve", say, large);
+        Frames(30);
+        Is("no word when it is its own", Lines(), "");
+        Scene.Clear();
+    }
+
+    static Pending asked;
+#endif
+
     // The example of unity/settings.md, which says there how to give a module to a browser. Here is none, so it has to change nothing.
     static void InBrowser()
     {
@@ -807,7 +1234,7 @@ static class Program
         Is("a first start and a second", start(1, "") + "," + start(1, ""), first + "," + on);
         Is("another version", start(2, "") + "," + start(2, ""), first + "," + on);
         Is("another name", start(2, "b") + "," + start(2, ""), first + "," + on);
-        string file = Directory.GetFiles("cache", "wasm-test.state.*").Single();
+        string file = Directory.GetFiles("cache", "wasm-test.first.*").Single();
         File.WriteAllBytes(file, File.ReadAllBytes(file).SkipLast(9).ToArray());
         Is("a file that is cut off", start(2, "") + "," + start(2, ""), first + "," + on);
         Is(
@@ -879,7 +1306,10 @@ static class Program
         foreach (
             var (source, hidden) in new[]
             {
-                (WasmSource.Asset, "Place PublicKey SignedName LowestVersion TimeoutSeconds MostMegabytes"),
+                (
+                    WasmSource.Asset,
+                    "Place PublicKey SignedName LowestVersion HighestVersion TimeoutSeconds MostMegabytes"
+                ),
                 (WasmSource.File, "Asset TimeoutSeconds MostMegabytes"),
                 (WasmSource.Url, "Asset"),
             }

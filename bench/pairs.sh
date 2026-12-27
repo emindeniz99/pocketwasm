@@ -11,16 +11,17 @@ namespace WasmCore
 	{
 		public static readonly long[] Count = new long[0x800 * 0x800 * 2];
 		static int was = 0x7FF, wrote = -1;
-		internal static void Add(ref Ins i)
+		// The rare ones have their number in the bits behind Op.Rare.
+		internal static void Add(long i)
 		{
-			int op = i.Op & 0x7FF;
-			Count[(was * 0x800 + op) * 2 + (wrote >= 0 && (i.A == wrote || i.B == wrote) ? 1 : 0)]++;
-			was = op; wrote = i.D;
+			int op = (byte)i == Op.Rare ? (int)(i >> 8) & 0x7FF : (byte)i;
+			Count[(was * 0x800 + op) * 2 + (wrote >= 0 && (Cell.A(i) == wrote || Cell.B(i) == wrote) ? 1 : 0)]++;
+			was = op; wrote = Cell.D(i);
 		}
 	}
 }
 C
-python3 "$project/tools/find_code.py" "$copy/src/WasmCore/Interpreter.cs" "ref Ins i = ref c[pc++];" "ref Ins i = ref c[pc++]; Pairs.Add(ref i);"
+python3 "$project/tools/find_code.py" "$copy/src/WasmCore/Interpreter.cs" "long i = Cell.At(c, pc++);" "long i = Cell.At(c, pc++); Pairs.Add(i);"
 PYTHONPATH="$project/tools" python3 - "$copy/app/Loads.cs" <<'P'
 import sys
 from find_code import replace
@@ -32,7 +33,7 @@ s = replace(s, "static int Main(string[] a)", """static int Main(string[] a)
 		int code = Loads(a);
 		var all = WasmCore.Pairs.Count; double sum = 0; foreach (long n in all) sum += n;
 		var names = new Dictionary<int, string>();
-		foreach (var f in typeof(WasmCore.Instance).Assembly.GetType("WasmCore.Op").GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)) if (f.GetRawConstantValue() is int v && !names.ContainsKey(v)) names[v] = f.Name;
+		foreach (var f in typeof(WasmCore.Instance).Assembly.GetType("WasmCore.Op").GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)) if (f.GetRawConstantValue() is int v) names[v] = f.Name; // those of the register code come last
 		Func<int, string> name = op => { for (int k = op; k > op - 12 && k >= 0; k--) if (names.TryGetValue(k, out string x)) return k == op ? x : x + "+" + (op - k); return "0x" + op.ToString("X"); };
 		var one = new double[0x800]; for (int i = 0; i < all.Length; i++) one[i / 2 % 0x800] += all[i];
 		var order = new int[0x800]; for (int i = 0; i < order.Length; i++) order[i] = i; Array.Sort(order, (x, y) => one[y].CompareTo(one[x]));

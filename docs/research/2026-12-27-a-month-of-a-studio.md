@@ -17,9 +17,11 @@ The runs showed 4 and 5. The others came up while the phone and the team were wr
 7. **The days since the first start came from the clock of the phone,** also when the server had said the time. A race with `minimumDays` could begin too early on a phone whose clock is ahead.
 8. **A window stayed on the screen when its event ended,** with buttons that did nothing. The host takes it away now, and the badge and the offer with it.
 
+9. **The treasure came again at each start,** and gave nothing the second time. That is the fault of 5 in another template. A reader who played a designer led to it. The month had played it, and its judge did not say so: it asked for a gift after each yes of five events only. It asks for four more now, all of the treasures among them, and finds the old fault when it is put back.
+
 ## Seen, and left as it is
 
-- **A row can break when the system kills the game between the gift and the note about it.** The gift comes at the next start, and the row begins again. The two saves follow each other at once, so this is rare outside of a test that aims at it.
+- **A row can break when the system kills the game between the gift and the note about it.** The gift comes at the next start, and the row begins again; a treasure asks once more, and brings nothing new. The two saves follow each other at once, so this is rare outside of a test that aims at it.
 - **Who writes nonsense over what an event gave** loses that event on that phone. Nobody else notices.
 - **A phone behind a slow CDN** has a new event, and also an order to take one back, as late as the CDN. The page says to let a CDN keep an order for a minute.
 - **`daily` gives at a start of the game.** Somebody who leaves the game open for two days gets one gift.

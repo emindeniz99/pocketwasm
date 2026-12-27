@@ -23,11 +23,14 @@ static class Program
                     Compiled.Time(name, file(name + ".wasm"));
             return 0;
         }
+        Compiled.Partner = new WasmCore.Module(file("partner.wasm"));
         Compiled.Good("Rust", file("rust.wasm"));
         Compiled.Waits("Rust", file("rust.wasm"));
         Compiled.Turns(file("rust.wasm"));
         Compiled.Good("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
+        Compiled.Second(file("c.wasm"));
+        Compiled.Partners(file("rust.wasm"));
         Compiled.Fails5000(file("c.wasm"));
         foreach (
             string name in new[]

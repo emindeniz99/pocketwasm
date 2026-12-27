@@ -75,6 +75,11 @@ static class Many
             tests.Check("300 classes " + how, many < 2, $"{many:0.0} s, and {few:0.00} s for 75");
             tests.Note($"300 classes {how}: {many:0.0} s, 75: {few:0.00} s");
         }
+        // A search through all types for each enum shows only when there are many. The same machine measures both.
+        double plain = Seconds(1200, false),
+            mixed = Seconds(1200, true);
+        tests.Check("an enum in each of 1,200 classes", mixed < plain * 3, $"{mixed:0.0} s, and {plain:0.0} s without");
+        tests.Note($"1,200 classes without enums: {plain:0.0} s, with an enum each: {mixed:0.0} s");
         return tests.Done();
     }
 }

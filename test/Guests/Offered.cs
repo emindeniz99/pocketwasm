@@ -8,6 +8,14 @@ using static Tests.Checks;
 
 namespace Tests
 {
+    [GuestExports("")]
+    public sealed partial class World
+    {
+        public partial string ShoutIt(string x);
+
+        public partial int HowNow();
+    }
+
     /// <summary>Gives back what it gets.</summary>
     [GuestExports("echo")]
     public sealed partial class Echo
@@ -232,6 +240,8 @@ namespace Tests
             }
 
             Same(Start(0).Text("x"), "text", "an honest answer");
+            var world = new World(new Instance(new Module(file), imports));
+            Same(world.ShoutIt("x") + world.HowNow(), "text9", "functions that stand in the world itself");
             const string outside = "out of bounds";
             Traps(TrapKind.Trap, outside, () => Start(1).Text("x"), "a result outside");
             Traps(TrapKind.Trap, outside, () => Start(2).Text("x"), "a text outside");

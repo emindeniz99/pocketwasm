@@ -77,6 +77,7 @@ namespace WasmCore.Editor
                 "PublicKey",
                 "SignedName",
                 "LowestVersion",
+                "HighestVersion",
                 "TimeoutSeconds",
                 "MostMegabytes",
             },

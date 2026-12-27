@@ -101,7 +101,8 @@ last = 0 function event() last = #game.ask('farm?') end function result() return
             a.Length == 0 ? scripts.Call(name)
             : a.Length == 1 ? scripts.Call(name, a[0])
             : scripts.Call(name, a[0], a[1]);
-        return r is double d ? (long)d : 0;
+        // A number of Lua is a long, one of JavaScript a double.
+        return r == null ? 0 : Convert.ToInt64(r);
     }
 
     // The sums that a partner has after so many frames.

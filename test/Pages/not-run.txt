@@ -5,12 +5,13 @@ docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
 docs/how-it-works.md | 20 02 | the same
 docs/how-it-works.md | local.get $s    [i32] | the same
-docs/how-it-works.md |       Op        D  A  B | the same
+docs/how-it-works.md |       Op        D  A  C | the same
 docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
 docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
 docs/rust-plugin.md | CARGO_PROFILE_RELEASE_DEBUG=1 | the place depends on the version of Rust. Tried by hand on 2026-12-26
 docs/scripts.md | var services = new Services | test/Languages/run.sh lua python runs both with the same calls, and needs 1 GB of tools
+README.md | 2. The same plugin never ends | a part of what samples/try says, and its times differ on each machine
 plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
 plugins/components/join/README.md | Imports imports = services.AddTo(new Imports()); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls

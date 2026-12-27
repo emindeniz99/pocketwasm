@@ -1,6 +1,6 @@
 # Registers that begin small
 
-**A new store takes 55 KB in place of 1,191, and is there after 11 µs in place of 147. Programs are as fast as before.** The code waits for [the fast form](2026-12-26-is-our-fast-form-right.md), because both change how a call finds its registers. Until then it is a patch: [registers.patch](scripts/registers-that-grow/registers.patch).
+**A new store takes 55 KB in place of 1,191, and is there after 11 µs in place of 147. Programs are as fast as before.** The code waits for [the fast form](2026-12-26-is-our-fast-form-right.md), because both change how a call finds its registers. Until then it is a patch: [1-registers.patch](scripts/after-the-fast-form/1-registers.patch).
 
 | | before | with it |
 |---|---:|---:|
@@ -36,4 +36,4 @@ On the fast form at a5e78c37 with the core at 6135e837: `test/check.sh` and `tes
 
 ## To take it in
 
-After the fast form is in: `git apply --3way docs/research/scripts/registers-that-grow/registers.patch`, then `test/check.sh`, `bench/count.sh` and `bench/layouts.sh`. The patch has its pages too: `net.md`, `security-check.md` and `how-it-works.md`. It also sets the size of a function behind its code, which [the second look at the cells](2026-12-27-second-look-at-the-cells.md) asked for.
+It is the first of two patches: [what each needs](2026-12-27-one-thread-for-all-stores.md#to-take-it-in). It has its pages too: `net.md`, `security-check.md` and `how-it-works.md`. It also sets the size of a function behind its code, which [the second look at the cells](2026-12-27-second-look-at-the-cells.md) asked for.

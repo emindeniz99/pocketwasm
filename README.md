@@ -8,7 +8,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 | | |
 |---|---|
-| **Small** | its C# files add 69 KB to a game's download, with the validator. The Unity package adds 130 to 201 KB, and components or one class for all guests come on top. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | adds 63 to 71 KB to a game's download with its validator, 196 to 204 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes 2.4 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, on the mean of eight. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -16,7 +16,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 ## Begin here
 
-To see it work first, go to [Try it](#try-it): five minutes, with .NET alone.
+To see it work first, go to [Try it](#try-it): a minute for the samples, five for a plugin in a project of your own, with .NET alone.
 
 | You are | Read |
 |---|---|
@@ -41,7 +41,25 @@ You need the [.NET SDK 10](https://dotnet.microsoft.com/download) and no other t
 git clone https://github.com/emindeniz99/csharp-wasm-core
 ```
 
-Stay in the folder that `csharp-wasm-core` lies in, and make a new project beside it:
+Stay in the folder that `csharp-wasm-core` lies in. This plays a plugin in C, a script in JavaScript that asks the player, an event of 513 bytes, and a plugin that never ends:
+
+```sh run
+dotnet run -c Release --project csharp-wasm-core/samples/try
+```
+
+Each says what it costs. A part of it, on a server's processor:
+
+```
+2. The same plugin never ends
+   Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+   The game goes on after 12 ms: you choose how many steps a call may take
+
+3. A script in JavaScript, shop.js, sells a potion and waits for the player
+   [Ada has 12 points. A potion for 20 gold? yes / no]
+   Ada has 62 points and 40 gold
+```
+
+[Its files](samples/try/Program.cs) are short. For a plugin of your own, make a new project beside `csharp-wasm-core`:
 
 ```sh run
 dotnet new console -o hello
@@ -109,7 +127,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
 - **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [docs/guests.md](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
-- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 67 to 99 KB to a game that has the define, and nothing to others.
+- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 62 to 100 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
@@ -123,12 +141,12 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 | ARM64, `-Os`, as small Android builds have it | Minimal, Unity's default | High |
 |---|---:|---:|
-| The core alone, as sources | 64 | 55 |
-| The same with the validator | 69 | 62 |
-| Tiny: the package for modules from a server | 130 | 122 |
-| Full: the package with all of WebAssembly 3.0 | 201 | 195 |
+| The core alone, as sources | 65 | 57 |
+| The same with the validator | 71 | 63 |
+| Tiny: the package for modules from a server | 135 | 124 |
+| Full: the package with all of WebAssembly 3.0 | 204 | 196 |
 
-The largest parts that a game can leave out: Typed references (25 KB), Services (24 KB), Objects (20 KB), Unity components (17 KB), Validator (10 KB), SIMD (10 KB).
+The largest parts that a game can leave out: Typed references (24 KB), Services (24 KB), Unity components (22 KB), Objects (18 KB), Validator (12 KB), SIMD (11 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.
 

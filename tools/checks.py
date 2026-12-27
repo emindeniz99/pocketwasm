@@ -5,6 +5,7 @@
 - A file that a game copies has them itself, because it lands in an assembly of the game: COPIED. -write puts them into the files that lack them.
 - Such a file also says "#nullable disable": a new project of .NET warns about null in each file that does not, and Unity does not ask for that. -write puts it there too.
 - Nobody takes the check of an array away, but the places in LEFT_OUT, each with its reason beside the code.
+- Cell.At is one of them, so Store.Run looks at the place itself: STEPS says what each operation has to do.
 What il2cpp then writes is looked at by bench/unchecked.py, which test/il2cpp.sh calls with CHECKS=off.
 """
 from pathlib import Path
@@ -17,7 +18,7 @@ COPIED = ["plugins/**/*.cs", "tools/scripts/csharp/*.cs", "samples/two-engines/Q
           "samples/scripts/host/DemoGame.cs", "samples/scripts/host/EventBlocks.cs", "samples/scripts/host/EventHost.cs", "samples/scripts/host/EventOrder.cs", "samples/scripts/host/EventOutside.cs", "samples/scripts/host/EventStage.cs", "samples/scripts/host/EventViews.cs", "samples/scripts/host/UnityStage.cs", "samples/scripts/host/UnityEvents.cs", "samples/scripts/host/UnityGame.cs", "samples/sqlite/Sqlite.cs"]
 # The rest of samples/ready are tests.
 COPIED += ["samples/ready/%s.cs" % name for name in ("Embind", "Emscripten", "Layout", "Markdown", "Others", "Physics", "Shaper", "Ways", "Zstd")]
-LEFT_OUT = {"src/WasmCore/Compiled.cs": 1}
+LEFT_OUT = {"src/WasmCore/Compiled.cs": 1, "src/WasmCore/Memory.cs": 1, "src/WasmCore/Cells.cs": 1}
 NAME = "Unity.IL2CPP.CompilerServices."
 LINES = "".join("[assembly: %sIl2CppSetOption(%sOption.%s, true)]\n" % (NAME, NAME, one) for one in ("NullChecks", "ArrayBoundsChecks"))
 BLOCK = "#if UNITY_5_3_OR_NEWER\n// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.\n" + LINES + "#endif\n"
@@ -67,6 +68,58 @@ for f in files("src/**/*.cs") + files("unity/**/*.cs") + files("tools/to-csharp/
     if away != LEFT_OUT.get(name, 0):
         print("%s: takes the check of an array away in %d places, known are %d" % (name, away, LEFT_OUT.get(name, 0)))
         bad = 1
+
+
+# Store.Run reads each cell with Cell.At, which has no check in IL2CPP. The place moves by 1 there, and the last cell of a function does not go on. Whoever moves it by more, or takes other code, has to go to one of these labels, where the main loop looks at it, or leave the loop.
+STEPS = {"Taken": "Fuel += go; pc += go; if (Fuel < pc || (uint)pc >= (uint)c.Length) { if (go >= 0 && (uint)pc < (uint)c.Length) break; Stop(f, pc, fp); return; }",
+         "Look": "if ((uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; }",
+         "Go": "if ((uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; } for (; ; ) { long i = Cell.At(c, pc++); switch ((byte)i) {"}
+LOOKS = {"Taken", "Look", "Go", "Resume", "Enter", "Outside"}
+MOVES = r"\bpc\s*(?:\+\+|--|[-+*/%&|^]=|<<=|>>=|=(?!=))|(?:\+\+|--)\s*pc\b|\b(?:ref|out)\s+(?:pc|c)\b|\bc\s*=(?!=)"
+
+
+def steps(text):
+    """What is wrong with the main loop, a line each."""
+    text = re.sub(r"//[^\n]*|^\s*#[^\n]*", "", text, flags=re.M)
+    text = re.sub(r'"(?:[^"\\\n]|\\.)*"', '""', text)
+    flat = " ".join(text.split())
+    run = flat[flat.index("void Run(Function to, int at)"):]
+    run = run[:run.index(" Outside:")]
+    for label, first in STEPS.items():
+        if not re.search(r"\b%s: %s" % (label, re.escape(first)), run):
+            yield "%s: does not begin with the look at the place" % label
+    loop = run[run.index(STEPS["Go"]) + len(STEPS["Go"]):]
+    # Cases that stand together are one, and so are the cases that a goto leads into from one that moved the place.
+    cases = re.split(r"(?=\b(?:case [^:?]+|default):)", loop)
+    cases = [one for one in cases if one.strip()]
+    home = {label: k for k, one in enumerate(cases) for label in re.findall(r"(?<![\w?] )\b([A-Z]\w*):(?!:)", re.sub(r"\bcase [^:]+:|\bdefault:", "", one))}
+    moved = [k for k, one in enumerate(cases) if re.search(MOVES, one.replace(STEPS["Taken"], ""))]
+    for k in moved:
+        one = cases[k]
+        for label in set(re.findall(r"\bgoto (\w+)", one)) - LOOKS:
+            if label not in home:
+                yield "goto %s: which operation is that?" % label
+            elif home[label] not in moved:
+                moved.append(home[label])
+        # Behind Taken and Look the place is right again.
+        for label in ("Taken", "Look"):
+            one = one.replace("%s: %s break;" % (label, STEPS[label]), "return;")
+        if re.search(r"\b(?:break|continue);", one):
+            yield "%s moves the place, or goes on for one that does, and then takes the next cell without a look: goto Look, or a jump goto Taken" % one.split(":")[0]
+        if not re.search(r"(?:\bgoto \w+;|\breturn;)[ }]*$", one):
+            yield "%s moves the place and runs into the next operation" % one.split(":")[0]
+
+
+for problem in steps((ROOT / "src/WasmCore/Interpreter.cs").read_text(encoding="utf-8")):
+    print("src/WasmCore/Interpreter.cs, Store.Run: " + problem)
+    bad = 1
+for f in files("src/**/*.cs"):
+    if f.name != "Cells.cs":
+        known = 1 if f.name == "Interpreter.cs" else 0
+        calls = len(re.findall(r"\bCell\s*\.\s*At\s*\(", f.read_text(encoding="utf-8")))
+        if calls != known:
+            print("%s: calls Cell.At %d times, known are %d: only the main loop knows that its place is right" % (f.relative_to(ROOT), calls, known))
+            bad = 1
 if not bad:
     print("%d files that a game copies and %d assembly ask for the checks" % (len(copied), len(ASSEMBLIES)))
 sys.exit(bad)
