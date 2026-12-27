@@ -59,3 +59,6 @@ if [ -f "$out/kotlin.wasm" ]; then
   for k in 1 2; do "$here/../../plugins/guests/kotlin.sh" "$out/page$k.wasm" "$out/page-files"/{game,market,guest}.kt "$out/lines/$k.kt"; done; dotnet "$out/page/page.dll" "$out/page1.wasm" "$out/page2.wasm" > "$out/page.txt" || { cat "$out/page.txt"; exit 1; }
 fi
 dotnet "$out/program/guests.dll" "$out"
+# All of it once more with JavaScript and Lua as C#, as the ticks Fast JavaScript and Fast Lua have them.
+"$here/../../plugins/guests/fast.sh" -check || exit 1
+TICKS="${TICKS:-WASM_LOWERED};WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; mv "$out/program" "$out/interpreted"; build; dotnet "$out/program/guests.dll" "$out" | grep -v "^WasmCore: a plugin holds"

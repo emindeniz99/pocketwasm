@@ -1008,6 +1008,12 @@ namespace UnityEditor
     {
         public static readonly Dictionary<string, string> Known = new Dictionary<string, string>();
 
+        public static T LoadAssetAtPath<T>(string path)
+            where T : UnityEngine.Object
+        {
+            return File.Exists(path) ? (T)UnityEngine.Scene.Import(path) : null;
+        }
+
         public static void RegisterCustomDependency(string dependency, UnityEngine.Hash128 hashOfValue)
         {
             Known[dependency] = hashOfValue + "";

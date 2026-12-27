@@ -68,7 +68,7 @@ SMALLEST = "Component Model without async, in a game without the validator"
 # What the first use of UnityWebRequest adds to this game, as C#. It has nothing of the engine, so nothing measures it again: the game with NONE less the game with NO_WEB, on 2026-12-26.
 WEB = {"Minimal": 135156, "High": 231151}
 # Parts that have no tick on the page, because only a project with sources of the core uses them.
-MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("The instructions of the stack switching proposal", "WASM_SWITCHING"), ("Modules as C#, only the place for them", "WASM_COMPILED")]
+MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("The instructions of the stack switching proposal", "WASM_SWITCHING")]
 
 
 def totals(symbols, own={}):
@@ -90,6 +90,8 @@ def totals(symbols, own={}):
             return "WASM_COMPONENTS;WASM_NO_ASYNC"
         if symbol.startswith("WASM_NO_GUEST_"):
             return "WASM_GUESTS;" + symbol
+        if symbol.startswith("WASM_FAST_"):
+            return "WASM_GUESTS;WASM_COMPILED;" + symbol
         if symbol == "LEAST":
             return LEAST
         if symbol in ("CORE", "CHECKED"):
@@ -143,6 +145,8 @@ def measure():
         none, full = total["NONE", level], total["FULL", level]
         for s in symbols:
             base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "WASM_NO_GUEST_PLUGINS": total["WASM_GUESTS", level], "WASM_NO_GUEST_SCRIPTS": total["WASM_GUESTS", level], "LEAST": total["WASM_NO_VALIDATOR", level], "WASM_LOWERED": total["TINY", level]}.get(s, full)
+            if s.startswith("WASM_FAST_"):  # with the classes for guests and the place for C#, which have lines of their own
+                base = total["WASM_GUESTS", level] + total["WASM_COMPILED", level] - full
             r[s, level] = abs(total[s, level] - base)
         r["WEB", level] = WEB[level]
     return r

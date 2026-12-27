@@ -39,6 +39,9 @@ namespace WasmCore.Editor
                 case "WASM_GUESTS": return isHigh ? 47498 : 54040;
                 case "WASM_NO_GUEST_PLUGINS": return isHigh ? 17227 : 20874;
                 case "WASM_NO_GUEST_SCRIPTS": return isHigh ? 27271 : 28936;
+                case "WASM_FAST_JAVASCRIPT": return isHigh ? 170000 : 170000;
+                case "WASM_FAST_LUA": return isHigh ? 177000 : 177000;
+                case "WASM_COMPILED": return isHigh ? 2536 : 2536;
                 case "WASM_COMPONENTS": return isHigh ? 92905 : 99866;
                 case "WASM_NO_ASYNC": return isHigh ? 20554 : 21756;
                 case "WEB": return isHigh ? 231151 : 135156;

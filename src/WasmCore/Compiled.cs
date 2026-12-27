@@ -90,17 +90,27 @@ namespace WasmCore
         }
 
         // For the file that the functions were made from, and no other: with it, instances of the module use them.
-        // Not in a build that clang did not optimize. A function takes up to 100 times as much of the stack there as the writer can know, and no limit would hold.
         internal static bool Use(Module module, int length, ulong sum, Func<Instance, Compiled> make)
         {
-#if ENABLE_IL2CPP
-            if (Frame.IsLarge)
-                return false;
-#endif
             if (module.Bytes.Length != length || Sum(module.Bytes) != sum)
+                return false;
+            module.IsKnown = true;
+            if (HasLargeFrames)
                 return false;
             module.Native = make;
             return true;
+        }
+
+        // Where a function takes many times as much of the stack as the writer can know, no limit would hold: in a build that clang did not optimize up to 100 times, and on Mono more than 16 times. There an endless recursion ended Unity's editor.
+        internal static bool HasLargeFrames
+        {
+#if UNITY_EDITOR || ENABLE_MONO
+            get { return true; }
+#elif ENABLE_IL2CPP
+            get { return Frame.IsLarge; }
+#else
+            get { return false; }
+#endif
         }
 
         // Against mistakes, not against attacks: a module that has the sum of another one gets wrong results, and nothing worse.

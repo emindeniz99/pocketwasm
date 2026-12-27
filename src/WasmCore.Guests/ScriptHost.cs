@@ -239,6 +239,9 @@ namespace WasmCore
         /// <summary>Adds the functions that an engine needs.</summary>
         public Imports AddTo(Imports imports)
         {
+#if WASM_FAST_JAVASCRIPT || WASM_FAST_LUA
+            imports.Looks += Faster;
+#endif
             return imports
                 .Add(Bridge, "call", "iiiii:i", Called)
                 .Add(Bridge, "answer", "i:", c =>
@@ -271,6 +274,43 @@ namespace WasmCore
                     return 0;
                 });
         }
+
+#if WASM_FAST_JAVASCRIPT || WASM_FAST_LUA
+        // The game has the busy functions of an engine as C#: FastQuickJs.cs and FastLua.cs, which plugins/guests/fast.sh makes. They are for that very file. A server can send a newer engine, and it is interpreted.
+        static void Faster(Module module)
+        {
+            // The game attached C# of its own.
+            if (module.Native != null)
+                return;
+#if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
+            if (module.Made != null)
+                return;
+#endif
+            string tick = null;
+            // Only Lua asks for this one.
+            bool isLua = false;
+            foreach (Item one in module.Imports)
+                isLua |= one.Name == "seed";
+#if WASM_FAST_LUA
+            if (isLua && !FastLua.Attach(module))
+                tick = "Fast Lua";
+#endif
+#if WASM_FAST_JAVASCRIPT
+            if (!isLua && !module.ExportsByName.ContainsKey("python_start") && !FastQuickJs.Attach(module))
+                tick = "Fast JavaScript";
+#endif
+            if (tick != null && !module.IsKnown)
+                module.WhySlow =
+                    "it is another file than the one of the package that \""
+                    + tick
+                    + "\" was made for, so it is interpreted";
+#if ENABLE_IL2CPP && !UNITY_EDITOR
+            else if (tick != null)
+                module.WhySlow =
+                    "\"" + tick + "\" is off in this build: its C++ is not optimized (C++ Compiler Configuration)";
+#endif
+        }
+#endif
 
         // The trap that ends the calls below. Without a call of this class nobody would take note that it was thrown.
         WasmTrap Broke()
