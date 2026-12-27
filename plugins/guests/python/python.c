@@ -37,6 +37,23 @@ static int live_size;
 
 static PyObject *push(int *at);
 
+// ---- names. What Python has for itself gets a _ behind it, as Python's own style has it: game.raise_().
+
+static int is_word(const char *name, size_t length) {
+    static const char words[] = " False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield ";
+    for (const char *w = words; (w = memmem(w, strlen(w), name, length)); w++) if (w[-1] == ' ' && w[length] == ' ' && !memchr(name, ' ', length)) return length > 0;
+    return 0;
+}
+
+static const char *name_of(const char *name) {
+    size_t n = strlen(name);
+    if (!is_word(name, n)) return name;
+    char *r = malloc(n + 2);
+    if (!r) __builtin_trap();
+    memcpy(r, name, n); r[n] = '_'; r[n + 1] = 0;
+    return r;
+}
+
 // ---- objects
 
 static int number_of(struct object *o) { return o->turn == turn || o->number <= g_root_count ? o->number : 0; }
@@ -72,7 +89,8 @@ static PyObject *object_repr(PyObject *x) { return PyUnicode_FromString(g_types[
 
 static const char *put(PyObject *x, int deep);
 
-static const char *put_fields(PyObject *fields, int deep) {
+// is_dict: its keys are what they are. Else a name like from_ loses what name_of gave it.
+static const char *put_fields(PyObject *fields, int is_dict, int deep) {
     PyObject *key, *value;
     Py_ssize_t place = 0, length;
     int at = g_used, count = 0;
@@ -80,6 +98,7 @@ static const char *put_fields(PyObject *fields, int deep) {
     for (; PyDict_Next(fields, &place, &key, &value); count++) {
         const char *s = PyUnicode_Check(key) ? PyUnicode_AsUTF8AndSize(key, &length) : NULL;
         if (!s) { PyErr_Clear(); return "a dict for the game has a key that is no text"; }
+        if (!is_dict && length && s[length - 1] == '_' && is_word(s, length - 1)) length--;
         g_put_text(G_TEXT, s, length);
         const char *bad = put(value, deep + 1);
         if (bad) return bad;
@@ -125,14 +144,15 @@ static const char *put(PyObject *x, int deep) {
         }
         return NULL;
     }
-    if (PyDict_Check(x)) return put_fields(x, deep);
+    if (PyDict_Check(x)) return put_fields(x, 1, deep);
     if (PyCoro_CheckExact(x) || Py_TYPE(x) == answer_type) return "an answer that did not come yet cannot go to the game: write await";
     if (PyCallable_Check(x)) return PyType_Check(x) ? "a class cannot go to the game" : "a function cannot go to the game";
     if (PyModule_Check(x)) return "a module cannot go to the game";
+    if (PyAnySet_Check(x)) return "a set cannot go to the game: make a list of it";
     // An object of a class of the script, such as a dataclass: its fields.
     PyObject *fields = PyObject_GenericGetDict(x, NULL);
-    if (!fields) { PyErr_Clear(); return PyAnySet_Check(x) ? "a set cannot go to the game: make a list of it" : "an object of this kind cannot go to the game"; }
-    const char *bad = put_fields(fields, deep);
+    if (!fields) { PyErr_Clear(); return "an object of this kind cannot go to the game"; }
+    const char *bad = put_fields(fields, 0, deep);
     Py_DECREF(fields);
     return bad;
 }
@@ -246,6 +266,7 @@ static int is_going;
 
 // Takes the value, NULL for the error that is raised now, and lets everyone go on who waits.
 static void settle(struct answer *a, PyObject *value) {
+    if (a->value) { Py_XDECREF(value); PyErr_Clear(); return; }
     PyObject *people = a->people;
     if (!value) { value = PyErr_GetRaisedException(); a->is_bad = 1; }
     a->value = value; a->people = NULL;
@@ -253,10 +274,13 @@ static void settle(struct answer *a, PyObject *value) {
     Py_XDECREF(people);
     if (is_going) return;
     is_going = 1;
-    for (Py_ssize_t i = 0; i < PyList_GET_SIZE(ready); i += 2) {
-        PyObject *task = Py_NewRef(PyList_GET_ITEM(ready, i + 1));
+    for (Py_ssize_t i = 0; i + 1 < PyList_GET_SIZE(ready); i += 2) {
+        PyObject *run = PyList_GET_ITEM(ready, i), *task = PyList_GET_ITEM(ready, i + 1);
         int waits;
-        PyObject *r = go(PyList_GET_ITEM(ready, i), task, &waits);
+        // A script finds the list of an answer with the module gc, and can put anything there.
+        if (!PyCoro_CheckExact(run) || (task != Py_None && Py_TYPE(task) != answer_type)) continue;
+        Py_INCREF(task);
+        PyObject *r = go(run, task, &waits);
         if (task != Py_None && !waits) settle((struct answer *)task, r);
         else if (r) Py_DECREF(r);
         else said(PyErr_GetRaisedException());
@@ -267,6 +291,8 @@ static void settle(struct answer *a, PyObject *value) {
 }
 
 static PyObject *create_task(PyObject *no, PyObject *run) {
+    // A question of the game goes on by itself already.
+    if (Py_TYPE(run) == answer_type) return Py_NewRef(run);
     if (!PyCoro_CheckExact(run)) return PyErr_Format(PyExc_TypeError, "create_task takes what an async function gives when it is called");
     struct answer *a = answer_new();
     int waits;
@@ -375,6 +401,28 @@ static struct PyModuleDef out_def = { PyModuleDef_HEAD_INIT, "game.out", NULL, -
 
 // ---- the start
 
+// No compiled code from a script: what no compiler wrote breaks CPython, for all scripts of this engine. Text is fine for exec and eval.
+static int is_ours;
+
+static int ask_first(const char *event, PyObject *with, void *nothing) {
+    if (!is_ready || is_ours || (strcmp(event, "code.__new__") && strncmp(event, "marshal.load", 12))) return 0;
+    PyErr_SetString(PyExc_ValueError, "a script cannot bring compiled code");
+    return -1;
+}
+
+// _imp.get_frozen_object for the modules of library, which Python loads when a script imports one. The real one also takes code from who calls it.
+static PyObject *frozen;
+
+static PyObject *frozen_of(PyObject *no, PyObject *name) {
+    int was = is_ours;
+    is_ours = 1;
+    PyObject *r = PyObject_CallOneArg(frozen, name);
+    is_ours = was;
+    return r;
+}
+
+static PyMethodDef frozen_def = { "get_frozen_object", frozen_of, METH_O, NULL };
+
 // Python and the modules that scripts use.
 static int python_begin(void) {
     if (is_ready) return 1;
@@ -392,16 +440,21 @@ static int python_begin(void) {
     PyConfig_Clear(&config);
     if (PyStatus_Exception(status)) return 0;
     PyObject *main = PyImport_AddModule("__main__"), *out = PyModule_Create(&out_def);
-    if (!main || !out || PySys_SetObject("stdout", out) || PySys_SetObject("stderr", out) || PySys_SetObject("__stdout__", out) || PySys_SetObject("__stderr__", out)) return 0;
+    if (PySys_AddAuditHook(ask_first, NULL) || !main || !out || PySys_SetObject("stdout", out) || PySys_SetObject("stderr", out) || PySys_SetObject("__stdout__", out) || PySys_SetObject("__stderr__", out)) return 0;
     scripts = Py_NewRef(PyModule_GetDict(main));
     waiting = PyDict_New(); files = PySet_New(NULL); ready = PyList_New(0);
+    if (!waiting || !files || !ready) return 0;
+    // The module gc shows a script what it tracks. These are not for scripts.
+    PyObject_GC_UnTrack(waiting); PyObject_GC_UnTrack(files); PyObject_GC_UnTrack(ready);
     game_error = PyErr_NewExceptionWithDoc("game.GameError", "The game says no.", PyExc_Exception, NULL);
     static PyType_Slot slots[] = { { Py_tp_dealloc, answer_end }, { Py_tp_traverse, answer_traverse }, { Py_tp_clear, answer_clear }, { Py_am_await, answer_await }, { Py_tp_iter, answer_await }, { Py_tp_iternext, answer_next }, { 0 } };
     static PyType_Spec spec = { "game.Answer", sizeof(struct answer), 0, Py_TPFLAGS_DEFAULT | Py_TPFLAGS_HAVE_GC | Py_TPFLAGS_DISALLOW_INSTANTIATION | Py_TPFLAGS_IMMUTABLETYPE, slots };
     answer_type = (PyTypeObject *)PyType_FromSpec(&spec);
-    if (!waiting || !files || !ready || !game_error || !answer_type || PyDict_SetItemString(scripts, "GameError", game_error)) return 0;
+    if (!game_error || !answer_type || PyDict_SetItemString(scripts, "GameError", game_error)) return 0;
     PyObject *create = PyCFunction_New(&create_task_def, NULL);
     if (!create || PyDict_SetItemString(scripts, "create_task", create)) return 0;
+    PyObject *imp = PyImport_ImportModule("_imp"), *mine = PyCFunction_New(&frozen_def, NULL);
+    if (!imp || !mine || !(frozen = PyObject_GetAttrString(imp, "get_frozen_object")) || PyObject_SetAttrString(imp, "get_frozen_object", mine)) return 0;
     PyObject *own = PyDict_New(), *r = own ? PyRun_String(usual, Py_file_input, own, own) : NULL;
     Py_XDECREF(own); Py_XDECREF(r);
     return is_ready = r != NULL;
@@ -429,6 +482,7 @@ static int engine_type(int type) {
     PyTypeObject **all = realloc(classes, g_type_count * sizeof *classes);
     if (!all) return 0;
     classes = all;
+    for (int m = t->first; m < t->first + t->count; m++) g_members[m].name = name_of(g_members[m].name);
     if (t->kind == 'r') {
         PyObject **more = realloc(names, g_member_count * sizeof *names);
         if (!more) return 0;
@@ -470,7 +524,7 @@ static int engine_type(int type) {
 
 static int engine_root(int object, int type, const char *name) {
     PyObject *o = push_object(object, type);
-    int bad = !o || PyDict_SetItemString(scripts, name, o);
+    int bad = !o || PyDict_SetItemString(scripts, name_of(name), o);
     // The game never takes it back, so it stays when a script gives the name to something else.
     return !bad;
 }
