@@ -1,5 +1,6 @@
 // What the repairs of 2026-12-27 promise, looked at from beside.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using WasmCore;
@@ -127,6 +128,75 @@ static partial class Program
                 ? null
                 : "a folder and an empty file were made and the app closed; the next start finds '" + names + "'";
         });
+        // The start without a list empties files.0. It ends, or is refused, at each change, and the one after it too: what was confirmed is there.
+        foreach (bool damaged in new[] { true, false })
+        foreach (char what in "khafel")
+            Test("repaired/a start " + (damaged ? "with damaged lists" : "without lists") + ", accident " + what, () =>
+            {
+                var first = new Flash();
+                var box = new Box(system, first);
+                for (int i = 0; i < 12; i++)
+                    box.Put("s" + i, Many(5000, 'a'));
+                foreach (int i in new[] { 1, 2 })
+                    if (damaged)
+                        first.Parts[i].Write(20, new byte[] { 9, 9, 9, 9 });
+                    else
+                        first.Parts[i].Shorten(0);
+                foreach (Part one in first.Parts)
+                    one.Flush();
+                int looks = 0,
+                    hits = 0;
+                for (int seed = 0; seed < 600; seed++)
+                {
+                    var random = new Random(seed);
+                    Flash flash = first.Copy();
+                    var sure = new List<string>();
+                    for (int life = 0; life < 3; life++)
+                    {
+                        flash.What = what;
+                        flash.Hit = false;
+                        flash.At = life == 2 ? long.MaxValue : flash.Changes + random.Next(life == 0 ? 40 : 15);
+                        bool gone = false;
+                        try
+                        {
+                            box = new Box(system, flash);
+                            if (box.Change(1, "folder" + life) == 0)
+                                sure.Add("folder" + life);
+                            if (box.Put("empty" + life, T("")) == 0)
+                                sure.Add("empty" + life);
+                            if (box.Put("full" + life, Many(5000, 'f')) == 0)
+                                sure.Add("full" + life);
+                        }
+                        catch (Gone)
+                        {
+                            gone = true;
+                        }
+                        hits += flash.Hit ? 1 : 0;
+                        flash.At = long.MaxValue;
+                        if (life == 2 && sure.Count(x => x.EndsWith("2", StringComparison.Ordinal)) != 3)
+                            return "seed " + seed + ": after the accidents a change is refused";
+                        // Killed, or without a battery.
+                        flash = random.Next(3) == 0 ? flash.Copy() : flash.Dead(random);
+                        looks++;
+                        var all = new Box(system, flash.Copy()).All();
+                        foreach (string one in sure)
+                            if (
+                                !all.TryGetValue(one, out byte[] b)
+                                || (one[0] == 'f' && one[1] == 'u' && !b.AsSpan().SequenceEqual(Many(5000, 'f')))
+                            )
+                                return "seed "
+                                    + seed
+                                    + ", life "
+                                    + life
+                                    + (gone ? ", cut" : "")
+                                    + ": "
+                                    + one
+                                    + " was confirmed and is not there";
+                    }
+                }
+                Say(looks + " starts, " + hits + " accidents");
+                return hits > 700 ? null : "only " + hits + " accidents";
+            });
         // A disk that forgets the bytes also in the memory of the system, as btrfs does after an error.
         Test("repaired/a refused flush of a disk that goes back", () =>
         {
