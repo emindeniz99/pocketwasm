@@ -97,6 +97,7 @@ namespace WasmCore
                 Fixed(X, true);
                 Fixed((long)M << 4 | (uint)(1 << Op.AtomicAccess(op)), true);
                 Function wait = store.Waiter();
+                alone = true;
                 CallTo(Op.Call, wait.Address, wait.Type, 0);
                 return;
             }

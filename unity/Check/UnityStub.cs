@@ -342,7 +342,7 @@ namespace UnityEngine
         {
             get { return Path.GetFullPath("cache"); }
         }
-#if !TRIAL
+#if !TRIAL // The stand-in for the Trial has its own.
         public static string version
         {
             get { return "2.1"; }
