@@ -15,6 +15,7 @@ static class Program
         wrong;
     static string folder,
         list;
+    static readonly List<string> made = new List<string>();
 
     static void Same(object got, object want, string what)
     {
@@ -130,6 +131,9 @@ static class Program
             {
                 Same(e, "no exception", test.Method.Name);
             }
+        // Faults/branches.py runs this a thousand times on the same folder.
+        foreach (string one in made)
+            Directory.Delete(one, true);
         Console.WriteLine(tests + " tests, " + wrong + " wrong");
         return wrong > 0 ? 1 : 0;
     }
@@ -1466,7 +1470,9 @@ static class Program
 
     static string Folder()
     {
-        return Directory.CreateDirectory(Path.Combine(folder, "f" + Guid.NewGuid().ToString("N"))).FullName;
+        string one = Directory.CreateDirectory(Path.Combine(folder, "f" + Guid.NewGuid().ToString("N"))).FullName;
+        made.Add(one);
+        return one;
     }
 
 #if !WASM_NO_LOADER
