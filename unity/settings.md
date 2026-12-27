@@ -32,7 +32,7 @@ A new project has each finished part of WebAssembly. *Project Settings > WebAsse
 
 ## The smallest app
 
-Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A game that makes its modules in C# can take the tick *Unity components* away too. For a source *Url* add the tick *Modules from a server*.
+Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A game that makes its modules in C# can take the tick *Unity components* away too. For a source *Url* add the tick *Modules from a server*. Set *Player > Managed Stripping Level* to High, and try the whole game then: it takes code out of your other packages too. Nothing here needs a `link.xml`.
 
 **What your app does not have on the day it goes to the store, no download brings later.** So look here before you choose:
 

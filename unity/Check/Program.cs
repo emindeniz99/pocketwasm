@@ -32,6 +32,16 @@ static class Program
         Console.WriteLine("FAILED " + what + "\n  got    " + got + "\n  wanted " + wanted);
     }
 
+    // What only the editor and a build for development say.
+    static string Field(string text)
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        return text;
+#else
+        return "";
+#endif
+    }
+
     static string Lines()
     {
         string all = string.Join(" | ", Debug.Lines);
@@ -207,12 +217,28 @@ static class Program
             Lines(),
             "Error: WebAssembly: test: could not call nobody: Unlinkable: the module exports no function nobody. See Module.ExportNames"
         );
+        Make("test", "", "loop");
+        Frames(1);
+        Is(
+            "a start function that takes numbers, without lines from inside of the engine",
+            Lines(),
+            "Error: WebAssembly: test: could not call loop: it has the signature i:i. A start function takes nothing"
+        );
+        Make("test", "", "forever");
+        Frames(1);
+        Is(
+            "a start function without an end",
+            Lines().Split('\n')[0],
+            "Error: WebAssembly: test: could not call forever: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?"
+                + Field(" Limits.Fuel is Million Steps of the component")
+        );
         WasmBehaviour.Create(new GameObject(), Asset("test"));
         Frames(1);
         Is(
             "a function that the game does not give",
             Lines(),
             "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add. Imports.Add has to give it as \"ii:i\""
+                + Field(", in Awake: the module starts in Start")
         );
         new GameObject().AddComponent<WasmBehaviour>();
         Frames(1);
@@ -573,6 +599,22 @@ static class Program
         Frames(1);
 #if !WASM_NO_WASI
         Is("what a program prints", Lines(), "wasi: one | wasi: twö | Warning: wasi: threebad");
+        // Somebody who only drops the file on the component saw an empty Console.
+        Make("wasi");
+        Frames(1);
+        Is(
+            "a program that nothing starts",
+            Lines(),
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            "Warning: WebAssembly: wasi: it is a program with a main, and nothing starts it. Write _start into Start Function"
+#else
+            ""
+#endif
+        );
+        b = Make("wasi");
+        b.Started += x => Lines();
+        Frames(1);
+        Is("a program for the C# of the game", Lines(), "");
         b = Make("wasi", "_start");
         b.LinesPerFrame = 1;
         Frames(3);
@@ -805,6 +847,21 @@ static class Program
             Lines(),
             "Import error: Assets/text.wasm: Malformed: magic header not detected: no .wasm file. A web page, zipped, text?"
         );
+        file = Asset("component");
+#if WASM_COMPONENTS
+        Is("a component", Lines() + new ComponentFile(file.Bytes).ExportNames[0], "say");
+        Is(
+            "the Inspector of a component",
+            WasmFileInspector.Describe(file),
+            "1 KB, a component: new ComponentFile(file.Bytes) in C#\nExports: say\nImports: log"
+        );
+#else
+        Is(
+            "a component without its tick",
+            Lines(),
+            "Import error: Assets/component.wasm: Malformed: unknown binary version: a component, for ComponentFile and WASM_COMPONENTS. It is the tick \"Component Model\" in Project Settings > WebAssembly"
+        );
+#endif
         file = Asset("invalid");
 #if WASM_NO_VALIDATOR
         Is("no validator", Lines() + file.isChecked, "False");
