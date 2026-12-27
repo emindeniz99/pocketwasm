@@ -294,7 +294,7 @@ static class Way
         signed.Keep("plugin", 2, File_("one.2.signed.wasm"));
         t.Same("another file of the same version takes its place", Who(signed.Find("plugin")), "1");
         // One that the game does not take, whatever number it has, is no newer one.
-        KeptFile.Write(Directory.GetFiles(at)[0], 9, 2, File_("evil.wasm"));
+        KeptFile.Write(Directory.GetFiles(at)[0], 9, Loader.Checked, File_("evil.wasm"));
         signed.Keep("plugin", 1, File_("one.1.signed.wasm"));
         t.Same("a file of somebody else with a higher number goes", Try(() => signed.Find("plugin").Name), "plugin 1");
 
@@ -351,7 +351,7 @@ static class Way
         {
             for (int i = 0; i < 2; i++)
                 File.Delete(at + "/" + name + "." + i);
-            KeptFile.Write(at + "/" + name + ".0", version, 2, file);
+            KeptFile.Write(at + "/" + name + ".0", version, Loader.Checked, file);
         }
         var signed = new Loader(at, Signature.Of(Key));
         signed.Keep("plugin", 1, File_("one.1.signed.wasm"));

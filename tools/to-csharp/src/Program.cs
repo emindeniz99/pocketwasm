@@ -39,7 +39,16 @@ try
 {
     if (profile != null)
     {
+        byte[] file = File.ReadAllBytes(args[0]);
+        if (File.ReadLines(profile).FirstOrDefault() != "module " + Reader.Sum(file, file.Length))
+        {
+            Console.Error.WriteLine(
+                $"{profile} is not of this module: its functions have other numbers. Play the game with {args[0]} and WASM_PROFILE once more"
+            );
+            return 1;
+        }
         var steps = File.ReadLines(profile)
+            .Skip(1)
             .Select(l => l.Split(' '))
             .Select(p => (Function: int.Parse(p[0]), Steps: double.Parse(p[1])))
             .OrderByDescending(x => x.Steps)

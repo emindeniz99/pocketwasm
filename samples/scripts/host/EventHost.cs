@@ -513,6 +513,9 @@ namespace EventSample
                     else if (rules.Optional != null && Array.IndexOf(rules.Optional, one) >= 0)
                         Functions[one] = a =>
                             throw new NotSupportedException("this game has no " + one + ": ask has() first");
+                    else
+                        // Also a word that no game has: an order of a later form names one, and a game that would pass over its limits does not begin it.
+                        throw new InvalidOperationException("this game has no " + one + ", and the event needs it");
         }
 
         // What each function has in common: its arguments are looked at, and the game may still hold a script whose event is over.
