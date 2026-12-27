@@ -113,7 +113,7 @@ In `Awake`, before the module starts:
 new Wallet().AddTo(plugin.Imports);
 ```
 
-*Tools > WebAssembly > Write Files For Guests* writes `wallet.wit`, `wallet.d.ts`, `wallet.d.lua` and `wallet.pyi` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts.
+*Tools > WebAssembly > Write Files For Guests* writes `wallet.wit`, `wallet.d.ts`, `wallet.d.lua` and `wallet.pyi` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts. The engines for them lie in `plugins/guests/engines` there, `quickjs.wasm` and `lua.wasm`.
 
 ## When something is wrong
 
