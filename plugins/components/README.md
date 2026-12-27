@@ -4,7 +4,7 @@ Each of the two is a component that stands between a program and the class `Serv
 
 `wasi2http.wasm` is `wasi2.wasm` with `wasi:http`, because a body there is a stream of the same `wasi:io`. `http3.wasm` stands beside `wasi3.wasm` and is for `wasi:http` 0.3. Both need [host/WasiHttp.cs](host/WasiHttp.cs) in the game.
 
-`./build.sh wasi2 wasi2.wasm` makes the first one; `wasi3`, `wasi2http` and `http3` are the other names. You need clang with lld and [wasm-tools](https://github.com/bytecodealliance/wasm-tools) 1.264. The script fetches the official interfaces from [WebAssembly/WASI](https://github.com/WebAssembly/WASI) at versions 0.2.12 and 0.3.3.
+All four lie in [made](made), with the converter. `./build.sh wasi2 wasi2.wasm` makes the first one; `wasi3`, `wasi2http` and `http3` are the other names. You need clang with lld and [wasm-tools](https://github.com/bytecodealliance/wasm-tools) 1.264. The script fetches the official interfaces from [WebAssembly/WASI](https://github.com/WebAssembly/WASI) at versions 0.2.12 and 0.3.3.
 
 | File | |
 |---|---|

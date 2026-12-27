@@ -50,7 +50,7 @@ back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no 
 
 **A program with a `main`**, in Rust, C, Kotlin or another language, gets WASI from the component: what it prints is in the Console, and it has the clock and random numbers. Write `_start` into *Start Function*, which is the name of `main` in the file. In Rust: `rustc -O -C strip=symbols --target wasm32-wasip1 greet.rs`. For files take the sample *Wasi*.
 
-**A component**, a `.wasm` file whose functions take texts and lists, is an asset like any other when the tick *Component Model* is on. The component *WebAssembly* does not run it: pull it onto a field of the type `WasmFile` and write [`new ComponentFile(file.Bytes)`](../docs/components.md#a-plugin-in-rust) in C#.
+**A component**, a `.wasm` file whose functions take texts and lists, is an asset like any other when the tick *Component Model* is on. The component *WebAssembly* does not run it: pull it onto a field of the type `WasmFile` and write [`new ComponentFile(file.Bytes)`](../docs/components.md#call-it-from-c) in C#.
 
 ## Saved starts
 

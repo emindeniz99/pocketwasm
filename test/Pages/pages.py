@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, rust, components, lower, unity or scripts. Two minutes.
+"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, rust, components, lower, unity or scripts. Two minutes. own: only the page that writes a component in four languages, with all of them.
 
 How a page says what to do with a block:
   ```rust hello/plugin.rs   a file, written into the folder of the page
   ```sh run                 runs in that folder, with WASM for this project. The ```text block behind it is what comes out last
   ```sh run server          runs on beside the others until the page ends
   ```sh run client          waits until the server answers
+  ```sh run big             needs tools of some 1.5 GB: only "pages.py own" runs it, with the tools of test/Published/made
   ```csharp                 a piece of code: Cases.cs has "//@ PAGE: its beginning" where it stands, and compiles it, or plays it
 All others are in not-run.txt, with a reason. A block that is in none of these is a mistake, and so is a line there that fits no block.
 """
@@ -78,6 +79,8 @@ def walk(page, folder):
         if not words:
             continue
         taken.add((page, line))
+        if words[1:] == ["big"] and only != "own":
+            continue
         if words[0] != "run":
             place = os.path.join(folder, words[0])
             os.makedirs(os.path.dirname(place) or ".", exist_ok=True)
@@ -132,9 +135,16 @@ if only in "rust":
     walk("docs/rust-plugin.md", place("rust"))
 if only in "components":
     folder = place("components")
+    walk("docs/write-component.md", folder)
     walk("docs/components.md", folder)
     key = re.search(r"base64: (\S+)", "".join(walk("docs/publish-component.md", folder)))
     open(os.path.join(folder, "public.txt"), "w").write(key[1] if key else "")
+if only == "own":
+    tools = os.path.join(cache, "languages/tools")
+    subprocess.run(["test/Published/made/make.sh", os.path.join(out, "tools"), "c"], check=True, stdout=subprocess.DEVNULL)
+    os.environ["PATH"] += ":" + os.path.join(tools, "wit-bindgen", sorted(os.listdir(os.path.join(tools, "wit-bindgen")))[-1])
+    os.environ["WASI_SDK"] = os.path.join(tools, "wasi-sdk", sorted(os.listdir(os.path.join(tools, "wasi-sdk")))[-1])
+    walk("docs/write-component.md", place("own"))
 if only in "lower":
     walk("tools/lower/README.md", place("lower"))
 if only in "unity":
