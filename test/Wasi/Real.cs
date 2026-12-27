@@ -7,6 +7,15 @@ using WasmCore;
 // plugins/files/RealFolder.cs: beside the official tests, that nothing leaves the folder, and the limit.
 static partial class Program
 {
+    static bool Rounds()
+    {
+        string file = Path.Combine(New(), "time");
+        File.WriteAllText(file, "");
+        var time = new DateTime(630000000000000001, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(file, time);
+        return File.GetLastWriteTimeUtc(file) != time;
+    }
+
     static void Real()
     {
         string root = New(),
@@ -27,10 +36,9 @@ static partial class Program
             Same(app.Change(3, "d/old", path), -76, "real: move to " + path);
             Same(app.Info(path), -76, "real: info of " + path);
         }
-#if !UNITY_5_3_OR_NEWER
         // Somebody else made these.
-        File.CreateSymbolicLink(Path.Combine(root, "link"), Path.Combine(outside, "secret"));
-        Directory.CreateSymbolicLink(Path.Combine(root, "way"), outside);
+        Raw.Link(Path.Combine(root, "link"), Path.Combine(outside, "secret"));
+        Raw.Link(Path.Combine(root, "way"), outside);
         foreach (string path in new[] { "link", "way", "way/secret", "way/new" })
         {
             Same(app.Open(path, Reads), -76, "real: through a link " + path);
@@ -38,8 +46,7 @@ static partial class Program
             Same(app.Change(0, path), -76, "real: remove through a link " + path);
         }
         File.Delete(Path.Combine(root, "link"));
-        Directory.Delete(Path.Combine(root, "way"));
-#endif
+        File.Delete(Path.Combine(root, "way"));
         Check(File.ReadAllText(Path.Combine(outside, "secret")) == "of the game", "real: what is outside stays");
         Same(Directory.GetFileSystemEntries(outside).Length, 1, "real: and nothing comes");
 

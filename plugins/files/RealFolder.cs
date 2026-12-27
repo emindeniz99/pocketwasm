@@ -403,6 +403,8 @@ public sealed class RealFolder
                 return -NoRoom;
             file.Position = from;
             file.Write(place.ToArray(), 0, length);
+            // Unity's FileStream keeps some bytes back, whatever its buffer is.
+            file.Flush();
         }
         else
         {

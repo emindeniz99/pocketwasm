@@ -75,7 +75,7 @@ folder.Close();
 - **When the battery ends in the middle of a write,** a file has what the device made of it. Write beside the old file and rename, as in any program.
 - **`MostBytes` is no wall.** What somebody else writes there meanwhile does not count. Less than 0 is no limit.
 
-It passes the same official tests of WASI as `files.wasm`, and knows no links either. With `#define NO_LISTS` as its first line no program can list or remove a folder, and a game that does neither itself is 80 KB smaller. So much of .NET stands behind `Directory.GetFiles` and `Directory.Delete`. In a game that does not use `System.IO` at all it adds 10 KB more (`bench/own-files.sh`).
+It passes the same official tests of WASI as `files.wasm`, and knows no links either. In Unity the times of files are set to the microsecond, so two of those tests do not hold there: they ask for 100 nanoseconds. With `#define NO_LISTS` as its first line no program can list or remove a folder, and a game that does neither itself is 80 KB smaller. So much of .NET stands behind `Directory.GetFiles` and `Directory.Delete`. In a game that does not use `System.IO` at all it adds 10 KB more (`bench/own-files.sh`).
 
 ## The shortest way
 

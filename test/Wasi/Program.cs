@@ -96,7 +96,11 @@ static partial class Program
         {
             string[] p = line.Split('\t');
             string name = p[0].Substring(6).Replace("/testsuite/wasm32-wasip1", "").Replace(".wasm", "");
-            if (isReal && p[1].Length == 0)
+            // These two set a time that is 100 nanoseconds earlier. Mono and Unity set microseconds.
+            if (
+                isReal
+                && (p[1].Length == 0 || (name == "rust/fd_filestat_set" || name == "rust/path_filestat") && Rounds())
+            )
             {
                 known.Remove(name);
                 continue;
