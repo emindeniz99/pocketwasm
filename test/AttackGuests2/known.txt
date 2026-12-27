@@ -48,3 +48,18 @@ lua a frame after questions that a script gives up | src/WasmCore.Guests/ScriptH
 lua a frame after questions where nothing can wait | src/WasmCore.Guests/ScriptHost.cs:527: a question that waits counts nowhere, and nothing tells C# that the script gave it up | large: a script takes 138 MB with a limit of 32, and more until its fuel ends
 lua a script sees what another one kept for its coroutine | plugins/guests/lua.c:291: one coroutine serves all scripts in turn | small: libraries that keep things by coroutine.running mix them up
 lua objects made and forgotten beside a nearly full table | src/WasmCore.Guests/ScriptHost.cs, Full: two whole collections for each few new objects | small: 2 billion steps for 20,000 objects while 9,990 stay
+js an array of texts as an argument | src/WasmCore.Guests/ScriptHost.cs, Call: params object[] takes a string[] for the list of arguments, as C# does with each array of a class | middle: the function gets three texts in place of one array
+js an array of heroes as an argument | the same | middle
+js one Update while 50 answers are there | src/WasmCore.Guests/GuestHost.cs:58: Update gives all answers that came, each with the fuel of a whole call | middle: a script of a player holds a frame for seconds without passing a limit
+lua an array of texts as an argument | src/WasmCore.Guests/ScriptHost.cs, Call: params object[] takes a string[] for the list of arguments, as C# does with each array of a class | middle: the function gets three texts in place of one array
+lua an array of heroes as an argument | the same | middle
+lua one Update while 50 answers are there | src/WasmCore.Guests/GuestHost.cs:58: Update gives all answers that came, each with the fuel of a whole call | middle: a script of a player holds a frame for seconds without passing a limit
+two a record of another assembly that this one gives | src/WasmCore.Guests/Generator/GuestGenerator.cs, IsGiven: a record of another assembly keeps what was true there | middle: the .wit file is refused
+two wasm-tools takes a file like that | the same | middle
+two no warning about what the generator wrote | src/WasmCore.Guests/Generator/Members.cs: GuestAdd and GuestType of a base class in another assembly look like members of the game | small: two warnings for each class
+many 300 classes with an enum each | src/WasmCore.Guests/Generator/GuestGenerator.cs, IsShared: walks through all types again for each place where an enum stands | middle: 11 seconds at each compilation, 0.4 without enums
+js garbage of a frame that calls enums | (only .NET) src/WasmCore.Guests/Packed.cs, GiveCase and Part: a new text for each enum that goes to a script | small: 32 bytes for each
+lua garbage of a frame that calls enums | (only .NET) src/WasmCore.Guests/Packed.cs, GiveCase and Part: a new text for each enum that goes to a script | small: 32 bytes for each
+plug 100 calls in slices, Update at any time, Rust | the same as in C | large
+js time of an answer among many | plugins/guests/quickjs.c, guest_done: looks through all that wait for the one with the number | small: 24 seconds for 60,000 answers; 1,000 are no matter
+lua time of an answer among many | src/WasmCore.Guests/GuestHost.cs:75: RemoveAt moves all that stand behind it | small: 5 seconds for 150,000 answers

@@ -132,7 +132,8 @@ public partial class Game
     public Hero Ada = new Hero();
 
     // A game that never answers gives the same task to each, so none of it counts for the test.
-    static readonly Task<string> never = new TaskCompletionSource<string>().Task;
+    [GuestHidden]
+    public readonly TaskCompletionSource<string> Silence = new TaskCompletionSource<string>();
 
     public int Gold { get; private set; } = 100;
 
@@ -194,7 +195,7 @@ public partial class Game
 
     public Task<string> Never()
     {
-        return never;
+        return Silence.Task;
     }
 
     public Task<int> Number(int x)
@@ -231,6 +232,8 @@ public partial class Game
     {
         return new Cell { X = 3, Y = 4 };
     }
+
+    public Mode Now { get; set; } = Mode.VeryHard;
 
     public string Play(Mode mode)
     {

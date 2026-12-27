@@ -14,9 +14,11 @@ static class Plug
     static Instance Start(Game game, GuestHost host, Limits limits = null, Store store = null)
     {
         Imports imports = game.AddTo(new Imports(), host);
-        new Wasi().AddTo(imports, module);
+        if (module.ImportNames.Any(n => n.Contains("wasi")))
+            new Wasi().AddTo(imports, module);
         var r = new Instance(module, imports, store ?? new Store(limits ?? new Limits()));
-        r.Call("_initialize");
+        if (module.ExportNames.Contains("_initialize"))
+            r.Call("_initialize");
         return r;
     }
 
@@ -35,8 +37,13 @@ static class Plug
         Broken(tests);
         Shared(tests);
         Sizes(tests);
-        foreach (bool any in new[] { false, true })
-            Calls(tests, any);
+        foreach (string of in new[] { "", ", Rust" })
+        {
+            if (of != "")
+                module = new Module(File.ReadAllBytes(Path.Combine(folder, "rust.wasm")));
+            foreach (bool any in new[] { false, true })
+                Calls(tests, any, of);
+        }
         return tests.Done();
     }
 
@@ -238,9 +245,10 @@ static class Plug
         tests.Note(
             "a method that throws: " + fails.ToString("0.0") + " s, a plain loop " + plain.ToString("0.00") + " s"
         );
+        // Mono takes so long for the plain loop that it does not show there: mono.sh.
         tests.Check(
             "time of a loop whose method throws",
-            fails < plain * 5,
+            fails < plain * 5 && Environment.GetEnvironmentVariable("EDITOR_MONO") == null,
             fails.ToString("0.0") + " s for the fuel of a plain loop of " + plain.ToString("0.00") + " s"
         );
         for (int i = 0; i < 100; i++)
@@ -260,6 +268,9 @@ static class Plug
 
     static string Reply(string question)
     {
+        // Questions of Try. Some of them fail, see Give.
+        if (question.Contains("?"))
+            return question.EndsWith("2") ? null : "good";
         int h = 17;
         foreach (char c in question)
             h = unchecked(h * 31 + c);
@@ -272,11 +283,17 @@ static class Plug
     }
 
     // any: the game calls Update in each frame, whatever stands. Otherwise only when nobody stands in the middle.
-    static void Calls(Tests tests, bool any)
+    static void Calls(Tests tests, bool any, string of)
     {
         const int count = 100,
             steps = 6;
-        var alone = new Game { Answer = t => Task.FromResult(Reply(t)) };
+        var alone = new Game
+        {
+            Answer = t =>
+                Reply(t) is string r
+                    ? Task.FromResult(r)
+                    : Task.FromException<string>(new InvalidOperationException("closed")),
+        };
         var want = new string[count];
         Instance one = Start(alone, new GuestHost());
         for (int i = 0; i < count; i++)
@@ -332,7 +349,11 @@ static class Plug
                     open.RemoveAt(at);
                 while (asked < game.Asked.Count && random.Next(3) > 0)
                 {
-                    game.Asked[asked].SetResult(Reply(game.Questions[asked]));
+                    string reply = Reply(game.Questions[asked]);
+                    if (reply == null)
+                        game.Asked[asked].SetException(new InvalidOperationException("closed"));
+                    else
+                        game.Asked[asked].SetResult(reply);
                     asked++;
                 }
                 bool middle = calls.Any(c => c != null && !c.IsDone && !c.IsWaiting && c.Steps > 0);
@@ -362,7 +383,7 @@ static class Plug
                             : shown;
                 }
         }
-        tests.Check("100 calls in slices" + how, wrong == 0, wrong + " differ: " + shown);
+        tests.Check("100 calls in slices" + how + of, wrong == 0, wrong + " differ: " + shown);
         tests.Note("calls that were stopped: " + stopped);
     }
 }
