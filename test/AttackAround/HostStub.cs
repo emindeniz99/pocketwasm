@@ -186,15 +186,18 @@ namespace UnityEngine
     public static class Debug
     {
         public static int Lines;
+        public static Action<string> Said;
 
         public static void Log(object o)
         {
             Lines++;
+            Said?.Invoke(o + "");
         }
 
         public static void LogWarning(object o)
         {
             Lines++;
+            Said?.Invoke(o + "");
         }
     }
 
@@ -631,6 +634,16 @@ namespace UnityEngine.Networking
 
         /// <summary>Hears what is sent.</summary>
         public static Action<string, byte[]> Posted;
+
+        /// <summary>A network of its own: it sees each request that was sent, and may change what comes of it.</summary>
+        public static Action<UnityWebRequest> Sent;
+        public string Url
+        {
+            get { return url; }
+        }
+
+        /// <summary>Headers of this answer alone, in place of <see cref="Headers"/>.</summary>
+        public Dictionary<string, string> Said;
         readonly string url;
         public DownloadHandler downloadHandler = new DownloadHandler();
         public UploadHandlerRaw uploadHandler;
@@ -658,7 +671,7 @@ namespace UnityEngine.Networking
 
         public string GetResponseHeader(string name)
         {
-            return Headers.TryGetValue(name, out string value) ? value : null;
+            return (Said ?? Headers).TryGetValue(name, out string value) ? value : null;
         }
 
         public UnityWebRequestAsyncOperation SendWebRequest()
@@ -674,6 +687,7 @@ namespace UnityEngine.Networking
                 got == null ? Result.ConnectionError
                 : downloadHandler.Take(got) ? Result.Success
                 : Result.ConnectionError;
+            Sent?.Invoke(this);
             return new UnityWebRequestAsyncOperation();
         }
 
