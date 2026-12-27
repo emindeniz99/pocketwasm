@@ -738,6 +738,17 @@ namespace WasmCore
                     string names = string.Join(", ", module.ExportNames);
                     Warn("it exports " + (names.Length > 500 ? names.Substring(0, 500) + " ..." : names));
                 }
+#if !WASM_NO_WASI
+                // The library of its language has said "No such file or directory", also of a file that it wanted to make.
+                if (
+                    Make == null
+                    && e is WasmTrap { Kind: TrapKind.Exit }
+                    && Array.IndexOf(module.ImportNames, "path_open") >= 0
+                )
+                    Warn(
+                        "did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                    );
+#endif
 #endif
 #if !WASM_NO_URL && !WASM_NO_LOADER
                 EndTrial(false);
