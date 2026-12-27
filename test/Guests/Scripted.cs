@@ -99,11 +99,14 @@ namespace Tests
             Errors(l);
             Later(l);
             Objects(l);
+            GivenUp(l);
+#if !WASM_BROWSER || !UNITY_WEBGL
+            // An instance in the browser's own engine cannot be saved, so ScriptHost.Remember does not work there.
             Limits(l);
             States(l);
-            GivenUp(l);
             Versions(l);
             Cut(l);
+#endif
             Gone.Scripts(l);
         }
 
@@ -319,6 +322,10 @@ namespace Tests
             // This function is C# then, and C# runs to its end.
             canStop = l.Name != "Lua";
 #endif
+#if WASM_BROWSER && UNITY_WEBGL
+            // And the browser runs each call to its end.
+            canStop = false;
+#endif
             Is(collects.Run(100) != canStop, l.Name + ", the engine stands in the middle");
             k.Asked[2].SetResult(13);
             s.Update();
@@ -445,7 +452,7 @@ namespace Tests
                 );
             }
             // One question more than there may be: the game does not hear of it.
-            for (int i = 0; i < 1000 && s.IsWaiting; i++, System.Threading.Thread.Sleep(1))
+            for (int i = 0; i < 1000 && s.IsWaiting; i++, Kinds.Frame())
                 s.Update();
             int asked = k.Asked.Count;
             s.MostQuestions = 1;

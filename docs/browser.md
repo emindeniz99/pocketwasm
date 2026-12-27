@@ -75,6 +75,21 @@ public sealed class Enemies : IDisposable
 
 `WasmBehaviour` has the same choice in its `Make`: [settings](../unity/settings.md#webgl).
 
+## Scripts
+
+**In WebGL give the script engine to the browser, and leave the ticks *Fast JavaScript* and *Fast Lua* off.** Call `Browser.Use(module, out why)` before you make the instance for a `ScriptHost`.
+
+| | Browser's engine | *Fast JavaScript* and *Fast Lua* |
+|---|---|---|
+| Scripts, times as fast as interpreted | 22 in Chromium, 10 to 22 in Safari's engine | 4 to 5.5 |
+| Calls between scripts and C# | 2 to 4 | 3 to 3.5 |
+| Larger with gzip, with Brotli | 24 KB, 13 KB | 273 KB, 194 KB for both |
+| `ScriptHost.Remember` | no: after a script hit a limit, make a new engine | yes |
+
+Results, errors and questions that wait are the same with both ([measured](research/2026-12-27-later-on-the-web.md)). A plugin or a script that comes from a server after the game was built runs in a browser too: 44 of 44, in 14 languages, on *Tiny*.
+
+*Tiny* adds 106 KB to a WebGL build with gzip and 82 with Brotli, *Full* 149 and 117, and [the smallest app](../unity/settings.md#the-smallest-app) 76 and 58.
+
 [The trial](research/2026-12-26-the-browsers-engine.md) says why it is this way, which browsers can do it, and what a page needs.
 
 ## What a game has to know
@@ -97,7 +112,7 @@ public sealed class Enemies : IDisposable
 - writes code for itself with `Joiner`, uses `Stacks`, or was made by [tools/lower](../tools/lower/README.md): its collector has to see the variables of all functions;
 - is too large for the browser, more than 8 MB in Chrome, or uses something that the browser does not know.
 
-An instance in the browser cannot be saved, and a module that goes on from a saved state is interpreted. Another module cannot take its memory or its table: that is an `Unlinkable` with those words. A C# function that it calls cannot `Wait`.
+An instance in the browser cannot be saved, so `ScriptHost.Remember` is an error there, and a module that goes on from a saved state is interpreted. Another module cannot take its memory or its table: that is an `Unlinkable` with those words. A C# function that it calls cannot `Wait`.
 
 ## Why nothing runs without a counter
 

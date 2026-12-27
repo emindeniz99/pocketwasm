@@ -39,7 +39,7 @@ proof/test/faults.py     # takes each repair out again, and looks whether the te
 ## What is not proven
 
 - **Larger numbers.** Four events could do what two cannot. Nothing in the code counts them, so it is not likely.
-- **What the phone promises.** A flush brings the bytes to the disk, and with a new file its name. Take that away, and the models lose a reward. **Unity does not say when a flush fails:** Mono and IL2CPP go on as if all were well, and C# cannot know.
+- **What the phone promises.** A flush brings the bytes to the disk, and with a new file its name. Take that away, and the models lose a reward. **Unity does not say when a flush fails:** Mono and IL2CPP go on as if all were well, and C# cannot know. Neither does .NET 10.0.13 on Linux: its own code gets a 1 for the error, and looks for a number below 0.
 - **A file that goes bad later,** and a player who changes files. The version before counts then, and a reward of the bag that is lost does not come again.
 - **A game of your own.** `Give` has to save the name with the things, and to forget it when that fails. [EventHost.cs](../samples/scripts/host/EventHost.cs) says so at `Give`, and `DemoGame` shows how. The small sample *Event* of the package keeps its player in one simple file, and is not in the model.
 - **A later form of the files,** which an older app cannot read: [versions](../docs/versions.md#the-way-back).

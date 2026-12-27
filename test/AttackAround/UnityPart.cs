@@ -518,6 +518,8 @@ static class UnityPart
         PlayerSettings.Defines.Clear();
         PlayerSettings.Defines["iPhone"] = new[] { "WASM_NO_GC" };
         PlayerSettings.Defines["Android"] = new string[0];
+        // Each project has it, and the page notes there that somebody chose.
+        Directory.CreateDirectory("ProjectSettings");
         SettingsProvider page = WasmSettings.Page();
         EditorGUILayout.Choose = 2;
         page.guiHandler("");
