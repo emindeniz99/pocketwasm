@@ -17,6 +17,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Bytes that buy nothing: 6.6 KB less in Tiny](2026-12-27-bytes-that-buy-nothing.md)
 - [The fast form, growing registers and the per-thread count, as a stranger](2026-12-27-fast-form-attack.md)
 - [Attacking the fast form: the register window without a per-cell check](2026-12-27-fast-form-cells-attack.md)
+- [Fast scripts with one tick](2026-12-27-fast-scripts-with-one-tick.md)
 - [Fewer cells: what the register code still does in two that fits into one](2026-12-27-fewer-cells.md)
 - [Files as a tick of their own, and what a real folder costs](2026-12-27-files-a-tick-of-their-own.md)
 - [The second attack on the file system of plugins](2026-12-27-files-attack-again.md)

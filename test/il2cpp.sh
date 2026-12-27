@@ -51,7 +51,8 @@ one() { # NAME: one kind of test
       [[ "$ticks" = *WASM_NO_GC* || "$ticks" = *WASM_NO_EXCEPTIONS* ]] || run "$app" official "$(FILL=1 "$here/Stacks/proposal.sh" 2> /dev/null)" || code=1 ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 "$here/Use/run.sh")" || code=1 ;;
     components | programs | http | more) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
-    guests) ticks="$ticks;WASM_GUESTS;WASM_LOWERED"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$(FILL=1 "$here/Guests/run.sh" | tail -1)" || code=1 ;;
+    # Then once more with the engines for JavaScript and Lua as C#.
+    guests) all="$(FILL=1 "$here/Guests/run.sh" | tail -1)"; for more in "" ";WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; do (ticks="$ticks;WASM_GUESTS;WASM_LOWERED$more"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$all") || code=1; done ;;
     components) tests="$(python3 "$here/Components/prepare.py")"; app="$(program components Components)"
       run "$app" bombs | grep -E "WRONG|did harm" || code=1; run "$app" host "$tests-own/host.wasm" || code=1; run "$app" "$tests-own" -words || code=1
       for steps in "" 7; do SLICES=$steps run "$app" "$tests" -known "$here/Components/known.txt" || code=1; done ;;

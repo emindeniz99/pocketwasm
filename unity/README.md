@@ -20,7 +20,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
-- **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes with the sample; the started engine stays on the device. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks).
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package; the started engine stays on the device. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks).
 - **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings. Programs that open files need more: [Files of a program](settings.md#files-of-a-program).
 
 ## Go on

@@ -333,17 +333,21 @@ namespace UnityEngine
         {
             get { return Path.GetFullPath("cache"); }
         }
+#if !TRIAL
         public static string version
         {
             get { return "2.1"; }
         }
+#endif
     }
 
+#if !TRIAL
     public static class SystemInfo
     {
         public static string deviceModel = "motorola moto g play",
             operatingSystem = "Android OS 14";
     }
+#endif
 
     public static class PlayerPrefs
     {
@@ -1080,6 +1084,12 @@ namespace UnityEditor
     public static class AssetDatabase
     {
         public static readonly Dictionary<string, string> Known = new Dictionary<string, string>();
+
+        public static T LoadAssetAtPath<T>(string path)
+            where T : UnityEngine.Object
+        {
+            return File.Exists(path) ? (T)UnityEngine.Scene.Import(path) : null;
+        }
 
         public static void RegisterCustomDependency(string dependency, UnityEngine.Hash128 hashOfValue)
         {

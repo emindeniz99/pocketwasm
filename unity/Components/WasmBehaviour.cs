@@ -772,6 +772,10 @@ namespace WasmCore
             Lowered.AddTo(Imports);
 #endif
             Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
+#if WASM_COMPILED && (UNITY_EDITOR || DEVELOPMENT_BUILD)
+            if (module.WhySlow != null)
+                Warn(module.WhySlow);
+#endif
             if (Make == null && made.Export("_initialize") is Function)
                 made.Call("_initialize");
             if (StartFunction.Length > 0)

@@ -1,4 +1,4 @@
-Faults for guests.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in faults.txt; in C as it is.
+Faults for guests.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in faults.txt; in C as it is. A name that begins with "fast" is for the engines as C#.
 
 room by calling
 src/WasmCore.Guests/GuestMemory.cs
@@ -1034,3 +1034,27 @@ the patch, a number with a fraction is compared as a whole one
 plugins/guests/quickjs.patch
 - ? JS_VALUE_GET_INT(a) : JS_VALUE_GET_FLOAT64(a)
 + ? JS_VALUE_GET_INT(a) : (int)JS_VALUE_GET_FLOAT64(a)
+fast Lua is not attached
+src/WasmCore.Guests/ScriptHost.cs
+- if (isLua && !FastLua.Attach(module)) tick = "Fast Lua";
++ ;
+
+fast JavaScript is not attached
+src/WasmCore.Guests/ScriptHost.cs
+- && !FastQuickJs.Attach(module)
++ && module == null
+
+fast scripts have nothing to say of another engine
+src/WasmCore.Guests/ScriptHost.cs
+- if (tick != null && !module.IsKnown)
++ if (tick == "" && !module.IsKnown)
+
+fast Python is missed where there is none
+src/WasmCore.Guests/ScriptHost.cs
+- !isLua && !module.ExportsByName.ContainsKey("python_start") &&
++ !isLua &&
+
+fast C# of one engine is taken for another
+src/WasmCore/Compiled.cs
+- if (module.Bytes.Length != length || Sum(module.Bytes) != sum) return false;
++ if (length == 0 || sum == 0) return false;

@@ -5,7 +5,7 @@ A script in JavaScript or Lua uses a class of your game. You need no compiler: c
 You need the package in your project: [Install](README.md#install).
 
 1. **Turn it on:** *Edit > Project Settings > WebAssembly*, tick *One class for all guests*, *Apply*.
-2. **Get the engine:** *Window > Package Manager > WebAssembly > Samples*, import *JavaScript*. In newer versions, such as 6000.3, the Package Manager is below *Window > Package Management*. It brings `quickjs.wasm`, which runs the scripts: 276 KB in the game, zipped.
+2. **The engine is in the package:** `quickjs.wasm`, in the Project window below *Packages > WebAssembly > Engines*. It runs the scripts and adds 276 KB to the game, zipped.
 3. **Write the class.** Scripts can use its public members, and nothing else of your game:
 
 ```csharp Assets/ShopGame.cs
@@ -88,7 +88,7 @@ one sword, 70 gold left
 no castle: not enough gold
 ```
 
-**The same in Lua:** pull `lua.wasm` onto *Asset* and a script in Lua onto *Script*. The C# stays as it is. The file lies in `plugins/guests/engines` of the repository, 103 KB zipped.
+**The same in Lua:** pull `lua.wasm` onto *Asset* and a script in Lua onto *Script*. The C# stays as it is. The file lies beside the other one, 103 KB zipped.
 
 ```lua Assets/shop.lua.txt
 shop.log("the shop is open, you have " .. shop.gold .. " gold")
@@ -108,6 +108,7 @@ end
 - **A mistake in a script** is a `ScriptError`. The Console says it with its place, such as `shop.js:1:5: TypeError: not a function` for `shop.logg(...)`, and below it the functions on the way there. What stood after it in your C# does not run, so put a `catch` around a script that may fail. The other scripts go on.
 - **Your game asks no server at all?** Take the tick *Modules from a server* away in *Project Settings > WebAssembly*. A phone then downloads 550 to 620 KB less, for Unity's own code for the network stays out too.
 - **A script that asks the player** and goes on frames later, objects of the game such as a hero, lists and structs: `docs/scripts.md` in the repository has a small game with them, and `docs/guests.md` all types.
+- **Scripts that work in each frame** run 5 times as fast with the tick *Fast JavaScript* or *Fast Lua*: [Other ticks](settings.md#other-ticks).
 - **A script that never ends** stops at *Million Steps* of the component, 500 at first. Set it to what a frame can bear.
 - **A script from your server** is a text as any other: load it with `UnityWebRequest` and give it to `Run`. The engine can come from there too, as [a module from a server](server.md).
 - **A large library** starts once and is kept on the device: [Saved starts](README.md#saved-starts). The sample *JavaScript* does it.

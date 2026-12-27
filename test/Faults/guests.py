@@ -63,7 +63,7 @@ def notice(fault, folder, filled):
         if made.returncode:
             return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
     program = copy / "program"
-    made = subprocess.run(["dotnet", "build", copy / "test/Guests", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", program], capture_output=True, text=True)
+    made = subprocess.run(["dotnet", "build", copy / "test/Guests", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", *(['-p:Ticks="WASM_LOWERED;WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"'] if name.startswith("fast ") else []), "-o", program], capture_output=True, text=True)
     if made.returncode:
         wrong = [line for line in made.stdout.split("\n") if "error" in line]
         # The generated code can be wrong, which is as good as a test.
