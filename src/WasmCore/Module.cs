@@ -214,9 +214,9 @@ namespace WasmCore
         {
             int all = Bytes.Length;
             if (r.Fixed(4) != 0x6D736100)
-                Fail.Malformed("magic header not detected");
+                Fail.Malformed("magic header not detected: this is no .wasm file");
             if (r.Fixed(4) != 1)
-                Fail.Malformed("unknown binary version");
+                Fail.Malformed("unknown binary version, or a component and not a module");
             int before = 0,
                 code = 0;
             while (r.P < all)

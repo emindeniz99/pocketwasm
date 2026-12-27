@@ -177,6 +177,12 @@ namespace WasmCore
             return items.ContainsKey(Key(module, name));
         }
 
+        // The type of a function as Add takes it, so that whoever reads the error knows what to write.
+        static string Wants(Item one)
+        {
+            return one.Kind == ExternKind.Function ? ", a function \"" + Letters.Show(one.Function) + "\"" : "";
+        }
+
         // made: whether it is a new function for this instance alone.
         internal Extern Find(Store store, Item wanted, out bool made)
         {
@@ -206,8 +212,8 @@ namespace WasmCore
                     return 0;
                 });
             else
-                Fail.Unlinkable("unknown import: " + name);
-            Fail.Unlinkable("incompatible import type: " + name);
+                Fail.Unlinkable("unknown import: " + name + Wants(wanted));
+            Fail.Unlinkable("incompatible import type: " + name + Wants(wanted));
             return null;
         }
     }

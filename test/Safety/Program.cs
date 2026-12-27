@@ -1962,9 +1962,12 @@ static class Program
         Check(all - store.Fuel - small > 5000, "steps to read a module: " + (all - store.Fuel - small));
 
         // Refused ones leave nothing behind.
-        Check(join(one, new byte[8]) == 0 && error() == "magic header not detected", "what is no module: " + error());
         Check(
-            join(one, Adds(5, 3, "sub")) == 0 && error() == "unknown import: env.sub",
+            join(one, new byte[8]) == 0 && error() == "magic header not detected: this is no .wasm file",
+            "what is no module: " + error()
+        );
+        Check(
+            join(one, Adds(5, 3, "sub")) == 0 && error() == "unknown import: env.sub, a function \"ii:i\"",
             "an import that is not there: " + error()
         );
         Check(

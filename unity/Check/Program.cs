@@ -32,6 +32,13 @@ static class Program
         Console.WriteLine("FAILED " + what + "\n  got    " + got + "\n  wanted " + wanted);
     }
 
+    // What only the editor says, and a build for development.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+    const string Way = ". The game gives it with Imports.Add, in Awake";
+#else
+    const string Way = "";
+#endif
+
     static string Lines()
     {
         string all = string.Join(" | ", Debug.Lines);
@@ -210,7 +217,8 @@ static class Program
         Is(
             "a function that the game does not give",
             Lines(),
-            "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add"
+            "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add, a function \"ii:i\""
+                + Way
         );
         new GameObject().AddComponent<WasmBehaviour>();
         Frames(1);
@@ -343,7 +351,7 @@ static class Program
         Is(
             "a file that is no module",
             Lines(),
-            "Error: WebAssembly: text.wasm: could not load it: Malformed: magic header not detected"
+            "Error: WebAssembly: text.wasm: could not load it: Malformed: magic header not detected: this is no .wasm file"
         );
         From(WasmSource.File, Path.Combine(modules, "invalid.wasm"));
         Frames(1);
@@ -546,12 +554,12 @@ static class Program
             true
         );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
-		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. Project Settings > WebAssembly has a tick for each part");
+		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write, a function \"iiii:i\". Project Settings > WebAssembly has a tick for each part");
 #else
         Is(
             "without WASI",
             Lines(),
-            "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write"
+            "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write, a function \"iiii:i\""
         );
 #endif
     }
@@ -697,7 +705,11 @@ static class Program
             "test" + new FileInfo(Path.Combine(modules, "test.wasm")).Length
         );
         Asset("text");
-        Is("a file that is no module", Lines(), "Import error: Assets/text.wasm: Malformed: magic header not detected");
+        Is(
+            "a file that is no module",
+            Lines(),
+            "Import error: Assets/text.wasm: Malformed: magic header not detected: this is no .wasm file"
+        );
         file = Asset("invalid");
 #if WASM_NO_VALIDATOR
         Is("no validator", Lines() + file.isChecked, "False");

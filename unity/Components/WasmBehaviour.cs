@@ -450,7 +450,7 @@ namespace WasmCore
             Debug.LogError(Error, this);
         }
 
-        /// <summary>For an error that a tick of the page Project Settings > WebAssembly can cause: which one. Nothing in a finished game.</summary>
+        /// <summary>What to do about an error, such as which tick of the page Project Settings > WebAssembly it needs. Nothing in a finished game.</summary>
         internal static string Hint(string message)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
@@ -460,6 +460,10 @@ namespace WasmCore
 #endif
             if (isOut)
                 return ". Project Settings > WebAssembly has a tick for each part";
+            if (message == "out of fuel")
+                return ": one call took more than Million Steps. An endless loop?";
+            if (message.StartsWith("unknown import: ", StringComparison.Ordinal))
+                return ". The game gives it with Imports.Add, in Awake";
 #endif
             return "";
         }
