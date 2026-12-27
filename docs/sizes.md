@@ -1,7 +1,10 @@
 # What each part adds to a game
 
 `tools/sizes.py` measured this and wrote it, for the core `801e10a4a343efdd`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
-Unity's own C++ is not in them. Minimal is Unity's stripping level when nobody chooses, High removes more.
+Unity's own C++ is not in them.
+
+**Minimal is the column that counts: it is what Unity does when nobody chooses.** With IL2CPP a new project of 2022.3 and of 6000.0 has the stripping level Minimal ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/ManagedCodeStripping.html)), *IL2CPP Code Generation: Faster runtime* ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/IL2CPP.html)), the C++ configuration Release and the incremental collector, and these numbers are measured so. New projects of four versions [print the same](research/scripts/unity-defaults/defaults.txt), and Unity gives il2cpp no option `EnableFullSharing` then. Android in 2022.3 has Mono until somebody chooses IL2CPP, which the stores need. **In real builds the package added 2 to 5 KB more than here,** 203 to 207 KB for Full on Android and iOS ([measured](research/2026-12-27-the-size-in-real-projects.md)).
+High is for a game that has this level already.
 
 The [game](../unity/Size/Program.cs) uses each part that it has. With High a game that does not use a part does not pay for it either, with or without its tick.
 Read a line as good to about 3 KB: zip packs the whole program again each time. A game that already uses files or cryptography of .NET pays less for the parts that need them.
@@ -48,6 +51,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | Proposals that can still change | `WASM_PROPOSALS` | 3135 | 3141 |
 | The instructions of the stack switching proposal | `WASM_SWITCHING` | 4533 | 5221 |
 | Modules as C#, only the place for them | `WASM_COMPILED` | 8857 | 2482 |
+| Component Model without async, in a game without the validator |  | 65417 | 61512 |
 
 The line about translated modules is on top of Tiny, for a game with Full has no use for them.
 
