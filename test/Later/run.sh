@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # run.sh [NAME...]: what a server can bring to a game that shipped with Tiny. Game.cs is built first, with the ticks of Tiny and nothing else, and knows no language. Then plugins and programs come as files: each kind that the project speaks of, those of WebAssembly 3.0 translated by tools/lower. Each result is compared. NAME: only these of list.txt.
-#   il2cpp: the same as a program of Unity's il2cpp for x64. FILL=1: only makes the files, and prints their folder. TICKS: others than Tiny's, to see what is missed then.
+#   il2cpp: the same as a program of Unity's il2cpp for x64. web: as one for a browser, without il2cpp's checks of arrays, as Unity builds it: BROWSERS, "chromium" without it, or others that bench/web.mjs knows. Each plugin gets a page of its own, for one run of the program is one frame. FILL=1: only makes the files, and prints their folder. TICKS: others than Tiny's, to see what is missed then.
 # The languages are those of test/Languages, which this builds when they are not there: 900 MB of downloads and some minutes, and 15 more for OCaml and Java. What has no compiler here is NOT TRIED and an error. HAVE=1: takes only what is built already, and names the others: for test/check.sh. Needs what those need.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; "$core/test/needs.sh" clang wasm-ld wasm-tools node cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/later"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
-how=dotnet; [ "${1:-}" != il2cpp ] || { how=il2cpp; shift; }
+how=dotnet; case "${1:-}" in il2cpp | web) how=$1; shift ;; esac
 out="$(mktemp -d "$cache/later/run.XXXX")"; to="$out/server"; mkdir "$to" "$out/empty"; code=0; made="$cache/languages/out"; words="$core/test/Languages/programs"
 ticks="${TICKS-$(python3 "$core/unity/parts.py" tiny)}"
 
 # ---- the game, before anything else is there
 if [ -z "${FILL:-}" ]; then
-  if [ $how = il2cpp ]; then
-    . "$core/bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
-    { echo "-define:$ticks"; printf '%s\n' "$here"/*.cs "$core"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs; } > "$dll/later.rsp"; app=("$(il2cpp later "$dll" "@$dll/later.rsp" Experimental)/app")
+  if [ $how != dotnet ]; then
+    . "$core/bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"; [ $how != web ] || { "$bench/web.sh" >&2; export WEB="${WEB:-js}" CHECKS=off; }; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
+    { echo "-define:$ticks"; printf '%s\n' "$here"/*.cs "$core"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs; } > "$dll/later.rsp"; app=("$(il2cpp later "$dll" "@$dll/later.rsp" Experimental | tail -1)"); [ $how = web ] || app[0]+=/app
   else
     dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$out/game" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; app=(dotnet "$out/game/later.dll")
   fi
@@ -92,5 +92,15 @@ two wasi-0.2-files 1-rust-file_pread_pwrite "$begin"; two wasi-0.2-clock 1-rust-
 three wasi-0.3-files 3-filesystem-io "$begin" "$out/tests.wasm"; three wasi-0.3-clocks 3-multi-clock-wait; three wasi-0.3-random 3-random; three wasi-0.3-streams 3-cli-stdio
 
 [ -z "${FILL:-}" ] || { [ -z "$missing" ] || echo "not in it:$missing" >&2; echo "$to"; exit $code; }
+if [ $how = web ]; then
+  mapfile -t names < <(if [ $# -gt 0 ]; then printf '%s\n' "$@"; else sed -n 's/^\([^#|]*[^ #|]\) *|.*/\1/p' "$to/list.txt"; fi); wrong=0
+  for browser in ${BROWSERS:-chromium}; do i=0; mkdir "$out/$browser"
+    # Three at a time: a page takes up to 1 GB.
+    for name in "${names[@]}"; do
+      (node "$bench/web.mjs" "${app[0]}" --browser "$browser" --time "${SECONDS_EACH:-300}" --files "$to" -- "$to" "$out/empty" "$name" > "$out/$browser/$name.txt" 2>&1 || true) & i=$((i + 1)); [ $((i % 3)) -ne 0 ] || wait; done; wait
+    for name in "${names[@]}"; do grep -v '^later:' "$out/$browser/$name.txt" | cut -c1-600 | sed "1{/^\(ok\|WRONG\) /!s/^/WRONG  $name: /}" || echo "WRONG  $name: it said nothing"; grep -q "^ok  *$name\$" "$out/$browser/$name.txt" || wrong=$((wrong + 1)); done
+    echo "later, $browser: ${#names[@]} plugins came after the game, $wrong wrong${missing:+, NOT TRIED:$missing}"; [ $wrong = 0 ] || code=1; wrong=0; done
+  exit $code
+fi
 said="$("${app[@]}" "$to" "$out/empty" "$@")" || code=1; echo "$said${missing:+, NOT TRIED:$missing}"
 exit $code
