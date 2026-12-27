@@ -70,9 +70,9 @@ one() { # NAME: one kind of test
   esac
   return $code
 }
-# Side by side; what each says comes in order. But phones, which is three of them again, comes last: beside the others the memory of 16 GB ends, and tests that look at the time fail.
+# Side by side; what each says comes in order. But phones, which is three of them again, comes last: beside the others the memory of 16 GB ends, and tests that look at the time fail. In a shell of its own, for it begins with code=0.
 said="$(mktemp -d "$BENCH/build/said.XXXX")"; declare -A pids
 for test in "$@"; do [ "$test" = phones ] || { one "$test" > "$said/$test" 2>&1 & pids[$test]=$!; }; done
 code=0; for test in "${!pids[@]}"; do wait "${pids[$test]}" || code=1; done
-for test in "$@"; do [ "$test" != phones ] || one phones > "$said/phones" 2>&1 || code=1; cat "$said/$test"; done
+for test in "$@"; do [ "$test" != phones ] || (one phones) > "$said/phones" 2>&1 || code=1; cat "$said/$test"; done
 exit $code
