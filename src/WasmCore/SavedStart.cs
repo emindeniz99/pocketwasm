@@ -21,12 +21,19 @@ namespace WasmCore
         public Exception NotSaved { get; private set; }
 
         /// <param name="path">A folder that is there and a name, without an ending: the file is path.0 or path.1.</param>
-        /// <param name="version">Another number starts from the beginning. Raise it when the functions of C# or anything else that the start uses changes; a changed module needs no other number.</param>
+        /// <param name="version">Another number starts from the beginning. Raise it when the functions of C# or anything else that the start uses changes; a changed module needs no other number. <see cref="VersionOf"/> makes one of a text.</param>
         public SavedStart(string path, int version)
         {
             Fail.IfNull(path, nameof(path));
             this.path = path;
             this.version = version;
+        }
+
+        /// <summary>A version for what the start uses, such as the text of a library: another text is another number, and nobody has to raise one.</summary>
+        public static int VersionOf(string text)
+        {
+            byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);
+            return Reader.Sum(bytes, bytes.Length);
         }
 
         /// <summary>An instance that has started.</summary>

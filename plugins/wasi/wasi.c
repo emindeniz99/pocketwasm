@@ -1,4 +1,4 @@
-// WASI preview 1 over the functions of Services.cs. It works in the memory of the program and has none of its own, so it must stay without data and without a stack in memory: build.sh looks at that.
+// WASI preview 1 over the functions of the class Services. It works in the memory of the program and has none of its own, so it must stay without data and without a stack in memory: build.sh looks at that.
 #include <stdint.h>
 #define APP(name) __attribute__((import_module("app"), import_name(#name))) extern
 #define WASI(name) __attribute__((export_name(#name))) int name

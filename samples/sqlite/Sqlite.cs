@@ -49,8 +49,11 @@ namespace WasmCore.Samples
             int at = Put(name, out _),
                 to = (int)Call("sqlite3_malloc", 4);
             // 6: read and write, and make it when it is not there.
-            int code = (int)Call("sqlite3_open_v2", at, to, 6, 0);
+            // SQLite would lock a file with a folder beside it, which stays when the system ends the app, and then the database is locked for ever. Nobody else is there: Services holds the folder. So no locks.
+            int locks = services == null ? 0 : Put("unix-none", out _, true),
+                code = (int)Call("sqlite3_open_v2", at, to, 6, locks);
             db = memory.ReadInt(to);
+            Call("sqlite3_free", locks);
             Call("sqlite3_free", to);
             Good(code);
         }
@@ -82,7 +85,7 @@ namespace WasmCore.Samples
             Instance one = services.Start(sqlite, wasi, limits: limits);
             one.Call("_initialize");
             var r = new Sqlite(one, one.Memory, services, name);
-            // WASI has no locks for files. SQLite would make a folder and remove it for each statement, which takes a hundred times as long.
+            // Without it SQLite looks before each statement whether another program changed the file.
             r.Run("PRAGMA locking_mode = EXCLUSIVE");
             return r;
         }

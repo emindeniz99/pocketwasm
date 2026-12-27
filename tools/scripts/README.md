@@ -10,7 +10,7 @@ node check.mjs ../../samples/scripts/offer.ts                  # may it go to pl
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
 
-Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md). [From an idea to a phone](docs/idea-to-phone.md) is the whole way in one page, and [five events that work](docs/five-events.md) are ready to take.
+Who writes events? [A programmer](docs/programmer.md), [a designer without code](docs/designer.md), or [an AI with a person who checks](docs/ai.md). [When your game is with players](docs/after-release.md): a bad event at night, a reward that is gone, two who publish. [From an idea to a phone](docs/idea-to-phone.md) is the whole way in one page, and [five events that work](docs/five-events.md) are ready to take.
 
 ## The panel
 
@@ -74,7 +74,7 @@ The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events d
 - **A game copies the files that it wants:** `EventHost.cs`, and beside it `EventViews.cs`, `EventBlocks.cs`, `EventOutside.cs` and `EventStage.cs`, 3 to 10 KB each ([what it costs](docs/building-blocks.md#what-it-costs)).
 - `EventHost.cs` has the limits and knows nothing of Unity. `EventRules.May` takes the list `functions` of `NAME.json`: a script that needs another one does not start, unless it asks for it with `has` (`optional` in `NAME.json`).
 - `EventOrder.cs` has what `NAME.json` says, and the check of its signature. **Without a key you trust whoever can write on your server.** [With one](docs/programmer.md#sign-what-the-game-does) your team signs what an event gives, when it ends and which module runs, and an old event does not come back.
-- `UnityGame.cs` does saved data with the files of the engine (`Services`, so not with `WASM_NO_SERVICES`), requests, downloads, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
+- `UnityGame.cs` does saved data with the files of the engine (`Services`, so not with `WASM_NO_SERVICES`, and with `files.wasm` in a folder `Resources`), requests, downloads, pictures, sounds and effects in Unity. `DemoGame.cs` is a whole small game with the simplest windows. `StandInShop` sells nothing: put Unity IAP or another store behind `IShop`.
 - What a device keeps, a player can change. When a reward is worth something, let your server count it: `Load` and `Save` are virtual.
 
 ## What the author writes

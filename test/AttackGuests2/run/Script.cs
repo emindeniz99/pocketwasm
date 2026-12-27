@@ -515,6 +515,12 @@ static class Script
 
     static void Values()
     {
+        // Editors of Windows put a mark in front of a file.
+        tests.Same(
+            "a script with a BOM",
+            Convert.ToString(Run("\uFEFF1 + 1", "\uFEFFreturn 1 + 1", "\uFEFF1 + 1")),
+            "2"
+        );
         // Two names in one text.
         tests.Check(
             "a case that is two names",
@@ -792,34 +798,70 @@ static class Script
             );
         }
 
-        // A thousand scripts wait, and the game ends the scene. Up to three looks at the time, for other work on the machine makes one of them slow.
-        long fastest = long.MaxValue;
-        for (int look = 0; look < 3 && fastest >= 2000; look++)
+        // Many scripts wait, and the game ends the scene. Four times as many take four times as long, and 16 times if each looked at all the others.
+        // The best of up to five looks at both: .NET compiles in the first one.
+        double few = double.MaxValue,
+            most = double.MaxValue;
+        for (int look = 0; look < 5 && (look == 0 || most >= 7 * few || most >= 2000); look++)
+        {
+            few = Math.Min(few, Wait(250));
+            most = Math.Min(most, Wait(1000));
+        }
+        tests.Check(
+            "1,000 scripts wait as cheaply as 250",
+            most < 7 * few,
+            most.ToString("0") + " ms, 250 of them " + few.ToString("0")
+        );
+        tests.Check("1,000 scripts in two seconds", most < 2000, most.ToString("0") + " ms");
+
+        double Wait(int many)
         {
             var game = new Game();
             ScriptHost s = New(game);
-            var watch = Stopwatch.StartNew();
-            for (int i = 0; i < 1000; i++)
-                s.Run(
-                    Of(
-                        "(async () => { const a = await game.ask(''); game.say(a); })(); 1",
-                        "local a = game.ask('') game.say(a)",
-                        "a = await game.ask('')\ngame.say(a)"
-                    )
-                );
-            s.Update();
+            string waits = Of(
+                "(async () => { const a = await game.ask(''); game.say(a); })(); 1",
+                "local a = game.ask('') game.say(a)",
+                "a = await game.ask('')\ngame.say(a)"
+            );
+            double cost = Cost.Milliseconds(() =>
+            {
+                for (int i = 0; i < many; i++)
+                    s.Run(waits);
+                s.Update();
+            });
             long before = Allocated.Bytes;
             for (int i = 0; i < 100; i++)
                 s.Update();
             long made = Allocated.Bytes - before;
-            tests.Check("garbage of 100 frames while 1,000 scripts wait", made < 100, made + " bytes");
-            for (int i = 999; i >= 0; i--)
-                game.Asked[i].SetResult(i + "");
-            s.Update();
-            tests.Same("1,000 scripts that wait", game.Said.Count + " " + s.IsWaiting, "1000 False");
-            fastest = Math.Min(fastest, watch.ElapsedMilliseconds);
+            tests.Check("garbage of 100 frames while " + many + " scripts wait", made < 100, made + " bytes");
+            cost += Cost.Milliseconds(() =>
+            {
+                for (int i = many - 1; i >= 0; i--)
+                    game.Asked[i].SetResult(i + "");
+                s.Update();
+            });
+            tests.Same(many + " scripts that wait", game.Said.Count + " " + s.IsWaiting, many + " False");
+            return cost;
         }
-        tests.Check("1,000 scripts in two seconds", fastest < 2000, fastest + " ms");
+
+        // And in steps, which are the same each time. Here a start that does its work twice shows, which takes 6 ms.
+        var store = new Store(new Limits { Fuel = 2000000000, Bytes = 128 << 20 });
+        var mine = new Game();
+        ScriptHost its = null;
+        long start = Cost.Steps(store, () => its = New(mine, language, out _, null, store)),
+            thousand = Cost.Steps(store, () =>
+            {
+                for (int i = 0; i < 1000; i++)
+                    its.Run(Of("1", "return 1", "1"));
+            });
+        // A quarter more than now. A new engine may need other numbers.
+        tests.Check("steps of a start", start < int.Parse(Of("1400000", "330000", "800000")), start + "");
+        tests.Check(
+            "steps of 1,000 scripts",
+            thousand < int.Parse(Of("35000000", "10000000", "86000000")),
+            thousand + ""
+        );
+        tests.Note("1,000 scripts: " + most.ToString("0") + " ms");
     }
 
     // ---- limits
@@ -859,9 +901,7 @@ static class Script
         double best = double.MaxValue;
         for (int i = 0; i < 3; i++)
         {
-            var watch = Stopwatch.StartNew();
-            s.Update();
-            best = Math.Min(best, watch.Elapsed.TotalMilliseconds);
+            best = Math.Min(best, Cost.Milliseconds(s.Update));
         }
         tests.Check("a frame after " + how, best < 2, best.ToString("0.0") + " ms for an Update in which nothing came");
         GC.KeepAlive(s);
@@ -907,9 +947,7 @@ static class Script
             double time(string code)
             {
                 ScriptHost s = New(new Game(), new Limits { Fuel = 200000000, Bytes = 64 << 20 });
-                var watch = Stopwatch.StartNew();
-                End(() => s.Run(code));
-                return watch.Elapsed.TotalSeconds;
+                return Cost.Milliseconds(() => End(() => s.Run(code))) / 1000;
             }
             double plain = time(Of("for (;;);", "while true do end", "while True: pass"));
             foreach (
@@ -1095,11 +1133,14 @@ static class Script
                     )
                 );
                 game.Silence.SetResult("");
-                var watch = Stopwatch.StartNew();
                 // One Update gives as many as the steps of one call allow.
-                while (s.IsWaiting)
-                    s.Update();
-                return watch.Elapsed.TotalMilliseconds * 1000 / count;
+                return Cost.Milliseconds(() =>
+                    {
+                        while (s.IsWaiting)
+                            s.Update();
+                    })
+                    * 1000
+                    / count;
             }
             each(1000);
             double few = each(3000),
@@ -1131,9 +1172,7 @@ static class Script
             int n = 1000;
             while (End(() => s.Call("spin", n * 2)) == "")
                 n *= 2;
-            var watch = Stopwatch.StartNew();
-            s.Call("spin", n);
-            double one = watch.Elapsed.TotalMilliseconds;
+            double one = Cost.Milliseconds(() => s.Call("spin", n));
             s.Run(
                 Of(
                     "for (let i = 0; i < 50; i++) (async () => { await game.ask(''); spin(" + n + ") })(); 1",
@@ -1145,9 +1184,8 @@ static class Script
             );
             foreach (TaskCompletionSource<string> one1 in game.Asked)
                 one1.SetResult("");
-            watch.Restart();
-            string end = End(s.Update);
-            double all = watch.Elapsed.TotalMilliseconds;
+            string end = "";
+            double all = Cost.Milliseconds(() => end = End(s.Update));
             int frames = 1;
             for (; end == "" && s.IsWaiting && frames < 1000; frames++)
                 end = End(s.Update);

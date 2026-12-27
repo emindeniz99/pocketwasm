@@ -36,12 +36,12 @@ python3 "$here/sources.py" made "$work/made" "$package/Runtime/Made"
 # The programs of test/, each in a namespace: NAMESPACE FILES...
 wrap() { local name="$1"; shift; python3 "$here/sources.py" wrap "$to/Assets/Trial/$name" "$name" "$@"; }
 for one in SpecTests SliceTests CompiledTests; do wrap $one "$test/Spec/Program.cs" "$test/Slices.cs" "$test/Safety/Build.cs"; done
-wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/ComponentPrograms/*.cs; wrap MoreTests "$test"/WasiMore/*.cs; wrap ConvertTests "$test"/ComponentConverter/{Program,Values,Programs,Hurt}.cs; wrap SpeedTests "$project/bench/programs/Loads.cs" "$project/bench/programs/Ours.cs"
+wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/ComponentPrograms/*.cs "$test/Wasi/Raw.cs"; wrap MoreTests "$test"/WasiMore/*.cs; wrap ConvertTests "$test"/ComponentConverter/{Program,Values,Programs,Hurt}.cs; wrap SpeedTests "$project/bench/programs/Loads.cs" "$project/bench/programs/Ours.cs"
 wrap StartTests "$project"/bench/programs/{Work,Starts}.cs
 for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests; do wrap "${one#*:}" "$test/${one%:*}"/*.cs "$test/Safety/Build.cs"; done
-mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"
+mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"
 cp "$here"/{Trial,Parts,Network,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
-cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
+cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"; cp "$project/plugins/files/files.wasm" "$to/Assets/Resources/"
 echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS" > "$to/Assets/Trial/defines.txt"
 # Without these symbols, as in the editor, nothing of this is there.
 python3 "$here/sources.py" only "$to/Assets/Trial"

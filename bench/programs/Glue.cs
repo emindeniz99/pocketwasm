@@ -15,7 +15,7 @@ static class Program
 	static int Main(string[] a)
 	{
 #if WASM_COMPONENTS
-		var services = new Services { Write = (stream, bytes) => Console.WriteLine(bytes.Length) };
+		var services = new Services { Files = new Module(File.ReadAllBytes(a[1])), Write = (stream, bytes) => Console.WriteLine(bytes.Length) };
 		var imports = new ComponentImports();
 		ComponentFile file = new ComponentFile(File.ReadAllBytes(a[0])),
 			plugin = new ComponentFile(File.ReadAllBytes(a[1]));

@@ -1,4 +1,4 @@
-#if !WASM_NO_LOADER || !WASM_NO_SNAPSHOTS || !WASM_NO_SERVICES
+#if !WASM_NO_LOADER || !WASM_NO_SNAPSHOTS || (!WASM_NO_SERVICES && !WASM_NO_FILES)
 using System;
 using System.IO;
 
@@ -26,7 +26,7 @@ namespace WasmCore
             return e is IOException && (e.HResult == 28 || e.HResult == (windows | 39) || e.HResult == (windows | 112));
         }
 
-        /// <summary>Null when it is not there, or not whole. A file from before 2026-12-26 has no sign and no length; no such file begins with the sign.</summary>
+        /// <summary>Null when it is not there, not whole, or of another form.</summary>
         public static byte[] Read(string path, out int version, out int mark)
         {
             version = mark = 0;
@@ -34,16 +34,14 @@ namespace WasmCore
                 return null;
             byte[] b = File.ReadAllBytes(path);
             int length = b.Length - Tail;
-            if (length < 0 || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8))
+            if (length < Head || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8))
                 return null;
-            bool signed = b.Length >= Head + Tail && BitConverter.ToInt32(b, 0) == Sign;
-            if (signed && BitConverter.ToInt32(b, 4) != b.Length)
+            if (BitConverter.ToInt32(b, 0) != Sign || BitConverter.ToInt32(b, 4) != b.Length)
                 return null;
             version = BitConverter.ToInt32(b, length);
             mark = BitConverter.ToInt32(b, length + 4);
-            int from = signed ? Head : 0;
-            var r = new byte[length - from];
-            Array.Copy(b, from, r, 0, r.Length);
+            var r = new byte[length - Head];
+            Array.Copy(b, Head, r, 0, r.Length);
             return r;
         }
 

@@ -38,7 +38,9 @@ static class Orders
     // The sample keeps its folder and its texts in static fields, as one run of the app does.
     static void Restart()
     {
-        typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+        FieldInfo files = typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic);
+        ((WasmCore.Services)files.GetValue(null))?.Close();
+        files.SetValue(null, null);
         (
             (Dictionary<string, string>)
                 typeof(UnityGame).GetField("texts", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)
@@ -146,6 +148,7 @@ static class Orders
         Take();
         string phone = Application.persistentDataPath,
             backup = phone + "-backup";
+        Restart();
         Copy(phone, backup);
         Begin("5");
         Application.persistentDataPath = backup;

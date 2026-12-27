@@ -150,7 +150,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 6 to 7 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 4 to 6 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());

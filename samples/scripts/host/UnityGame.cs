@@ -154,6 +154,10 @@ namespace EventSample
             string player = Player ?? "";
             if (files != null && whose == player)
                 return files;
+            // The player before may come back, and a folder has one Services at a time.
+            Services before = files;
+            files = null;
+            before?.Close();
             string folder = Path.Combine(Application.persistentDataPath, "events");
             // An account can have any letters.
             if (player != "")
@@ -168,7 +172,19 @@ namespace EventSample
             Directory.CreateDirectory(folder);
             texts.Clear();
             whose = player;
-            return files = new Services { Folder = folder };
+            // files.wasm of the package, in a folder Resources of the game.
+            WasmFile system = Resources.Load<WasmFile>("files");
+            return files = new Services { Files = system != null ? new Module(system.Bytes) : null, Folder = folder };
+        }
+
+        // New projects of Unity 6.6 keep the static fields when somebody presses Play again. Who deleted the files meanwhile wants a new player.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void Forget()
+        {
+            // Else the folder stays taken, and the second Play has no event.
+            files?.Close();
+            files = null;
+            texts.Clear();
         }
 
         public virtual string Load(string key)
@@ -270,7 +286,7 @@ namespace EventSample
                     why = "the signature is wrong or missing";
                 else
                 {
-                    var about = JsonUtility.FromJson<About>(Encoding.UTF8.GetString(json));
+                    var about = Read<About>(Encoding.UTF8.GetString(json));
                     if (about == null || about.name != name)
                         why = "it is no event with this name";
                     else if (!isSigned)
@@ -523,7 +539,8 @@ namespace EventSample
 
         public T Read<T>(string json)
         {
-            return JsonUtility.FromJson<T>(json);
+            // Some editors on Windows put a mark (BOM) in front of a file, which JsonUtility does not read.
+            return JsonUtility.FromJson<T>(json.TrimStart('\uFEFF'));
         }
 
         public string Write<T>(T value)

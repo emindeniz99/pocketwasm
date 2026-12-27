@@ -20,10 +20,13 @@ namespace WasmCore
 
     public sealed partial class Instance
     {
-        /// <summary>For each function that ran interpreted a line: its number in the module, and about how many steps ran in it.</summary>
+        /// <summary>A sum of the module, and for each function that ran interpreted a line: its number in the module, and about how many steps ran in it.</summary>
         public string Profile()
         {
-            var r = new System.Text.StringBuilder();
+            // Functions have other numbers in another module, so to-csharp compares its sum.
+            var r = new System.Text.StringBuilder("module ")
+                .Append(Reader.Sum(Module.Bytes, Module.Bytes.Length))
+                .Append('\n');
             for (int i = Module.Imported[0]; i < Items[0].Length; i++)
             {
                 long n = ((Function)Items[0][i]).Steps;

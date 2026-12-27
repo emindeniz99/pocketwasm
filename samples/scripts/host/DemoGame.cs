@@ -410,6 +410,8 @@ namespace EventSample
                     wrong = notNow;
                     return;
                 }
+                // One at a time: UnityEvents.cs runs many.
+                End();
                 EndsAt(what);
                 EventRules rules = what.Rules();
                 host = new EventHost(what.name, this, rules) { Version = what.version };

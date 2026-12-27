@@ -111,6 +111,9 @@ namespace EventSample
         public string giving = "";
         public string[] ids = new string[0];
         public Item[] open = new Item[0];
+
+        /// <summary>The last 20 givings, for who answers players: when, by the clock of the event, which version, the name and what.</summary>
+        public string[] last = new string[0];
     }
 
     /// <summary>The game behind the script. An answer may come at once, later, or never, and from the main thread. UnityGame.cs is one, TestGame.cs another.</summary>
@@ -510,6 +513,9 @@ namespace EventSample
                     else if (rules.Optional != null && Array.IndexOf(rules.Optional, one) >= 0)
                         Functions[one] = a =>
                             throw new NotSupportedException("this game has no " + one + ": ask has() first");
+                    else
+                        // Also a word that no game has: an order of a later form names one, and a game that would pass over its limits does not begin it.
+                        throw new InvalidOperationException("this game has no " + one + ", and the event needs it");
         }
 
         // What each function has in common: its arguments are looked at, and the game may still hold a script whose event is over.
@@ -1089,6 +1095,19 @@ namespace EventSample
             kept.inDay++;
             kept.giving = name + "/" + giving;
             kept.open = items;
+            double now = Milliseconds();
+            var told = new List<string>(kept.last ?? new string[0])
+            {
+                new DateTime(1970, 1, 1).AddMilliseconds(now > 0 && now < 2.5e14 ? now : 0).ToString("s")
+                    + "Z v"
+                    + Version
+                    + " "
+                    + giving,
+            };
+            foreach (Item one in items)
+                told[told.Count - 1] += " " + one.count + " " + one.kind;
+            told.RemoveRange(0, Math.Max(0, told.Count - 20));
+            kept.last = told.ToArray();
             Save("/given", game.Write(kept), false);
             Finish(kept);
         }
@@ -1287,7 +1306,9 @@ namespace EventSample
         {
             // Also no price below zero, which would give coins, and none that is no number.
             if (!(price >= 0 && price <= 1000000000 && price == Math.Floor(price)))
-                throw new ArgumentException("no price: " + price);
+                throw new ArgumentException(
+                    "no price: " + price.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                );
             if (coins && price > game.Coins)
                 throw new InvalidOperationException(few);
             return (int)price;

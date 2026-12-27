@@ -25,6 +25,21 @@ src/WasmCore.Guests/GuestHost.cs
 - return (uint)number < (uint)used ? objects[number] : null;
 + return number < used ? objects[number] : null;
 
+an engine that does its start twice
+plugins/guests/lua.c
+- static int engine_begin(void) {
++ static int engine_begin(void) { static int twice; if (!twice++) engine_begin();
+
+a script that costs C# some milliseconds
+src/WasmCore.Guests/ScriptHost.cs
+- if (code.Length > 0 && code[0] == '\uFEFF')
++ System.Threading.Thread.SpinWait(300000); if (code.Length > 0 && code[0] == '\uFEFF')
+
+a script with a BOM
+src/WasmCore.Guests/ScriptHost.cs
+- if (code.Length > 0 && code[0] == '\uFEFF')
++ if (code.Length < 0)
+
 a dropped object stays
 src/WasmCore.Guests/GuestHost.cs
 - objects[number] = null;

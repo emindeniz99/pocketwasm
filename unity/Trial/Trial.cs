@@ -399,6 +399,8 @@ namespace WasmTrial
         {
             said.Take();
             int code = 0;
+            // The tests look for the file system beside their sources, which a phone has not.
+            Environment.SetEnvironmentVariable("FILES_WASM", In("plugins/files.wasm"));
             yield return OnThread(() => code = main(arguments));
             string[] lines = said.Take();
             string last = lines.Length > 0 ? lines[lines.Length - 1] : "";

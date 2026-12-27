@@ -13,12 +13,16 @@ Written by somebody who had not written [the bindings](../../docs/guests.md), af
 | `run/Chaos.cs` | 73,000 small pieces of scripts in any order, inside each other, with saved states that come back: nothing may be left at the end |
 | `two/` | a game that uses the classes of another assembly |
 | `many/` | the time of the generator for 300 classes |
-| `update/` | a plugin and scripts that get version 2 while version 1 waits, holds objects and stands in the middle of a call; a version that ends at its start; the next version of the app itself |
+| `update/` | a plugin and scripts that get version 2 while version 1 waits, holds objects and stands in the middle of a call; a version that ends at its start; the next version of the app itself; plugins and scripts made for one version of the app in the other one |
 | `scene/` | the life of a scene in Unity: `SceneLife.cs` runs on the strict stand-in `Strict.cs` and in a real editor, `Program.cs` has what only the stand-in can do |
 | `money/` | money and cheating: files that a player changes, another player's files, clocks, answers of a server, and numbers through the sample's host, `[Guest]` and plain `Imports` |
 | `accident/` | what a programmer meets by accident: a state from before the class changed, a number that does not fit, a hero that Unity has destroyed, and Kotlin's class |
-| `component/` | the component of Unity with a bad version from a server, on the stand-in of `unity/Check` |
+| `release/` | the week after: a switch for all events, what support can see, a year on a phone, and two people who publish at once. The part on a phone is in `money/` |
+| `week/` | the first week of a team: the component, scripts and events with ordinary mistakes, on a phone in Turkish or Swedish. The events are in `money/` |
+| `component/` | the component of Unity with a bad version from a server, on the stand-in of `unity/Check`; two versions of the app with a folder each on the server |
 | `many-plugins/` | five partners in C, Rust, JavaScript, Lua and Kotlin, each with a class of its own and one that all share, in one store and in five. `dotnet partners.dll hour`, `cost` and `ring` measure; its `il2cpp.sh` does the same with Unity's code |
 | `il2cpp.sh`, `mono.sh` | `run/` as Unity's players and its editor run it. In `il2cpp.sh` the game is a DLL that High stripping cuts, without a `link.xml`. Nothing of the first may be published |
 
-`ONLY=lua ./run.sh` runs one part: `names`, `files`, `plug`, `js`, `lua`, `python`, `crowd`, `chaos`, `two`, `many`, `update`, `component`, `scene`, `money`, `accident` or `partners`. `run.sh` prints the folder with the modules, and the other two scripts take it. `TALK=1` also shows each line of the generator.
+**Other programs on the machine change nothing here.** `../AttackAround/Cost.cs` measures work in time of the processor, or in steps, which are the same each time. A clock is for notes only.
+
+`ONLY=lua ./run.sh` runs one part: `names`, `files`, `plug`, `js`, `lua`, `python`, `crowd`, `chaos`, `two`, `many`, `update`, `component`, `scene`, `money`, `accident`, `week`, `release` or `partners`. `run.sh` prints the folder with the modules, and the other two scripts take it. `TALK=1` also shows each line of the generator.

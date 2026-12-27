@@ -7,8 +7,11 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
+  <PropertyGroup>
+    <Real Condition="'$(Real)' == ''">../../plugins/files/RealFolder.cs</Real>
+  </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../Safety/Build.cs" />
+    <Compile Include="../Safety/Build.cs;$(Real)" />
     <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" />
   </ItemGroup>
 </Project>

@@ -13,6 +13,20 @@ using ComponentInstance = WasmCore.Converted.ComponentInstance;
 
 static class Programs
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     static string[] Texts(string s)
     {
         return s.Length == 0
@@ -28,6 +42,7 @@ static class Programs
         var sleepers = new List<(DateTime, Pending)>();
         var services = new Services
         {
+            Files = FileSystem(),
             Arguments = Texts(p[4]),
             Environment = Texts(p[5]),
             Write = (stream, bytes) => said.Append(stream == 1 ? "" : "2:").Append(Encoding.UTF8.GetString(bytes)),
@@ -102,6 +117,7 @@ static class Programs
     {
         var services = new Services
         {
+            Files = FileSystem(),
             Folder = folder,
             Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)),
         };

@@ -35,6 +35,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 | <a id="from-a-file-or-a-server"></a>modules that a server gives, kept and signed | [Modules from a file or a server](server.md) |
 | <a id="limits"></a>limits for time and memory | [Limits](settings.md#limits) |
 | <a id="the-smallest-app"></a><a id="what-is-in-the-game"></a>a small app, and the rest later | [The smallest app](settings.md#the-smallest-app) |
+| a program that keeps files, or a folder for your own | [Files of a program](settings.md#files-of-a-program) |
 | <a id="webgl"></a>a game in a browser | [WebGL](settings.md#webgl) |
 | one class of your game for all plugins and scripts, without letters for types | [One class for plugins and scripts](first-plugin.md#one-class-for-plugins-and-scripts) |
 | all that the engine can do, in C# without the component | [How to use it](../docs/use.md) |
@@ -63,12 +64,12 @@ from there. On a server's processor QuickJS with a library of 52 KB was ready af
 
 ```csharp
 var saved = gameObject.AddComponent<WasmSavedStart>();
-saved.Version = 3;
+saved.Version = SavedStart.VersionOf(library);    // another library is another start
 saved.First = instance => { scripts.First(instance); scripts.Run(library); };
 saved.Again = scripts.Use;
 ```
 
-*Functions* of the component calls functions of the module without any C#. Raise *Version* when the library changes. When a class with `[Guest]` has other members after an update of the app, `scripts.Use` refuses the state, and the start is a first one by itself. A new module needs no new version, and a damaged file is written again.
+*Functions* of the component calls functions of the module without any C#. *Version* is for what the start uses: `SavedStart.VersionOf` makes it of the text of the library, so nobody has to raise a number. When a class with `[Guest]` has other members after an update of the app, `scripts.Use` refuses the state, and the start is a first one by itself. A new module needs no new version, and a damaged file is written again.
 
 - What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
 - Unity does not copy a function, so a copy of a template or prefab has no `First` and no `Again`. Set them in an `Awake` of the same object. A start without `First` has a file of its own.

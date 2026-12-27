@@ -1,0 +1,3 @@
+# Faults that stand: the name of the test | place, cause, and how bad it is for a game. A line whose fault is repaired has to go out.
+repaired/a refused flush of a disk that goes back | files.c again reads what a flush refused out of the system's memory. A disk that puts the old bytes there after an error (btrfs) gives those, and the second fd_sync says yes. ext4 and XFS keep the new ones. Not known for APFS
+repaired/files.wasm of a stranger, over ten starts | Services.Fits: there begins with what is on the disk, and 1 MB comes on top: 1 MB more after each Close, without an end. Only a files.wasm that lies does it

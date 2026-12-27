@@ -10,6 +10,7 @@ For somebody who writes C#, in Unity or in .NET. Begin with [Try it](../README.m
 | a start that takes too long | [States and starts](#states-and-starts) |
 | a call that is longer than a frame, a download in the middle of one | [Calls over many frames](#calls-over-many-frames) |
 | files that a server gives | [Modules from a server](#modules-from-a-server) |
+| a folder of files for a program | [Programs with files](#programs-with-files) |
 | plugins of different people in one game | [One store or many](stores.md) |
 | a crash without an exception | [What a thread needs](#what-a-thread-needs) |
 
@@ -124,6 +125,12 @@ Three ways to decide which files to take:
 | An Ed25519 signature, with `Signature.Of(publicKey)` and `WASM_SIGNATURES` | the same. No expert has checked this code yet | see below |
 
 For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints its public half; `node tools/sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs a module for its name and version. Keep `key.pem` out of the repository.
+
+## Programs with files
+
+`new Services { Files = new Module(filesFile), Folder = folder }` gives a program one folder, with a limit for what it may fill. The [file system](../plugins/files/README.md) is a module of 23 KB, `files.wasm`. A [plugin of 4 KB](../plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect. The game can download both.
+
+What a program wrote and neither closed nor flushed is gone when the system ends the app, so call `services.Flush()` when the game goes to the background. A program without files needs neither `Files` nor `Folder`. One `Services` for a folder, and one thread at a time ([the rules](../plugins/files/README.md#four-rules-for-the-game)). [samples/files](../samples/files) keeps high scores that way.
 
 ## A plugin that writes code
 

@@ -187,6 +187,7 @@ if not only:
         shutil.copy(os.path.join(out, "components/shop.wasm"), os.path.join(folder, "published.wasm"))
         shutil.copy(os.path.join(out, "components/public.txt"), folder)
     open(os.path.join(folder, "stacks.c"), "w", encoding="utf-8").write(sample("docs/stacks.md", "int stack_new("))
+    shutil.copy("plugins/files/files.wasm", folder)
     made = [
         ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/scores.wasm", "samples/files/scores.rs"],
         ["plugins/wasi/build.sh", f"{folder}/wasi.wasm"],

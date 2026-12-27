@@ -680,15 +680,13 @@ static class Script
         game.Page = new string('z', 1 << 20);
         s = New(game, new Limits { Fuel = 300000000, Bytes = 64 << 20 });
         s.Remember();
-        clock.Restart();
-        string end = End(() =>
-            s.Run(Of("for (;;) game.load()", "while true do game.load() end", "while True: game.load()"))
+        string end = "";
+        double cost = Cost.Milliseconds(() =>
+            end = End(() =>
+                s.Run(Of("for (;;) game.load()", "while true do game.load() end", "while True: game.load()"))
+            )
         );
-        tests.Check(
-            "a script that asks for a page of 1 MB until its fuel ends",
-            clock.ElapsedMilliseconds < 20000,
-            clock.ElapsedMilliseconds + " ms, " + end
-        );
+        tests.Check("a script that asks for a page of 1 MB until its fuel ends", cost < 20000, cost + " ms, " + end);
 
         // Questions without end. The game answers them all at once.
         game = new Game();
@@ -703,13 +701,8 @@ static class Script
         );
         foreach (TaskCompletionSource<Hero> one in game.Asked)
             one.SetResult(null);
-        clock.Restart();
-        end = End(s.Update);
-        tests.Check(
-            "20,000 answers at once",
-            clock.ElapsedMilliseconds < 5000,
-            clock.ElapsedMilliseconds + " ms " + end
-        );
+        cost = Cost.Milliseconds(() => end = End(s.Update));
+        tests.Check("20,000 answers at once", cost < 5000, cost + " ms " + end);
         tests.Check("nothing waits then", !s.IsWaiting);
 
         // Garbage of a call.

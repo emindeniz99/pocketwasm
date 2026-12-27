@@ -43,8 +43,45 @@ namespace WasmCore
             return folder + "/" + name;
         }
 
-        // The mark of a file that the validator of this format of the core took. Not 1, which files without a length at their start have: one that was cut off can say that of itself.
-        const int Checked = 2;
+        // A sum of the validator's code. tools/forms.py writes it, and nobody has to remember a number.
+        const int Validator = 0xE32E5A;
+
+        // The parts that this app has or lacks.
+        const int Parts = 0
+#if WASM_NO_SIMD
+            + 1
+#endif
+#if WASM_NO_RELAXED_SIMD
+            + 2
+#endif
+#if WASM_NO_EXCEPTIONS
+            + 4
+#endif
+#if WASM_NO_TAIL_CALLS
+            + 8
+#endif
+#if WASM_NO_FUNCTION_REFERENCES
+            + 16
+#endif
+#if WASM_NO_GC
+            + 32
+#endif
+#if WASM_NO_MEMORIES
+            + 64
+#endif
+#if WASM_PROPOSALS
+            + 128
+#endif
+#if WASM_ATOMICS
+            + 256
+#endif
+#if WASM_SWITCHING
+            + 512
+#endif
+        ;
+
+        // The mark of a file that this validator took, in an app with these parts. Another one checks it again: a module that needs a part which is gone would end in the middle of the game.
+        internal const int Checked = unchecked((Validator + Parts * 40503) << 8);
 
         /// <summary>The version and the name that a file says it has, or -1 and null. <c>tools/sign.mjs</c> writes them, with a signature or without. Without one anybody can: see <c>Signature</c>.</summary>
         public static int VersionOf(byte[] file, out string name)

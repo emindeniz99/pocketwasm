@@ -181,6 +181,7 @@ def sentences(r):
         ("docs/languages.md", "That part adds ", "%s KB to a game's download, zipped, %s without async and %s without the check too" % (kb(components), kb(no_async), kb(least)), "."),
         ("docs/guests.md", "Plugins alone cost ", "%s KB zipped, scripts alone %s, both %s" % (kb(plugins(usual)), kb(scripts(usual)), kb(usual("WASM_GUESTS"))), ", and each further class"),
         ("docs/scripts.md", "In the app `ScriptHost` takes ", span(scripts(usual), scripts(high)), " KB, zipped"),
+        ("plugins/files/README.md", "| `files.wasm`, this page | ", both("WASM_NO_FILES"), " KB, and 10 for the module"),
         ("docs/stacks.md", "It is off. It adds ", "%.1f KB (%.1f" % (usual("WASM_SWITCHING") / 1000, high("WASM_SWITCHING") / 1000), " with the stripping level High"),
         ("docs/stacks.md", "Stacks add ", "%.1f KB (%.1f" % (usual("WASM_NO_STACKS") / 1000, high("WASM_NO_STACKS") / 1000), " with the stripping level High"),
         ("plugins/components/join/README.md", " of the core, which are ", both("WASM_NO_STACKS"), " KB more in a game"),

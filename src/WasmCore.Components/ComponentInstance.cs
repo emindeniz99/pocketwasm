@@ -300,7 +300,8 @@ namespace WasmCore
                     tasks.IsDead = true;
                 throw;
             }
-            catch (Exception e) when (!tasks.InGame)
+            // IL2CPP of Unity 2022.3 also asks this filter about what the catch above throws on.
+            catch (Exception e) when (!tasks.InGame && !(e is WasmTrap))
             {
                 throw Store.Converted(e);
             }
@@ -405,14 +406,24 @@ namespace WasmCore
         /// <summary>Runs a program: the function run of the interface wasi:cli/run. Gives the number that it ends with. A program runs once.</summary>
         public int RunProgram()
         {
+            int code;
             try
             {
-                return Code(Call(RunName));
+                code = Code(Call(RunName));
             }
             catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
             {
-                return e.Code;
+                code = e.Code;
             }
+#if !WASM_NO_SERVICES
+            catch
+            {
+                Store.End(false);
+                throw;
+            }
+            Store.End(true);
+#endif
+            return code;
         }
 
         /// <summary>The function of a program, for <see cref="Begin"/>.</summary>

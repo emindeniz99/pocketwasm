@@ -1,8 +1,9 @@
-// Money and cheating. money FOLDER KNOWN PART: numbers, phone, clock or files. Works in the current folder.
+// Money and cheating. money FOLDER KNOWN PART: numbers, phone, clock, files, week or release. With another word, such as tr-TR, the phone speaks that language. Works in the current folder.
 // "Same" says what is so today. A line in known.txt says that it should be otherwise.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -255,9 +256,17 @@ static class Money
     static int phones;
     static DemoGame demo;
 
+    // The app ends, and lets its folder go: nobody else gets into it before.
+    static void Ends()
+    {
+        FieldInfo files = typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic);
+        ((WasmCore.Services)files.GetValue(null))?.Close();
+        files.SetValue(null, null);
+    }
+
     static void Restart()
     {
-        typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+        Ends();
         (
             (Dictionary<string, string>)
                 typeof(UnityGame).GetField("texts", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)
@@ -377,6 +386,7 @@ static class Money
         demo.gameId = "game-a";
         Reward(demo, "a", 100);
         string other = NewPhone();
+        Ends();
         Copy(rich, other);
         Restart();
         demo.gameId = "game-b";
@@ -387,6 +397,7 @@ static class Money
         {
             string phone = NewPhone();
             Reward(demo, "a");
+            Ends();
             int files = 0;
             foreach (string f in Directory.GetFiles(phone, "*", SearchOption.AllDirectories))
             {
@@ -699,7 +710,7 @@ static class Money
         foreach (string n in new[] { "NaN", "Infinity" })
         {
             var bad = new TestGame();
-            var e = new Event(bad, double.Parse(n));
+            var e = new Event(bad, double.Parse(n, CultureInfo.InvariantCulture));
             string end = End(() => Often(e, 20));
             t.Check("a clock that says " + n, bad.Bag.Count <= 10, bad.Bag.Count + " gifts in a day " + end);
         }
@@ -905,9 +916,390 @@ static class Money
         );
     }
 
+    // ---- the first week of a team with the events: ordinary things in another order
+
+    // A game that is started again in the editor without a new domain: the static fields stay.
+    static DemoGame Play()
+    {
+        // Nobody may count on the collector to let the files go: it comes when it likes.
+        object before = typeof(UnityGame)
+            .GetField("files", BindingFlags.Static | BindingFlags.NonPublic)
+            .GetValue(null);
+        // What Unity calls all the same.
+        foreach (MethodInfo m in typeof(UnityGame).GetMethods(BindingFlags.Static | BindingFlags.NonPublic))
+            if (m.IsDefined(typeof(RuntimeInitializeOnLoadMethodAttribute)))
+                m.Invoke(null, null);
+        demo = new DemoGame();
+        typeof(DemoGame).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(demo, null);
+        GC.KeepAlive(before);
+        return demo;
+    }
+
+    static void Serve(string name, bool isSlow)
+    {
+        byte[] wasm = File.ReadAllBytes(Path.Combine(folder, "daily.wasm"));
+        string sum;
+        using (var sha = System.Security.Cryptography.SHA256.Create())
+            sum = BitConverter.ToString(sha.ComputeHash(wasm)).Replace("-", "").ToLowerInvariant();
+        string order = JsonSerializer.Serialize(
+            new
+            {
+                name,
+                version = 1,
+                serial = 1,
+                startIs = "json",
+                start = Defaults("daily"),
+                module = new { file = "daily.1.wasm", sha256 = sum },
+                functions = (string[])null,
+            }
+        );
+        byte[] all = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new { list = new[] { new { name, order } } }));
+        UnityEngine.Networking.UnityWebRequest.Server = url => url.EndsWith(".json") ? all : wasm;
+    }
+
+    static void Week()
+    {
+        // Who tries an event deletes its saves and presses Play again.
+        NewPhone();
+        Reward(demo, "welcome");
+        t.Same("Play again: the reward is not given twice", Reward(Play(), "welcome") + " " + Gems, "false 5");
+        Directory.Delete(Path.Combine(Application.persistentDataPath, "events"), true);
+        string again = "";
+        string end = End(() => again = Reward(Play(), "welcome"));
+        t.Check(
+            "the saves deleted, and Play without a new domain",
+            end == "" && again == "true" && Gems == 5,
+            end + again + ", " + Gems + " gems: the static fields of UnityGame still have what was deleted"
+        );
+        Restart();
+        t.Same("with a new domain", Reward(demo, "welcome"), "false");
+
+        // The object of the game is switched off for a moment, such as by a menu, while the events are asked for.
+        Serve("weekend", false);
+        foreach (string when in new[] { "nothing", "all.json", "the module" })
+        {
+            NewPhone();
+            Time.realtimeSinceStartup = 0;
+            var events = new UnityEvents(demo, "https://example.com/events/", Application.persistentDataPath);
+            events.Look();
+            if (when == "the module")
+                demo.Step();
+            t.Same("something is on its way: " + when, demo.Running.Count, 1);
+            // Unity ends each coroutine of an object that is switched off.
+            if (when != "nothing")
+                demo.Running.Clear();
+            for (int i = 1; i <= 5; i++)
+            {
+                Time.realtimeSinceStartup = 300 * i;
+                events.Look();
+                for (int k = 0; k < 10; k++)
+                    demo.Step();
+                events.Advance(16);
+            }
+            t.Check(
+                "the events after the game's object was off while " + when + " came",
+                events.Open.Length == 1,
+                "25 minutes and five looks later there is none, and no line says so"
+            );
+        }
+
+        // Two events after each other with DemoGame, as somebody tries them.
+        NewPhone();
+        string order = JsonSerializer.Serialize(
+            new
+            {
+                name = "daily",
+                version = 1,
+                functions = (string[])null,
+                startIs = "json",
+                start = Defaults("daily"),
+            }
+        );
+        demo.anyTime = true;
+        demo.Begin(Read("daily"), order);
+        var first = (EventHost)
+            typeof(DemoGame).GetField("host", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(demo);
+        demo.Begin(Read("daily"), order);
+        t.Check(
+            "Begin while an event is open ends that one",
+            (bool)typeof(EventHost).GetField("isOver", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(first),
+            "both live, and the first one gets no frame any more"
+        );
+
+        // An editor on Windows put a mark (BOM) in front of a JSON of the server. JsonUtility of a phone does not read it.
+        int coins = 0;
+        string marked = End(() => coins = demo.Read<Owned>("\uFEFF{\"coins\":7}").coins);
+        t.Same("a JSON of the server, saved with a BOM", marked + coins, "7");
+
+        // Numbers of files and messages in the language of the phone.
+        NewPhone();
+        string half = new Event(demo).Try("pay", "", "2.5");
+        t.Same("a price of a half, for the script", half, "no price: 2.5");
+        t.Same("days since the first start", demo.Facts.days, 0);
+        Restart();
+        t.Same("and after a new start", demo.Facts.days, 0);
+    }
+
+    // ---- a game that has shipped
+
+    // The server of the team: the orders that all.json has now, or a text in its place.
+    static readonly Dictionary<string, string> orders = new Dictionary<string, string>();
+    static string instead;
+
+    static void Order(string name, string module, int version, int serial, string begins, string ends)
+    {
+        byte[] wasm = File.ReadAllBytes(Path.Combine(folder, module + ".wasm"));
+        using (var sha = System.Security.Cryptography.SHA256.Create())
+            orders[name] = JsonSerializer.Serialize(
+                new
+                {
+                    name,
+                    version,
+                    serial,
+                    begins,
+                    ends,
+                    module = new
+                    {
+                        file = module + ".wasm",
+                        sha256 = BitConverter.ToString(sha.ComputeHash(wasm)).Replace("-", "").ToLowerInvariant(),
+                    },
+                    functions = (string[])null,
+                }
+            );
+        UnityEngine.Networking.UnityWebRequest.Server = url =>
+            url.EndsWith(".wasm")
+                ? File.ReadAllBytes(Path.Combine(folder, Path.GetFileName(url)))
+                : Encoding.UTF8.GetBytes(
+                    instead
+                        ?? JsonSerializer.Serialize(
+                            new { list = orders.Select(o => new { name = o.Key, order = o.Value }) }
+                        )
+                );
+    }
+
+    static void ServerSays(DateTime now)
+    {
+        UnityEngine.Networking.UnityWebRequest.Headers["Date"] = now.ToString("r", CultureInfo.InvariantCulture);
+    }
+
+    static UnityEvents Start(string phone)
+    {
+        Application.persistentDataPath = phone;
+        Restart();
+        Time.realtimeSinceStartup = 0;
+        return new UnityEvents(demo, "https://example.com/events/", phone);
+    }
+
+    static void Look(UnityEvents events)
+    {
+        events.Look();
+        for (int i = 0; i < 6; i++)
+            demo.Step();
+        events.Advance(16);
+    }
+
+    static string Open(UnityEvents events)
+    {
+        return string.Join(" ", events.Open.OrderBy(x => x, StringComparer.Ordinal));
+    }
+
+    static void Release()
+    {
+        // One switch for all events, which somebody can write on a phone.
+        string phone = NewPhone();
+        var day = new DateTime(2027, 1, 4, 12, 0, 0, DateTimeKind.Utc);
+        ServerSays(day);
+        Order("weekend", "weekly", 1, 1, null, null);
+        Order("race", "weekly", 1, 1, null, null);
+        UnityEvents events = Start(phone);
+        Look(events);
+        t.Same("two events are open", Open(events), "race weekend");
+        instead = "{\"stop\":true}";
+        // The CDN is a minute behind, and an open game asks each 300 seconds.
+        int bad = 0;
+        for (int s = 100; s <= 1000 && events.Open.Length > 0; s++)
+        {
+            Time.realtimeSinceStartup = s;
+            bad++;
+            if (s % 300 == 0 && s - 100 >= 60)
+                Look(events);
+        }
+        t.Same("stop ends all that are open", Open(events), "");
+        t.Check("and within six minutes", bad <= 361, bad + " s");
+        t.Note("a game that was open had them for " + bad + " s more");
+        UnityEvents next = Start(phone);
+        Look(next);
+        t.Same("a game that starts begins none", Open(next), "");
+        instead = null;
+        Look(next);
+        t.Same("the file of before brings them back", Open(next), "race weekend");
+        // An order of a later form: this game does not know its new limit, and has no function of this name.
+        string known = orders["race"];
+        orders["race"] = known.Replace("\"functions\":null", "\"functions\":[\"giveReward\",\"order-2\"]");
+        next = Start(NewPhone());
+        Look(next);
+        t.Same("a game of before does not begin an event with an order of a later form", Open(next), "weekend");
+        orders["race"] = known.Replace("\"functions\":null", "\"functions\":[\"giveReward\"]");
+        next = Start(NewPhone());
+        Look(next);
+        t.Same("and begins one that names what it has", Open(next), "race weekend");
+        orders["race"] = known;
+        // While a module is on its way.
+        next = Start(NewPhone());
+        next.Look();
+        demo.Step();
+        instead = "{\"stop\":true}";
+        next.Look();
+        for (int i = 0; i < 6; i++)
+            demo.Step();
+        t.Same("stop while a module is on its way", Open(next), "");
+        instead = null;
+        // Without a network no event begins, so no phone goes on with a bad one of yesterday.
+        next = Start(phone);
+        Func<string, byte[]> server = UnityEngine.Networking.UnityWebRequest.Server;
+        UnityEngine.Networking.UnityWebRequest.Server = url => null;
+        Look(next);
+        t.Same("without a network none begins", Open(next), "");
+        UnityEngine.Networking.UnityWebRequest.Server = server;
+        // One taken out of the list by hand.
+        next = Start(phone);
+        Look(next);
+        orders.Remove("race");
+        Look(next);
+        t.Note(
+            "race is out of all.json: a game that is open has " + Open(next) + "; one that starts has " + Fresh(phone)
+        );
+        // Taken back with the tool: a higher number, and an end that is now.
+        Order(
+            "weekend",
+            "weekly",
+            1,
+            2,
+            null,
+            day.AddMinutes(-1).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture)
+        );
+        next = Start(phone);
+        Look(next);
+        t.Same("weekend with an end that is now does not begin", Open(next), "");
+
+        // What support can see.
+        phone = NewPhone();
+        orders.Clear();
+        Order("weekend", "weekly", 3, 3, null, null);
+        next = Start(phone);
+        Look(next);
+        string given = demo.Load("weekend/given");
+        t.Check(
+            "the file of an event says when a reward came, and what",
+            given.Contains("2027-01-04T12:00:0") && given.Contains("v3 reward/chest 5 gem"),
+            given
+        );
+        t.Same(
+            "the function of the page for support",
+            Given(demo, "weekend") + "|" + Given(demo, "never"),
+            "weekend:\n2027-01-04T12:00:00Z v3 reward/chest 5 gem|never:\nnothing"
+        );
+        // The notes of a game from before it wrote down when.
+        demo.Save("old/given", "{\"day\":20822,\"inDay\":1,\"giving\":\"old/reward/a\",\"ids\":[\"a\"],\"open\":[]}");
+        var old = new Event(demo, name: "old");
+        t.Same(
+            "a reward that the version before gave",
+            old.Try("count", "a", "5") + "|" + old.Try("count", "b", "5"),
+            "false|true"
+        );
+        var many = new Event(demo, name: "many");
+        for (int i = 0; i < 30; i++)
+        {
+            many.Now = 20000 + i;
+            many.Try("count", "r" + i, "5");
+        }
+        t.Same(
+            "and no more than 20 of them",
+            JsonSerializer
+                .Deserialize<Given>(demo.Load("many/given"), new JsonSerializerOptions { IncludeFields = true })
+                .last.Length,
+            20
+        );
+
+        // A year: a new event each week, and three days of play in each.
+        foreach (bool isOften in new[] { true, false })
+        {
+            phone = NewPhone();
+            orders.Clear();
+            string[] modules = { "daily", "wheel", "hunt", "weekly" };
+            for (int week = 0; week < 52; week++)
+            {
+                DateTime monday = day.AddDays(7 * week);
+                string name = "week-" + week;
+                Order(name, modules[week % 4 == 3 ? 3 : week % 4], 1, 1, Text(monday), Text(monday.AddDays(7)));
+                // As gather.mjs: an order that ended a week ago goes out.
+                if (week > 1)
+                    orders.Remove("week-" + (week - 2));
+                // The other player opens the game in one week of three only.
+                if (!isOften && week % 3 != 0)
+                    continue;
+                foreach (int d in new[] { 0, 2, 6 })
+                {
+                    ServerSays(monday.AddDays(d).AddHours(1));
+                    next = Start(phone);
+                    Look(next);
+                    next.End();
+                }
+            }
+            string who = isOften ? "each week" : "one week of three";
+            FileInfo[] all = Directory
+                    .GetFiles(phone, "*", SearchOption.AllDirectories)
+                    .Select(f => new FileInfo(f))
+                    .ToArray(),
+                kept = all.Where(f => f.DirectoryName.EndsWith("event-modules")).ToArray();
+            long size = kept.Sum(f => f.Length);
+            t.Note(
+                "a year, "
+                    + who
+                    + ": "
+                    + kept.Length
+                    + " modules with "
+                    + size / 1000
+                    + " KB, and "
+                    + (all.Sum(f => f.Length) - size) / 1000
+                    + " KB of notes in "
+                    + (all.Length - kept.Length)
+                    + " files; "
+                    + Gems
+                    + " gems"
+            );
+            t.Check(
+                "a year of weekly events, " + who + ", leaves two weeks of modules",
+                size < 250000,
+                size / 1000 + " KB"
+            );
+        }
+    }
+
+    // From tools/scripts/docs/after-release.md.
+    static string Given(UnityGame game, string eventName)
+    {
+        string kept = game.Load(eventName + "/given");
+        return eventName + ":\n" + (kept == null ? "nothing" : string.Join("\n", game.Read<Given>(kept).last));
+    }
+
+    static string Text(DateTime at)
+    {
+        return at.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+    }
+
+    static string Fresh(string phone)
+    {
+        UnityEvents one = Start(phone);
+        Look(one);
+        return Open(one);
+    }
+
     static int Main(string[] a)
     {
         folder = a[0];
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CurrentCulture =
+            a.Length > 3 ? CultureInfo.GetCultureInfo(a[3]) : CultureInfo.InvariantCulture;
         t = new Tests(a[1], "money-" + a[2]);
         if (a[2] == "numbers")
             Numbers();
@@ -915,6 +1307,10 @@ static class Money
             Phone();
         else if (a[2] == "clock")
             Clock();
+        else if (a[2] == "week")
+            Week();
+        else if (a[2] == "release")
+            Release();
         else
             Files();
         return t.Done();

@@ -507,8 +507,8 @@ Signature.cs
 
 half a file in the folder
 KeptFile.cs
-< if (length < 0 || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8)) return null;
-> if (length < 0) return null;
+< if (length < Head || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8)) return null;
+> if (length < Head) return null;
 
 the older of two files
 TwoPlaces.cs
@@ -895,155 +895,10 @@ Instance.cs
 < if (pass == 0) continue;
 > 
 
-.. leads out of the folder that is open
-Services.cs
-< else if (parent == from) return Outside;
-> else if (parent.Parent == null) return Outside;
-
-a name goes on through a file
-Services.cs
-< if (!next.IsFolder) return NoFolder;
-> 
-
-a name with a 0
-Services.cs
-< if (path.IndexOf('\0') >= 0) return Invalid;
-> 
-
-a name in a folder that is gone
-Services.cs
-< || from.IsGone
-> 
-
-a long name
-Services.cs
-< if (part.Length > 255) return LongName;
-> 
-
-writing takes no room
-Services.cs
-< if (!files.Fits(one.Node, from + n)) return -NoRoom;
-> 
-
-a longer size takes no room
-Services.cs
-< if (size > Farthest || !files.Fits(one.Node, size)) return -NoRoom;
-> if (size > Farthest) return -NoRoom;
-
-a new file takes no room
-Services.cs
-< if (!files.Fits(null, 0)) return -NoRoom;\n\t\t\t\t\tc.Spend(files.Cost);\n\t\t\t\t\tone.Node
-> c.Spend(files.Cost); one.Node
-
-a new folder takes no room
-Services.cs
-< if (!files.Fits(null, 0)) return -NoRoom;\n\t\t\t\tc.Spend(files.Cost);\n\t\t\t\tfiles.AddFolder
-> c.Spend(files.Cost); files.AddFolder
-
-any number of open files
-Services.cs
-< if (i >= MostOpen) return -TooMany;
-> 
-
-write into a file for reading
-Services.cs
-< if (!(write ? one.Writes : one.Reads)) return -BadFile;
-> 
-
-read only is forgotten when files change
-Services.cs
-< if (IsReadOnly) return -ReadOnly;\n\t\t\tif ((uint)what
-> if ((uint)what
-
-read only is forgotten when a file is opened
-Services.cs
-< if (IsReadOnly && (node == null
-> if (false && (node == null
-
-write at an offset moves the place
-Services.cs
-< if (at < 0) one.Place = from + n;
-> one.Place = from + n;
-
-calls for files cost nothing
-Services.cs
-< c.Spend(5000);
-> 
-
-the number of a closed file
-Services.cs
-< if (one == null || to != -1 && One(to) == null) return -BadFile;
-> if (one == null) return -BadFile;
-
-a folder into itself
-Services.cs
-< for (Node up = toParent; up != null; up = up.Parent) if (up == node) return -Invalid;
-> 
-
-a folder that is not empty is removed
-Services.cs
-< if (what == 2 && files.In(gone).Length > 0) return -NotEmpty;
-> 
-
-a folder over one that is not empty
-Services.cs
-< if (gone != null && gone.IsFolder && files.In(gone).Length > 0) return -NotEmpty;
-> 
-
 a program sleeps and nobody hears
 Services.cs
 < Sleep?.Invoke(c, c.Long(0));
 > 
-
-the game writes a file with .. in its name
-Services.cs
-< || parts[i] == ".."
-> 
-
-a file that is gone stays on the disk after the end of the game
-Files.cs
-< if (all[i].IsGone) Forget(all[i]);
-> if (all[i].IsGone) all.Remove(all[i]);
-
-a removed file that is open gives its room back
-Files.cs
-< if (node.Users > 0 ||
-> if (node.Users > 0) { used -= 1024 + node.Size; node.Size = -1024; return; }\n\t\t\tif (
-
-the older index counts
-Files.cs
-< place = b == null || a != null && versionA > version ? 0 : 1;
-> place = b == null || a != null && versionA < version ? 0 : 1;
-
-the index goes over the only good one
-Files.cs
-< string to = Index(1 - place);
-> string to = Index(place);
-
-times are lost
-Files.cs
-< BitConverter.GetBytes(one.Written).CopyTo(b, at + 16);
-> 
-
-files that are there take no room
-Files.cs
-< used += Weight(one.Size);
-> 
-
-the numbers begin again
-Files.cs
-< next = Math.Max(next, one.Number);
-> 
-
-a file is deleted before the index says so
-Files.cs
-< try { Save(); }
-> if (gone != null) Forget(gone);\n\t\t\ttry { Save(); }
-
-two names are one
-Files.cs
-< one.Parent == parent && one.Name == name
-> one.Parent == parent && string.Equals(one.Name, name, StringComparison.OrdinalIgnoreCase)
 
 a number of a C# function without a signature is a function of the store
 Store.cs
@@ -1165,136 +1020,6 @@ Simd.cs
 < up = Two((float)(Bits.Float(b) - Bits.Float(d))
 > up = Two((float)(Bits.Float(b) + Bits.Float(d))
 
-a change that could not be written stays: a new file or folder
-Files.cs
-< if (isNew) { all.Remove(node); used -= Weight(node.Size); }
-> 
-
-a change that could not be written stays: another name
-Files.cs
-< if (node != null) { node.Parent = wasIn; node.Name = was; }
-> 
-
-a change that could not be written stays: a file that goes
-Files.cs
-< if (gone != null) { gone.IsGone = false; gone.Parent = goneFrom; }
-> 
-
-times that could not be written stay
-Services.cs
-< catch { node.Read = read; node.Written = written; throw; }
-> catch { throw; }
-
-a new file begins with what is there
-Files.cs
-< Open(one, FileMode.Create);
-> Open(one);
-
-a file that no index names stays
-Files.cs
-< if (all.Count > 0) KeptFile.Delete(folder + "/" + (next + 1));
-> 
-
-a new file whose index could not be written stays on the disk
-Files.cs
-< catch { one.Stream.Dispose(); KeptFile.Delete(Path(one)); throw; }
-> catch { one.Stream.Dispose(); next = one.Number; throw; }
-
-a changed file is closed for nothing
-Files.cs
-< return node.Users == 1 && node.IsChanged && !node.IsGone ? Flush + Cost : 0;
-> return 0;
-
-only the file that is closed by its own number costs steps
-Services.cs
-< Open goes = to == -1 ? one : open[to];\n\t\t\t\tif (IsFile(goes))
-> Open goes = to == -1 ? one : open[to];\n\t\t\t\tif (to == -1 && IsFile(goes))
-
-the names of an index cost nothing
-Files.cs
-< foreach (Node one in all) r += 400 + one.Name.Length * 6L;
-> 
-
-a new folder costs nothing
-Services.cs
-< c.Spend(files.Cost);\n\t\t\t\tfiles.AddFolder
-> files.AddFolder
-
-a new file costs nothing
-Services.cs
-< c.Spend(files.Cost);\n\t\t\t\t\tone.Node
-> one.Node
-
-times cost nothing
-Services.cs
-< c.Spend(files.Cost);\n\t\t\t\tlong read
-> long read
-
-another name costs nothing
-Services.cs
-< c.Spend(files.Cost);\n\t\t\tfiles.Change
-> files.Change
-
-only one part of a path costs steps
-Services.cs
-< if (b == '/') parts++;
-> 
-
-random bytes cost a step each
-Services.cs
-< c.Spend(length * 4L);
-> c.Spend(length);
-
-fd_sync costs nothing
-Services.cs
-< c.Spend(FileTree.Flush); one.Node.Stream.Flush(true);
-> one.Node.Stream.Flush(true);
-
-a write that half fits is not counted
-Files.cs
-< if (e is ArgumentException) throw KeptFile.TooLarge(e); throw; } finally { Changed(node); }
-> if (e is ArgumentException) throw KeptFile.TooLarge(e); throw; } Changed(node);
-
-a file that is too large ends in an exception of .NET
-Files.cs
-< if (e is ArgumentException) throw KeptFile.TooLarge(e);
-> 
-
-an index that could not be read once is never read
-Services.cs
-< FileTree tree = Folder == null ? null : new FileTree(Folder, IsReadOnly, MostBytes, Time);\n\t\t\topen = new Open[8];
-> open = new Open[8];\n\t\t\tFileTree tree = Folder == null ? null : new FileTree(Folder, IsReadOnly, MostBytes, Time);
-
-Close ends at the first file that fails
-Services.cs
-< catch (Exception e) when (KeptFile.IsOfFiles(e)) { first = first ?? e; }
-> catch (FormatException e) { first = first ?? e; }
-
-an index with folders in each other
-Files.cs
-< if (++steps > count) return false;
-> if (++steps > count) break;
-
-an index with a parent that is no folder
-Files.cs
-< (!all[up].IsFolder || all[up].IsGone)
-> (all[up].IsGone)
-
-an index with a parent that is gone
-Files.cs
-< (!all[up].IsFolder || all[up].IsGone)
-> (!all[up].IsFolder)
-
-an index with a name over its end
-Files.cs
-< if (length < 0 || length > b.Length - 32 - at) return false;
-> 
-
-names of an index that was changed stay
-Files.cs
-< all.Clear(); next = 0; used = 0; return false;
-> return false;
-
 a program without a memory
 Services.cs
 < if (memory == null) Fail.Unlinkable("the program exports no memory");
@@ -1365,60 +1090,15 @@ Reader.cs
 < if (!wide) Fail.Invalid("offset out of range");
 > 
 
-an index that is no index hides the other one
-Files.cs
-< place = 1 - place; Load(place == 0 ? a : b);
-> 
-
 the first part of a kept file passes as a whole one
 KeptFile.cs
-< if (signed && BitConverter.ToInt32(b, 4) != b.Length) return null;
-> 
+< if (BitConverter.ToInt32(b, 0) != Sign || BitConverter.ToInt32(b, 4) != b.Length) return null;
+> if (BitConverter.ToInt32(b, 0) != Sign) return null;
 
-an index with something behind its last name
-Files.cs
-< if (at != b.Length) return false;
-> 
-
-the mark of a file without a length counts
-Loader.cs
-< const int Checked = 2;
-> const int Checked = 1;
-
-a kept file of the form before is not read
+a kept file of another form is read
 KeptFile.cs
-< if (signed && BitConverter.ToInt32(b, 4) != b.Length) return null;
-> if (!signed || BitConverter.ToInt32(b, 4) != b.Length) return null;
-
-a file of one byte counts one
-Files.cs
-< return 2048 + (size + 4095 & ~4095L);
-> return 2048 + size;
-
-the names of a program's files take no room
-Files.cs
-< return 2048 + (size + 4095 & ~4095L);
-> return size + 4095 & ~4095L;
-
-the room for an index is not made again
-Files.cs
-< finally { Keep(last); }
-> finally { }
-
-a longer index takes the room of the next one
-Files.cs
-< when (size <= last && spare > 0 &&
-> when (spare > 0 &&
-
-the room for an index is forgotten at the next start
-Files.cs
-< if (File.Exists(Spare)) spare = (int)Math.Min(new FileInfo(Spare).Length, int.MaxValue);
-> 
-
-a full disk is an error of the device
-Services.cs
-< return KeptFile.IsNoRoom(e) ? -NoRoom : -Failed;
-> return -Failed;
+< if (BitConverter.ToInt32(b, 0) != Sign || BitConverter.ToInt32(b, 4) != b.Length) return null;
+> if (BitConverter.ToInt32(b, 4) != b.Length) return null;
 
 half a kept file stays when it finds no room
 KeptFile.cs
@@ -1429,21 +1109,6 @@ a kept file that is too long ends in another exception of .NET
 KeptFile.cs
 < if (e is ArgumentException) throw TooLarge(e);
 > 
-
-the room for an index that is too long ends in another exception
-Files.cs
-< when (KeptFile.IsOfFiles(e) || e is ArgumentException) { }
-> when (KeptFile.IsOfFiles(e)) { }
-
-a file is emptied without the right to write
-Services.cs
-< if ((how & (ForWriting | Empty)) == Empty) return -Invalid;
-> 
-
-numbers of files that went are not used again
-Files.cs
-< if (node.Number != next) return; next = 0;
-> return; next = 0;
 
 a trap after a load says the place of the last call
 Interpreter.cs
@@ -1579,16 +1244,6 @@ a stream says that it does not know fd_seek
 Wasi.cs
 < BadFile : NoPlaces
 > BadFile : NotSupported
-
-a longer size costs a call
-Services.cs
-< c.Spend(Math.Max(0, size - one.Node.Size));
-> 
-
-a write behind the end costs its bytes only
-Services.cs
-< c.Spend(Math.Max(0, from - one.Node.Size));
-> 
 
 waiting gives back the steps of the whole function
 Pause.cs
@@ -1805,11 +1460,6 @@ Numerics.cs
 < if (!(most < large)) return Quiet(x);
 > if (!(most < large)) return x;
 
-a change among many names costs as much as one among few
-Files.cs
-< r += 400 + one.Name.Length * 6L;
-> r += 32 + one.Name.Length * 3L;
-
 a stack runs in itself
 Stacks.cs
 < Fail.Trap("the stack runs already");
@@ -1974,6 +1624,608 @@ a game that wants one version gets a newer one
 Loader.cs
 < if (found < version || found > last) return false;
 > if (found < version) return false;
+
+# The file system in WebAssembly. Its faults are planted in the module.
+
+.. leads out of the folder that is open
+files.c
+< else if (p->parent == from) return NOTCAPABLE;
+> else if (p->parent == &root) return NOTCAPABLE;
+
+a name goes on through a file
+files.c
+< if (!in->folder) return NOTDIR;
+> 
+
+a name with a 0
+files.c
+< for (u32 i = 0; i < n; i++) if (!s[i]) return INVAL;
+> 
+
+a name in a folder that is gone
+files.c
+< if (!n || from->gone) return NOENT;
+> if (!n) return NOENT;
+
+a long name
+files.c
+< if (letters > 255) return NAMETOOLONG;
+> 
+
+a name that is no text
+files.c
+< return isText(texts[which], length) ? -resolve
+> return 1 ? -resolve
+
+writing takes no room
+files.c
+< n = fits(o->node, from + length) ? bytes(o->node, from, at, length) : -NOSPC;
+> n = bytes(o->node, from, at, length);
+
+a longer size takes no room
+files.c
+< else r = new > FARTHEST || !fits(n, new) ? -NOSPC : resize(n, new);
+> else r = new > 1 << 30 ? -NOSPC : resize(n, new);
+
+a new file takes no room
+files.c
+< if (!fits(0, 0)) return -NOSPC; if ((r = step
+> if ((r = step
+
+a new folder takes no room
+files.c
+< if (what == 1) return n ? -EXIST : !fits(0, 0) ? -NOSPC : step(
+> if (what == 1) return n ? -EXIST : step(
+
+what was freed takes no room
+files.c
+< if (later && used + m + (i64)later * BLOCK > most) save();
+> 
+
+any number of open files
+files.c
+< if (i >= limit(1)) return -MFILE;
+> 
+
+write into a file for reading
+files.c
+< if (!(write ? o->writes : o->reads)) return -BADF;
+> 
+
+read only is forgotten when files change
+files.c
+< if (limit(3)) return -ROFS;\n\tif ((u32)what
+> if ((u32)what
+
+read only is forgotten when a file is opened
+files.c
+< if ((!n || how & (WRITES | EMPTY)) && limit(3)) return -ROFS;
+> 
+
+write at an offset moves the place
+files.c
+< if (n >= 0 && offset < 0) o->place = from + n;
+> if (n >= 0) o->place = from + n;
+
+the number of a closed file
+files.c
+< if (!o || (as != -1 && !one(as))) return none();
+> if (!o) return none();
+
+a folder into itself
+files.c
+< for (Node *up = q->parent; up; up = up->parent) if (up == n) return -INVAL;
+> 
+
+a folder that is not empty is removed
+files.c
+< if (gone && gone->folder && hasSome(gone)) return -NOTEMPTY;
+> 
+
+a file is emptied without the right to write
+files.c
+< if ((how & (WRITES | EMPTY)) == EMPTY) return -INVAL;
+> 
+
+the game writes a file with .. in its name
+files.c
+< if (!isName(b + i, to - i)) return 1;
+> 
+
+a change that ended in the middle stays
+files.c
+< if (begun && !busy) return 0;
+> if (begun) return 0;
+
+times are lost
+files.c
+< put(put(put(p, n->read), n->written), n->size)
+> put(put(put(p, n->read), 0), n->size)
+
+two names are one
+files.c
+< if (*a++ != *b++) return 0;
+> if ((*a++ | 32) != (*b++ | 32)) return 0;
+
+a change that could not be written stays: a new file or folder
+files.c
+< if (isNew) { count--; used -= weight(one->size); cut(one, 0); discard(one); }
+> if (isNew) { }
+
+a change that could not be written stays: another name
+files.c
+< one->parent = was; one->name = old; one->length = oldLength; }
+> }
+
+a change that could not be written stays: a file that goes
+files.c
+< if (gone) { gone->parent = from; gone->gone = 0; }
+> 
+
+a new block has what was there
+files.c
+< __builtin_memset(page, 0, BLOCK);\n\t\t\tdoor
+> door
+
+what was cut off is there again
+files.c
+< static int blank(Node *n) {
+> static int blank(Node *n) { return n ? 0 : 1;
+
+Close keeps nothing
+files.c
+< int r = flush_(any); clear(); return r;
+> clear(); return 0;
+
+a file that is closed is not on the disk
+files.c
+< return n->changed ? save() : 0;
+> return 0;
+
+names of a folder change while they are asked for
+files.c
+< if (!o->names || !i) {
+> if (1) {
+
+a damaged index is not kept beside
+files.c
+< if (holds) aside(); else if (size) size_(0, 0);
+> if (size) size_(0, 0);
+
+a game that only reads puts files aside
+files.c
+< if (!limit(3)) { if (holds) aside();
+> { if (holds) aside();
+
+content without a list stays
+files.c
+< else if (size) size_(0, 0); dirty = 1;
+> dirty = 1;
+
+the empty file is not on the disk before the first list
+files.c
+< else if (size) size_(0, 0); dirty = 1;
+> else if (size) size_(0, 0);
+
+the first index that the game's end cut counts as damaged
+files.c
+< holds |= head[0] && !(head[0] == SIGN && head[1] == 1);
+> holds |= head[0] != 0;
+
+an index with folders in each other
+files.c
+< if (++steps > count) return 0;
+> if (++steps > count) break;
+
+a file of one byte counts one
+files.c
+< return 2048 + ((size + BLOCK - 1) & -BLOCK);
+> return 2048 + size;
+
+the names of a program's files take no room
+files.c
+< return 2048 + ((size + BLOCK - 1) & -BLOCK);
+> return (size + BLOCK - 1) & -BLOCK;
+
+the older index counts
+files.c
+< (int)(versions[2] - versions[1]) > 0) ? 2 : 1
+> (int)(versions[2] - versions[1]) < 0) ? 2 : 1
+
+the index goes over the only good one
+files.c
+< int r, o = 3 - slot, goes = 0;
+> int r, o = slot, goes = 0;
+
+an index that is no index hides the other one
+files.c
+< if (!r && x && y) r = load(3 - newer, size);
+> 
+
+an index is not on the disk when the change ends
+files.c
+< if (written) r = size_(o, -2);
+> 
+
+the content is not on the disk before its index
+files.c
+< if ((r = flushed()) < 0) return r;
+> 
+
+the index of a start is not on the disk before a block is used again
+files.c
+< if ((r = ready(1)) < 0) return r; dirty = 1;
+> dirty = 1;
+
+the index of a start is not on the disk before the next one
+files.c
+< if ((r = ready(1)) < 0) return r; for (int i = 0; i < count; i++) {
+> for (int i = 0; i < count; i++) {
+
+fd_sync says nothing of the index of the start
+files.c
+< if (new < 0) { r = n->changed && !n->gone ? save() : ready(0);
+> if (new < 0) { r = n->changed && !n->gone ? save() : 0;
+
+Flush says nothing of the index of the start
+files.c
+< else if (unsure || doubt) { r = ready(0); if (r >= 0) r = flushed(); }
+> 
+
+an index that did not happen stays
+files.c
+< whole[o] = 0; doubt = o; doubtAt = place;
+> whole[o] = 0;
+
+an index that did not happen goes, and nobody makes sure
+files.c
+< if ((r = door(WRITE, doubt, doubtAt, AT(zeros), 16, OURS)) < 0 || (r = size_(doubt, -2)) < 0) return r;
+> if ((r = door(WRITE, doubt, doubtAt, AT(zeros), 16, OURS)) < 0) return r;
+
+bytes that the disk forgot are not written again
+files.c
+< if ((r = size_(0, -2)) < 0) { lost = 1; return r; }
+> if ((r = size_(0, -2)) < 0) return r;
+
+the cover that the disk forgot is not written again
+files.c
+< if (headed && (r = again(0, 0, 16)) < 0) return r;
+> 
+
+what a start shows is not on the disk
+files.c
+< if (unsure && !limit(3) && ready(0) >= 0) flushed();
+> 
+
+the first change counts on an index that only the memory of the system has
+files.c
+< if (changes && found) { found = 0; unsure = 2; }
+> 
+
+an index of a start that the disk forgot is not written again
+files.c
+< { unsure = 2; return r; }
+> return r;
+
+a change goes behind one that the disk refused
+files.c
+< whole[o] = 0; doubt = o;
+> doubt = o;
+
+an old files.0 beside a new index counts
+files.c
+< if (isCover ? cover[1] - content > 1 : isNone && content) return 0;
+> 
+
+no files.0 beside an index counts
+files.c
+< cover[1] - content > 1 : isNone && content) return 0;
+> cover[1] - content > 1 : 0) return 0;
+
+the cover does not go up
+files.c
+< cover[1] = content + 1;
+> cover[1] = 1;
+
+the cover does not go up with the index
+files.c
+< content += headed; headed = 0;
+> headed = 0;
+
+an index of a later form counts as damaged
+files.c
+< if (p[0] != SIGN) return -NOTSUP;
+> if (p[0] != SIGN) break;
+
+a change of a later form is left out
+files.c
+< if (p[0] != SIGN) return -NOTSUP;
+> if (p[0] != SIGN && !at) return -NOTSUP; if (p[0] != SIGN) break;
+
+a change from an older time counts
+files.c
+< if (((at ? (s ^ chain[file]) * 16777619u : s) ^ p[1]) != p[3]) break;
+> if (((at ? (s ^ chain[file]) * 16777619u : s) ^ p[1]) != p[3] && !at) break;
+
+the other file does not get a change
+files.c
+< lay(l, at_[l], b, s) >= 0;
+> 1;
+
+a change that the other file did not get counts as there
+files.c
+< whole[l] = at_[l] - base[l] + UP(size) <= mostChanges() && lay(l, at_[l], b, s) >= 0;
+> { lay(l, at_[l], b, s); }
+
+the index is written anew each time
+files.c
+< int alone = !whole[o] || at_[o] - base[o] + UP(size) > mostChanges();
+> int alone = 1;
+
+the length of a name that did not come stays
+files.c
+< u32 e = n->gone ? 48 : isNew ? entryOf(n) : n->entry;
+> if (isNew && !n->gone) n->entry = entryOf(n); u32 e = n->gone ? 48 : n->entry;
+
+no room is kept for the next index
+files.c
+< for (int k = 1; k < 3; k++) while (have[k] < full)
+> for (int k = o; k; k = 0) while (have[k] < full)
+
+a block is used again before the next index
+files.c
+< mark(block, IS(block) == FRESH ? FREE : LATER);
+> mark(block, FREE);
+
+a change begins without the steps for it
+files.c
+< door(CHECK, 1, cost, 0, 0, OURS);
+> door(CHECK, 1, 0, 0, 0, OURS);
+
+the steps end in the middle of a change
+files.c
+< door(CHECK, 1, cost, 0, 0, OURS);
+> door(CHECK, 0, cost, 0, 0, OURS);
+
+files that are there take no room
+files.c
+< used += weight(size) - (n->known ? 0 : weight(0));
+> 
+
+the blocks of a file that did not go are free
+files.c
+< if (goes) for (u32 i = 0; i < gone->count; i++) if (gone->blocks[i]) mark(gone->blocks[i], USED);
+> 
+
+times that could not be written stay
+files.c
+< if (e < 0) { n->read = r; n->written = w; n->changed = was; }
+> 
+
+a removed file that is open gives its room back
+files.c
+< if (goes) { gone->count = 0; remove(gone); }
+> if (goes) { gone->count = 0; remove(gone); } else if (gone) used -= weight(gone->size);
+
+a write that finds no room leaves its blocks
+files.c
+< if (r < 0) mark(b + k, FREE); else
+> 
+
+folders of a WriteFile that failed stay
+files.c
+< while (count > was) { used -= weight(0); discard(all[--count]); }
+> { }
+
+an index with a parent that is no folder
+files.c
+< (n->up && !n->parent->folder)
+> 0
+
+an index with a name that cannot be
+files.c
+< || !isName((const u8 *)(p + 12), p[9])
+> 
+
+an index with a block of two files
+files.c
+< if (b < blocks && map[b]) return 0;
+> 
+
+an index with a file of any size
+files.c
+< size > (i64)BLOCK << 22
+> 0
+
+an index with a number twice
+files.c
+< if (isFirst && (n || p[8] & 2)) return 0;
+> 
+
+the numbers of files end
+files.c
+< if (next > 1 << 30) {
+> if (0) {
+
+the index of numbers that began again has the old ones
+files.c
+< next = count; whole[file] = 0;
+> next = count;
+
+names of an index that was changed stay
+files.c
+< nothing(); had = 20;
+> had = 20;
+
+what was put aside is put aside again
+files.c
+< if (size <= 0) continue;
+> 
+
+a program has the files of the one before open
+files.c
+< if (!set || set->of != of)
+> if (!set)
+
+the end of a program closes nothing
+files.c
+< if (n && !--n->users && n->gone) forget(n);
+> 
+
+Flush says nothing of a call that ended in the middle
+files.c
+< if (broke) { broke = 0; return -IO; }
+> 
+
+. at the end is a name
+files.c
+< if (p->dot) return what > 1 ? -INVAL : n ? -EXIST : -NOENT;
+> 
+
+half a letter is a name
+files.c
+< { c = 0xFFFD; halves = 1; }
+> c = 0xFFFD;
+
+a file has a / behind it
+files.c
+< !p->node || p->folder || p->node->folder
+> !p->node || p->node->folder
+
+the names of all files have no end
+files.c
+< if ((at += length) > MOST_NAMES) { at = 0; r = -NOSPC; break; }
+> at += length;
+
+the list has the names of one folder only
+files.c
+< if (x->folder) in = x;
+> if (x->folder) ;
+
+what the file system does costs a program nothing
+ServicesFiles.cs
+< c.Spend(left + held - store.Unused); return r;
+> return r;
+
+the file system may fill the device
+ServicesFiles.cs
+< return size - more - (1 << 20) <= Math.Max(MostBytes, there);
+> return true;
+
+what the game wrote takes the room of a program
+ServicesFiles.cs
+< <= Math.Max(MostBytes, there);
+> <= MostBytes;
+
+the game reads, and the file system fills the device
+ServicesFiles.cs
+< more = what == ".put" ? bytes.Length : 0;
+> more = bytes != null ? 1 << 30 : 0;
+
+the file system goes on for ever for the game
+ServicesFiles.cs
+< const long Most = 2000000000;
+> const long Most = 1L << 60;
+
+a call has no end when a change began
+ServicesFiles.cs
+< if (a != 0 && held == 0)
+> if (a != 0)
+
+without files a stream that is closed stays open
+Services.cs
+< (streams[file], notes[file]) = (-1, 0);
+> 
+
+without files a program writes into its input
+Services.cs
+< return writes == (stream == 0) ? -BadFile :
+> return
+
+without files a call costs nothing
+Services.cs
+< c.Spend(what < 4 ? 200 : 5000);
+> 
+
+what the game gives in the place of the functions here is not asked for
+Services.cs
+< More?.Invoke(this, imports);
+> 
+
+a second thread
+ServicesFiles.cs
+< if (was != 0 && was != me)
+> if (false)
+
+a second Services on the folder
+ServicesFiles.cs
+< IsReadOnly ? FileShare.Read : FileShare.None
+> FileShare.Read
+
+a size that no array has
+ServicesFiles.cs
+< if (size > 0x7FFFFFC7)
+> if (false)
+
+a program pays for the start of the file system
+ServicesFiles.cs
+< from.Fuel = 1L << 61;
+> 
+
+a program pays what the file system had before and not what it left
+ServicesFiles.cs
+< store.Unused);
+> store.Fuel);
+
+a game that only reads writes
+ServicesFiles.cs
+< if (IsReadOnly) throw new InvalidOperationException("the services only read: IsReadOnly");
+> 
+
+the end of a program keeps nothing
+Instance.cs
+< Store.End(false); throw; } Store.End(true);
+> throw; }
+
+a program that ended in a trap keeps its files open
+Instance.cs
+< Store.End(false); throw; } Store.End(true);
+> throw; } Store.End(true);
+
+calls for files cost nothing
+ServicesFiles.cs
+< int cost = i < 8 ? 0 : 5000;
+> int cost = 0;
+
+a program has all steps for its files
+ServicesFiles.cs
+< long r = Call(f, left, a);
+> long r = Call(f, long.MaxValue / 4, a);
+
+random bytes cost a step each
+Services.cs
+< c.Spend(n * 8L);
+> 
+
+fd_sync costs nothing
+ServicesFiles.cs
+< c.Spend(200000);
+> 
+
+a full disk is an error of the device
+ServicesFiles.cs
+< KeptFile.IsNoRoom(e) ? -NoRoom
+> KeptFile.IsNoRoom(e) ? -Failed
+
+Close leaves files open
+ServicesFiles.cs
+< for (int i = 0; i < 6; i++) Forget(i);
+> 
+
+what the disk refuses is no error for the game
+ServicesFiles.cs
+< if (r < -1) throw new IOException(
+> if (r < -1000) throw new IOException(
 
 a stack that waits for the game goes on without its answer
 Stacks.cs

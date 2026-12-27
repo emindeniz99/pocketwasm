@@ -39,7 +39,7 @@ A phone takes some three to four times as long. That is an estimate; no phone ha
 var game = new ComponentImports()
     .Add("game:shop/host@1.0.0", "price", c => prices[(string)c[0]])
     .Add("game:shop/host@1.0.0", "log", c => { Debug.Log((string)c[0]); return null; });
-var one = new ComponentInstance(shop, game, new Services { Folder = folder + "/shop" });
+var one = new ComponentInstance(shop, game, new Services { Files = new Module(filesFile), Folder = folder + "/shop" });
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 

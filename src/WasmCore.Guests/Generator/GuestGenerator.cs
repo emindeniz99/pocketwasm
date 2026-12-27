@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
@@ -32,6 +33,21 @@ namespace WasmCore.Guests.Generator
         public void Initialize(GeneratorInitializationContext context) { }
 
         public void Execute(GeneratorExecutionContext context)
+        {
+            // In Swedish, Norwegian and Finnish the minus of a number is another letter, which no compiler takes.
+            CultureInfo was = CultureInfo.CurrentCulture;
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            try
+            {
+                Generate(context);
+            }
+            finally
+            {
+                CultureInfo.CurrentCulture = was;
+            }
+        }
+
+        static void Generate(GeneratorExecutionContext context)
         {
             Compilation compilation = context.Compilation;
             if (compilation.GetTypeByMetadataName("WasmCore.GuestAttribute") == null)

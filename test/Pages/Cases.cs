@@ -63,6 +63,7 @@ namespace OneClass
 
     //@ docs/guests.md: [Guest("game")] // what guests begin with
     //@ docs/guests.md: [Guest("events")]
+    //@ plugins/files/README.md: [Guest("saves")]
     //@ docs/compiled-plugins.md: [GuestExports("market")]
     static class Offered
     {
@@ -414,13 +415,53 @@ static class Pages
             said = "";
         Directory.CreateDirectory(folder);
         byte[] scoresFile = Bytes("scores.wasm"),
-            wasiFile = Bytes("wasi.wasm");
+            wasiFile = Bytes("wasi.wasm"),
+            filesFile = Bytes("files.wasm");
         void Show(byte[] text)
         {
             said += Encoding.UTF8.GetString(text);
         }
         //@ plugins/wasi/README.md: var services = new Services
         Is("a program with files", code + " " + said.Contains("Ada"), "0 True");
+        Saved(folder, filesFile);
+        Levels(folder, filesFile);
+        Own(Path.GetFullPath("own"), new Module(scoresFile), new Module(wasiFile));
+    }
+
+    static void Own(string path, Module program, Module wasi)
+    {
+        Directory.CreateDirectory(path);
+        //@ plugins/files/README.md: var folder = new RealFolder(path)
+        Is("a program with a real folder", code + " " + Directory.GetFiles(path).Length, "0 1");
+        var saves = new OneClass.Saves();
+        Directory.CreateDirectory(Application.persistentDataPath);
+        saves.Save(7, "{}");
+        Is("saves of a guest", saves.Load(7) + saves.Load(8), "{}");
+    }
+
+    static void Saved(string folder, byte[] filesFile)
+    {
+        var asset = UnityEngine.ScriptableObject.CreateInstance<WasmFile>();
+        typeof(WasmFile)
+            .GetField("bytes", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+            .SetValue(asset, filesFile);
+        WasmFile filesAsset = asset;
+        byte[] bytes = { 1, 2, 3 };
+        //@ unity/settings.md: Files = new Module(filesAsset.Bytes)
+        //@ unity/settings.md: void OnApplicationPause(bool pauses)
+        OnApplicationPause(true);
+        Is("a save of the game", services.ReadFile("save").Length, 3);
+        services.Close();
+    }
+
+    static void Levels(string folder, byte[] filesFile)
+    {
+        byte[] bytes = { 1, 2, 3 };
+        //@ plugins/files/README.md: services.WriteFile("levels/1.txt", bytes);
+        //@ plugins/files/README.md: void OnApplicationPause(bool pauses)
+        OnApplicationPause(true);
+        Is("a level", string.Join(" ", services.FileNames()).Contains("levels/1.txt"), true);
+        services.Close();
     }
 
     static void Component()
@@ -692,7 +733,8 @@ static class Pages
                 yield return null;
         }
         string folder = "";
-        byte[] wasi2 = file;
+        byte[] wasi2 = file,
+            filesFile = Bytes("files.wasm");
         void After(long nanoseconds, Action then) { }
         {
             //@ docs/components.md: Arguments = new[] { "report", "2026" }
