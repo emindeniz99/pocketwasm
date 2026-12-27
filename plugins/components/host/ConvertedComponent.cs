@@ -436,14 +436,17 @@ namespace WasmCore.Converted
         /// <summary>Runs a program for WASI 0.2 or 0.3: the function run of the interface wasi:cli/run. Gives the number that it ends with. A program runs once.</summary>
         public int RunProgram()
         {
+            int code;
             try
             {
-                return Call(RunName) is Case one && one.Index == 1 ? 1 : 0;
+                code = Call(RunName) is Case one && one.Index == 1 ? 1 : 0;
             }
             catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
             {
-                return e.Code;
+                code = e.Code;
             }
+            Services.End(Store);
+            return code;
         }
 
         /// <summary>The function of a program, for <see cref="Begin(string, object[])"/>.</summary>

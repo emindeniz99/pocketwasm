@@ -10,6 +10,7 @@
 | ARM64 `-O3`, instructions: the same | 100 | **96, 96 / 92, 93** |
 | ARM64 `-O3`, jumps that are taken: the same | 100 | **98, 97 / 92, 93** |
 | Time on x64, IL2CPP, `-O3` / `-Os`, mean of 25 programs | 100 | **93 / 94** |
+| Time in .NET 10 / Mono, the editor, the same programs | 100 | **95 / 93** |
 | Bytes on ARM64 `-Os`, stripping High: machine code / zipped | 85,392 / 63,709 | +2,384 / +1,632 |
 
 **What is not known:** the time on a phone. `players.sh OUT before=FOLDER after=.` of [the report on copies](2026-12-27-a-second-switch-from-csharp.md) makes the project for it.
@@ -91,6 +92,15 @@ The last two columns are within what clang's layout moves by itself. The last on
 - `test/Spec/own/fused.wast`: each new cell in both directions, with a jump between the two halves, with numbers that look like cells, with addresses that begin again at 0. The core before gives the same answers.
 - `test/Faults/faults.txt`: 37 planted faults for the new joins.
 - Four numbers in tests moved because a run has fewer cells: the rounds of `test/Stacks` for a million steps, the bound for the fuel of compiled code against cells (the sieve now takes 2.07 times as much), and the sizes of `test/grows.txt`.
+
+**What ran:** `test/check.sh` on the core before and after the merge of the newest one. Before that merge also `test/il2cpp.sh` whole on x64, its official tests and random modules on ARM64, both and `safety` without the checks of arrays, `unity/check.sh`, `unity/Trial/check.sh` and the whole list of planted faults. Of these 6 got through the first time. Five are noticed now, four with more tests and one with its line put right.
+
+**Two things that were there before and are open:**
+
+- The planted fault "a new file over the one that the game takes" (`Loader.cs`) is noticed by no test, on the core before either.
+- `test/mono.sh` ends with 1: "a store that ran last on this thread stays in memory". It does so on the core before too. Mono's collector probably finds an old address on the stack, as the test itself says of IL2CPP's.
+
+The tables of `docs/sizes.md` still show the core before: `tools/sizes.py` measures them again.
 
 ## What I would do next
 

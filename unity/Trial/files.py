@@ -76,6 +76,8 @@ def programs(name, tests):
 a = arguments("Wasi")
 programs("wasi", a[0])
 add("plugins/wasi.wasm", read(a[1]))
+add("plugins/files.wasm", read(a[3]))
+add("plugins/files.cut", read(a[3][:-5] + ".cut"))
 add("wasi-known.txt", read(test + "Wasi/known.txt"))
 a = arguments("ComponentPrograms")
 programs("programs", a[0])

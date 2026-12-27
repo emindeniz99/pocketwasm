@@ -122,17 +122,24 @@ new Wallet().AddTo(plugin.Imports);
 The Console says the name of the module, what the component wanted to do and why it could not: `WebAssembly: shop: could not call update, which is not called any more: Trap: unreachable`. After an error in the function of a frame
 that function is not called any more; `Error` of the component has the text. `Call` gives the `WasmTrap` to you.
 
+It works on your computer and not on a phone? Make a *Development Build*. The Console then also says which tick or which field of the component it is, and when a module comes from the device and not from the server.
+
 | The error has | What to do |
 |---|---|
 | `unknown import: game.show. Imports.Add has to give it as "iif:"` | Call `Imports.Add("game", "show", "iif:", ...)` in `Awake`, with this name and this type. Small and capital letters count |
-| `incompatible import type: game.show` | The function is there with another type. The quoted one is right |
-| `the module exports no function Update` | A wrong name. The Inspector of the `.wasm` file shows the names |
+| `incompatible import type: game.show` | The function is there with another type. The quoted one is right. A plugin for another version of the game says this too |
+| `unknown import: guest:wallet/wallet.gold` | The plugin wants [a class of the game](#one-class-for-plugins-and-scripts). Call its `AddTo` in `Awake`, or the plugin is for a newer version of the class |
+| `the module exports no function Update` | A wrong name. The next line names those that are there |
+| `takes version 3, which this device kept` | No error: it did not ask the server. For a newer one raise [*Lowest Version*](server.md) |
+| `memory too large: it begins with 2 MB` | *Megabytes* of the component is too low |
 | `it has the signature ii:i. A start function takes nothing` | A function with numbers is for `Call` in C# |
 | `the function takes 2 arguments and got 1` | `Call` got too few or too many numbers. A text takes two |
 | `the module gives a C# function fewer arguments than it needs` | `c.Text(1)` or `c.Int(2)` reads behind the last number. `c.Text(0)` takes the numbers 0 and 1 |
 | `out of fuel` | A loop without an end, or *Million Steps* is too low |
 | `unreachable` | The module ended itself, as Rust does after a panic |
 | `out of bounds memory access` | A wrong pointer in the plugin, or a stack that is too small |
+| `Assembly with name 'WasmCore' already exists`, or hundreds of warnings `CS0436` | Two copies of the engine: the package, and its C# files in `Assets`. Delete those in `Assets` |
+| `Multiple scripted importers are targeting the extension 'wasm'` | Another package reads `.wasm` files too, and Unity takes neither. Only one of them can stay in the project |
 | `no .wasm file. A web page, zipped, text?` | A page of the server that says "not found", a file that is still zipped, or `.wat` |
 | `a component, for ComponentFile and WASM_COMPONENTS` | [A component](README.md#use) and not a module |
 | `illegal opcode` | Often the old exceptions, which many compilers still make: [what to tell them](../docs/languages.md#old-exceptions) |

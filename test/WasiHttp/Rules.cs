@@ -469,6 +469,7 @@ static partial class Program
             );
             var services = new Services
             {
+                Files = FileSystem(),
                 Arguments = new[] { "asks", "http://127.0.0.1:8080", "http://localhost:8080" },
                 Write = (stream, bytes) => { },
             };

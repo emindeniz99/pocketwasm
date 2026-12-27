@@ -178,7 +178,7 @@ async Task<string> Run(Customer customer, string text, CancellationToken gone)
     int at = (int)instance.Call("make", bytes.Length);
     instance.Memory.Write(at, bytes);
     // In slices, so that a long plugin takes turns with other work. Fuel holds for make and not for all slices together,
-    // so this loop looks at Steps. 100 million are about half a second.
+    // so this loop looks at Steps. 100 million are about a quarter of a second.
     Execution call = instance.Begin("run", at, bytes.Length);
     while (!call.Run(1_000_000))
     {

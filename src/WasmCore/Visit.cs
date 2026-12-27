@@ -41,6 +41,17 @@ namespace WasmCore
 
         const string TooDeep = "C# and the module call each other too deep: Limits.Nesting";
 
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+        // The store whose call runs on this thread, or null.
+        internal static Store Caller
+        {
+            get { return here != null && here.Level > 0 ? (Store)here.Last.Target : null; }
+        }
+
+        // The steps that the newest call from another store had left at its end.
+        internal long Unused;
+#endif
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         static OnThread NewThread()
         {
@@ -121,6 +132,9 @@ namespace WasmCore
         void Pays(OnThread thread, Store from, ref Visit was)
         {
             thread.Last = from.me;
+#if !WASM_NO_SERVICES && !WASM_NO_FILES
+            Unused = Fuel;
+#endif
             long used = was.Gave - Fuel;
 #if !WASM_NO_PAUSE
             used -= reserve;

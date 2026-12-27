@@ -139,7 +139,7 @@ dotnet run --project week
 
 ```text
 [Open the chest?]
-event3.js stays out: ReferenceError: gmae is not defined
+event3.js stays out: event3.js:2:1: ReferenceError: gmae is not defined
 version 2 at visit 42 with 3 keys
 version 1 hears yes at visit 41
 0 old versions
@@ -169,6 +169,38 @@ The loader leaves the version before on the device. When version 2 does not star
 
 ## A new version of the app
 
-A saved start has the numbers of the members of your classes in it. After an update of the app with one more method these numbers mean other methods. So raise the version of each `SavedStart`, or *Version* of `WasmSavedStart`, with each app that changes a class with `[Guest]`. States that you saved yourself with `instance.Save()` need the same care: save what `save()` gives, and not the memory of the engine.
+Version 2 of your app has a class with one more method. Players update for months, so your server has files for both apps all that time.
 
-[The tests behind this page](research/2026-12-27-update-while-in-use.md).
+**Add, and never change.** A new method, property or class breaks no plugin and no script that players have. These changes do:
+
+| You change | A script in JavaScript or Lua | A compiled plugin |
+|---|---|---|
+| the name of a method, or you take it away | an error when it calls it | does not start, and says which function |
+| the arguments of a method | an error when it calls it | does not start, when the types are others |
+| the places of two arguments of the same type | **runs, and takes the price for the count** | **the same** |
+| the places of two fields of a struct | runs, for it writes their names | **runs, and takes the price for the count** |
+| one field more in a struct | an error when it gives one to the game, for the new field is not there | does not start; **in a list of them it runs, and reads wrong numbers** |
+
+So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the old one until no player has the old app.
+
+**Give each app its own folder on the server.** What needs the new method may not reach the old app:
+
+1. Write a number beside your class, and raise it with each app that adds something for guests: `const int Api = 2;`
+2. Put it into the address **and** into the name: *Place* `https://example.com/2/coins.wasm`, *Signed Name* `coins-2`. The first app goes on asking for `https://example.com/1/coins.wasm` and `coins-1`.
+3. Sign each file for its app: `node tools/sign.mjs KEY.pem coins-2 1 IN.wasm OUT.wasm`. A file in the wrong folder is refused then, and the Console says its name.
+4. Repair a mistake in both folders, for as long as players have both apps.
+5. The files for the old app stay on a phone that updates. Let the new app take them away once: `foreach (string f in Directory.GetFiles(Application.persistentDataPath, "wasm-coins-1-*")) File.Delete(f);`
+
+| The player | gets |
+|---|---|
+| has app 1 | the files of folder 1 |
+| updates to app 2 | those of folder 2 at the next start, and needs a network for it |
+| installs app 2 | those of folder 2 |
+
+A script as text goes the same way: the number belongs into its address. One script for both apps asks first: `if (game.gift) game.gift(5)`, and in Lua `if game.gift then game.gift(5) end`.
+
+**Events of `tools/scripts` need none of this.** An event names the functions that it needs, and a game without one of them does not begin it. [New building blocks, and older games](../tools/scripts/docs/building-blocks.md)
+
+**Saved starts begin anew by themselves** when you give `scripts.Use` to `SavedStart` or to *Again* of `WasmSavedStart`. Without it, raise their version with each app that changes a class with `[Guest]`. A state that you saved yourself with `instance.Save()` is refused after such a change: save what `save()` of your script gives, and not the memory of the engine.
+
+[The tests behind this page](research/2026-12-27-update-while-in-use.md). [And those of the release](research/2026-12-27-the-team-ships.md).

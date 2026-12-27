@@ -17,6 +17,20 @@ using WasmCore.Converted;
 
 static partial class Program
 {
+    static Module system;
+
+    // plugins/files/files.wasm, or the file that FILES_WASM names.
+    public static Module FileSystem([System.Runtime.CompilerServices.CallerFilePath] string here = "")
+    {
+        return system = system
+            ?? new Module(
+                File.ReadAllBytes(
+                    System.Environment.GetEnvironmentVariable("FILES_WASM")
+                        ?? Path.Combine(Path.GetDirectoryName(here), "../../plugins/files/files.wasm")
+                )
+            );
+    }
+
     // files: the program, then the plugins. WASM_CONVERTED: the converter, the file CONVERTER, makes one module of them.
     static ComponentInstance Start(WasiHttp http, Services services, List<byte[]> files, bool lets, Limits limits)
     {
@@ -81,6 +95,7 @@ static partial class Program
         };
         var services = new Services
         {
+            Files = FileSystem(),
             Arguments = new[] { "asks", home, home.Replace("127.0.0.1", "localhost") },
             Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
         };

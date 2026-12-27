@@ -7,6 +7,7 @@
 - Nobody takes the check of an array away, but the places in LEFT_OUT, each with its reason beside the code.
 - Cell.At is one of them, so Store.Run looks at the place itself: STEPS says what each operation has to do.
 - Nothing in the package hooks into a build of Unity or gives il2cpp, clang or the linker anything: HOOKS, and docs/decisions.md says why.
+- A catch with a filter does not take what the catch before it throws on: rethrown() says why.
 What il2cpp then writes is looked at by bench/unchecked.py, which test/il2cpp.sh calls with CHECKS=off.
 """
 from pathlib import Path
@@ -113,6 +114,27 @@ def steps(text):
             yield "%s moves the place and runs into the next operation" % one.split(":")[0]
 
 
+def rethrown(text):
+    """The il2cpp of Unity 2022.3 puts a catch inside of a later one that has a filter, and so its "throw;" arrives there, which C# does not do: docs/research/2026-12-27-unity-2022.md. Such a filter leaves the type out itself."""
+    earlier, end = [], -1
+    for m in re.finditer(r"\bcatch\s*\(([\w.]+)[^)]*\)\s*(when\s*\()?", text):
+        if end < 0 or re.sub(r"(?m)//.*|^\s*#.*", "", text[end:m.start()]).strip():
+            earlier = []
+        begin = text.index("{", m.end())
+        if m[2]:
+            for kind in earlier:
+                if not re.search(r"!\(\w+ is %s\)" % re.escape(kind), text[m.end():begin]):
+                    yield text[:m.start()].count("\n") + 1, m[1], kind
+        depth, end = 0, begin
+        while True:
+            depth += {"{": 1, "}": -1}.get(text[end], 0)
+            end += 1
+            if depth == 0:
+                break
+        if re.search(r"\bthrow;", text[begin:end]):
+            earlier.append(m[1])
+
+
 for problem in steps((ROOT / "src/WasmCore/Interpreter.cs").read_text(encoding="utf-8")):
     print("src/WasmCore/Interpreter.cs, Store.Run: " + problem)
     bad = 1
@@ -128,6 +150,10 @@ for pattern in PACKAGE:
         for hook in sorted(set(re.findall(HOOKS, f.read_text(encoding="utf-8")))):
             print("%s: %s. The package does not touch how Unity builds a game: docs/decisions.md" % (f.relative_to(ROOT), hook))
             bad = 1
+for f in sorted({f for pattern in PACKAGE for f in files(pattern)} | set(copied)):
+    for line, kind, before in rethrown(f.read_text(encoding="utf-8")):
+        print("%s:%d: the filter of catch (%s) has to say !(e is %s): Unity 2022.3 gives it what the catch before throws on" % (f.relative_to(ROOT), line, kind, before))
+        bad = 1
 if not bad:
     print("%d files that a game copies and %d assembly ask for the checks" % (len(copied), len(ASSEMBLIES)))
 sys.exit(bad)

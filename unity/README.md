@@ -35,6 +35,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 | <a id="from-a-file-or-a-server"></a>modules that a server gives, kept and signed | [Modules from a file or a server](server.md) |
 | <a id="limits"></a>limits for time and memory | [Limits](settings.md#limits) |
 | <a id="the-smallest-app"></a><a id="what-is-in-the-game"></a>a small app, and the rest later | [The smallest app](settings.md#the-smallest-app) |
+| a program that keeps files, or a folder for your own | [Files of a program](settings.md#files-of-a-program) |
 | <a id="webgl"></a>a game in a browser | [WebGL](settings.md#webgl) |
 | one class of your game for all plugins and scripts, without letters for types | [One class for plugins and scripts](first-plugin.md#one-class-for-plugins-and-scripts) |
 | all that the engine can do, in C# without the component | [How to use it](../docs/use.md) |
