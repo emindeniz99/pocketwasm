@@ -55,8 +55,8 @@ all("unity/Samples", "Samples~"); files.delete("Samples~/build.sh");
 for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/WasmCore/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));
 for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samples~/Event/${one}.txt`);
 put("plugins/wasi/wasi.c", "Samples~/Wasi/wasi.c.txt");
-// The file system of the class Services: a game that uses it takes this file along, or loads it from a server.
-for (const one of ["Files", "Samples~/Wasi/Resources"]) put("plugins/files/files.wasm", `${one}/files.wasm`);
+// The file system of the class Services: a game whose programs have files takes this one along, or loads it from a server.
+put("plugins/files/files.wasm", "Files/files.wasm");
 // The engine of the sample. Only a project that imports the sample has it.
 put("plugins/guests/engines/quickjs.wasm", "Samples~/JavaScript/Resources/quickjs.wasm"); put("plugins/guests/engines/LICENSES.md", "Samples~/JavaScript/LICENSES.md");
 
