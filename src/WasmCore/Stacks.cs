@@ -31,9 +31,13 @@ namespace WasmCore
             // Whether somebody resumed it. Then its registers and functions are those of the store.
             public bool IsOpen;
 
-            // The object that it lives as long as, or 0, and its place in the list of the store.
-            public int Owner,
-                Place;
+#if !WASM_NO_GC
+            // The object that it lives as long as, or 0.
+            public int Owner;
+#endif
+
+            // Its place in the list of the store.
+            public int Place;
         }
 
         // Files of later years ask for these names, so another meaning gets another number.
@@ -187,9 +191,12 @@ namespace WasmCore
 
         long Own(Call c)
         {
+            One one = Find(c.Int(0));
+#if !WASM_NO_GC
             // Null and whole numbers live for ever.
             int owner = c.Int(1);
-            Find(c.Int(0)).Owner = (owner & 1) == 0 ? owner : 0;
+            one.Owner = (owner & 1) == 0 ? owner : 0;
+#endif
             return 0;
         }
 
@@ -269,19 +276,21 @@ namespace WasmCore
             while (i < all.Length && all[i] != null)
                 i++;
             store.Spend(i - next);
-            store.Take(Bytes, "a stack");
+            store.Room(Bytes, "a stack");
             if (i == all.Length)
                 Array.Resize(ref all, i * 2);
+            var one = new One
+            {
+                First = f,
+                Argument = argument,
+                Group = this,
+                Number = i + 1,
+            };
+            // Both lists have it, or none.
+            store.Add(one);
+            all[i] = one;
+            store.Take(Bytes);
             next = i + 1;
-            store.Add(
-                all[i] = new One
-                {
-                    First = f,
-                    Argument = argument,
-                    Group = this,
-                    Number = next,
-                }
-            );
             return next;
         }
 
@@ -473,14 +482,16 @@ namespace WasmCore
         void Parked(Function f, int pc, int fp, int bottom)
         {
             int d = depth - 1;
+            // "suspend" waits for nothing, so it is "resume".
             for (; d >= bottom; d--)
             {
                 Function g = Functions[frames[d * 3]];
-                if (g.Home.Group != null && g == g.Home.Group.Resume)
+                if (g.Home.Group != null)
                     break;
             }
             if (d < bottom)
                 return;
+#if !WASM_NO_TAIL_CALLS
             // Behind a tail call the function is over, and its caller gets the result.
             if (pc == 0)
             {
@@ -488,11 +499,12 @@ namespace WasmCore
                 fp = frames[depth * 3 + 2];
             }
             else
+#endif
                 Stay(f, pc, fp);
             Pending p = running.Waits;
             running.Waits = null;
             p.At += running.At - frames[d * 3 + 2] - 1;
-            Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+            Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
         }
 #endif
 
@@ -509,12 +521,14 @@ namespace WasmCore
                 if (high != null)
                     bytes += c.Size * 8L;
 #endif
-                Take(bytes - c.Bytes, "a stack");
+                Room(bytes - c.Bytes, "a stack");
                 Drops(bytes);
-                c.Bytes = bytes;
-                c.Registers = new long[c.Size];
+                var registers = new long[c.Size];
                 c.Frames = new int[c.Calls];
+                c.Registers = registers;
                 c.High = null;
+                Take(bytes - c.Bytes);
+                c.Bytes = bytes;
             }
             Array.Copy(Stack, at, c.Registers, 0, c.Size);
 #if !WASM_NO_SIMD

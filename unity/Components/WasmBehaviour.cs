@@ -331,7 +331,11 @@ namespace WasmCore
 
         void Start()
         {
-            if (Error == null && Instance == null && !IsLoading)
+            if (Error == null && Instance == null
+#if !WASM_NO_URL
+                && download == null
+#endif
+            )
                 Load();
         }
 
@@ -349,15 +353,6 @@ namespace WasmCore
             isSame = true;
         }
 #endif
-
-        bool IsLoading
-        {
-#if !WASM_NO_URL
-            get { return download != null; }
-#else
-            get { return false; }
-#endif
-        }
 
         /// <summary>Starts from the front, also after an error: loads the module, asks the server if it is not on the device, and starts it. What runs now ends. The component calls it by itself in its Start, and when the app comes back to the front after a download that failed.</summary>
         public void Load()

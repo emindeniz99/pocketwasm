@@ -9,6 +9,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using WasmCore;
 using WasmCore.Components;
 
 static partial class Program

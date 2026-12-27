@@ -296,6 +296,7 @@ namespace UnityEngine
             fields?.Invoke(c);
             Scene.All.Add(c);
             Scene.Send(c, "Awake");
+            Scene.Send(c, "OnEnable");
             return c;
         }
 

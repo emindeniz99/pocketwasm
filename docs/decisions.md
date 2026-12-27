@@ -102,6 +102,8 @@ What is settled and why. Change this page before the code that it describes.
 - **Lua and QuickJS stand in `plugins/guests` as scripts that build them** (2026-12-26, before that not at all). The bridge in C is ours; the sources of the engines are downloaded by their hash, and what `build.sh` makes of them lies ready in `engines`.
 - **QuickJS is compiled here, with a patch of ours** (2026-12-27, before that the file of npm with our bridge joined to it). That file is made for size, and on an interpreter each instruction costs: with `-O2` and 14 changes in 47 places of `quickjs.c` the games take 46 % of the time, for 29 KB more, zipped. A new version of QuickJS means to apply the patch anew and to run test262 with it, 90 seconds. [What each change brings](research/2026-12-27-quickjs-in-half-the-time.md).
 - **Python is CPython, already started** (2026-12-26). It is 3.0 MB zipped where MicroPython has 179 KB, and twice as fast and whole; the small ones lack what somebody who knows Python writes in the first hour. Who cannot pay 3 MB takes Lua. [Measured](research/2026-12-26-python.md).
+- **Saving, calls that wait and the loader have a model in TLA+** (2026-12-27), [proof](../proof/README.md), because an app in a shop cannot be repaired from a server. A model says nothing about the C# by itself. So each step names its line, and the real program goes the same ways: that found a fault that the model did not have.
+- **What is read is flushed before anything rests on it** (2026-12-27). A file that can be read is not on the disk for certain when the app before this one was ended. `Write` flushes the good file before the other place goes. A second flush in each save costs 5 % of its time on ext4; to remember which files are certain would cost more code and could be wrong with two copies of a game.
 
 ## Not built, and why
 
@@ -113,7 +115,7 @@ What is settled and why. Change this page before the code that it describes.
 ## What waits for somebody
 
 - **An expert in cryptography** has to look at the Ed25519 code of `src/WasmCore/Signature.cs` before you trust it.
-- **Phones.** [unity/Trial](../unity/MAC.md) is an app that tries everything on one, and has not run there yet.
+- **Phones.** [unity/Trial](../unity/MAC.md) is an app that tries everything on one. It ran on a Moto G Play 2024 and an iPad.
 - **The loader keeps two versions, and the component starts one before it keeps it** (2026-12-27). A team that sent a bad version could not take it back: `Keep` had deleted the good one, and each start took the bad one without asking the server. `Keep` still takes a file that nobody has started, for 60 places call it so and a server has no first frame; with two files the wrong order does no harm for one bad version.
   The component writes an empty file whose name has the version before it starts it, and deletes it after the first frame. A number in `PlayerPrefs` or in one file needed more code: 2.2 to 3.8 KB against 2.1. The one static field that changes stands there, for the marks belong to the process and to no store.
 - **The Unity component runs long calls itself** (2026-12-27), and no page shows a coroutine that calls `RunFor`. Unity ends a coroutine with its object, and then the call stood in the middle of the module and kept everything else out, without a word. The function gets the `Execution` and not only the first result: an `Action` of two classes needs no code of its own in IL2CPP, one with a `long` does. 1.8 to 2.0 KB zipped with all of it.

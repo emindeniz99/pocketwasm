@@ -14,6 +14,8 @@ static class StandIn
     // PROJECT: the folder that make.sh wrote. Runs until the report is at its end; the app may end it before.
     static int Main(string[] a)
     {
+        UnityEngine.SystemInfo.deviceModel = RuntimeInformation.ProcessArchitecture.ToString();
+        UnityEngine.SystemInfo.operatingSystem = "Linux";
         UnityEngine.Resources.Project = a[0];
         typeof(WasmTrial.Trial).GetMethod("Begin", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         string state = Path.Combine(UnityEngine.Application.persistentDataPath, "trial/state.txt");
@@ -229,7 +231,6 @@ namespace UnityEngine
     {
         public static int targetFrameRate;
         public static bool runInBackground;
-        public static string version = "1.0";
         public static SystemLanguage systemLanguage = SystemLanguage.English;
         public static RuntimePlatform platform = RuntimePlatform.LinuxPlayer;
         public static string buildGUID
@@ -255,18 +256,6 @@ namespace UnityEngine
         }
 
         public static void SetStackTraceLogType(LogType type, StackTraceLogType what) { }
-    }
-
-    public static class SystemInfo
-    {
-        public static string deviceModel
-        {
-            get { return RuntimeInformation.ProcessArchitecture.ToString(); }
-        }
-        public static string operatingSystem
-        {
-            get { return "Linux"; }
-        }
     }
 
     public static class SleepTimeout

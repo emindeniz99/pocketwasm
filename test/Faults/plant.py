@@ -8,7 +8,7 @@ twice: the main loop that phones have, LoopTwice.cs: the faults of faults.txt th
 Without "random": the faults of faults.txt, all of which the tests together have to notice; ends with 1 when one gets through.
 random COUNT: so many small changes at places chosen by SEED: another comparison, sign, number or a statement less. It prints those that nobody noticed: some change nothing that can be seen, the others show
 what no test covers.
-A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Stacks, test/Safety (without attacks and damage), test/Use, test/Wasi and test/Attack (misbehave; repairs, lines and new when nobody else noticed it) fail or do not end.
+A fault is noticed when the official tests, with those of test/Spec/own, the random modules (test/Random, made once) or the tests of test/Stacks, test/Safety (without attacks and damage), test/Use, test/Branches, test/Wasi and test/Attack (misbehave; repairs, lines and new when nobody else noticed it) fail or do not end.
 -only PART: only faults in that file, such as Compiler, or files for plugins/files/files.c. Needs what those tests need. Uses all cores.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -94,14 +94,16 @@ def core(folder, file=None, change=None):
                 return "tools/twice.py does not make a loop of it: %r" % e
         (folder / name).write_text(change if name == file else text)
         sources.append(folder / name)
-    return build(folder / "WasmCore.dll", sources, "-target:library")
+    # test/Branches looks inside.
+    (folder / "Friends.cs").write_text('[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("branches")]')
+    return build(folder / "WasmCore.dll", [*sources, folder / "Friends.cs"], "-target:library")
 
 
 def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Wasi/Real.cs", "../plugins/files/RealFolder.cs", "Wasi/Device.cs", "Wasi/Raw.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"), ("files", *("AttackFiles/" + x.name for x in sorted((project / "test/AttackFiles").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs", "../samples/sqlite/Sqlite.cs", "../samples/ready/Emscripten.cs")):
+    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("branches", "Branches/Program.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Wasi/Real.cs", "../plugins/files/RealFolder.cs", "Wasi/Device.cs", "Wasi/Raw.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"), ("files", *("AttackFiles/" + x.name for x in sorted((project / "test/AttackFiles").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs", "../samples/sqlite/Sqlite.cs", "../samples/ready/Emscripten.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
@@ -119,7 +121,7 @@ clean = False  # While nothing is planted a test that fails says why.
 def run(*command, system=""):
     """True when the test passes."""
     try:
-        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=600 if command[0].name == "files.dll" else 150, env={**LIMITED, **({"FILES_WASM": str(system)} if system else {})}, text=True, errors="replace")
+        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=600 if command[0].name == "files.dll" else 150, env={**LIMITED, **({"DOTNET_GCHeapHardLimit": "0x100000000"} if command[0].name == "branches.dll" else {}), **({"FILES_WASM": str(system)} if system else {})}, text=True, errors="replace")
         if r.returncode and clean:
             print("  " + " ".join(Path(str(x)).name for x in command) + ":\n" + (r.stdout + r.stderr)[-2000:], file=sys.stderr, flush=True)
         return r.returncode == 0
@@ -163,6 +165,7 @@ def judged(folder, name, file, old, new, place=None):
             ("stacks", [("stacks.dll", tasks, 100000)] + [("stacks.dll", "official", switching)] * OBJECTS),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
             ("use", [("use.dll", files, "short")]),
+            ("branches", [("branches.dll", branches, project / "test/Branches/cells.txt")]),
             ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):
         if file in C and kind != "wasi" or SWITCHING and kind != "stacks":
             continue
@@ -236,6 +239,7 @@ every = "-every" in arguments  # else one kind of test that notices is enough
 wasi = subprocess.run([project / "test/Wasi/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.split()
 tasks = subprocess.run([project / "test/Stacks/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1", "TICKS": TICKS}).stdout.strip()
 switching = OBJECTS and subprocess.run([project / "test/Stacks/proposal.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1", "TICKS": TICKS}).stdout.strip()
+branches = subprocess.run([project / "test/Branches/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.strip()
 files = subprocess.run([project / "test/Use/run.sh"], check=True, capture_output=True, text=True, env={**os.environ, "FILL": "1"}).stdout.strip()
 if arguments[:1] == ["random"]:
     random.seed(int(arguments[2]) if len(arguments) > 2 and arguments[2].isdigit() else 1)
@@ -268,6 +272,6 @@ if arguments[:1] == ["random"]:
     print("\n".join("not noticed: " + m for m in missed))
 elif len(compiled) < len(faults):
     print("do not compile: " + "; ".join(x[0] for x, r in zip(faults, results) if r is None))
-print("%d faults: %d noticed, by the random modules %d, by the official tests %d, by those of Stacks %d, Safety %d, Use %d, Wasi %d, Attack %d and AttackFiles %d%s; %d not noticed; %d do not compile" % (
-    len(faults), len(compiled) - len(missed), *(sum(kind in r for _, r in compiled) for kind in ("random", "official", "stacks", "safety", "use", "wasi", "attack", "files")), "" if every else ", each of what was left", len(missed), len(faults) - len(compiled)))
+print("%d faults: %d noticed, by the random modules %d, by the official tests %d, by those of Stacks %d, Safety %d, Use %d, Branches %d, Wasi %d, Attack %d and AttackFiles %d%s; %d not noticed; %d do not compile" % (
+    len(faults), len(compiled) - len(missed), *(sum(kind in r for _, r in compiled) for kind in ("random", "official", "stacks", "safety", "use", "branches", "wasi", "attack", "files")), "" if every else ", each of what was left", len(missed), len(faults) - len(compiled)))
 sys.exit(1 if arguments[:1] != ["random"] and (missed or len(compiled) < len(faults)) else 0)

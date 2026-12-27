@@ -134,7 +134,8 @@ namespace EventSample
         void AskToPay(int price, Action<bool> answer);
 
         /// <summary>Gives things that are checked, and saves the player before it returns. giving: its name. That of a reward with a name is the same on each phone, weekend/reward/chest; any other giving has one that is never made again.
-        /// When the game ends in the middle, the same giving comes again at the next start. Save the name with the player, and give nothing for one that you know, however old: then each reward comes once, also when the player has two phones and the bag is on your server.</summary>
+        /// When the game ends in the middle, the same giving comes again at the next start. Save the name with the player, and give nothing for one that you know, however old: then each reward comes once, also when the player has two phones and the bag is on your server.
+        /// When it cannot save, forget the name again and throw: a name that only the memory knows is a reward that is lost when the game ends.</summary>
         void Give(string giving, Item[] items);
         void Sold(string offer);
 
@@ -1054,10 +1055,12 @@ namespace EventSample
             return true;
         }
 
-        static bool IsNew(Given kept, string id)
+        bool IsNew(Given kept, string id)
         {
             if (Array.IndexOf(kept.ids, id) >= 0)
                 return false;
+            // First what is still open: that saves this note, and a name in it that has not come yet would never come.
+            GoOn(kept);
             Array.Resize(ref kept.ids, kept.ids.Length + 1);
             kept.ids[kept.ids.Length - 1] = id;
             return true;

@@ -146,11 +146,11 @@ namespace WasmCore
                 Fail.Memory(what);
         }
 
-        // For a list that grows and is counted when it is done.
-        internal void Room(long bytes)
+        // For what is counted when it is there. An array for which the device has no memory would stay counted for good.
+        internal void Room(long bytes, string what = "code")
         {
-            if (taken + bytes > limits.Bytes)
-                Fail.Memory("code");
+            if (!Has(bytes))
+                Fail.Memory(what);
         }
 
         // Places for so many calls that wait. More than at first counts too.
@@ -161,8 +161,8 @@ namespace WasmCore
             if (calls <= deep)
                 return;
             int most = Ints.Min(limits.Depth, Ints.Max(calls, deep * 2));
-            Take((most - deep) * 12L, "waiting calls");
             Array.Resize(ref frames, most * 3 + 3);
+            Take((most - deep) * 12L, "waiting calls");
             deep = most;
         }
 
@@ -194,16 +194,19 @@ namespace WasmCore
                 return false;
             int size = Ints.Min(limits.Registers, Ints.Max(end, had * 2));
 #if !WASM_NO_SIMD
-            Take((size - had) * (high == null ? 8L : 16L), "registers");
+            long bytes = (size - had) * (high == null ? 8L : 16L);
+            Room(bytes, "registers");
             if (high != null)
                 Array.Resize(ref high, size + Cell.Window);
 #else
-            Take((size - had) * 8L, "registers");
+            long bytes = (size - had) * 8L;
+            Room(bytes, "registers");
 #endif
+            Array.Resize(ref Stack, size + Cell.Window);
+            Take(bytes);
             // What is new is clean. Up to the old end nobody knows.
             if (unclean > Cell.Window)
                 unclean += size - had;
-            Array.Resize(ref Stack, size + Cell.Window);
             return true;
         }
 
@@ -255,6 +258,7 @@ namespace WasmCore
             return bytes;
         }
 
+#if !WASM_NO_SNAPSHOTS
         // Lets the code of all functions go that a compiler made. That of resume and suspend stands in no file, and has no global.
         internal void Remake()
         {
@@ -264,6 +268,7 @@ namespace WasmCore
 #endif
                     Take(-Drop(Functions[i]));
         }
+#endif
 
 #if !WASM_NO_SERVICES
         // The steps that a C# function may use which a module called: those of the next frames too.
@@ -326,9 +331,9 @@ namespace WasmCore
             if (joining != null && Replaces(f))
                 return;
 #endif
-            Take(128, "functions");
             if (functionCount == Functions.Length)
                 Array.Resize(ref Functions, functionCount * 2);
+            Take(128, "functions");
             f.Address = functionCount;
             Functions[functionCount++] = f;
 #if !WASM_NO_JOIN
@@ -339,23 +344,24 @@ namespace WasmCore
 
         internal int AddGlobal(long value)
         {
-            Take(64, "globals");
             if (globalCount == Globals.Length)
             {
-                Array.Resize(ref Globals, globalCount * 2);
+                // The one whose length says when, last.
 #if !WASM_NO_SIMD
                 Array.Resize(ref GlobalsHigh, globalCount * 2);
 #endif
+                Array.Resize(ref Globals, globalCount * 2);
             }
+            Take(64, "globals");
             Globals[globalCount] = value;
             return globalCount++;
         }
 
         internal int AddTable(Table table)
         {
-            Take(64, "tables");
             if (tableCount == tables.Length)
                 Array.Resize(ref tables, tableCount * 2);
+            Take(64, "tables");
             tables[tableCount] = table;
             return tableCount++;
         }
@@ -433,7 +439,7 @@ namespace WasmCore
                 throw;
             }
 #endif
-            catch (Exception e) when (!inHost && !(e is WasmTrap))
+            catch (Exception e) when ((!inHost || e is OutOfMemoryException) && !(e is WasmTrap))
             {
                 WasmTrap trap = Converted(e, true);
 #if !WASM_NO_TRACES
@@ -464,7 +470,7 @@ namespace WasmCore
                 compiled = active;
 #endif
 #if !WASM_NO_PAUSE
-                if (inside && Fuel > 0)
+                if (inside)
                     Keep(slice, all);
 #endif
                 GoBack(thread, from, ref visit);
@@ -704,7 +710,7 @@ namespace WasmCore
         // False when the registers have grown: the main loop has to begin anew with them. After a tail call it does so in any case.
         bool Same(long[] had, Function f, int pc, int fp)
         {
-            if (had == Stack || pc == 0)
+            if (had == Stack || With.TailCalls && pc == 0)
                 return true;
             Stay(f, pc, fp);
             again = true;

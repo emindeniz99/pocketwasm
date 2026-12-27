@@ -181,6 +181,19 @@ namespace EventSample
                 FileAccess.ReadWrite,
                 FileShare.None
             );
+#if (UNITY_STANDALONE || UNITY_EDITOR) && !NET5_0_OR_GREATER
+            // FileShare.None of Mono and IL2CPP keeps out their own process only, except on Windows.
+            try
+            {
+                mine.Lock(0, 1);
+            }
+            catch
+            {
+                mine.Dispose();
+                mine = null;
+                throw;
+            }
+#endif
             whose = player;
             return files = new Loader(folder, (name, of, file) =>
             {
@@ -236,11 +249,28 @@ namespace EventSample
             if (texts.TryGetValue(key, out string text))
                 return text;
             string name = FileOf(key);
-            // One that another program has open is not a player who has nothing yet: an IOException. Loader would say that there is none.
-            for (int i = 0; i < 2; i++)
-                if (File.Exists(folder + "/" + name + "." + i))
-                    File.OpenRead(folder + "/" + name + "." + i).Dispose();
-            bool isThere = from.Find(name) != null;
+            // One that another program has open is not a player who has nothing yet: an IOException. Loader would say that there is none, so they stay open until it has looked.
+            var held = new FileStream[2];
+            bool isThere;
+            try
+            {
+                for (int i = 0; i < 2; i++)
+                {
+                    string file = folder + "/" + name + "." + i;
+                    if (!File.Exists(file))
+                        continue;
+                    // The game may have ended before this file was on the disk. What happens next rests on it.
+                    using (var to = new FileStream(file, FileMode.Open, FileAccess.ReadWrite))
+                        to.Flush(true);
+                    held[i] = File.OpenRead(file);
+                }
+                isThere = from.Find(name) != null;
+            }
+            finally
+            {
+                held[0]?.Dispose();
+                held[1]?.Dispose();
+            }
             versions[key] = isThere ? version : 0;
             return texts[key] = isThere ? Encoding.UTF8.GetString(seen, Head, seen.Length - Head) : null;
         }
@@ -251,7 +281,9 @@ namespace EventSample
             if (!versions.ContainsKey(key))
                 Load(key);
             int next = versions[key] == int.MaxValue ? 1 : versions[key] + 1;
+            // When this fails, the next look is at the disk: the file may be there all the same, with this number.
             texts.Remove(key);
+            versions.Remove(key);
             // This one counts, whatever version a file says that it has.
             to.Keep(FileOf(key), next, Dressed(text), next);
             versions[key] = next;

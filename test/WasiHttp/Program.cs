@@ -1,4 +1,4 @@
-// Programs that ask over wasi:http, with the plugins of plugins/components and host/WasiHttp.cs.
+// Programs that ask over wasi:http, with the plugins of plugins/components and src/WasmCore/WasiHttp.cs.
 //   wasihttp run real|fake PROGRAM.wasm WANT.txt PLUGIN.wasm...   real: over HttpClient to a server on this machine; fake: the server's answers without a network, some frames later. Ends with 1 when it says something else than WANT.txt.
 //   wasihttp serve      only the server, to compare with other hosts
 //   wasihttp rules      what the rules stop, and calls with any number

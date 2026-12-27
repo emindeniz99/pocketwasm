@@ -1,0 +1,16 @@
+# Races that ThreadSanitizer sees in il2cpp and .NET themselves, each looked at once. "race" looks at all functions of a report, "race_top" at the first one.
+# A class or a text is made at its first use. il2cpp asks for that with a plain read, takes a lock when it is not there yet, and orders the rest with a fence.
+race:InitializeRuntimeMetadata
+race_top:il2cpp::vm::Class::
+race_top:il2cpp::vm::Object::NewAllocSpecific
+race_top:IsNullable
+# What "volatile" of C# is in il2cpp: a fence and a plain access. The place itself stays a race for C++, and what lies behind it is ordered.
+race_top:VolatileRead
+race_top:VolatileWrite
+race_top:Pending_Done
+# .NET: a handle that is counted, and fields that each thread sets to the same.
+race:SafeHandle_Dangerous
+race_top:CompareExchange
+race_top:OSSpecificSynchronizationContext_Get
+race_top:ThreadHelper_ThreadStart
+race:ExecutionContextSwitcher_Undo

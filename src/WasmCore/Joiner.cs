@@ -58,8 +58,8 @@ namespace WasmCore
                 next++;
             if (next == all.Length)
             {
-                store.Take(next * 16L, "a joined module");
                 Array.Resize(ref all, next * 2);
+                store.Take(next * 16L, "a joined module");
             }
 #if !WASM_NO_GC
             store.Tidy();

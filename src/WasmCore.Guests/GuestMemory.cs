@@ -382,6 +382,10 @@ namespace WasmCore.Generated
             if (places.TryGetValue(o, out int number))
             {
                 int at = number & objects.Length - 1;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+                if (!isWarned)
+                    from[number] = runs;
+#endif
                 // So many that it stays for ever.
                 if (times[at] != int.MaxValue)
                     times[at]++;
@@ -390,18 +394,24 @@ namespace WasmCore.Generated
             {
                 if (count >= host.MostObjects)
                     Fail.Limit("the guest holds " + host.MostObjects + " objects and lets none go");
-                if (++count * 2 > objects.Length)
+                if ((count + 1) * 2 > objects.Length)
                     Grow();
                 // Behind the last one that this guest got, also before it was saved. The places in use are fewer than the free ones, so this looks at two for each object, all in all.
                 do number = caller.Given = caller.Given == int.MaxValue ? 1 : caller.Given + 1;
                 while (objects[number & objects.Length - 1] != null);
+                // First what can find no memory: the guest does not hold what it never got.
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+                if (!isWarned)
+                    from[number] = runs;
+#endif
+                places.Add(o, number);
                 objects[number & objects.Length - 1] = o;
                 numbers[number & objects.Length - 1] = number;
                 times[number & objects.Length - 1] = 1;
-                places.Add(o, number);
+                count++;
             }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
-            Note(number);
+            Note();
 #endif
             return number;
         }
@@ -417,9 +427,12 @@ namespace WasmCore.Generated
             object[] were = objects;
             int[] had = numbers,
                 often = times;
-            objects = new object[were.Length * 2];
-            numbers = new int[were.Length * 2];
+            // All three or none: the device can have no memory for the last one.
+            var more = new object[were.Length * 2];
+            var others = new int[were.Length * 2];
             times = new int[were.Length * 2];
+            objects = more;
+            numbers = others;
             for (int i = 0; i < were.Length; i++)
             {
                 int at = had[i] & objects.Length - 1;
@@ -436,11 +449,10 @@ namespace WasmCore.Generated
         readonly Dictionary<int, string> from = new Dictionary<int, string>();
         bool isWarned;
 
-        void Note(int number)
+        void Note()
         {
             if (isWarned)
                 return;
-            from[number] = runs;
             if (count < Ints.Max(100, host.MostObjects / 10))
                 return;
             isWarned = true;
@@ -545,13 +557,14 @@ namespace WasmCore
             if (place < m.Imported[(int)ExternKind.Global] || !one.Mutable || Array.IndexOf(guestStacks, one) >= 0)
                 return;
             int n = guestStacks.Length;
-            Array.Resize(ref guestStacks, n + 1);
+            // The list that others go through grows last.
             Array.Resize(ref guestRests, n + 1);
-            guestStacks[n] = one;
             guestRests[n] = m.Constant(
                 new Reader(m.Bytes, m.Items[(int)ExternKind.Global][place].At, m.Bytes.Length),
                 guest
             );
+            Array.Resize(ref guestStacks, n + 1);
+            guestStacks[n] = one;
         }
 
         static string Said(Memory memory, int at)
