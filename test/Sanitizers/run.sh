@@ -17,6 +17,8 @@ esac
 export FLAGS="-fsanitize=$checks $more -fno-omit-frame-pointer -g1" LINK="-fsanitize=$checks" OPT="${OPT:--O1}"
 [ "${COLLECTOR:-}" = on ] || export HEAP="$here/heap.c"
 export ASAN_OPTIONS="detect_leaks=0:allocator_may_return_null=1:detect_stack_use_after_return=0:log_path=$SAY/address" UBSAN_OPTIONS="print_stacktrace=1:log_path=$SAY/undefined" TSAN_OPTIONS="log_path=$SAY/thread:suppressions=$here/ignore-threads.txt:exitcode=0"
+# The tests of safety look at the time too, and this code is some ten times as slow.
+export SLOWER="${SLOWER:-10}"
 code=0; "$here/../il2cpp.sh" "$@" || code=1
 python3 -I "$here/findings.py" "$SAY" || code=1
 exit $code
