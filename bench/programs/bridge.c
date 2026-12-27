@@ -10,18 +10,9 @@ WIT("add") double add(double a, double b);
 WIT("say") void say(const char *text, int length, int *to);
 WIT("rows") void rows(int *to);
 WIT("count") int count(const Row *rows, int count);
-int qjs_init(void);
-JSContext *qjs_get_context_ptr(void);
 EXPORT("cabi_realloc") void *cabi_realloc(void *old, int was, int align, int size) { void *r = realloc(old, size); if (!r) __builtin_trap(); return r; }
 
-// What the published engine asks its host for, as in quickjs.c. Nothing here needs it.
-EXPORT("host_call") void *host_call(const char *name, int length, void *self, int count, void *values) { return NULL; }
-EXPORT("host_interrupt") int host_interrupt(void) { return 0; }
-EXPORT("host_get_timezone_offset") int host_get_timezone_offset(int high, int low) { return 0; }
-EXPORT("host_promise_rejection") void host_promise_rejection(void *promise, void *reason, int is_handled) { }
-EXPORT("host_module_normalize") void *host_module_normalize(const char *base, const char *name) { return NULL; }
-EXPORT("host_module_load") void *host_module_load(const char *name, void *length) { return NULL; }
-
+static JSContext *context;
 static JSAtom names[3];
 #define ARGUMENTS JSContext *c, JSValueConst this, int n, JSValueConst *v
 static JSValue wrong(JSContext *c) { return JS_ThrowTypeError(c, "wrong arguments"); }
@@ -86,8 +77,8 @@ static JSValue js_count(ARGUMENTS) {
 
 // Starts the engine and runs a script, which is made of texts here because the module that is joined can have no pointers in its data.
 EXPORT("guest_begin") int begin(char *script, int length) {
-    if (qjs_init() < 0) return 0;
-    JSContext *c = qjs_get_context_ptr();
+    JSContext *c = context = JS_NewContext(JS_NewRuntime());
+    if (!c) return 0;
     JSValue global = JS_GetGlobalObject(c), b = JS_NewObject(c);
     names[0] = JS_NewAtom(c, "name"); names[1] = JS_NewAtom(c, "price"); names[2] = JS_NewAtom(c, "weight");
     JS_SetPropertyStr(c, b, "add", JS_NewCFunction(c, js_add, "add", 2));
@@ -103,7 +94,7 @@ EXPORT("guest_begin") int begin(char *script, int length) {
 }
 
 EXPORT("guest_loop") int loop(const char *name, int length, int n) {
-    JSContext *c = qjs_get_context_ptr();
+    JSContext *c = context;
     JSValue global = JS_GetGlobalObject(c);
     JSAtom atom = JS_NewAtomLen(c, name, length);
     JSValue f = JS_GetProperty(c, global, atom), one = JS_NewInt32(c, n), r = JS_Call(c, f, global, 1, &one);
