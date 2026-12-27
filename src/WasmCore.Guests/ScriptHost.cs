@@ -331,22 +331,33 @@ namespace WasmCore
             return (uint)member < (uint)(lines.Length - 1) ? lines[member + 1] : "  ";
         }
 
-        /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
-        public void First(Instance instance)
+        /// <summary>What <see cref="First"/> tells the engine: a sum in four bytes, then all types and members as text. tools/started takes it as a file and does the start on your computer; the game then begins with <see cref="Use"/>.</summary>
+        public byte[] Beginning()
         {
-            Take(instance);
-            var text = new StringBuilder();
+            var text = new StringBuilder("    ");
             foreach (GuestType type in types)
                 text.Append(type.Text).Append('\n');
             foreach (IGuest root in roots)
                 text.Append("o ").Append(root.Type.Root).Append(' ').Append(types.IndexOf(root.Type)).Append('\n');
             byte[] bytes = Encoding.UTF8.GetBytes(text.ToString());
+            int sum = Sum();
+            for (int i = 0; i < 4; i++)
+                bytes[i] = (byte)(sum >> i * 8);
+            return bytes;
+        }
+
+        /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
+        public void First(Instance instance)
+        {
+            Take(instance);
+            byte[] bytes = Beginning();
             Begin();
             try
             {
-                two[0] = Put(bytes, bytes.Length);
-                two[1] = bytes.Length;
-                if (instance.Function("guest_start").Call(two) == 0)
+                three[0] = Put(bytes, bytes.Length) + 4;
+                three[1] = bytes.Length - 4;
+                three[2] = Sum();
+                if (instance.Function("guest_start").Call(three) == 0)
                     throw new WasmTrap(TrapKind.Limit, "the script engine has too little memory to start");
             }
             finally
@@ -355,17 +366,39 @@ namespace WasmCore
             }
         }
 
-        /// <summary>Takes an instance that goes on from a saved state, in which the same things were given in the same order. Objects of the game that scripts held then are gone.</summary>
+        /// <summary>Takes an instance that goes on from a saved state, in which the same things were given in the same order. Objects of the game that scripts held then are gone. As the last argument of SavedStart.Start it is called for each state that was saved.</summary>
+        /// <exception cref="WasmTrap">A class with [Guest] has other members than the one of the state. Its scripts would call the wrong ones, for they know each by its number.</exception>
         public void Use(Instance instance)
         {
+            Free();
+            if ((int)instance.Function("guest_forget").Call() != Sum())
+                throw new WasmTrap(
+                    TrapKind.Unlinkable,
+                    "the state is from another version of the game, in which a class with [Guest] had other members; start the engine anew with First"
+                );
             Take(instance);
-            instance.Function("guest_forget").Call();
+        }
+
+        // Of all types and members, in the order of their numbers. The engine keeps it beside them.
+        int Sum()
+        {
+            int r = roots.Count;
+            foreach (GuestType type in types)
+                r = unchecked(r * 31 + type.Sum);
+            foreach (IGuest root in roots)
+                r = unchecked(r * 31 + types.IndexOf(root.Type));
+            return r;
+        }
+
+        void Free()
+        {
+            if (engine != null)
+                throw new InvalidOperationException("these scripts have an engine; make a new object for another one");
         }
 
         void Take(Instance instance)
         {
-            if (engine != null)
-                throw new InvalidOperationException("these scripts have an engine; make a new object for another one");
+            Free();
             room = instance.Function("guest_room");
             run = instance.Function("guest_run");
             call = instance.Function("guest_call");
@@ -390,8 +423,13 @@ namespace WasmCore
         {
             if (engine == null)
                 throw new InvalidOperationException("the engine has not started: call First or Use");
+            Back();
             if (isStopped || broken != null)
-                throw new InvalidOperationException("a script was stopped before, and Remember was never called");
+                throw new InvalidOperationException(
+                    CanGoBack
+                        ? "a script was stopped, and the engine goes back to what it remembered when no other call of its store is open; give scripts a store of their own"
+                        : "a script was stopped before, and Remember was never called"
+                );
         }
 
         void Begin()
@@ -525,27 +563,41 @@ namespace WasmCore
             ForgetTasks();
             // Its objects have other numbers from now on.
             packed.Clear();
-#if !WASM_NO_SNAPSHOTS
-            if (state != null)
-            {
-                engine.Restore(state);
-                objects();
-                Tasks = waitingThen;
-                times = (int[])timesThen.Clone();
-                places.Clear();
-                for (int i = 1; i <= Highest; i++)
-                    if (Find(i) is object o)
-                        places.Add(o, i);
-            }
-            else
-#endif
-                isStopped = true;
+            isStopped = true;
+            Back();
             return new ScriptError(
                 e.Kind == TrapKind.Limit ? "the script was stopped: " + e.Message : e.Message,
                 "",
                 e
             );
         }
+
+        bool CanGoBack
+        {
+#if WASM_NO_SNAPSHOTS
+            get { return false; }
+#else
+            get { return state != null; }
+#endif
+        }
+
+#if !WASM_NO_SNAPSHOTS
+        internal override void Back()
+        {
+            // While another call of the store is open, it waits for the next Update or Run.
+            if (!isStopped || state == null || !engine.Store.IsIdle)
+                return;
+            engine.Restore(state);
+            objects();
+            Tasks = waitingThen;
+            times = (int[])timesThen.Clone();
+            places.Clear();
+            for (int i = 1; i <= Highest; i++)
+                if (Find(i) is object o)
+                    places.Add(o, i);
+            isStopped = false;
+        }
+#endif
 
         // ---- answers that come later
 
@@ -588,4 +640,25 @@ namespace WasmCore
         }
     }
 }
+
+#if !WASM_NO_SNAPSHOTS
+namespace WasmCore
+{
+    partial class Store
+    {
+        // Whether no call is open, not even one that waits: what Idle asks for.
+        internal bool IsIdle
+        {
+            get { return nesting == 0
+#if !WASM_NO_STACKS
+                    && stackCount == 0
+#endif
+#if !WASM_NO_PAUSE
+                    && paused == null && apartCount == 0
+#endif
+                ; }
+        }
+    }
+}
+#endif
 #endif

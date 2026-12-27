@@ -63,12 +63,12 @@ namespace OneClass
 
     //@ docs/guests.md: [Guest("game")] // what guests begin with
     //@ docs/guests.md: [Guest("events")]
-    //@ docs/guests.md: [GuestExports("market")]
+    //@ docs/compiled-plugins.md: [GuestExports("market")]
     static class Offered
     {
         public static string Play(Instance plugin)
         {
-            //@ docs/guests.md: var market = new Market(plugin);
+            //@ docs/compiled-plugins.md: var market = new Market(plugin);
             return offers.Length + thanks;
         }
     }
@@ -119,6 +119,11 @@ class Library
     public void Run(string text)
     {
         Done += " " + text;
+    }
+
+    public void Use(Instance instance)
+    {
+        Done += " again";
     }
 }
 
@@ -181,6 +186,7 @@ static class Pages
         Runs(Turns());
         Runs(Later());
         Loads().GetAwaiter().GetResult();
+        NextFile();
         Hashes().GetAwaiter().GetResult();
         Compiles();
         Files();
@@ -217,8 +223,15 @@ static class Pages
     static IEnumerator Slices()
     {
         Instance instance = Plugin();
-        long script = 1000000;
+        long script = 1000000,
+            result = 0;
+        void Show(long value)
+        {
+            result = value;
+        }
         //@ docs/use.md: Execution call = instance.Begin("eval", script);
+        for (; call != null; Update())
+            yield return null;
         Is("README, slices", result, script);
     }
 
@@ -278,6 +291,8 @@ static class Pages
             count();
             return Task.FromResult(Bytes("plugin.wasm"));
         }
+        var imports = new Imports().Add("game", "say", "ii:", c => 0);
+        var store = new Store();
         //@ docs/use.md: var loader = new Loader(
         return quickjs;
     }
@@ -289,6 +304,16 @@ static class Pages
         {
             return System.Threading.Tasks.Task.FromResult(Bytes(address));
         }
+    }
+
+    static void NextFile()
+    {
+        Directory.CreateDirectory("next");
+        var loader = new Loader("next", null);
+        byte[] Download(string name) => Bytes("plugin.wasm");
+        Instance Begin(Module module) => new Instance(module, new Imports().Add("game", "say", "ii:", c => 0));
+        //@ docs/new-version.md: byte[] file = null;
+        Is("new-version.md, the file", (loader.Find("event", 2) != null) + " " + (plugin != null), "True True");
     }
 
     static async Task Hashes()
@@ -336,17 +361,34 @@ static class Pages
         File.WriteAllText("shop.lua", "function onHit(hero, points) return hero:heal(points) + #game:offers() end");
         {
             var module = new Module(Bytes("guest.wasm"));
-            //@ docs/guests.md: var host = new GuestHost();
+            //@ docs/compiled-plugins.md: var host = new GuestHost();
             Is("a plugin with the class", game.Gold, 70);
             game.Window.SetResult(0);
-            //@ docs/guests.md: Execution call = plugin.Begin("shop");
+            //@ docs/compiled-plugins.md: Execution call = plugin.Begin("shop");
+            for (; call != null; Frame())
+                yield return null;
             Is("a plugin that waits", game.Gold, 40);
             Is("what a plugin offers", OneClass.Offered.Play(plugin), "1you have a sword");
+            //@ docs/stores.md: Instance Add(Module module, int megabytes)
+            int gold = game.Gold;
+            Instance one = Add(module, 4),
+                two = Add(module, 4);
+            one.Call("sword");
+            Is("a store for each partner", (one.Store != two.Store) + " " + (gold - game.Gold), "True 30");
         }
         {
             var module = new Module(Bytes("lua.wasm"));
-            //@ docs/guests.md: var scripts = new ScriptHost()
-            Is("a script with the class", answer, 46.0);
+            //@ docs/script-host.md: var scripts = new ScriptHost()
+            Is("a script with the class", answer, 46L);
+            string starts = "",
+                path = Path.GetFullPath("scripts.state"),
+                library = "function twice(x) return 2 * x end";
+            for (int i = 0; i < 2; i++)
+            {
+                starts += SavedScripts(game, module, path, library) + " ";
+                starts += File.Exists(path + ".0") || File.Exists(path + ".1");
+            }
+            Is("scripts from a saved start", starts, "42 True42 True");
             var events = new OneClass.Events(new OneClass.Screens());
             string code =
                 "return tostring(events:has('openScreen')) .. tostring(events:has('language')) .. tostring(events:openScreen('shop', '')) .. tostring(pcall(events.language, events))";
@@ -356,6 +398,14 @@ static class Pages
             scripts.First(engine);
             Is("blocks for events as one class", scripts.Run(code) + "", "truefalsetruefalse");
         }
+    }
+
+    static object SavedScripts(OneClass.Game game, Module module, string path, string library)
+    {
+        ScriptHost scripts = new ScriptHost().Give(game);
+        Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module);
+        //@ docs/script-host.md: Instance engine = new SavedStart(
+        return scripts.Call("twice", 21);
     }
 
     static void Files()
@@ -510,6 +560,32 @@ static class Pages
             Directory.Delete("persistent", true);
             Directory.CreateDirectory("persistent");
         }
+        // The first script, with the engine that the sample brings and with the one of the repository.
+        foreach (string language in new[] { "js", "lua" })
+        {
+            Scene.Clear();
+            var made = new GameObject();
+            var engine = made.AddComponent<WasmBehaviour>();
+            string sample = "Packages/com.emindeniz99.csharp-wasm-core/Samples~/JavaScript/Resources/quickjs.wasm";
+            engine.Asset = Asset(
+                language == "js"
+                    ? Path.Combine(walk, sample)
+                    : Path.Combine(Environment.GetEnvironmentVariable("WASM"), "plugins/guests/engines/lua.wasm")
+            );
+            string name = "shop." + language;
+            made.AddComponent<ShopScripts>().Script = new TextAsset
+            {
+                name = name,
+                text = File.ReadAllText(Path.Combine(walk, "Assets", name + ".txt")),
+            };
+            for (int i = 0; i < 3; i++)
+                Scene.Frame();
+            Is(
+                "the first script, " + language,
+                string.Join("|", Debug.Lines),
+                "the shop is open, you have 100 gold|one sword, 70 gold left|no castle: not enough gold"
+            );
+        }
         // A saved state, and a call over frames.
         Scene.Clear();
         byte[] state;
@@ -523,11 +599,9 @@ static class Pages
         //@ unity/README.md: b.Make = (module, imports, store)
         Scene.Frame();
         Is("goes on from a state", b.Call("count"), 8L);
-        IEnumerator Solve()
-        {
-            //@ unity/README.md: Execution call = b.Instance.Begin("solve", 42);
-        }
-        Runs(Solve());
+        //@ unity/README.md: b.Begin("solve", (call, error)
+        for (int i = 0; i < 1000 && Debug.Lines.Count == 0; i++)
+            Scene.Frame();
         Is("a call over frames", Debug.Lines.Last(), "84");
         {
             WasmBehaviour plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
@@ -642,6 +716,8 @@ static class Pages
         {
             object[] addresses = null;
             //@ docs/components.md: ComponentCall call = plugin.Begin(
+            for (; plugin != null; Update())
+                yield return null;
         }
         string folder = "";
         byte[] wasi2 = file,

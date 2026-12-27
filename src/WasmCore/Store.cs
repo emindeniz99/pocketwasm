@@ -44,24 +44,41 @@ namespace WasmCore
             return Refused ? "unreachable, after Limits.Bytes allowed no more memory" : "unreachable";
         }
 
-        // Registers of all running functions, and where to go on after a call.
-        internal readonly long[] Stack;
+        // Registers of all running functions, and where to go on after a call. The main loop looks at 4096 of them at once, so there are as many more than the limit allows: it is limits.Registers that everybody compares with.
+        // It begins small and grows in Need: whoever writes behind the registers of the last function asks there first, and has to look at this field again afterwards.
+        internal long[] Stack;
 
         // From here on they hold what other calls left there. Where stacks of a module take turns that would keep objects, and the stacks that these know, for good: so a function that needs more of them clears them first. The end where nobody asks for that.
-        int clean;
+        int clean
+        {
+            get { return Stack.Length - unclean; }
+            set { unclean = Stack.Length - value; }
+        }
+
+        // How many there are, with the window behind the last register, because the main loop compares with the end of the array.
+        int unclean = Cell.Window;
 
         // Three for each call: the function, its next instruction, its first register.
-        readonly int[] frames;
+        int[] frames;
 
-        // The number of instructions of the longest function.
+        // For how many calls it has places. It grows in Reach.
+        int deep;
+
+        // The number of cells of the longest function.
         internal int Longest;
 
         public Store(Limits limits = null)
         {
             this.limits = limits = limits ?? new Limits();
             Fuel = limits.Fuel;
-            Stack = new long[clean = limits.Registers];
-            frames = new int[limits.Depth * 3 + 3];
+#if WASM_COMPILED || WASM_SWITCHING
+            // Code that was compiled with the game keeps the array while it runs, and a switch goes on in the main loop.
+            Stack = new long[limits.Registers + Cell.Window];
+#else
+            Stack = new long[Math.Min(limits.Registers, 1024) + Cell.Window];
+#endif
+            deep = Math.Min(limits.Depth, 256);
+            frames = new int[deep * 3 + 3];
             NoMemory = new Memory(this, 0L, 0L);
 #if !WASM_NO_FUNCTION_REFERENCES
             List.Store = this;
@@ -135,18 +152,91 @@ namespace WasmCore
                 Fail.Memory("code");
         }
 
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        void Clean(Function f, int fp)
+        // Places for so many calls that wait. More than at first counts too.
+        void Reach(int calls)
         {
-            int end = fp + f.Frame,
-                from = Math.Max(clean, fp + f.Type.Params.Length);
-            if (end > Stack.Length)
-            {
-                At(f, 0);
+            if (calls > limits.Depth)
                 Fail.Limit("call stack exhausted");
+            if (calls <= deep)
+                return;
+            int most = Math.Min(limits.Depth, Math.Max(calls, deep * 2));
+            Take((most - deep) * 12L, "waiting calls");
+            Array.Resize(ref frames, most * 3 + 3);
+            deep = most;
+        }
+
+        // f calls the function to, and there was no place for that. The main loop ends, and goes on with it.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        void Deeper(Function f, int pc, int fp, Function to, int at)
+        {
+            At(f, pc);
+            Reach(depth + 1);
+            Stay(f, pc, fp);
+            depth++;
+            Fuel -= pc;
+            if (Begin(to, at))
+                again = true;
+        }
+
+        internal int MostRegisters
+        {
+            get { return limits.Registers; }
+        }
+
+        // Room for registers up to end. More than at first counts against Limits.Bytes.
+        internal bool Need(int end)
+        {
+            if (end > limits.Registers)
+                Fail.Limit("call stack exhausted");
+            int had = Stack.Length - Cell.Window;
+            if (end <= had)
+                return false;
+            int size = Math.Min(limits.Registers, Math.Max(end, had * 2));
+#if !WASM_NO_SIMD
+            Take((size - had) * (high == null ? 8L : 16L), "registers");
+            if (high != null)
+                Array.Resize(ref high, size + Cell.Window);
+#else
+            Take((size - had) * 8L, "registers");
+#endif
+            // What is new is clean. Up to the old end nobody knows.
+            if (unclean > Cell.Window)
+                unclean += size - had;
+            Array.Resize(ref Stack, size + Cell.Window);
+            return true;
+        }
+
+        // The start of a function that has no code yet, or needs registers that hold something: what the main loop does at Enter for the others. It goes on at Resume. False when it is out of fuel.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        bool Begin(Function f, int fp)
+        {
+            At(f, 0);
+            if (f.Code == null)
+                Compile(f);
+            int end = fp + f.Frame,
+                variables = fp + f.Given;
+            bool grew = Need(end);
+            if (end > clean)
+            {
+                int from = Math.Max(clean, variables);
+                clean = Math.Min(end + 64, Stack.Length - Cell.Window);
+                Array.Clear(Stack, from, clean - from);
             }
-            clean = Math.Min(end + 64, Stack.Length);
-            Array.Clear(Stack, from, clean - from);
+            Array.Clear(Stack, variables, f.Locals - f.Given);
+            if (f.Constants != null)
+                Array.Copy(f.Constants, 0, Stack, fp + f.Locals - Compiler.MostKept, f.Constants.Length);
+#if !WASM_NO_SIMD
+            if (f.Wide)
+                Array.Clear(High(), variables, f.Locals - f.Given);
+#endif
+            Stay(f, 0, fp);
+            if ((Fuel -= f.Cost) >= 0)
+            {
+                again = grew;
+                return !grew;
+            }
+            Stop(f, 0, fp);
+            return false;
         }
 
         // Lets the code of a function go, and says what it counted. It is made again at the next call.
@@ -154,12 +244,13 @@ namespace WasmCore
         {
             if (f.Code == null)
                 return 0;
-            long bytes = f.Code.Length * 16L;
+            long bytes = f.Code.Length * 8L;
 #if !WASM_NO_EXCEPTIONS
             bytes += f.Regions.Length * (long)Region.Bytes;
             f.Regions = null;
 #endif
             f.Code = null;
+            f.Frame = Function.Unmade;
             return bytes;
         }
 
@@ -297,18 +388,19 @@ namespace WasmCore
             if (nesting == 0)
                 counted = null;
 #endif
-            if (nesting > limits.Nesting)
-                Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
+            OnThread thread = Here();
+            Store from = thread.Runs;
 #if !WASM_NO_PAUSE
-            if (depth > limits.Depth)
-                Fail.Limit("call stack exhausted");
+            Reach(depth);
 #endif
             Arguments(f, arguments, at);
+            var visit = new Visit();
+            Come(thread, from, ref visit, false);
 #if !WASM_NO_PAUSE
             // What cannot stop does not end where the steps of a frame do.
             long slice = Fuel,
                 all = 0;
-            bool inside = CanStop;
+            bool inside = CanStop && visit.Gave < 0;
             if (inside)
             {
                 all = Fuel = Math.Min(Fuel + reserve, MostFuel);
@@ -369,6 +461,7 @@ namespace WasmCore
                 if (inside && Fuel > 0)
                     Keep(slice, all);
 #endif
+                GoBack(thread, from, ref visit);
                 if (!ended)
                     AtRest();
             }
@@ -386,8 +479,7 @@ namespace WasmCore
             if (Functions[f.Address] != f)
                 Fail.Trap("the function belongs to a joined module that is gone");
 #endif
-            if (at + Math.Max(parameters.Length, f.Type.Results.Length) >= Stack.Length)
-                Fail.Limit("call stack exhausted");
+            Need(at + Math.Max(parameters.Length, f.Type.Results.Length) + 1);
             int n = 0;
             for (int i = 0; i < parameters.Length; i++)
             {
@@ -463,8 +555,7 @@ namespace WasmCore
             }
 #endif
             int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
-            if (end >= Stack.Length)
-                Fail.Limit("call stack exhausted");
+            Need(end + 1);
 #if !WASM_NO_GC
             if (crowded)
                 Collect(end);
@@ -544,6 +635,7 @@ namespace WasmCore
             place = pc;
 #endif
             Fuel -= pc;
+            long[] had = Stack;
 #if WASM_NO_EXCEPTIONS
             CallHost(to, at, f.Home);
 #else
@@ -577,6 +669,7 @@ namespace WasmCore
 #endif
             if (Fuel < 0)
                 Spend(0);
+            again = had != Stack;
             Fuel = Math.Min(Fuel, MostFuel) + pc;
             int r = depth * 3;
             frames[r] = f.Address;
@@ -589,14 +682,25 @@ namespace WasmCore
             Fuel += pc;
 #if !WASM_NO_PAUSE
             if (!Waits)
-                return true;
+                return Same(had, f, pc, fp);
 #if !WASM_NO_STACKS
             Parked(f, pc, fp, bottom);
 #endif
+            again = had != Stack;
             return false;
 #else
-            return true;
+            return Same(had, f, pc, fp);
 #endif
+        }
+
+        // False when the registers have grown: the main loop has to begin anew with them. After a tail call it does so in any case.
+        bool Same(long[] had, Function f, int pc, int fp)
+        {
+            if (had == Stack || pc == 0)
+                return true;
+            Stay(f, pc, fp);
+            again = true;
+            return false;
         }
 
         // What .NET throws because of what a module does. The checks of arrays are the checks of the memory while a module runs. Nothing else is known to happen, so it is a fault of the core.

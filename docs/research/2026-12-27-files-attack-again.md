@@ -4,6 +4,14 @@
 
 **The 26 faults are repaired, and the new form of the lists holds. Four things are new. None of them takes a finished save away after two accidents. I would repair 1 before the core takes it, because a plugin can do it alone, and 2 because it is one line. 3 and 4 can be a sentence on the page.**
 
+## What became of it
+
+2026-12-27, the same day: 1 and 2 are repaired. 3, 4 and the smaller ones are sentences on [the page](../../plugins/files/README.md).
+
+- **1.** `FileNames` sorts nothing any more. It goes from folder to folder along lists, so 20,000 names that begin alike take what 20,000 others take. It has no order now; none was promised.
+- **2.** Without a list the file with the content becomes empty, and is so on the disk before the first list. To take over the number of the cover was not enough: the battery can take a cover that only the memory of the system had.
+- **4.** I tried the limit without the 1 MB on top. A game that fills the folder beyond the limit then leaves an honest program no room for its names.
+
 ## New, worst first
 
 **1. A plugin can break `FileNames()` for good.** 20,000 names that begin with the same 230 letters, 40 of the 64 MB of its limit. Each call of the game then ends in a `WasmTrap` after some ten seconds, because sorting compares the names from their first letter and uses up the 2,000 million steps. A game that catches `IOException` ends there. `ReadFile`, `WriteFile` and the next start work. It is dear for the plugin: one more name among 13,000 costs it 128 million steps, so some 200 calls with all their steps to get there. With 4,000 such names, which cost it eight calls, `FileNames` takes 2 seconds. Before the repairs 1,000 names took 72 seconds.

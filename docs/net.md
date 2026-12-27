@@ -172,7 +172,7 @@ async Task<string> Run(Customer customer, string text, CancellationToken gone)
         if (++lines <= 20 && c.Int(1) <= 500) app.Logger.LogInformation("{Plugin} says {Text}", customer.Name, c.Text(0));
         return 0;
     });
-    var instance = new Instance(customer.Plugin, imports, new Store(new Limits { Fuel = 5_000_000, Bytes = 16 << 20, Registers = 1 << 14 }));
+    var instance = new Instance(customer.Plugin, imports, new Store(new Limits { Fuel = 5_000_000, Bytes = 16 << 20 }));
     if (instance.Memory == null) throw new WasmTrap(TrapKind.Unlinkable, "the plugin exports no memory");
     byte[] bytes = Encoding.UTF8.GetBytes(text);
     int at = (int)instance.Call("make", bytes.Length);
@@ -219,15 +219,15 @@ Limit: out of steps
 | | `shout` | QuickJS |
 |---|---:|---:|
 | reading the file, once | 0.9 ms | 6 ms |
-| a new instance with its store | 0.03 ms, 300 KB | 0.4 ms, 620 KB |
-| the same without `Registers = 1 << 14` | 0.1 ms, 1,200 KB | 0.5 ms, 1,510 KB |
+| a new instance with its store | 0.02 ms, 120 KB | 0.4 ms, 460 KB |
 
-With it the four cores made 9,300 calls of `shout` in a second, each with a new store, and without it 3,900. A plugin that needs more registers, for deep recursion, ends in a `WasmTrap`. [The program that measured](research/2026-12-26-a-stranger-follows-the-guides/cost.cs) takes your module too.
+The four cores made 20,500 calls of `shout` in a second, each with a new store. Registers and places for calls begin small and grow up to `Limits.Registers` and `Limits.Depth`; what is more than at first counts against `Limits.Bytes`. [The program that measured](research/2026-12-26-a-stranger-follows-the-guides/cost.cs) takes your module too.
 
 **In one process** a hole in the engine would reach the other customers and your secrets. [What is shown and what is not](security-check.md). A process or container for each customer, with the limits of the system, does not depend on that.
 
 - **Threads:** share a `Module` or a `ComponentFile`. Never share a `Store` or an `Instance`.
-- **Plugins from outside:** `Loader` keeps them in a folder and takes only files that you accept, such as by their SHA-256. For one that you do not accept, `Keep` throws a `WasmTrap`. [More](use.md#modules-from-a-server).
+- **A server behind a game** has [seven things to do](../tools/scripts/docs/your-server.md): who asks, each reward once, its own clock.
+- **Plugins from outside:** `Loader` keeps them in a folder and takes only files that you accept, such as by their SHA-256. For one that you do not accept, `Keep` throws a `WasmTrap`. [More](use.md#modules-from-a-server), and [how to change to a new version](new-version.md) while the old one still runs.
 
   ```csharp
   using System.Security.Cryptography;

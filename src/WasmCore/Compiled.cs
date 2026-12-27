@@ -168,7 +168,7 @@ namespace WasmCore
                 left = room - Change - f.Native.Wide,
                 results = f.Type.Results.Length,
                 end = at + Math.Max(f.Type.Params.Length, results);
-            if (end + f.Native.Most + 3 >= Stack.Length || left < 0)
+            if (end + f.Native.Most + 3 >= limits.Registers || left < 0)
                 Deep();
 #if !WASM_NO_PAUSE
             long slice = Fuel,
@@ -242,7 +242,7 @@ namespace WasmCore
         // The registers for so many arguments or results.
         internal long[] Registers(int count)
         {
-            if (top + count >= Stack.Length)
+            if (top + count >= limits.Registers)
                 Deep();
             return Stack;
         }

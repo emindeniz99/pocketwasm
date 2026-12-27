@@ -118,6 +118,9 @@ static partial class Program
             box = new Box(system, dead);
             if (box.Change(1, "folder") != 0 || box.Put("empty", T("")) != 0)
                 return "a change is refused";
+            for (int s = 0; s < 30; s++)
+                if (!new Box(system, dead.Dead(new Random(s))).All().ContainsKey("folder"))
+                    return "the battery dies once more, and the folder is gone";
             box[".end", 0].ToString();
             string names = string.Join(" ", new Box(system, dead).All().Keys);
             return names == "empty folder"

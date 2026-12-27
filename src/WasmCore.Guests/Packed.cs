@@ -9,7 +9,7 @@ using AnyTask = System.Threading.Tasks.Task;
 namespace WasmCore.Generated
 {
     /// <summary>
-    /// Values as script engines and C# hand them to each other: a byte for the kind, then the content, the lowest byte first. docs/guests.md has the list.
+    /// Values as script engines and C# hand them to each other: a byte for the kind, then the content, the lowest byte first. docs/another-engine.md has the list.
     /// <para>One object reads what came and writes what goes. A copy of what came is taken first, so nothing that the guest does later changes it.</para>
     /// </summary>
     public sealed class Packed
@@ -405,7 +405,7 @@ namespace WasmCore.Generated
             }
         }
 
-        /// <summary>Any value, for who calls scripts by hand: null, bool, double, long when it is too large for a double, string, byte[], object[], a dictionary, or an object of the game.</summary>
+        /// <summary>Any value, for who calls scripts by hand: null, bool, long for a whole number of Lua or Python and for a BigInt, double for any other number, string, byte[], object[], a dictionary, or an object of the game.</summary>
         internal object Any(int deep = 0)
         {
             if (deep > 100)
@@ -418,12 +418,12 @@ namespace WasmCore.Generated
                 case False:
                 case True:
                     return Bool();
+                // JavaScript has one kind of number, and its engine sends each as Float.
                 case Whole:
+                case Long_:
+                    return Long(long.MinValue, long.MaxValue);
                 case Float:
                     return Double();
-                case Long_:
-                    long x = Long(long.MinValue, long.MaxValue);
-                    return x >= -(1L << 53) && x <= 1L << 53 ? (object)(double)x : x;
                 case Text_:
                     return Text();
                 case Bytes_:

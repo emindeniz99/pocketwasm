@@ -455,7 +455,8 @@ static int begins(void) {
 			holds |= x | y;
 			u32 a = have[1], b = have[2];
 			clear(); have[1] = a; have[2] = b;
-			if (holds && !limit(3)) aside();
+			// Without a list nobody needs the content. It is gone from the disk before the first list, which else would not go with the number of its cover.
+			if (!limit(3)) { if (holds) aside(); else if (size) size_(0, 0); dirty = 1; }
 		} else for (int i = 1; i < 3; i++) drop(image[i], long_[i]);
 		root.folder = 1; root.read = root.written = stamp; root.users = 1 << 30;
 		// What this start shows is on the disk, also when the app before was killed and the battery dies now. A disk that refuses is asked again before the first change.
@@ -904,33 +905,18 @@ GIVES(".left") int left_(int of) {
 // Closes all files. The next call begins anew.
 GIVES(".end") int end_(int any) { int r = flush_(any); clear(); return r; }
 
-// Whether a comes behind b in the list of names: first the folder, then the name.
-static int isBehind(Node *a, Node *b) {
-	u32 k = 0;
-	if (a->parent != b->parent) return a->parent > b->parent;
-	while (k < a->length && k < b->length && a->name[k] == b->name[k]) k++;
-	return k < a->length && (k == b->length || a->name[k] > b->name[k]);
-}
 // How long the paths of all files are, with a 0 between them, folder by folder. all: gives them too.
 GIVES(".names") int names_(int all_) {
-	int n = 0, r = start(), gap = 1; u32 at = 0;
+	int r = start(); u32 at = 0;
 	if (r < 0 || !count) return r;
-	Node **list = take(count * 4), *x; int *begins = take(count * 4 + 4);
-	for (int k = 0; k < count; k++) if (!all[k]->gone) { all[k]->up = k + 1; list[n++] = all[k]; begins[k + 1] = -1; }
-	begins[0] = -1;
-	while (gap < n) gap = gap * 3 + 1;
-	for (; gap; gap /= 3) for (int i = gap, k; i < n; i++) {
-		x = list[i];
-		for (k = i; k >= gap && isBehind(list[k - gap], x); k -= gap) list[k] = list[k - gap];
-		list[k] = x;
-	}
-	// up is the place in all until here, and the place in the list from here on.
-	for (int i = n; i--; ) begins[list[i]->parent == &root ? 0 : list[i]->parent->up] = i;
+	// The first one in each folder, the root in front, and behind each one the next in the same folder. up is the place of a folder here.
+	int *begins = take(count * 4 + 4), *then = take(count * 4); Node *x;
 	#define FIRST(folder) begins[(folder) == &root ? 0 : (folder)->up]
+	begins[0] = -1;
+	for (int k = 0; k < count; k++) { all[k]->up = k + 1; begins[k + 1] = -1; }
+	for (int k = count; k--; ) if (!all[k]->gone) { then[k] = FIRST(all[k]->parent); FIRST(all[k]->parent) = k; }
 	for (Node *in = &root; FIRST(in) >= 0; ) {
-		int i = FIRST(in); x = list[i];
-		// The next one in this folder, or none.
-		FIRST(in) = i + 1 < n && list[i + 1]->parent == in ? i + 1 : -1;
+		int i = FIRST(in); x = all[i]; FIRST(in) = then[i];
 		if (x->folder) in = x;
 		else {
 			u32 length = 0; for (Node *u = x; u != &root; u = u->parent) length += u->length + 1;
@@ -943,7 +929,7 @@ GIVES(".names") int names_(int all_) {
 		}
 		while (in != &root && FIRST(in) < 0) in = in->parent;
 	}
-	drop(list, count * 4); drop(begins, count * 4 + 4);
+	drop(begins, count * 4 + 4); drop(then, count * 4);
 	return r < 0 ? r : at ? at - 1 : 0;
 }
 

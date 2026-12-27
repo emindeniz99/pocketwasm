@@ -2,7 +2,7 @@
 
 Convert a component once, on the machine that publishes it. Then the game downloads one ordinary module that is signed, and nothing about components has to be in the app, or 20 KB for functions of any type. The file gets smaller too, because names and functions that nobody calls stay out: a component with Python in it goes from 35 MB to 14.
 
-You need Node 18 or newer, clang with lld, and [wasm-tools](https://github.com/bytecodealliance/wasm-tools/releases). `WASM` is your clone of this repository, and `shop.component.wasm` is the plugin of [the page about components](components.md#a-plugin-in-rust).
+You need Node 18 or newer and nothing else, on every system. `WASM` is your clone of this repository, and `shop.component.wasm` is the plugin of [Write a component](write-component.md).
 
 ## Once: a key
 
@@ -32,7 +32,7 @@ Put `shop.wasm` on your server, and raise the number for the next one. The comma
 | `the game gives` | functions that your C# has to add, by these names. Functions of the interface that the plugin never calls are not in the list |
 | `nobody gives` | parts of WASI that this project does not have, such as sockets. With `MissingFunctionsTrap = true` the plugin runs, and calling one of them is an error |
 
-**When you know the functions while you build the game,** put `-known` before the other arguments. Then the module needs no `ConvertedComponent.cs`, and [a class with `[Guest]`](guests.md#call-what-a-plugin-offers) calls it. A few components cannot go this way, such as a web server, and the command says why.
+**When you know the functions while you build the game,** put `-known` before the other arguments. Then the module needs no `ConvertedComponent.cs`, and [a class with `[Guest]`](compiled-plugins.md#call-what-a-plugin-offers) calls it, as long as its functions take types that such a class knows and do not wait for a server. A few components cannot go this way, such as a web server, and the command says why.
 
 Publish again after you update this project: the C# files and the converter belong together, and a module of another version ends in a reason that says so.
 
@@ -45,17 +45,20 @@ using WasmCore;
 using WasmCore.Converted;
 
 var loader = new Loader(Application.persistentDataPath, Signature.Of(publicKey));
-Module module = loader.Find("shop", 3) ?? loader.Keep("shop", 3, Download("shop.wasm"));
+byte[] file = null;
+Module module = loader.Find("shop", 3) ?? loader.Read("shop", 3, file = Download("shop.wasm"));
 var plugin = new ComponentInstance(new ComponentModule(module), game);
+if (file != null)
+    loader.Keep("shop", 3, file);    // only one that started
 ```
 
 From here on all is as with [the loader for components](components.md#call-it-from-c): `game` has the functions that the game gives, and `plugin.Call(...)` calls it. After `-known` you need only the `Module`, as for any other plugin.
 
 **What the phone keeps is safe:**
 
-- `Keep` writes the new file whole before it takes the place of the old one. When the app ends in the middle, the last good one is still there.
+- `Keep` writes the new file whole, and the version before stays beside it. When the app ends in the middle, the last good one is still there. When version 3 does not start, `loader.Find("shop", 0, 2)` gives the one before.
 - The signature is checked at each start, not only after the download. A file that somebody changed on the phone counts as none, and the game downloads it again.
-- The core checks the module once, in `Keep`. Later starts only compare its sum.
+- The core checks a module when it comes. Later starts only compare its sum.
 
 No expert has checked the code for signatures yet. [A SHA-256 in your configuration](use.md#modules-from-a-server) is the other way.
 

@@ -1,0 +1,70 @@
+# Kotlin, Java and Dart and a class with [Guest]
+
+2026-12-27. A plugin in Rust or C gets the class of the game from wit-bindgen, and a script from `ScriptHost`. Somebody in Kotlin, Java or Dart had to name each function by hand and count bytes for a text. What exists for them, what would it take, and what does a call cost?
+
+**In short: Kotlin has it now.** The generator writes `game.kt` beside `game.wit`, with all types of [guests.md](../guests.md), and the app gets no line of C# more. Java and Dart can have the same later: a trial of one text both ways works in each.
+
+## What exists
+
+| | |
+|---|---|
+| [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) | Rust, C, C++, C#, Go, D, Zig, MoonBit. No Kotlin and no Dart. It had Java by TeaVM and took it out, because nobody looked after it |
+| [Kotlin/wit-bindgen](https://github.com/Kotlin/wit-bindgen) | a fork of Kotlin's makers with a folder `crates/kotlin`. No release, and its page does not say how to use it. I read its pages and did not run it |
+| Kotlin's library 2.5 | `componentModelRealloc`, and every module exports `cabi_realloc` by itself |
+| Dart 3.14 | `@pragma('wasm:import')` and, in the library `dart:_wasm`, a memory with loads and stores. Only with `--enable-experimental-wasm-interop` |
+| TeaVM 0.17.1 | `@Import`, `@Export` and `Address` work with garbage collection of WebAssembly too. The memory comes from the host, and `TeaVm.cs` gives it |
+
+## What a file for Kotlin needs
+
+- **Room for arguments.** C# reads them before anything else of the plugin runs. So each call writes to the same place, and nobody frees anything.
+- **Room for results.** C# asks for it with `cabi_realloc`. The plugin copies a text out and gives the room back.
+- **An answer that comes later** has a place of its own, for other calls run meanwhile and end in any order. Kotlin 2.5 frees in any order.
+- **Objects are a class with `close()`.** Kotlin does not say when one is gone. In a struct that the game gives too, an object goes away with the struct, and the class knows that it is closed.
+- **An error is an exception**, `GuestFailed`, in both directions.
+- **Names.** Kotlin's own words get a `_` behind them. What the file uses itself ends in `_0`, which no name of a game can.
+
+The generator for it, `Kotlin.cs`, has some 750 lines as our formatter sets them, 530 without those that hold only a brace, and the 123 lines of `guest.kt`. That is somewhat more than the 600 that we had in mind. Two thirds of it are the values, and the rest is how Kotlin writes a class.
+
+## What it costs
+
+Unity's IL2CPP on x64, `-O3`, one core of a shared machine, the best of 40 rounds with 5,000 calls: `guests FOLDER time` in `test/Guests`. Two runs gave the same within 3%.
+
+| µs for a call | Rust | Kotlin | Kotlin through tools/lower |
+|---|---:|---:|---:|
+| a number both ways | 0.05 | 0.05 | 0.05 |
+| a text of 15 letters both ways | 0.8 | 9.9 | 12 |
+| a list of three structs with 8 fields each, both ways | 8.5 | 68 | 95 |
+
+Half of a text is Kotlin's allocator, which keeps a list of all free places, and the rest reads and writes letter by letter. A phone is some 3 to 6 times slower. Fifty texts in a frame would take 1.5 to 3 ms there, an estimate.
+
+| Zipped, KB | Kotlin | through tools/lower |
+|---|---:|---:|
+| a function that adds up a list | 8.7 | 13.0 |
+| the same, and asks the game for a number | 8.7 | 13.1 |
+| `shop.kt` of [the sample](../../samples/one-game): texts, structs, an object, an answer that comes later | 23 | 31 |
+| the same shop in Rust, C++, Go | 8.5, 15, 716 | |
+
+What a plugin does not use is not in it.
+
+**Binaryen behind the compiler is worth it.** Kotlin's compiler puts nearly no function into another one. With `wasm-opt` the test plugin went from 54 to 24 KB zipped, and a text from 4,900 steps to 2,200. Leave out its option `--fast-math`: with it `isNaN()` said false.
+
+## How it is tested
+
+`test/Guests` asks a plugin in Kotlin what it asks the one in Rust: 171 checks with every type both ways, errors, objects, answers that come later, 100 calls by turns in random slices, and what the plugin offers. It runs twice, plain and through `tools/lower`, on .NET and as IL2CPP code. `test/AttackGuests` compiles the files for 73 classes with nasty names. `test/Faults/guests.py -name Kotlin` plants 10 faults, and all are noticed.
+
+## What Java and Dart would take
+
+One text both ways, written by hand, against the class `Kinds`, on .NET 10:
+
+| | Steps | µs | What is in the way |
+|---|---:|---:|---|
+| Kotlin, generated | 2,200 | 7.5 | |
+| Dart | 2,400 | 8.4 | the option is an experiment, and `dart:_wasm` is a library for Dart's makers. Each version can change it |
+| Java, TeaVM | 3,600 | 14 | someone has to own a part of the memory that TeaVM also uses. UTF-8 pulled in a function for JavaScript that `TeaVm.cs` does not give; nothing called it |
+
+- **Neither needs C# in the app.** Each needs a generator like `Kotlin.cs`, some 500 to 700 lines. The layout of values could be shared, a third of it.
+- **Java** has no unsigned numbers and no type that says null, so `uint` would be a `long`, and `int?` an `Integer`.
+- **Dart** has no numbers but `int` and `double`, so the file has to look whether a `byte` fits.
+- **Recommendation: wait** until somebody writes a plugin in one of them. Dart first when its option is no experiment any more.
+
+Not tried: Gradle, Kotlin before 2.5, a phone, and `wasm-tools component new` on a plugin in Kotlin.

@@ -7,6 +7,6 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Started.cs;../../../../samples/two-engines/QuickJs.cs;../../../../samples/two-engines/IScripts.cs;../../../../tools/scripts/csharp/Utf8.cs;../../../../src/WasmCore/*.cs" />
+    <Compile Include="Started.cs;../published-quickjs/QuickJs.cs;../published-quickjs/IScripts.cs;../../../../tools/scripts/csharp/Utf8.cs;../../../../src/WasmCore/*.cs" />
   </ItemGroup>
 </Project>

@@ -12,7 +12,7 @@ const stage = () => spawnSync(process.execPath, [path.join(windows, "unity/stage
 let bad = 0;
 const check = (what, is) => { if (!is) { console.log("FAILED stage.mjs: " + what); bad = 1; } };
 
-for (const file of execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "LICENSE", "src", "unity", "plugins/wasi", "plugins/files", "samples", "tools"], { cwd: project, encoding: "utf8" }).trim().split("\n")) {
+for (const file of execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "LICENSE", "src", "unity", "plugins/wasi", "plugins/files", "plugins/guests/engines", "samples", "tools"], { cwd: project, encoding: "utf8" }).trim().split("\n")) {
   if (!fs.existsSync(path.join(project, file))) continue;
   const bytes = fs.readFileSync(path.join(project, file));
   fs.mkdirSync(path.dirname(path.join(windows, file)), { recursive: true });

@@ -206,11 +206,11 @@ namespace WasmCore
         // Whether vectors came up in this function. From then on every copy is of both halves.
         bool wide;
 
-        // An operation that needs more than three numbers: they stand in a second instruction.
+        // An operation that needs more than three numbers: they stand behind it.
         void Pair(int op, int d, int x, int y, int p, int q, int r, int s)
         {
             Emit(op | Op.TwoInstructions, d, x, y);
-            Emit(p, q, r, s);
+            More(p, q, r, s);
         }
 
         void Simd(int op)
@@ -311,7 +311,12 @@ namespace WasmCore
         // The upper halves of the registers.
         internal long[] High()
         {
-            return high ?? (high = new long[Stack.Length]);
+            if (high == null)
+            {
+                Take(Math.Max(0, Stack.Length - Cell.Window - 1024) * 8L, "registers");
+                high = new long[Stack.Length];
+            }
+            return high;
         }
 
 #if !WASM_NO_PIECES

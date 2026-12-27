@@ -55,12 +55,11 @@ namespace WasmCore
         {
             int count = Y,
                 after = P,
-                over = cn;
+                over;
             store.Room((clauseCount += count) * (long)Region.Bytes);
             FuncType type = Block;
             Flush(n);
-            over = cn;
-            Emit(Op.Br, -1, 0, 0);
+            over = Leap(Op.Br, 0, 0);
             var clauses = new Region[count];
             P = X;
             for (int i = 0; i < count; i++)

@@ -4,11 +4,13 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 **For you** if your game or server has to take new rules, events or plugins without a new version of the app, also on iPhones.
 
+**See it in a minute,** in a clone of this repository with the .NET SDK 10: `dotnet run -c Release --project samples/try`. A plugin in C fills a chest, a script in JavaScript asks the player and sells a potion, an event of 513 bytes chooses an offer for three players, and the engine stops a plugin that never ends. Each says what it costs.
+
 **It is not** for heavy work in each frame, because it interprets and makes no machine code. Where your program may make machine code, on a server or a PC, an engine that compiles, such as [Wasmtime](https://wasmtime.dev), is many times as fast. It is no script language: QuickJS or Lua run on it as modules. It is not finished: there is no release yet.
 
 | | |
 |---|---|
-| **Small** | its C# files add 69 KB to a game's download, with the validator. The Unity package adds 119 to 189 KB, and components or one class for all guests come on top. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | its C# files add 72 KB to a game's download, with the validator. The Unity package adds 127 to 198 KB, and components or one class for all guests come on top. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes 2.4 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, on the mean of eight. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -16,11 +18,12 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 ## Begin here
 
-To see it work first, go to [Try it](#try-it): five minutes, with .NET alone.
+For a plugin in a project of your own, go to [Try it](#try-it): five minutes, with .NET alone.
 
 | You are | Read |
 |---|---|
 | a Unity programmer who wants one plugin in a game | [WebAssembly in Unity](unity/README.md) |
+| a Unity programmer who wants to change rules as text, in JavaScript or Lua | [Your first script](unity/first-script.md) |
 | a Unity programmer who wants the smallest app, and the rest from a server | [The smallest app](unity/settings.md#the-smallest-app) |
 | somebody whose build runs in the editor and fails on a phone | [On the phone](unity/first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) |
 | somebody who saw it run and wants to know the rest of the C# | [How to use it](docs/use.md) |
@@ -41,7 +44,25 @@ You need the [.NET SDK 10](https://dotnet.microsoft.com/download) and no other t
 git clone https://github.com/emindeniz99/csharp-wasm-core
 ```
 
-Stay in the folder that `csharp-wasm-core` lies in, and make a new project beside it:
+Stay in the folder that `csharp-wasm-core` lies in. This plays a plugin in C, a script in JavaScript that asks the player, an event of 513 bytes, and a plugin that never ends:
+
+```sh run
+dotnet run -c Release --project csharp-wasm-core/samples/try
+```
+
+Each says what it costs. A part of it, on a server's processor:
+
+```
+2. The same plugin never ends
+   Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+   The game goes on after 12 ms: you choose how many steps a call may take
+
+3. A script in JavaScript, shop.js, sells a potion and waits for the player
+   [Ada has 12 points. A potion for 20 gold? yes / no]
+   Ada has 62 points and 40 gold
+```
+
+[Its files](samples/try/Program.cs) are short. For a plugin of your own, make a new project beside `csharp-wasm-core`:
 
 ```sh run
 dotnet new console -o hello
@@ -81,7 +102,8 @@ Hello from the plugin
 
 - **The download.** MoonSharp, a Lua in C#, adds 1.2 MB to a game, or 0.85 with the stripping level High ([measured](docs/lua.md#the-numbers)). With this core a script engine is a file of 0.1 to 0.3 MB that comes when the game needs it.
 - **iPhones.** An app from the App Store may not make machine code while it runs, and a native engine is a library that you build for each platform. This core is C# that Unity compiles with the game.
-- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS with Unity's Burst is [about as fast as this core](docs/research/2026-12-27-in-real-players.md), on an Android phone 12 % faster. [All numbers, and what they do not show](docs/research/2026-12-26-speed.md): measure your own game.
+- **Do iOS and Android not have an engine for this already?** They do, and for a web page or a mini game in a web view it is the better one: it makes machine code. Your C# reaches it only through a native plugin for each platform, and a web view and Android's sandbox live in another process, so an answer comes later. JavaScriptCore inside an iPhone app interprets too, since iOS 18.4. It took 1.4 times the time of this core on a PC. [What each gives, with sources, and when to take it](docs/phones-engine.md)
+- **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS with Unity's Burst runs some programs in C faster. On the mean of 18 programs it [takes 1.25 times as long as this core on an Android phone, 1.14 on an iPad](docs/research/2026-12-27-in-real-players.md). [All numbers, and what they do not show](docs/research/2026-12-26-speed.md): measure your own game.
 
 ### The rules of the stores
 
@@ -90,7 +112,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 - **Apple** lets an app download interpreted code when it does not change what the app is for, does not get around the security of the system, and opens no store for other apps ([license agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/), 3.3.1(B)). [Guideline 2.5.2](https://developer.apple.com/app-store/review/guidelines/#2.5.2) forbids code that "introduces or changes features or functionality of the app". As we read both, new events and rules for the same game are allowed, and another game is not.
 - **Google Play** forbids downloaded machine code and `.dex` files, not what runs in an interpreter, as long as it breaks none of the other rules ([policy](https://support.google.com/googleplay/android-developer/answer/16559646)).
 
-**Modules of strangers:** nobody from outside has attacked the engine yet. [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
+**Plugins of others:** [what they can do and what stays your work](docs/plugins-of-others.md). Nobody from outside has attacked the engine yet: [SECURITY.md](SECURITY.md) says what was tried and what counts as a hole.
 
 ## Use
 
@@ -107,13 +129,13 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 
 - **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [two modules of 23 and 4 KB](docs/use.md#programs-with-files).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
-- **One class for every guest:** plugins in Rust, C, C++ and Go, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [docs/guests.md](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
+- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
-- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 67 to 98 KB to a game that has the define, and nothing to others.
+- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 68 to 100 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
-**Two tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game. It ran 7 to 10 times as fast on a PC, and QuickJS adds some 0.3 MB to the game that way. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app.
+**Two tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game. Scripts ran [6 to 8 times as fast on a phone, an iPad and a Mac](docs/research/2026-12-27-in-real-players.md#modules-as-c), and QuickJS adds some 0.3 MB to the game that way. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app.
 
 ## What it runs, and what each part adds
 
@@ -123,12 +145,12 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 | ARM64, `-Os`, as small Android builds have it | Minimal, Unity's default | High |
 |---|---:|---:|
-| The core alone, as sources | 64 | 55 |
-| The same with the validator | 69 | 61 |
-| Tiny: the package for modules from a server | 119 | 110 |
-| Full: the package with all of WebAssembly 3.0 | 189 | 181 |
+| The core alone, as sources | 68 | 59 |
+| The same with the validator | 72 | 65 |
+| Tiny: the package for modules from a server | 127 | 117 |
+| Full: the package with all of WebAssembly 3.0 | 198 | 192 |
 
-The largest parts that a game can leave out: Typed references (26 KB), Objects (19 KB), Unity components (18 KB), SIMD (13 KB), Validator (12 KB), Services (12 KB).
+The largest parts that a game can leave out: Typed references (23 KB), Unity components (23 KB), Objects (19 KB), Services (13 KB), SIMD (11 KB), Validator (11 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.
 

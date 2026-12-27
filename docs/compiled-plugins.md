@@ -1,0 +1,137 @@
+# Your class in a compiled plugin
+
+Plugins in Rust, C, C++, Go and Kotlin use [a class of your game](guests.md) as if it were one of theirs. A tool writes their side, so nobody counts bytes. This page is for the programmer of the game and for who writes the plugin.
+
+| You want | |
+|---|---|
+| to start a plugin with your class | [In the game](#in-the-game) |
+| the files and the tool for your language | [In the plugin](#in-the-plugin), [Kotlin](#kotlin) |
+| to call functions of the plugin with texts and lists | [Call what a plugin offers](#call-what-a-plugin-offers) |
+| a method whose answer comes later | [Calls that wait](#calls-that-wait) |
+| what is left of a plugin after an error | [After an error](#after-an-error) |
+
+## In the game
+
+```csharp
+var host = new GuestHost(); // what C# keeps for this plugin
+var plugin = new Instance(module, game.AddTo(new Imports(), host));
+plugin.Call("sword");
+```
+
+**Each instance gets a `GuestHost` of its own,** the next version of a plugin too. A second instance with the host of the first is an error, for it could reach the objects of the first by their numbers.
+
+**Each plugin gets a `Store` of its own,** as above, where `Instance` makes one. To set its limits, give it one: `new Instance(module, imports, new Store(limits))`. [One store or many](stores.md) says when modules share one.
+
+**[A new version](new-version.md)** gets a `Store` and a `GuestHost` of its own. That page has the change from one to the other while the game runs.
+
+## In the plugin
+
+**The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.kt`, `guest.kt`, `game.d.ts`, `game.d.lua` and `game.pyi`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
+
+[wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.58 makes the guest's side of `game.wit`:
+
+| Language | |
+|---|---|
+| Rust | `wit_bindgen::generate!({ path: "game.wit", world: "guest" });` |
+| C | `wit-bindgen c game.wit`, then compile the files with wasi-sdk |
+| C++ | `wit-bindgen cpp game.wit`, C++23 |
+| Go | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
+| C#, D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
+| AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
+| TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
+
+In C the names are long, such as `guest_game_game_pay`. A `#define` for each function that you use is friendlier than one more generator.
+
+**Java and Dart** have no such file. [The report](research/2026-12-27-kotlin-from-the-class.md) says what they would take. Until then name each function by hand, with numbers alone.
+
+The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
+
+## Kotlin
+
+Kotlin needs no wit-bindgen: `game.kt` has the class, and `guest.kt` what all such files share. This is [the plugin of the sample](../samples/one-game/plugin/shop.kt):
+
+```kotlin
+import guest.GuestFailed
+import guest.game.*
+import kotlin.wasm.*
+
+@OptIn(ExperimentalWasmInterop::class)
+@WasmExport
+fun shop() {
+    for (offer in game.offers()) {
+        try {
+            game.pay(offer.price)
+            game.log("bought ${offer.name}, ${game.gold} gold left")
+        } catch (e: GuestFailed) {
+            game.log("no ${offer.name}: ${e.message}")
+        }
+    }
+    game.find("Ada")!!.use { hero ->
+        if (game.ask("Heal ${hero.name}?", listOf("yes", "no")) == 0) hero.heal(50)
+    }
+}
+
+fun main() {}
+```
+
+- **Compile all the files together** with Kotlin 2.5 for `wasm-wasi`: `plugins/guests/kotlin.sh shop.wasm game.kt guest.kt shop.kt` does it. Take Binaryen behind it, as that script does. Without it the plugin is twice as large and takes twice as long.
+- **Close each object of the game**, best with `use { }`. Kotlin does not tell when one is gone, and a plugin may hold 10,000. A list of heroes is a list of objects to close. A hero that you give away in a struct is closed for you.
+- **`[GuestCanFail]` throws a `GuestFailed`.** Arguments with a default can be left out.
+- **The app gives it WASI** for some random bytes: `new Wasi().AddTo(imports, module)`. It has garbage collection and exceptions, or takes the file through [tools/lower](../tools/lower/README.md).
+- **A call with numbers costs as much as in Rust, one with texts ten times as much:** 10 µs for a text both ways on a PC, for Kotlin's own memory is slow. So ask for a list once and not for each entry.
+- **What the plugin offers:** `market.kt` has an interface `Market`. Set `market = object : Market { ... }` in `main`, and let the game run `main` before the first call, with `Wasi.Run(plugin)`. Throw a `GuestFailed` for an error.
+
+## Call what a plugin offers
+
+A class with `[GuestExports]` is the other direction: you write the methods without a body, and the generator writes them.
+
+```csharp
+[GuestExports("market")]
+public sealed partial class Market
+{
+    public partial Offer[] Offers(int level);
+
+    [GuestCanFail]
+    public partial string Buy(string name);
+}
+```
+
+```csharp
+var market = new Market(plugin); // an Instance
+Offer[] offers = market.Offers(3);
+string thanks = market.Buy(offers[0].Name);
+```
+
+- **For who writes the plugin** there is `market.wit`, written with the other files. It has `export market;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it, and Kotlin has the interface in `market.kt`.
+- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `[GuestExports("")]` is for functions that stand in the world itself, as `export fetch: func(...)`. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` made a plain module of it.
+- **With `[GuestCanFail]`** the plugin gives a `result`, and its error is a `GuestFailed` in C#. The plugin goes on after it. A `WasmTrap` ends a plugin, as everywhere.
+- **The constructor looks for each function**, and a missing one is an error there. `new Market(plugin, canLack: true)` is for plugins that are older than the game: ask `market.Has(nameof(market.Buy))` first.
+- **The types** are those of [the table](guests.md#the-types), without objects of the game and without `Task`. A plugin that waits for an answer inside of such a call ends in a trap; begin its function with `plugin.Begin` instead.
+- **What the plugin gives is checked** like what it gives to a class with `[Guest]`. The limit `MostBytes` is that of the `GuestHost` that you can pass to the constructor.
+
+Scripts do not need this: [`scripts.Call("onHit", hero, 5)`](script-host.md#run-and-call) calls any function of theirs.
+
+## Calls that wait
+
+A function that answers later needs `Begin` in place of `Call`, and `host.Update()` in each frame:
+
+```csharp
+Execution call = plugin.Begin("shop");
+
+void Frame()    // in each frame, such as from Update of the object that has the plugin
+{
+    host.Update();
+    if (call != null && call.RunFor(2))
+        call = null;
+}
+```
+
+In Unity, with the component: `b.Begin("shop", null)`, and `host.Update()` in an `Update` of yours. [Why no coroutine](../unity/README.md#saved-states-and-pausing).
+
+**Several calls at a time.** While one call stands in the middle of its work, at the end of a `RunFor`, no other one of the same store may come in: it can stand in its `malloc`. `host.Update()` keeps answers back until then, a plain `Call` is an error, and a call that began earlier goes on when the newest has ended. A call that waits for an answer lets others begin.
+
+## After an error
+
+When the task fails and the method has no `[GuestCanFail]`, `Update` throws its exception and the call of the plugin ends. When you stop a call that waits, its answer is thrown away.
+
+**The plugin goes on,** when it exports its stack: add `-Wl,--export=__stack_pointer` for C and C++, and `RUSTFLAGS="-C link-arg=--export=__stack_pointer"` for Rust. A call that an exception, a trap or `Stop` ends leaves the plugin's own stack in its memory where it stood. C# puts it back when no call is open. Without the export some hundred or thousand of such calls use the stack up, so make a new instance after each. A component that `join.wasm` made plain has no such export. What the call had taken with `malloc` stays taken in either case.

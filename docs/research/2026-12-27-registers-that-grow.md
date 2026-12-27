@@ -1,6 +1,6 @@
 # Registers that begin small
 
-**A new store takes 55 KB in place of 1,191, and is there after 11 µs in place of 147. Programs are as fast as before.** The code waits for [the fast form](2026-12-26-is-our-fast-form-right.md), because both change how a call finds its registers. Until then it is a patch: [registers.patch](scripts/registers-that-grow/registers.patch).
+**A new store takes 55 KB in place of 1,191, and is there after 11 µs in place of 147. Programs are as fast as before.**
 
 | | before | with it |
 |---|---:|---:|
@@ -33,7 +33,3 @@ Whoever changes the main loop has to measure it as IL2CPP code, with `bench/spee
 ## Tests
 
 On the fast form at a5e78c37 with the core at 6135e837: `test/check.sh` and `test/il2cpp.sh safety stacks use`, all right. On f807f4d4: `test/Use` and the planted faults, all noticed. The new cases let registers and places grow while calls stand below, through a C# function, in slices, at the end of a function, and for a stack of a plugin that comes back further up.
-
-## To take it in
-
-After the fast form is in: `git apply --3way docs/research/scripts/registers-that-grow/registers.patch`, then `test/check.sh`, `bench/count.sh` and `bench/layouts.sh`. The patch has its pages too: `net.md`, `security-check.md` and `how-it-works.md`. It also sets the size of a function behind its code, which [the second look at the cells](2026-12-27-second-look-at-the-cells.md) asked for.

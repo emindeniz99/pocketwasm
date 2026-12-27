@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using WasmCore;
@@ -1772,12 +1773,15 @@ static class New
                     };
                     var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
                     All_(root, "", files);
-                    if (string.Join("|", again.FileNames()) != string.Join("|", files.Keys))
+                    if (
+                        string.Join("|", again.FileNames().OrderBy(x => x, StringComparer.Ordinal))
+                        != string.Join("|", files.Keys)
+                    )
                         bad =
                             "step "
                             + i
                             + ", after an end: "
-                            + string.Join("|", again.FileNames())
+                            + string.Join("|", again.FileNames().OrderBy(x => x, StringComparer.Ordinal))
                             + ", want "
                             + string.Join("|", files.Keys);
                     else

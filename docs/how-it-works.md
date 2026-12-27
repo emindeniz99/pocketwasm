@@ -46,30 +46,29 @@ local.get $at   [i32 i32]          i32.add         [i32]           local.set $s 
 
 **3. `new Instance`: a module gets a place.** Everything of an instance lives in a `Store`, and has a number there: functions, globals, tables, types. The constructor finds the imports (`Imports.Find`), makes what is the module's own (`Instance.Make`), fills tables and memory from the segments and runs the start function. Instances of one store can use each other's things and share the limits.
 
-**4. `Compiler.Compile`: stack code to register code, at the first call.** Parameters, variables and operands become registers in one row. An operand that only copies a variable, or is a constant, gets no instruction. A comparison goes into the jump behind it. The 18 operations of the example become 7 instructions:
+**4. `Compiler.Compile`: stack code to register code, at the first call.** Parameters, variables and operands become registers in one row. An operand that only copies a variable, or is a constant, gets no instruction. A comparison goes into the jump behind it. The 18 operations of the example become 6 cells:
 
 ```text
-      Op        D  A  B
-0     Loop                  the place that the jump goes back to; it looks at the fuel
-1     i32.load  4  0  0     r4 = memory[r0 + 0]
-2     i32.add   2  2  4     r2 = r2 + r4
-3     AddConst  0  0  4     r0 = r0 + 4
-4     AddConst  1  1 -1     r1 = r1 - 1
-5     BrIf      0  1        when r1 is not 0, go to 0
-6     Return       2        r0 = r2, back to the caller
+      Op        D  A  C
+0     i32.load  12 0  0     r12 = memory[r0 + 0]
+1     i32.add   2  2  12    r2 = r2 + r12
+2     AddConst  0  0  4     r0 = r0 + 4
+3     AddConst  1  1 -1     r1 = r1 - 1
+4     BrIf         1 -5     when r1 is not 0, go back 5 cells from the next one
+5     Return       2        r0 = r2, back to the caller
 ```
 
-r0 is `$at`, r1 `$n`, r2 `$s`; r3 and up are operands. 3 variables, 6 registers in all (`Function.Locals`, `Function.Frame`).
+r0 is `$at`, r1 `$n`, r2 `$s`. A function with a loop has 8 registers behind its variables for constants that the loop uses (`Compiler.Kept`); this one uses none. r11 and up are operands (`Function.Locals`, `Function.Frame`). `Compile` goes through a function once, and begins again when it finds out on its way that there is a loop, that a jump is longer than 16 bits, or that there are more than some 4,080 registers (`again`).
 
-**5. `Store.Run`: one loop, one `switch`.** `Store.Call` puts the arguments into registers and calls it. A call from one function to the next does not recurse in C#: `Run` notes where to go on in `Store.frames` and goes on with the other function, whose registers begin where the arguments stand. Operations that few programs use are behind `Store.Rare`: `Store.Objects`, `Store.Simd`.
+**5. `Store.Run`: one loop, one `switch`.** `Store.Call` puts the arguments into registers and calls it. A call from one function to the next does not recurse in C#: `Run` notes where to go on in `Store.frames` and goes on with the other function, whose registers begin where the arguments stand. Operations that few programs use are behind `Store.Rare`: `Store.Range`, `Store.Objects`, `Store.Simd`.
 
 **6. `Heap.cs`: objects.** Modules with garbage collection make structures and arrays. They live in one `int[]` of the store (`Store.Allocate`), and `Store.Collect` finds out which are still needed.
 
 ## How things are laid out
 
-**An instruction** is a struct `Ins` with four `int`: `Op`, `D` (the result, or where a jump goes), `A` and `B` (two registers, or a constant). Some need more numbers; these stand in a second instruction behind them, which never runs by itself.
+**A cell** is a `long`, and the code of a function is a list of them (`Cells.cs`). From the lowest bit: the operation (8 bits), `D`, the register of the result (12), `A`, a register that is read (12), and `C` (32): a second register, a constant, an offset, a function, or how far a jump goes, counted from the next cell. Most instructions are one cell. The rare ones are two and have the four whole numbers of the struct `Ins` (`Compiler.Emit`, `Cell.Read`); some have two more cells with numbers behind them (`Compiler.More`), which never run by themselves.
 
-**A register** is a `long` in `Store.Stack`; the one that the code calls r2 is `Stack[fp + 2]`. An `i32` or `f32` uses the lower half, and **the upper half can hold anything**: each reader casts to `int`, and `Bits.Clean` does so where a value goes to C#. Floating point is kept as its bits. The upper 64 bits of a vector stand at the same place of a second array, `Store.High`.
+**A register** is a `long` in `Store.Stack`; the one that the code calls r2 is `Stack[fp + 2]`. The main loop sees them as a `Span` of always 4,096, so a number of 12 bits needs no check. A function with more registers copies the others in and out (`Compiler.In`, `Compiler.To`), and the stack is 4,096 longer than `Limits.Registers` says. An `i32` or `f32` uses the lower half, and **the upper half can hold anything**: each reader casts to `int`, and `Bits.Clean` does so where a value goes to C#. Floating point is kept as its bits. The upper 64 bits of a vector stand at the same place of a second array, `Store.High`.
 
 **A reference is a number**, so a table is an `int[]` and null is 0, the same as a fresh register:
 
@@ -107,10 +106,12 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 
 | Promise | Made in | Relied on in | If not |
 |---|---|---|---|
-| No instruction names a register from `Frame` on | `Compiler.Push` keeps the maximum | `Store.Run` compares `fp + Frame` with the stack once, at `Enter` | registers of nobody, or the end of the array |
+| No instruction names a register from `Frame` on | `Compiler.Push` keeps the maximum | `Store.Run` compares `fp + Frame` with `Limits.Registers` once, at `Enter` | registers of nobody. Never the end of the array: the window of 4,096 fits behind each place that `Enter` lets through |
+| Each jump lands on the first cell of an instruction | `Compiler.Aim`, `Compiler.Patch` | `Store.Run` | it runs other cells, or numbers that are no code. Each of them still can only do what an instruction may, and none is outside of the array: `Store.Run` looks at the place at each jump, call and longer instruction |
+| The last cell of a function does not go on | `Compiler.Compile` adds it | `Cell.At`, **which has no check in a program of IL2CPP** | it reads what is behind the array, and the process can end |
 | Operands that a call, a range or a jump takes stand in a row, in their own registers | `Compiler.Flush`, `Compiler.Take`, `Compiler.Ready` | `Store.Run`, `Store.Range` | wrong arguments |
 | An operand that stands for a variable gets its old value before the variable changes | `Compiler.Set` with `copies` and `next` | everywhere | a wrong value |
-| Two operations become one only when no jump comes between them | `Compiler.Condition`, `Compiler.Set`, and the case `RefCast` in `Compiler.Objects`: they ask `last` and `target`, which `Compiler.Patch` and `Compiler.Emit` keep | `Store.Run` | a wrong comparison. **A cast that is left out wrongly breaks the promise about references. The worst fault so far was here**, in a module that the validator rightly took |
+| Two operations become one only when no jump comes between them | `Compiler.Condition`, `Compiler.Set`, and the case `RefCast` in `Compiler.Objects`: they ask `last` and `target`, which `Compiler.Patch` and `Compiler.Put` keep, and `constantAt`, `copyAt`, `sumAt`, `leaped`, the places of the cells that can still be joined | `Store.Run` | a wrong comparison. **A cast that is left out wrongly breaks the promise about references. The worst fault so far was here**, in a module that the validator rightly took |
 | Memory 0 is in use, whenever nothing else was said | `Compiler.Reach` and `Compiler.Reached` around each access to another one | `Store.Run` keeps the list of pieces in a variable | reads and writes another memory of the module |
 | An address of 64 bits, or a memory with pages of 1 byte, gets its check before the access | `Compiler.Reach`: `Narrow`, `CheckPlace` | the loads and stores | another place, still in a piece of this memory |
 | A function with a vector is marked | `wide` in `Compiler.Compile` | copies of registers take the upper halves only then | half a vector |
@@ -130,6 +131,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 
 - `Store.Run` reads `Main.Words` again after everything that can make the memory grow: a call of C#, `memory.grow`, a return. A growing memory gets a new list, and writes to the old one would be lost.
 - `Store.Collect` takes each number in a register for a reference. That can keep an object too long, never free one too early, **as long as all live registers lie below `used`**: `Store.Objects` gives the end of the frame, `Store.CallHost` the end of the arguments. `-1` means that references stand somewhere else, so nothing may be collected.
+- The pieces of a memory are never null where `Memory.In` reads, and each has 16,384 words. il2cpp makes no check there.
 - `Fuel` is what is left **plus `pc`** while `Store.Run` works. Whoever leaves `Run`, or calls something that looks at the fuel, takes `pc` off before and adds it after.
 
 **From the game to the core**
@@ -142,12 +144,12 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 
 | Limit | Counted in | |
 |---|---|---|
-| Steps, `Limits.Fuel` | `Store.Run`: `pc++` pays for an instruction, and a jump changes `Fuel` by its length, so what it skips costs nothing. `Loop` and `Enter` look whether some are left | Work whose size a module chooses pays with `Store.Spend` before it begins: ranges, compiling, collecting, growing, catching. C# functions pay with `Call.Spend` |
-| Memory, `Limits.Bytes` | `Store.Take`, and `Store.Has` before something that can still fail | memories, tables, objects, code (16 bytes an instruction), functions, globals, types, segments, exceptions, joined modules. `Memory.Grow` counts what a module asked for, not what it touched |
+| Steps, `Limits.Fuel` | `Store.Run`: `pc++` pays for an instruction, and a jump changes `Fuel` by its length, so what it skips costs nothing. Each jump that is made and `Enter` look whether some are left; a loop costs nothing by itself | Work whose size a module chooses pays with `Store.Spend` before it begins: ranges, compiling, collecting, growing, catching. C# functions pay with `Call.Spend` |
+| Memory, `Limits.Bytes` | `Store.Take`, and `Store.Has` before something that can still fail | memories, tables, objects, code (8 bytes a cell), functions, globals, types, segments, exceptions, joined modules. `Memory.Grow` counts what a module asked for, not what it touched |
 | Not in it | | copies for a C# function, which only have to fit beside the rest (`Store.Fits`), the file, the lists of `Module` (`maxBytes`), the stack of the store, and what reading and compiling take for a moment |
 | Garbage, in WebGL only | `Store.Drops` in `Garbage.cs`: before each function of C#, and where the main loop drops something | what C# uses more than at the start of the call, or of this part of a paused one, may be 256 MB beside what the store counts. Unity collects between two frames only |
 | Registers and depth, `Limits.Registers`, `Limits.Depth` | `Store.Run` at `Enter` and `Call` | the stack of the thread does not grow with them |
-| C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow. From the fifth turn on the main loop hands the call to `Store.Turns` and is not on the stack while C# runs: in a build with -O0 it takes 19 KB there. Each store counts its own turns |
+| C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow. From the fifth turn on the main loop hands the call to `Store.Turns` and is not on the stack while C# runs: in a build with -O0 it takes 19 KB there. All stores on a thread count together: `Store.here`, the one static field of the core that changes (`Visit.cs`) |
 | Work of the validator | `Validator.Work` | in proportion to the file, with a fixed amount on top |
 | Fixed sizes | `Module.ReadType`, `Validator.Body`, `Module.ReadGroup`, `Memory.Grow`, `Table.Grow`, `Store.NewArray` | 1,000 parameters, 50,000 variables, 10,000 fields, 4 GB, 2^28 elements, 1 GB for an array |
 
@@ -159,6 +161,7 @@ A count that is taken first and a check that throws after it was the most common
 - **Where a trap was** is known because the main loop calls `Store.At` before it does something that can trap, and `Store.Trap` where it finds one itself. `Store.Call`, `Store.Go` and `Store.Enter` give the calls to the trap in the filter of a `catch` (`Store.Note`). .NET runs all filters before the first `finally`, IL2CPP one after the other, so the filter puts `depth` back itself.
 - **An exception of the module** (`throw`) goes through waiting functions in `Store.Unwind`, and through C# functions between them as a `WasmTrap` with the exception in it (`Store.Called`). When nobody catches it, it reaches the game with the kind `Exception`.
 - **An exception of a C# function** passes the module unchanged. No module can catch it.
+- **Registers that grow** (`Store.Need`, and `Store.Reach` for the places of calls). The main loop keeps the array in a variable and never looks at the field again: a second assignment there cost all programs 13 percent as IL2CPP code. So it ends when a new array came (`Store.again`), and `Store.Further` begins it anew at the function that stands at `depth`. Whoever writes behind the registers of the last function calls `Need` first.
 - **A pause** leaves everything where it is: registers in `Store.Stack`, places in `Store.frames`. `Store.Pause` adds the last place, and `Store.Go` begins there. Other calls work above it. When another paused call begins or goes on, `Store.MakeRoom` moves the registers and frames of the first one to arrays (`Execution.Registers`, `Frames`) and brings them back later, at another place too: then it adds the difference to each `fp`. So at most one paused call lies on the stack, and `Store.apart` has the others, where the collector, `Joiner` and `Store.Notify` have to look as well. `Store.IsTurnOf` says who may go on, by the pile that begins at `Store.standing`. Until the call ends or `Execution.Stop` gives it up, `Instance.Save`, `Instance.Restore` and `Instance.Link` refuse (`Store.Idle`).
 - **A saved state** has memory, globals, tables and which segments are gone. It has no objects, no C# objects and no functions of others: `Instance.Save` refuses then. `SavedStart` keeps one in a file. What C# functions did at the first start does not happen again, and random numbers that the module drew stay the same.
 - **A joined module that left** leaves functions that trap at its numbers (`Store.Part`), and the next one of the same caller and type gets the number. So `Store.Runs` has to know each place where one of its functions can still go on: waiting frames, paused calls, stacks, and the function that calls the joiner right now, which is in no frame.
@@ -204,21 +207,21 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 <!-- made by tools/how-it-works.py -->
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
-| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,105 | 1.6 | the words that all others use: `Ins`, `Function`, `Call` |
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,136 | 1.7 | the words that all others use: `Ins`, `Function`, `Call` |
 | 2 | `Reader`, `Module` | 1,354 | 2.0 | nothing is read beyond the end, no list is longer than the file |
-| 3 | `Validator`, `References`, `Objects` | 2,200 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
-| 4 | `Compiler` | 1,034 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
-| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,476 | 3.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
-| 6 | `Memory`, `Memories` | 727 | 1.1 | sizes near 2^31 and 2^32, values across two pieces |
+| 3 | `Validator`, `References`, `Objects` | 2,192 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
+| 4 | `Compiler`, `Cells` | 1,477 | 2.2 | the second table above. Take your time with `last`, `target`, `copies` and `clean`, and with who writes which bits of a cell |
+| 5 | `Interpreter`, `Store`, `Visit`, `Numerics`, `Trace` | 2,716 | 4.0 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 6 | `Memory`, `Memories` | 739 | 1.1 | sizes near 2^31 and 2^32, values across two pieces |
 | 7 | `Instance` | 390 | 0.6 | the order of what is made, and what a failure in the middle leaves |
-| 8 | `Heap`, `Exceptions`, `Lowered`, `LoweredHeap`, `Garbage` | 1,681 | 2.5 | what the collector sees, and when |
-| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,368 | 3.5 | what waits while something else runs or goes |
-| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,204 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
-| 11 | `Services`, `Wasi` | 782 | 1.1 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
-| 12 | `Browser`, `Glue`, `Counter` | 1,749 | 2.6 | only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted |
-| 13 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
+| 8 | `Heap`, `Exceptions`, `Lowered`, `LoweredHeap`, `Garbage` | 1,676 | 2.5 | what the collector sees, and when |
+| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,392 | 3.5 | what waits while something else runs or goes |
+| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,224 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
+| 11 | `Services`, `Wasi` | 795 | 1.2 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
+| 12 | `Browser`, `Glue`, `Counter` | 1,755 | 2.6 | only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted |
+| 13 | `Simd` | 993 | 1.5 | much, and simple: one operation after the other |
 | 14 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
-| | all | 20,136 | 30 | |
+| | all | 20,917 | 31 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

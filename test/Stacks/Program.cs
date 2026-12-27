@@ -220,6 +220,7 @@ static class Program
             Check(ends("thrown") == "300", "exceptions that leave 300 stacks: " + ends("thrown"));
 #endif
             // Wherever a stack begins or goes on, there is room or it is a limit.
+            FieldInfo behind = typeof(Store).GetField("unclean", BindingFlags.NonPublic | BindingFlags.Instance);
             var limits = new[]
             {
                 new Limits { Depth = 14, Fuel = 100000 },
@@ -234,6 +235,9 @@ static class Program
                     if (i % 100 == 0)
                         one = made(limit);
                     string got = ends("deep", i / 200, i / 2 % 100 / 4, i % 2);
+                    // The array of the registers is longer than the limit, so nothing fails by itself when a stack goes behind it.
+                    if ((int)behind.GetValue(one.Store) < 4096)
+                        Check(false, "registers behind the limit");
                     if (got == "0" || got == "1")
                         good++;
                     else if (got == "Limit: call stack exhausted")
@@ -463,6 +467,26 @@ static class Program
                 return "no end";
             });
         }
+#if !(WASM_COMPILED || WASM_SWITCHING)
+        // Registers from 100 on hold what others left there. When there are more, they still do.
+        const BindingFlags inside = BindingFlags.NonPublic | BindingFlags.Instance;
+        FieldInfo rest = typeof(Store).GetField("unclean", inside),
+            all = typeof(Store).GetField("Stack", inside);
+        var need = typeof(Store).GetMethod("Need", inside);
+        foreach (bool isClean in new[] { true, false })
+        {
+            var bare = new Store();
+            int window = (int)rest.GetValue(bare);
+            if (!isClean)
+                rest.SetValue(bare, ((long[])all.GetValue(bare)).Length - 100);
+            need.Invoke(bare, new object[] { 5000 });
+            int from = ((long[])all.GetValue(bare)).Length - (int)rest.GetValue(bare);
+            Check(isClean ? (int)rest.GetValue(bare) == window : from == 100, "what others left: " + from);
+        }
+#endif
+        // The registers of the store grow once, and that room stays.
+        End(() => one.Call("down", 100000));
+        stacks.Stop();
         // Another call is paused all the time, and has to come through.
         Execution other = one.Begin("sum", 1000);
         other.Run(100);

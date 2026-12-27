@@ -17,7 +17,7 @@ A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives 
 
 So the browser pays off after 20 ms of interpreted work in Chromium, 40 in Firefox and 60 in WebKit: that is what the start takes longer. A function that you call from C# has to run for some 50 to 100 instructions before the browser is quicker.
 
-Measured on 2026-12-27 on a PC with Chromium, Firefox 162 and WebKitGTK ([all numbers](research/2026-12-27-the-browsers-engine-in-firefox.md)). A WebGL build grows by 13 KB with Brotli (`bench/browser.sh size`, `-O3`).
+Measured on 2026-12-27 on a PC with Chromium, Firefox 162 and WebKitGTK ([all numbers](research/2026-12-27-the-browsers-engine-in-firefox.md)). A WebGL build grows by 24 KB with gzip, or by 13 to 16 with Brotli ([measured](research/2026-12-27-the-size-in-webgl.md)).
 
 It is there with the define `WASM_BROWSER` only: in Unity the tick *The browser's engine* of *Project Settings > WebAssembly*. Without it the compiled core has not one byte more. With it a phone gets less than 1 KB, a method that says `false`.
 

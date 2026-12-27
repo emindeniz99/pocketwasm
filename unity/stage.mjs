@@ -32,7 +32,7 @@ const put = (file, to) => files.set(to, read(file));
 const sources = (folder, to) => { for (const one of names(folder)) if (one.isFile() && one.name.endsWith(".cs")) put(`${folder}/${one.name}`, `${to}/${one.name}`); };
 const all = (folder, to) => { for (const one of names(folder)) one.isDirectory() ? all(`${folder}/${one.name}`, `${to}/${one.name}`) : put(`${folder}/${one.name}`, `${to}/${one.name}`); };
 
-for (const one of ["package.json", "README.md", "first-plugin.md", "server.md", "settings.md", "THIRD-PARTY-NOTICES.md"]) put(`unity/${one}`, one);
+for (const one of ["package.json", "README.md", "first-plugin.md", "first-script.md", "server.md", "settings.md", "THIRD-PARTY-NOTICES.md"]) put(`unity/${one}`, one);
 put("LICENSE", "LICENSE");
 sources("src/WasmCore", "Runtime"); put("unity/WasmCore.asmdef", "Runtime/WasmCore.asmdef");
 // Nothing of these files is in a game without the symbol WASM_COMPONENTS.
@@ -57,8 +57,8 @@ for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samp
 put("plugins/wasi/wasi.c", "Samples~/Wasi/wasi.c.txt");
 // The file system of the class Services: a game that uses it takes this file along, or loads it from a server.
 for (const one of ["Files", "Samples~/Wasi/Resources"]) put("plugins/files/files.wasm", `${one}/files.wasm`);
-// What C# has to know of QuickJS.
-for (const one of ["tools/scripts/csharp/Utf8.cs", "samples/two-engines/QuickJs.cs", "samples/two-engines/IScripts.cs", "src/WasmCore/Checks.cs"]) put(one, "Samples~/JavaScript/" + path.basename(one));
+// The engine of the sample. Only a project that imports the sample has it.
+put("plugins/guests/engines/quickjs.wasm", "Samples~/JavaScript/Resources/quickjs.wasm"); put("plugins/guests/engines/LICENSES.md", "Samples~/JavaScript/LICENSES.md");
 
 // A link from one page of the package to another stays, one into the repository is only its text.
 const pages = [...files.keys()].filter(one => /^[^/]*\.md$/.test(one));

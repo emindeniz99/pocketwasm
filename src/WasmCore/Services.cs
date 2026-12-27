@@ -154,7 +154,7 @@ namespace WasmCore
                 held = 0;
                 long r = Call(f, left, a);
                 isReady = wasReady;
-                c.Spend(left + held - store.Fuel);
+                c.Spend(left + held - store.Unused);
                 return r;
             }
             finally
@@ -186,7 +186,20 @@ namespace WasmCore
         {
             // The first is for a call from outside, the second for one inside of another: a function of the game that writes may read a file.
             limits.Fuel = system.Store.Fuel = fuel;
-            return f.Call(a);
+            // Another store would pay for the call, and could not give more than it has. These functions say themselves who pays, and how much.
+            Store from = Store.Caller;
+            if (from == null || from == system.Store)
+                return f.Call(a);
+            long had = from.Fuel;
+            from.Fuel = 1L << 61;
+            try
+            {
+                return f.Call(a);
+            }
+            finally
+            {
+                from.Fuel = had;
+            }
         }
 
         Instance System()
@@ -260,7 +273,7 @@ namespace WasmCore
 
         // ---- for the game
 
-        /// <summary>The files that are there, with / between the names of folders.</summary>
+        /// <summary>The files that are there, with / between the names of folders, in no order to count on.</summary>
         public string[] FileNames()
         {
             byte[] all = Get(".names", null);

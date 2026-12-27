@@ -103,7 +103,7 @@ static class FilesPart
 
         public string Names()
         {
-            return string.Join(" ", Services.FileNames());
+            return string.Join(" ", Services.FileNames().OrderBy(x => x, StringComparer.Ordinal));
         }
     }
 

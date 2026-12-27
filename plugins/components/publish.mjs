@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // node publish.mjs [-known] [-key KEY.pem] NAME VERSION COMPONENT.wasm OUT.wasm: makes the ordinary module that a game downloads of a component, with the plugins for WASI that it needs in it, and signs it.
-// It says which C# the game needs for it. -known: for a game that knows the functions when it is built and does without ConvertedComponent.cs. Without a key only the name and the version are in the file. Needs Node 18 or newer, clang, lld and wasm-tools.
+// It says which C# the game needs for it. -known: for a game that knows the functions when it is built and does without ConvertedComponent.cs. Without a key only the name and the version are in the file. Needs Node 18 or newer, and nothing else.
 import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -9,18 +9,18 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 import { about, sign } from "../../tools/sign.mjs";
+import { place } from "./made/made.mjs";
 
 const all = process.argv.slice(2), isKnown = all[0] === "-known" && !!all.shift(), key = all[0] === "-key" ? all.splice(0, 2)[1] : null, [name, version, component, out] = all;
 if (all.length !== 4) { console.error("node publish.mjs [-known] [-key KEY.pem] NAME VERSION COMPONENT.wasm OUT.wasm"); process.exit(2); }
 const here = fileURLToPath(new URL(".", import.meta.url)), work = mkdtempSync(join(tmpdir(), "publish-"));
 const run = (command, ...rest) => execFileSync(command, rest, { stdio: ["ignore", "inherit", "inherit"] });
 try {
-	run(here + "join/build.sh", work + "/join.wasm");
-	const made = {}, plugin = p => made[p] ??= (run(here + "build.sh", p, `${work}/${p}.wasm`), `${work}/${p}.wasm`);
+	const made = {}, plugin = p => made[p] ??= place(p, work);
 	// What is still asked of WASI says which plugin is missing. Each stays out when nobody needs it, for even a part of one asks the game for something.
 	let plugins = [], module, imports;
 	const convert = (...how) => {
-		run(process.execPath, here + "join/join.mjs", ...how, work + "/join.wasm", component, ...plugins.map(plugin), work + "/out.wasm");
+		run(process.execPath, here + "join/join.mjs", ...how, plugin("join"), component, ...plugins.map(plugin), work + "/out.wasm");
 		// V8 checks it too.
 		module = new WebAssembly.Module(readFileSync(work + "/out.wasm"));
 		imports = WebAssembly.Module.imports(module);

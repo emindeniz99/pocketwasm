@@ -4,7 +4,7 @@ using System.IO;
 
 namespace WasmCore
 {
-    // A file that is there whole or not at all. It has two places, path.0 and path.1. A new one goes to the free place, and when it is on the disk the other one is deleted. So when the game ends in between, or the battery dies, one of the two is whole.
+    // A file that is there whole or not at all. It has two places, path.0 and path.1. A new one goes to the place that does not have the newest good one, and when it is on the disk the other one is deleted, or stays as the version before. So when the game ends in between, or the battery dies, one of the two is whole.
     static class TwoPlaces
     {
         public delegate bool Takes(int version, int mark, byte[] file);
@@ -42,12 +42,12 @@ namespace WasmCore
                 versionB,
                 markB,
                 looks = 0;
-            // Another process can write the first place after this one looked there, and delete the second before it looks there. So it looks again when both are empty.
+            // Another process can write the first place after this one looked there, and delete the second before it looks there. So it looks again when both are empty. With five looks, a process that writes without a pause hid the file 1 or 2 times in 100,000.
             do
             {
                 a = Read(path, 0, out versionA, out markA);
                 b = Read(path, 1, out versionB, out markB);
-            } while (a == null && b == null && ++looks < 5);
+            } while (a == null && b == null && ++looks < 10);
             for (int i = 0; i < 2; i++)
             {
                 place = b == null || a != null && versionA > versionB ? 0 : 1;
@@ -68,7 +68,16 @@ namespace WasmCore
         }
 
         // Never over the file that takes would find. That one stays, and this one is not written, when it is newer and its version is up to last. An IOException when another process writes this file now.
-        public static void Write(string path, int version, int mark, byte[] file, Takes takes, int last = int.MinValue)
+        // keepsOlder: a good file of an older version stays beside the new one.
+        public static void Write(
+            string path,
+            int version,
+            int mark,
+            byte[] file,
+            Takes takes,
+            int last = int.MinValue,
+            bool keepsOlder = false
+        )
         {
             try
             {
@@ -89,7 +98,8 @@ namespace WasmCore
                             return;
                         int place = good == 0 ? 1 : 0;
                         KeptFile.Write(path + "." + place, version, mark, file);
-                        File.Delete(path + "." + (1 - place));
+                        if (!keepsOlder || good < 0 || there >= version)
+                            File.Delete(path + "." + (1 - place));
                     }
             }
             catch (DirectoryNotFoundException e)

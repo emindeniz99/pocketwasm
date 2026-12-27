@@ -31,7 +31,7 @@ The first eleven are tools for chat programs from [Wassette](https://github.com/
 
 ## What the game needs for them
 
-- **Values:** all 18 have functions with texts, lists or records. [`ConvertedComponent.cs`](../plugins/components/join/README.md#talk-to-it) reads any of them and adds 20 KB to the app. When you know the functions while you build the game, 17 do without it: publish with `-known`, and [a class with `[Guest]`](guests.md#call-what-a-plugin-offers) takes its place. `kv-store` needs it, because it gives the game objects of its own.
+- **Values:** all 17 have functions with texts, lists or records. [`ConvertedComponent.cs`](../plugins/components/join/README.md#talk-to-it) reads any of them and adds 20 KB to the app. All 17 can also be published with `-known`, with nothing of components in the app. Then the game needs C# of its own, and [a class with `[GuestExports]`](compiled-plugins.md#call-what-a-plugin-offers) is enough for five: `time-server-js`, `time`, `memory-js`, `eval-py` and `filesystem-rs`. Eight ask servers, and a call through such a class cannot wait. The three of Zed take objects of the editor, and `logging-to-stdout` has tasks.
 - **HTTP:** ten ask the game for it, also some that never use it. That is `WasiHttp.cs`, with a list of servers that you allow.
 - **Tasks:** `logging-to-stdout` is for WASI 0.3 and needs `ComponentTasks.cs`, 5 KB, also with `-known`.
 - **Your own functions:** a plugin made for another program asks for what that program gives. The three of Zed want functions of the editor, so a game would have to add those.

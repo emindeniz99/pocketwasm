@@ -14,7 +14,9 @@ namespace WasmCore
             Resume = 0x183,
             ResumeThrow = 0x184,
             ResumeThrowRef = 0x185,
-            Switch = 0x186;
+            Switch = 0x186,
+            // Those from Suspend on in the register code: two cells, as Rare.
+            Switching = 0xE7;
     }
 
     static partial class Type
@@ -217,6 +219,7 @@ namespace WasmCore
             if (op >= Op.Resume && op <= Op.ResumeThrowRef)
                 Handlers();
             Emit(op, op == Op.Suspend ? X : Y, L + n, k);
+            code[cn - 2] ^= Op.Rare ^ Op.Switching;
             for (; first < regionCount; first++)
                 regions[first].From = regions[first].To = cn - 1;
             int[] results =
@@ -230,13 +233,13 @@ namespace WasmCore
         void Handlers()
         {
             int after = P,
-                over = cn;
+                over;
             P = (int)W;
             int count = Count();
             if (count > 0)
             {
                 store.Room((clauseCount += count) * (long)Region.Bytes);
-                Emit(Op.Br, -1, 0, 0);
+                over = Leap(Op.Br, 0, 0);
                 for (int i = 0; i < count; i++)
                 {
                     int kind = Byte();
@@ -339,8 +342,7 @@ namespace WasmCore
         void Put(Suspended c, int at, int from, int count)
         {
             Append(c, from, count);
-            if (at + c.Values.Length > Stack.Length)
-                Fail.Limit("call stack exhausted");
+            Need(at + c.Values.Length);
             Array.Copy(c.Values, 0, Stack, at, c.Values.Length);
 #if !WASM_NO_SIMD
             if (c.ValuesHigh != null)
@@ -394,10 +396,14 @@ namespace WasmCore
             return Reference(c, end);
         }
 
+        // Where a function begins that Switching gave.
+        int entry;
+
         // Gives the function that begins at entry, or null when the one at depth goes on. For resume the caller calls it.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        Function Switching(ref Ins i, Function f, int pc, int fp, int bottom)
+        Function Switching(Function f, int pc, int fp, int bottom)
         {
+            Ins i = Cell.Read(f.Code, pc - 1);
             At(f, pc);
             int at = fp + i.A,
                 k = i.B,

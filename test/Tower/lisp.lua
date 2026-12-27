@@ -3,8 +3,8 @@ local js = require "js"
 local known = {
   ["+"] = function(a, b) return a + b end,
   join = function(a, b) return tostring(a) .. tostring(b) end,
-  pay = function(n) return js.global:pay(n) end,
-  log = function(t) js.global:log(t) end,
+  pay = function(n) return js.global.game:pay(n) end,
+  log = function(t) js.global.game:log(t) end,
 }
 local function read(text)
   local at = 1

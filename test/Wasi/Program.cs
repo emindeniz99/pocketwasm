@@ -643,10 +643,18 @@ static partial class Program
         return Encoding.UTF8.GetBytes(x);
     }
 
+    // FileNames has no order.
+    static string[] Sorted(Services x)
+    {
+        string[] r = x.FileNames();
+        Array.Sort(r, StringComparer.Ordinal);
+        return r;
+    }
+
     static string Has(Services x)
     {
         string r = "";
-        foreach (string n in x.FileNames())
+        foreach (string n in Sorted(x))
             r += n + "=" + Encoding.UTF8.GetString(x.ReadFile(n)) + " ";
         return r;
     }
@@ -1254,14 +1262,14 @@ static partial class Program
             string r = null;
             string end = EndOf(() =>
             {
-                r = string.Join(" ", x.FileNames());
+                r = string.Join(" ", Sorted(x));
                 x.WriteFile("new", new byte[3]);
                 x.Close();
                 if (
-                    string.Join(" ", x.FileNames()).Replace(" ", "") != (two == null && r == "" ? "new" : "d/e/fnews")
+                    string.Join(" ", Sorted(x)).Replace(" ", "") != (two == null && r == "" ? "new" : "d/e/fnews")
                     || x.ReadFile("new").Length != 3
                 )
-                    r = "then " + string.Join(" ", x.FileNames());
+                    r = "then " + string.Join(" ", Sorted(x));
                 x.Close();
             });
             left = Disk(here);
@@ -1544,6 +1552,29 @@ static partial class Program
         app.Write(f, "x");
         Costs_("a new content", 400000, 450000, () => app["size", f, -2]);
         Same(app["size", f, -1], 1, "and it has its size");
+        // The clock of the game runs another program, which changes something, while the first one makes a folder. Each pays for its own.
+        var twice = new Services { Files = system, Folder = New() };
+        var second = new App(twice, new Limits { Fuel = 10000000 });
+        var first = new App(twice);
+        second.Change(1, "x").ToString();
+        long inside = 0;
+        twice.Now = () =>
+        {
+            twice.Now = null;
+            second.Used = 0;
+            second.Change(1, "y").ToString();
+            inside = second.Used;
+            twice.ReadFile("z");
+            return 1;
+        };
+        first.Used = 0;
+        Same(first.Change(1, "z"), 0, "a change around another one");
+        Check(inside > 200000 && inside < 230000, "the inner program pays " + inside);
+        Check(
+            first.Used > 400000 && first.Used < 480000,
+            "the outer one pays " + first.Used + ", with the other program that its clock ran"
+        );
+        twice.Close();
         var many = new App(new Services { Files = system, Folder = New() }, limits);
         for (int i = 0; i < 100; i++)
             many.Change(1, "many" + (100 + i));

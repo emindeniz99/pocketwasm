@@ -123,6 +123,9 @@ namespace Tests
         [GuestHidden]
         public Func<int, string>? Back;
 
+        [GuestHidden]
+        public Action? Paying;
+
         public string Back2(int n, string[] x) => Back!(n);
 
         public double Gold { get; set; } = 100;
@@ -225,6 +228,7 @@ namespace Tests
         [GuestCanFail]
         public double Pay(double price)
         {
+            Paying?.Invoke();
             if (!(price >= 0 && price <= Gold))
                 throw new InvalidOperationException("not enough gold: " + Gold);
             return Gold -= price;

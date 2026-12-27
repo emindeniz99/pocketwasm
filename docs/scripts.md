@@ -1,31 +1,26 @@
 # Scripts as text: JavaScript, Lua, Python
 
-A script engine is a module like any other: the game ships or downloads one file, and then runs scripts as text, without a compiler. This page is for scripts of your team or of players, and for somebody who comes from [MoonSharp or xLua](lua.md).
+A script engine is a module like any other: the game ships or downloads one file, and then runs scripts as text, without a compiler. **In Unity begin with [Your first script](../unity/first-script.md).** This page does the same in a .NET program, with more of it: objects, and a script that waits for the player. You come from [MoonSharp or xLua](lua.md)?
 
-**There are two ways to run scripts in C#. Take the first one,** `ScriptHost`, unless a line on the right is what you need:
+`ScriptHost` runs them. You mark a class of your game with `[Guest]`, and scripts in JavaScript, Lua 5.5 and Python 3.15 use it: objects, lists, records, enums, and answers of the player that they wait for. Your editor knows the types.
 
-| | [`ScriptHost`](#classes-of-the-game-in-javascript-and-lua) | [`QuickJs.cs`, a file to copy](#javascript-with-the-published-engine) |
-|---|---|---|
-| Languages | JavaScript, Lua 5.5 and Python 3.15, with one class of the game for all | JavaScript |
-| What scripts get | classes, objects, lists, records and enums of the game, with types for the editor | functions that take and give numbers, texts, true and false |
-| A script waits for the player | yes: `await` in JavaScript and Python, a plain call in Lua | no |
-| The engine, zipped | 279 KB for JavaScript, 107 for Lua, 2,994 for Python. A script of ours builds them, on Linux x64 | 303 KB, as npm has it. Nothing to build |
-| In the app | 36 KB, zipped | less: one file of 10 KB source. Not measured |
-| In Unity | the tick *One class for all guests* | copy three files, or import the sample *JavaScript* |
+| | JavaScript | Lua | Python |
+|---|---|---|---|
+| The engine, zipped | 279 KB | 107 KB | 2,994 KB |
+| | [ready in the repository](../plugins/guests/engines/LICENSES.md) | the same | you build it, on Linux x64 |
 
-Python takes the same `ScriptHost`: [what to know](guests.md#give-it-to-scripts). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
+In the app `ScriptHost` takes 30 to 32 KB, zipped, once for all three. An engine can come from your server.
 
-`WASM` is your clone of this repository in all commands, as `export WASM=~/csharp-wasm-core`. You need the .NET SDK 10, and npm to fetch QuickJS, which is under the MIT licence.
+Python has [some things to know](script-host.md#python). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
+
+`WASM` is your clone of this repository in all commands, as `export WASM=~/csharp-wasm-core`. On Windows take the bash that comes with Git. You need the .NET SDK 10. QuickJS and Lua are under the MIT licence.
 
 ## Classes of the game, in JavaScript and Lua
 
-First the two engines. QuickJS is the published one with 19 KB of ours, and Lua comes from lua.org. The script brings its tools the first time, some 350 MB, and runs on Linux x64 only: on Windows take WSL, on a Mac a container. In an empty folder:
+The two engines lie ready in the repository: QuickJS as npm has it, with 19 KB of ours, and Lua from lua.org. They run on each system. In an empty folder:
 
 ```sh run
-npm pack quickjs-wasi@3.11.0
-tar -xzf quickjs-wasi-3.11.0.tgz
-$WASM/plugins/guests/build.sh quickjs package/quickjs.wasm quickjs.wasm
-$WASM/plugins/guests/build.sh lua lua.wasm
+cp $WASM/plugins/guests/engines/quickjs.wasm $WASM/plugins/guests/engines/lua.wasm .
 dotnet new console -o game
 ```
 
@@ -144,85 +139,13 @@ not enough gold
 85 left
 ```
 
-- **[One class for every guest](guests.md)** has all types, the limits, errors, and files that type your scripts in an editor. The same class serves plugins in Rust, C, C++ and Go.
+- **[Scripts in full](script-host.md)** has errors, limits, numbers, a saved start and files that type your scripts in an editor.
+- **[One class for every guest](guests.md)** has all types that a class can use. The same class serves plugins in Rust, C, C++, Go and Kotlin.
+- **[A new version](new-version.md)** of a script while the old one still waits for the player: an engine for each, and the state goes from one to the other.
 - **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Remember()`.
-- **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [a class in Unity](../unity/first-plugin.md#one-class-for-plugins-and-scripts). Call `scripts.Update()` in `Update`.
-
-## JavaScript with the published engine
-
-Three files of C# to copy, and QuickJS as npm has it. Functions of the game take and give numbers, texts, true, false and null:
-
-```sh run
-dotnet new console -o scripts
-dotnet add scripts reference $WASM/src/WasmCore/WasmCore.csproj
-cp $WASM/samples/two-engines/QuickJs.cs $WASM/samples/two-engines/IScripts.cs $WASM/tools/scripts/csharp/Utf8.cs scripts/
-npm pack quickjs-wasi@3.11.0
-tar -xzf quickjs-wasi-3.11.0.tgz
-cp package/quickjs.wasm scripts/
-```
-
-A script that asks the game for a price:
-
-```js scripts/shop.js
-function buy(item) {
-  const cost = price(item)
-  if (cost === null) return `no ${item} here`
-  log(`${item} costs ${cost}`)
-  return `sold, ${cost - 3} with a discount`
-}
-```
-
-```csharp scripts/Program.cs
-using System.Text.Json;
-using WasmCore;
-using WasmCore.Samples;
-
-var quickjs = new Module(File.ReadAllBytes("quickjs.wasm"));
-var scripts = new QuickJs();
-// What scripts may call. A value is a double, a string, a bool or null.
-scripts.Give("log", a => { Console.WriteLine(a[0]); return null; });
-scripts.Give("price", a => (string)a[0] == "sword" ? 23.0 : null);
-
-var store = new Store(new Limits { Fuel = 50_000_000, Bytes = 16 << 20 });
-Imports imports = scripts.AddTo(new Imports());
-var instance = new Instance(quickjs, new Wasi().AddTo(imports, quickjs), store);
-instance.Call("_initialize");
-scripts.First(instance);
-
-scripts.Run(File.ReadAllText("shop.js"));
-Console.WriteLine(Buy("sword"));
-Console.WriteLine(Buy("shield"));
-
-// A new text takes the place of the old one: that is a reload.
-scripts.Run("function buy(item) { return 'closed today' }");
-Console.WriteLine(Buy("sword"));
-
-// A mistake and an endless loop end in a ScriptError, and the game goes on.
-try { scripts.Run("nothing.at.all"); } catch (ScriptError e) { Console.WriteLine(e.Message); }
-try { scripts.Run("for (;;);"); } catch (ScriptError e) { Console.WriteLine(e.Message); }
-
-// JSON makes a text of the script out of a value, whatever is in it.
-object Buy(string item) => scripts.Run($"buy({JsonSerializer.Serialize(item)})");
-```
-
-```sh run
-cd scripts
-dotnet run
-```
-
-```text
-sword costs 23
-sold, 20 with a discount
-no shield here
-closed today
-ReferenceError: nothing is not defined
-too much time
-```
-
-- **After an endless loop** the engine goes back to the state that it had after `First`. Scripts that you ran later are gone: run them again.
-- **In Unity** copy the same three files and `Checks.cs` of `src/WasmCore`. The sample *JavaScript* of [the package](../unity/README.md#install) has them, with QuickJS from an address.
-- **QuickJS is ready faster** when your computer did its start: [tools/started](../tools/started/README.md).
-- **A call runs to its end,** with what stands behind an `await` or in a `then`. The value of an `async` function is what it came to, and an error in it that nobody catches is a `ScriptError`. `QuickJs.cs` does not go on in the next frame, and `c.Wait()` in a function that it calls is a trap. Events in TypeScript [can stand still](../tools/scripts/README.md#in-c) and wait for the player.
+- **A library of yours that takes long to load** loads once on your computer, and the game begins behind it: [tools/started](../tools/started/README.md). On the device do it with [a saved start](script-host.md#save-the-start).
+- **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [your first script](../unity/first-script.md).
+- **Scripts of others,** such as of players: an engine and a store for each, and a class with what they may do. [Plugins of others](plugins-of-others.md).
 
 ## Lua or Python as a program
 

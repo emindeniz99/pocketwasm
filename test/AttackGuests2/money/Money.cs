@@ -255,9 +255,17 @@ static class Money
     static int phones;
     static DemoGame demo;
 
+    // The app ends, and lets its folder go: nobody else gets into it before.
+    static void Ends()
+    {
+        FieldInfo files = typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic);
+        ((WasmCore.Services)files.GetValue(null))?.Close();
+        files.SetValue(null, null);
+    }
+
     static void Restart()
     {
-        typeof(UnityGame).GetField("files", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, null);
+        Ends();
         (
             (Dictionary<string, string>)
                 typeof(UnityGame).GetField("texts", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null)
@@ -325,7 +333,7 @@ static class Money
 
         demo.Save(
             "weekend/given",
-            "{\"day\":20000,\"inDay\":1,\"giving\":7,\"ids\":[],\"open\":[{\"kind\":\"gem\",\"count\":1000000}]}"
+            "{\"day\":20000,\"inDay\":1,\"giving\":\"weekend/reward/x\",\"ids\":[],\"open\":[{\"kind\":\"gem\",\"count\":1000000}]}"
         );
         Restart();
         // To refuse the file is as good as to give no more than the rules allow.
@@ -338,7 +346,10 @@ static class Money
 
         NewPhone();
         Reward(demo, "a");
-        demo.Save("weekend/given", "{\"day\":20000,\"inDay\":-1000000,\"giving\":7,\"ids\":[],\"open\":[]}");
+        demo.Save(
+            "weekend/given",
+            "{\"day\":20000,\"inDay\":-1000000,\"giving\":\"weekend/reward/x\",\"ids\":[],\"open\":[]}"
+        );
         Restart();
         int day = Often(new Event(demo), 20);
         t.Check(
@@ -374,6 +385,7 @@ static class Money
         demo.gameId = "game-a";
         Reward(demo, "a", 100);
         string other = NewPhone();
+        Ends();
         Copy(rich, other);
         Restart();
         demo.gameId = "game-b";
@@ -384,6 +396,7 @@ static class Money
         {
             string phone = NewPhone();
             Reward(demo, "a");
+            Ends();
             int files = 0;
             foreach (string f in Directory.GetFiles(phone, "*", SearchOption.AllDirectories))
             {
@@ -428,6 +441,7 @@ static class Money
             first == "true" && second == "true",
             first + " and " + second + ": the files of UnityGame do not carry the player"
         );
+        t.Same("and the first one has theirs still", Reward(new Known("ada"), "welcome"), "false");
 
         // Two phones of one player, and a server that has the bag and knows each giving.
         var account = new Account();
@@ -437,10 +451,7 @@ static class Money
         t.Check(
             "two phones of an honest player, each with another reward",
             account.Server.Bag.Count == 2,
-            says
-                + " for the script, and the player has: "
-                + string.Join(", ", account.Server.Bag)
-                + ". Both are called weekend/1"
+            says + " for the script, and the player has: " + string.Join(", ", account.Server.Bag) + ""
         );
         account = new Account();
         p1 = account.Phone();
@@ -460,7 +471,18 @@ static class Money
             again + " for the script, and nothing comes"
         );
 
-        // The way out of today: what the event keeps is on the server too.
+        // A gift without a name is another one on each phone.
+        account = new Account();
+        var server = new EventRules { ServerClock = 1 };
+        foreach (int i in new[] { 1, 2 })
+            new Event(account.Phone(), 20000, server, "items").Try(
+                "items",
+                "",
+                "[{\"kind\":\"gem\",\"count\":" + i + "}]"
+            );
+        t.Same("two phones and a gift without a name", string.Join(", ", account.Server.Bag), "1 gem, 2 gem");
+
+        // What the event keeps is on the server too.
         account = new Account();
         p1 = account.Phone();
         p2 = account.Phone();
@@ -508,17 +530,21 @@ static class Money
         string late = End(() => game.Reply(200, "[{\"kind\":\"gem\",\"count\":1}]"));
         t.Same("an answer after the end of the event goes nowhere", late + game.Bag.Count, "3");
         // Each line of a request that a game could add to: none.
-        MethodInfo ask = typeof(UnityGame).GetMethod("Request");
-        t.Check(
-            "a game can say who asks, without a change in UnityGame",
-            ask.IsVirtual && !ask.IsFinal,
-            "Request takes no header and cannot be overridden: the server hears an address and a body"
-        );
+        ada = new Known("ada") { server = "https://example.com" };
+        ada.Request("/events/taken", "{}", 100, (status, text) => { });
+        t.Same("a game can say who asks, without a change in UnityGame", ada.Asked, 1);
     }
 
     sealed class Known : Bare
     {
         readonly string who;
+        public int Asked;
+
+        protected override void Before(UnityEngine.Networking.UnityWebRequest request)
+        {
+            request.SetRequestHeader("Authorization", "Bearer " + who);
+            Asked++;
+        }
 
         public Known(string who)
         {
@@ -751,6 +777,8 @@ static class Money
         New().Keep("shop", 1, one);
         byte[] old = File.ReadAllBytes(Place(at + "/shop"));
         New().Keep("shop", 2, two);
+        // The version before stays beside it. Here only the new one counts.
+        File.Delete(Place(at + "/shop"));
         string path = Place(at + "/shop");
         byte[] good = File.ReadAllBytes(path);
         t.Same("module: as it was kept", Found(1), "taken");

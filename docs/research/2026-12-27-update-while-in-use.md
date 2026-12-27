@@ -6,6 +6,8 @@ The tests are `update` and `component` of [test/AttackGuests2](../../test/Attack
 
 **In short:** a new instance beside the old one works, and nothing of the old one stays. No page says so. Going back does not work: the bad version has pushed the good one off the device.
 
+**Repaired on the same day: 2, 4 and 5.** An engine keeps a sum of all types and members, `Use` compares it, and `SavedStart` with `scripts.Use` as its last argument starts anew by itself. A `GuestHost` refuses a second instance. A whole number of Lua or Python is a `long`. [The page](../script-host.md) has all three.
+
 ## What the pages say
 
 Three sentences, on three pages: "A new version begins from nothing, unless the game gives you a function to save" ([rust-plugin.md](../rust-plugin.md)), "A new version waits for the next start" ([programmer.md](../../tools/scripts/docs/programmer.md), for events in TypeScript), and how to take a version back in the loader ([use.md](../use.md#modules-from-a-server)). [guests.md](../guests.md) says nothing. So somebody with `[Guest]` tries one of these:

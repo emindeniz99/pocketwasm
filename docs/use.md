@@ -11,6 +11,7 @@ For somebody who writes C#, in Unity or in .NET. Begin with [Try it](../README.m
 | a call that is longer than a frame, a download in the middle of one | [Calls over many frames](#calls-over-many-frames) |
 | files that a server gives | [Modules from a server](#modules-from-a-server) |
 | a folder of files for a program | [Programs with files](#programs-with-files) |
+| plugins of different people in one game | [One store or many](stores.md) |
 | a crash without an exception | [What a thread needs](#what-a-thread-needs) |
 
 ## Functions and their types
@@ -50,7 +51,7 @@ long sum = instance.Call("add", 2, 3);                                          
 **A start that takes long**, such as a script engine with a library of the game: do it once on your computer. [tools/started](../tools/started/README.md) writes a module that stands where the start ended, and the game downloads it as any other.
 QuickJS with a library of 52 KB is ready after 5 ms instead of 160, at the first start on a device too, and the app has nothing for it.
 
-**Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts.
+**Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. A function behind `first` gets the instance that goes on from the file; when it ends in a `WasmTrap`, the state is of no use and the module starts from its beginning. [Scripts](script-host.md) need it.
 A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
 
 ## Calls over many frames
@@ -59,9 +60,17 @@ A damaged file, or one of another module or version, is not used. [What a file c
 
 ```csharp
 Execution call = instance.Begin("eval", script);
-while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; Run(100000) counts steps instead
-long result = call.Result;
+
+void Update()    // two milliseconds in each frame; Run(100000) counts steps instead
+{
+    if (call == null || !call.RunFor(2))
+        return;
+    Show(call.Result);
+    call = null;
+}
 ```
+
+**Let the object that owns the instance call `RunFor`,** and no coroutine of a window: Unity ends that with the window, and the call stands in the middle for good. [The component for Unity](../unity/README.md#saved-states-and-pausing) has `b.Begin` for it, which gives the result to a function of yours.
 
 **`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, look at `call.Steps` after each and call `call.Stop()`, as [the server](net.md#a-server-with-plugins-of-customers) does.
 
@@ -79,7 +88,7 @@ It works without a thread, so also in a browser. While a call is paused:
 - While it waits for the result of a C# function, you may call the instance, and `Done` often needs that, to make a text in the module's memory. Calls that you begin meanwhile have to end first; then it goes on.
 - `store.AnyOrder = true` takes this rule away, for modules that can take it: threads that have a stack each, or a plugin that knows itself when others may come in. Four calls of one small C program by turns ended in a trap within a second.
 - Each paused call counts against `Limits.Bytes` with its registers.
-- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance. A call that waited for C# is no such case for [plugins with `[Guest]`](guests.md#give-it-to-a-compiled-plugin).
+- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance. A call that waited for C# is no such case for [plugins with `[Guest]`](compiled-plugins.md).
 - A state cannot be saved.
 - **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.
 - A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
@@ -88,12 +97,19 @@ It works without a thread, so also in a browser. While a call is paused:
 
 ## Modules from a server
 
-The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
+The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole, and beside it as the version before. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
 
 ```csharp
 var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
-Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
+byte[] file = null;
+Module quickjs = loader.Find("quickjs", 3) ?? loader.Read("quickjs", 3, file = await Download("quickjs.wasm"));
+var instance = new Instance(quickjs, imports, store);    // and what your game calls first, such as _initialize
+if (file != null)
+    loader.Keep("quickjs", 3, file);
 ```
+
+**Start a new version before you keep it.** One that ends in its start would be there at each start of the game. When version 3 does not start, `loader.Find("quickjs", 0, 2)` gives the one before, if your check takes that one too: with a SHA-256, the configuration has to name both.
+A module can also end the game itself, such as with too much memory on an old phone. For that write down what you start, and clear it afterwards. [The component for Unity](../unity/server.md#a-version-that-does-not-start) does all this.
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](../tools/started/README.md).
 `instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
@@ -132,7 +148,7 @@ The engine takes at most so much of the thread's own stack with its usual limits
 | A module and C# that call each other, 250 times (`Limits.Nesting`), 50 without optimization | 170 to 290 | 260 to 450 | 250 to 490 |
 | Modules as C# (`Limits.NativeStack`, 512 KB) | 512 | interpreted there | up to an exception, which becomes a trap |
 
-Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Two stores that call each other need twice as much. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
+Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Stores that call each other through your C# count together, so they need no more than one. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
 
 ## Without the validator
 

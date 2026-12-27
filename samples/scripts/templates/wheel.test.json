@@ -1,5 +1,5 @@
 {
-  "game": {"level": 12, "saved": null, "nameOf": {"each": ["50 gold", "100 gold", "5 gems", "25 gems", "1 skin", "25 gems"]}, "giveDrawn": 3},
+  "game": {"bought": [], "facts": {"language": "en", "country": "US", "platform": "ios", "app": "1.0.0", "days": 40}, "has": true, "level": 12, "saved": null, "nameOf": {"each": ["50 gold", "100 gold", "5 gems", "25 gems", "1 skin", "25 gems"]}, "giveDrawn": 3},
   "tests": [
     {
       "name": "sees the chances, and the game draws",
@@ -54,6 +54,20 @@
       "game": {"level": 4},
       "steps": [
         {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 5}]}
+      ]
+    },
+    {
+      "name": "not for a player of this level",
+      "game": {"level": 4},
+      "steps": [
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
+      ]
+    },
+    {
+      "name": "a clock was a year ahead once",
+      "game": {"saved": "21184"},
+      "steps": [
+        {"call": "start", "with": [{"title": "Wheel of fortune", "text": "One turn a day is free. The chances:\n{chances}", "line": "{things}: {chance} %", "turn": "Turn", "won": "You get {things}!", "close": "Great", "picture": "wheel", "sound": "coins", "effect": "sparkle", "prizes": [{"kind": "gold", "count": 50, "shares": 40}, {"kind": "gold", "count": 100, "shares": 30}, {"kind": "gem", "count": 5, "shares": 20}, {"kind": "gem", "count": 25, "shares": 9}, {"kind": "skin", "count": 1, "shares": 1}], "minimumLevel": 0, "minimumDays": 0, "buyers": "everybody", "countries": []}], "game": [["loadPicture", "wheel"]]}
       ]
     }
   ]

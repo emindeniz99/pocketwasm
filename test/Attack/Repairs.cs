@@ -93,9 +93,8 @@ static class Repairs
                     0,
                     Repeat(50, 0x41, 1, 0x24, 0),
                     0x0B,
-                    0x03,
-                    0x40,
-                    0x0B
+                    // A loop that goes back until the variable is 0 again, for only there somebody looks at the fuel.
+                    Join(0x03, 0x40, 0x23, 0, 0x41, 1, 0x6A, 0x41, 3, 0x71, 0x24, 0, 0x23, 0, 0x0D, 0, 0x0B)
                 )
                 .Add(6, I32, 1, 0x41, 0, 0x0B)
                 .Export("f", 0, 1)
@@ -570,20 +569,27 @@ static class Repairs
                 {
                     foreach (string f in Directory.GetFiles(folder))
                         File.Delete(f);
+                    // Version 2 alone, in the first place or in the second.
                     if (turn == 1)
                         loader.Keep("p", 1, file(1));
+                    string first = turn == 1 ? Directory.GetFiles(folder)[0] : null;
                     loader.Keep("p", 2, file(2));
+                    if (first != null)
+                        File.Delete(first);
                     string old = Directory.GetFiles(folder)[0];
                     byte[] kept = File.ReadAllBytes(old);
                     loader.Keep("p", 3, file(3));
-                    place = Directory.GetFiles(folder)[0];
+                    string[] both = Directory.GetFiles(folder);
+                    place = both[0] == old ? both[both.Length - 1] : both[0];
                     whole = File.ReadAllBytes(place);
-                    if (Directory.GetFiles(folder).Length != 1 || place == old)
+                    if (
+                        both.Length != 2
+                        || Convert.ToBase64String(File.ReadAllBytes(old)) != Convert.ToBase64String(kept)
+                    )
                     {
                         bad = "places: " + place;
                         break;
                     }
-                    File.WriteAllBytes(old, kept);
                     byte[] part = (byte[])whole.Clone();
                     bool isWhole = cut >= whole.Length;
                     if (!isWhole)

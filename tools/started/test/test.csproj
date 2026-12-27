@@ -6,9 +6,10 @@
     <AssemblyName>started</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS;$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;../../../samples/two-engines/QuickJs.cs;../../../samples/two-engines/IScripts.cs;../../scripts/csharp/Utf8.cs;../../../src/WasmCore/*.cs" />
+    <Compile Include="Program.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs" />
+    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

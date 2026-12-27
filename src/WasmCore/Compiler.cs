@@ -23,11 +23,11 @@ namespace WasmCore
                 Params,
                 Results;
 
-            // Jumps to its end, and the one to its else: the last one, whose D is the one before. -1: none.
+            // Jumps to its end, and the one to its else: the last one, see links. -1: none.
             public int Chain,
                 Else;
 
-            // A loop: its first instruction.
+            // A loop: its first cell.
             public int Start;
             public int Takes
             {
@@ -44,15 +44,6 @@ namespace WasmCore
         Instance home;
         Module module;
 
-        Ins[] code = new Ins[256];
-
-        // How many instructions; the last one if it gives a value and nothing jumps behind it, or -1; the instructions that one round of the current loop runs at most.
-        int cn,
-            last;
-
-        // The last place that a jump comes to.
-        int target;
-
         // The operands: the register of each, or Constant. next: the operand below that is a copy of the same variable.
         int[] v = new int[64],
             next = new int[64];
@@ -67,6 +58,13 @@ namespace WasmCore
         // The number of parameters and variables, and for each the highest operand that is a copy of it, or -1.
         int L;
         int[] copies = new int[64];
+
+        // Behind the variables: registers for constants that a loop uses, which the function gets when it starts. How many there is room for this time, and how many there are.
+        internal const int MostKept = 8;
+        readonly long[] kept = new long[MostKept];
+        int room,
+            keptCount,
+            loops;
 
         Label[] labels = new Label[16];
         int ln;
@@ -91,6 +89,47 @@ namespace WasmCore
 
         public void Compile(Function f)
         {
+            far = distant = false;
+            room = 0;
+            // Paid once: it begins again three times at most, for room, far and distant, and mostly at the first loop.
+            store.Spend(f.End - f.Start);
+            do Translate(f);
+            while (again);
+#if !WASM_NO_TRACES
+            if (places != null)
+                return;
+#endif
+            // The last cell is 0, Unreachable, whatever stands before it: from there nothing runs on behind the array. Cell.At relies on that.
+            long bytes = (cn + 1) * 8L;
+#if !WASM_NO_EXCEPTIONS
+            bytes += regionCount * (long)Region.Bytes;
+#endif
+            store.Take(bytes, "code");
+            var made = new long[cn + 1];
+            Array.Copy(code, made, cn);
+            f.Given = f.Type.Params.Length;
+            f.Main = home.Main;
+            f.Locals = L;
+            f.Constants = null;
+            if (keptCount > 0)
+                Array.Copy(kept, f.Constants = new long[keptCount], keptCount);
+            f.Cost = 1 + (L >> 3);
+            store.Longest = Math.Max(store.Longest, cn);
+#if !WASM_NO_EXCEPTIONS
+            f.Regions = new Region[regionCount];
+            Array.Copy(regions, f.Regions, regionCount);
+#endif
+#if !WASM_NO_SIMD
+            f.Wide = wide;
+#endif
+            f.Code = made;
+            // Last: the main loop takes a function that has a size for one that has code. When .NET has no memory for the arrays above, the next call compiles it again.
+            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
+        }
+
+        void Translate(Function f)
+        {
+            again = false;
             home = f.Home;
             module = home.Module;
             b = module.Bytes;
@@ -100,7 +139,6 @@ namespace WasmCore
             Known = store.List;
             Numbers = home.Numbers;
 #endif
-            store.Spend(End - P);
             long all = f.Type.Params.Length;
 #if !WASM_NO_SIMD
             wide = f.Type.Wide;
@@ -117,7 +155,11 @@ namespace WasmCore
             }
             if (all > 50000)
                 Fail.Limit("more than 50,000 variables");
-            L = (int)all;
+            int count = (int)all;
+            if (far)
+                room = 0;
+            keptCount = loops = 0;
+            L = far ? Math.Max(count + 4, Cell.FarEnd) : count + room;
             store.Spend(L);
             if (copies.Length < L)
                 copies = new int[L];
@@ -125,13 +167,15 @@ namespace WasmCore
                 copies[i] = -1;
             cn = n = max = clean = floor = ln = 0;
             last = target = -1;
+            // Never near cn.
+            constantAt = copyAt = sumAt = leaped = -3;
 #if !WASM_NO_EXCEPTIONS
             regionCount = clauseCount = 0;
 #endif
             Open(Op.Nop, new FuncType(new ValType[0], f.Type.Results));
             int dead = 0;
             bool skip = false;
-            while (ln > 0)
+            while (ln > 0 && !again)
             {
 #if !WASM_NO_TRACES
                 here = P;
@@ -148,7 +192,7 @@ namespace WasmCore
                 switch (op)
                 {
                     case Op.Unreachable:
-                        Emit(Op.Unreachable, 0, 0, 0);
+                        Put(op, 0, 0, 0);
                         skip = true;
                         break;
                     case Op.Nop:
@@ -159,11 +203,20 @@ namespace WasmCore
                         last = -1;
                         break;
                     case Op.Loop:
+                        if (room == 0 && !far)
                         {
+                            // A function without a loop needs no room, so the compiler begins again at the first one.
+                            room = MostKept;
+                            again = true;
+                            break;
+                        }
+
+                        {
+                            loops++;
                             Flush(n);
                             Label l = Open(op, Block);
-                            l.Start = cn;
-                            Emit(Op.Loop, 0, 0, 0);
+                            l.Start = target = cn;
+                            last = -1;
                         }
                         break;
                     case Op.If:
@@ -171,8 +224,7 @@ namespace WasmCore
                             Condition(false);
                             Flush(n);
                             Label l = Open(op, Block);
-                            l.Else = cn;
-                            Emit(jump, -1, jumpA, jumpB);
+                            l.Else = Leap(jump, jumpA, jumpB);
                         }
                         break;
                     case Op.Else:
@@ -192,6 +244,8 @@ namespace WasmCore
                     case Op.End:
                         {
                             Label l = labels[--ln];
+                            if (l.Kind == Op.Loop)
+                                loops--;
                             if (ln == 0)
                             {
                                 if (!skip)
@@ -272,11 +326,11 @@ namespace WasmCore
 #if !WASM_NO_EXCEPTIONS
                     case Op.Throw:
                         Take(((Tag)home.Items[4][X]).Type.Params.Length);
-                        Emit(op, X, L + n, 0);
+                        Row(op, X);
                         skip = true;
                         break;
                     case Op.ThrowRef:
-                        Emit(op, 0, Pop(), 0);
+                        Put(op, 0, In(Pop(), 0), 0);
                         skip = true;
                         break;
                     case Op.TryTable:
@@ -300,7 +354,7 @@ namespace WasmCore
                         break;
 #endif
                     case Op.RefAsNonNull:
-                        Emit(op, 0, Top(), 0);
+                        Emit(Op.NotNull, 0, Top(), 0);
                         break;
                     case Op.BrOnNull:
                         BranchOnNull(labels[ln - 1 - X]);
@@ -323,21 +377,20 @@ namespace WasmCore
                             if (wide)
                             {
                                 Give(Op.SelectWide | Op.TwoInstructions, yes, no);
-                                Emit(Op.Nop, 0, condition, 0);
-                                last = cn - 2;
+                                More(0, 0, condition, 0);
                                 break;
                             }
 #endif
-                            Give(Op.Select, yes, no);
-                            Emit(Op.Nop, 0, condition, 0);
-                            last = cn - 2;
+                            Give(Op.Select, yes, In(no, 1) | In(condition, 2) << 12);
                         }
                         break;
                     case Op.LocalGet:
                     case Op.LocalSet:
                     case Op.LocalTee:
-                        if ((uint)X >= (uint)L)
+                        if ((uint)X >= (uint)count)
                             Fail.Invalid("unknown local");
+                        if (far && X >= Cell.Far)
+                            X += 4;
                         if (op == Op.LocalGet)
                             Variable(X);
                         else
@@ -352,7 +405,7 @@ namespace WasmCore
                             break;
                         }
 #endif
-                        Give(op, home.Items[3][X].Address, 0);
+                        Give(op, 0, home.Items[3][X].Address);
                         break;
                     case Op.GlobalSet:
 #if !WASM_NO_SIMD
@@ -361,8 +414,16 @@ namespace WasmCore
                             Emit(Op.GlobalSetWide, home.Items[3][X].Address, Pop(), 0);
                             break;
                         }
+
 #endif
-                        Emit(op, home.Items[3][X].Address, Pop(), 0);
+                        {
+                            int address = home.Items[3][X].Address,
+                                value = Sum(address < Cell.Window ? 32 : 0);
+                            if (plus != 0)
+                                Put(Op.GlobalSetAdd, address, value, plus);
+                            else
+                                Put(op, 0, In(value, 0), address);
+                        }
                         break;
                     case Op.TableGet:
                         Give(op, Index(X, Pop()), home.Items[1][X].Address);
@@ -370,7 +431,8 @@ namespace WasmCore
                     case Op.TableSet:
                         {
                             int value = Pop();
-                            Emit(op, home.Items[1][X].Address, Index(X, Pop()), value);
+                            int at = Index(X, Pop());
+                            Put(op, In(value, 1), In(at, 0), home.Items[1][X].Address);
                         }
                         break;
                     case Op.I32Const:
@@ -386,7 +448,7 @@ namespace WasmCore
                         Fixed(home.Items[0][X].Address, true);
                         break;
                     case Op.MemorySize:
-                        Give(op, X, 0);
+                        Give(op, 0, X);
                         break;
                     case Op.MemoryGrow:
                         Give(op, Pop(), X);
@@ -418,7 +480,7 @@ namespace WasmCore
                             at = Reach(at, 1 << (Op.Access(op) >> 2));
 #endif
                             if (op >= Op.FirstStore)
-                                Emit(op, X, at, value);
+                                Put(op, In(value, 1), In(at, 0), X);
                             else
                                 Give(op, at, X);
 #if !WASM_NO_MEMORIES
@@ -466,115 +528,10 @@ namespace WasmCore
                         else if ((Op.Signature(op) & 16) != 0)
                             Binary(op);
                         else
-                            Give(op, Pop(), 0);
+                            Give(op < Op.Saturate ? op : op - Op.Saturate + Op.Saturated, Pop(), 0);
                         break;
                 }
             }
-#if !WASM_NO_TRACES
-            if (places != null)
-                return;
-#endif
-            long bytes = cn * 16L;
-#if !WASM_NO_EXCEPTIONS
-            bytes += regionCount * (long)Region.Bytes;
-#endif
-            store.Take(bytes, "code");
-            var made = new Ins[cn];
-            Array.Copy(code, made, cn);
-            f.Locals = L;
-            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
-            f.Cost = 1 + (L >> 3);
-            store.Longest = Math.Max(store.Longest, cn);
-#if !WASM_NO_EXCEPTIONS
-            f.Regions = new Region[regionCount];
-            Array.Copy(regions, f.Regions, regionCount);
-#endif
-#if !WASM_NO_SIMD
-            f.Wide = wide;
-#endif
-            f.Code = made;
-        }
-
-        // ---- instructions
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        void Emit(int op, int d, int x, int y)
-        {
-            if (cn == code.Length)
-            {
-                store.Room(cn * 32L);
-                Array.Resize(ref code, cn * 2);
-#if !WASM_NO_TRACES
-                if (places != null)
-                    Array.Resize(ref places, cn * 2);
-#endif
-            }
-#if !WASM_NO_TRACES
-            if (places != null)
-                places[cn] = here;
-#endif
-            ref Ins i = ref code[cn++];
-            i.Op = op;
-            i.D = d;
-            i.A = x;
-            i.B = y;
-            last = -1;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        void Copy(int to, int from)
-        {
-#if !WASM_NO_SIMD
-            if (wide)
-            {
-                Emit(Op.CopyWide, to, from, 0);
-                return;
-            }
-#endif
-            Emit(Op.Copy, to, from, 0);
-        }
-
-        void Fixed(int to, long value)
-        {
-            Emit(Op.Const, to, (int)value, (int)(value >> 32));
-        }
-
-        // An instruction whose result is a new operand.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        void Give(int op, int x, int y)
-        {
-            int d = L + n;
-            Push(d, 0);
-            Emit(op, d, x, y);
-            last = cn - 1;
-        }
-
-        // Gives the jumps of a chain the place after the last instruction.
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        void Patch(ref int chain)
-        {
-            if (chain < 0)
-                return;
-            while (chain >= 0)
-            {
-                int before = code[chain].D;
-                code[chain].D = cn;
-                chain = before;
-            }
-            last = -1;
-            target = cn;
-        }
-
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        void Jump(int op, int x, int y, Label l)
-        {
-            if (l.Kind == Op.Loop)
-            {
-                Emit(op, l.Start, x, y);
-                return;
-            }
-            Emit(op, l.Chain, x, y);
-            l.Chain = cn - 1;
         }
 
         // With a constant on the right the common ones are one instruction instead of two.
@@ -610,13 +567,86 @@ namespace WasmCore
                 if (joined != 0)
                 {
                     Drop();
+                    int d = L + n - 1;
+                    if (
+                        joined == Op.AddConst
+                        && last >= 0
+                        && gives == v[n - 1]
+                        && (byte)code[last] == Op.GlobalGet
+                        && code[last] >> 32 < Cell.Window
+                    )
+                    {
+                        // The number of the global goes to A.
+                        code[last] = (uint)(Op.GlobalGetAdd | d << 8) | code[last] >> 32 << 20 | (long)value << 32;
+                        return;
+                    }
                     Give(joined, Pop(), value);
                     return;
                 }
             }
-            int y = Pop();
-            Give(op, Pop(), y);
+            if (op == 0x6A && last >= 0 && (byte)code[last] == Op.ShlConst && v[n - 2] != Constant)
+            {
+                // The shift just before becomes part of the addition: the place in an array.
+                int of = gives == v[n - 1] ? n - 1 : n - 2;
+                if (gives == v[of])
+                {
+                    long shift = code[last];
+                    cn = last;
+                    last = -1;
+                    int second = Pop(),
+                        first = Pop();
+                    Give(Op.AddShifted, of == n ? second : first, Cell.A(shift) | (int)(shift >> 32) << 12);
+                    return;
+                }
+            }
+            compares = op > Op.I32Eqz && op <= Op.I32GeU;
+            int y = Pop(),
+                x = Pop();
+            compares = false;
+            // a > b is b < a, and a >= b is b <= a, also for what is not a number. So the main loop knows only one of the two.
+            switch (op)
+            {
+                case 0x4A:
+                case 0x4B:
+                case 0x4E:
+                case 0x4F:
+                case 0x55:
+                case 0x56:
+                case 0x59:
+                case 0x5A:
+                    Give(op - 2, y, In(x, 1));
+                    break;
+                case 0x5E:
+                case 0x60:
+                case 0x64:
+                case 0x66:
+                    Give(op - 1, y, In(x, 1));
+                    break;
+                default:
+                    Give(op, x, In(y, 1));
+                    break;
+            }
         }
+
+        // Pops an operand. If the instruction before added a constant of so many bits to a register for it, that goes and gives the register, and plus is the constant.
+        int Sum(int bits)
+        {
+            Want(1);
+            plus = 0;
+            if (last < 0 || gives != v[n - 1] || (byte)code[last] != Op.AddConst || bits == 0)
+                return Pop();
+            int c = (int)(code[last] >> 32),
+                from = Cell.A(code[last]);
+            if (c << 32 - bits >> 32 - bits != c)
+                return Pop();
+            plus = c;
+            cn = last;
+            last = -1;
+            Pop();
+            return from;
+        }
+
+        int plus;
 
         // ---- operands
 
@@ -625,7 +655,7 @@ namespace WasmCore
         {
             if (n == v.Length)
             {
-                if (n > store.Stack.Length)
+                if (n > store.MostRegisters)
                     Fail.Limit("a function needs too many registers");
                 Array.Resize(ref v, n * 2);
                 Array.Resize(ref next, n * 2);
@@ -634,7 +664,11 @@ namespace WasmCore
             v[n] = register;
             constants[n] = constant;
             if (++n > max)
+            {
                 max = n;
+                if (!far && L + n > Cell.Far - 2)
+                    far = again = true;
+            }
         }
 
         void Variable(int x)
@@ -673,6 +707,28 @@ namespace WasmCore
         }
 #endif
 
+        // The register of a constant in a loop, or -1.
+        int Kept(long value)
+        {
+            // A comparison just before a jump holds a small one itself.
+            if (
+                loops == 0
+                || room == 0
+                || compares && (short)value == value && !distant && P < End && (b[P] == Op.BrIf || b[P] == Op.If)
+            )
+                return -1;
+            for (int i = 0; i < keptCount; i++)
+                if (kept[i] == value)
+                    return L - room + i;
+            if (keptCount == room)
+                return -1;
+            kept[keptCount] = value;
+            return L - room + keptCount++;
+        }
+
+        // Whether Pop takes the operands of a comparison of 32 bits.
+        bool compares;
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         int Pop()
         {
@@ -682,6 +738,9 @@ namespace WasmCore
             Lower();
             if (r == Constant)
             {
+                r = Kept(constants[i]);
+                if (r >= 0)
+                    return r;
                 Fixed(L + i, constants[i]);
                 return L + i;
             }
@@ -760,11 +819,8 @@ namespace WasmCore
             copies[x] = -1;
             if (r == Constant)
                 Fixed(x, constants[i]);
-            else if (r >= L && last >= 0 && code[last].D == r)
-            {
-                code[last].D = x;
-                last = -1;
-            }
+            else if (r >= L && last >= 0 && gives == r)
+                Retarget(x);
             else if (r != x)
                 Copy(x, r);
             Lower();
@@ -807,61 +863,108 @@ namespace WasmCore
         void Condition(bool when)
         {
             Want(1);
-            int i = n - 1,
-                op = last >= 0 && v[i] == L + i && code[last].D == L + i ? code[last].Op : 0;
+            int i = n - 1;
+            bool isHere = last >= 0 && gives == v[i];
+            long cell = isHere ? code[last] : 0;
+            int op = (byte)cell;
             jump = when ? Op.BrIf : Op.BrIfNot;
             jumpB = 0;
 #if !WASM_NO_GC
-            if (op == Op.RefTest)
+            if (op == Op.Rare && ((int)(cell >> 8) & Cell.Most) == Op.RefTest)
             {
                 jump = when ? Op.BrOnCast : Op.BrOnCastFail;
-                jumpA = code[last].A;
-                jumpB = code[last].B;
-                cn = last;
-                last = -1;
-                n = i;
-                Lower();
-                return;
+                jumpA = (int)code[last + 1];
+                jumpB = (int)(code[last + 1] >> 32);
             }
+            else
 #endif
             if (op < Op.I32Eqz || op > Op.I32GeU)
             {
                 jumpA = Pop();
                 return;
             }
-            jumpA = code[last].A;
-            jumpB = code[last].B;
-            if (op == Op.I32Eqz)
-                jump = when ? Op.BrIfNot : Op.BrIf;
             else
             {
-                op -= Op.I32Eq;
-                // The opposite of eq ne lt_s lt_u gt_s gt_u le_s le_u ge_s ge_u.
-                if (!when)
-                    op =
-                        op < 2 ? op ^ 1
-                        : op < 4 ? op + 6
-                        : op < 6 ? op + 2
-                        : op < 8 ? op - 2
-                        : op - 6;
-                jump = Op.BrIfCompare + op;
-                // Its second operand is a constant that the instruction before put into a register for it, and no jump comes to the comparison with another one.
-                if (
-                    jumpB >= L
-                    && last > 0
-                    && target != last
-                    && code[last - 1].Op == Op.Const
-                    && code[last - 1].D == jumpB
-                )
+                jumpA = Cell.A(cell);
+                jumpB = Cell.B(cell);
+                if (op == Op.I32Eqz)
+                    jump = when ? Op.BrIfNot : Op.BrIf;
+                else
                 {
-                    jump += Op.BrIfCompareConst - Op.BrIfCompare;
-                    jumpB = code[--last].A;
+                    // Binary leaves eq ne lt_s lt_u and le_s le_u.
+                    jump = Op.BrIfCompare + op - (op < 0x4A ? Op.I32Eq : Op.I32Eq + 2);
+                    // One operand is a constant that the instruction before put into a register for it, and not into a variable, and no jump comes to the comparison with another one.
+                    if (last > 0 && constantAt == last - 1 && constantIn >= L && target != last)
+                        WithConstant();
+                    if (!when)
+                        Turn();
                 }
             }
             cn = last;
             last = -1;
             n = i;
             Lower();
+        }
+
+        // The jump compares with the constant, if that fits in 16 bits. Then the instruction that put it into a register is not needed.
+        void WithConstant()
+        {
+            int value = (int)(code[constantAt] >> 32),
+                op = jump - Op.BrIfCompare,
+                other = jumpA;
+            if (constantIn != jumpB)
+            {
+                // c < x is x >= c + 1, c <= x is x >= c. Only for the largest number without a sign is there no c + 1 that would be right; the one with a sign is too large for a jump.
+                if (constantIn != jumpA)
+                    return;
+                other = jumpB;
+                if (op == 2 || op == 3)
+                {
+                    if (++value == 0 && op == 3)
+                        return;
+                    op += 2;
+                }
+            }
+            else if (op > 3)
+            {
+                // x <= c is x < c + 1.
+                if (++value == 0 && op == 5)
+                    return;
+                op -= 2;
+            }
+            if (distant || (short)value != value)
+                return;
+            jump = Op.BrIfCompareConst + op;
+            jumpA = other;
+            jumpB = value;
+            last--;
+        }
+
+        // Makes the opposite of the jump.
+        void Turn()
+        {
+            if (jump == Op.BrIf || jump == Op.BrIfNot)
+            {
+                jump = Op.BrIf + Op.BrIfNot - jump;
+                return;
+            }
+#if !WASM_NO_GC
+            if (jump > 255)
+            {
+                jump = Op.BrOnCast + Op.BrOnCastFail - jump;
+                return;
+            }
+#endif
+            int first = jump < Op.BrIfCompareConst ? Op.BrIfCompare : Op.BrIfCompareConst,
+                op = jump - first;
+            jump = first + (op < 2 ? op ^ 1 : op ^ 6);
+            // With registers: a < b is not b <= a. With a constant: x < c is not x >= c.
+            if (op > 1 && first == Op.BrIfCompare)
+            {
+                int a = jumpA;
+                jumpA = jumpB;
+                jumpB = a;
+            }
         }
 
         // Whether the operands that a label takes are where it wants them. More than one: after Flush.
@@ -897,7 +1000,10 @@ namespace WasmCore
                     if (wide)
                         op = Op.CopyRangeWide;
 #endif
-                    Emit(op, to, from, k);
+                    if (op == Op.CopyRange && !far)
+                        Put(op, to, from, k);
+                    else
+                        Emit(op, to, from, k);
                 }
             }
             else if (k == 1)
@@ -915,7 +1021,7 @@ namespace WasmCore
                     Copy(to, r);
             }
             if (l.Kind == Op.Nop)
-                Emit(Op.Return, 0, at, 0);
+                Put(Op.Return, 0, In(at, 0), 0);
             else
                 Jump(Op.Br, 0, 0, l);
         }
@@ -941,40 +1047,16 @@ namespace WasmCore
                 Jump(jump, jumpA, jumpB, l);
                 return;
             }
-            int over = cn;
-            Emit(Opposite(jump), -1, jumpA, jumpB);
+            Turn();
+            int over = Leap(jump, jumpA, jumpB);
             Go(l);
             Patch(ref over);
-        }
-
-        static int Opposite(int jump)
-        {
-            if (jump == Op.BrIf)
-                return Op.BrIfNot;
-            if (jump == Op.BrIfNot)
-                return Op.BrIf;
-#if !WASM_NO_GC
-            if (jump == Op.BrOnCast)
-                return Op.BrOnCastFail;
-            if (jump == Op.BrOnCastFail)
-                return Op.BrOnCast;
-#endif
-            int first = jump < Op.BrIfCompareConst ? Op.BrIfCompare : Op.BrIfCompareConst,
-                op = jump - first;
-            return first
-                + (
-                    op < 2 ? op ^ 1
-                    : op < 4 ? op + 6
-                    : op < 6 ? op + 2
-                    : op < 8 ? op - 2
-                    : op - 6
-                );
         }
 
         // The instruction, then a jump for each target. A target whose operand has to move jumps to a few instructions behind them.
         void BranchTable()
         {
-            int register = Pop(),
+            int register = Sum(12),
                 count = Y,
                 after = P;
             P = X;
@@ -982,7 +1064,7 @@ namespace WasmCore
             Want(takes);
             if (takes > 1)
                 Flush(takes);
-            Emit(Op.BrTable, 0, register, count);
+            Put(Op.BrTable, plus & Cell.Most, In(register, 0), count);
             int first = cn;
             for (int pass = 0; pass < 2; pass++)
             {
@@ -997,11 +1079,11 @@ namespace WasmCore
                         if (Still(l))
                             Jump(Op.Br, 0, 0, l);
                         else
-                            Emit(Op.Br, -1, 0, 0);
+                            Leap(Op.Br, 0, 0);
                     }
                     else if (!Still(l))
                     {
-                        code[first + i].D = cn;
+                        Aim(first + i, cn);
                         Go(l);
                     }
                 }
@@ -1014,9 +1096,35 @@ namespace WasmCore
         void TailCall(int op, int target, FuncType type, int register)
         {
             Take(type.Params.Length);
-            Emit(op, target, L + n, register);
+            Invoke(op, target, register);
         }
 #endif
+
+        // The registers of a call begin at L + n, which can be behind the window. An indirect one also reads the number of the function in a register.
+        void Invoke(int op, int target, int register)
+        {
+            if (op == Op.Call || op == Op.ReturnCall)
+            {
+                Row(op, target);
+                return;
+            }
+            register = In(register, 0);
+            if (op == Op.CallIndirect || op == Op.ReturnCallIndirect)
+            {
+                Put(op, 0, register, target);
+                Put((long)(L + n) << 32);
+            }
+            else
+                Put(op, 0, register, L + n);
+        }
+
+        void Row(int op, int c)
+        {
+            if (L + n >= 1 << 24)
+                Fail.Limit("a function needs too many registers");
+            Put((uint)(op | L + n << 8) | (long)c << 32);
+            last = -1;
+        }
 
         // The arguments become the first registers of the function, so they stay where they are.
         void CallTo(int op, int target, FuncType type, int register)
@@ -1025,7 +1133,7 @@ namespace WasmCore
             wide |= type.Wide;
 #endif
             Take(type.Params.Length);
-            Emit(op, target, L + n, register);
+            Invoke(op, target, register);
             store.Spend(type.Results.Length);
             for (int i = type.Results.Length; i > 0; i--)
                 Push(L + n, 0);

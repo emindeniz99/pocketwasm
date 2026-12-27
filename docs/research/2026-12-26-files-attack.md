@@ -10,7 +10,7 @@
 
 | | Now |
 |---|---|
-| 1, 14 | `FileNames` sorts the names and writes each path once; above 64 MB of paths it is an `IOException`. What the game asks for ends after 2,000 million steps. An open folder keeps the numbers of its names and no copy of them |
+| 1, 14 | `FileNames` goes from folder to folder and writes each path once; above 64 MB of paths it is an `IOException`. What the game asks for ends after 2,000 million steps. An open folder keeps the numbers of its names and no copy of them |
 | 2, 3 | A start flushes what it found, and the first change writes it once more before it counts on it. A change that the disk refused is taken back for sure before anything else is written. Bytes that the disk forgot are written again |
 | 4 | an `IOException` that says so, and nothing is touched |
 | 5 | `files.0` has a number that the index knows. Another one counts as damaged |

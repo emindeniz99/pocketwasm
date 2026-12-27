@@ -10,7 +10,7 @@ log="${LOG:-$out/log.txt}"; [ -s "$log" ] || { mkdir -p "$(dirname "$log")"; ech
 [ "$(cut -d' ' -f3 <<< "$(head -1 "$log")")" = "$(sha256sum < "$core/plugins/files/files.wasm" | cut -c1-16)" ] || { echo "$log is of another files.wasm" >&2; exit 2; }
 seed="$(head -1 "$log" | cut -d' ' -f2)"; spent="$(awk '/^piece/ { t += $6 } END { print t + 0 }' "$log")"; until=$((until - spent))
 echo "from seed $seed, for $time seconds, $spent of them done"
-kinds=(khar khelr khlaro kheort khafelrt khat ft s n); [ -f "$p/bank.wasm" ] && kinds+=(bank restarts) || echo "NOT TRIED: SQLite, which needs wasi-sdk"
+kinds=(khar khelr khlaro kheort khafelrt khafelstor flor khat ft s n); [ -f "$p/bank.wasm" ] && kinds+=(bank restarts) || echo "NOT TRIED: SQLite, which needs wasi-sdk"
 [ -z "${KINDS:-}" ] || read -ra kinds <<< "$KINDS"
 for one in "${kinds[@]}"; do wrong[$one]=$(awk -v k="$one" '/^piece/ && $2 == k { w += $5 } END { print w + 0 }' "$log"); all[$one]=$(awk -v k="$one" '/^piece/ && $2 == k { n += $4 } END { print n + 0 }' "$log"); [ "${wrong[$one]}" = 0 ] || bad=1; done
 # Each kind in its turn, some seconds of it, on four threads. Short parts, so that all kinds have been there when the time ends.

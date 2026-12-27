@@ -352,6 +352,26 @@ static partial class Program
                 }
             return null;
         });
+        // One change brings 5 KB of names. Whatever room the device has, both lists have it or the change is refused: then a delete finds it.
+        Test("device/many names in one change on a full device, and a delete", () =>
+        {
+            string deep = string.Join("/", Enumerable.Range(0, 20).Select(i => i + new string('n', 200)));
+            int fits = 0;
+            for (long room = 4; room < 60; room++)
+            {
+                var flash = new Flash();
+                var box = new Box(system, flash);
+                box.Put("a", Many(5000, 'a'));
+                flash.Room = room * 4096;
+                fits += box.Put(deep, T("3")) == 0 ? 1 : 0;
+                // Something else takes what is left.
+                flash.Room = flash.Parts.Sum(x => (long)x.Length);
+                long r = box.Change(0, "a");
+                if (r != 0)
+                    return "with " + room + " blocks: the delete says " + r;
+            }
+            return fits > 10 && fits < 55 ? null : "it fits " + fits + " times";
+        });
         // Both indexes are damaged: what stood there is kept aside, also when the app or the battery ends while it is copied.
         foreach (bool dies in new[] { false, true })
             Test("device/an end while damaged files are put aside" + (dies ? ", battery" : ""), () =>

@@ -1,8 +1,8 @@
 // Template: a wheel of fortune, one turn a day. The game draws the prize and gives it, never this script, and the window says the chance of each prize before the turn.
-import { giveDrawn, level, loadPicture, nameOf, playEffect, playSound, save, saved, showWindow, type Item } from "game"
+import { bought, facts, giveDrawn, has, level, loadPicture, nameOf, playEffect, playSound, save, saved, showWindow, type Item } from "game"
 
 interface Prize { kind: Item["kind"]; count: number; shares: number }
-interface Settings { title: string; text: string; line: string; turn: string; won: string; close: string; picture: string; sound: string; effect: string; prizes: Prize[]; minimumLevel: number }
+interface Settings extends Players { title: string; text: string; line: string; turn: string; won: string; close: string; picture: string; sound: string; effect: string; prizes: Prize[] }
 
 const things = (prize: Prize): Item[] => [{ kind: prize.kind, count: prize.count }]
 
@@ -10,7 +10,9 @@ const things = (prize: Prize): Item[] => [{ kind: prize.kind, count: prize.count
 export async function start(settings: Settings): Promise<void> {
   // Days of UTC, by the clock that the game gives: that of the server.
   const today = Math.floor(Date.now() / 86400000)
-  if (level() < settings.minimumLevel || Number(saved() ?? 0) >= today) return
+  const last = Number(saved() ?? 0)
+  // A saved day after tomorrow counts as none: a clock was wrong once, and nobody waits a year for it.
+  if (!isFor(settings) || last >= today && last - today < 2) return
   let all = 0
   for (const prize of settings.prizes) all += prize.shares
   // Up to one place behind the point, so that a rare prize does not say 0 %.
@@ -24,4 +26,21 @@ export async function start(settings: Settings): Promise<void> {
   if (settings.sound !== "") playSound(settings.sound)
   if (settings.effect !== "") playEffect(settings.effect)
   await showWindow({ title: settings.title, text: settings.won.split("{things}").join(nameOf(things(settings.prizes[place]!))), picture, buttons: [settings.close] })
+}
+
+// ---- Who gets the event. This part is the same in each template.
+interface Players { minimumLevel?: number; minimumDays?: number; buyers?: "everybody" | "buyers" | "others"; countries?: string[] }
+
+/** Whoever has begun the event goes on, also after a first purchase. */
+function isFor(players: Players): boolean {
+  const { minimumLevel = 0, minimumDays = 0, buyers = "everybody", countries = [] } = players
+  if (level() < minimumLevel) return false
+  const everywhere = minimumDays === 0 && countries.length === 0
+  if (everywhere && buyers === "everybody" || saved() !== null) return true
+  if (buyers !== "everybody" && (bought().length > 0) !== (buyers === "buyers")) return false
+  if (everywhere) return true
+  // A game of version 1 knows neither days nor countries.
+  if (!has("facts")) return false
+  const { country, days } = facts()
+  return days >= minimumDays && (countries.length === 0 || countries.includes(country))
 }
