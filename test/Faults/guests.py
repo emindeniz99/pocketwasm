@@ -93,6 +93,10 @@ def attack(copy, modules, program, file):
 def attack2(copy, modules, file):
     """The second attack, which names no known fault. Its way of telling is that of the first."""
     here = copy / "test/AttackGuests2"
+    for engine in modules.glob("*.wasm"):
+        if engine.stem in ["quickjs", "lua", "python"]:
+            shutil.copy(engine, modules / "second")
+    modules = modules / "second"
     made = subprocess.run(["dotnet", "build", here / "run", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", copy / "run2"], capture_output=True, text=True)
     if made.returncode:
         return "the build of the second attack: " + next(line for line in made.stdout.split("\n") if "error" in line)[-200:]
@@ -121,7 +125,10 @@ def main():
     filled = subprocess.run([project / "test/Guests/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.strip().split("\n")[-1]
     subprocess.run([TOOLS["WASM_TOOLS"], "parse", project / "test/AttackGuests/run/plug.wat", "-o", Path(filled) / "plug.wasm"], check=True)
     subprocess.run([project / "test/AttackGuests2/run.sh"], env={**os.environ, "ONLY": "plug"}, capture_output=True, check=True)
-    shutil.copy(cache / "attack-guests2/modules/plugin.wasm", filled)
+    # The second attack has another rust.wasm than test/Guests.
+    (Path(filled) / "second").mkdir()
+    for one in ["plugin.wasm", "rust.wasm"]:
+        shutil.copy(cache / "attack-guests2/modules" / one, Path(filled) / "second")
     with tempfile.TemporaryDirectory(dir=cache) as folder:
         if not only and (said := notice(("", "", "", ""), folder, filled)):
             sys.exit("without a fault the tests say: " + said)

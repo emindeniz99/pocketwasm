@@ -254,10 +254,9 @@ static class Plug
         tests.Note(
             "a method that throws: " + fails.ToString("0.0") + " s, a plain loop " + plain.ToString("0.00") + " s"
         );
-        // Mono takes so long for the plain loop that it does not show there: mono.sh.
         tests.Check(
             "time of a loop whose method throws",
-            fails < plain * 5 && Environment.GetEnvironmentVariable("EDITOR_MONO") == null,
+            fails < plain * 5,
             fails.ToString("0.0") + " s for the fuel of a plain loop of " + plain.ToString("0.00") + " s"
         );
         for (int i = 0; i < 100; i++)
