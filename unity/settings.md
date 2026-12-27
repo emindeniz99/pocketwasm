@@ -39,7 +39,7 @@ Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A g
 | You want later | With *Tiny*, from a server |
 |---|---|
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
-| [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
+| [scripts as text](../docs/scripts.md) | QuickJS, 308 KB zipped: yes, it needs no optional part |
 | programs that print or read the clock (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
 | programs that keep files | only with the tick *Files for programs* in the app. [The file system](../plugins/files/README.md), `files.wasm`, can come from the server then. A module with state needs no files: `Save` gives its bytes, with the tick *Saved states* |
 | components | yes, with [a converter](../plugins/components/join/README.md) of 32 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 20 KB in the app |
@@ -51,18 +51,53 @@ A module that needs a part that is not there ends in an error with the name of t
 
 ## Files of a program
 
-*Tiny* does not have them: choose *Custom* and the tick *Files for programs*. The class `Services` gives a program files in one folder, and your game `ReadFile` and `WriteFile`. Its file system is a module of 23 KB (10 KB zipped), `Files/files.wasm` of the package. Unity does not put it into the game by itself: pull it onto a field of type `WasmFile`, copy it into a folder `Resources`, or put it on your server.
+**The app needs the tick *Files for programs*.** *Full* has it and *Tiny* has not: choose *Custom* and tick it before the app goes to the store. No server brings it later. Events of the panel and scripts save without it.
 
-```csharp
-var services = new Services { Files = new Module(filesAsset.Bytes), Folder = folder };
-services.WriteFile("save", bytes);
+A program for WASI sees one folder of the phone and nothing else of it. It wants two modules beside it. Both can also come from your server:
+
+| File | Where it is | What it does |
+|---|---|---|
+| `wasi.wasm`, 4 KB | in the sample *Wasi*, folder `Resources` | the interface that Rust, C and Go expect |
+| `files.wasm`, 23 KB (10 zipped) | `Files` of the package | the file system |
+
+Put this on an empty object and pull the three files onto its fields:
+
+```csharp Assets/Scores.cs
+using System.IO;
+using System.Text;
+using UnityEngine;
+using WasmCore;
+
+public class Scores : MonoBehaviour
+{
+	public WasmFile Program, Wasi, Files;
+	Services services;
+
+	void Start()
+	{
+		string folder = Path.Combine(Application.persistentDataPath, "scores");
+		Directory.CreateDirectory(folder);
+		services = new Services
+		{
+			Files = new Module(Files.Bytes),
+			Folder = folder,    // a folder of its own for each program
+			Arguments = new[] { "scores", "Ada", "120" },
+			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
+		};
+		int code = Services.Run(services.Start(new Module(Program.Bytes), new Module(Wasi.Bytes)));
+		Debug.Log("it ended with " + code + " and has " + string.Join(", ", services.FileNames()));
+	}
+
+	// The system may end a game in the background. What the program wrote and did not close is gone then.
+	void OnApplicationPause(bool pauses) { if (pauses) services?.Flush(); }
+
+	void OnDestroy() { services?.Close(); }
+}
 ```
 
-**What a program wrote and neither closed nor flushed is gone when the system ends the app.** So call `Flush` when the game goes to the background:
+[This program in Rust](../samples/files/scores.rs) keeps the best scores that way. The game reads and writes the same files: `services.ReadFile("scores.txt")`, `services.WriteFile("scores.txt", bytes)`.
 
-```csharp
-void OnApplicationPause(bool pauses) { if (pauses) services.Flush(); }
-```
+**`No such file or directory`, also from a program that wants to make a file,** means that it has no folder: it ran in the component *WebAssembly*, which gives no files, or `Folder` is empty.
 
 One `Services` for each folder, and one thread at a time. [The rules, and what happens when a phone dies](../plugins/files/README.md#four-rules-for-the-game).
 

@@ -28,16 +28,15 @@ namespace WasmCore.Generated
             arguments = new long[names.Length][];
             for (int i = 0; i < names.Length; i++)
             {
-                int blank = names[i].IndexOf(' ');
-                string signature = names[i].Substring(blank + 1),
-                    name = (at.Length > 0 ? at + "#" : "") + names[i].Substring(0, blank);
+                string[] line = names[i].Split(' ');
+                string signature = line[1],
+                    name = (at.Length > 0 ? at + "#" : "") + line[0];
                 names[i] = name;
                 var f = guest.Export(name) as Function;
                 if (f == null && canLack)
                     continue;
                 if (f == null || f.Signature != signature)
-                    throw new WasmTrap(
-                        TrapKind.Unlinkable,
+                    Fail.Unlinkable(
                         "the guest offers no "
                             + name
                             + (
@@ -47,10 +46,12 @@ namespace WasmCore.Generated
                             )
                     );
                 functions[i] = f;
-                arguments[i] = new long[signature.IndexOf(':')];
-                ends[i] = guest.Export("cabi_post_" + name) as Function;
-                if (ends[i] != null && ends[i].Signature != signature.Substring(signature.IndexOf(':') + 1) + ":")
-                    throw new WasmTrap(TrapKind.Unlinkable, "the guest's cabi_post_" + name + " has other registers");
+                line = signature.Split(':');
+                arguments[i] = new long[line[0].Length];
+                var end = guest.Export("cabi_post_" + name) as Function;
+                if (end != null && end.Signature != line[1] + ":")
+                    Fail.Unlinkable("the guest's cabi_post_" + name + " has other registers");
+                ends[i] = end;
             }
         }
 

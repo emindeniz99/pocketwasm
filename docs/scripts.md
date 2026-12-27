@@ -6,7 +6,7 @@ A script engine is a module like any other: the game ships or downloads one file
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| The engine, zipped | 276 KB | 103 KB | 2,994 KB |
+| The engine, zipped | 308 KB | 103 KB | 2,994 KB |
 | | [ready in the repository](../plugins/guests/engines/LICENSES.md) | the same | you build it, on Linux x64 |
 
 In the app `ScriptHost` takes 30 to 33 KB, zipped, once for all three. An engine can come from your server.
@@ -17,7 +17,7 @@ Python has [some things to know](script-host.md#python). It also runs [as a prog
 
 ## Classes of the game, in JavaScript and Lua
 
-The two engines lie ready in the repository: QuickJS as npm has it, with 19 KB of ours, and Lua from lua.org. They run on each system. In an empty folder:
+The two engines lie ready in the repository: QuickJS-ng and Lua, both from their source with a small half of ours. They run on each system. In an empty folder:
 
 ```sh run
 cp $WASM/plugins/guests/engines/quickjs.wasm $WASM/plugins/guests/engines/lua.wasm .
@@ -149,7 +149,7 @@ not enough gold
 
 ## Lua or Python as a program
 
-Both run as programs for WASI, with the script as a file. `$WASM/test/Languages/run.sh lua python` builds Lua from its source, fetches Python, and leaves `lua.wasm` and `python.wasm` in `~/.cache/csharp-wasm-core-tests/languages/out`, and `wasi.wasm`, [the plugin for files](../plugins/wasi/README.md), one folder above. The file system is [plugins/files/files.wasm](../plugins/files/README.md). **In Unity files need the tick *Files for programs*,** which *Tiny* does not have ([settings](../unity/settings.md#files-of-a-program)).
+Both run as programs for WASI, with the script as a file. A Unity app needs [the tick *Files for programs*](../unity/settings.md#files-of-a-program) for that. `$WASM/test/Languages/run.sh lua python` builds Lua from its source, fetches Python, and leaves `lua.wasm` and `python.wasm` in `~/.cache/csharp-wasm-core-tests/languages/out`, and `wasi.wasm`, [the plugin for files](../plugins/wasi/README.md), one folder above. The file system is [plugins/files/files.wasm](../plugins/files/README.md).
 
 ```csharp
 var services = new Services { Files = new Module(filesFile), Folder = folder, MostBytes = 64 << 20, Arguments = new[] { "lua", "/hello.lua", "Ada" }, Write = (stream, bytes) => Show(bytes) };

@@ -1,6 +1,13 @@
-# A new version of a plugin or script
+# A new version
 
-You send version 2 of an event while players still have version 1 open. This page is for the programmer of the game.
+For the programmer of the game.
+
+| What is new | |
+|---|---|
+| a plugin or script, while players still have the one before | the next lines, and [change while the game runs](#change-while-the-game-runs) |
+| your app, with other functions for plugins and scripts | [A new version of the app](#a-new-version-of-the-app) |
+| this package, which you update in your project | [You update this package](#you-update-this-package) |
+| an event of the panel, or one that has to stop | [When your game is with players](../tools/scripts/docs/after-release.md) |
 
 **The simple way: change at the next start** of the game or of the scene. Then you only need [step 5](#the-file-on-the-device), the file. In Unity the component does that step by itself: [a version that does not start](../unity/server.md#a-version-that-does-not-start).
 
@@ -209,4 +216,34 @@ A script as text goes the same way: the number belongs into its address. One scr
 
 **A saved state of a compiled plugin goes on** in the next app, for the plugin finds functions by their names. The objects of the game that it held are gone: each use of an old one is a trap, and never another object.
 
-[The tests behind this page](research/2026-12-27-update-while-in-use.md). [And those of the release](research/2026-12-27-the-team-ships.md).
+## You update this package
+
+Players keep files that the package before wrote, and your server has modules for both apps. **Old plugins, events and scripts go on, and nothing that a player made is lost in silence.** What the engine cannot read it knows as foreign.
+
+| You have | With the new package | What you do |
+|---|---|---|
+| plugins in Rust, C, C++ or Go, and scripts as text | run as before | nothing |
+| events on your server | run as before | nothing |
+| plugins in Kotlin, and modules that `tools/lower` or `tools/scripts` made | run, or end at their start with an error that names what is missing | in the second case make them anew with the tools of the new package |
+| a script engine on your server, `quickjs.wasm` or `lua.wasm` | the same | put the engine of the new package into [the folder for the new app](#a-new-version-of-the-app). The old app keeps the old one |
+| modules that phones keep | are read, or loaded once more. The second needs a network | nothing |
+| saved starts | are made anew by themselves | nothing |
+| what events note on a phone: rewards, their own saves | is read | nothing |
+| files of programs | are read | nothing |
+| a state of `instance.Save()` that you keep yourself | can be refused | keep what `save()` of your script or plugin gives, and never the memory of the engine |
+| C# that `tools/to-csharp` wrote | may not compile. The line says so | run the tool again |
+| C# that you copied out of the repository, such as `EventHost.cs` or `ConvertedComponent.cs` | belongs to the version it came from | copy it anew from the new one, and bring your changes along |
+
+There is no release yet, so nobody has done this with a real game. [Tests](../test/Versions/README.md) let next versions of the engine meet such files. Until the first release a form may still change, and [CHANGELOG.md](../CHANGELOG.md) says what is lost.
+
+**In this order:**
+
+1. Read [CHANGELOG.md](../CHANGELOG.md) from your version on.
+2. Close Unity and [install the package](../unity/README.md#install) over the old one.
+3. Look at *Project Settings > WebAssembly*. A part that is new comes with its tick on. So a project with *Tiny* says *Custom* then: choose *Tiny* again, or keep the part.
+4. Choose *Tools > WebAssembly > Write Files For Guests* and compare. Files that are the same need no new plugins.
+5. Build the app, and install it over the one that players have, on a phone where somebody has played. Look at the rewards, the saves and one event.
+
+**Back to the package before:** saved starts, kept modules and states are made anew. If the new package wrote the files of programs in a later form, the old app cannot read them: `ReadFile` throws an `IOException`, and the files stay as they are for the day when the new app comes back. Notes of events in a later form count as none in the old app, so a player can get a reward again. The changelog will name such a version.
+
+[The tests behind this page](research/2026-12-27-update-while-in-use.md). [Those of the release](research/2026-12-27-the-team-ships.md), [and of an update](research/2026-12-27-a-new-version-of-the-core.md).

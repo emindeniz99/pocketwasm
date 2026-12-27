@@ -641,52 +641,53 @@ namespace WasmCore
             sent.completed += done =>
             {
                 using (request)
-                {
-                    if (download != request)
-                        return; // the object is gone, or another one runs
-                    download = null;
-                    if (file.IsFull)
-                    {
-                        Fail(
-                            "load it",
-                            "it has more than "
-                                + MostMegabytes
-                                + " MB, the most that this component downloads: "
-                                + Place
-                        );
-                        return;
-                    }
-                    if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success)
-                    {
-                        isCut = true;
-                        if (isBack)
-                            Ask();
-                        else
-                            Fail("load it", request.error + ": " + Place);
-                        return;
-                    }
-                    Module module;
-                    byte[] bytes = file.data;
-                    try
-                    {
-                        module = Read(bytes);
-                    }
-                    catch (Exception e)
-                    {
-                        Fail("load it from " + Place, e);
-                        return;
-                    }
-#if !WASM_NO_LOADER
-                    if (SignedName.Length > 0)
-                    {
-                        fresh = bytes;
-                        Try(module, Math.Max(Version(bytes), 0));
-                        return;
-                    }
-#endif
-                    Begin(module);
-                }
+                    Came(request, file);
             };
+        }
+
+        // The answer of the server. Not inside of the using above, where clang makes more code of it.
+        void Came(UnityEngine.Networking.UnityWebRequest request, Receiver file)
+        {
+            if (download != request)
+                return; // the object is gone, or another one runs
+            download = null;
+            if (file.IsFull)
+            {
+                Fail(
+                    "load it",
+                    "it has more than " + MostMegabytes + " MB, the most that this component downloads: " + Place
+                );
+                return;
+            }
+            if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success)
+            {
+                isCut = true;
+                if (isBack)
+                    Ask();
+                else
+                    Fail("load it", request.error + ": " + Place);
+                return;
+            }
+            Module module;
+            byte[] bytes = file.data;
+            try
+            {
+                module = Read(bytes);
+            }
+            catch (Exception e)
+            {
+                Fail("load it from " + Place, e);
+                return;
+            }
+#if !WASM_NO_LOADER
+            if (SignedName.Length > 0)
+            {
+                fresh = bytes;
+                Try(module, Math.Max(Version(bytes), 0));
+                return;
+            }
+#endif
+            Begin(module);
         }
 #endif
 
@@ -740,6 +741,17 @@ namespace WasmCore
                     string names = string.Join(", ", module.ExportNames);
                     Warn("it exports " + (names.Length > 500 ? names.Substring(0, 500) + " ..." : names));
                 }
+#if !WASM_NO_WASI
+                // The library of its language has said "No such file or directory", also of a file that it wanted to make.
+                if (
+                    Make == null
+                    && e is WasmTrap { Kind: TrapKind.Exit }
+                    && Array.IndexOf(module.ImportNames, "path_open") >= 0
+                )
+                    Warn(
+                        "did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                    );
+#endif
 #endif
 #if !WASM_NO_URL && !WASM_NO_LOADER
                 EndTrial(false);

@@ -15,7 +15,7 @@ program() { # NAME FOLDER: prints the folder of the program
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
 one() { # NAME: one kind of test
-  code=0
+  local code=0
   case $1 in
     spec) python3 "$here/Spec/prepare.py"; app="$(program spec Spec)"
       for v in 2.0 3.0 own custom-page-sizes; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done

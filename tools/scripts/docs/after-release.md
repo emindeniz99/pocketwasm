@@ -30,7 +30,7 @@ Then put `live/all.json` and `live/weekend.json` on the server. This also brings
 - **The module on the phone does no harm.** No game begins it without an order.
 - **Do not take the line out of `all.json` by hand.** Who starts the game is rid of the event, and who plays keeps it.
 - **What players got stays with them.** Only your server can take it back.
-- **A script or a plugin of your own, without `UnityEvents`, has no such switch.** The component runs the file that it kept and does not ask the server. Read a word such as `events: off` from your own configuration, at the start and every few minutes, and destroy the object with the component.
+- **A plugin of your own, without `UnityEvents`,** does not hear of this. The component runs the file that it kept and does not ask the server. [A kit to copy](../../../docs/live-game.md) gives plugins such a switch, and a share of the players for a new version.
 
 ## "My reward is gone"
 
@@ -69,6 +69,12 @@ weekend:
 | [modules of the component](../../../docs/new-version.md#a-new-version-of-the-app) | two for each *Signed Name*. They stay when you change the name |
 
 Take a new name for each event, such as `weekend-2027-01`. The name of an old one is noted, and its reward is not given again.
+
+## You update the app or the package
+
+- **A new app needs no new events.** An event names the functions that it needs. A game without one of them does not begin it, so an event for the new app does no harm in the old one. [New building blocks, and older games](building-blocks.md)
+- **A new package:** events that are on the server go on, and the phone keeps its notes, so nobody gets a reward twice. Copy the C# files of step 3 of [the way to a phone](idea-to-phone.md#once-with-a-programmer-1-to-5) anew from the same version. [All that a team has to do](../../../docs/new-version.md#you-update-this-package).
+- **Events made with new tools** can need a function that the old app has not. It does not begin them. When players of the old app shall have them too, make them with the tools of the old package.
 
 ## Two people publish
 

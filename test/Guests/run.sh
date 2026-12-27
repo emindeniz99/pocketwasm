@@ -35,7 +35,7 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 if "$here/../../plugins/guests/kotlin.sh" "$out/kotlin.wasm" "$here/expected"/{guest,kinds,echo}.kt "$here"/kotlin/*.kt; then "$here/../../tools/lower/build.sh" "$out/lower" >&2; node "$out/lower/lower.mjs" "$out/kotlin.wasm" "$out/kotlin-lowered.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; exit 1; }; else [ $? = 3 ]; fi
 for one in lies liar offers partner words gone; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
 "$here/shapes.sh" "$out/shapes" "$WASM_TOOLS"
-"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
+"$here/../../plugins/guests/build.sh" quickjs "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
 # The committed ones are what build.sh makes of the sources of today.
 for one in quickjs lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || { echo "WRONG plugins/guests/engines/$one.wasm is older than its source: cp $out/$one.wasm plugins/guests/engines/"; exit 1; }; done
 # And their profiles name functions of these files: what the old one takes has nearly all the steps of a new one.

@@ -900,6 +900,16 @@ static class Program
             Lines().EndsWith("Error: WebAssembly: exit3: could not call _start: Exit: the program ended itself with 3"),
             true
         );
+        Make("nofile", "", "_start");
+        Frames(1);
+        Is(
+            "a program that wanted a file",
+            Lines(),
+            "Error: WebAssembly: nofile: could not call _start: Exit: the program ended itself with 1"
+                + Field(
+                    " | Warning: WebAssembly: nofile: did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                )
+        );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
 		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. Project Settings > WebAssembly has a tick for each part");
 #else
@@ -1346,10 +1356,19 @@ static class Program
             true
         );
 #else
-        Is("without saved states each start is a first one", start(1, "") + "," + start(1, ""), first + "," + first);
+        string told = Field(
+            "Warning: WebAssembly: test: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\""
+        );
+        Is(
+            "without saved states each start is a first one, and the component says so once",
+            start(1, "") + "," + start(1, ""),
+            first + told + "," + first + told
+        );
 #endif
         WasmBehaviour wrong = Make("test");
         wrong.gameObject.AddComponent<WasmSavedStart>().Functions = new[] { "nobody" };
+        // What it says when the build has no saved starts.
+        Lines();
         Frames(1);
         Is(
             "an error of the first start",

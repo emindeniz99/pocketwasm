@@ -18,8 +18,8 @@ It runs a component as it is, without a converter. In Unity it is the tick *Comp
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
 | none | 100 KB | everything on this page |
-| `WASM_NO_ASYNC` | 77 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
-| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 67 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+| `WASM_NO_ASYNC` | 78 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 68 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
 For ARM64, with `-Os` and the stripping level Minimal, Unity's own choice ([docs/sizes.md](sizes.md)).
 
@@ -29,8 +29,8 @@ For ARM64, with `-Os` and the stripping level Minimal, Unity's own choice ([docs
 
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
-| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 20 KB for C# that reads any value by itself, async and streams with it | 67 to 77 KB |
-| the same with async | 5 KB for programs of WASI 0.3 and functions whose types you know, 20 for functions with any values | 89 to 100 KB |
+| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 20 KB for C# that reads any value by itself, async and streams with it | 68 to 78 KB |
+| the same with async | 5 KB for programs of WASI 0.3 and functions whose types you know, 20 for functions with any values | 90 to 100 KB |
 | from the server, once | 32 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
 | first start of a component of 77 KB | 37 ms, of them 30 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |
@@ -151,7 +151,7 @@ Do not do it in a coroutine of a window. Unity ends that with the window, and th
 
 ## Programs that need WASI
 
-Two plugins of this repository make WASI out of the class `Services`, so your game needs no code for it and can download them: [plugins/components](../plugins/components/README.md). **In Unity files need the tick *Files for programs*,** which *Tiny* does not have ([settings](../unity/settings.md#files-of-a-program)).
+Two plugins of this repository make WASI out of the class `Services`, so your game needs no code for it and can download them: [plugins/components](../plugins/components/README.md). A program that opens files needs [the tick *Files for programs*](../unity/settings.md#files-of-a-program) in a Unity app.
 
 ```csharp
 var services = new Services { Files = new Module(filesFile), Arguments = new[] { "report", "2026" }, Folder = folder, Write = (stream, bytes) => Show(bytes) };

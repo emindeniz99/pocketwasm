@@ -97,8 +97,8 @@ src/WasmCore.Guests/Packed.cs
 
 100 deep
 src/WasmCore.Guests/Packed.cs
-- if (deep > 100) throw new ArgumentException
-+ if (deep > 1) throw new ArgumentException
+- if (deep > 100) WasmCore.Fail.Argument
++ if (deep > 1) WasmCore.Fail.Argument
 
 the answer goes to an old place
 src/WasmCore.Guests/ScriptHost.cs
@@ -467,8 +467,8 @@ src/WasmCore.Guests/GuestCalls.cs
 
 a guest offers a function with other registers
 src/WasmCore.Guests/GuestCalls.cs
-- if (f == null || f.Signature != signature) throw
-+ if (f == null) throw
+- if (f == null || f.Signature != signature) Fail
++ if (f == null) Fail
 
 a guest without a function
 src/WasmCore.Guests/GuestCalls.cs
@@ -642,12 +642,12 @@ src/WasmCore.Guests/ScriptHost.cs
 
 a host takes a second plugin when it calls
 src/WasmCore.Guests/GuestMemory.cs
-- if (caller != null) throw Second(); caller = instance;
+- if (caller != null) Second(); caller = instance;
 + caller = instance;
 
 a host takes a second plugin for its imports
 src/WasmCore.Guests/GuestMemory.cs
-- if (caller != null) throw Second(); string start
+- if (caller != null) Second(); string start
 + string start
 
 the trap of a partner in the same store ends who asked
@@ -984,3 +984,53 @@ an object that a plugin gets again has a new number
 src/WasmCore.Guests/GuestMemory.cs
 - places.Add(o, number);
 + 
+
+the patch, a script shortens a list that apply is using
+plugins/guests/quickjs.patch
+- !p->first_weak_ref && 
++ 
+
+the patch, QuickJS takes the name of a symbol for the same as a text
+plugins/guests/quickjs.patch
+- p1->atom_type == JS_ATOM_TYPE_STRING && p2->atom_type == JS_ATOM_TYPE_STRING
++ p1->atom_type && p2->atom_type
+
+the patch, QuickJS deletes a field by another hash
+plugins/guests/quickjs.patch
+- +    h = sh->hash_table[h1];
++ +    h = prop_hash_end(sh)[-h1 - 1];
+
+the patch, a script with deep brackets ends the engine
+plugins/guests/quickjs.patch
+- js_take_stack(512)
++ js_take_stack(8)
+
+the patch, a deep chain ends the engine where the stack is looked at
+plugins/guests/quickjs.patch
+- ({ js_take_stack(64);
++ ({ js_take_stack(8);
+
+the patch, for of does not ask whose next it is
+plugins/guests/quickjs.patch
+- !JS_IsCFunction(ctx, method, next.generic, 0)
++ 0
+
+the patch, QuickJS spreads by a next that a script has changed
+plugins/guests/quickjs.patch
+- return prs && !(prs->flags & JS_PROP_TMASK) && JS_IsCFunction(ctx, pr->u.value, next.generic, 0);
++ return true;
+
+the patch, QuickJS spreads by an iterator that a script has changed
+plugins/guests/quickjs.patch
+- !JS_IsCFunction(ctx, pr->u.value, make.generic, JS_ITERATOR_KIND_VALUE)
++ 0
+
+the patch, a literal has a field twice
+plugins/guests/quickjs.patch
+- !find_own_property(&pr, p1, atom)
++ 1
+
+the patch, a number with a fraction is compared as a whole one
+plugins/guests/quickjs.patch
+- ? JS_VALUE_GET_INT(a) : JS_VALUE_GET_FLOAT64(a)
++ ? JS_VALUE_GET_INT(a) : (int)JS_VALUE_GET_FLOAT64(a)

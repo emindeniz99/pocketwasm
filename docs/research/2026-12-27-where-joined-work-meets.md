@@ -10,7 +10,7 @@ The tests are the parts `joined` and `component` of [test/AttackGuests2](../../t
 
 **2. Eight guides gave a program files and did not say that Unity needs a tick for it.** *Tiny* has no files since today, and whoever followed them learnt it from an error of the compiler. *Repaired,* and `tools/links.py` fails now when a guide has files in it and does not name *Files for programs*.
 
-**3. My limits for steps had become loose.** The new core takes 8 % fewer steps for a start of Lua, so an engine that did its start twice went over the limit by 1 % only. They stand a quarter above today's numbers again.
+**3. My limits for steps had become loose.** The new core takes 8 % fewer steps for a start of Lua, so an engine that did its start twice went over the limit by 1 % only. They stand a quarter above today's numbers again, also for the faster QuickJS: 0.81 million steps for a start, and 12.8 million for 1,000 scripts instead of 26.6.
 
 **4. One test looked away.** A planted fault got through: `Loader.Keep` takes a newer file for good though the game refuses it, writes over the last good version, and keeps an older one out. The code was right. The test counted two files and did not ask which. *It asks now,* and notices the fault. Another planted fault did not compile and so tested nothing; it does now.
 
@@ -36,8 +36,9 @@ The tests are the parts `joined` and `component` of [test/AttackGuests2](../../t
 | `test/il2cpp.sh` with the specification, random modules, stacks, use and guests | 0 wrong |
 | `test/Versions`, with files of two older forms | 478 tests, 0 wrong |
 | `unity/check.sh` | passes |
-| planted faults of the guests | 195 of 197 noticed. The other two stood nowhere: the line they change is written with `Ints.Max` now. They are in their place again, and noticed |
-| planted faults of the core | 540 of 542 noticed. See 4 for the other two |
+| after the merge with the newer core at `77c68e8f6`: all of `test/AttackGuests2` with the new tests, and `test/Versions` | 1,594 and 478 tests, 0 wrong |
+| planted faults of the guests, before that merge | 195 of 197 noticed. The other two stood nowhere: the line they change is written with `Ints.Max` now. They are in their place again, and noticed |
+| planted faults of the core, before that merge | 540 of 542 noticed. See 4 for the other two |
 
 I planted seven faults for the new tests, by hand and not in the lists. Six are noticed. The seventh changed nothing: its condition was never true.
 

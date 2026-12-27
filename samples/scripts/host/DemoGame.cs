@@ -62,7 +62,8 @@ namespace EventSample
             coins = 1000;
 
         Owned owned = new Owned();
-        bool changed;
+        bool changed,
+            isRead;
         EventHost host;
         JzScript script;
         Offer offer;
@@ -161,6 +162,9 @@ namespace EventSample
         // No event has a name with a dot.
         void Keep()
         {
+            // The file could not be read: nothing goes over it.
+            if (!isRead)
+                throw new IOException("the player is not read yet");
             Save("demo.player", Write(owned));
             changed = false;
         }
@@ -388,6 +392,7 @@ namespace EventSample
                     owned = Read<Owned>(kept);
                 else
                     owned.coins = coins;
+                isRead = true;
             });
             // Without a file, another script calls Begin when it has one from the server.
             if (module != null && about != null)

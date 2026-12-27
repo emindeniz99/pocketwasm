@@ -21,7 +21,7 @@ npm has hundreds of finished WebAssembly files. Many run on this engine as they 
 
 The first seven have a class that a game can copy. The last three are one call each, by hand, as an example for a module that nobody wrote a class for. `md4w` and `zstd-wasm-decoder` were looked for; the others are among the 213 below. Times in this table are IL2CPP code for x64 with `-O3` on a shared cloud machine, one run.
 
-SQLite from sqlite.org keeps a database in memory, and `Save` gives it as bytes for one file. [samples/sqlite](../samples/sqlite) also builds it with wasi-sdk for a database that stays in a file.
+SQLite from sqlite.org keeps a database in memory, and `Save` gives it as bytes for one file. [samples/sqlite](../samples/sqlite) also builds it with wasi-sdk for a database that stays in a file, which needs [the tick *Files for programs*](../unity/settings.md#files-of-a-program) in Unity.
 
 **A program that nobody made for this engine:** `test/Verifier` takes `aprv.wasm` of [apple-purchase-receipt-verifier](https://github.com/emindeniz99/apple-purchase-receipt-verifier), 3 MB of Rust and OpenSSL that verify purchases of Apple's stores. All 764 calls of its tests give the answers of V8, byte for byte, also on a core without any optional part. The C# class that talks to it is [four methods without a body](compiled-plugins.md#call-what-a-plugin-offers), and one function gives the program its random bytes.
 
@@ -76,7 +76,7 @@ The names say what kind it is. Of 213 modules in 83 packages that were looked at
 
 | What it imports | Modules | What to do |
 |---|---:|---|
-| nothing, or `wasi_snapshot_preview1` alone | 3 | Take it. WASI needs [plugins/wasi](../plugins/wasi/README.md) for files, and `new Wasi()` without |
+| nothing, or `wasi_snapshot_preview1` alone | 3 | Take it. WASI needs [plugins/wasi](../plugins/wasi/README.md) for files, in Unity with [a tick](../unity/settings.md#files-of-a-program), and `new Wasi()` without |
 | `env.emscripten_resize_heap`, `env.__syscall_openat` and other whole names | 36 | `Emscripten.AddTo(imports)` of samples/ready has the usual ones. With `MissingFunctionsTrap` the others stop the module only when it calls them. Its exports have their names in C |
 | `a.a`, `a.b` and so on, all short | 43 | The same functions with short names, new in each version. `samples/ready/names.py THE.js` prints which is which, when the JavaScript still says it. Then as above |
 | `_embind_register_class` or the same with short names | 34 | C++ that tells JavaScript about its classes. `Embind.cs` keeps the list, and C# calls a method by name. A method that takes or gives text or objects needs a few lines more, like WebP above |
