@@ -98,7 +98,7 @@ namespace WasmCore
                 if (made)
                     mine[i] = found.Address;
             }
-#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+#if WASM_GUESTS && (!WASM_NO_GUEST_PLUGINS || WASM_COMPILED)
             imports?.Looks?.Invoke(module);
 #endif
             var r = new Reader(module.Bytes, 0, module.Bytes.Length);

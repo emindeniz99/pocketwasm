@@ -20,7 +20,7 @@ for event in offer daily wheel questions hunt; do node "$tools/build.mjs" "$proj
 dotnet build "$project/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary > "$work/tool.log" & all+=($!)
 for one in "${all[@]}"; do wait "$one"; done
 modules="$("$project/bench/modules.sh")"; wasm-tools parse "$here/stack.wat" -o "$work/stack.wasm"; wasm-tools parse "$here/late.wat" -o "$work/late.wasm"
-for one in quickjs lua; do "$project/plugins/guests/build.sh" $one $([ $one = lua ] || echo "$modules/quickjs.wasm") "$work/guests-$one.wasm" >&2; done; mkdir "$work/python"; "$test/Guests/python.sh" "$work/python"
+for one in quickjs lua; do "$project/plugins/guests/build.sh" $one "$work/guests-$one.wasm" >&2; done; mkdir "$work/python"; "$test/Guests/python.sh" "$work/python"
 python3 "$here/files.py" "$work" "$cache" "$modules" "$project" "$commit" "$to"
 
 # The package, with the modules of the official tests as C#, which a game would get from tools/to-csharp. One line in the constructor of Module looks for them, as in tools/to-csharp/test/run.sh.
@@ -42,7 +42,7 @@ for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests; do wrap "${one#*:}" "
 mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"
 cp "$here"/{Trial,Parts,Network,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
 cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
-echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS" > "$to/Assets/Trial/defines.txt"
+echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA" > "$to/Assets/Trial/defines.txt"
 # Without these symbols, as in the editor, nothing of this is there.
 python3 "$here/sources.py" only "$to/Assets/Trial"
 echo '<linker><assembly fullname="Assembly-CSharp" preserve="all"/></linker>' > "$to/Assets/Trial/link.xml"

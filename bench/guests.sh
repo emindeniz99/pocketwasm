@@ -5,7 +5,7 @@ set -euo pipefail
 . "$(dirname "$0")/common.sh"; . "$project/plugins/guests/tools.sh"; "$bench/unity.sh" >&2
 out="$BENCH/build/guests"; mkdir -p "$out"
 clang --target=wasm32 -O2 -nostdlib -Wl,--no-entry -Wl,--strip-all "$bench/programs/guests.c" -o "$out/plugin.wasm"
-published="$("$bench/modules.sh")/quickjs.wasm"; "$project/plugins/guests/build.sh" quickjs "$published" "$out/quickjs.wasm" >&2; "$project/plugins/guests/build.sh" lua "$out/lua.wasm" >&2; "$project/plugins/guests/build.sh" quickjs "$published" "$out/typed.wasm" "$bench/programs/bridge.c" >&2; "$project/test/Guests/python.sh" "$out"
+published="$("$bench/modules.sh")/quickjs.wasm"; "$project/plugins/guests/build.sh" quickjs "$out/quickjs.wasm" >&2; "$project/plugins/guests/build.sh" lua "$out/lua.wasm" >&2; "$project/plugins/guests/build.sh" quickjs "$out/typed.wasm" "$bench/programs/bridge.c" >&2; "$project/test/Guests/python.sh" "$out"
 if [ -n "${NET:-}" ]; then
   dotnet build "$bench/programs/Guests.csproj" -c Release -v q -nologo -clp:NoSummary -o "$out/net" >&2; app=(dotnet "$out/net/Guests.dll")
 else

@@ -93,6 +93,11 @@ static class Program
     {
         string package = Path.GetFullPath(a[0]);
         modules = Path.GetFullPath(a[1]);
+        // The package as a project has it.
+        string inProject = "Packages/com.emindeniz99.csharp-wasm-core/Engines";
+        Directory.CreateDirectory(inProject);
+        foreach (string file in Directory.GetFiles(Path.Combine(package, "Engines"), "*.wasm"))
+            File.Copy(file, Path.Combine(inProject, Path.GetFileName(file)), true);
         foreach (string folder in new[] { "Assets", "persistent", "cache" })
         {
             if (Directory.Exists(folder))
@@ -130,6 +135,7 @@ static class Program
                 Imports,
                 Page,
                 Guests,
+                Fast,
             }
         )
         {
@@ -1230,7 +1236,13 @@ static class Program
         // A module without _initialize whose first start has nothing to do.
         var saves = WasmBehaviour.Create(new GameObject(), Asset("program")).gameObject.AddComponent<WasmSavedStart>();
         Frames(1);
+#if WASM_NO_SNAPSHOTS || WASM_NO_SAVED_START
+        const string never =
+            "Warning: WebAssembly: program: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\"";
+        Is("a saved start of nothing", saves.WasSaved + Lines(), "False" + Field(never));
+#else
         Is("a saved start of nothing", saves.WasSaved + Lines(), "False");
+#endif
         WasmBehaviour.Create(new GameObject(), Asset("names")).StartFunction = "none";
         Frames(1);
         string said = Lines();
@@ -1643,10 +1655,19 @@ static class Program
             true
         );
 #else
-        Is("without saved states each start is a first one", start(1, "") + "," + start(1, ""), first + "," + first);
+        string told = Field(
+            "Warning: WebAssembly: test: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\""
+        );
+        Is(
+            "without saved states each start is a first one, and the component says so once",
+            start(1, "") + "," + start(1, ""),
+            first + told + "," + first + told
+        );
 #endif
         WasmBehaviour wrong = Make("test");
         wrong.gameObject.AddComponent<WasmSavedStart>().Functions = new[] { "nobody" };
+        // What it says when the build has no saved starts.
+        Lines();
         Frames(1);
         Is(
             "an error of the first start",
@@ -1788,7 +1809,7 @@ static class Program
             "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_FILES WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the six extras",
+            "a new project has all but the seven extras",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -1805,8 +1826,10 @@ static class Program
                 + " "
                 + shows("[ ] Translated modules (")
                 + " "
+                + shows("[ ] Modules as C# (")
+                + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True True True True 6"
+            "True False True True True True True True True 7"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
@@ -1868,6 +1891,30 @@ static class Program
         );
         tick("Async in components");
         tick("Component Model");
+        // A fast engine brings the place for its C#, and goes with it.
+        before = shows("[ ] Fast JavaScript");
+        tick("One class for all guests");
+        then = shows("[ ] Fast JavaScript (");
+        tick("Fast JavaScript");
+        apply();
+        all = on("Android");
+        Is(
+            "fast scripts",
+            before
+                + " "
+                + then
+                + " "
+                + all.Contains("WASM_FAST_JAVASCRIPT")
+                + all.Contains("WASM_COMPILED")
+                + all.Contains("WASM_FAST_LUA"),
+            "False True TrueTrueFalse"
+        );
+        tick("Modules as C#");
+        apply();
+        all = on("Android");
+        Is("no place, no C#", all.Contains("WASM_FAST") + " " + all.Contains("WASM_COMPILED"), "False False");
+        tick("One class for all guests");
+        apply();
         // Translated modules want memory in pieces.
         choose(1);
         choose(2);
@@ -1990,6 +2037,72 @@ static class Program
         );
     }
 
+    // Fast JavaScript and Fast Lua: the engines of the package run as C#, others are interpreted and the log says so. In the editor all are interpreted, for Mono gives such functions too much of the stack.
+    static void Fast()
+    {
+#if WASM_FAST_LUA && !WASM_NO_WASI
+        foreach (string engine in new[] { "quickjs", "lua" })
+        {
+            long steps = 0;
+            Func<string, string> play = file =>
+            {
+                Scene.Clear();
+                WasmBehaviour b = WasmBehaviour.Create(new GameObject(), (WasmFile)Import(file));
+                var scripts = new ScriptHost().Give(new Shop { Gold = 21 });
+                scripts.AddTo(b.Imports);
+                string said = "";
+                b.Started += x =>
+                {
+                    scripts.First(x.Instance);
+                    said = scripts.Run("return shop.gold * 2".Substring(engine == "lua" ? 0 : 7)) + "";
+                    said += x.Instance.Module.Native != null ? " fast" : " interpreted";
+                    said += x.Instance.Module.WhySlow == null ? "" : " because";
+                    scripts.Run(
+                        engine == "lua"
+                            ? "local t, n = {}, 0 for i = 1, 20000 do t[i % 50] = i n = n + #tostring(i) end return n"
+                            : "(() => { const t = {}; let n = 0; for (let i = 1; i <= 20000; i++) { t[i % 50] = i; n += String(i).length } return n })()"
+                    );
+                    steps = x.Instance.Store.MostSteps - x.Instance.Store.Fuel;
+                };
+                Frames(1);
+                return said + (Lines() is var lines && lines != "" ? ": " + lines : "");
+            };
+            string ours = "Packages/com.emindeniz99.csharp-wasm-core/Engines/" + engine + ".wasm",
+                other = "Assets/" + engine + "-of-a-server.wasm",
+                name = engine == "lua" ? "Fast Lua" : "Fast JavaScript";
+            // The same engine with a section of its own, which means nothing.
+            File.WriteAllBytes(other, File.ReadAllBytes(ours).Concat(new byte[] { 0, 2, 1, 120 }).ToArray());
+#if !WASM_FAST_JAVASCRIPT
+            // Without its tick there is nothing to say of an engine.
+            if (engine == "quickjs")
+            {
+                Is("JavaScript without its tick", play(ours) + ", " + play(other), "42 interpreted, 42 interpreted");
+                continue;
+            }
+#endif
+#if UNITY_EDITOR
+            Is(name + " in the editor", play(ours), "42 interpreted");
+            Is(
+                name + ", another engine",
+                play(other),
+                "42 interpreted because: Warning: WebAssembly: "
+                    + engine
+                    + "-of-a-server: it is another file than the one of the package that \""
+                    + name
+                    + "\" was made for, so it is interpreted"
+            );
+#else
+            Is(name, play(ours), "42 fast");
+            double asSharp = steps;
+            // No line in the log of players: this build is no development build.
+            Is(name + ", another engine", play(other), "42 interpreted because");
+            // The editor interprets and the phone does not: a limit that somebody found in the editor has to fit the phone.
+            Is(name + " takes about as many steps", asSharp / steps > 0.7 && asSharp / steps < 1.4, true);
+#endif
+        }
+#endif
+    }
+
     static void JavaScript()
     {
         Func<string, string> play = script =>
@@ -1998,6 +2111,10 @@ static class Program
             var sample = new GameObject().AddComponent<JavaScriptSample>();
             if (script != null)
                 sample.Script = script;
+#if !UNITY_EDITOR
+            // What the scene has from the editor.
+            sample.Engine = (WasmFile)Import("Packages/com.emindeniz99.csharp-wasm-core/Engines/quickjs.wasm");
+#endif
             Frames(3);
             return Lines();
         };

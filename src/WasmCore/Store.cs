@@ -256,11 +256,14 @@ namespace WasmCore
         }
 
 #if !WASM_NO_SNAPSHOTS
-        // Lets the code of all functions go.
+        // Lets the code of all functions go that a compiler made. That of resume and suspend stands in no file, and has no global.
         internal void Remake()
         {
             for (int i = 1; i < functionCount; i++)
-                Take(-Drop(Functions[i]));
+#if !WASM_NO_STACKS
+                if (Functions[i].Home?.Group == null)
+#endif
+                    Take(-Drop(Functions[i]));
         }
 #endif
 

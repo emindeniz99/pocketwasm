@@ -1,0 +1,71 @@
+Faults for faults.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in test/Faults/faults.txt.
+
+a save that is not on the disk yet
+src/WasmCore/KeptFile.cs
+- to.Flush(true);
++ to.Flush(false);
+
+a save over the only good file
+src/WasmCore/TwoPlaces.cs
+- int place = good == 0 ? 1 : 0;
++ int place = good == 0 ? 0 : 1;
+
+a file is taken without its sum
+src/WasmCore/KeptFile.cs
+- if (length < Head || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8))
++ if (length < Head)
+
+what is on its way is not noted
+samples/scripts/host/EventHost.cs
+- kept.open = items;
++ kept.open = new Item[0];
+
+an order that is one older counts
+samples/scripts/host/EventOrder.cs
+- : about.serial < last ?
++ : about.serial < last - 1 ?
+
+two orders with one number
+samples/scripts/host/UnityGame.cs
+- had[1] != sum
++ had[1] == ""
+
+an event that was taken back goes on
+samples/scripts/host/UnityEvents.cs
+- was.Until = about.Until;
++ was.Until = Math.Max(was.Until, about.Until);
+
+nobody hears the stop
+samples/scripts/host/UnityEvents.cs
+- if (orders != null && orders.stop)
++ if (orders != null && orders.stop && orders.list.Length > 0)
+
+a full disk ends the game
+samples/scripts/host/UnityEvents.cs
+- when (e is WasmTrap || e is IOException || e is UnauthorizedAccessException || e is ArgumentException || e is FormatException || e is InvalidOperationException)
++ when (e is WasmTrap || e is ArgumentException || e is FormatException || e is InvalidOperationException)
+
+the offer of an event that is over stays
+samples/scripts/host/EventHost.cs
+- if (offer != null) game.HideOffer(name, offer.id);
++ if (offer != null && sold) game.HideOffer(name, offer.id);
+
+two windows at a time
+samples/scripts/host/EventHost.cs
+- if (IsResting || IsBusy) later = now;
++ if (IsResting) later = now;
+
+an old answer says what time it is
+samples/scripts/host/UnityGame.cs
+- / 10000.0 + age * 1000;
++ / 10000.0 + age * 0;
+
+one bad order keeps the others away
+samples/scripts/host/UnityEvents.cs
+- when (e is FormatException || e is ArgumentException || e is IOException || e is UnauthorizedAccessException)
++ when (e is ArgumentException)
+
+an event begins after its end
+samples/scripts/host/UnityEvents.cs
+- if (module != null && about.IsOn(game.Now) && game.Now < one.Until)
++ if (module != null)

@@ -153,6 +153,7 @@ namespace WasmCore.Guests.Generator
 
         void TypeText(string root, string lines, string above, IEnumerable<string> uses, bool hides)
         {
+            string all = string.Join(", ", uses.Select(u => u + ".GuestType"));
             Line(
                 Hide
                     + "public "
@@ -167,11 +168,9 @@ namespace WasmCore.Guests.Generator
                     + Quote(lines)
                     + ", "
                     + (above ?? "null")
-                    + ", () => new "
-                    + G
-                    + "GuestType[] { "
-                    + string.Join(", ", uses.Select(u => u + ".GuestType"))
-                    + " });"
+                    + ", "
+                    + (all == "" ? "null" : "() => new " + G + "GuestType[] { " + all + " }")
+                    + ");"
             );
         }
 

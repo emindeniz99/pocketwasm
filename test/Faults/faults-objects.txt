@@ -362,8 +362,8 @@ Store.cs
 
 an exception that C# keeps does not keep its objects
 Exceptions.cs
-< held = Hold(Reference(x, at));
-> held = null;
+< { held = Hold(Reference(x, at)); break; }
+> break;
 
 exceptions that a module caught stay until .NET collects
 Store.cs
