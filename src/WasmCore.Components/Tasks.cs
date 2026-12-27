@@ -329,6 +329,12 @@ namespace WasmCore
                 then(task);
                 return;
             }
+            // C# waits for it and no component does, so all others may go on: a plugin for WASI 0.3 is one of them.
+            if (task.IsForHost)
+            {
+                Block(() => task.IsResolved, () => then(task));
+                return;
+            }
             // The others of its instance may help it to its end.
             Thread next = Helper(task, true);
             if (next != null)

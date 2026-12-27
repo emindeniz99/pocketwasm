@@ -697,7 +697,8 @@ static Thing *ofGame(Name interface, Name n, Thing *want) {
 	if (want->sort == FUNCS) { Func *f = NEW(Func); f->type = want->is; f->interface = interface; f->name = n; return thing(FUNCS, f); }
 	if (want->sort == TYPES) {
 		Type *t = want->is;
-		if (t->kind != RESOURCE || t->resource->isGames) return want;
+		// An interface can use a resource of a plugin or of another interface, which somebody makes already.
+		if (t->kind != RESOURCE || t->resource->home) return want;
 		// The game hears of its end under the name that tools for components give this function.
 		static Type *drops; static Inst *itsInst; static Options none;
 		if (!drops) { drops = typeOf(FUNCTION); push(&drops->of, simple(U32)); itsInst = NEW(Inst); }
@@ -886,13 +887,19 @@ static void streamsOf(Type *t) {
 	if (!t || !t->hasStream) return;
 	for (u32 i = 0; i < gamesStreams.n; i++) if (gamesStreams.at[i] == t) return;
 	push(&gamesStreams, t);
-	if (t->kind == ERROR) fail("async: an error context between the game and the component");
 	if (t->kind != STREAM && t->kind != FUTURE) { for (u32 i = 0; i < t->of.n; i++) streamsOf(t->of.at[i]); return; }
-	Type *its = t->of.at[0];
-	if (its && (its->hasStream || owns(its))) fail("async: a stream of resources or of streams between the game and the component");
 	for (u32 i = 0; i < sizeof flowsOfGame / sizeof *flowsOfGame; i++) use(rt(flowsOfGame[i][1]));
 	slot(rt("gamesRoom"));
 }
+// Whether the game cannot give or take it: an error context, or a stream of resources or of streams.
+static int isUnknown(Type *t) {
+	if (!t || !t->hasStream) return 0;
+	Type *its = t->kind == STREAM || t->kind == FUTURE ? t->of.at[0] : 0;
+	int is = t->kind == ERROR || its && (its->hasStream || owns(its));
+	for (u32 i = 0; i < t->of.n; i++) is |= isUnknown(t->of.at[i]);
+	return is;
+}
+static int hasUnknown(Type *f) { int is = isUnknown(f->result); for (u32 i = 0; i < f->of.n; i++) is |= isUnknown(f->of.at[i]); return is; }
 static u32 describe(Type *t);
 static void useForGame(Type *f) {
 	streamsOf(f->result);
@@ -931,6 +938,8 @@ static void useHelper(Ref *ref) {
 	case GAMES: {
 		// The functions of Services and the like take only numbers and places of bytes. Whoever calls them, the game sees places of the whole memory.
 		int isPlain = h->f->isDoor || begins(h->f->interface, "app:services/"), same_ = 0;
+		// A component of a stranger may name such a function and never call it. It is a trap.
+		if (hasUnknown(h->f->type)) break;
 		if (h->o->memory) use(h->o->memory);
 		if (!isPlain) { slotless(h->o->realloc); useForGame(h->f->type); instNumber(h->inst); }
 		for (u32 i = 0; i < games.n; i++) {
@@ -1224,6 +1233,7 @@ static void writeHelper(Ref *ref, Out *o) {
 	switch (h->what) {
 	case GAMES: {
 		// Only a plain one comes here, from a memory that is not the first one.
+		if (!h->game) { num(&c, 0); byte(&c, 0); break; }
 		u8 is[32] = {0}; u32 m = h->o->memory->number;
 		places(h->f, is);
 		num(&c, 0);
@@ -1347,7 +1357,7 @@ static void collect(Bag *b, Name interface) {
 		Thing *t = b->things.at[i]; Name n = *(Name *)b->names.at[i];
 		if (t->sort == INSTANCES && !interface.n) collect(t->is, n);
 		Func *f = t->is;
-		if (t->sort != FUNCS || !f->callee) continue;
+		if (t->sort != FUNCS || !f->callee || hasUnknown(f->type)) continue;
 		Export *e = NEW(Export);
 		e->interface = interface; e->inner = n; e->name = same(n, name("memory")) && !interface.n ? name("memory 2") : joinedName(interface, n); e->f = f; e->ref = f->callee;
 		push(&lifted, e);
@@ -1457,7 +1467,7 @@ static Out *finish(void) {
 	List written = {0};
 	for (u32 i = 0; i < helpers.n; i++) {
 		Ref *r = helpers.at[i]; Helper *h = r->helper;
-		if (h->what == GAMES && !(h->game->isPlain && h->o->memory && h->o->memory->number)) r->number = h->game->number;
+		if (h->what == GAMES && h->game && !(h->game->isPlain && h->o->memory && h->o->memory->number)) r->number = h->game->number;
 		else { r->number = numbers[FUNC]++; push(&written, r); }
 	}
 	helpers = written;
