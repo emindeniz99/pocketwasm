@@ -220,7 +220,7 @@ static class Luas
         script = new Script(CoreModules.Preset_SoftSandbox);
         // The quick way of MoonSharp, by hand for each function.
 #if FORK
-        script.Globals["add"] = DynValue.NewCallback((c, x) => x.TryGetDouble(0, out double p) && x.TryGetDouble(1, out double q) ? c.Return(p + q) : throw new ScriptRuntimeException("two numbers"));
+        script.Globals["add"] = DynValue.NewCallback((c, x) => c.Return(x[0].Number + x[1].Number));
         script.Globals["say"] = DynValue.NewCallback((c, x) => c.Return(x[0].String));
 #else
         script.Globals["add"] = DynValue.NewCallback((c, x) => DynValue.NewNumber(x[0].Number + x[1].Number));
