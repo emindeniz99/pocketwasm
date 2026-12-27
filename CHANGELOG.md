@@ -9,15 +9,23 @@ There is no release yet. The first one will have:
 - WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
 - Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
+- `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
+- `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
+- `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
+- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin.
+- A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
+- A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
 - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
-- Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built.
+- Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it, with Node alone. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built.
 - An order for paused calls: no call comes in while another one of the store stands in the middle of its work, for a module of C has one heap. `Store.AnyOrder` takes it away.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
 - One class of the game for plugins in Rust, C, C++ and Go and for scripts in JavaScript, Lua and Python, with types for editors, behind a define. The same generator writes the calls of what a plugin offers to the game.
+- A saved state of a script engine knows the classes of the game: after an update of the app with other members, `SavedStart` starts anew by itself. A whole number of a Lua or Python script is a `long` in C#.
 - A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs, for plugins in Kotlin, Java, Dart, OCaml and MoonBit too, with a tick in the Unity package.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, Recast, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.
+- Each template asks who gets the event: level, days since the first start, bought before or not, countries. The treasure is there once.
 - One class that runs all events of a server at a time, with one window for the player and one set of limits.
 - Tools beside the core: modules as C#, files for the languages that need something of their host, plugins of Extism.
 - For WebGL games a tick that lets the browser's own engine run a module, 14 to 19 times as fast as the interpreter, within the same limits. In Chromium, WebKit and Firefox.

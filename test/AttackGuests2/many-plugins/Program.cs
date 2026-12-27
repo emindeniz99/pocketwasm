@@ -279,15 +279,21 @@ static class Program
                 Execution shop = crew.All[0].Plugin.Begin("event", 1);
                 shop.Run(100000);
                 string end = End(() => crew.All[k].Call("burn", 0)),
-                    after = End(() =>
-                    {
-                        if (crew.All[k].Call("result") != 0)
-                            throw new InvalidOperationException(
-                                "it is not back, and stands in the middle of the endless script"
-                            );
-                    });
-                if (!end.StartsWith("ScriptError") || after != "")
-                    bad += Partner.Names[k] + ": " + end + ", and then " + after + "; ";
+                    // In one store the engine can go back only when the call of the shop has ended, and runs nothing until then.
+                    next = End(() => crew.All[k].Call("result"));
+                bool waits = next.Contains("goes back to what it remembered");
+                crew.Game.Asked[0].SetResult("yes");
+                crew.All[0].Host.Update();
+                bool done = shop.Run(100000);
+                // A frame is enough, without a call.
+                crew.All[k].Host.Update();
+                string after = End(() =>
+                {
+                    if (crew.All[k].Call("result") != 0)
+                        throw new InvalidOperationException("it is not back");
+                });
+                if (!end.StartsWith("ScriptError") || !(waits || next == "") || waits != one || !done || after != "")
+                    bad += Partner.Names[k] + ": " + end + ", " + next + ", and then " + after + "; ";
             }
             tests.Check("a script goes back to its state while a partner waits for the player" + how, bad == "", bad);
         }

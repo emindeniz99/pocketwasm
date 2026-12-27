@@ -874,8 +874,8 @@ static class Program
         Check(loader.Find("plugin", 5) != null, "the kept one is still there");
         byte[] five = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
         loader.Keep("plugin", 6, newer);
-        Check(loader.Find("plugin", 6) != null && Directory.GetFiles(cache).Length == 1, "a newer one took its place");
-        byte[] six = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
+        Check(loader.Find("plugin", 6) != null && Directory.GetFiles(cache).Length == 2, "a newer one, beside it");
+        byte[] six = File.ReadAllBytes(Path.Combine(cache, "plugin.1"));
         Check(loader.Find("az-09") == null, "a name may have a, z, 0, 9 and -");
         Same(
             End(() => Signature.Of(null)) + End(() => Signature.Of(new byte[31])) + End(() => new Loader(null, signed)),
@@ -953,8 +953,10 @@ static class Program
             {
                 byte[] was = File.ReadAllBytes(good_);
                 one.Keep("plugin", want == 5 ? 6 : 5, want == 5 ? newer : good, want == 5 ? 6 : 5);
-                Check(
-                    !File.Exists(good_) && Directory.GetFiles(cache).Length == 1,
+                // The older one stays too, and one above the highest version that the game wants goes.
+                Same(
+                    File.Exists(good_) + " " + Directory.GetFiles(cache).Length,
+                    want == 5 ? "True 2" : "False 1",
                     "a new one goes to the other place"
                 );
             }
@@ -1001,7 +1003,20 @@ static class Program
         // The write that failed took the refused one away. Here it is again.
         File.WriteAllBytes(second, six);
         picky.Keep("plugin", 7, good);
-        Check(!File.Exists(first) && File.Exists(second), "a new one goes over the refused one");
+        Check(File.Exists(first) && File.Exists(second), "a new one goes over the refused one, and the good one stays");
+        // A newer one that does not start: the one before is still there. The next one goes over the older of the two.
+        string two = cache + "-two";
+        Directory.CreateDirectory(two);
+        var both = new Loader(two, null);
+        Func<string> which = () =>
+            both.Find("plugin")?.Name + ", " + both.Find("plugin", 0, 6)?.Name + ", " + both.Find("plugin", 0, 5)?.Name;
+        both.Keep("plugin", 5, good);
+        both.Keep("plugin", 6, good);
+        Same(which(), "plugin 6, plugin 6, plugin 5", "the version before stays");
+        both.Keep("plugin", 7, good);
+        Same(which(), "plugin 7, plugin 6, ", "and not the one before that");
+        both.Keep("plugin", 7, newer);
+        Same(which() + Directory.GetFiles(two).Length, "plugin 7, , 1", "the same number again is another file");
         Same(
             End(() => loader.Find("nul")) + End(() => loader.Find("com1")) + End(() => loader.Find("comb")),
             "ArgumentExceptionArgumentException",
@@ -1149,6 +1164,29 @@ static class Program
         var one = new SavedStart(path, 3);
         Same(run(one, module), anew, "the first start");
         Same(run(one, module) + stores, on + "1", "the second");
+        // What uses the instance can refuse a state, and the start begins anew.
+        string looks = "";
+        var asks = new SavedStart(path + "-asks", 3);
+        for (int i = 0; i < 3; i++)
+        {
+            int time = i;
+            asks.Start(
+                module,
+                null,
+                () => new Store(),
+                x => looks += "first ",
+                x =>
+                {
+                    looks += "again ";
+                    if (time == 1)
+                        throw new WasmTrap(TrapKind.Unlinkable, "of another game");
+                }
+            );
+            looks += asks.WasSaved + " ";
+        }
+        Same(looks, "first False again first False again True ", "a state that its user refuses");
+        foreach (string left in Directory.GetFiles(cache, "plugin-asks*"))
+            File.Delete(left);
         Same(run(new SavedStart(path, 3), new Module(State().Bytes())), on, "after the game was closed");
         byte[] good = File.ReadAllBytes(Directory.GetFiles(cache)[0]);
         Same(run(new SavedStart(path, 4), module) + run(new SavedStart(path, 4), module), anew + on, "a newer version");

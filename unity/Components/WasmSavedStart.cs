@@ -46,7 +46,8 @@ namespace WasmCore
                 Application.temporaryCachePath
                     + "/wasm-"
                     + (FileName.Length > 0 ? FileName : behaviour.ModuleName)
-                    + ".state",
+                    // Unity copies no delegate, so a copy of a template has no First. Its start is another one, and has a file of its own.
+                    + (First != null ? ".first" : ".state"),
                 Version
             );
             Instance instance = saved.Start(

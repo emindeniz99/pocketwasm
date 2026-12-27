@@ -31,7 +31,14 @@ namespace WasmCore
         /// <summary>An instance that has started.</summary>
         /// <param name="store">Makes the store for it. It is called twice when a file turns out to be wrong.</param>
         /// <param name="first">What to do at the first start, after the start function of the module: call its functions, load a library. An exception of it passes to you, and nothing is saved.</param>
-        public Instance Start(Module module, Imports imports, Func<Store> store, Action<Instance> first)
+        /// <param name="again">What to do when the state came from the file. A <see cref="WasmTrap"/> of it says that the state is of no use, and the module starts from its beginning. For scripts: ScriptHost.Use.</param>
+        public Instance Start(
+            Module module,
+            Imports imports,
+            Func<Store> store,
+            Action<Instance> first,
+            Action<Instance> again = null
+        )
         {
             WasSaved = false;
             NotSaved = null;
@@ -43,10 +50,12 @@ namespace WasmCore
                 try
                 {
                     instance = Instance.Continue(state, module, imports, store());
+                    again?.Invoke(instance);
                     return true;
                 }
                 catch (WasmTrap)
                 {
+                    instance = null;
                     return false;
                 }
             });

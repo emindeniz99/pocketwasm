@@ -31,7 +31,7 @@ is('the functions', (await use('game_functions')).text.includes('askNow(text: st
 const settings = defaults(templates.daily)
 is('from a template', !(await use('write_from_template', { name: 'daily', template: 'daily', settings })).bad, '')
 const bad = await use('write_from_template', { name: 'daily', template: 'daily', settings: { ...settings, take: '', more: 1 } }); is('wrong settings', bad.bad && bad.text.includes('take: is empty') && bad.text.includes('no setting "more"'), bad.text)
-const good = await use('check_event', { name: 'daily' }); is('checks', good.text.startsWith('Good.') && good.text.includes('10 tests give what they should, and the event begins with its settings, on JZ on WasmCore'), good.text); is('not in Node', !good.text.includes('Node'), good.text)
+const good = await use('check_event', { name: 'daily' }); is('checks', good.text.startsWith('Good.') && good.text.includes('11 tests give what they should, and the event begins with its settings, on JZ on WasmCore'), good.text); is('not in Node', !good.text.includes('Node'), good.text)
 for (const name of ['../live/x', '/etc', 'A', '', 'a/b', 'nul', 'com1', 5, 'x'.repeat(41)]) { const r = await use('write_from_template', { name, template: 'daily', settings }); is(`the name ${name}`, r.bad, r.text) }
 for (const t of ['__proto__', 'constructor', '../offer']) { const r = await use('write_from_template', { name: 'x', template: t, settings }); is(`the template ${t}`, r.bad && r.text.includes('no template'), r.text) }
 is('an argument is missing', (await use('read_event')).text === 'name is missing', ''); is('no such tool', (await use('constructor')).bad, ''); is('no such draft', (await use('read_event', { name: 'none' })).text === 'there is no draft none', '')

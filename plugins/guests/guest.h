@@ -38,6 +38,8 @@ struct g_member { char kind; int type, number, length; const char *name; };
 static struct g_type *g_types;
 static struct g_member *g_members;
 static int g_type_count, g_member_count, g_root_count;
+// Of the types and members, as C# has it. guest_forget gives it back: a member is only a number in a saved state, and the next version of the game can have another one there.
+static int g_sum;
 
 // What the engine makes of it. Each gives 0 when there is no memory.
 static int engine_begin(void);
@@ -104,7 +106,8 @@ GUEST_EXPORT("guest_room") void *guest_room(int length) { g_room(length); return
 static int g_take(void *at, int length) { int r = (int)((uint8_t *)at - g_bytes); g_used = r + length; return r; }
 
 // Everything that was given, as text: "c Hero" or "r Offer" begins a type, the lines behind it are its members, and "o game 0" is an object of type 0 that scripts begin with. The text stays: names point into it.
-GUEST_EXPORT("guest_start") int guest_start(const char *from, int length) {
+GUEST_EXPORT("guest_start") int guest_start(const char *from, int length, int sum) {
+    g_sum = sum;
     char *text = GUEST_REALLOC(NULL, length + 1);
     if (!text) return 0;
     __builtin_memcpy(text, from, length); text[length] = 0;

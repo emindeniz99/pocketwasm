@@ -31,4 +31,9 @@ says kv-store "wasi2;C# beside the core: WasiKeyValue.cs, ComponentTasks.cs, Con
 says logging-to-stdout "wasi2, wasi3;C# beside the core: ComponentTasks.cs, ConvertedComponent.cs"
 says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs" -known
 says zed-html "wasi2;C# beside the core: none" -known
+# Some of them with a class of the game and nothing of components.
+if [ -f "$files/eval-py.wasm" ] && [ -z "${IL2CPP:-}" ] && [ $# = 0 ]; then
+  echo "== classes"; mkdir "$out/known" "$out/files"; for one in filesystem-rs eval-py time-server-js time memory-js fetch-rs; do node "$core/plugins/components/publish.mjs" -known test 1 "$files/$one.wasm" "$out/known/$one.wasm" > /dev/null; done
+  dotnet build "$here/classes" -c Release -v q -nologo -clp:NoSummary -o "$out/classes" > "$out/classes.txt" || { grep -m 10 error "$out/classes.txt" | sort -u; exit 1; }; dotnet "$out/classes/classes.dll" "$out/known" "$out/files" || code=1
+fi
 exit $code

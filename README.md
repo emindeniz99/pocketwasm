@@ -16,7 +16,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 ## Begin here
 
-To see it work first, go to [Try it](#try-it): five minutes, with .NET alone.
+To see it work first, go to [Try it](#try-it): a minute for the samples, five for a plugin in a project of your own, with .NET alone.
 
 | You are | Read |
 |---|---|
@@ -41,7 +41,25 @@ You need the [.NET SDK 10](https://dotnet.microsoft.com/download) and no other t
 git clone https://github.com/emindeniz99/csharp-wasm-core
 ```
 
-Stay in the folder that `csharp-wasm-core` lies in, and make a new project beside it:
+Stay in the folder that `csharp-wasm-core` lies in. This plays a plugin in C, a script in JavaScript that asks the player, an event of 513 bytes, and a plugin that never ends:
+
+```sh run
+dotnet run -c Release --project csharp-wasm-core/samples/try
+```
+
+Each says what it costs. A part of it, on a server's processor:
+
+```
+2. The same plugin never ends
+   Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+   The game goes on after 12 ms: you choose how many steps a call may take
+
+3. A script in JavaScript, shop.js, sells a potion and waits for the player
+   [Ada has 12 points. A potion for 20 gold? yes / no]
+   Ada has 62 points and 40 gold
+```
+
+[Its files](samples/try/Program.cs) are short. For a plugin of your own, make a new project beside `csharp-wasm-core`:
 
 ```sh run
 dotnet new console -o hello
