@@ -104,7 +104,8 @@
     },
     "mustBeInRow": {
       "type": "boolean",
-      "title": "Begin again when a day is missing",
+      "title": "Begin again after a break",
+      "description": "After two whole days without a visit the player begins again with the first reward. Days are those of UTC, and one may be missing: far from Greenwich it is not a day of the player.",
       "default": true
     }
   }

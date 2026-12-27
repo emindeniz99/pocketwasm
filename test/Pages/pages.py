@@ -137,8 +137,8 @@ if only in "lower":
 if only in "unity":
     folder = place("unity/MyGame")
     package = os.path.join(folder, "Packages/com.emindeniz99.csharp-wasm-core")
-    r = run(["unity/stage.sh", package])
-    tell("unity/stage.sh", None if r.returncode == 0 else r.stdout[-800:])
+    r = run(["node", "unity/stage.mjs", package])
+    tell("unity/stage.mjs", None if r.returncode == 0 else r.stdout[-800:])
     os.makedirs(os.path.join(folder, "Assets"))
     said = [walk("unity/%s.md" % page, folder) for page in ("first-plugin", "server")]
     key = re.search(r"base64: (\S+)", "".join(said[1]))

@@ -7,13 +7,13 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 ## Install
 
-There is no download yet. In a clone of the repository one command writes the package into your project, on Linux or a Mac with Python 3. Close Unity first, and write the path of your project in place of `MyGame`:
+Each release will have the package as a zip to unpack into the folder `Packages` of your project. There is no release yet. Until then one command in a clone of the repository writes the package there, on Windows, a Mac or Linux. It needs [Node](https://nodejs.org) 18 or later and nothing else. Close Unity first, and write the path of your project in place of `MyGame`:
 
 ```sh
-unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
+node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 ```
 
-`Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. On Windows, run the command in WSL, or let somebody send you that folder.
+`Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. The same command replaces it with a newer one.
 
 *Window > Package Manager > In Project > WebAssembly > Samples* has five samples. Import one, add its component to an empty object and press Play:
 

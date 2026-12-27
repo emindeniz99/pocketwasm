@@ -525,7 +525,15 @@ namespace UnityEngine
 
         public static T FromJson<T>(string json)
         {
-            return JsonSerializer.Deserialize<T>(json, fields);
+            try
+            {
+                return JsonSerializer.Deserialize<T>(json, fields);
+            }
+            // What Unity throws for a text that is no JSON.
+            catch (JsonException e)
+            {
+                throw new ArgumentException(e.Message);
+            }
         }
 
         public static string ToJson(object value)
@@ -577,7 +585,12 @@ namespace UnityEngine.Networking
 
     public class UploadHandlerRaw : IDisposable
     {
-        public UploadHandlerRaw(byte[] data) { }
+        internal readonly byte[] Data;
+
+        public UploadHandlerRaw(byte[] data)
+        {
+            Data = data;
+        }
 
         public void Dispose() { }
     }
@@ -598,6 +611,9 @@ namespace UnityEngine.Networking
         /// <summary>The server: an address to its answer.</summary>
         public static Func<string, byte[]> Server = url => new byte[0];
         public static readonly List<string> Asked = new List<string>();
+
+        /// <summary>Hears what is sent.</summary>
+        public static Action<string, byte[]> Posted;
         readonly string url;
         public DownloadHandler downloadHandler = new DownloadHandler();
         public UploadHandlerRaw uploadHandler;
@@ -631,6 +647,8 @@ namespace UnityEngine.Networking
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
             Asked.Add(url);
+            if (uploadHandler != null)
+                Posted?.Invoke(url, uploadHandler.Data);
             LastTimeout = timeout;
             LastRedirects = redirectLimit;
             byte[] got = Server(url);

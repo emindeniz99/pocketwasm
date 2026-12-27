@@ -135,15 +135,16 @@ namespace EventSample
         void Give(string giving, Item[] items);
         void Sold(string offer);
 
-        void ShowOffer(Offer offer, double secondsLeft);
-        void HideOffer(string id);
+        /// <summary>eventName: whose it is, here and below, for a game with several events at a time. A touch on it goes to <see cref="EventHost.Touched"/> of that one.</summary>
+        void ShowOffer(string eventName, Offer offer, double secondsLeft);
+        void HideOffer(string eventName, string id);
 
         /// <param name="secondsLeft">Below 0: no clock.</param>
-        void ShowBadge(string text, double secondsLeft);
-        void HideBadge();
+        void ShowBadge(string eventName, string text, double secondsLeft);
+        void HideBadge(string eventName);
 
-        /// <summary>One at a time. The answer is the place of the button, or -1 when the player closes the window.</summary>
-        void ShowWindow(WindowContent content, Action<int> answer);
+        /// <summary>One at a time, also when several events are open: the others wait. The answer is the place of the button, or -1 when the player closes the window. Null as content: the event has ended, and its window goes.</summary>
+        void ShowWindow(string eventName, WindowContent content, Action<int> answer);
 
         /// <summary>What the game keeps for this player, or null. A game with a server keeps it there: a player can change what is on the device.</summary>
         string Load(string key);
@@ -195,7 +196,7 @@ namespace EventSample
         public int CoinsWithoutAsking = 0,
             SecondsToPay = 30;
 
-        /// <summary>After the player closed a window, the event opens no other one, no screen and no store by itself for so long. A touch ends it.</summary>
+        /// <summary>After the player closed a window of any event, no event opens another one, a screen or the store by itself for so long. A touch ends it.</summary>
         public int SecondsAfterClose = 5;
         public int LettersSaved = 4000;
 
@@ -241,24 +242,31 @@ namespace EventSample
         public int TouchesWaiting = 20,
             HappeningsWaiting = 100;
 
-        /// <summary>For the statistics. More is dropped without an error.</summary>
+        /// <summary>For the statistics. More is dropped without an error. The day is that of the player, for all events together.</summary>
         public int TracksInMinute = 30,
             TracksInDay = 300,
             FactsAtOnce = 10;
 
-        /// <summary>openScreen gives false when an event asks more often.</summary>
+        /// <summary>openScreen gives false when all events together ask more often.</summary>
         public int ScreensInMinute = 10;
 
-        /// <summary>Messages on the phone that wait at a time, and how late one may come.</summary>
+        /// <summary>Messages on the phone that wait at a time: those of one event, and those of all together. How late one may come.</summary>
         public int Reminders = 3,
+            RemindersTogether = 6,
             DaysToReminder = 30,
             LettersInReminder = 120;
 
-        /// <summary>An ad opens only for a touch. How long the script waits for one, and for a window of the phone.</summary>
+        /// <summary>For all events together. An ad and the window for sharing open only for a touch. How long the script waits for them.</summary>
         public int AdsInDay = 10,
-            SecondsForAd = 600,
-            VibrationsInSecond = 5,
-            VibrationsForTouch = 10;
+            SharesInDay = 10,
+            SecondsForAd = 600;
+
+        /// <summary>For all events together, and whatever starts anew: the days from one question for a rating to the next, and the minutes after the start of the first event in which none comes.</summary>
+        public int DaysToRating = 60,
+            MinutesToRating = 3;
+
+        /// <summary>So many seconds of vibration in ten, for all events together. A light one counts as a tenth, a strong one as a half.</summary>
+        public int SecondsOfVibration = 2;
 
         /// <summary>Things in the scene, and how often an event puts, moves or plays one in a frame.</summary>
         public int Things = 10,
@@ -338,6 +346,7 @@ namespace EventSample
         // The offer that is there, and whether it was sold since it was shown.
         Offer offer;
         bool sold,
+            hasBadge,
             window,
             isOver,
             saidNo;
@@ -345,8 +354,7 @@ namespace EventSample
         // What the player agreed to pay, until when, and what the event took without a question.
         int agreed = -1,
             taken;
-        double agreedUntil,
-            restUntil;
+        double agreedUntil;
 
         // A window that waits until the player had some peace.
         Action later;
@@ -380,6 +388,8 @@ namespace EventSample
             this.name = Name(name);
             this.game = game;
             this.rules = rules = rules ?? new EventRules();
+            player = players.GetValue(game, one => new Player());
+            passed = player.Passed;
             var all = new Dictionary<string, Func<object[], object>>
             {
                 ["playerName"] = a => game.PlayerName,
@@ -406,18 +416,20 @@ namespace EventSample
                     if (offer?.id == id)
                     {
                         offer = null;
-                        game.HideOffer(id);
+                        game.HideOffer(this.name, id);
                     }
                     return null;
                 },
                 ["showBadge"] = a =>
                 {
-                    game.ShowBadge((string)a[0], a[1] == null ? -1 : Seconds((double)a[1]));
+                    hasBadge = true;
+                    game.ShowBadge(this.name, (string)a[0], a[1] == null ? -1 : Seconds((double)a[1]));
                     return null;
                 },
                 ["hideBadge"] = a =>
                 {
-                    game.HideBadge();
+                    hasBadge = false;
+                    game.HideBadge(this.name);
                     return null;
                 },
                 ["ask"] = Ask,
@@ -520,6 +532,12 @@ namespace EventSample
                     "EventRules.ServerClock is on: set script.Clock to the time of your server before Begin"
                 );
             this.script = script;
+            passed = Math.Max(passed, player.Passed);
+            // An event has one host. An older one that nobody ended keeps no window from this one.
+            if (player.Window?.name == name)
+                player.Window = null;
+            if (player.View?.name == name)
+                player.View = null;
             script.MayWait = true;
             // What was on its way when the game ended.
             Given kept = Kept();
@@ -539,8 +557,7 @@ namespace EventSample
         // The player wants something of the event.
         void Touch()
         {
-            restUntil = passed;
-            shakes = 0;
+            player.RestUntil = passed;
             touchedUntil = passed + rules.SecondsToPay * 1000.0;
             saidNo = false;
         }
@@ -548,12 +565,18 @@ namespace EventSample
         // The player wants to go on without the event.
         void Rest()
         {
-            restUntil = passed + rules.SecondsAfterClose * 1000.0;
+            player.RestUntil = passed + rules.SecondsAfterClose * 1000.0;
+        }
+
+        // One window at a time for the player, whatever events there are.
+        bool IsBusy
+        {
+            get { return (player.Window ?? this) != this || (player.View ?? this) != this; }
         }
 
         bool IsResting
         {
-            get { return passed < restUntil; }
+            get { return passed < player.RestUntil; }
         }
 
         /// <summary>Tells the game's server that the event failed, where, and with what: at most once a day for each version. Call it with what a call of the script threw, and from <see cref="Script.Unhandled"/>, before <see cref="End"/>.
@@ -597,19 +620,14 @@ namespace EventSample
         /// <summary>What hostVersion() says: the highest @since of game.d.ts. Count it up when you add functions.</summary>
         public const int Host = 3;
 
-        bool isPressed,
-            isAdOpen,
-            hasAsked;
+        bool isPressed;
 
         // What an event did in this frame, this second or this minute.
         int changes,
             staged,
-            vibrations,
-            shakes,
             tellings,
             touches,
-            tracked,
-            screens;
+            tracked;
         double passed,
             touchedUntil = -1;
 
@@ -636,15 +654,36 @@ namespace EventSample
         sealed class Count
         {
             public string Key;
-
-            /// <summary>For all events of the game together, and not for each.</summary>
-            public bool IsShared;
             public double Day = -1;
             public int Of;
         }
 
-        readonly Count counted = new Count { Key = "/tracked" },
-            shown = new Count { Key = "/ads", IsShared = true };
+        // What a player bears belongs to the player: all events of a game that are open share it. No event has the name _.
+        sealed class Player
+        {
+            /// <summary>Milliseconds since the first event of this run began.</summary>
+            public double Passed,
+                RestUntil,
+                AdUntil,
+                Minute;
+            public int Screens;
+
+            /// <summary>Whose window and whose view the player sees.</summary>
+            public EventHost Window,
+                View;
+
+            /// <summary>When each tenth of a second of vibration was, the oldest one next.</summary>
+            public double[] Shaken;
+            public int Next;
+            public readonly Count Tracked = new Count { Key = "_/tracked" },
+                Ads = new Count { Key = "_/ads" },
+                Shares = new Count { Key = "_/shares" };
+        }
+
+        // It goes with its game.
+        static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IEventGame, Player> players =
+            new System.Runtime.CompilerServices.ConditionalWeakTable<IEventGame, Player>();
+        readonly Player player;
 
         bool Has(Dictionary<string, Func<object[], object>> all, string what)
         {
@@ -665,18 +704,16 @@ namespace EventSample
         bool IsCounted(Count one, int most, int ahead)
         {
             double day = Today();
-            // No event has the name _. Another one may have counted meanwhile, so it is read each time.
-            string key = (one.IsShared ? "_" : name) + one.Key;
-            if (one.Day != day || one.IsShared)
+            if (one.Day != day)
             {
                 one.Day = day;
-                string[] old = (game.Load(key) ?? "").Split(' ');
+                string[] old = (game.Load(one.Key) ?? "").Split(' ');
                 one.Of = old[0] == day + "" && old.Length > 1 && int.TryParse(old[1], out int n) ? n : 0;
             }
             if (one.Of >= most)
                 return false;
             if (one.Of++ % ahead == 0)
-                game.Save(key, day + " " + (one.Of + ahead - 1));
+                game.Save(one.Key, day + " " + (one.Of + ahead - 1));
             return true;
         }
 
@@ -702,19 +739,20 @@ namespace EventSample
             if ((second += milliseconds) >= 1000)
             {
                 second = 0;
-                sounds = effects = vibrations = 0;
+                sounds = effects = 0;
             }
             if ((minute += milliseconds) >= 60000)
             {
                 minute = 0;
-                asked = found = tracked = screens = 0;
+                asked = found = tracked = 0;
             }
             for (int i = waits.Count - 1; i >= 0; i--)
                 if ((waits[i].Left -= milliseconds) <= 0)
                     waits[i].End();
             saves = letters = changes = staged = 0;
             passed += milliseconds;
-            if (later != null && !IsResting)
+            player.Passed = Math.Max(player.Passed, passed);
+            if (later != null && !IsResting && !IsBusy)
             {
                 Action open = later;
                 later = null;
@@ -753,8 +791,20 @@ namespace EventSample
         /// <summary>The event is over. Answers that still come go nowhere.</summary>
         public void End()
         {
+            if (isOver)
+                return;
             isOver = true;
             script = null;
+            if (hasBadge)
+                game.HideBadge(name);
+            if (offer != null)
+                game.HideOffer(name, offer.id);
+            offer = null;
+            if (player.Window == this)
+            {
+                player.Window = null;
+                game.ShowWindow(name, null, null);
+            }
             ClearView();
             later = null;
             ClearStage();
@@ -818,7 +868,7 @@ namespace EventSample
         void Window(WindowContent content, object id)
         {
             Open(
-                answer => game.ShowWindow(content, answer),
+                answer => game.ShowWindow(name, content, answer),
                 place => Later(id, place < 0 ? null : (object)place, place == 0 ? (int)content.price : 0)
             );
         }
@@ -831,13 +881,16 @@ namespace EventSample
             Action now = () =>
             {
                 // Once, however often somebody touches the button: another window can be open by then.
+                player.Window = this;
                 try
                 {
                     show(place =>
                     {
-                        if (!open)
+                        // After the end the player may see the window of another event.
+                        if (!open || isOver)
                             return;
                         open = window = false;
+                        player.Window = null;
                         if (place < 0)
                             Rest();
                         else
@@ -848,11 +901,14 @@ namespace EventSample
                 catch
                 {
                     if (open)
+                    {
                         open = window = false;
+                        player.Window = null;
+                    }
                     throw;
                 }
             };
-            if (IsResting)
+            if (IsResting || IsBusy)
                 later = now;
             else
                 now();
@@ -960,7 +1016,7 @@ namespace EventSample
             Text(offer.title);
             Price(offer.price, false);
             Check(offer.items);
-            game.ShowOffer(offer, Seconds(secondsLeft));
+            game.ShowOffer(name, offer, Seconds(secondsLeft));
             this.offer = offer;
             sold = false;
         }
@@ -1065,11 +1121,16 @@ namespace EventSample
 
         void Save(string key, string text, bool check = true)
         {
+            SaveAs(name + key, text, check);
+        }
+
+        void SaveAs(string key, string text, bool check = true)
+        {
             if (check)
                 Room(1, text.Length);
             saves++;
             letters += text.Length;
-            game.Save(name + key, text);
+            game.Save(key, text);
         }
 
         Given Kept()
