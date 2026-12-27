@@ -84,6 +84,8 @@ What is settled and why. Change this page before the code that it describes.
 - **After a trap in an engine for scripts, no call goes on in it.** Each open call ends with the same trap, and the outermost one puts the engine back or closes it. An exception of the game waits until the engine is at rest.
 - **Lua and QuickJS stand in `plugins/guests` as scripts that build them** (2026-12-26, before that not at all). The bridge in C is ours, 19 KB in QuickJS; the engines are downloaded by their hash, and no file of them is in the repository.
 - **Python is CPython, already started** (2026-12-26). It is 3.0 MB zipped where MicroPython has 179 KB, and twice as fast and whole; the small ones lack what somebody who knows Python writes in the first hour. Who cannot pay 3 MB takes Lua. [Measured](research/2026-12-26-python.md).
+- **Saving, calls that wait and the loader have a model in TLA+** (2026-12-27), [proof](../proof/README.md), because an app in a shop cannot be repaired from a server. A model says nothing about the C# by itself. So each step names its line, and the real program goes the same ways: that found a fault that the model did not have.
+- **What is read is flushed before anything rests on it** (2026-12-27). A file that can be read is not on the disk for certain when the app before this one was ended. `Write` flushes the good file before the other place goes. A second flush in each save costs 5 % of its time on ext4; to remember which files are certain would cost more code and could be wrong with two copies of a game.
 
 ## Not built, and why
 

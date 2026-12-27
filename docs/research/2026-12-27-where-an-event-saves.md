@@ -28,7 +28,7 @@ Bytes of machine code and metadata, each zipped, with `-Os`, by the il2cpp of Un
 | **Two notes in one step** | no, and nobody asked for it | the same. Each save is one file, and the order carries the promise: what is to be given, then the bag with the name of the giving, then that it is done. `DemoGame` has coins, bag and names in one file for that reason |
 | **A limit in bytes** | none for what the game writes | none. The rules of `EventHost` hold: 4,000 letters for `save`, 20 saves in a frame |
 | **A full disk is an `IOException`, and the save before stays** | yes | yes |
-| **A second game in the same folder** on a computer | an `IOException` | `Loader` alone lets it write over the first. `UnityGame` holds a file `in-use` open: an `IOException` again |
+| **A second game in the same folder** on a computer | an `IOException` | `Loader` alone lets it write over the first. `UnityGame` holds a file `in-use` open: an `IOException` again. Later that day it turned out that Mono and IL2CPP let the second one in on Linux. It takes a lock on the file since then: [what is proven](../../proof/README.md) |
 | **Any name of a player or event** | yes | `Loader` takes small letters, digits and `-`. `weekend/given` is `key-weekend-2fgiven` now, and a player's folder has a hash for a name, as before. A name of a file has 255 letters at most, and a sign that is no letter takes three |
 | **A file that another program has open is no new player** | an `IOException` | `Loader` says that there is none, and the player would get all again. `UnityGame` looks first: an `IOException` |
 | **A changed file counts as none** | yes | only that file, and then the note before it counts. A reward does not come twice by that: the bag knows its name |
