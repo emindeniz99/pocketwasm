@@ -7,7 +7,7 @@
     <NoWarn>$(NoWarn);NU1608;NU1605;RS1035</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Many.cs;../../AttackAround/Tests.cs" />
+    <Compile Include="Many.cs;../../AttackAround/Tests.cs;../../AttackAround/Cost.cs" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
     <ProjectReference Include="../../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
     <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" />

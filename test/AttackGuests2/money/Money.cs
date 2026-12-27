@@ -919,12 +919,17 @@ static class Money
     // A game that is started again in the editor without a new domain: the static fields stay.
     static DemoGame Play()
     {
+        // Nobody may count on the collector to let the files go: it comes when it likes.
+        object before = typeof(UnityGame)
+            .GetField("files", BindingFlags.Static | BindingFlags.NonPublic)
+            .GetValue(null);
         // What Unity calls all the same.
         foreach (MethodInfo m in typeof(UnityGame).GetMethods(BindingFlags.Static | BindingFlags.NonPublic))
             if (m.IsDefined(typeof(RuntimeInitializeOnLoadMethodAttribute)))
                 m.Invoke(null, null);
         demo = new DemoGame();
         typeof(DemoGame).GetMethod("Start", BindingFlags.Instance | BindingFlags.NonPublic).Invoke(demo, null);
+        GC.KeepAlive(before);
         return demo;
     }
 
@@ -1018,6 +1023,11 @@ static class Money
             (bool)typeof(EventHost).GetField("isOver", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(first),
             "both live, and the first one gets no frame any more"
         );
+
+        // An editor on Windows put a mark (BOM) in front of a JSON of the server. JsonUtility of a phone does not read it.
+        int coins = 0;
+        string marked = End(() => coins = demo.Read<Owned>("\uFEFF{\"coins\":7}").coins);
+        t.Same("a JSON of the server, saved with a BOM", marked + coins, "7");
 
         // Numbers of files and messages in the language of the phone.
         NewPhone();

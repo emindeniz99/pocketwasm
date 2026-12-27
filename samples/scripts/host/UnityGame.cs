@@ -340,7 +340,7 @@ namespace EventSample
                     why = "the signature is wrong or missing";
                 else
                 {
-                    var about = JsonUtility.FromJson<About>(Encoding.UTF8.GetString(json));
+                    var about = Read<About>(Encoding.UTF8.GetString(json));
                     if (about == null || about.name != name)
                         why = "it is no event with this name";
                     else if (!isSigned)
@@ -593,7 +593,8 @@ namespace EventSample
 
         public T Read<T>(string json)
         {
-            return JsonUtility.FromJson<T>(json);
+            // Some editors on Windows put a mark (BOM) in front of a file, which JsonUtility does not read.
+            return JsonUtility.FromJson<T>(json.TrimStart('\uFEFF'));
         }
 
         public string Write<T>(T value)

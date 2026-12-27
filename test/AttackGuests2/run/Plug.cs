@@ -252,9 +252,7 @@ static class Plug
         double time(string name)
         {
             Instance q = Start(new Game(), new GuestHost(), new Limits { Fuel = 50000000 });
-            var watch = Stopwatch.StartNew();
-            End(() => q.Call(name));
-            return watch.Elapsed.TotalSeconds;
+            return Cost.Milliseconds(() => End(() => q.Call(name))) / 1000;
         }
         double plain = time("for ever"),
             fails = time("fails");
