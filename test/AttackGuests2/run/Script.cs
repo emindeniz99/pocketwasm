@@ -552,7 +552,11 @@ static class Script
         game.Back = what => grew = Living() - at >> 20;
         string end = End(() => s.Run(script));
         tests.Note(how + ": C# holds " + grew + " MB, " + end);
-        tests.Check("memory of C# for " + how, grew < 64, "C# holds " + grew + " MB, " + end);
+        tests.Check(
+            "memory of C# for " + how,
+            grew >= 0 && grew < 64,
+            grew < 0 ? "not measured: the collector of IL2CPP freed more meanwhile" : "C# holds " + grew + " MB, " + end
+        );
         var watch = Stopwatch.StartNew();
         s.Update();
         tests.Check(
@@ -743,13 +747,13 @@ static class Script
             }
             each(1000);
             double few = each(3000),
-                many = each(isLua ? 150000 : 60000);
+                many = each(isLua ? 200000 : 60000);
             tests.Note(
                 "an answer among 3,000: " + few.ToString("0.0") + " µs, among many: " + many.ToString("0.0") + " µs"
             );
             tests.Check(
                 "time of an answer among many",
-                many < few * 5,
+                many < few * 3,
                 many.ToString("0") + " µs, among 3,000 " + few.ToString("0") + " µs"
             );
         }

@@ -1,10 +1,10 @@
 # A second attack on the bindings for guests
 
-2026-12-27, against `feat/csharp-wasm-bindings` at `0a424019`, by somebody who had not written them. The code is in [test/AttackGuests2](../../test/AttackGuests2/README.md), and each fault has a line in [known.txt](../../test/AttackGuests2/known.txt) with its place. I changed nothing in `src` or `plugins`. [The first attack](2026-12-26-attacks-on-the-guests.md) ran before mine and is still clean.
+2026-12-27, against the bindings at commit `0a424019`, by somebody who had not written them. The code is in [test/AttackGuests2](../../test/AttackGuests2/README.md), and each fault has a line in [known.txt](../../test/AttackGuests2/known.txt) with its place. I changed nothing in `src` or `plugins`. [The first attack](2026-12-26-attacks-on-the-guests.md) ran before mine and is still clean.
 
 **My advice: repair 1 to 3 before the branch goes into main.** The first two lose answers or end a plugin in games that do what the page says. The third lets a script take memory without a limit. The rest can follow.
 
-`test/AttackGuests2/run.sh` makes 508 checks, and 64 of them fail. They have 23 causes. Unity's IL2CPP at `-O3` with High stripping and Mono 6.8 give the same.
+`test/AttackGuests2/run.sh` makes 508 checks, and 64 of them fail. They have 23 causes. Unity's IL2CPP at `-O3` with High stripping and Mono give the same for plugins and scripts; garbage is counted with .NET only.
 
 ## What broke, worst first
 
@@ -39,7 +39,7 @@ A way out: remember `__stack_pointer` at `Begin`, where the module exports it, o
 
 ```lua
 local t, f = { 2, 1 }, function() game.never() end
-for i = 1, 1000000 do pcall(table.sort, t, f) end    -- 138 MB in C#, with a limit of 32 MB
+for i = 1, 1000000 do pcall(table.sort, t, f) end    -- 138 MB in C#, with a limit of 32 MB; 239 MB with IL2CPP
 ```
 
 `Update` then looks at a million questions in each frame, 15 ms with .NET. The same works with a coroutine that asks and is resumed by the script. JavaScript keeps a promise in its own memory for each question, so its limit holds.
@@ -102,7 +102,7 @@ The script reaches only what `Hero` offers anyway, under a wrong name. The check
 - An exception costs no fuel. A plugin whose method throws each time takes 9 times as long for the same fuel with .NET and 20 to 30 times with IL2CPP; scripts take 3 times as long.
 - While a script in Lua keeps 9,990 of 10,000 objects, 20,000 new ones cost more than 2 billion steps: each few of them start two whole collections. In JavaScript it is 0.2 seconds.
 - All scripts in Lua get one coroutine in turn. What a library keeps by `coroutine.running()` belongs to the next script too.
-- The time of one answer grows with the number of those that wait: 60,000 answers for JavaScript in one `Update` took 24 seconds (`quickjs.c` looks through all for each), 150,000 for Lua 5 seconds (`RemoveAt`). 1,000 are no matter.
+- The time of one answer grows with the number of those that wait: 60,000 answers for JavaScript in one `Update` took 24 seconds (`quickjs.c` looks through all for each), 200,000 for Lua 13 (`RemoveAt`). 1,000 are no matter.
 - A question of a call that was stopped stays in the list until its task ends.
 - An enum that a script reads makes a text of 32 bytes each time. The table in the first research page says 0 bytes for a property, and that is right for numbers and for texts that are there.
 - A plugin can drop a vault as a hero. It hurts only itself.
@@ -131,8 +131,8 @@ The script reaches only what `Hero` offers anyway, under a wrong name. The check
 | `names`, `ways`, `files`: the generator and its files | 242 | yes | | |
 | `plug`: plugins in C and Rust, wit-bindgen 0.58 | 34 | yes | also with `CHECKS=off` | yes |
 | `js` | 112 | yes | also with `CHECKS=off` | yes |
-| `lua` | 97 | yes | yes | yes |
-| `crowd`: 100 scripts at once | 6 | yes | yes | yes |
+| `lua` | 97 | yes | also with `CHECKS=off` | yes |
+| `crowd`: 100 scripts at once | 6 | yes | also with `CHECKS=off` | yes |
 | `chaos` | 4 | yes | also with `CHECKS=off` | yes |
 | `two`: another assembly | 11 | yes | | |
 | `many`: 300 classes | 2 | yes | | |

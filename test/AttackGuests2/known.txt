@@ -62,4 +62,4 @@ js garbage of a frame that calls enums | (only .NET) src/WasmCore.Guests/Packed.
 lua garbage of a frame that calls enums | (only .NET) src/WasmCore.Guests/Packed.cs, GiveCase and Part: a new text for each enum that goes to a script | small: 32 bytes for each
 plug 100 calls in slices, Update at any time, Rust | the same as in C | large
 js time of an answer among many | plugins/guests/quickjs.c, guest_done: looks through all that wait for the one with the number | small: 24 seconds for 60,000 answers; 1,000 are no matter
-lua time of an answer among many | src/WasmCore.Guests/GuestHost.cs:75: RemoveAt moves all that stand behind it | small: 5 seconds for 150,000 answers
+lua time of an answer among many | src/WasmCore.Guests/GuestHost.cs:75: RemoveAt moves all that stand behind it | small: 5 to 13 seconds for 200,000 answers
