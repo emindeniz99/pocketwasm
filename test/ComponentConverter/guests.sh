@@ -15,9 +15,14 @@ import re, sys
 wit, wat = open(sys.argv[1]).read(), open(sys.argv[2]).read()
 def given(name):
     type_ = re.search(r"\n  \(func \(;" + re.search(r'\(export "' + name + r'" \(func (\d+)\)\)', wat)[1] + r";\)[^\n]*", wat)[0]
-    return f"    export {name}: func({'n: s32' if 'param' in type_ else ''}){' -> s32' if 'result' in type_ else ''};\n"
+    return f"    export {name}: func({'n: s32' if 'param' in type_ else ''}){' -> f64' if 'result f64' in type_ else ' -> s32' if 'result' in type_ else ''};\n"
 end = wit.index("}", wit.index("world guest {"))
-print(wit[:end] + "".join(map(given, ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget"))) + wit[end:])
+# The functions of the world that this guest has, and an interface that it offers.
+names = [n for n in ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget", "ask", "numbers") if f'(export "{n}" ' in wat]
+echo = open(sys.argv[1].replace("kinds.wit", "echo.wit")).read() if "guest:echo/echo#" in wat else ""
+print(wit[:end] + "".join(map(given, names)) + ("    export guest:echo/echo;\n" if echo else "") + wit[end:])
+if echo:
+    package, rest = echo[echo.index("package guest:echo"):].split(";", 1); print(package, "{", re.sub(r"\nworld .*?\n}", "", rest, flags=re.S), "}")
 P
   wasm-tools component embed "$out/$one.wit" -w guest "$out/bare.wat" -o "$out/with.wasm"; wasm-tools component new "$out/with.wasm" -o "$out/$one.component"
   node "$core/plugins/components/join/join.mjs" --known "$out/join.wasm" "$out/$one.component" "$out/back.wasm"; wasm-tools print "$out/back.wasm" 2> /dev/null | sed 's/(export "wait-bad"/(export "wait_bad"/' > "$out/back.wat"
