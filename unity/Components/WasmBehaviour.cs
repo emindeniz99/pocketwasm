@@ -133,6 +133,18 @@ namespace WasmCore
         {
             if (Instance == null)
                 throw new InvalidOperationException(Error ?? ModuleName + " is not loaded yet: use Started");
+#if !WASM_NO_PAUSE
+            // A long call for a frame can stand in the middle of its work, so it ends first. Up to Million Steps, all in this frame.
+            if (running != null && !running.IsWaiting && !Instance.Store.AnyOrder)
+                try
+                {
+                    GoOn(left);
+                }
+                catch (Exception e)
+                {
+                    EndFrames(e);
+                }
+#endif
             limits.Fuel = Steps(MillionSteps);
             return Instance.Call(function, arguments);
         }
@@ -415,35 +427,21 @@ namespace WasmCore
 #endif
             if (frame == null)
                 return;
-            limits.Fuel = Steps(MillionStepsPerFrame);
             try
             {
 #if !WASM_NO_PAUSE
-                // The rest of a long call goes on in the next frame.
+                passed += Time.deltaTime;
                 if (running == null)
                 {
-                    passed += Time.deltaTime;
                     SetSeconds();
                     running = frame.Begin(frameArguments);
                     passed = 0;
-                    left = Math.Max(Steps(MillionSteps), limits.Fuel);
+                    left = Steps(Math.Max(MillionSteps, MillionStepsPerFrame));
                 }
-                else
-                    passed += Time.deltaTime;
-                // A call that waits takes none of them.
-                Store store = Instance.Store;
-                store.Fuel = limits.Fuel;
-                if (running.Run(limits.Fuel))
-                    running = null;
-                else if ((left -= limits.Fuel - Math.Max(0, store.Fuel)) <= 0)
-                {
-                    running.Stop();
-                    throw new WasmTrap(
-                        TrapKind.Limit,
-                        "out of fuel: one call took more than Million Steps. An endless loop?"
-                    );
-                }
+                // The rest of a long call goes on in the next frame.
+                GoOn(Steps(MillionStepsPerFrame));
 #else
+                limits.Fuel = Steps(MillionStepsPerFrame);
                 passed = Time.deltaTime;
                 SetSeconds();
                 frame.Call(frameArguments);
@@ -451,9 +449,36 @@ namespace WasmCore
             }
             catch (Exception e)
             {
-                frame = null;
-                Fail("call " + FrameFunction + ", which is not called any more", e);
+                EndFrames(e);
             }
+        }
+
+#if !WASM_NO_PAUSE
+        void GoOn(long steps)
+        {
+            Execution one = running;
+            // A function of the game that it calls may use Call.
+            running = null;
+            Store store = Instance.Store;
+            store.Fuel = limits.Fuel = steps;
+            if (one.Run(steps))
+                return;
+            running = one;
+            // A call that waits takes none of them.
+            if ((left -= steps - Math.Max(0, store.Fuel)) > 0)
+                return;
+            one.Stop();
+            throw new WasmTrap(TrapKind.Limit, "out of fuel: one call took more than Million Steps. An endless loop?");
+        }
+#endif
+
+        void EndFrames(Exception e)
+        {
+            frame = null;
+#if !WASM_NO_PAUSE
+            running = null;
+#endif
+            Fail("call " + FrameFunction + ", which is not called any more", e);
         }
 
         void SetSeconds()

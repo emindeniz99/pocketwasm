@@ -8,7 +8,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 | | |
 |---|---|
-| **Small** | adds 62 to 69 KB to a game's download with its validator, 195 to 200 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | adds 62 to 69 KB to a game's download with its validator, 195 to 201 KB with every part. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes about twice as long as on [wasm3](https://github.com/wasm3/wasm3), a fast interpreter in C. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -117,10 +117,10 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 |---|---:|---:|
 | The core alone, as sources | 64 | 55 |
 | The same with the validator | 69 | 62 |
-| Tiny: the package for modules from a server | 130 | 123 |
-| Full: the package with all of WebAssembly 3.0 | 200 | 195 |
+| Tiny: the package for modules from a server | 130 | 122 |
+| Full: the package with all of WebAssembly 3.0 | 201 | 195 |
 
-The largest parts that a game can leave out: Services (25 KB), Typed references (24 KB), Unity components (21 KB), Objects (20 KB), Validator (12 KB), SIMD (12 KB).
+The largest parts that a game can leave out: Services (24 KB), Typed references (24 KB), Unity components (21 KB), Objects (19 KB), Validator (12 KB), SIMD (11 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: loops with it take about as long as without.
 

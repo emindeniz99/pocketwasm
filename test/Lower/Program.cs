@@ -167,6 +167,7 @@ static class Program
         var limits = new Limits();
         Instance x = Make(limits),
             y = Make(limits, x.Store);
+        x.Store.AnyOrder = true;
         int a = (int)x.Call("keep", 300),
             b = (int)y.Call("keep", 200);
         for (int steps = 300; steps < 30000; steps = steps * 3 / 2)
@@ -351,7 +352,7 @@ static class Program
     // Objects of C# that a module got: those that it has stay, and the others go.
     static void Given()
     {
-        var store = new Store(new Limits());
+        var store = new Store(new Limits()) { AnyOrder = true };
         Instance x = MakeValues(store),
             y = MakeValues(store);
         Is("values in a variable, a global and a table", x.Call("values", 100000), 1);
