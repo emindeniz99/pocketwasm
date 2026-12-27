@@ -83,7 +83,9 @@ Hello from the plugin
 - **iPhones.** An app from the App Store may not make machine code while it runs, and a native engine is a library that you build for each platform. This core is C# that Unity compiles with the game.
 - **Two other engines in C# are larger.** Measured the same way for a phone, this core with all of WebAssembly 3.0 adds 0.19 MB, [WaaS](https://github.com/ruccho/WaaS) 0.5.0 adds 1.6 MB and [WACS](https://github.com/kelnishi/WACS) 0.18.1 adds 2.5 MB. **They can be faster:** WACS runs scripts in QuickJS 10 to 30 % faster than this core, and WaaS has a main loop for Unity's Burst, which we did not measure. [All numbers, and what they do not show](docs/research/2026-12-26-speed.md), of one machine: measure your own game.
 
-<a id="the-rules-of-the-stores"></a>**The rules of the stores.** Ask them before you build on downloaded modules; we are no lawyers, and no game with this engine has been through a review. As they stood on 2026-12-27:
+### The rules of the stores
+
+Ask them before you build on downloaded modules; we are no lawyers, and no game with this engine has been through a review. As they stood on 2026-12-27:
 
 - **Apple** lets an app download interpreted code when it does not change what the app is for, does not get around the security of the system, and opens no store for other apps ([license agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/), 3.3.1(B)). [Guideline 2.5.2](https://developer.apple.com/app-store/review/guidelines/#2.5.2) forbids code that "introduces or changes features or functionality of the app". As we read both, new events and rules for the same game are allowed, and another game is not.
 - **Google Play** forbids downloaded machine code and `.dex` files, not what runs in an interpreter, as long as it breaks none of the other rules ([policy](https://support.google.com/googleplay/android-developer/answer/16559646)).

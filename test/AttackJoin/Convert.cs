@@ -99,13 +99,16 @@ static class Convert
             Console.WriteLine(
                 End(() =>
                 {
-                    var game = new WasmCore.Converted.ComponentImports().Add("t:t/host", "name", c => "lamp");
-                    return new WasmCore.Converted.ComponentInstance(
-                            new WasmCore.Converted.ComponentModule(File.ReadAllBytes(a[1])),
-                            game,
-                            (Services)null,
-                            New()
-                        ).Call("run", a.Skip(2).ToArray<object>()) + "";
+                    var game = new WasmCore.Converted.ComponentImports()
+                        .Add("t:t/host", "name", c => "lamp")
+                        .Add("h", c => c.Stream(-1, out _));
+                    var one = new WasmCore.Converted.ComponentInstance(
+                        new WasmCore.Converted.ComponentModule(File.ReadAllBytes(a[1])),
+                        game,
+                        (Services)null,
+                        New()
+                    );
+                    return one.Call(one.Has("go") ? "go" : "run", a.Skip(2).ToArray<object>()) + "";
                 })
             );
             return 0;

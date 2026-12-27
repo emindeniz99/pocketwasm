@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh: the second attack on the bindings for guests, against known.txt. Brings its tools itself, each by its hash: test/Guests, test/AttackGuests.
-# ONLY: names, files, plug, js, lua, crowd, chaos, two or many. TALK=1: names also says what the generator said of each case.
+# ONLY: names, files, plug, js, lua, crowd, chaos, two, many, update, component, scene or partners. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$cache/attack-guests2"; mkdir -p "$out/modules" "$out/rust/src"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 . "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server"
@@ -19,7 +19,7 @@ if want files; then
   WIT_RLIB="$(find "$out/rust/target/wasm32-unknown-unknown" -name 'libwit_bindgen-*.rlib' | head -1)"; WIT_LIBS="$(find "$out/rust/target" -name '*.rlib' -o -name '*.so' | xargs -n1 dirname | sort -u | tr '\n' ' ')"; export WIT_RLIB WIT_LIBS
   python3 "$here/../AttackGuests/names/files.py" "$files" "$here/known.txt" > "$said/files" 2>&1
 fi
-if want plug || want js || want lua || want crowd || want chaos || want two; then
+if want plug || want js || want lua || want crowd || want chaos || want two || want update || want partners; then
   { [ -f "$out/modules/lua.wasm" ] && [ -f "$out/modules/quickjs.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ]; } || { "$core/plugins/guests/build.sh" quickjs "$("$core/bench/modules.sh")/quickjs.wasm" "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
   build run; wit="$(mktemp -d "$out/wit.XXXX")"; dotnet "$out/run/attack2.dll" files "$wit"
   "$WIT_BINDGEN" c "$wit/game.wit" -w guest --out-dir "$wit" > "$out/wit.txt" 2>&1 || { cat "$out/wit.txt" >&2; exit 1; }
@@ -34,8 +34,30 @@ if want two; then
   "$WASM_TOOLS" component wit "$files/game.wit" 2>&1 > /dev/null | head -1 > "$files/tools.txt"
   dotnet "$out/two/two.dll" "$out/modules" "$here/known.txt" "$files" > "$said/two" 2>&1
 fi
+if want update; then
+  for v in 1 2; do dotnet build "$here/update" -c Release -v q -nologo -clp:NoSummary -p:App=$v -o "$out/app$v" > "$out/app$v.txt" || { grep -m 5 " error " "$out/app$v.txt" >&2; exit 1; }; done
+  files="$(mktemp -d "$out/update.XXXX")"; dotnet "$out/app1/update.dll" files "$files"; "$WIT_BINDGEN" c "$files/game.wit" -w guest --out-dir "$files" > /dev/null 2>&1 || exit 1
+  for v in 1 2 3; do "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -DVERSION=$v -Wl,--export=__stack_pointer -I "$files" "$here/update/plugin.c" "$files/guest.c" "$files/guest_component_type.o" -o "$out/modules/plugin$v.wasm" || exit 1; done
+  dotnet "$out/app1/update.dll" "$out/modules" "$here/known.txt" > "$said/update" 2>&1
+  # The next version of the app goes on from what this one saved.
+  dotnet "$out/app1/update.dll" app "$out/modules" "$files/state"; KNOWN="$here/known.txt" dotnet "$out/app2/update.dll" app "$out/modules" "$files/state" > "$said/app" 2>&1
+fi
+if want component; then
+  build component; files="$(mktemp -d "$out/component.XXXX")"
+  for v in 1 3; do printf '(module (func (export "start") %s) (func (export "version") (result i32) i32.const %d))' "$([ $v = 1 ] || echo unreachable)" $v > "$files/$v.wat"; "$WASM_TOOLS" parse "$files/$v.wat" -o "$files/$v.plain"; done
+  about() { node "$core/tools/sign.mjs" about event "$1" "$files/$2.plain" "$files/$1.wasm" > /dev/null; }; about 1 1; about 3 3; about 4 1
+  (cd "$files" && dotnet "$out/component/component.dll" "$here/known.txt" 1.wasm 1.wasm 3.wasm 4.wasm) > "$said/component" 2>&1
+fi
+if want scene; then
+  build scene; files="$(mktemp -d "$out/scene.XXXX")"; (cd "$files" && dotnet "$out/scene/scene.dll" "$here/known.txt") > "$said/scene" 2>&1
+fi
+if want partners; then
+  dotnet build "$here/many-plugins" -c Release -v q -nologo -clp:NoSummary -o "$out/partners" > "$out/partners.txt" || { grep -m 5 " error " "$out/partners.txt" >&2; exit 1; }
+  "$here/many-plugins/build.sh" "$out/partners/partners.dll" "$out/modules" "$(mktemp -d "$out/partners.XXXX")" >&2 || exit 1
+  for how in five one; do dotnet "$out/partners/partners.dll" "$out/modules" "$here/known.txt" $how > "$said/partners-$how" 2>&1 & done; wait
+fi
 if want many; then build many; dotnet "$out/many/many.dll" "$here/known.txt" > "$said/many" 2>&1; fi
 # Each part ends in a line "N tests, W wrong, K known faults"; the last line has their sum. A part that did not come to its end is wrong.
-for part in names ways files plug js lua crowd chaos two many; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
+for part in names ways files plug js lua crowd chaos two many update app component scene partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
 echo "== all"; echo "$out/modules"
 cat "$said"/* | awk '/^[0-9]+ tests, / { n += $1; w += $3; k += $5 } END { print n " tests, " w " wrong, " k " known faults"; exit w > 0 || n == 0 }'

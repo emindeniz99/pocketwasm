@@ -13,9 +13,9 @@ CORE=/other/checkout test/AttackTasks/run.sh
 | File | |
 |---|---|
 | `Mix.cs`, `mix/` | hundreds of games at random with an honest component in Rust: many calls, streams, resources and mistakes at a time, slices of any size, answers in any order and from other threads. C# knows each result, and the converter has to say what the loader says |
-| `faults.py`, `faults.txt` | takes each protection out of a copy and looks whether these tests notice, three minutes |
+| `faults.py`, `faults.txt` | takes each protection out of a copy, in C#, in the module or in the loader, and looks whether these tests notice, four minutes |
 | `Tasks.cs` | the game: answers late, twice or for nobody, calls by turns in slices of any size, components that call each other, a clock that wakes a program that is gone |
 | `parts/*.wat` | the components |
-| `lies.py` | converted modules whose helper functions lie to the C# of the game |
+| `lies.py` | converted modules that lie to the C# of the game: at random, and one for each thing that C# must not believe |
 | `known.txt` | the faults that stand, with their causes. A test that is named there has to fail |
 | [2026-12-26-report.md](2026-12-26-report.md) | the first run, which found 14 causes. All are repaired |
