@@ -10,6 +10,7 @@ For somebody who writes C#, in Unity or in .NET. Begin with [Try it](../README.m
 | a start that takes too long | [States and starts](#states-and-starts) |
 | a call that is longer than a frame, a download in the middle of one | [Calls over many frames](#calls-over-many-frames) |
 | files that a server gives | [Modules from a server](#modules-from-a-server) |
+| plugins of different people in one game | [One store or many](stores.md) |
 | a crash without an exception | [What a thread needs](#what-a-thread-needs) |
 
 ## Functions and their types

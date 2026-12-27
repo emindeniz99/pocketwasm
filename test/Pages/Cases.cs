@@ -364,6 +364,12 @@ static class Pages
                 yield return null;
             Is("a plugin that waits", game.Gold, 40);
             Is("what a plugin offers", OneClass.Offered.Play(plugin), "1you have a sword");
+            //@ docs/stores.md: Instance Add(Module module, int megabytes)
+            int gold = game.Gold;
+            Instance one = Add(module, 4),
+                two = Add(module, 4);
+            one.Call("sword");
+            Is("a store for each partner", (one.Store != two.Store) + " " + (gold - game.Gold), "True 30");
         }
         {
             var module = new Module(Bytes("lua.wasm"));
