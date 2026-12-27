@@ -1,6 +1,6 @@
 # What each part adds to a game
 
-`tools/sizes.py` measured this and wrote it, for the core `5c3bf1c02c10827d`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
+`tools/sizes.py` measured this and wrote it, for the core `897a6d45bdfc01b1`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
 Unity's own C++ is not in them.
 
 **Minimal is the column that counts: it is what Unity does when nobody chooses.** With IL2CPP a new project of 2022.3 and of 6000.0 has the stripping level Minimal ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/ManagedCodeStripping.html)), *IL2CPP Code Generation: Faster runtime* ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/IL2CPP.html)), the C++ configuration Release and the incremental collector, and these numbers are measured so. New projects of four versions [print the same](research/scripts/unity-defaults/defaults.txt), and Unity gives il2cpp no option `EnableFullSharing` then. Android in 2022.3 has Mono until somebody chooses IL2CPP, which the stores need. **In real builds the package added 2 to 5 KB more than here,** 203 to 207 KB for Full on Android and iOS ([measured](research/2026-12-27-the-size-in-real-projects.md)).
@@ -39,7 +39,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | Kept modules | `WASM_NO_LOADER` | 4985 | 5887 |
 | Plugins for them | `WASM_NO_GUEST_PLUGINS` | 15714 | 9567 |
 | Scripts for them | `WASM_NO_GUEST_SCRIPTS` | 29561 | 27440 |
-| Async in components | `WASM_NO_ASYNC` | 21602 | 20172 |
+| Async in components | `WASM_NO_ASYNC` | 21348 | 20219 |
 
 | What it pays for it | Symbol | Minimal | High |
 |---|---|---:|---:|
@@ -48,11 +48,11 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | The browser's engine | `WASM_BROWSER` | 449 | 887 |
 | Signed modules | `WASM_SIGNATURES` | 6585 | 9330 |
 | One class for all guests | `WASM_GUESTS` | 50325 | 39915 |
-| Component Model | `WASM_COMPONENTS` | 99509 | 93667 |
+| Component Model | `WASM_COMPONENTS` | 99572 | 93594 |
 | Proposals that can still change | `WASM_PROPOSALS` | 4113 | 3227 |
 | The instructions of the stack switching proposal | `WASM_SWITCHING` | 5779 | 6174 |
 | Modules as C#, only the place for them | `WASM_COMPILED` | 7664 | 3275 |
-| Component Model without async, in a game without the validator |  | 66842 | 60607 |
+| Component Model without async, in a game without the validator |  | 66822 | 60611 |
 
 The line about translated modules is on top of Tiny, for a game with Full has no use for them.
 

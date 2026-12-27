@@ -20,7 +20,10 @@ static class Program
         {
             foreach (string name in new[] { "rust", "kotlin", "kotlin-lowered" })
                 if (File.Exists(Path.Combine(a[0], name + ".wasm")))
+                {
                     Compiled.Time(name, file(name + ".wasm"));
+                    Shapes.Time(name, file(name + ".wasm"));
+                }
             return 0;
         }
         Compiled.Partner = new WasmCore.Module(file("partner.wasm"));
@@ -54,6 +57,8 @@ static class Program
             Offered.Good(file(name + ".wasm"));
         }
         Compiled.Lies(file("lies.wasm"));
+        Gone.Plugins(file("gone.wasm"));
+        Shapes.All(Path.Combine(a[0], "shapes"));
         Offered.Good(file("rust.wasm"));
         Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);

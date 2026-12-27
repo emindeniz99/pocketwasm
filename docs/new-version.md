@@ -178,8 +178,12 @@ Version 2 of your app has a class with one more method. Players update for month
 | the name of a method, or you take it away | an error when it calls it | does not start, and says which function |
 | the arguments of a method | an error when it calls it | does not start, when the types are others |
 | the places of two arguments of the same type | **runs, and takes the price for the count** | **the same** |
-| the places of two fields of a struct | runs, for it writes their names | **runs, and takes the price for the count** |
-| one field more in a struct | an error when it gives one to the game, for the new field is not there | does not start; **in a list of them it runs, and reads wrong numbers** |
+| the places of two fields of a struct | runs, for it writes their names | does not start, and names the struct |
+| one field more in a struct | an error when it gives one to the game, for the new field is not there | does not start, and names the struct |
+| one case more at the end of an enum | runs | runs. Give the new case to no plugin that does not know it |
+| the names or the order of the cases of an enum | an error when it writes a name that is gone | does not start, and names the enum |
+
+**A plugin that never calls a method with the struct starts all the same.** The game knows the structs from a note that `wit-bindgen` and `kotlin.sh` put into the plugin, also into one that you made long ago. Go needs [one command more](compiled-plugins.md#in-the-plugin) for it. A plugin without the note, because a tool took it out, starts as before: then the price is the count. A [component](compiled-plugins.md#in-the-plugin) keeps the note for what it calls, and loses it for what it offers.
 
 So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the old one until no player has the old app.
 
@@ -202,5 +206,7 @@ A script as text goes the same way: the number belongs into its address. One scr
 **Events of `tools/scripts` need none of this.** An event names the functions that it needs, and a game without one of them does not begin it. [New building blocks, and older games](../tools/scripts/docs/building-blocks.md)
 
 **Saved starts begin anew by themselves** when you give `scripts.Use` to `SavedStart` or to *Again* of `WasmSavedStart`. Without it, raise their version with each app that changes a class with `[Guest]`. A state that you saved yourself with `instance.Save()` is refused after such a change: save what `save()` of your script gives, and not the memory of the engine.
+
+**A saved state of a compiled plugin goes on** in the next app, for the plugin finds functions by their names. The objects of the game that it held are gone: each use of an old one is a trap, and never another object.
 
 [The tests behind this page](research/2026-12-27-update-while-in-use.md). [And those of the release](research/2026-12-27-the-team-ships.md).

@@ -19,8 +19,8 @@ namespace WasmCore
             return instance;
         }
 
-        // "WCS2"
-        const int Magic = 0x32534357;
+        // "WCS3"
+        const int Magic = 0x33534357;
 
         /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="Continue"/>. Not while the module runs.</summary>
         /// <exception cref="InvalidOperationException">A table or global refers to a function of another module or of C#, to an exception or, with garbage collection, to an object.</exception>
@@ -31,6 +31,7 @@ namespace WasmCore
             var w = new Writer();
             w.Int(Magic);
             w.Int(Reader.Sum(Module.Bytes, Module.Bytes.Length));
+            w.Int(Given);
             foreach (Extern one in Items[3])
             {
                 var g = (Global)one;
@@ -98,6 +99,7 @@ namespace WasmCore
                 var r = new Reader(state, 0, state.Length);
                 if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
                     Fail.Malformed("the state is not one of this module");
+                Given = Ints.Max(Given, (int)r.Fixed(4));
                 foreach (Extern one in Items[3])
                 {
                     var g = (Global)one;
