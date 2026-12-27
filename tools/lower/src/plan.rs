@@ -20,7 +20,8 @@ pub enum Shape { Struct(Vec<Field>, u32), Array(StorageType, u32), Function }
 
 pub struct Type { pub shape: Shape, pub id: CoreTypeId, pub low: u32 }
 
-pub struct Global { pub ty: ValType, pub to: Vec<u32>, pub imported: bool }
+/// outer: the game can change it too, so it has what the game sees, and each use converts.
+pub struct Global { pub ty: ValType, pub to: Vec<u32>, pub imported: bool, pub outer: bool }
 
 pub struct Table { pub ty: wasmparser::TableType, pub to: Option<u32>, pub array: Option<u32> } // a table, or the global with an array
 
@@ -39,6 +40,8 @@ pub struct Facts { pub calls: Vec<u32>, pub indirect: Vec<u32>, pub throws: bool
 #[derive(Default)]
 pub struct Plan {
     pub objects: bool,
+    /// Whether it needs the game to wait: memory.atomic.wait can stop a call, and notify lets it go on.
+    pub waits: bool,
     pub functions: bool,
     /// Whether objects of the module go out as values of the game.
     pub boxes: bool,
@@ -55,6 +58,10 @@ pub struct Plan {
     pub tags: Vec<u32>,
     /// The values of an exception, each in a global: how the tags share them.
     pub payload: Vec<V>,
+    /// Which of its values are references. They have places of their own, so that the collector can follow them where an object or a global keeps an exception.
+    pub payload_references: Vec<bool>,
+    /// Whether an object or a global can keep an exception.
+    pub keeps: bool,
     pub tag_slots: Vec<Vec<usize>>,
     pub globals: Vec<Global>,
     /// What the game sees of an exported global with a reference: another global.
@@ -168,6 +175,14 @@ impl Plan {
     /// The bytes of a value in an object, as a power of two.
     pub fn shift(&self, s: StorageType) -> u32 {
         match s { StorageType::I8 => 0, StorageType::I16 => 1, StorageType::Val(t) => match self.low(t)[..] { [V::I64] | [V::F64] => 3, [V::I64, V::I64] => 4, [_] => 2, _ => fail("an array of exceptions is not known here yet") } }
+    }
+
+    /// Where in a value of this type references of the collector are, by the number of the slot.
+    pub fn references(&self, s: StorageType) -> Vec<usize> {
+        match s {
+            StorageType::Val(ValType::Ref(r)) if self.kind(r.heap_type()) == Kind::Exception => (0..self.payload.len()).filter(|&k| self.payload_references[k]).map(|k| k + 1).collect(),
+            _ => if self.is_reference(s) { vec![0] } else { vec![] },
+        }
     }
 
     pub fn is_reference(&self, s: StorageType) -> bool {

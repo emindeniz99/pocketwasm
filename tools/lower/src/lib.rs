@@ -3,6 +3,7 @@
 mod body;
 mod module;
 mod plan;
+pub mod switching;
 
 pub use module::{Options, lower};
 

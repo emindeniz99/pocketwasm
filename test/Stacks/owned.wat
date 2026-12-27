@@ -46,9 +46,16 @@
       (local.set $right (i32.add (local.get $right) (call $turn (local.get $t))))
       (br_if $l (local.tee $rounds (i32.sub (local.get $rounds) (i32.const 1)))))
     (local.get $right))
-  ;; Stacks that nobody has, one after the other, so that their number makes the collections.
-  (func $churn (param $n i32)
-    (loop $l (drop (call $turn (call $make))) (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
+  ;; Stacks that nobody has, one after the other, so that their number makes the collections. The one with the lowest number stays.
+  (global $lowest (mut (ref null $task)) (ref.null $task))
+  (func $churn (param $n i32) (local $t (ref $task))
+    (global.set $lowest (ref.null $task))
+    (loop $l
+      (local.set $t (call $make))
+      (drop (call $turn (local.get $t)))
+      (if (if (result i32) (ref.is_null (global.get $lowest)) (then (i32.const 1)) (else (i32.lt_u (struct.get $task $number (local.get $t)) (struct.get $task $number (global.get $lowest)))))
+        (then (global.set $lowest (local.get $t))))
+      (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
   ;; Waits for another stack while that makes collections. Nobody has its owner.
   (func $outer (param $n i32) (local $me (ref $box))
     (local.set $me (struct.new $box (i32.const 77)))
@@ -63,9 +70,13 @@
     (call $churn (i32.const 300))
     (drop (call $resume (local.get $s)))
     (call $end (local.get $s))
+    (global.set $lowest (ref.null $task))
     (global.get $said))
   (func (export "waits") (param $n i32) (result i32) (local $s i32)
     (local.set $s (call $new (i32.const 1) (local.get $n)))
     (call $give (local.get $s))
     (drop (call $resume (local.get $s)))
-    (global.get $good)))
+    ;; The lowest one goes on: it did not get the number of the one that waited, which would have ended it too.
+    (local.set $s (call $turn (global.get $lowest)))
+    (global.set $lowest (ref.null $task))
+    (i32.add (global.get $good) (local.get $s))))

@@ -39,11 +39,21 @@ namespace WasmCore
             NotSupported = 58,
             NoPlaces = 70;
 
+#if WASM_ATOMICS || WASM_LOWERED
+        // It belongs to another module than the others: "wasi".
+        const string Spawn = "thread-spawn";
+#endif
+
         // With their types: a module that says another one is not linked. Answer has the numbers of the places here.
         static readonly string[] Names = (
             "args_sizes_get ii:i args_get ii:i environ_sizes_get ii:i environ_get ii:i clock_res_get ii:i clock_time_get ili:i random_get ii:i proc_exit i: sched_yield :i "
             + "fd_write iiii:i fd_read iiii:i fd_fdstat_get ii:i fd_close i:i fd_prestat_get ii:i fd_prestat_dir_name iii:i "
             + "fd_seek ilii:i fd_tell ii:i fd_pread iiili:i fd_pwrite iiili:i"
+#if WASM_ATOMICS || WASM_LOWERED
+            + " "
+            + Spawn
+            + " i:i"
+#endif
         ).Split(' ');
 
         /// <summary>Gives a module what it imports of WASI. A function of WASI that you gave before stays.</summary>
@@ -52,17 +62,17 @@ namespace WasmCore
             string[] names = module.ImportNames;
             for (int i = 0; i < names.Length; i += 2)
             {
-#if WASM_ATOMICS
-                // No thread starts here. pthread_create gives EAGAIN then, and a thread of Rust an error.
-                if (names[i] == "wasi" && names[i + 1] == "thread-spawn" && !imports.Has("wasi", "thread-spawn"))
-                    imports.Add("wasi", "thread-spawn", "i:i", c => -1);
+                string name = Name;
+#if WASM_ATOMICS || WASM_LOWERED
+                if (names[i + 1] == Spawn)
+                    name = "wasi";
 #endif
-                if (names[i] != Name || imports.Has(Name, names[i + 1]))
+                if (names[i] != name || imports.Has(name, names[i + 1]))
                     continue;
                 int which = Names.Length - 2;
                 while (which >= 0 && Names[which] != names[i + 1])
                     which -= 2;
-                imports.Add(Name, names[i + 1], which < 0 ? null : Names[which + 1], c => Answer(which / 2, c));
+                imports.Add(name, names[i + 1], which < 0 ? null : Names[which + 1], c => Answer(which / 2, c));
             }
             return imports;
         }
@@ -124,6 +134,11 @@ namespace WasmCore
                 case 17:
                 case 18:
                     return (uint)c.Int(0) > 2 ? BadFile : NoPlaces;
+#if WASM_ATOMICS || WASM_LOWERED
+                case 19:
+                    // No thread starts here. pthread_create gives EAGAIN then, and a thread of Rust an error.
+                    return -1;
+#endif
                 default:
                     return NotSupported;
             }

@@ -11,7 +11,7 @@ ticks="${TICKS-WASM_SIGNATURES}"
 [ $# -gt 0 ] || set -- spec random safety phones stacks use wasi components programs http more converter tasks guests lower
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
-  { echo "-define:$ticks"; sources "$here/$2" | grep -v -e /programs/ -e /wrong/ -e /page/; case $1 in use) echo "$here/Safety/Build.cs" ;; wasi) echo "$here/Safety/Build.cs"; echo "$here/../plugins/files/RealFolder.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; more) sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; guests) generator ;; programs) echo "$here/Wasi/Raw.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
+  { echo "-define:$ticks"; sources "$here/$2" | grep -v -e /programs/ -e /wrong/ -e /page/; case $1 in objects) echo "-define:TRANSLATED"; echo "$here/Safety/Atomics.cs"; echo "$here/Safety/Build.cs" ;; use) echo "$here/Safety/Build.cs" ;; wasi) echo "$here/Safety/Build.cs"; echo "$here/../plugins/files/RealFolder.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; more) sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; guests) generator ;; programs) echo "$here/Wasi/Raw.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
 one() { # NAME: one kind of test
@@ -64,8 +64,8 @@ one() { # NAME: one kind of test
     languages) app="$(program languages Languages)"; [ "${ARCH:-x64}" = x64 ] || { echo "only for x64"; return 1; }; RUNNER="$app/app" "$here/Languages/run.sh" again || code=1; for part in hostile\ 30 "numbers $cache/languages/work/numbers.txt 60" "libraries $cache/languages/work/side-main.wasm $cache/languages/work/side.wasm $cache/languages/work/parser.wasm $cache/languages/tools/grammars/node_modules/tree-sitter-wasms/out"; do "$app/app" $part || code=1; done ;;
     # On a core without the parts of 3.0.
     lower) ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; apps="$(mktemp -d "$BENCH/build/apps.XXXX")"
-      for name in spec:Spec random:Random objects:Lower languages:Languages; do ln -s "$(program ${name%:*} ${name#*:})" "$apps/${name#*:}"; done
-      APPS="$apps" "$here/Lower/run.sh" official random objects module programs || code=1 ;;
+      for name in spec:Spec random:Random objects:Lower languages:Languages stacks:Stacks; do ln -s "$(program ${name%:*} ${name#*:})" "$apps/${name#*:}"; done
+      APPS="$apps" "$here/Lower/run.sh" official random objects stacks module programs || code=1 ;;
     extism) app="$(program extism Extism)"; read -ra arguments <<< "$(FILL=1 "$here/Extism/run.sh")"; run "$app" "${arguments[@]}" || code=1 ;;
   esac
   return $code

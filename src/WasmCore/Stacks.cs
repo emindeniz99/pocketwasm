@@ -34,6 +34,12 @@ namespace WasmCore
             // The object that it lives as long as, or 0, and its place in the list of the store.
             public int Owner,
                 Place;
+#if WASM_LOWERED
+
+            // Or an object of a module that tools/lower translated: the memory with its heap, or null, and the reference there.
+            public Memory Heap;
+            public int Held;
+#endif
         }
 
         // Files of later years ask for these names, so another meaning gets another number.
@@ -184,7 +190,14 @@ namespace WasmCore
         {
             // Null and whole numbers live for ever.
             int owner = c.Int(1);
-            Find(c.Int(0)).Owner = (owner & 1) == 0 ? owner : 0;
+            One one = Find(c.Int(0));
+#if WASM_LOWERED
+            one.Held = c.PlaceOf(1);
+            one.Heap = (one.Held & 7) == 7 ? c.Memory : null;
+            if (one.Heap != null)
+                owner = 0;
+#endif
+            one.Owner = (owner & 1) == 0 ? owner : 0;
             return 0;
         }
 
@@ -360,6 +373,9 @@ namespace WasmCore
 
         internal void Remove(Stacks.One one)
         {
+#if !WASM_NO_PAUSE && (WASM_ATOMICS || WASM_LOWERED)
+            one.Waits?.End();
+#endif
             Stacks.One last = stacks[--stackCount];
             stacks[last.Place = one.Place] = last;
             stacks[stackCount] = null;
@@ -575,9 +591,7 @@ namespace WasmCore
                     for (int k = one.IsOpen ? 0 : one.Size; k > 0; k--)
                         Mark((int)one.Registers[k - 1], ref n);
                     all += one.Size;
-                    stacks[i] = stacks[kept];
-                    stacks[i].Place = i;
-                    stacks[one.Place = kept++] = one;
+                    Keep(i, kept++);
                     Follow(ref n, ref all);
                 }
             }
@@ -586,9 +600,25 @@ namespace WasmCore
 
         void EndStacks(int kept)
         {
+            CutStacks(kept);
+            stackChance = Ints.Max(64, Ints.Max(kept * 2, live >> 7));
+        }
+#endif
+#if !WASM_NO_GC || WASM_LOWERED
+
+        // Those that a collection reaches stand in front, and the rest ends.
+        void Keep(int i, int kept)
+        {
+            Stacks.One one = stacks[i];
+            stacks[i] = stacks[kept];
+            stacks[i].Place = i;
+            stacks[one.Place = kept] = one;
+        }
+
+        void CutStacks(int kept)
+        {
             while (stackCount > kept)
                 stacks[stackCount - 1].Group.Remove(stacks[stackCount - 1]);
-            stackChance = Ints.Max(64, Ints.Max(kept * 2, live >> 7));
         }
 #endif
     }

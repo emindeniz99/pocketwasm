@@ -1,4 +1,5 @@
-// lower OBJECTS.wasm VALUES.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat) and one with values of the game (values.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+// lower OBJECTS.wasm VALUES.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat) and one with values of the game (values.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong.
+// lower - waits FOLDER [write]: modules that wait, see Safety/Atomics.cs. lower BOTH.wasm pair: two modules made one. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -544,6 +545,27 @@ static class Program
         Is("nothing to call back", Traps(() => x.Call("whole", 1), TrapKind.Unlinkable) ? 1 : 0, 1);
         x = new Instance(new Module(Convert.FromBase64String(Other)), Lowered.AddTo(new Imports()), store);
         Is("something else to call back", Traps(() => x.Call("whole"), TrapKind.Unlinkable) ? 1 : 0, 1);
+        x = new Instance(new Module(Convert.FromBase64String(Direct)), Lowered.AddTo(new Imports()), store);
+        foreach (string one in new[] { "clean", "lower.slow", "wait", "around" })
+            Is(
+                one + " without a module that calls it",
+                Traps(
+                    () =>
+                        x.Call(
+                            one,
+                            new long[
+                                one == "around" ? 0
+                                : one[0] == 'l' ? 2
+                                : one[0] == 'w' ? 4
+                                : 3
+                            ]
+                        ),
+                    TrapKind.Trap
+                )
+                    ? 1
+                    : 0,
+                1
+            );
     }
 
     // Imports lower.clean, box, unbox and whole, and exports a function for each that does nothing but call it; clean has one more argument. 40 pages of memory, and no function "lower.slow".
@@ -554,8 +576,29 @@ static class Program
     const string Other =
         "AGFzbQEAAAABCgJgAn9/AX9gAAACDwEFbG93ZXIFd2hvbGUAAAMDAgEBBxYCCmxvd2VyLnNsb3cAAQV3aG9sZQACCg4CAgALCQBBAEEAEAAaCwALBG5hbWUBBAEAAXc=";
 
+    // Exports what it imports: lower.clean, wait, and whole as its own lower.slow, which the function "around" calls.
+    const string Direct =
+        "AGFzbQEAAAABGgRgA39/fwF/YAJ/fwF/YAR/fn9/AX9gAAF/AioDBWxvd2VyBWNsZWFuAAAFbG93ZXIFd2hvbGUAAQVsb3dlcgR3YWl0AAIDAgEDBQMBAAEHJgQFY2xlYW4AAApsb3dlci5zbG93AAEEd2FpdAACBmFyb3VuZAADCgoBCABBAEEAEAELABEEbmFtZQEKAwABYwEBdwIBcw==";
+
     static int Main(string[] a)
     {
+        if (a[1] == "waits")
+        {
+            // The waiting tests of test/Safety. With a third name: only the modules that they need, for tools/lower.
+            if (a.Length > 3)
+            {
+                foreach (string one in new[] { "3m", "1own" })
+                    File.WriteAllBytes(
+                        Path.Combine(a[2], one + ".wasm"),
+                        Atomics.Bytes(one[0] - '0', one.Substring(1))
+                    );
+                return 0;
+            }
+            Atomics.File = (flag, memory) => File.ReadAllBytes(Path.Combine(a[2], flag + memory + ".wasm"));
+            Atomics.All((good, what) => Is(what, good ? 1 : 0, 1));
+            Console.WriteLine("waiting in a translated module: " + right + " right, " + wrong + " wrong");
+            return wrong == 0 ? 0 : 1;
+        }
         file = File.ReadAllBytes(a[0]);
         if (a.Length == 2 && a[1] == "pair")
         {

@@ -6,10 +6,12 @@
     <AssemblyName>lower</AssemblyName>
     <LangVersion>9.0</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
+    <DefineConstants>$(DefineConstants);$(Ticks);TRANSLATED</DefineConstants>
     <IntermediateOutputPath Condition="'$(Ticks)' != ''">obj/$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
+    <!-- What waits: the tests of the core itself, with translated modules. -->
+    <Compile Include="../Safety/Atomics.cs;../Safety/Build.cs" />
     <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" />
   </ItemGroup>
 </Project>

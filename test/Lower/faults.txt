@@ -178,11 +178,6 @@ module.rs
 <         next = (next + most + 0xffff) >> 16 << 16;
 >         next = (next + first.min(65536) + 0xffff) >> 16 << 16;
 
-a module for threads comes out as it is
-module.rs
-< features.remove(WasmFeatures::THREADS);
-> 
-
 a module that needs nothing is made anew
 module.rs
 < .validate_all(wasm).is_ok()
@@ -280,8 +275,9 @@ Snapshot.cs
 
 values of the game in stacks that stand still go
 LoweredHeap.cs
-< size = one.IsOpen ? 0 : one.Size;
-> size = 0;
+< : one.IsOpen ? 0
+<                 : one.Size;
+> : 0;
 
 nobody says that it was an exception
 module.rs
@@ -300,8 +296,8 @@ LoweredHeap.cs
 
 an array that a paused call fills is freed
 LoweredHeap.cs
-< IsObject(m, at, heap, (uint)x + 1))
-> IsObject(m, at, heap, (uint)x + 1) && Memory.At(m, x + 1L) != 0)
+< IsObject(m, at, heap, (uint)x + 1);
+> IsObject(m, at, heap, (uint)x + 1) && Memory.At(m, x + 1L) != 0;
 
 a place in the middle of a cell is an object
 LoweredHeap.cs
@@ -357,3 +353,212 @@ an exception that nobody catches has no words
 module.rs
 < c.extend([I::Call(self.functions[words as usize]), I::Call(again)])
 > let _ = (again, words);
+
+an address of an atomic access may be anywhere
+body.rs
+< let at = self.aligned(m, 1 << log);
+> let at = self.place(m, 1 << log);
+
+the offset of an atomic access is not looked at
+body.rs
+< if more > 0 { self.n(more as i32); self.i(I::I32Add) }
+> let _ = more;
+
+a wait looks for less than its place
+body.rs
+< let at = self.aligned(&m, size);
+> let at = self.aligned(&m, size.min(4));
+
+a narrow comparison compares all bits
+body.rs
+< if form > 1 { let mask
+> if form > 9 { let mask
+
+an exchange gives the new value
+body.rs
+< self.i(store);
+<         self.get(old);
+> self.i(store);
+>         self.put(&new);
+
+a difference the other way round
+body.rs
+< (3, false) => self.i(I::I32Sub)
+> (3, false) => self.i(I::I32Add)
+
+a wait on a memory of one alone goes on
+body.rs
+< self.i(I::Drop); self.n(1); self.trap_if();
+<             return self.n(0)
+> self.i(I::Drop); self.n(0); self.trap_if();
+>             return self.n(0)
+
+a wait does not look what stands there
+body.rs
+< self.put(&x); self.i(if size == 8 { I::I64Ne } else { I::I32Ne });
+> self.put(&x); self.i(if size == 8 { I::I64Ne } else { I::I32Ne }); self.i(I::Drop); self.n(0);
+
+a wait without time sleeps
+body.rs
+< self.put(&time); self.i(I::I64Eqz);
+> self.put(&time); self.i(I::I64Eqz); self.i(I::Drop); self.n(0);
+
+the place of a wait has no offset
+body.rs
+< self.put(&at); self.n(a.offset as i32); self.i(I::I32Add);
+<         self.put(&time);
+> self.put(&at);
+>         self.put(&time);
+
+a memory that others see wakes nobody
+module.rs
+< plan.waits |= seen && shared
+> plan.waits |= false && shared
+
+a notify wakes all
+Lowered.cs
+< (uint)Int(2));
+> uint.MaxValue);
+
+a memory loses its maximum
+module.rs
+< t.maximum.map(|m| m.min(65536))
+> t.maximum.map(|m| m.min(65536)).filter(|_| t.shared == false)
+
+no thread starts, and nobody says so
+Wasi.cs
+<                     return -1;
+>                     return 0;
+
+C# may call what only a module can
+Lowered.cs
+< if (c.Caller == null)
+> if (c.Count > 9)
+
+a stack does not know its object
+Stacks.cs
+< one.Heap = (one.Held & 7) == 7 ? c.Memory : null;
+> one.Heap = null;
+
+a stack ends though its object is there
+LoweredHeap.cs
+< if (!one.IsOpen && !IsReached(m, at, heap, top, one.Held))
+> if (!one.IsOpen)
+
+the registers of a stack with an object are nobody's
+LoweredHeap.cs
+< MarkAll(m, at, heap, top, registers, size);
+<                             FollowAll
+> FollowAll
+
+one stack holds another, and nobody looks again
+LoweredHeap.cs
+< for (int before = -1; before != kept; )
+> for (int before = -1; before < 0; )
+
+a stack ends that waits for another one
+LoweredHeap.cs
+< if (!one.IsOpen && !IsReached
+> if (!IsReached
+
+an object that a stack belongs to goes out for ever
+module.rs
+< if of_stacks("own") && k == 1 && hp[1] != p[1]
+> if of_stacks("own") && k == 9 && hp[1] != p[1]
+
+stacks do not make a collection
+module.rs
+< if of_stacks("new") &&
+> if of_stacks("new?") &&
+
+stacks begin in a table that became an array
+module.rs
+< { outer_tables.insert(0); }
+> { }
+
+no exception is minus one
+module.rs
+< m.plan.kind(r.heap_type()) != Kind::Exception) { I::I32Const(-1) }
+> m.plan.kind(r.heap_type()) != Kind::Function || true) { I::I32Const(-1) }
+
+an exception in an object does not hold what it carries
+module.rs
+< flat_map(|f| m.plan.references(f.storage).into_iter().map(|k| f.at
+> filter(|f| m.plan.is_reference(f.storage)).flat_map(|f| m.plan.references(f.storage).into_iter().map(|k| f.at
+
+an exception in a variable does not hold what it carries
+module.rs
+< if !g.outer { list.extend
+> if !g.outer && !matches!(g.ty, ValType::Ref(r) if m.plan.kind(r.heap_type()) == Kind::Exception) { list.extend
+
+numbers and references of exceptions share places
+module.rs
+< && plan.payload_references[s] == reference)
+> )
+
+table.init leaves the tail calls behind
+module.rs
+< O::TableInit { table, .. } => { filled_tables.insert(table); }
+> O::TableInit { .. } => {}
+
+table.copy leaves the tail calls behind
+module.rs
+< filled_tables.insert(dst_table); copies
+> copies
+
+a table with a first value leaves the tail calls behind
+module.rs
+< filled_tables.insert(table_imports + k as u32);
+> let _ = k;
+
+elements at a sum leave the tail calls behind
+module.rs
+< if given || !easy(offset_expr) {
+> if given {
+
+elements that are expressions are null for tail calls
+module.rs
+< ConstExpr::ref_func(part(function_index))
+> ConstExpr::ref_func(direct[function_index as usize])
+
+a variable of both keeps what the module had
+body.rs
+< if let (true, ValType::Ref(r)) = (g.outer, g.ty) { self.inside(r) }
+> let _ = g;
+
+a copy between two kinds of tables looks at one side
+body.rs
+< self.put(i); self.put(i); self.put(&n); self.i(I::TableCopy { src_table: table, dst_table: table });
+> let _ = 0;
+
+a copy between two kinds of tables leaves out the last one
+body.rs
+< self.put(&n); self.i(I::LocalSet(k));
+<                     let r
+> self.put(&n); self.n(1); self.i(I::I32Sub); self.i(I::LocalSet(k));
+>                     let r
+
+a discard takes only what it names
+body.rs
+< self.i(I::LocalTee(from)); self.n(-page);
+> self.i(I::LocalTee(from)); self.n(-1);
+
+a global that begins with a vector is one
+module.rs
+< (&ops[0], ops.len())
+> (&ops[0], 2)
+
+the glue's table is not the first
+switching.rs
+< Ok(t + self.linked.is_some() as u32)
+> Ok(t)
+
+the glue's variables are those of the module
+switching.rs
+< Ok(self.globals + g)
+> Ok(g)
+
+the first handler takes everything
+switching.rs
+< I::I32Const(i as i32 + 1), I::Return]
+> I::I32Const(1), I::Return]

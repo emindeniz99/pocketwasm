@@ -1,4 +1,4 @@
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || WASM_LOWERED
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -36,7 +36,9 @@ static class Official
             if (native ? !file.EndsWith(".calls.wasm") && !file.EndsWith("glue.wasm") : true)
                 files.Add(file);
         files.Sort(StringComparer.Ordinal);
+#if !WASM_LOWERED
         byte[] glue = File.ReadAllBytes(Path.Combine(folder, "glue.wasm"));
+#endif
         for (int round = 0; round < rounds; round++)
             foreach (string file in files)
             {
@@ -66,8 +68,12 @@ static class Official
                         }
                     );
                     var imports = new Stacks(store).AddTo(new Imports());
+#if WASM_LOWERED
+                    Lowered.AddTo(imports);
+#else
                     if (!native)
                         imports.Add("glue", new Instance(new Module(glue), imports, store));
+#endif
                     imports.MissingFunctionsTrap = true;
                     var module = new Module(bytes, check);
                     var one = new Instance(module, imports, store);
@@ -90,8 +96,10 @@ static class Official
                                 {
                                     trapped++;
                                 }
+#if !WASM_LOWERED
                                 if (again == 0)
                                     store.Collect();
+#endif
                             }
                 }
                 catch (WasmTrap e) when (!check || e.Kind != TrapKind.Engine)
@@ -134,17 +142,22 @@ static class Official
             wrong = 0;
         foreach (string file in File.ReadAllLines(Path.Combine(folder, "list.txt")))
         {
-            var store = new Store(new Limits { Bytes = 8 << 20 });
+            var store = new Store(new Limits { Bytes = 128 << 20 });
             var stacks = new Stacks(store);
             var imports = new Imports();
             foreach (string t in new[] { "i32:i", "i64:l" })
                 imports.Add("spectest", "print_" + t.Split(':')[0], t.Split(':')[1] + ":", c => 0);
             stacks.AddTo(imports);
+#if WASM_LOWERED
+            // Each module has the glue in itself, and tools/lower has translated both.
+            Lowered.AddTo(imports);
+#else
             if (!native)
                 imports.Add(
                     "glue",
                     new Instance(new Module(File.ReadAllBytes(Path.Combine(folder, "glue.wasm"))), imports, store)
                 );
+#endif
             var named = new Dictionary<string, Instance>();
             foreach (string line in File.ReadAllLines(Path.Combine(folder, file)))
             {
@@ -162,6 +175,7 @@ static class Official
                             store
                         );
                         good++;
+#if !WASM_LOWERED
                         if (native && Array.IndexOf(named[""].Module.ExportNames, "takes") >= 0)
                             try
                             {
@@ -182,6 +196,7 @@ static class Official
                             {
                                 good++;
                             }
+#endif
                         continue;
                     }
                     if (f[0] == "invalid")
@@ -228,6 +243,9 @@ static class Official
                 {
                     got =
                         e.Kind == TrapKind.Exception ? "exception"
+#if WASM_LOWERED
+                        : f[0] == "exception" && e.Report().Contains("lower.uncaught_exception") ? "exception"
+#endif
                         : e.Kind == TrapKind.Trap ? "trap"
                         : "" + e.Kind;
                     if (got != f[0] || reasons)

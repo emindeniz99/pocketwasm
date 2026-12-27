@@ -1,4 +1,4 @@
-#if WASM_ATOMICS
+#if WASM_ATOMICS || WASM_LOWERED
 using System;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
@@ -12,7 +12,9 @@ namespace WasmCore
 {
     // The proposal "threads" for one agent: a store runs one thing at a time, so each operation is whole by itself and needs no lock. A shared memory is one that says so; the instances of a store share it as they share any.
     // What waits is a paused call (Pause.cs), and another call of the same store wakes it. Nothing here starts a thread: docs/atomics.md.
+    // With WASM_LOWERED alone only the waiting is here: tools/lower makes plain instructions of the others, and a module looks itself whether it has to wait.
 
+#if WASM_ATOMICS
     static partial class Op
     {
         // Those after 0xFE from here on. Seven forms of each from the first load on: 32 and 64 bits whole, 32 with 8 and 16, 64 with 8, 16 and 32.
@@ -137,20 +139,6 @@ namespace WasmCore
 
     partial class Store
     {
-        /// <summary>The time for <c>memory.atomic.wait</c>, in nanoseconds since any moment. Null: the clock of the device. A game that plays something again gives its own.</summary>
-        public Func<long> Now;
-
-        long Time()
-        {
-            return Now != null ? Now() : (long)(Stopwatch.GetTimestamp() * (1e9 / Stopwatch.Frequency));
-        }
-
-        static void Whole(long at, int bytes)
-        {
-            if ((at & bytes - 1) != 0)
-                Fail.Trap("unaligned atomic");
-        }
-
         [MethodImpl(MethodImplOptions.NoInlining)]
 #if !WASM_NO_PIECES
         void Atomic(ref Ins i, int fp, Instance home, int[][] m)
@@ -206,68 +194,6 @@ namespace WasmCore
             s[r] = was;
         }
 
-        /// <summary>What <c>memory.atomic.notify</c> does, for C#: calls that wait at this place go on in their next <see cref="Execution.Run"/>, those that came first before the others. Says how many.</summary>
-        public int Notify(Memory memory, int at, int count = -1)
-        {
-            return Notify(memory, (uint)at, (uint)count);
-        }
-
-        int Notify(Memory memory, long at, uint count)
-        {
-            Within(at, 4, memory.Size, "out of bounds memory access");
-            Whole(at, 4);
-            int woken = 0;
-#if !WASM_NO_PAUSE
-            for (; (uint)woken < count; woken++)
-            {
-                Pending first = null;
-                for (Execution x = paused; x != null; x = x.Below)
-                    first = Sooner(first, x.Waits, memory, at);
-                if (nesting > 0)
-                    Spend(apartCount);
-                for (int i = 0; i < apartCount; i++)
-                    first = Sooner(first, apart[i].Waits, memory, at);
-#if !WASM_NO_STACKS
-                if (nesting > 0)
-                    Spend(stackCount);
-                for (int i = 0; i < stackCount; i++)
-                    first = Sooner(first, stacks[i].Waits, memory, at);
-#endif
-                if (first == null)
-                    break;
-                first.Results = new long[] { 0 };
-            }
-#endif
-            return woken;
-        }
-
-#if !WASM_NO_PAUSE
-        // Which of two began to wait first. first: null for none. p: only when it waits there.
-        Pending Sooner(Pending first, Pending p, Memory memory, long at)
-        {
-            Look(p);
-            bool sleeps = p != null && p.Memory == memory && p.Place == at && p.Results == null;
-            return sleeps && (first == null || p.Turn < first.Turn) ? p : first;
-        }
-
-        long turns;
-
-        // Gives a wait whose time is over its result.
-        internal void Look(Pending p)
-        {
-            if (p != null && p.Memory != null && p.Results == null && p.Until < long.MaxValue && Time() >= p.Until)
-                p.Results = new long[] { 2 };
-        }
-#endif
-
-        Function waiter;
-
-        // It belongs to the store: a joined module that goes away does not take it along.
-        internal Function Waiter()
-        {
-            return waiter ?? (waiter = new Function(this, Intern(Letters.Parse("illii:i")), null, Wait));
-        }
-
         // memory.atomic.wait32 and wait64. The address, what should stand there, how long, the offset, and in one number the memory and how many bytes.
         long Wait(Call c)
         {
@@ -284,18 +210,109 @@ namespace WasmCore
             long there = Memory.Get(memory.Words, e, bytes);
             if (bytes == 4 ? (int)there != (int)expected : there != expected)
                 return 1;
-            if (time == 0)
-                return 2;
+            return time == 0 ? 2 : Sleep(c, memory, e, time);
+        }
+
+        Function waiter;
+
+        // It belongs to the store: a joined module that goes away does not take it along.
+        internal Function Waiter()
+        {
+            return waiter ?? (waiter = new Function(this, Intern(Letters.Parse("illii:i")), null, Wait));
+        }
+    }
+#endif
+
+    partial class Store
+    {
+        /// <summary>The time for <c>memory.atomic.wait</c>, in nanoseconds since any moment. Null: the clock of the device. A game that plays something again gives its own.</summary>
+        public Func<long> Now;
+
+        long Time()
+        {
+            return Now != null ? Now() : (long)(Stopwatch.GetTimestamp() * (1e9 / Stopwatch.Frequency));
+        }
+
+        static void Whole(long at, int bytes)
+        {
+            if ((at & bytes - 1) != 0)
+                Fail.Trap("unaligned atomic");
+        }
+
+        /// <summary>What <c>memory.atomic.notify</c> does, for C#: calls that wait at this place go on in their next <see cref="Execution.Run"/>, those that came first before the others. Says how many.</summary>
+        public int Notify(Memory memory, int at, int count = -1)
+        {
+            return Notify(memory, (uint)at, (uint)count);
+        }
+
+        int Notify(Memory memory, long at, uint count)
+        {
+            Within(at, 4, memory.Size, "out of bounds memory access");
+            Whole(at, 4);
+            return Wake(memory, at, count);
+        }
+
+        // at: where there is memory, and a multiple of 4.
+        internal int Wake(Memory memory, long at, uint count)
+        {
+            int woken = 0;
+#if !WASM_NO_PAUSE
+            Pending before = null;
+            for (Pending p = asleep; p != null; p = p.Next)
+            {
+                if (nesting > 0)
+                    Spend(1);
+                Look(p);
+                if (p.Results == null && p.Memory == memory && p.Place == at && (uint)woken < count)
+                {
+                    p.Results = new long[] { 0 };
+                    woken++;
+                }
+                // Who is awake goes out of the row.
+                if (p.Results == null)
+                    before = p;
+                else if (before == null)
+                    asleep = p.Next;
+                else
+                    before.Next = p.Next;
+            }
+#endif
+            return woken;
+        }
+
+#if !WASM_NO_PAUSE
+        // Those that wait at a place, who came first in front.
+        Pending asleep;
+
+        // Gives a wait whose time is over its result.
+        internal void Look(Pending p)
+        {
+            if (p != null && p.Memory != null && p.Results == null && p.Until < long.MaxValue && Time() >= p.Until)
+                p.Results = new long[] { 2 };
+        }
+#endif
+
+        // A call that waits at a place, until somebody wakes it or for so many nanoseconds. Below 0: for ever.
+        internal long Sleep(Call c, Memory memory, long at, long time)
+        {
 #if !WASM_NO_PAUSE
             // Nothing else runs while this call does. So it can wait only when it can stop.
             if (CanStop)
             {
                 Pending p = c.Wait();
                 p.Memory = memory;
-                p.Place = e;
-                p.Turn = ++turns;
+                p.Place = at;
                 long now = time < 0 ? 0 : Time();
                 p.Until = time < 0 || time > long.MaxValue - now ? long.MaxValue : now + time;
+                // Those whose time was over go out of the row, and this one comes to its end.
+                Wake(null, 0, 0);
+                Pending last = asleep;
+                while (last != null && last.Next != null)
+                    last = last.Next;
+                if (last == null)
+                    asleep = p;
+                else
+                    last.Next = p;
                 return 0;
             }
 #endif

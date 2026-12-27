@@ -23,6 +23,8 @@ try {
 	new Uint8Array(e.memory.buffer).set(file, at);
 	new Uint8Array(e.memory.buffer).set(name, at + file.length);
 	const made = e.lower(file.length, room * 16, hide, name.length);
+	// It would only be refused on the phone.
+	if (!WebAssembly.validate(read(made, 0))) throw new Error("a fault of tools/lower: what it made is no valid module");
 	writeFileSync(files[1], read(made, 0));
 	if (map && read(made, 1).length) writeFileSync(files[1] + ".map", read(made, 1));
 	if (Buffer.compare(read(made, 0), file) === 0) console.log(files[0] + " needs nothing: " + files[1] + " is the same");

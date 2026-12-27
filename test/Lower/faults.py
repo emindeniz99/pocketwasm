@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""faults.py [TEXT]: plants each fault of faults.txt in a copy of tools/lower or of the core and looks whether a test notices it. TEXT: only those whose name has it. Ends with 1 when one gets through."""
+"""faults.py [TEXT...]: plants each fault of faults.txt in a copy of tools/lower or of the core and looks whether a test notices it. TEXT: only those whose name has one of them. Ends with 1 when one gets through."""
 from concurrent.futures import ThreadPoolExecutor
 import os
 from pathlib import Path
@@ -28,7 +28,7 @@ def run(*command, **more):
 
 def programs(folder, source):
     """The test programs with a core. None, or what the compiler says."""
-    for name, project_folder in (("lower", "Lower"), ("random", "Random"), ("spec", "Spec")):
+    for name, project_folder in (("lower", "Lower"), ("random", "Random"), ("spec", "Spec"), ("stacks", "Stacks")):
         r = run("dotnet", "build", source / "test" / project_folder, "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", '-p:Ticks="%s"' % TICKS, "-o", folder / name)
         if r.returncode:
             return r.stdout[:500]
@@ -44,8 +44,22 @@ def noticed(lower, folder, programs):
             return 9
     if run(lower, work / "objects.wasm", folder / "objects.wasm").returncode or ends("dotnet", programs / "lower/lower.dll", folder / "objects.wasm", work / "values.wasm"):
         return "objects"
-    if run(lower, work / "threads.wasm", folder / "x.wasm").returncode != 1:
+    if run(lower, work / "table.wasm", folder / "x.wasm").returncode != 1:
         return "module"
+    (folder / "waits").mkdir()
+    for file in (work / "waits").glob("*.wasm"):
+        run(lower, file, folder / "waits" / file.name)
+    if ends("dotnet", programs / "lower/lower.dll", "-", "waits", folder / "waits"):
+        return "waits"
+    (folder / "switching").mkdir()
+    for file in switching.glob("*.txt"):
+        shutil.copy(file, folder / "switching")
+    for file in switching.glob("*.calls.wasm"):
+        before = file.with_name(file.name + ".all")
+        run(lower, "-hide", before if before.exists() else file.with_name(file.name.replace(".calls", "")), folder / "switching" / file.name)
+    run(lower, work / "owned.wasm", folder / "switching/owned.wasm")
+    if ends("dotnet", programs / "stacks/stacks.dll", "official", folder / "switching", "3"):
+        return "switching"
     for k, file in enumerate(random):
         made = run("python3", here / "modules.py", lower, file)
         (folder / "random.txt").write_text(made.stdout)
@@ -53,7 +67,7 @@ def noticed(lower, folder, programs):
             return "random %d" % k
     if ends("python3", here / "prepare.py", lower, cache / "tests-3.0", folder / "lowered-3.0", *FILES) or ends("dotnet", programs / "spec/spec.dll", folder / "lowered-3.0", "-lowered", "-known", work / "known.txt", *FILES):
         return "official"
-    for old in ("legacy", "old"):
+    for old in ("legacy", "old", "threads", "own"):
         if ends("python3", here / "prepare.py", lower, cache / ("tests-" + old), folder / ("lowered-" + old)) or ends("dotnet", programs / "spec/spec.dll", folder / ("lowered-" + old), "-lowered", "-known", work / ("known-%s.txt" % old)):
             return "old exceptions"
     return None
@@ -105,25 +119,36 @@ for part in (here / "faults.txt").read_text().split("\n\n")[1:]:
     lines = part.strip("\n").split("\n")
     text = {c: "\n".join(x[2:] for x in lines[2:] if x[:2] == c) for c in ("< ", "> ")}
     faults.append((lines[0], lines[1], text["< "], text["> "]))
+# Before the long part: whether each still names something.
+for name, file, old, _ in faults:
+    where = project / ("src/WasmCore" if file.endswith(".cs") else "tools/lower" if file == "build.rs" else "tools/lower/src") / file
+    if old not in where.read_text():
+        sys.exit("%s: %s has no such place any more: %s" % (name, file, old))
 if len(sys.argv) > 1:
-    faults = [f for f in faults if sys.argv[1] in f[0]]
+    faults = [f for f in faults if any(x in f[0] for x in sys.argv[1:])]
 random = []
-for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.js", "simd exceptions", 300), ("make.js", "simd tail exceptions memories", 300), ("make.js", "exceptions", 300), ("make.js", "simd operations", 30), ("make.js", "tail", 1500))):
+for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.js", "simd exceptions", 300), ("make.js", "simd tail exceptions memories", 300), ("make.js", "exceptions", 300), ("make.js", "simd operations", 30), ("make.js", "tail", 1500), ("make.js", "atomics operations", 30))):
     file = work / ("random%d.txt" % k)
     file.write_text(run("node", "--experimental-wasm-exnref", project / "test/Random" / script, 4000 + k, count, parts).stdout)
     random.append(file)
 assert run("wasm-tools", "parse", here / "objects.wat", "-o", work / "objects.wasm").returncode == 0
 assert run("wasm-tools", "parse", here / "values.wat", "-o", work / "values.wasm").returncode == 0
-assert run("wasm-tools", "parse", "-", "-o", work / "threads.wasm", input="(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))").returncode == 0
+assert run("wasm-tools", "parse", "-", "-o", work / "table.wasm", input='(module (import "a" "t" (table 1 funcref)) (type $f (func)) (type $c (cont $f)) (func $g) (elem declare func $g) (func (resume $c (cont.new $c (ref.func $g)))))').returncode == 0
+assert run("wasm-tools", "parse", project / "test/Stacks/owned.wat", "-o", work / "owned.wasm").returncode == 0
+switching = Path(run(project / "test/Stacks/proposal.sh", env={**os.environ, "LOWER": "1", "FILL": "1"}).stdout.strip().split("\n")[-1])
 assert run("wasm-tools", "parse", "-", "-o", work / "large.wasm", input='(module (memory 16) (tag $t) (func (throw $t)) (data (i32.const 0) "%s"))' % ("x" * 900000)).returncode == 0
 assert build(project / "tools/lower", work / "target0").returncode == 0
 good = work / "lower"
 shutil.copy(work / "target0/release/lower", good)
 plain = work / "programs"
 assert programs(plain, project) is None
+(work / "waits").mkdir()
+assert run("dotnet", plain / "lower/lower.dll", "-", "waits", work / "waits", "write").returncode == 0
 # The test program wants each line of the list to fail.
 (work / "known.txt").write_text("".join(x + "\n" for x in (here / "known.txt").read_text().split("\n") if x.startswith("lowered-3.0") and x.split(" ")[1].split(":")[0] in FILES))
-(work / "known-legacy.txt").write_text("".join(x + "\n" for x in (here / "known.txt").read_text().split("\n") if x.startswith("lowered-legacy")))
+for old in ("legacy", "own"):
+    (work / ("known-%s.txt" % old)).write_text("".join(x + "\n" for x in (here / "known.txt").read_text().split("\n") if x.startswith("lowered-" + old)))
+(work / "known-threads.txt").touch()
 (work / "known-old.txt").touch()
 (work / "none").mkdir()
 first = noticed(good, work / "none", plain)
