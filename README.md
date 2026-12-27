@@ -10,7 +10,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 | | |
 |---|---|
-| **Small** | its C# files add 71 KB to a game's download, with the validator. The Unity package adds 124 to 196 KB, and components or one class for all guests come on top. [Table](#what-it-runs-and-what-each-part-adds) |
+| **Small** | its C# files add 72 KB to a game's download, with the validator. The Unity package adds 127 to 198 KB, and components or one class for all guests come on top. [Table](#what-it-runs-and-what-each-part-adds) |
 | **Complete** | passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them, and all 1,876 of the Component Model. No threads |
 | **Closed** | a module reaches its own memory and the functions that you give it. Time, memory and stack have limits. No `unsafe`, no reflection, no native code |
 | **Slow** | it interprets. A program in C takes 2.4 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, on the mean of eight. [Numbers](docs/research/2026-12-26-speed.md) |
@@ -131,7 +131,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
 - **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
-- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 69 to 97 KB to a game that has the define, and nothing to others.
+- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 68 to 100 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).
 - **Plugins that write code for themselves,** or that keep many tasks: [how](docs/use.md#a-plugin-that-writes-code), [stacks](docs/stacks.md).
 
@@ -145,12 +145,12 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 
 | ARM64, `-Os`, as small Android builds have it | Minimal, Unity's default | High |
 |---|---:|---:|
-| The core alone, as sources | 65 | 57 |
-| The same with the validator | 71 | 63 |
-| Tiny: the package for modules from a server | 124 | 115 |
-| Full: the package with all of WebAssembly 3.0 | 196 | 189 |
+| The core alone, as sources | 68 | 59 |
+| The same with the validator | 72 | 65 |
+| Tiny: the package for modules from a server | 127 | 117 |
+| Full: the package with all of WebAssembly 3.0 | 198 | 192 |
 
-The largest parts that a game can leave out: Typed references (25 KB), Unity components (24 KB), Objects (19 KB), Services (15 KB), Validator (13 KB), SIMD (12 KB).
+The largest parts that a game can leave out: Typed references (23 KB), Unity components (23 KB), Objects (19 KB), Services (13 KB), SIMD (11 KB), Validator (11 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.
 
