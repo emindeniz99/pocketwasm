@@ -493,7 +493,9 @@ static class Tests
                 (2, "gets 100 gold"),
                 (3, "gets 5 gem"),
                 (4, "gets 150 gold"),
-                (6, "gets 50 gold"),
+                // One day of UTC is missing, and then two.
+                (6, "gets 10 gem"),
+                (9, "gets 50 gold"),
             }
         )
         {
@@ -1113,7 +1115,7 @@ static class Tests
         e.Host.End();
         e.Game.Pays(true);
         e.Host.Advance(0);
-        Same("a yes after the end pays nothing", e.Game.Look(), "no view");
+        Same("a yes after the end pays nothing", e.Game.Look(), "no window; no view");
 
         e = new Event("blocks", rules: new EventRules { CoinsWithoutAsking = 150 });
         Same(
@@ -1398,6 +1400,34 @@ static class Tests
         e.Host.Advance(5000);
         two.Host.Advance(5000);
         Same("and then it opens", e.Game.Look().Length > 0, true);
+
+        // One window for the player, whatever events there are, and it goes with its event.
+        var game2 = new TestGame();
+        e = new Event("wheel", game2, name: "one");
+        two = new Event("message", game2, name: "two");
+        e.Open("wheel");
+        two.Start("message");
+        Same("the window of another event waits", game2.Look(), "");
+        two.Go(() => game2.Window(-1));
+        two.Host.Advance(1000);
+        Same("a while after the first one", game2.Look(), "");
+        two.Host.Advance(5000);
+        Same("then it comes", game2.Look().StartsWith("window |Thank you for playing!"), true);
+        Action<int> late = game2.Window;
+        two.Host.End();
+        Same("and goes with its event", game2.Look(), "no window");
+        e.Host.Advance(0);
+        late(0);
+        Same("a late touch on it brings nothing", game2.Look() + game2.Bag.Count, "0");
+        e = new Event("countdown", game2, null, 20453, "clock");
+        e.Script.Call(
+            "start",
+            "{\"text\":\"soon\",\"until\":\"2026-01-01T00:00:00Z\",\"now\":\"now\",\"minutesAfter\":9}"
+        );
+        game2.Look();
+        e.Host.End();
+        e.Host.End();
+        Same("a badge goes with its event, once", game2.Look(), "no badge");
         e = new Event("blocks");
         Same("another strength", Do("vibrate long"), "light or strong, and not long");
     }
