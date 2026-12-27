@@ -18,8 +18,8 @@ Before your game goes to the store, look through the [building blocks](building-
 ## For each event: 6 to 12
 
 6. **Say it in one sentence.** Who gets it, what do they see, what do they get, and when is it over? "Players from level 5 find a chest this weekend, with 100 gold, once."
-7. **Choose a template** in the panel: [offer, seven days of rewards, wheel of fortune, questionnaire, treasure hunt](five-events.md), message, countdown or treasure. None fits? Ask a programmer for a new one.
-8. **Fill in the form.** For pictures, sounds and effects write the names of step 4.
+7. **Choose a template** in the panel: [offer, seven days of rewards, wheel of fortune, questionnaire, treasure hunt](five-events.md), message, countdown, level race, balloon or treasure. The sentence above is **treasure** with *From which level on* at 5. None fits? Ask a programmer for a new one.
+8. **Fill in the form.** For pictures, sounds and effects write the names of step 4. At its end each form asks who gets the event: from which level on, from how many days after the first start on, who has bought before or has not, and in which countries. Whoever has begun an event goes on with it.
 9. **Play it in the panel** as three players: one who should get it, one who should not, and one who comes a second time.
 10. **Press Check, then Save.** Choose a name and a version. Write when it begins and ends, in UTC.
 11. **Try it on a phone.** Put both files into `Assets`, pull them onto **Module** and **About** of Demo Game, and press *File > Build And Run* with the phone connected.

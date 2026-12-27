@@ -1,5 +1,5 @@
 {
-  "game": {"level": 12, "coins": 1000, "bought": [], "saved": null, "giveReward": true},
+  "game": {"facts": {"language": "en", "country": "US", "platform": "ios", "app": "1.0.0", "days": 40}, "has": true, "level": 12, "coins": 1000, "bought": [], "saved": null, "giveReward": true},
   "tests": [
     {
       "name": "too young",
@@ -58,6 +58,13 @@
         {"call": "touched"},
         {"wait": 60, "game": [["hideOffer", "weekend-chest"]]},
         {"answer": 0}
+      ]
+    },
+    {
+      "name": "not for a player of this level",
+      "game": {"level": 4},
+      "steps": [
+        {"call": "start", "with": [{"id": "weekend-chest", "title": "Weekend chest", "picture": "chest", "price": 400, "laterPrice": 300, "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "minutes": 60, "question": "Buy {title} for {price} coins?", "buy": "Buy", "later": "Later", "tooFew": "You need {price} more coins.", "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
       ]
     }
   ]

@@ -1,5 +1,5 @@
 {
- "game": {
+ "game": {"level": 12, "bought": [], 
   "saved": null,
   "has": true,
   "facts": {
@@ -504,6 +504,13 @@
      ]
     }
    ]
-  }
- ]
+  },
+    {
+      "name": "not for a player of this level",
+      "game": {"level": 4},
+      "steps": [
+        {"call": "start", "with": [{"id": "level-race", "title": "Level race", "second": "Win five, get a chest", "text": "Win {levels} levels and get {things}.", "levels": 5, "until": "2027-01-04T18:00:00Z", "play": "Play", "badge": "Level race", "done": "You did it! {things} for you.", "close": "Great", "picture": "chest", "items": [{"kind": "gem", "count": 50}, {"kind": "skin", "count": 1}], "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
+      ]
+    }
+  ]
 }
