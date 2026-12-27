@@ -10,7 +10,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using WasmCore;
-using WasmCore.Components;
 #if WASM_CONVERTED
 using WasmCore.Converted;
 #endif

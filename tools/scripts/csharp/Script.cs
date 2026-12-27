@@ -283,6 +283,9 @@ namespace WasmCore.Scripts
             return r;
         }
 
+        /// <summary>Translates functions before their first call, for some milliseconds, and says whether all are done. The module keeps what it made, so a script that a loading thread makes and prepares, and that nobody ever starts, shortens the start of the next one with the same <see cref="Module"/>.</summary>
+        public abstract bool Prepare(double milliseconds = double.MaxValue);
+
         /// <summary>Whether the script exports a function with this name.</summary>
         public abstract bool Has(string name);
 

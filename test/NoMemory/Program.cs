@@ -287,6 +287,68 @@ static class Program
             Calls = { (0, "f", new long[0]), (0, "f", new long[0]) },
         };
 
+        // f(n) calls itself n times, with a vector that lives across the call: the registers and what stands beside them for vectors grow.
+        yield return new Work
+        {
+            Name = "deep",
+            Modules = new[]
+            {
+                new Build()
+                    .Type("i", "i")
+                    .Function(
+                        0,
+                        Build.Join(1, 1, 0x7B),
+                        0x20,
+                        0,
+                        0xFD,
+                        17,
+                        0x21,
+                        1,
+                        0x20,
+                        0,
+                        0x04,
+                        0x40,
+                        0x20,
+                        0,
+                        0x41,
+                        1,
+                        0x6B,
+                        0x10,
+                        0,
+                        0x1A,
+                        0x0B,
+                        0x20,
+                        1,
+                        0xFD,
+                        27,
+                        3
+                    )
+                    .Export("f", 0, 0)
+                    .Bytes(),
+            },
+            Calls = { (0, "f", new long[] { 5 }), (0, "f", new long[] { 3000 }), (0, "f", new long[] { 3000 }) },
+        };
+
+        // Keeps an object of C#, and a collection goes through the list of them.
+        yield return new Work
+        {
+            Name = "outside",
+            Modules = new[]
+            {
+                new Build()
+                    .Type("e", "e")
+                    .Type("", "")
+                    .Type("", "i")
+                    .Add(2, "h", "e", 0, 0)
+                    .Add(2, "h", "c", 0, 1)
+                    .Add(6, 0x6F, 1, 0xD0, 0x6F, 0x0B)
+                    .Function(2, null, 0xD0, 0x6F, 0x10, 0, 0x24, 0, 0x10, 1, 0x23, 0, 0xD1)
+                    .Export("f", 0, 2)
+                    .Bytes(),
+            },
+            Calls = { (0, "f", new long[0]), (0, "f", new long[0]) },
+        };
+
         // body(n): stands still, calls itself with n - 1, stands still. run(k): begins a stack, lets run(k - 1) begin the others, and goes on with it to its end. Gives k.
         byte[] stacks = new Build()
             .Type("i", "")
@@ -459,32 +521,36 @@ static class Program
                     if (other != null)
                         Wrong("another module of the store", where + ", array " + n + ": " + other + "\n" + e);
                     // The same place again and again: what the store counts must not grow with it.
-                    int nth = Gate.Asked;
-                    if (e != null && name.StartsWith("call"))
+                    // What the step got before that place is there now, so the place can be the first one. That comes first: the other can let the call end well, and then all is there.
+                    foreach (int nth in Gate.Asked == 1 ? new[] { 1 } : new[] { 1, Gate.Asked })
                     {
-                        long before = 0;
-                        bool all = true;
-                        for (int k = 0; k < 6; k++)
+                        if (e == null || !name.StartsWith("call"))
+                            break;
                         {
-                            Gate.Left = nth;
-                            Exception again;
-                            Do(step, out again);
-                            Gate.Left = 0;
-                            // One that stands still stays until somebody stops it.
-                            w.Stacks.Stop();
-                            // A module that joined and whose function then failed is there, and counts.
-                            all &=
-                                k < 3
-                                || again != null
-                                    && Failed(again)
-                                    && (w.Name != "join" || again.ToString().Contains("Joiner.Join("));
-                            if (k == 2)
-                                before = w.Store.BytesUsed;
-                            if (k == 5 && w.Store.BytesUsed > before && all)
-                                Wrong(
-                                    "counts for good what it did not get",
-                                    where + ": " + (w.Store.BytesUsed - before) + " bytes in 3 tries\n" + again
-                                );
+                            long before = 0;
+                            bool all = true;
+                            for (int k = 0; k < 6; k++)
+                            {
+                                Gate.Left = nth;
+                                Exception again;
+                                Do(step, out again);
+                                Gate.Left = 0;
+                                // One that stands still stays until somebody stops it.
+                                w.Stacks.Stop();
+                                // A module that joined and whose function then failed is there, and counts.
+                                all &=
+                                    k < 3
+                                    || again != null
+                                        && Failed(again)
+                                        && (w.Name != "join" || again.ToString().Contains("Joiner.Join("));
+                                if (k == 2)
+                                    before = w.Store.BytesUsed;
+                                if (k == 5 && w.Store.BytesUsed > before && all)
+                                    Wrong(
+                                        "counts for good what it did not get",
+                                        where + ": " + (w.Store.BytesUsed - before) + " bytes in 3 tries\n" + again
+                                    );
+                            }
                         }
                     }
                 }

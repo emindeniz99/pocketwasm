@@ -68,6 +68,8 @@ if part core; then
   start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000; wait_for use; wait_for random
   start branches "$here/Branches/run.sh"; wait_for branches; start branches-tiny env TICKS="$(python3 "$here/../unity/parts.py" tiny)" "$here/Branches/run.sh"; wait_for branches-tiny
   start random-phones env TICKS=WASM_SECOND_SWITCH "$here/Random/run.sh" 500 3; wait_for random-phones
+  # Each module a second time in a new store, with the code that the first one made.
+  start random-again env AGAIN=1 "$here/Random/run.sh" 500 9; wait_for random-again
   start stacks "$here/Stacks/run.sh"; wait_for stacks; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_NO_GC" "$here/Stacks/run.sh" 3000; wait_for stacks-atomics; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"; wait_for stacks-proposal
   # The counter that modules get for a browser, run by the interpreter.
   start browser "$here/Browser/run.sh"; wait_for browser; start browser-core env TICKS="${none// /;}" "$here/Browser/run.sh" 300; wait_for browser-core

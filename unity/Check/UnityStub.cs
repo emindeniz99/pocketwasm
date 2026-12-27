@@ -342,7 +342,7 @@ namespace UnityEngine
         {
             get { return Path.GetFullPath("cache"); }
         }
-#if !TRIAL
+#if !TRIAL // The stand-in for the Trial has its own.
         public static string version
         {
             get { return "2.1"; }
@@ -831,6 +831,8 @@ namespace UnityEngine.Networking
 
         public void SetRequestHeader(string name, string value)
         {
+            if (value.Contains("("))
+                throw new InvalidOperationException("Header value contains invalid characters");
             headers.Add(name + ": " + value);
         }
 
@@ -844,11 +846,14 @@ namespace UnityEngine.Networking
             return Headers;
         }
 
+        public static int Code; // in place of the usual one
+
         public long responseCode
         {
             get
             {
-                return result == Result.Success ? 200
+                return Code != 0 ? Code
+                    : result == Result.Success ? 200
                     : result == Result.ProtocolError ? 404
                     : 0;
             }

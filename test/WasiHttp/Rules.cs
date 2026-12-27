@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using WasmCore;
-using WasmCore.Components;
 #if WASM_CONVERTED
 using WasmCore.Converted;
 #endif
@@ -101,6 +100,86 @@ static partial class Program
                 : Sent.Count == before + 1 ? Sent[before].Url
                 : "nothing";
         }
+    }
+
+    static string Thrown(Action act)
+    {
+        try
+        {
+            act();
+        }
+        catch (Exception e)
+        {
+            return e.GetType().Name + " " + e.Message.Split('\n')[0];
+        }
+        return "nothing";
+    }
+
+    // The ways that a program in a usual language does not take.
+    static void Rest(Module module, Func<HttpRules> rules)
+    {
+        Same(
+            Thrown(() => new WasiHttp(null, (q, answer) => { })).Split(' ')[0]
+                + " "
+                + Thrown(() => new WasiHttp(rules(), null)).Split(' ')[0],
+            "ArgumentNullException ArgumentNullException",
+            "neither rules nor a network"
+        );
+        HttpRules all = rules();
+        all.Methods = new[] { "CONNECT", "TRACE", "GET", "HEAD", "POST" };
+        var raw = new Raw(module, all);
+        const string rest = "\nhttps\napi.example.com\n";
+        Same(
+            raw.Try("CONNECT" + rest + "/\n") + " " + raw.Try("TRACE" + rest + "/\n"),
+            "WrongMethod WrongMethod",
+            "two that no list allows"
+        );
+        Same(raw.Try("GET" + rest + "\n"), "https://api.example.com/", "without a path");
+        Same(raw.Try("GET" + rest + "/\x7f\n"), "WrongUrl", "a letter that nobody sees");
+        Same(raw.Try("GET" + rest + "/\nx_a\nb\n"), "https://api.example.com/", "a name with a sign in it");
+        // A body without a byte: some libraries send one with each question.
+        string bodies = "";
+        foreach (string method in new[] { "GET", "HEAD", "POST" })
+        {
+            raw = new Raw(module, all);
+            raw.Send(raw.I.Call("open"), method + rest + "/\n", long.MaxValue, true);
+            bodies += (raw.Sent[0].Body == null ? "none" : raw.Sent[0].Body.Length + "") + " ";
+        }
+        Same(bodies, "none none 0 ", "an empty body");
+        // Nobody listens to what is refused.
+        raw = new Raw(module, all);
+        raw.Http.Refused = null;
+        Same(raw.Try("GET\nhttps\nevil.com\n/\n"), "Denied", "a log that nobody reads");
+
+        // Waiting: not at all, for one that is there, and two programs at once.
+        raw.I.Call("wait", 0);
+        long id = raw.I.Call("open");
+        raw.Send(id, "GET" + rest + "/\n");
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.I.Call("answer", id);
+        Same(raw.I.Call("state", id) + "", "200", "an answer that is there");
+        raw.I.Call("wait", 0);
+#if !WASM_NO_PAUSE
+        Execution first = raw.I.Begin("wait", long.MaxValue);
+        Same(first.Run(1000) + " " + first.IsWaiting, "False True", "it waits");
+        var other = new Instance(module, raw.Http.AddTo(new Imports()));
+        Same(
+            Thrown(() => other.Begin("wait", long.MaxValue).Run(1000)),
+            "WasmTrap one program waits twice",
+            "two that wait for all"
+        );
+        // The next program: the old one hears nothing any more, and its requests are gone.
+        raw.Send(raw.I.Call("open"), "GET" + rest + "/\n");
+        raw.Http.Clear();
+        raw.Answers[1](new HttpAnswer { Status = 200 });
+        raw.Http.Update();
+        Same(
+            first.IsWaiting + " " + Thrown(() => new Instance(module, raw.Http.AddTo(new Imports())).Call("state", 1)),
+            "True WasmTrap no request has this number",
+            "Clear"
+        );
+        Same(new Instance(module, raw.Http.AddTo(new Imports())).Call("open") + "", "1", "numbers begin again");
+#endif
     }
 
     static int Rules()
@@ -317,6 +396,15 @@ static partial class Program
             "AnswerTooLongAnswerTooLongAnswerHeadersTooLong",
             "too much"
         );
+
+        Same(
+            Answer(
+                new HttpAnswer { Status = 200, Headers = new[] { "a", "\t", "b", "\x7f", "c", "\u0100", "d_e", "f" } }
+            ) + Answer(new HttpAnswer { Status = 200, Headers = null }),
+            "200|a;\t;d_e;f;|0200|0",
+            "which letters a value has"
+        );
+        Rest(module, New);
 
         // How many.
         raw = new Raw(

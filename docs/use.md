@@ -112,7 +112,7 @@ if (file != null)
 A module can also end the game itself, such as with too much memory on an old phone. For that write down what you start, and clear it afterwards. [The component for Unity](../unity/server.md#a-version-that-does-not-start) does all this.
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](../tools/started/README.md).
-`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
+`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. **The `Module` keeps the translated code** for its next instance in another store, so keep the module when you start it again; it holds that memory until nobody has the module. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
 
 **To take a version back,** say the highest one too: `loader.Find("quickjs", 3, 3) ?? loader.Keep("quickjs", 3, file, 3)` goes from 4 to 3. With a SHA-256 of your configuration that is not needed: the game takes no other file.
 

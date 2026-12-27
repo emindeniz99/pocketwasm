@@ -756,9 +756,9 @@ static class Program
         dies(new[] { 5, 1 });
         three = go(5, 0);
         Is(
-            "it ended in the one before too: once with nothing",
-            runs(three) + three.Error.Contains("version 1 ended"),
-            "nothing, asked 0True"
+            "it ended in the one before too: the server gives 5 again, which is not started: once with nothing",
+            runs(three) + three.Error.Contains("version 5 ended the last time"),
+            "nothing, asked 1True"
         );
         Is("then again, too", all("trial-*").Length + runs(go(5, 0)), "05, asked 0");
         UnityWebRequest.Server[url] = file(6);
@@ -986,12 +986,79 @@ static class Program
         UnityWebRequest.IsDown = true;
         Is("without a network", gold(new[] { "api.example.com" }), "-4 ");
         UnityWebRequest.IsDown = false;
+        Sends();
         UnityWebRequest.Server.Remove("https://api.example.com/gold");
 #else
         Is("a game that asks no servers", gold(null), "-52 ");
 #endif
 #endif
     }
+
+#if !WASM_NO_SERVICES && !WASM_NO_PAUSE && !WASM_NO_HTTP && !WASM_NO_URL
+    // UnityHttp alone, as C# of a game has it: what goes to Unity, and what comes back.
+    static void Sends()
+    {
+        UnityHttp net = UnityHttp.Make(new GameObject(), new HttpRules { Hosts = new[] { "api.example.com" } });
+        Func<int, bool, string, string> ask = (code, isDown, value) =>
+        {
+            (UnityWebRequest.Code, UnityWebRequest.IsDown) = (code, isDown);
+            HttpAnswer came = null;
+            net.Send(
+                new HttpRequest
+                {
+                    Method = "POST",
+                    Url = "https://api.example.com/gold",
+                    Headers = new[] { "x-a", value, "x-none", "" },
+                    Body = new byte[] { 65, 66 },
+                    MostBytes = code == 201 ? 3 : 100,
+                    Seconds = 0.2,
+                },
+                x => came = x
+            );
+            Frames(3);
+            (UnityWebRequest.Code, UnityWebRequest.IsDown) = (0, false);
+            return came.Error != HttpError.None
+                ? came.Error + ""
+                : came.Status + " " + came.Body.Length + " " + string.Join(",", came.Headers);
+        };
+        UnityWebRequest.Sent.Clear();
+        UnityWebRequest.Headers["x-b"] = "c";
+        UnityWebRequest.Headers["x-u"] = "ü";
+        Is("an answer with headers", ask(0, false, "b"), "200 8 x-b,c");
+        Is(
+            "what was sent",
+            UnityWebRequest.Sent[0] + " " + UnityWebRequest.LastHeaders + " " + UnityWebRequest.LastTimeout,
+            "AB x-a: b 1"
+        );
+        UnityWebRequest.Headers.Clear();
+        Is("longer than allowed", ask(201, false, "b"), "AnswerTooLong");
+        // Unity says of an answer that sends the program elsewhere that it is an error.
+        Is(
+            "elsewhere",
+            string.Join(" ", new[] { 301, 302, 303, 307, 308, 309 }.Select(x => ask(x, true, "b").Split(' ')[0])),
+            "301 302 303 307 308 Unavailable"
+        );
+        UnityWebRequest.Cookies.Clear();
+        net.KeepsCookies = true;
+        net.Before = (q, request) => request.SetRequestHeader("x-key", "secret");
+        ask(0, false, "b");
+        Is(
+            "a key that the module does not see, and cookies that stay",
+            UnityWebRequest.LastHeaders + " " + UnityWebRequest.Cookies.Count,
+            "x-a: b, x-key: secret 0"
+        );
+        Lines();
+        Is("a header that Unity refuses", ask(0, false, "a(b"), "ProtocolError");
+        Is(
+            "and says so",
+            Lines(),
+            "Warning: Unity does not send a request of a plugin, for the header x-a: Header value contains invalid characters"
+        );
+        net.Http.Refused("this");
+        Is("what the rules refuse", Lines(), "Warning: a plugin may not send this: this");
+        Scene.Clear();
+    }
+#endif
 
     // A module that needs a part: it runs with the part, and without it the importer says which tick is missing.
     static void Parts()

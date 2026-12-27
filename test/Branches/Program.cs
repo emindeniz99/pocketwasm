@@ -93,6 +93,7 @@ static class Program
                     Prepared,
                     Grows,
                     Refused,
+                    Unknown,
 #if !WASM_NO_PAUSE
                     Waits,
                     MovesAway,
@@ -170,6 +171,51 @@ static class Program
             r.Append(name + ": " + functions + " functions, " + cells + " cells, sum " + sum.ToString("x16") + "\n");
         }
         return r.ToString();
+    }
+
+    // What a plugin gets that asks for a function that the game has not.
+    static void Unknown()
+    {
+        Module module = Read("unknown");
+        Func<Imports, string, string> call = (imports, name) => End(() => new Instance(module, imports).Call(name));
+        const string none = "Unlinkable: unknown import: own.tomorrow";
+        Begins(call(new Imports(), "asks"), none, "nobody gives it");
+        Begins(call(new Imports().AddUnknown("other"), "asks"), none, "another module has the answer");
+        Same(call(new Imports().AddUnknown("own"), "tries"), Imports.NotThere, "a function that is not there");
+        Same(call(new Imports().AddUnknown("own").Add("own", "there", ":i", c => 7), "asks"), 7, "one that is");
+        // It would read the numbers wrongly.
+        Begins(
+            call(new Imports().AddUnknown("own").Add("own", "there", "i:", c => 7), "tries"),
+            "Unlinkable: incompatible import type: own.there",
+            "one of another type"
+        );
+        Same(
+            call(new Imports { MissingFunctionsTrap = true }, "tries"),
+            "Trap: nothing gives the function own.tomorrow",
+            "without the answer it is a trap"
+        );
+        var both = new Imports { MissingFunctionsTrap = true }.AddUnknown("own");
+        Same(call(both, "tries"), -52, "the answer goes before the trap");
+        // What an app says of itself: the version of the package first, and a word for each part.
+        string[] parts = Module.Parts.Split(' ');
+        Same(
+            Array.IndexOf(parts, "lower") > 0,
+#if WASM_NO_LOWERED || WASM_NO_PIECES
+            false,
+#else
+            true,
+#endif
+            "the words of this app: " + Module.Parts
+        );
+        Same(
+            Array.IndexOf(parts, "gc") > 0,
+#if WASM_NO_GC
+            false,
+#else
+            true,
+#endif
+            "the words of this app: " + Module.Parts
+        );
     }
 
     static void SameCells()

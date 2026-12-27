@@ -263,10 +263,16 @@ namespace WasmCore
         internal void Remake()
         {
             for (int i = 1; i < functionCount; i++)
+            {
+                Function f = Functions[i];
 #if !WASM_NO_STACKS
-                if (Functions[i].Home?.Group == null)
+                if (f.Home?.Group != null)
+                    continue;
 #endif
-                    Take(-Drop(Functions[i]));
+                Take(-Drop(f));
+                if (f.Home != null)
+                    f.Home.Kept = null;
+            }
         }
 #endif
 

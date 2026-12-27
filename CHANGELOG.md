@@ -8,6 +8,7 @@ There is no release yet. The first one will have:
 
 - WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
 - Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where. So does a call for which the device has no memory, and its store works on.
+- A `Module` keeps the code of its functions for its next instance, so an event that starts again takes a third of the time. `script.Prepare()` makes that code ahead, also on another thread.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
 - `Services`: files, time and streams for programs. Its file system is a module, `files.wasm`, that you give to `Services.Files`. `Flush` puts on the disk what a program wrote and did not close; call it when the game goes to the background. One `Services` for a folder and one thread at a time: a second one gets an exception. `Services.End` says that a program with `Begin` ended. A program without files needs no `files.wasm`, and the tick *Files for programs* takes the files out.
 - `plugins/files/RealFolder.cs` gives your own programs a real folder.
@@ -32,7 +33,7 @@ There is no release yet. The first one will have:
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
 - QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. QuickJS runs scripts in half the time that the file of npm needs. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game two to five times as fast.
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
-- A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself.
+- A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself. When none of them starts, as after an update of the app, the component asks the server.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
 - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
 - Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it, with Node alone. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built, or runs a program: also for async functions and WASI 0.3.
