@@ -166,11 +166,11 @@ static partial class Program
             box.Put("save", Many(5000, 'o'));
             box.Put("log", T(""));
             string r = null;
-            for (int k = 0; k < 12 && r == null; k++)
+            for (int k = 0; k < 24 && r == null; k++)
             {
                 Flash f = flash.Copy();
                 box = new Box(system, f);
-                f.At = k;
+                f.At = k / 2;
                 f.What = 'k';
                 try
                 {
@@ -180,13 +180,26 @@ static partial class Program
                 f.At = long.MaxValue;
                 // The app again.
                 box = new Box(system, f);
-                box.Write(box.Open("log", Writes), Many(9000, 'L'), 0);
+                // Every other time the disk refuses the first flush of the start, and forgets what it did not write.
+                if (k % 2 == 1)
+                {
+                    f.At = f.Changes;
+                    f.What = 'l';
+                }
+                long log = box.Open("log", Writes);
+                f.At = long.MaxValue;
+                box.Write(log, Many(9000, 'L'), 0);
                 // Some of what was written reached the disk.
                 for (int s = 0; s < 40 && r == null; s++)
                 {
                     byte[] save = new Box(system, f.Dead(new Random(s))).Get("save");
                     if (S(save) != S(Many(5000, 'o')) && S(save) != S(Many(5000, 'n')))
-                        r = "killed at change " + k + ": save has " + S(save);
+                        r =
+                            "killed at change "
+                            + k / 2
+                            + (k % 2 == 1 ? ", and a refusal" : "")
+                            + ": save has "
+                            + S(save);
                 }
             }
             return r;
