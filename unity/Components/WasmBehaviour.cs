@@ -262,6 +262,21 @@ namespace WasmCore
                 Load();
         }
 
+#if UNITY_EDITOR
+        // With "Recompile And Continue Playing" Unity makes all C# objects anew and puts back only what it can save. Also private fields, but for those that say no.
+        bool hasLoaded;
+
+        [NonSerialized]
+        bool isSame;
+
+        void OnEnable()
+        {
+            if (hasLoaded && !isSame)
+                Warn("the code was compiled while the game played, and the module is gone: press Play again");
+            isSame = true;
+        }
+#endif
+
         bool IsLoading
         {
 #if !WASM_NO_URL
@@ -274,6 +289,9 @@ namespace WasmCore
         /// <summary>Starts from the front, also after an error: loads the module, asks the server if it is not on the device, and starts it. What runs now ends. The component calls it by itself in its Start, and when the app comes back to the front after a download that failed.</summary>
         public void Load()
         {
+#if UNITY_EDITOR
+            hasLoaded = isSame = true;
+#endif
             End("is loaded anew");
             frame = null;
 #if !WASM_NO_PAUSE

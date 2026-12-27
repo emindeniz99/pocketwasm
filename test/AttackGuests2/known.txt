@@ -20,8 +20,6 @@ partners-one a partner that the game let go of is gone, one store | what was mad
 partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
 partners-five one call that asks an endless partner 100 times, five stores | each store has its own Limits.Fuel for each call, also for one from another partner | large: one call takes 100 times the steps that the game allows
 partners-five five that call each other without end on 1 MB of stack, five stores | (only .NET) Limits.Nesting counts for a store: five stores go five times as deep | large: the app ends without an exception
-scene a saved start after a copy without First | unity/Components/WasmSavedStart.cs, First: Unity does not copy a delegate, and a start without it writes the same file | large: the library is missing at every start on this device
-scene a compile while the game plays | unity/Components/WasmBehaviour.cs: Instance is no field that Unity saves, and Start does not come again | small: only in the editor, but without a word
 money-phone two phones of an honest player, each with another reward | samples/scripts/host/EventHost.cs, Finish: a giving is called EVENT/1, EVENT/2 by a count in the files of the phone, so two phones use the same names for other rewards | large when the bag is on a server: the reward is lost, and the script hears true
 money-phone a new phone with a new reward | the same | large when the bag is on a server
 money-phone the second player on one phone gets a reward too | samples/scripts/host/UnityGame.cs, Load and Save: the names of the files do not have the player | large for games with accounts

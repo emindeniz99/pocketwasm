@@ -1172,7 +1172,7 @@ static class Program
         Is("a first start and a second", start(1, "") + "," + start(1, ""), first + "," + on);
         Is("another version", start(2, "") + "," + start(2, ""), first + "," + on);
         Is("another name", start(2, "b") + "," + start(2, ""), first + "," + on);
-        string file = Directory.GetFiles("cache", "wasm-test.state.*").Single();
+        string file = Directory.GetFiles("cache", "wasm-test.first.*").Single();
         File.WriteAllBytes(file, File.ReadAllBytes(file).SkipLast(9).ToArray());
         Is("a file that is cut off", start(2, "") + "," + start(2, ""), first + "," + on);
         Is(
