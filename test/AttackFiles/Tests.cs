@@ -106,6 +106,17 @@ static partial class Program
         }
     }
 
+    // Whether it ends before processors worked 10 seconds for it.
+    static bool Ends(Thread t)
+    {
+        long since = Worked();
+        t.Start();
+        while (!t.Join(100))
+            if (Worked() - since > 10000)
+                return false;
+        return true;
+    }
+
     static Services For(string at)
     {
         return new Services { Files = system, Folder = at };
@@ -907,12 +918,9 @@ static partial class Program
             };
             string end = null;
             var t = new Thread(() => end = End(() => s.ReadFile("a"))) { IsBackground = true };
-            long since = Worked();
-            t.Start();
-            while (!t.Join(100))
-                if (Worked() - since > 10000)
-                    return "ReadFile still runs after 10 s of a processor, and nothing ends it";
-            return end == "WasmTrap" ? null : "ReadFile ends with '" + end + "'";
+            return !Ends(t) ? "ReadFile still runs after 10 s of a processor, and nothing ends it"
+                : end == "WasmTrap" ? null
+                : "ReadFile ends with '" + end + "'";
         });
         // A change that begins may go on with steps beyond those of the program, once for a call.
         Test("stranger/files.wasm that takes more steps for ever", () =>
@@ -971,8 +979,7 @@ static partial class Program
             var app = new App(s, new Limits { Fuel = 1000000 });
             string end = null;
             var t = new Thread(() => end = End(() => app["kind", 3].ToString())) { IsBackground = true };
-            t.Start();
-            return !t.Join(60000) ? "a call of the program still runs after a minute"
+            return !Ends(t) ? "a call of the program still runs after 10 s of a processor"
                 : end == "WasmTrap" ? null
                 : "it ends with " + end;
         });
