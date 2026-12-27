@@ -857,8 +857,8 @@ Store.cs
 
 a table that has no fuel to grow stays counted
 Externs.cs
-< if (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
-> Store.Take(by * 4);\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);
+< if (pay) Store.Spend(was + by >> 2);\n\t\t\tStore.Drops(was * 4L);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
+> Store.Take(by * 4);\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tStore.Drops(was * 4L);\n\t\t\tArray.Resize(ref Items, was + (int)by);
 
 a memory that has no fuel to grow stays counted
 Memory.cs

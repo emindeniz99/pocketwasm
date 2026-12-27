@@ -579,3 +579,8 @@ registers of a stack that goes on show what stood there
 Stacks.cs
 < Array.Clear(Stack, end, most - end);
 > ;
+
+the collection at a call does not reach the reference the call carries
+Store.cs
+< Collect(end);
+> Collect(at);

@@ -21,5 +21,5 @@ There is no release yet. The first one will have:
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.
 - One class that runs all events of a server at a time, with one window for the player and one set of limits.
 - Tools beside the core: modules as C#, files for the languages that need something of their host, plugins of Extism.
-- For WebGL games a tick that lets the browser's own engine run a module, 14 to 19 times as fast as the interpreter, within the same limits.
+- For WebGL games a tick that lets the browser's own engine run a module, 14 to 19 times as fast as the interpreter, within the same limits. In Chromium, WebKit and Firefox.
 - In WebGL a module that makes C# throw away memory without end stops in a `Limit`, before the page is full.

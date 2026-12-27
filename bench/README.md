@@ -10,7 +10,7 @@ Leave the machine alone meanwhile. `ONLY=fib` runs one of them; `speed.sh before
 
 `converter.sh` measures the C# beside a component that became a module on the device ([what is in it](../docs/research/2026-12-27-values-in-the-module.md)).
 
-`web.sh` brings Unity's own emscripten. With `WEB=js` or `WEB=wasm` the scripts then build for a browser, and `web.mjs` runs such a program in Playwright's Chromium. It has no engine of Unity around it, and one long run in the place of frames. `CHECKS=off` leaves out il2cpp's checks of arrays and of null, as Unity does for WebGL at first.
+`web.sh` brings Unity's own emscripten. With `WEB=js` or `WEB=wasm` the scripts then build for a browser, and `web.mjs` runs such a program in Playwright's Chromium, or with `--browser firefox` in the Firefox that `FIREFOX` names, one [from Mozilla](https://archive.mozilla.org/pub/firefox/releases/). It has no engine of Unity around it, and one long run in the place of frames. `CHECKS=off` leaves out il2cpp's checks of arrays and of null, as Unity does for WebGL at first.
 
 `browser.sh speed` and `browser.sh size` measure modules in the browser's own engine ([docs/browser.md](../docs/browser.md)).
 

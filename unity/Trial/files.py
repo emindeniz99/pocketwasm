@@ -108,6 +108,14 @@ for one in ("plain", "quickjs-alone", "jz-fib", "jz-loop", "jz-objects", "jz-tex
         add("speed/" + one + ".wasm", read(modules + "/" + one + ".wasm"))
 add("speed/games.js", read(project + "/bench/programs/games.js"))
 add("speed/stack.wasm", read(work + "/stack.wasm"))
+engines = project + "/docs/research/scripts/engines/"
+for one in ("quickjs", "lua"):
+    add("engines/" + one + ".wasm", read(work + "/guests-" + one + ".wasm"))
+if os.path.exists(work + "/python/python.wasm"):
+    add("engines/python.wasm", read(work + "/python/python.wasm"))
+add("engines/games.js", b"const GAMES = " + read(project + "/bench/programs/games.js") + read(engines + "driver.js"))
+for one in ("games.lua", "games.py"):
+    add("engines/" + one, read(engines + one))
 add("starts/quickjs-alone.wasm", read(modules + "/quickjs-alone.wasm"))
 add("starts/hunt.wasm", read(to + "/Assets/Resources/trial/hunt.wasm"))
 add("about.txt", "engine " + commit)

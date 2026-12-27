@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# web.sh [PART...]: modules in the browser's own engine, below the core as a WebGL game has it, with Unity's own emscripten and without il2cpp's checks. In Chromium, and in jsc, the engine of Safari, with 1 MB for all calls as an iPhone has it. BROWSERS: other ones that bench/web.mjs knows.
+# web.sh [PART...]: modules in the browser's own engine, below the core as a WebGL game has it, with Unity's own emscripten and without il2cpp's checks. In Chromium, and in jsc, the engine of Safari, with 1 MB for all calls as an iPhone has it. BROWSERS: other ones that bench/web.mjs knows, such as firefox with FIREFOX.
 #   game      what a game does, in the browser and in the interpreter; what only the browser has; the end of the stack
 #   spec      the official tests of 3.0: whatever the browser takes runs there. What fails and why: known.txt
 #   random    random modules, against what V8 of Node says
