@@ -198,11 +198,33 @@ static class Tasks_
                 string.Join(" ", Enumerable.Range(0, 50).Select(i => i * 3))
             );
         }
+        // A function of the game calls the component again, which ends there. Then the first call waits, and one slice is enough to say so. The loader needs a second one, which costs a frame and nothing else.
+        if (which == "converter ")
+        {
+            var w = new World(many);
+            w.Add = c => (uint)w.One.Call("after") + (uint)c[0];
+            ComponentCall call = w.One.Begin("add-late", 5u);
+            Same(
+                "a call that waits after one inside of it",
+                End(() => call.Run(1000000) + " " + call.IsWaiting),
+                "False True"
+            );
+        }
         // A wrong argument is the game's mistake. The next call has to go well all the same.
         {
             var w = new World(many);
             string hears = End(() => Rest(w.One.Begin("late", "text"))).Split(':')[0];
             Same("a call with a wrong argument", hears, "NO TRAP, ArgumentException");
+#if WASM_CONVERTED
+            // Something that no component can have: C# sees that by itself, and the module everything else.
+            Same(
+                "a call with a date",
+                End(() => w.One.Call("add", new DateTime(2026, 1, 1))).Split(',')[0]
+                    + " "
+                    + End(() => w.One.Call("add", 1u)),
+                "NO TRAP 2"
+            );
+#endif
             // The loader hears of it when the call begins to run, and then all is over.
             if (which == "converter ")
                 for (int i = 0; i < 3; i++)
@@ -872,7 +894,7 @@ static class Tasks_
             yield return ("rest", () => Rest(a, 20) + " " + Rest(b, 20));
             yield return ("add", () => one.Call("add", 1u));
             yield return ("give-up", () => one.Call("give-up", 5u));
-            yield return ("nothing", () => units = (ComponentStream)one.Call("nothing", 5u));
+            yield return ("nothing", () => units = one.Call("nothing", 5u) as ComponentStream);
             for (int i = 0; i < 3; i++)
                 yield return ("units", () => units?.Read(3));
             yield return ("close", () =>
@@ -889,13 +911,15 @@ static class Tasks_
                 from = null;
             ComponentResource box = null;
             yield return ("stream", () =>
-                from = (ComponentStream)one.Call("double", one.Stream("double", 0, out into))
+                from = one.Call("double", one.Stream("double", 0, out into)) as ComponentStream
             );
             for (int i = 0; i < 3; i++)
             {
                 yield return ("write", () => into?.IsBusy == false ? into.Write(new byte[100]) + "" : "busy");
                 yield return ("run", () => one.Run(20000));
-                yield return ("read", () => from?.Read(30)?.Length);
+                yield return ("read", () =>
+                    from?.Read(30)?.Length > 30 ? throw new Exception("more than the game asked for") : ""
+                );
             }
             yield return ("close", () =>
             {
@@ -908,7 +932,7 @@ static class Tasks_
                 from?.Close();
                 return null;
             });
-            yield return ("box", () => box = (ComponentResource)one.Call("[constructor]box", 5u));
+            yield return ("box", () => box = one.Call("[constructor]box", 5u) as ComponentResource);
             yield return ("number", () => box == null ? null : one.Call("[method]box.number", box));
             yield return ("drop", () =>
             {
@@ -942,6 +966,7 @@ static class Tasks_
         string[] files = Directory.GetFiles(folder, "*.wasm").OrderBy(f => f, StringComparer.Ordinal).ToArray();
         for (int k = from; k < files.Length; k++)
         {
+            World w = null;
             bool Look(string what, Func<object> act)
             {
                 string bad = null;
@@ -966,6 +991,11 @@ static class Tasks_
                 bool ends = thread.Join(5000);
                 if (!ends)
                     bad = "never ends";
+                else if (
+                    w != null
+                    && w.Waits.Any(c => !c.IsCancelled && c.Arguments.FirstOrDefault() is Door d && d.IsGone)
+                )
+                    bad = "an object ended while a function of the game has it";
                 else if ((GC.GetTotalMemory(false) - bytes) >> 20 > 300)
                     bad = "makes more than 300 MB in C#";
                 if (bad != null)
@@ -975,9 +1005,8 @@ static class Tasks_
                 return bad == null;
             }
 
-            World w = null;
             Look("start", () =>
-                w = new World(File.ReadAllBytes(files[k]), new Limits { Fuel = 10000000, Bytes = 64 << 20 }, true, true)
+                w = new World(File.ReadAllBytes(files[k]), new Limits { Fuel = 40000000, Bytes = 64 << 20 }, true, true)
             );
             if (w == null)
                 continue;

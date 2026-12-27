@@ -58,10 +58,30 @@ for f in (folder / f'{name}.wasm' for name in ('many', 'pair', 'cross')):
     for name, k in ((name, k) for name in ('task',) for k in range(300)):
         index = re.search(rf'\(export "{name}" \(func (\d+)\)', text)[1]
         write(f'{name} tells {k}', f"(func $lie (param i32) {tells(named['ask'], random.randrange(1, 4))} local.get 0 call {index})", name, index)
+    # Lies that aim at one protection each. The numbers after "ask" are those of plugins/components/join/tasks.c.
+    ask, index = named['ask'], re.search(r'\(export "task" \(func (\d+)\)', text)[1]; game = re.findall(r'\(export "([<>][^"]*)"', text)
+    asks = lambda *of: f'(call {ask} ' + ' '.join(x if str(x).startswith('(') else f'({"i64" if i == 3 else "i32"}.const {x})' for i, x in enumerate(of + (0,) * (5 - len(of)))) + ')'
+    aims = lambda name, body: write('task aims ' + name, f'(func $lie (param i32) (local $d i32) {body} (call {index} (local.get 0)))', 'task', index); new = f'(i32.wrap_i64 {asks(6, 0, 6)})'; number = game.index
     if f.stem == 'many':
-        # A list in a list in a list, 65,536 deep: 9 bytes, copied again and again.
-        ask, index = named['ask'], re.search(r'\(export "task" \(func (\d+)\)', text)[1]; copies = ' '.join(f'(memory.copy (i32.const {4096 + (9 << k)}) (i32.const 4096) (i32.const {9 << k}))' for k in range(16))
-        for k in range(1, 4): write(f'task tells deep {k}', f'(func $lie (param i32) (i32.store8 (i32.const 4096) (i32.const 14)) (i64.store (i32.const 4097) (i64.const 1)) {copies} (drop (call {ask} (i32.const 4) (i32.const {k}) (i32.const 0) (i64.const {4096 | (9 << 16) << 32}) (i32.const 0))) (call {index} (local.get 0)))', 'task', index)
+        # A list in a list in a list, 262,144 deep: 9 bytes, copied again and again.
+        copies = '(i32.store8 (i32.const 4096) (i32.const 14)) (i64.store (i32.const 4097) (i64.const 1)) ' + ' '.join(f'(memory.copy (i32.const {4096 + (9 << k)}) (i32.const 4096) (i32.const {9 << k}))' for k in range(18))
+        for k in range(1, 4): aims(f'deep {k}', copies + f'(drop {asks(4, k, 0, 4096 | (9 << 18) << 32)})')
+        # Texts of 8 MB, calls, and texts of 1 MB for functions that wait, each on a stack of its own, all without end. Each costs the module a few steps.
+        big = lambda size: f'(i32.store8 (i32.const 4096) (i32.const 14)) (i64.store (i32.const 4097) (i64.const 1)) (i32.store8 (i32.const 4105) (i32.const 12)) (i64.store (i32.const 4106) (i64.const {size}))'; eats = number('<t:t/h#eat')
+        aims('texts', big(8 << 20) + f'(loop $l (drop {asks(7, new, number("<t:t/h#text"), 4096 | (8 << 20) + 18 << 32)}) (br $l))')
+        resume = re.search(r'\(import "stacks-1" "resume" \(func \(;(\d+);\)', text)[1]
+        aims('waits', big(1 << 20) + f'(if (i32.eqz (local.get 0)) (then (drop {asks(7, new, eats, 4096 | (1 << 20) + 18 << 32)}) (unreachable))) (loop $l (drop (call {resume} (i32.wrap_i64 {asks(0)}))) (br $l))')
+        aims('calls', f'(loop $l (drop {new}) (br $l))')
+        # A GB of numbers in 9 bytes.
+        aims('numbers', f'(i32.store8 (i32.const 4096) (i32.const 74)) (i64.store (i32.const 4097) (i64.const {1 << 27})) (drop {asks(7, new, eats, 4096 | 9 << 32)})')
+        # A door that the game made, lent to a slow function of the game, ends.
+        door = number('>t:t/h#[resource-drop]door') + 1
+        aims('door', f'(local.set $d {new}) (drop {asks(7, "(local.get $d)", number("<t:t/h#make-door"), 0)}) (drop {asks(3, "(local.get $d)")}) (local.set $d (i32.wrap_i64 {asks(6, 0, 2, door)})) (i32.store8 (i32.const 4096) (i32.const 14)) (i64.store (i32.const 4097) (i64.const 1)) (i32.store8 (i32.const 4105) (i32.const 29)) (i32.store (i32.const 4106) (local.get $d)) (i32.store (i32.const 4110) (i32.const {door}))'
+            + f'(drop {asks(7, new, number("<t:t/h#slow-open"), 4096 | 18 << 32)}) (drop {asks(8, "(local.get $d)", door)})')
+    else:
+        # A stream that brings 100 bytes whatever C# asked for, when C# lets the module look for the nth time.
+        for k in range(1, 7):
+            for n in range(3, 6): aims(f'stream {k} {n}', f'(call {index} (local.get 0)) (if (i32.eq (local.get 0) (i32.const 2)) (then (i32.store (i32.const 4000) (i32.add (i32.load (i32.const 4000)) (i32.const 1))) (if (i32.eq (i32.load (i32.const 4000)) (i32.const {n})) (then (i32.store8 (i32.const 4096) (i32.const 66)) (i64.store (i32.const 4097) (i64.const 100)) (drop {asks(4, k, 0, 4096 | 109 << 32)}))))) (return)')
 files = sorted(out.glob('*.wasm'), key=lambda f: f.name); parts = [out / f'part{i}' for i in range(4)]
 for i, part in enumerate(parts):
     part.mkdir()
@@ -83,7 +103,7 @@ def run(part):
 kinds = {}
 with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for line in sum(pool.map(run, parts), []):
-        name, use, bad = line.split('\t'); helper = re.sub(r'_(gives|other|calls|gone|does|tells).*', '', name.split('_', 1)[-1]).replace('_', ' ')
+        name, use, bad = line.split('\t'); helper = re.sub(r'_(gives|other|calls|gone|does|tells|aims).*', '', name.split('_', 1)[-1]).replace('_', ' ')
         kind = 'a helper with other types' if '_other_' in name and bad.startswith('ArgumentException') else f'{helper}: {bad}'
         kinds.setdefault(kind, []).append(f'{name}, {use}')
 names = {line.split(' | ')[0][5:] for line in known.read_text().splitlines() if line.startswith('lies ')}; wrong = 0

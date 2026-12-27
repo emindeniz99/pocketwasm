@@ -7,7 +7,7 @@ plugins/components/host/ComponentTasks.cs
 > return true;
 
 without tasks a call begins while another one stands in the middle
-slices
+mix
 plugins/components/host/ConvertedComponent.cs
 < if (Tasks.IsRunning || isPlain && Tasks.CanEnter())
 > if (Tasks.IsRunning || isPlain)
@@ -22,7 +22,7 @@ a call that began inside of another one ends its slice
 results
 plugins/components/join/tasks.c
 < runHere(t); isBack = was;
-> runHere(t);
+> runHere(t); (void)was;
 
 a call takes its first way back for the end of the fuel
 results
@@ -55,7 +55,7 @@ plugins/components/host/ConvertedComponent.cs
 > GoOn(); One.Tasks.HasCome = true; One.Tasks.Free(Id);
 
 the last values of a stream go with its end
-results
+mix
 plugins/components/host/ConvertedComponent.cs
 < if (x == 0) return;
 > if (x == 0) { got = null; return; }
@@ -64,34 +64,34 @@ a component that waits for a stream of the game is a deadlock
 mix
 plugins/components/join/tasks.c
 < idle(outside ? 1 : calls ? 3 : 0);
-> idle(calls ? 3 : 0);
+> (void)outside; idle(calls ? 3 : 0);
 
 texts for the game cost no fuel
-hogs
+lies
 plugins/components/host/ConvertedComponent.cs
 < Store.Spend(bytes >> 4);
 > ;
 
 arguments that wait are not counted
-hogs
+lies
 plugins/components/host/ConvertedComponent.cs
 < One.Store.Take(Held = One.Taken + 1000, "arguments of calls that wait");
-> Held = 1; One.Store.Take(1, null);
+> One.Store.Take(Held = 1, null);
+
+arguments stay until the module says that the call is over
+lies
+plugins/components/host/ConvertedComponent.cs
+< call.Got = none;
+> ;
 
 objects of the game are not counted
-hogs
+lies
 plugins/components/host/ComponentTasks.cs
 < store.Take(i * 100L, "handles");
 > ;
 
-an object of the game has no type
-objects
-plugins/components/host/ConvertedComponent.cs
-< if (one == null || one.Type != its)
-> if (one == null)
-
 an object ends while a function of the game has it
-objects
+lies
 plugins/components/host/ConvertedComponent.cs
 < if (one.Lends > 0)
 > if (false)

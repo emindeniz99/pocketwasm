@@ -80,8 +80,7 @@ namespace WasmCore.Converted
     sealed class Held
     {
         public object Of;
-        public int Type,
-            Id,
+        public int Id,
             Lends;
         public bool IsLoan;
     }
@@ -451,6 +450,8 @@ namespace WasmCore.Converted
             get { return Has("wasi:cli/run@0.3.0#run") ? "wasi:cli/run@0.3.0#run" : "wasi:cli/run@0.2.0#run"; }
         }
 
+        readonly object[] none = new object[0];
+
         // How many turns from a component to C# this thread is in, whatever component and store: all of them share its stack.
         [ThreadStatic]
         static int turns;
@@ -479,7 +480,11 @@ namespace WasmCore.Converted
             // The function may have called the component and taken its error for itself.
             Tasks.MustLive();
             if (call.Held == 0)
+            {
                 call.Result = gave;
+                // A module that lies never says that the call is over, and nobody counted them.
+                call.Got = none;
+            }
             return 0;
         }
 
@@ -496,7 +501,7 @@ namespace WasmCore.Converted
             var call = Tasks.Look(c.Int(1)) as HostCall ?? throw ComponentTasks.Lie();
             call.Core = c;
             call.Words = c.Int(4);
-            call.Got = Hear(c.Memory, c.Long(3)) as object[] ?? new object[0];
+            call.Got = Hear(c.Memory, c.Long(3)) as object[] ?? none;
             call.Lent = lent;
             return call;
         }
@@ -538,11 +543,11 @@ namespace WasmCore.Converted
         }
 
         // An object of the game that the component names. isForGood: it gives it back, or lets go of it.
-        object Take(int number, int its, bool isForGood)
+        object Take(int number, bool isForGood)
         {
-            // The component says which one, and which resource it is.
+            // The module knows of which resource it is. One that lies can call any function of the game with any object anyway.
             var one = Tasks.Look(number) as Held;
-            if (one == null || one.Type != its)
+            if (one == null)
                 throw ComponentTasks.Lie();
             if (!isForGood)
             {
@@ -587,7 +592,7 @@ namespace WasmCore.Converted
                 return FromComponent(c);
             if (c.Int(0) == 8)
             {
-                object thing = Take(c.Int(1), c.Int(2), true);
+                object thing = Take(c.Int(1), true);
                 (Asked(c.Int(2) - 1) as Action<object>)?.Invoke(thing);
                 return 0;
             }
@@ -620,12 +625,7 @@ namespace WasmCore.Converted
             {
                 if (v != null)
                 {
-                    var one = new Held
-                    {
-                        Of = v,
-                        Type = its,
-                        IsLoan = how == 3,
-                    };
+                    var one = new Held { Of = v, IsLoan = how == 3 };
                     if (how == 3)
                         begins.Lent = new Loan { Of = one, Next = begins.Lent };
                     return one.Id = Tasks.Keep(one);
@@ -718,7 +718,7 @@ namespace WasmCore.Converted
             else if (v is Array all)
             {
                 // The type of its numbers is that of the first one.
-                int kind = v is object[] || all.Length == 0 ? 0 : (int)Convert.GetTypeCode(all.GetValue(0)) - 4;
+                int kind = v is object[] || all.Length == 0 ? 0 : (int)System.Convert.GetTypeCode(all.GetValue(0)) - 4;
                 if (kind > 0 && kind < 11)
                 {
                     var bytes = v as byte[];
@@ -834,7 +834,7 @@ namespace WasmCore.Converted
                 // An object of the game, for good or on loan.
                 case 28:
                 case 29:
-                    return Take((int)x, (int)(x >> 32), what == 28);
+                    return Take((int)x, what == 28);
                 case 26:
                     return Tasks.Look((int)x) as ComponentStream ?? throw ComponentTasks.Lie();
             }
