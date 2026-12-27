@@ -76,11 +76,49 @@ static class Chaos
         "goto e ::e:: return debug, io, os",
     };
 
+    static readonly string[] Python =
+    {
+        "g[K] = game.make()",
+        "g[K] = [game.boss(), {'h': game.make(), 'v': game.vault()}]",
+        "g.pop(K, None)",
+        "g[K] = game.find().self()",
+        "g.get(K)",
+        "[game.make(), g.get(K)]",
+        "game.take(game.make())",
+        "game.paint([{'x': game.make(), 'y': 1}])",
+        "game.heal(1)",
+        "raise game.make()",
+        "raise ValueError('x', game.make())",
+        "h = game.make()\ng[K] = await game.ask('a')\nh.heal(1)\ng[K] = h",
+        "async def f():\n  h = game.make()\n  await game.ask('a')\n  raise ValueError(h)\ncreate_task(f())\nNone",
+        "h = [game.make()]\ntry: await game.try_('a')\nfinally: game.call('K')\ng[K] = h",
+        "async def f(a): g[K] = [await a, game.make()]\na = game.ask('a')\ncreate_task(f(a)); create_task(f(a))\nNone",
+        "async def f(): await g[K]\ng[K] = create_task(f())\nNone",
+        "game.call('K')",
+        "g[K] = game.call('K')\ngame.take({'hp': 1})",
+        "import weakref\nclass W: pass\nw = W(); w.h = game.make(); weakref.finalize(w, game.call, 'K'); g[K] = weakref.ref(w); del w",
+        "class D:\n  def __del__(self): g[K] = game.make(); game.call('K')\nd = D(); d.me = d; del d",
+        "a = [game.make(), game.make()]\na.append(a)\na",
+        "class L(list):\n  def __len__(self): return int(game.call('K') or 0)\ngame.paint(L([1]))",
+        "for i in range(300): game.make()",
+        "h = game.make()\ng[K] = lambda: h\ng[K]()",
+        "g[K] = game.vault().open\ng[K](1)",
+        "async def f():\n  try: await game.ask('a')\n  finally: game.make(); game.call('K')\nc = f(); create_task(c); c.close()",
+        "async def f():\n  h = game.make()\n  await game.ask('a')\ng[K] = f(); g[K].send(None)",
+        "len(game.row(3000))",
+        "import gc; gc.collect(K % 3)",
+        "sorted([3, 2, 1], key=lambda x: game.call('K'))",
+        "def f(n): return game.call('K') if n == 0 else f(n - 1)\nf(40)",
+        "def f(): yield game.make(); game.call('K'); yield game.make()\ng[K] = f(); next(g[K])",
+        "import contextlib\nwith contextlib.suppress(Exception): [game.make(), game.heal(1)]",
+        "del h",
+    };
+
     public static int All(string folder, string known)
     {
         var tests = new Tests(known, "chaos");
         Script.From(folder);
-        foreach (bool lua in new[] { false, true })
+        foreach (string l in Script.Languages)
         foreach (bool goesBack in new[] { false, true })
         {
             int wrong = 0,
@@ -88,32 +126,38 @@ static class Chaos
             string shown = "";
             for (int seed = 0; seed < 40 && wrong == 0; seed++)
             {
-                string bad = One(seed, lua, goesBack, ref pieces);
+                string bad = One(seed, l, goesBack, ref pieces);
                 if (bad != "")
                 {
                     wrong++;
                     shown = "seed " + seed + ": " + bad;
                 }
             }
-            tests.Check((lua ? "lua" : "js") + (goesBack ? ", with states that come back" : ""), wrong == 0, shown);
+            tests.Check(l + (goesBack ? ", with states that come back" : ""), wrong == 0, shown);
             tests.Note(pieces + " pieces");
         }
         return tests.Done();
     }
 
-    static string One(int seed, bool lua, bool goesBack, ref int pieces)
+    static string One(int seed, string l, bool goesBack, ref int pieces)
     {
         var random = new Random(seed);
-        string[] all = lua ? Lua : Js;
+        string[] all =
+            l == "python" ? Python
+            : l == "lua" ? Lua
+            : Js;
         var game = new Game();
-        ScriptHost s = Script.New(game, lua, out Instance engine, new Limits { Fuel = 30000000, Bytes = 64 << 20 });
+        ScriptHost s = Script.New(game, l, out Instance engine, new Limits { Fuel = 30000000, Bytes = 64 << 20 });
         s.MostObjects = 2000;
         s.Printed += t => { };
         s.Failed += e => { };
         s.Run(
-            lua
-                ? "g = {} function f(...) g[1] = ... return ... end"
-                : "var g = {}, r = new FinalizationRegistry(() => {}); function f(...a) { g[1] = a; return a }"
+            Script.Of(
+                l,
+                "var g = {}, r = new FinalizationRegistry(() => {}); function f(...a) { g[1] = a; return a }",
+                "g = {} function f(...) g[1] = ... return ... end",
+                "g = {}\ndef f(*a):\n  g[1] = a\n  return a"
+            )
         );
         string bad = "",
             last = "";
@@ -194,7 +238,14 @@ static class Chaos
                 {
                     try
                     {
-                        s.Run(lua ? "while true do g[1] = game.make() end" : "for (;;) g[1] = game.make()");
+                        s.Run(
+                            Script.Of(
+                                l,
+                                "for (;;) g[1] = game.make()",
+                                "while true do g[1] = game.make() end",
+                                "while True: g[1] = game.make()"
+                            )
+                        );
                     }
                     catch (ScriptError) { }
                     if (s.Objects != left)
@@ -213,16 +264,23 @@ static class Chaos
             }
             if (s.IsWaiting && !goesBack)
                 bad = "questions are left";
-            s.Run(lua ? "g = {} f = nil collectgarbage() collectgarbage()" : "g = null; r = null; f = null; 1");
+            s.Run(
+                Script.Of(
+                    l,
+                    "g = null; r = null; f = null; 1",
+                    "g = {} f = nil collectgarbage() collectgarbage()",
+                    "for n in [n for n in globals() if n[0] != '_' and n not in ('game', 'GameError', 'create_task')]: del globals()[n]\ng = {}"
+                )
+            );
             // A function of the collector can put something back.
             for (int i = 0; i < 8; i++)
             {
-                s.Run(lua ? "g = {}" : "1");
+                s.Run(Script.Of(l, "1", "g = {}", "g = {}"));
                 engine.Function("guest_collect").Call();
             }
             if (s.Objects > 1)
                 bad += " objects are left: " + (s.Objects - 1);
-            object two = s.Run(lua ? "return 1 + 1" : "1 + 1");
+            object two = s.Run(Script.Of(l, "1 + 1", "return 1 + 1", "1 + 1"));
             if (!2.0.Equals(two))
                 bad += " 1 + 1 is " + two;
         }

@@ -71,6 +71,16 @@ At the usual limits one call takes a page some 512 MB: 256 that the store counts
 - The four official files that go too deep, as C#.
 - Faults planted in a copy: the places where the core looks, what the store counts, the parts of a paused call, and the old limits. All were noticed but one: a look that another one covers, which is gone now.
 
+## Found on the way: il2cpp cuts one side of a choice
+
+The trial app then failed at another place, only as IL2CPP: components with texts of 16 bits gave C# wrong letters above U+00FF. The reason was one expression, with `one` a `byte`:
+
+```csharp
+(char)(isHigh ? one << 8 : one)    // 0x4E00 on .NET, 0 with the il2cpp of Unity 6000.0.85f1
+```
+
+Both sides are an `int` in C#. il2cpp takes the type of the plain `byte` for the common variable, `uint8_t`, and cuts the other side to it. Calculate in an `int` first, and choose with an `if`. The code with the fault is gone since. A search in the C++ of the whole trial app, 34 files with the core, the components and the plugins, finds no other place, and it does find the known one in a small program.
+
 ## What stays open
 
 - **The iPad with the newest core.** These two parts have to run there again. The trial has the smaller bombs now.

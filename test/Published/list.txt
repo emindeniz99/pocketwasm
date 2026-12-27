@@ -21,7 +21,7 @@ logging-to-stdout | ghcr.io/componentized/logging/to-stdout | 1ed74965d3c6664626
 chroot | ghcr.io/componentized/filesystem/chroot | 89f46287d93eeaad37002c27d32893da886c9ceb17ceca6a46cafca07f620bf2 |  |  | ^starts$
 static-config-factory | ghcr.io/componentized/static-config/factory | 5f8935f2e2abea81f0e873fcd2b7e413f845802337d5b3b2fdfcf2fe9b81a92e |  |  | ^starts$
 valkey-client | ghcr.io/componentized/valkey/client | de468159b746fe317860acd80df0dd3e4a0f298eec003e46b1e343d820daa492 |  |  | ^starts$
-kv-store | ghcr.io/wasmcp/kv-store | 2a9b5c649a6e50366111b52eb82ba05dcb7f2565c1802539d3471bbc73bde640 |  |  | ^starts$
+kv-store | ghcr.io/wasmcp/kv-store | 2a9b5c649a6e50366111b52eb82ba05dcb7f2565c1802539d3471bbc73bde640 |  |  | ^ok ok\(tea\) ok ok\(5\) ok\(12\) ok\(9223372036854775807\) ok\(-2\) ok\(-1\) ok\(\[\[a, as-string\(tea\)\], none\]\) ok\(\[\[a, n, large\], none\]\) ok\(True\) ok ok\(False\)$
 tools-middleware | ghcr.io/wasmcp/tools-middleware | ade0373c7ad62fe366a6078acdba3ac26bba0a0651303f864c5e3a2b74c697af |  |  | ^starts$
 method-not-found | ghcr.io/wasmcp/method-not-found | 20391362d44b1bf4b5df408a9dbf0db787653cc1236ce97bf8a8fcb80972aec8 |  |  | ^starts$
 stdio-transport | ghcr.io/wasmcp/stdio-transport | 9d8b3ee6350497b9280b2e805ca34b450eb64d6154ea0e30a84de64fba32e2a5 |  |  | ^starts$

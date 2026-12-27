@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# il2cpp.sh FOLDER [plug|js|lua|crowd|chaos]: run/ as a program that Unity's il2cpp makes for Linux, with High stripping and no link.xml. FOLDER: the modules that run.sh made. What it needs and where it writes: ../../bench/README.md. Nothing of it may be published.
+# il2cpp.sh FOLDER [plug|js|lua|python|crowd|chaos]: run/ as a program that Unity's il2cpp makes for Linux, with High stripping and no link.xml. FOLDER: the modules that run.sh made. What it needs and where it writes: ../../bench/README.md. Nothing of it may be published.
 # bench/common.sh keeps the whole assembly of the program. So the game and the tests are a DLL of their own here, and the linker takes from it what nobody names, as it does with Assembly-CSharp at High.
 # OPT: -O3 (without it), or -O0, a debug build. CHECKS=off: without il2cpp's checks, as Unity builds for WebGL. STACK: KB of the stack.
 set -euo pipefail

@@ -23,6 +23,6 @@ static partial class Engine
 		for (int i = 0; i < x.Length; i++) given[i] = x[i];
 		Value[] r = runtime.CreateStackInvoker(f)(given);
 		if (name == "_initialize") return 0;
-		return name == "qjs_get_float64" || name == "planets" || name == "matrix" || name == "particles" ? (double)r[0] : (int)r[0];
+		return name == "qjs_get_float64" || name == "run" || name == "planets" || name == "matrix" || name == "particles" ? (double)r[0] : (int)r[0];
 	}
 }
