@@ -4,7 +4,7 @@
 
 ## Use it
 
-`./build.sh join.wasm` makes the converter with clang and lld. `../build.sh wasi2 wasi2.wasm` makes the plugin for WASI 0.2. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs), [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) and [host/ComponentTasks.cs](../host/ComponentTasks.cs) into the game, in Unity with [Checks.cs](../../../src/WasmCore/Checks.cs).
+The converter lies in [made/join.wasm](../made), and the plugin for WASI 0.2 in `made/wasi2.wasm`. After a change of their sources `node ../made/made.mjs` makes them anew with clang, lld and wasm-tools. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs), [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) and [host/ComponentTasks.cs](../host/ComponentTasks.cs) into the game, in Unity with [Checks.cs](../../../src/WasmCore/Checks.cs).
 
 ```csharp
 using WasmCore;
