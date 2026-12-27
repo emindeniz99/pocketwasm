@@ -139,7 +139,7 @@ sealed class Judge
     void Days()
     {
         foreach (string name in daily)
-            // What a kill kept from the player comes at the next start, which can be on another day.
+            // What a kill kept from the player comes at the next start, which can be on another day: one for each phone.
             None(
                 name + " comes once a day",
                 All("gets", name)
@@ -149,7 +149,9 @@ sealed class Judge
                             > (name == "balloon" ? 2 : 1)
                                 + (
                                     Broke(All("gets", name).LastOrDefault(e => e.T < g.First().T)?.T ?? 0, g.First().T)
-                                        ? 1
+                                        ? life.OnServer == ""
+                                            ? 1
+                                            : 2
                                         : 0
                                 )
                         && !life.Cheats

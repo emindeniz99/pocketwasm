@@ -95,7 +95,14 @@ static class LoaderPart
         string whole = Copy(folder);
         // Longer names, so that what stays shows which one was written.
         new Loader(whole, check).Keep("plugin", version, file);
-        int to = File.Exists(Place(whole, 0)) ? 0 : 1;
+        // The place that it wrote: the one that is another now. The older version stays in the other one.
+        int to = 0;
+        if (
+            !File.Exists(Place(whole, 0))
+            || File.Exists(Place(folder, 0))
+                && File.ReadAllBytes(Place(folder, 0)).SequenceEqual(File.ReadAllBytes(Place(whole, 0)))
+        )
+            to = 1;
         byte[] b = File.ReadAllBytes(Place(whole, to));
         File.WriteAllBytes(Place(folder, to), b.Take(written < 0 ? b.Length : Math.Min(written, b.Length)).ToArray());
         if (delete)
@@ -165,6 +172,7 @@ static class LoaderPart
         var l = new Loader(folder, null);
         l.Keep("plugin", 1, File_(1));
         l.Keep("plugin", 2, File_(2));
+        l.Keep("plugin", 3, File_(3));
         return 0;
     }
 
@@ -184,18 +192,17 @@ static class LoaderPart
         Changed(t);
     }
 
-    // The old file may go only when the new one is on the disk. Without fsync, or fdatasync, a file system may write the deletion first, and a battery that dies between leaves an empty new file and no old one.
+    // Version 3 goes over version 1, and may do so only when version 2 is on the disk. Without fsync, or fdatasync, a file system may write version 3 first, and a battery that dies between leaves two files that are not whole.
     static void Synced(Tests t, string[] lines)
     {
-        int gone = Array.FindLastIndex(lines, l => l.Contains("unlink(") && l.Contains("plugin.0"));
-        bool wrote = Array.FindIndex(lines, l => l.Contains("plugin.1") && l.Contains("O_CREAT")) >= 0;
-        t.Check("strace saw both steps", wrote && gone >= 0);
+        int second = Array.FindIndex(lines, l => l.Contains("plugin.1") && l.Contains("O_CREAT")),
+            third = Array.FindLastIndex(lines, l => l.Contains("plugin.0") && l.Contains("O_CREAT"));
+        t.Check("strace saw both steps", second >= 0 && third > second);
         t.Check(
-            "the new file is on the disk before the old one goes",
-            Array.FindIndex(lines, l => l.Contains("fsync(") || l.Contains("fdatasync(")) is int at
-                && at >= 0
-                && at < gone,
-            "no fsync before unlink of plugin.0"
+            "version 2 is on the disk before version 3 goes over version 1",
+            second >= 0
+                && lines.Skip(second).Take(third - second).Any(l => l.Contains("fsync(") || l.Contains("fdatasync(")),
+            "no fsync between them"
         );
     }
 

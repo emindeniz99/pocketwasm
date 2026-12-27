@@ -356,7 +356,7 @@ static class UnityPart
         }
         // It waits for the call that began later, and goes on after it.
         Frames(40);
-        rounds = b.Instance.Call("rounds");
+        rounds = b.Call("rounds");
         t.Check(
             "a long call of the game beside a slow function of the frame",
             b.Error == null && rounds > 5,
