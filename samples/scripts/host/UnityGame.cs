@@ -181,7 +181,10 @@ namespace EventSample
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Forget()
         {
+            // The one before holds the folder until then.
+            Services before = files;
             files = null;
+            before?.Close();
             texts.Clear();
         }
 
