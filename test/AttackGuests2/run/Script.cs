@@ -515,6 +515,12 @@ static class Script
 
     static void Values()
     {
+        // Editors of Windows put a mark in front of a file.
+        tests.Same(
+            "a script with a BOM",
+            Convert.ToString(Run("\uFEFF1 + 1", "\uFEFFreturn 1 + 1", "\uFEFF1 + 1")),
+            "2"
+        );
         // Two names in one text.
         tests.Check(
             "a case that is two names",
