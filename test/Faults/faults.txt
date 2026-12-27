@@ -365,6 +365,11 @@ Visit.cs
 < Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
 > Fuel = was.Fuel - used;
 
+a thread keeps the store that ran last on it
+Visit.cs
+< thread.Last = me;\n\t\t\treturn above
+> thread.Last = me; System.Threading.Thread.SetData(System.Threading.Thread.GetNamedDataSlot("last"), this);\n\t\t\treturn above
+
 the last store of a thread counts as one that calls
 Visit.cs
 < return above == 0 ? null : Share(
@@ -2109,12 +2114,12 @@ ServicesFiles.cs
 
 the file system may fill the device
 ServicesFiles.cs
-< return size - more - (1 << 20) <= Math.Max(MostBytes, there);
+< return size - more - (1 << 20) <= Ints.Max(MostBytes, there);
 > return true;
 
 what the game wrote takes the room of a program
 ServicesFiles.cs
-< <= Math.Max(MostBytes, there);
+< <= Ints.Max(MostBytes, there);
 > <= MostBytes;
 
 the game reads, and the file system fills the device
