@@ -123,6 +123,9 @@ if only in "readme":
     folder = place("readme")
     # The clone that the page asks for is this project.
     os.symlink(root, os.path.join(folder, re.search(r"git clone \S+/(\S+)", sample("README.md", "git clone"))[1]))
+    # MSBuild takes the files of a build by the real path for old ones when it builds through the link, and deletes them.
+    for one in ("bin", "obj"):
+        shutil.rmtree(f"samples/try/{one}", ignore_errors=True)
     walk("README.md", folder)
 if only in "net":
     walk("docs/net.md", place("net"))
