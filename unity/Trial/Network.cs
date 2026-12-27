@@ -11,6 +11,7 @@ using UnityEngine;
 using UnityEngine.Networking;
 using WasmCore;
 using WasmCore.Components;
+using Converted = WasmCore.Converted;
 
 namespace WasmTrial
 {
@@ -86,6 +87,8 @@ namespace WasmTrial
                                 string.Join("\n", lines) + "\n\n" + Encoding.UTF8.GetString(body)
                             ),
                         };
+                    else if (first[1] == "/component")
+                        r = new HttpAnswer { Status = 200, Body = File.ReadAllBytes(In("http/late.wasm")) };
                     else if (first[1] == "/never")
                         r = new HttpAnswer { Status = milliseconds = 60000 };
                     else
@@ -215,8 +218,62 @@ namespace WasmTrial
             // The same programs as in the part before, now over Unity.
             yield return Asks(home, "0.2", "asks2.wasm", "wasi2http.wasm");
             yield return Asks(home, "0.3", "asks3.wasm", "wasi2.wasm", "wasi3.wasm", "http3.wasm");
+            yield return FromServer(home, net);
             Destroy(o);
             server.Stop();
+        }
+
+        // A component with an async function that comes from the server becomes a module here, is kept, and asks for two things at the same time, which come over the network some frames later.
+        IEnumerator FromServer(string home, UnityHttp net)
+        {
+            HttpRequest Get(string path)
+            {
+                return new HttpRequest
+                {
+                    Method = "GET",
+                    Url = home + path,
+                    Headers = new string[0],
+                    MostBytes = 1000000,
+                    Seconds = 10,
+                };
+            }
+            HttpAnswer came = null;
+            yield return net.Ask(Get("/component"), x => came = x);
+            byte[] tool = File.ReadAllBytes(In("plugins/join.wasm")),
+                file = came?.Body ?? new byte[0];
+            string folder = New("from-server");
+            int slices = 1;
+            var converter = new Converted.ComponentConverter(tool, file);
+            for (; !converter.Run(2); slices++)
+                yield return null;
+            converter.Keep(folder, "late");
+            // As at the next start.
+            Converted.ComponentModule kept = Converted.ComponentConverter.Find(folder, "late", tool, file);
+            var one = new Converted.ComponentInstance(
+                kept,
+                new Converted.ComponentImports().Add("app:shop/host@1.0.0", "ask", c =>
+                {
+                    Converted.HostCall later = c.Later();
+                    StartCoroutine(
+                        net.Ask(Get((string)c[0]), x => later.Done(x.Status + " " + Encoding.UTF8.GetString(x.Body)))
+                    );
+                    return null;
+                })
+            );
+            Converted.ComponentCall call = one.Begin("both", "/scores?level=3", "/nothing");
+            int waits = 0;
+            for (float stop = Time.realtimeSinceStartup + 20; !call.RunFor(1) && Time.realtimeSinceStartup < stop; )
+            {
+                waits += call.IsWaiting ? 1 : 0;
+                yield return null;
+            }
+            Same(
+                "a component from the server that waits for two answers",
+                (string)call.Result,
+                "200 340 Grace and 404 "
+            );
+            Same("it waited for them in frames", (waits > 0).ToString(), "True");
+            Say("a module after " + slices + " slices of 2 ms, " + waits + " frames until both answers were there");
         }
 
         static string Value(string[] headers, string name)

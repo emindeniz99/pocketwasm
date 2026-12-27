@@ -27,6 +27,14 @@ static class Program
         return Convert(1e9, out _, tool, files);
     }
 
+    // For a game that knows the functions.
+    public static byte[] Convert(byte[] tool, bool isKnown, params byte[][] files)
+    {
+        var one = new ComponentConverter(tool, files) { IsKnown = isKnown };
+        one.Run(1e9);
+        return one.Result;
+    }
+
     static byte[] Convert(double slice, out int slices, byte[] tool, params byte[][] files)
     {
         var one = new ComponentConverter(tool, files);

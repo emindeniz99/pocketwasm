@@ -91,6 +91,13 @@ static class Tasks_
         public long Letters;
         public Store Store;
 
+        // A module that lies gives the game what its own functions do not expect, and that is no fault of the converter.
+        static T Its<T>(HostCall c)
+            where T : class
+        {
+            return c[0] as T ?? throw new WasmTrap(TrapKind.Trap, "not what the function of the game takes");
+        }
+
         public World(byte[] file, Limits limits = null, bool keeps = true, bool isAny = false)
         {
             ComponentImports imports = new ComponentImports()
@@ -98,22 +105,22 @@ static class Tasks_
                 .Add("t:t/h", "late", c => Late(c, keeps))
                 .Add("t:t/h", "eat", c =>
                 {
-                    Letters += ((string)c[0]).Length;
+                    Letters += Its<string>(c).Length;
                     return Late(c, keeps);
                 })
                 .Add("t:t/h", "text", c =>
                 {
-                    Letters += ((string)c[0]).Length;
+                    Letters += Its<string>(c).Length;
                     return 0u;
                 })
                 .Add("t:t/h", "add", c => Add(c))
                 .Add("t:t/h", "make-door", c => Last = new Door())
                 .Add("t:t/h", "make-gun", c => new Gun())
-                .Add("t:t/h", "open", c => ((Door)c[0]).IsGone ? 0u : 1u)
-                .Add("t:t/h", "fire", c => (Gun)c[0] != null ? 1u : 0u)
+                .Add("t:t/h", "open", c => Its<Door>(c).IsGone ? 0u : 1u)
+                .Add("t:t/h", "fire", c => Its<Gun>(c) != null ? 1u : 0u)
                 .Add("t:t/h", "slow-open", c =>
                 {
-                    ((Door)c[0]).IsGone.ToString();
+                    Its<Door>(c).IsGone.ToString();
                     return Late(c, keeps);
                 })
                 .AddResource("t:t/h", "door", d => ((Door)d).IsGone = true)
@@ -205,11 +212,33 @@ static class Tasks_
                 string.Join(" ", Enumerable.Range(0, 50).Select(i => i * 3))
             );
         }
+        // A function of the game calls the component again, which ends there. Then the first call waits, and one slice is enough to say so. The loader needs a second one, which costs a frame and nothing else.
+        if (which == "converter ")
+        {
+            var w = new World(many);
+            w.Add = c => (uint)w.One.Call("after") + (uint)c[0];
+            ComponentCall call = w.One.Begin("add-late", 5u);
+            Same(
+                "a call that waits after one inside of it",
+                End(() => call.Run(1000000) + " " + call.IsWaiting),
+                "False True"
+            );
+        }
         // A wrong argument is the game's mistake. The next call has to go well all the same.
         {
             var w = new World(many);
             string hears = End(() => Rest(w.One.Begin("late", "text"))).Split(':')[0];
             Same("a call with a wrong argument", hears, "NO TRAP, ArgumentException");
+#if WASM_CONVERTED
+            // Something that no component can have: C# sees that by itself, and the module everything else.
+            Same(
+                "a call with a date",
+                End(() => w.One.Call("add", new DateTime(2026, 1, 1))).Split(',')[0]
+                    + " "
+                    + End(() => w.One.Call("add", 1u)),
+                "NO TRAP 2"
+            );
+#endif
             // The loader hears of it when the call begins to run, and then all is over.
             if (which == "converter ")
                 for (int i = 0; i < 3; i++)
@@ -879,7 +908,7 @@ static class Tasks_
             yield return ("rest", () => Rest(a, 20) + " " + Rest(b, 20));
             yield return ("add", () => one.Call("add", 1u));
             yield return ("give-up", () => one.Call("give-up", 5u));
-            yield return ("nothing", () => units = (ComponentStream)one.Call("nothing", 5u));
+            yield return ("nothing", () => units = one.Call("nothing", 5u) as ComponentStream);
             for (int i = 0; i < 3; i++)
                 yield return ("units", () => units?.Read(3));
             yield return ("close", () =>
@@ -896,13 +925,15 @@ static class Tasks_
                 from = null;
             ComponentResource box = null;
             yield return ("stream", () =>
-                from = (ComponentStream)one.Call("double", one.Stream("double", 0, out into))
+                from = one.Call("double", one.Stream("double", 0, out into)) as ComponentStream
             );
             for (int i = 0; i < 3; i++)
             {
                 yield return ("write", () => into?.IsBusy == false ? into.Write(new byte[100]) + "" : "busy");
                 yield return ("run", () => one.Run(20000));
-                yield return ("read", () => from?.Read(30)?.Length);
+                yield return ("read", () =>
+                    from?.Read(30)?.Length > 30 ? throw new Exception("more than the game asked for") : ""
+                );
             }
             yield return ("close", () =>
             {
@@ -915,7 +946,7 @@ static class Tasks_
                 from?.Close();
                 return null;
             });
-            yield return ("box", () => box = (ComponentResource)one.Call("[constructor]box", 5u));
+            yield return ("box", () => box = one.Call("[constructor]box", 5u) as ComponentResource);
             yield return ("number", () => box == null ? null : one.Call("[method]box.number", box));
             yield return ("drop", () =>
             {
@@ -936,7 +967,11 @@ static class Tasks_
         "a future needs its value before it is closed",
         "the resource is gone, or was only borrowed",
         "a resource of another type, or one that is gone or only borrowed",
-        "not a stream or future of the type that the component wants, or not free",
+        "not a stream or future of this component, or not free",
+        "the component wants ",
+        "a value of another type",
+        "the type there is no stream and no future",
+        "a future has one value",
     };
 
     // Files from the one with this number on. A line for each wrong end: file, what the game did, what came. lies.py ends the program after one that never ends, for nothing in C# can end a loop that asks the module again and again.
@@ -945,6 +980,7 @@ static class Tasks_
         string[] files = Directory.GetFiles(folder, "*.wasm").OrderBy(f => f, StringComparer.Ordinal).ToArray();
         for (int k = from; k < files.Length; k++)
         {
+            World w = null;
             bool Look(string what, Func<object> act)
             {
                 string bad = null;
@@ -969,6 +1005,11 @@ static class Tasks_
                 bool ends = thread.Join(5000);
                 if (!ends)
                     bad = "never ends";
+                else if (
+                    w != null
+                    && w.Waits.Any(c => !c.IsCancelled && c.Arguments.FirstOrDefault() is Door d && d.IsGone)
+                )
+                    bad = "an object ended while a function of the game has it";
                 else if ((GC.GetTotalMemory(false) - bytes) >> 20 > 300)
                     bad = "makes more than 300 MB in C#";
                 if (bad != null)
@@ -978,9 +1019,8 @@ static class Tasks_
                 return bad == null;
             }
 
-            World w = null;
             Look("start", () =>
-                w = new World(File.ReadAllBytes(files[k]), new Limits { Fuel = 10000000, Bytes = 64 << 20 }, true, true)
+                w = new World(File.ReadAllBytes(files[k]), new Limits { Fuel = 40000000, Bytes = 64 << 20 }, true, true)
             );
             if (w == null)
                 continue;

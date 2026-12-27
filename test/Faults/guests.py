@@ -128,7 +128,7 @@ def main():
         chosen = [f for f in faults() if only in f[0]]
         if not (Path(filled) / "python.wasm").exists():
             # test/Guests/python.sh says how it comes.
-            print("LEFT OUT the faults in python.c: PYTHON=1 builds Python")
+            print("LEFT OUT the faults in python.c: WITH_PYTHON=1 builds Python")
             chosen = [f for f in chosen if not f[1].endswith("python.c")]
         missed = 0
         with ThreadPoolExecutor(3) as pool:

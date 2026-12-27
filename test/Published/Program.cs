@@ -57,6 +57,33 @@ static class Program
 #endif
     }
 
+    // kv-store lays a store with types over wasi:keyvalue 0.2.0-draft: all that this draft has goes through it.
+    static string Keeps(ComponentInstance one)
+    {
+        const string its = "wasmcp:keyvalue/store@0.1.0#";
+        object bucket = ((Case)one.Call(its + "open", "")).Value;
+        Func<string, object, string> call = (name, x) => Show(one.Call(its + "[method]bucket." + name, bucket, x));
+        Func<string, object, object, string> set = (name, x, y) =>
+            Show(one.Call(its + "[method]bucket." + name, bucket, x, y));
+        return string.Join(
+            " ",
+            set("set-string", "a", "tea"),
+            call("get-string", "a"),
+            call("get-string", "b"),
+            set("increment", "n", 5L),
+            set("increment", "n", 7L),
+            // More than fits with a sign.
+            set("increment", "large", long.MaxValue),
+            set("increment", "large", long.MaxValue),
+            set("increment", "large", 1L),
+            call("get-many", new object[] { "a", "b" }),
+            call("list-keys", null),
+            call("exists", "a"),
+            call("delete-many", new object[] { "a", "n", "large" }),
+            call("exists", "a")
+        );
+    }
+
     // "a text", 5 (u32), true, none, :case, [ a list or a record ]
     static object Value(Queue<string> all)
     {
@@ -159,7 +186,9 @@ static class Program
                 var watch = Stopwatch.StartNew();
                 ComponentInstance one = Start(services, http, files, out convert);
                 start = watch.Elapsed.TotalMilliseconds - convert;
-                if (p[3] == "")
+                if (p[0] == "kv-store")
+                    says = Keeps(one);
+                else if (p[3] == "")
                     says = "starts";
                 else
                 {

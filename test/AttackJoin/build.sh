@@ -9,7 +9,7 @@ cat > "$out/convert/convert.csproj" <<P
     <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><DebugType>none</DebugType>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>\$(NoWarn);0649;0067</NoWarn><DefineConstants>\$(DefineConstants);WASM_COMPONENTS;WASM_NO_ASYNC</DefineConstants>
   </PropertyGroup>
-  <ItemGroup><Compile Include="$core/src/WasmCore/*.cs;$core/src/WasmCore.Components/*.cs;$core/plugins/components/host/ConvertedComponent.cs;$core/plugins/components/host/ComponentConverter.cs;$here/*.cs" /></ItemGroup>
+  <ItemGroup><Compile Include="$core/src/WasmCore/*.cs;$core/src/WasmCore.Components/*.cs;$core/plugins/components/host/ConvertedComponent.cs;$core/plugins/components/host/ComponentTasks.cs;$core/plugins/components/host/ComponentConverter.cs;$here/*.cs" /></ItemGroup>
 </Project>
 P
 dotnet build "$out/convert" -c Release -v q -nologo -clp:NoSummary -o "$out/convert/bin" > "$out/convert/log.txt" || { grep -m 10 error "$out/convert/log.txt" | sort -u >&2; exit 1; }
