@@ -1,0 +1,5 @@
+# The places of Tiny that no test takes, each with the reason why it stays: ../coverage.sh looks that there are no others, and that none of these is taken by now. FILE METHOD: WHAT, WHAT; the line of the source; the reason.
+
+Checks.cs Il2CppSetOptionAttribute..ctor: statement
+    public Il2CppSetOptionAttribute(Option option, object value) { }
+    Unity's il2cpp reads the attribute in the file. Nobody makes an object of it.
