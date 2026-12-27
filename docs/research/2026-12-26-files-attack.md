@@ -27,7 +27,7 @@ SQLite shows it as well: after a kill, a start and a dead battery, a transaction
 
 **6. The sample for SQLite in a file is locked for ever after a kill.** This is older than the new file system. `Sqlite.OpenFile` uses SQLite's own locks, which are a folder `game.db.lock` on WASI. When the system ends the app with the database open, the folder stays. Each start after it says "database is locked". `FileNames()` does not show folders, and the game has no function that removes one. Opening with `"unix-none"` as the last argument of `sqlite3_open_v2` repairs it; my bank ran that way.
 
-**7. On a full disk that writes each block to a new place, nothing can be deleted.** The page promises that a program can still delete. On ext4 and XFS it could, 40 of 40, while something else took each free block. On btrfs all 40 said "no room", because an index that goes over an old one needs room there. No data was lost. APFS is of the same family; whether it behaves so for these writes I could not try. The page should not promise it before somebody has.
+**7. On a full disk that writes each block to a new place, nothing can be deleted.** The page promises that a program can still delete. On ext4 and XFS it could, 40 of 40, while something else took each free block. On btrfs all 40 said "no room", because an index that goes over an old one needs room there. No data was lost. As an IL2CPP program it is the same. APFS is of the same family; whether it behaves so for these writes I could not try: `test/AttackFiles/by-hand.sh mac` and `phone/make.sh` do. The page should not promise it before somebody has.
 
 **8. A program that leaves files open can run 60 times.** The page says that the end of a program counts as closed. `Services.Run` calls `Flush`, and the files stay open. With one `Services` for many runs, no run after the 60th can open a file. What one program does with its handles is there for the next: when one closes folder 3, the next has no files at all.
 
@@ -75,6 +75,6 @@ So its SHA-256 or signature has to be checked like that of code. The page gives 
 
 ## What I did not try
 
-IL2CPP, Mono, a phone, APFS and F2FS: all of this ran on .NET and Linux. Components on the new files. Lua. An older `files.wasm`, for there is only one; a folder from before is not read, and its files stay beside and take room until the game deletes them.
+A phone, Mono, APFS and F2FS: all of this ran on .NET and Linux, and only the full disk also on IL2CPP. Components on the new files. Lua. An older `files.wasm`, for there is only one; a folder from before is not read, and its files stay beside and take room until the game deletes them.
 
 I decided three things. Bytes that a program writes over others in an open file may be there in part, as the page says, so my dictionary allows it. A folder that the system deletes while the game runs is no fault. And nobody finds a flipped bit inside of a file, as in most file systems.

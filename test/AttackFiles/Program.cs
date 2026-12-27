@@ -127,8 +127,11 @@ static partial class Program
         }
         if (a[1] == "full")
         {
-            Full(a[2]);
-            return 0;
+            // full FOLDER START: ends with 3 when it wants to start again.
+            bool done = FullDisk.Run(system, a[2], int.Parse(a[3]), x => Console.WriteLine("  " + x));
+            return FullDisk.Wrong > 0 ? 1
+                : done ? 0
+                : 3;
         }
         if (a[1] == "fuzz")
         {
