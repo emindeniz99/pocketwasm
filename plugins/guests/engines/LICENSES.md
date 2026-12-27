@@ -1,6 +1,6 @@
 # The two engines, and the code of others in them
 
-`quickjs.wasm` and `lua.wasm` run scripts for [`ScriptHost`](../../../docs/guests.md#give-it-to-scripts) on Windows, macOS and Linux, and on each device of a game. [build.sh](../build.sh) made them on Linux and makes the same bytes again; `test/check.sh guests` compares. **A game that has one of them passes on this code of others, so put the notices into your credits.**
+`quickjs.wasm` and `lua.wasm` run scripts for [`ScriptHost`](../../../docs/script-host.md) on Windows, macOS and Linux, and on each device of a game. [build.sh](../build.sh) made them on Linux and makes the same bytes again; `test/check.sh guests` compares. **A game that has one of them passes on this code of others, so put the notices into your credits.**
 
 | File | Holds | Licence |
 |---|---|---|
