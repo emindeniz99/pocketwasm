@@ -108,8 +108,18 @@ namespace WasmCore
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.Continue</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
 
-        /// <summary>Comes when the module has started. Once, but for a module of a server whose first frame fails: then the version before starts in its place, and it comes again.</summary>
-        public event Action<WasmBehaviour> Started;
+        /// <summary>Comes when the module has started, and at once for who listens later: a module of the project starts in Start, which can be before a Start of yours. Once, but for a module of a server whose first frame fails: then the version before starts in its place, and it comes again.</summary>
+        public event Action<WasmBehaviour> Started
+        {
+            add
+            {
+                started += value;
+                if (Instance != null)
+                    value?.Invoke(this);
+            }
+            remove { started -= value; }
+        }
+        Action<WasmBehaviour> started;
 
         /// <summary>The module that runs, or null: not loaded yet, or an error. Its limits are those of this component.</summary>
         public Instance Instance { get; private set; }
@@ -189,7 +199,7 @@ namespace WasmCore
             bool isHeld = running != null && running.Steps == 0;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // Most often the coroutine of a window that has closed.
-            held = isHeld && !begun.Exists(x => x.Call.Steps > 0) ? held + Time.unscaledDeltaTime : 0;
+            held = isHeld && !begun.Exists(x => x.Call.Steps > 0) ? held + Math.Min(Time.unscaledDeltaTime, 0.3f) : 0; // the first frame after an hour asleep has all of it
             if (held > 5)
             {
                 held = float.MinValue;
@@ -238,7 +248,15 @@ namespace WasmCore
                 if (!begun.Remove(one))
                     return;
                 i--;
-                one.Done?.Invoke(call, error);
+                try
+                {
+                    one.Done?.Invoke(call, error);
+                }
+                catch (Exception e)
+                {
+                    // Often a window that is gone. The other calls and the end of this component do not hang on it.
+                    Debug.LogException(e, this);
+                }
             }
         }
 
@@ -717,7 +735,7 @@ namespace WasmCore
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 else if (
                     Make == null
-                    && Started == null
+                    && started == null
                     && FrameFunction != "_start"
                     && made.Export("_start") is Function
                 )
@@ -739,6 +757,9 @@ namespace WasmCore
                     frame = f;
                 }
                 Instance = made;
+#if UNITY_EDITOR
+                called = FrameFunction;
+#endif
             }
             catch (Exception e)
             {
@@ -748,11 +769,23 @@ namespace WasmCore
 #endif
                 return;
             }
-            Started?.Invoke(this);
+            started?.Invoke(this);
         }
+
+#if UNITY_EDITOR
+        string called; // the Frame Function that this module began with
+#endif
 
         void Update()
         {
+#if UNITY_EDITOR
+            // Once, and not for each letter that somebody writes there.
+            if (called != null && Instance != null && called != FrameFunction)
+            {
+                called = null;
+                Warn("Frame Function has changed and counts from the next Load(), or press Play again");
+            }
+#endif
 #if !WASM_NO_WASI
             EndFrame();
 #endif

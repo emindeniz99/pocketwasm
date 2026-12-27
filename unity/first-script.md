@@ -103,6 +103,8 @@ end
 ## Go on
 
 - **Your editor knows the class:** *Tools > WebAssembly > Write Files For Guests* writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua. A wrong name is a red line while you type.
+- **Write it into `Awake`,** and not into `Start`. The module starts in the component's `Start`, which can come before yours, and then a function that you add is too late.
+- **A script saved on Windows** runs as it is: line ends and the mark at the front of a file do no harm.
 - **A mistake in a script** is a `ScriptError` with the line in the script. The others go on.
 - **A script that asks the player** and goes on frames later, objects of the game such as a hero, lists and structs: `docs/scripts.md` in the repository has a small game with them, and `docs/guests.md` all types.
 - **A script that never ends** stops at *Million Steps* of the component, 500 at first. Set it to what a frame can bear.

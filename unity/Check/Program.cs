@@ -966,7 +966,8 @@ static class Program
         started = 0;
         b.Started += x => started++;
         Frames(2);
-        Is("before its Start", b.Call("frames") + " " + started, "2 0");
+        // Who listens then hears of it at once, and not a second time.
+        Is("before its Start", b.Call("frames") + " " + started, "2 1");
 #if !WASM_NO_WASI
         Lines();
         b = Make("wasi", "", "_start");
