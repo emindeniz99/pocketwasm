@@ -333,17 +333,21 @@ namespace UnityEngine
         {
             get { return Path.GetFullPath("cache"); }
         }
+#if !TRIAL
         public static string version
         {
             get { return "2.1"; }
         }
+#endif
     }
 
+#if !TRIAL
     public static class SystemInfo
     {
         public static string deviceModel = "motorola moto g play",
             operatingSystem = "Android OS 14";
     }
+#endif
 
     public static class PlayerPrefs
     {
