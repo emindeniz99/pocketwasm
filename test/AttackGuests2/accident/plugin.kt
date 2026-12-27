@@ -5,10 +5,10 @@ import guest.market.*
 import kotlin.wasm.*
 
 @OptIn(ExperimentalWasmInterop::class) @WasmExport
-fun reads(n: Int): Int { var sum = 0; for (i in 0..<n) sum += game.boss.hp; return sum }
+fun reads(n: Int): Int { var sum = 0; for (i in 0..<n) sum += game.boss().hp; return sum }
 
 @OptIn(ExperimentalWasmInterop::class) @WasmExport
-fun closes(n: Int): Int { var sum = 0; for (i in 0..<n) game.boss.use { sum += it.hp }; return sum }
+fun closes(n: Int): Int { var sum = 0; for (i in 0..<n) game.boss().use { sum += it.hp }; return sum }
 
 @OptIn(ExperimentalWasmInterop::class) @WasmExport
 fun lists(n: Int): Int { var sum = 0; for (i in 0..<n) for (h in game.all()) h.use { sum += it.hp }; return sum }

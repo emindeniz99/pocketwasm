@@ -1,5 +1,7 @@
 #if WASM_GUESTS
 using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using WasmCore.Generated;
 // The Component Model has a class Task of its own in this namespace.
 using AnyTask = System.Threading.Tasks.Task;
@@ -14,6 +16,23 @@ namespace WasmCore
 
         /// <summary>The most objects of C# that the guest may hold at a time.</summary>
         public int MostObjects = 10000;
+
+        /// <summary>Hears once when a compiled plugin holds a tenth of <see cref="MostObjects"/>, and which member gave most of them: such a plugin forgets to close them and would end some minutes later. Only in Unity's editor and in development builds, where it is the Console, and outside of Unity, where it is the error output.</summary>
+        public Action<string> Warned;
+
+        // Unity's own == says that a destroyed object is null.
+        internal sealed class Same : IEqualityComparer<object>
+        {
+            bool IEqualityComparer<object>.Equals(object a, object b)
+            {
+                return ReferenceEquals(a, b);
+            }
+
+            int IEqualityComparer<object>.GetHashCode(object o)
+            {
+                return RuntimeHelpers.GetHashCode(o);
+            }
+        }
 
         // A question. They stand in a row, so that one goes out without a move of the others.
         sealed class Waiting

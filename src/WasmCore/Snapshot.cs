@@ -191,6 +191,12 @@ namespace WasmCore
                     if (all[i].Address == reference || mine[i] == reference)
                         return i + 1;
             }
+#if !WASM_NO_GC
+            if (type != Type.Func && type != Type.Extern && type != Type.Exn)
+                throw new InvalidOperationException(
+                    "the module has objects with garbage collection, and they are in no saved state. So a plugin in Kotlin, for example, cannot be saved"
+                );
+#endif
             throw new InvalidOperationException("a table or global refers to something outside of the module");
         }
 

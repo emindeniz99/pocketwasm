@@ -11,9 +11,3 @@ partners-one an answer for one partner while a later one still waits, one store 
 partners-one the others while one partner stands in the middle of its work, one store | the same: nobody else of the store may run | large
 partners-one a partner that the game let go of is gone, one store | what was made in a store lives as long as the store | middle
 partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
-accident-kotlin game.boss.hp in each frame, which leaves an object open each time | src/WasmCore.Guests/Generator/Kotlin.cs, Members: a property that gives an object is a val, and nothing in `game.boss.hp` looks like something to close | large: right for 10,000 frames, some three minutes, and then the plugin ends
-accident-kotlin a hero that is closed says so | src/WasmCore/Exceptions.cs: an exception that leaves the module is "uncaught exception", and the words that guest.kt wrote stay in the plugin | middle: nobody finds the line
-accident-kotlin a refusal that nobody catches says why | the same: the words were the game's own | middle
-accident-kotlin an exception of Kotlin says its words | the same | middle
-accident-kotlin who forgets Wasi.Run hears what is missing | the same: `lateinit var market` has not been set | middle
-accident-kotlin Save of a plugin in Kotlin says why it does not work | src/WasmCore/Snapshot.cs, Number: objects of garbage collection are in no state, and the message speaks of a table and the outside | small

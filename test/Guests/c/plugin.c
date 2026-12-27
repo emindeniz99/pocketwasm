@@ -66,6 +66,11 @@ EXPORT("forget") void forget(int count) {
     while (count--) K(hero_drop_own)(K(make)(&x));
 }
 
+// The same sword again and again, and nobody lets go of it. The last one is let go once.
+EXPORT("reads") void reads(int count) { K(own_item_t) one; while (count--) one = K(sword)(); K(item_drop_own)(one); }
+// Others each time.
+EXPORT("leaks") void leaks(int count) { guest_string_t x = text("x"); while (count--) K(make)(&x); }
+
 EXPORT("broken") int broken(void) { return K(broken)(); }
 EXPORT("nothing") void nothing(void) { guest_string_t r; K(nothing)(&r); }
 

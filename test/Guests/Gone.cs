@@ -275,12 +275,17 @@ namespace Tests
             nobody(guest, ada, "a foe of a state that was brought back");
 
             // Two states by turns: what came after the first one has no number that the second one knows.
+            // The same foe would have the number that it has.
+            scene.Next = new Foe();
             long second = guest.Call("find");
             byte[] later = guest.Save();
             guest.Call("drop", second);
             guest.Restore(state);
             for (int i = 0; i < 250; i++)
+            {
+                scene.Next = new Foe();
                 guest.Call("find");
+            }
             guest.Restore(later);
             nobody(guest, second, "a foe of a later state that was brought back");
 
@@ -288,14 +293,33 @@ namespace Tests
             var all = new List<long> { ada };
             for (int game = 0; game < 3; game++)
             {
-                guest = Start(module, new Scene(), state);
+                scene = new Scene();
+                guest = Start(module, scene, state);
                 for (int i = 0; i < 40; i++)
+                {
+                    scene.Next = new Foe();
                     all.Add(guest.Call("find"));
+                }
                 foreach (long old in all.GetRange(0, all.Count - 40))
                     nobody(guest, old, "a foe of an earlier game");
                 state = guest.Save();
             }
             Same(new HashSet<long>(all).Count, 121, "numbers of three games");
+
+            // A foe that the plugin got twice goes when it let go of it twice, also when the table grew in between.
+            scene = new Scene();
+            guest = Start(module, scene);
+            long twice = guest.Call("find");
+            Same(guest.Call("find"), twice, "the number of the same foe");
+            for (int i = 0; i < 100; i++)
+            {
+                scene.Next = new Foe();
+                guest.Call("find");
+            }
+            guest.Call("drop", twice);
+            Same(guest.Call("hp", twice), 100L, "a foe that it got twice and dropped once");
+            guest.Call("drop", twice);
+            nobody(guest, twice, "a foe that it got twice and dropped twice");
 
             // Near the last number that there is, which stands behind the sum of the module, against a table that does not think.
             for (int i = 0; i < 4; i++)
