@@ -1388,7 +1388,7 @@ static class Misbehave
         t.Same("state-null", End(() => Instance.Continue(new byte[0], module, imports, null)), "Malformed");
         // A state must not change what the module has declared constant: other code relies on it.
         int index = -1;
-        for (int i = 8; i + 8 < state.Length; i += 8)
+        for (int i = 12; i + 8 < state.Length; i += 8)
             if (state[i] == 9 && state[i + 1] == 0)
             {
                 index = i;
@@ -1404,7 +1404,7 @@ static class Misbehave
         t.Same(
             "state-beside-others",
             neighbour.Memory[5] + " " + End(() => neighbour.Call("f", 1)) + " " + index,
-            "77 Limit 16"
+            "77 Limit 20"
         );
     }
 #endif

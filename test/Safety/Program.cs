@@ -2012,6 +2012,14 @@ static class Program
 #endif
 
     // C# functions of one store that call a module of another one: the thread's stack and the steps are the same ones.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    static int Far(int depth, Action run)
+    {
+        if (depth == 0)
+            run();
+        return depth == 0 ? 0 : Far(depth - 1, run) + 1;
+    }
+
     static void Stores()
     {
         // ask(x) is h(x) + 1, many(n) calls h(n) down to h(1), burn() never ends, work(n) goes n rounds.
@@ -2205,9 +2213,9 @@ static class Program
             last.Call("work", 1);
             gone = new WeakReference(last.Store);
         };
-        runs();
+        Far(100, runs);
 #if !ENABLE_IL2CPP
-        // The collector of IL2CPP looks at the stack as it is, and may find an old address there.
+        // The collectors of IL2CPP and Mono look at the stack as it is, and may find an old address there. So the store ran far below what they look at; for IL2CPP that is not enough.
         for (int i = 0; i < 5 && gone.IsAlive; i++)
         {
             GC.Collect();
