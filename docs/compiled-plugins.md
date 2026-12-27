@@ -78,7 +78,7 @@ fun main() {}
 - **Close each object of the game**, best with `use { }`. Kotlin does not tell when one is gone, and a plugin may hold 10,000. A list of heroes is a list of objects to close. A hero that you give away in a struct is closed for you.
 - **`[GuestCanFail]` throws a `GuestFailed`.** Arguments with a default can be left out.
 - **The app gives it WASI** for some random bytes: `new Wasi().AddTo(imports, module)`. It has garbage collection and exceptions, or takes the file through [tools/lower](../tools/lower/README.md).
-- **A call with numbers costs as much as in Rust, one with texts ten times as much:** 10 µs for a text both ways on a PC, for Kotlin's own memory is slow. So ask for a list once and not for each entry.
+- **A call with numbers costs as much as in Rust, one with texts four times as much:** 3 µs for a text both ways on a PC. Ask for a list once and not for each entry.
 - **What the plugin offers:** `market.kt` has an interface `Market`. Set `market = object : Market { ... }` in `main`, and let the game run `main` before the first call, with `Wasi.Run(plugin)`. Throw a `GuestFailed` for an error.
 
 ## Call what a plugin offers
