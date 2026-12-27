@@ -8,7 +8,7 @@
 |---|---:|---:|
 | before | 3,214,098 | 2,644,631 |
 | notes with `Loader` | 3,216,687 | 2,635,923 |
-| and *Files for programs* off | 3,202,391 | 2,635,632 |
+| and *Files for programs* off, as *Tiny* has it now | 3,202,391 | 2,635,632 |
 | **less** | **11,707** | **8,999** |
 
 `files.wasm` goes from the game as well: 9,942 bytes zipped, and one step in the guide that somebody could forget. *Tiny* without the tick for files:
@@ -51,6 +51,6 @@ A file takes 4 KB of the disk at least, and each note has two.
 
 ## What is left
 
-- **The tick.** *Files for programs*, `WASM_NO_FILES`, is not in this state yet. When it is, `InTiny = true` goes from that part in `unity/Editor/WasmSettings.cs`, `unity/settings.md` says that Tiny has the time, random numbers and streams, and that a program with files wants the tick, and `tools/sizes.py` measures.
+- **A plugin of tomorrow that keeps files does not run in a game with *Tiny*.** [The page of settings](../../unity/settings.md) says so before somebody chooses.
 - **Not off in Tiny: the rest of Services,** 7.3 KB with *Minimal* and 7.1 with *High*. Plugins that print or read the clock need it.
 - **Not tried:** a phone, WebGL, and Windows, where a virus scanner can hold a file.
