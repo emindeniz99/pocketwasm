@@ -41,7 +41,7 @@ The idea of this evening is one door in their place, to save some KB (a guess, b
 
 ## Is WebAssembly the right choice?
 
-An opinion so far; a trial with RISC-V is under way.
+An opinion when we talked. The same evening brought [a comparison with nine other ways](2026-12-27-webassembly-or-what.md) and [a trial with RISC-V](2026-12-27-risc-v-trial.md): a bare core of a tenth of the size and a third of the speed, without a check of files, types or names. We stay with WebAssembly.
 
 - **For it:** many languages compile to it, a file is checked by fixed rules before it runs, the standard does not take instructions away, and the part in the app is small.
 - **C# from a server** (HybridCLR, ILRuntime) is what a Unity team would like best. The first one changes il2cpp, which this project does not do.

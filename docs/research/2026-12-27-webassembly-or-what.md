@@ -40,8 +40,9 @@ either built for a narrower job or have no safe-C# runtime to reuse. A single
 script engine is the strongest *narrow* alternative — smaller to audit — but
 only if we accept one guest language forever. RISC-V is the only thing whose
 *core* can be smaller than ours; the trial
-([2026-12-27-risc-v-trial.md](2026-12-27-risc-v-trial.md)) measures whether that
-smallness survives once the free guarantees are added back. It does not.
+([2026-12-27-risc-v-trial.md](2026-12-27-risc-v-trial.md)) measures the bare core:
+a tenth of ours, and a third of the speed. It did not build the guarantees, so that
+they would eat most of the difference is our judgement.
 
 WebAssembly's real value here is not speed or size in isolation — it is that
 validation, typed and named boundaries, limits and growable memory come bundled

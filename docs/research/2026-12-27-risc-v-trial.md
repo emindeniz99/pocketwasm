@@ -11,8 +11,9 @@ runtime code generation. Then the same eight C programs as `bench/programs`,
 compiled with clang for both targets, measured under IL2CPP.
 
 The question underneath: **is RISC-V's smaller core real, or does it vanish the
-moment you add back what WebAssembly gives for nothing?** The trial's answer is
-that it vanishes.
+moment you add back what WebAssembly gives for nothing?** The trial shows the
+first half: the bare core is about a tenth of ours. The second half was not built,
+so it is a judgement and no measurement.
 
 The interpreter and its loader are kept beside this note in
 [`scripts/rv32/`](scripts/rv32/) (Rv32.cs, Run.cs, Rv32.csproj — all our own
@@ -47,12 +48,12 @@ Same eight programs, same bench inputs, same 2-second-loop harness for both.
 | matrix | 3.73 | 12.60 | 3.4× |
 | particles | 2.72 | 5.54 | 2.0× |
 
-**Our core is ~3× faster** (geometric mean of RV/core ≈ 2.9×). The theory that a
-register machine interprets faster than a stack machine does not hold here: RISC-V
-is lower-level, so it runs more guest instructions per unit of work (a call is a
-prologue/epilogue and stack spills; a bounds check rides every load and store),
-and our core is a mature, tuned engine while this is a naive day's interpreter.
-Both facts point the same way.
+**Our core is ~3× faster** (geometric mean of RV/core ≈ 2.9×). That says nothing about
+registers against a stack, for our core translates each function into register code
+too. Two things are in the number and were not taken apart: RISC-V is lower-level, so
+it runs more guest instructions for the same work (a call has a prologue, an epilogue
+and spills), and our core joins pairs of instructions and was tuned for days, while
+this one is a day's work. A tuned one would be faster, and larger.
 
 ### Size
 
@@ -86,10 +87,10 @@ gives for free?* The interpreter is 13 KB **because it has none of it**:
 - **Checking a file before it runs.** WASM validates every instruction once, up
   front — types line up, the stack cannot underflow, every branch is in range.
   A flat RISC-V image has no structure to validate, and whether arbitrary
-  machine code is memory- or control-safe is undecidable. So the "check" becomes
-  a runtime bounds check on **every** load, store and computed jump — which is
-  exactly the per-access cost that makes the interpreter 3× slower. WASM pays
-  once; RISC-V pays forever.
+  machine code is memory- or control-safe is undecidable. Loads and stores
+  are checked while the program runs in both: our core does it for each access
+  too, so that is no difference. What a RISC-V core has to do on top is to check each
+  **computed jump**, and it learns of a wrong instruction only when it gets there.
 - **Functions with types.** WASM functions have signatures, checked at the
   boundary. RISC-V has addresses and a calling convention. My harness hard-codes
   "argument in a0, result in a0/fa0" — no types, no checking. A real system
@@ -117,12 +118,13 @@ gives for free?* The interpreter is 13 KB **because it has none of it**:
 Add those back and you are not building a smaller WASM core. You are
 reimplementing — against a lower-level, harder-to-validate ISA, with no frozen
 standard and no conformance suite — the machinery WASM standardizes and our core
-already has. The 13 KB is small precisely because it does less and is less safe.
+already has. The 13 KB is small because it does less. How much it would be with all of
+this nobody measured.
 
 ## Verdict
 
-RISC-V's smaller core is an illusion for our purpose. The one genuine win is the
-toolchain: clang targets `riscv32` directly and the guest files are a little
+RISC-V has a core that is really smaller, and it has no format, no rules and no
+standard for plugins; for ours those are the point. Its other win is the toolchain: clang targets `riscv32` directly and the guest files are a little
 smaller. That matters only if producing guests is the bottleneck — and for
 small, audited, decade-stable plugins, it is not. Recommend staying with
 WebAssembly.
