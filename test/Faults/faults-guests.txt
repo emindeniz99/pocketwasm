@@ -797,12 +797,12 @@ src/WasmCore.Guests/GuestMemory.cs
 
 a new game gives the numbers of a saved state again
 src/WasmCore/Snapshot.cs
-- Given = Math.Max(Given, (int)r.Fixed(4));
+- Given = Ints.Max(Given, (int)r.Fixed(4));
 + r.Fixed(4);
 
 a state that comes back brings its numbers back
 src/WasmCore/Snapshot.cs
-- Given = Math.Max(Given, (int)r.Fixed(4));
+- Given = Ints.Max(Given, (int)r.Fixed(4));
 + Given = (int)r.Fixed(4);
 
 a place in use is given again

@@ -1032,7 +1032,15 @@ static class Program
         // The write that failed took the refused one away. Here it is again.
         File.WriteAllBytes(second, six);
         picky.Keep("plugin", 7, good);
-        Check(File.Exists(first) && File.Exists(second), "a new one goes over the refused one, and the good one stays");
+        Same(
+            picky.Find("plugin")?.Name + ", " + picky.Find("plugin", 0, 6)?.Name,
+            "plugin 7, plugin 5",
+            "a new one goes over the refused one, and the good one stays"
+        );
+        File.WriteAllBytes(first, six);
+        File.Delete(second);
+        picky.Keep("plugin", 5, good);
+        Same(picky.Find("plugin")?.Name, "plugin 5", "a refused newer one keeps no older one out");
         // A newer one that does not start: the one before is still there. The next one goes over the older of the two.
         string two = cache + "-two";
         Directory.CreateDirectory(two);

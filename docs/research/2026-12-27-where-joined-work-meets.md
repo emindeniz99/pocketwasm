@@ -12,6 +12,8 @@ The tests are the parts `joined` and `component` of [test/AttackGuests2](../../t
 
 **3. My limits for steps had become loose.** The new core takes 8 % fewer steps for a start of Lua, so an engine that did its start twice went over the limit by 1 % only. They stand a quarter above today's numbers again.
 
+**4. One test looked away.** A planted fault got through: `Loader.Keep` takes a newer file for good though the game refuses it, writes over the last good version, and keeps an older one out. The code was right. The test counted two files and did not ask which. *It asks now,* and notices the fault. Another planted fault did not compile and so tested nothing; it does now.
+
 ## What held
 
 | | |
@@ -33,6 +35,10 @@ The tests are the parts `joined` and `component` of [test/AttackGuests2](../../t
 | JavaScript, Lua, the plugin, the crowd and chaos on IL2CPP, x64 | 276 tests, 0 wrong, 1 known |
 | `test/il2cpp.sh` with the specification, random modules, stacks, use and guests | 0 wrong |
 | `test/Versions`, with files of two older forms | 478 tests, 0 wrong |
-| planted faults of the guests | FAULTS |
+| `unity/check.sh` | passes |
+| planted faults of the guests | 195 of 197 noticed. The other two stood nowhere: the line they change is written with `Ints.Max` now. They are in their place again, and noticed |
+| planted faults of the core | 540 of 542 noticed. See 4 for the other two |
 
-I planted seven faults for the new tests. All are noticed but one, which changed nothing: its condition was never true.
+I planted seven faults for the new tests, by hand and not in the lists. Six are noticed. The seventh changed nothing: its condition was never true.
+
+Not run in this round: `test/check.sh` as a whole, the older parts `AttackGuests`, `Month` and `AttackOrder` on their own, and ARM64.
