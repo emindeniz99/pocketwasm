@@ -54,6 +54,58 @@ namespace Tests
             );
         }
 
+        // partner.wat, which can live in the store of somebody else.
+        public static WasmCore.Module Partner;
+
+        // What the first plugin holds, the second one could reach by its number.
+        public static void Second(byte[] file)
+        {
+            Kinds kinds = New();
+            var host = new GuestHost();
+            Imports imports = kinds.AddTo(new Imports(), host);
+            var module = new Module(file);
+            Same(new Instance(module, imports).Call("objects"), 0L, "the first plugin of a host");
+            Exception e = Fails(() => new Instance(module, imports).Call("objects"));
+            Is(
+                e is InvalidOperationException && e.Message.Contains("GuestHost for each instance"),
+                "a second plugin with the host of the first: " + e
+            );
+            e = Fails(() => kinds.AddTo(new Imports(), host));
+            Is(
+                e is InvalidOperationException && e.Message.Contains("GuestHost for each instance"),
+                "the host of the first for new imports: " + e
+            );
+        }
+
+        // Its trap is an error like others for the plugin that asked, also in one store.
+        public static void Partners(byte[] file)
+        {
+            foreach (bool one in new[] { false, true })
+            {
+                Kinds kinds = New();
+                Instance guest = Start(file, kinds);
+                var partner = new Instance(
+                    Partner,
+                    new Imports().Add("partner", "ask", ":", c => 0),
+                    one ? guest.Store : new Store()
+                );
+                bool asked = false;
+                kinds.Paying = () =>
+                {
+                    asked = true;
+                    partner.Call("trap");
+                };
+                // The check gives the line where it went wrong: the plugin has the error, and has not ended.
+                object line = null;
+                Exception e = Fails(() => line = guest.Call("members"));
+                Is(
+                    asked && e == null && !Equals(line, 0L),
+                    "the trap of a partner, one store " + one + ": line " + line + ", " + e
+                );
+                Same(guest.Call("values"), 0L, "the plugin after the trap of its partner, one store " + one);
+            }
+        }
+
         public static void Waits(string name, byte[] file)
         {
             Kinds kinds = New();

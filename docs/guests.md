@@ -100,6 +100,8 @@ var plugin = new Instance(module, game.AddTo(new Imports(), host));
 plugin.Call("sword");
 ```
 
+**Each instance gets a `GuestHost` of its own,** the next version of a plugin too. A second instance with the host of the first is an error, for it could reach the objects of the first by their numbers.
+
 A function that answers later needs `Begin` in place of `Call`, and `host.Update()` in each frame:
 
 ```csharp
@@ -181,6 +183,8 @@ scripts.Update(); // in each frame: answers that came
 
 `Run` gives the last value of the script, in Python that of its last line when it is an expression, `Call` what the function returns. An array of texts or of objects, such as `new[] { "a", "b" }`, is one argument; only an `object[]` is the list of them. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`. A script gives lists as arrays; a `Map` or a `Set` is an error.
 
+**Numbers.** A whole number of Lua or Python is a `long` in C#, one with a point a `double`. JavaScript has one kind of number, always a `double` here, and a `BigInt` is a `long`. So `(double)scripts.Call("price")` works for JavaScript and is an `InvalidCastException` for `return 30` in Lua; `Convert.ToInt32(scripts.Call("price"))` works for all. What one script gives can go to another one, and 42 stays 42. In your classes with `[Guest]` the type of the member counts, and none of this matters.
+
 **Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
 `plugins/guests/build.sh` makes the three engines:
@@ -217,7 +221,20 @@ scripts.Update(); // in each frame: answers that came
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
 
-**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. A function that calls itself without end is an error that the script can catch, and needs none of this.
+**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
+
+**Save the start** when your libraries take long:
+
+```csharp
+Instance engine = new SavedStart(path, 1).Start(module, imports, () => new Store(), first =>
+{
+    first.Call("_initialize"); // not for Python
+    scripts.First(first);
+    scripts.Run(library, "library.js");
+}, scripts.Use);
+```
+
+A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.Use` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.Use(Instance.Continue(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held, which mean nothing later, so save it while `host.Objects` is 0.
 
 ## Leave room for later
 
@@ -255,7 +272,7 @@ public sealed partial class Events
 ```
 
 - **Do not put `[Guest]` on the class that implements `IEventViews`.** Its `ShowView` takes a delegate, which no guest can give, and it trusts what it gets: the limits stand in the host before it. Put those checks into your class for guests.
-- **Never change a struct that players have.** A compiled plugin counts bytes, so a new field in `Offer` moves everything behind it, and an old plugin reads the wrong places without an error. Add a method with a new struct, `OffersWithPictures()`. For things that will grow for sure, give a list of a struct with two texts, name and value. Scripts read a struct by its names, so a new field does not disturb them.
+- **Never change a struct or an enum that players have.** A compiled plugin counts bytes, so a new field in `Offer` moves everything behind it, and an old plugin reads the wrong places without an error. It has a number for each name of an enum too. Add a method with a new struct, `OffersWithPictures()`. For things that will grow for sure, give a list of a struct with two texts, name and value. Scripts read a struct and an enum by their names, so a new one does not disturb them.
 - **`plugins/guests/grown.sh OLD.wit NEW.wit` finds this mistake** before your players do. Keep the `game.wit` of each version that you publish, and let your build compare them. It asks `wasm-tools` whether a plugin for the old file runs on the new one.
 - **A list of parts is an array of a struct** with `[Guest]`, and the part says in which other one it stands. A struct cannot contain itself.
 - **All members are always there, and `Has` says which of them work.** A compiled plugin does not start when the game lacks a function that it imports, whether it asks or not. Give it `new Imports { MissingFunctionsTrap = true }`: it starts, and only a call of a missing function ends in a trap. A script starts in any case.
@@ -291,7 +308,7 @@ A value is a byte for its kind, and then its content. Numbers have their lowest 
 | 0, 1, 2 | null, false, true | |
 | 3 | whole number | 4 bytes |
 | 4 | whole number | 8 bytes |
-| 5 | number | 8 bytes, a double |
+| 5 | number | 8 bytes, a double. For `Run` and `Call` JavaScript gives each number so |
 | 6, 7 | text in UTF-8, bytes | length in 4 bytes, then the bytes |
 | 8 | list | count in 4 bytes, then the values |
 | 9 | object with names | count in 4 bytes, then a text without its kind and a value for each |
@@ -302,12 +319,12 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 
 | The engine exports | |
 |---|---|
-| `guest_start(at, length)` | the names of all types and members, as text. guest.h reads it |
+| `guest_start(at, length, sum)` | the names of all types and members, as text, and a sum of them. guest.h reads it |
 | `guest_room(length)` | gives the place where C# may write so many bytes |
 | `guest_run(at, length)`, `guest_call(at, length)` | runs a script, calls a function. Gives the place of the answer, with its length before it |
 | `guest_done(number, at, length)` | an answer that came later |
 | `guest_collect()` | collects, so that forgotten objects go |
-| `guest_forget()` | the engine goes on from a saved state: the objects that it held are gone |
+| `guest_forget()` | the engine goes on from a saved state: the objects that it held are gone. Gives the sum that it started with |
 
 | It imports from `guest` | |
 |---|---|

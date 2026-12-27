@@ -337,7 +337,7 @@ src/WasmCore.Guests/GuestMemory.cs
 
 the trap of another plugin ends this one
 src/WasmCore.Guests/GuestMemory.cs
-- last == null || last.Store == caller.Store
+- last == null || last == caller
 + true
 
 half a letter is three signs
@@ -584,3 +584,53 @@ all types are walked through for each enum
 src/WasmCore.Guests/Generator/GuestGenerator.cs
 - if (from.TryGetValue(c.Code, out List<Shape> r)) return r; r =
 + List<Shape> r =
+
+a saved state of another version of the game goes on
+src/WasmCore.Guests/ScriptHost.cs
+- if ((int)instance.Function("guest_forget").Call() != Sum())
++ if ((int)instance.Function("guest_forget").Call() == 0 && false)
+
+the sum of the members is always the same
+src/WasmCore.Guests/ScriptHost.cs
+- r = unchecked(r * 31 + type.Sum);
++ r = unchecked(r * 31);
+
+a host takes a second plugin when it calls
+src/WasmCore.Guests/GuestMemory.cs
+- if (caller != null) throw Second(); caller = instance;
++ caller = instance;
+
+a host takes a second plugin for its imports
+src/WasmCore.Guests/GuestMemory.cs
+- if (caller != null) throw Second(); string start
++ string start
+
+the trap of a partner in the same store ends who asked
+src/WasmCore.Guests/GuestMemory.cs
+- last == null || last == caller
++ last == null || last.Store == caller.Store
+
+a whole number of Lua is a double
+src/WasmCore.Guests/Packed.cs
+- return Long(long.MinValue, long.MaxValue);
++ return (double)Long(long.MinValue, long.MaxValue);
+
+a number of JavaScript is a long now and then
+plugins/guests/quickjs.c
+- answers = 1;
++ answers = 0;
+
+a script inside of an answer changes the numbers behind it
+plugins/guests/quickjs.c
+- answers = had;
++ answers = 0;
+
+the engine that was cut off runs the next script
+src/WasmCore.Guests/ScriptHost.cs
+- isStopped = true; Back();
++ Back();
+
+an engine goes back only for the next script
+src/WasmCore.Guests/GuestHost.cs
+- Back(); // What an answer
++ // What an answer

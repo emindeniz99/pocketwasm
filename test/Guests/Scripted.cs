@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using WasmCore;
+using WasmCore.Generated;
 using static Tests.Checks;
 
 namespace Tests
@@ -100,6 +101,8 @@ namespace Tests
             Objects(l);
             Limits(l);
             States(l);
+            Versions(l);
+            Cut(l);
         }
 
         static void Values(Language l)
@@ -159,6 +162,46 @@ namespace Tests
             )
                 Same(Show(s.Run(l.Of(js, lua, python))), shown, l.Name + ", a value for C#, " + js);
             Same(Show(s.Call("add", 2, 3.5)), "5.5", l.Name + ", a call");
+            // JavaScript has one kind of number, and a BigInt. The others tell a whole number from one with a point.
+            foreach (
+                (string js, string lua, string python, object right) in new (string, string, string, object)[]
+                {
+                    ("42", "return 42", "42", l.Of("double", "long", "long")),
+                    ("[42][0] + 0.5", "return 42.5", "42.5", "double"),
+                    ("6 / 2", "return 6 // 2", "6 // 2", l.Of("double", "long", "long")),
+                    ("4.0", "return 4.0", "4.0", "double"),
+                    ("42n", "return 1 << 53", "1 << 53", "long"),
+                    ("2n ** 60n", "return 1 << 60", "1 << 60", "long"),
+                }
+            )
+                Same(
+                    s.Run(l.Of(js, lua, python)).GetType() == typeof(long) ? "long" : "double",
+                    right,
+                    l.Name + ", the type of " + l.Of(js, lua, python)
+                );
+            // A script inside of a value on its way changes nothing for what comes behind it.
+            if (l.Name == "JavaScript")
+            {
+                play.Kinds.Back = n => s.Run("" + n) + "";
+                var mixed = (object[])s.Run("[1, { get inner() { return kinds.back2(5, []) } }, 2]");
+                Is(
+                    mixed[0] is double && mixed[2] is double,
+                    "JavaScript, numbers around a script inside: " + Show(mixed)
+                );
+            }
+            s.Run(
+                l.Of(
+                    "globalThis.shown = s => 'gold ' + s.gold; 1",
+                    "function shown(s) return 'gold ' .. s.gold end",
+                    "def shown(s): return 'gold ' + str(s['gold'])"
+                )
+            );
+            // The state of a script goes to the next version through C#, and 42 stays 42.
+            Same(
+                Show(s.Call("shown", s.Run(l.Of("({gold: 42})", "return {gold = 42}", "{'gold': 42}")))),
+                "'gold 42'",
+                l.Name + ", a whole number by way of C#"
+            );
             foreach (
                 object one in new object[]
                 {
@@ -671,6 +714,85 @@ namespace Tests
                 )
             );
             Is(Error(() => play.Kinds.Back(1)) != null, l.Name + ", C# and scripts by turns without end");
+        }
+
+        // The kinds of a later version of the game, with a member more.
+        sealed class LaterKinds : IGuest
+        {
+            public GuestType Type { get; }
+
+            public LaterKinds(GuestType now)
+            {
+                Type = new GuestType(now.Root, now.Text + "\nm gift", now.Sum + 1, null, now.Uses);
+            }
+
+            public void Call(int member, Packed p) { }
+        }
+
+        static void Versions(Language l)
+        {
+            var play = new Play(l);
+            byte[] state = play.Engine.Save();
+            ScriptHost later = new ScriptHost().Give(new LaterKinds(((IGuest)play.Kinds).Type));
+            Imports imports = Play.Imports(l, later);
+            Traps(
+                TrapKind.Unlinkable,
+                "another version of the game",
+                () => later.Use(Instance.Continue(state, l.Module, imports)),
+                l.Name + ", a state with other members"
+            );
+            // The same object can start an engine anew, as SavedStart does it then.
+            var engine = new Instance(l.Module, imports);
+            Play.Begin(engine);
+            Is(Fails(() => later.First(engine)) == null, l.Name + ", a new start after that");
+        }
+
+        // The engine cannot go back while a partner in its store waits for the game.
+        static void Cut(Language l)
+        {
+            foreach (bool frame in new[] { false, true })
+            {
+                var play = new Play(l, 200000000);
+                play.Scripts.Run(l.Of("var x = 1", "x = 1", "x = 1"));
+                play.Scripts.Remember();
+                Pending answer = null;
+                var partner = new Instance(Compiled.Partner, new Imports().Add("partner", "ask", ":", c =>
+                    {
+                        answer = c.Wait();
+                        return 0;
+                    }), play.Engine.Store);
+                Execution waits = partner.Begin("wait");
+                Is(!waits.Run(1000) && waits.IsWaiting, l.Name + ", a partner waits");
+                Is(
+                    Error(() =>
+                        play.Scripts.Run(l.Of("x = 2; for (;;);", "x = 2 while true do end", "x = 2\nwhile True: pass"))
+                    )
+                        ?.Message.Contains("stopped") == true,
+                    l.Name + ", stopped beside a partner"
+                );
+                for (int i = 0; i < 2; i++)
+                {
+                    Exception e = Fails(() => play.Scripts.Run(l.Of("x", "return x", "x")));
+                    Is(
+                        e is InvalidOperationException && e.Message.Contains("goes back to what it remembered"),
+                        l.Name + ", a script in an engine that was cut off: " + e
+                    );
+                    play.Scripts.Update();
+                }
+                answer.Done();
+                Is(waits.Run(1000), l.Name + ", the partner has its answer");
+                if (frame)
+                {
+                    // A frame is enough: the next call of the partner comes too late to hold it up.
+                    play.Scripts.Update();
+                    partner.Begin("wait").Run(1000);
+                }
+                Same(
+                    Show(play.Scripts.Run(l.Of("x", "return x", "x"))),
+                    "1",
+                    l.Name + ", back behind the partner, by a frame " + frame
+                );
+            }
         }
 
         static void States(Language l)

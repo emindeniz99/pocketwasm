@@ -33,6 +33,13 @@ namespace WasmCore.Generated
             this.host = host;
         }
 
+        static Exception Second()
+        {
+            return new InvalidOperationException(
+                "this GuestHost has a plugin already, whose objects another one could reach; make a new GuestHost for each instance"
+            );
+        }
+
         static WasmTrap Trap(string message)
         {
             return new WasmTrap(TrapKind.Trap, message);
@@ -41,6 +48,8 @@ namespace WasmCore.Generated
         /// <summary>Adds a function for each line of the list: a name, a blank, and the registers. For the methods of an object type is its name for guests, else null.</summary>
         public void Add(Imports imports, string at, string type, string list, GuestCode code)
         {
+            if (caller != null)
+                throw Second();
             string start = type == null ? "" : "[method]" + type + ".";
             string[] lines = list.Split('\n');
             for (int i = 0; i < lines.Length && list != ""; i++)
@@ -88,6 +97,8 @@ namespace WasmCore.Generated
                 throw Trap("only a module with a memory can call this function");
             if (instance == caller)
                 return;
+            if (caller != null)
+                throw Second();
             caller = instance;
             memory = instance.Memory;
             realloc = null;
@@ -178,14 +189,14 @@ namespace WasmCore.Generated
             return o;
         }
 
-        /// <summary>Whether this is a trap of the guest itself, which ends it. One of another module that the game used is an error like others.</summary>
+        /// <summary>Whether this is a trap of the guest itself, which ends it. One of another module that the game used, in the same store too, is an error like others.</summary>
         public bool IsOwn(Exception e)
         {
 #if WASM_NO_TRACES
             return e is WasmTrap;
 #else
             Instance last = e is WasmTrap trap ? trap.Way?.Outermost : null;
-            return e is WasmTrap && (last == null || last.Store == caller.Store);
+            return e is WasmTrap && (last == null || last == caller);
 #endif
         }
 

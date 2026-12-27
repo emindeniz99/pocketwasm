@@ -346,7 +346,16 @@ static class Pages
         {
             var module = new Module(Bytes("lua.wasm"));
             //@ docs/guests.md: var scripts = new ScriptHost()
-            Is("a script with the class", answer, 46.0);
+            Is("a script with the class", answer, 46L);
+            string starts = "",
+                path = Path.GetFullPath("scripts.state"),
+                library = "function twice(x) return 2 * x end";
+            for (int i = 0; i < 2; i++)
+            {
+                starts += SavedScripts(game, module, path, library) + " ";
+                starts += File.Exists(path + ".0") || File.Exists(path + ".1");
+            }
+            Is("scripts from a saved start", starts, "42 True42 True");
             var events = new OneClass.Events(new OneClass.Screens());
             string code =
                 "return tostring(events:has('openScreen')) .. tostring(events:has('language')) .. tostring(events:openScreen('shop', '')) .. tostring(pcall(events.language, events))";
@@ -356,6 +365,14 @@ static class Pages
             scripts.First(engine);
             Is("blocks for events as one class", scripts.Run(code) + "", "truefalsetruefalse");
         }
+    }
+
+    static object SavedScripts(OneClass.Game game, Module module, string path, string library)
+    {
+        ScriptHost scripts = new ScriptHost().Give(game);
+        Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module);
+        //@ docs/guests.md: Instance engine = new SavedStart(
+        return scripts.Call("twice", 21);
     }
 
     static void Files()

@@ -7,7 +7,7 @@
   (memory (export "memory") 4 4)
   (global $place (mut i32) (i32.const 0))
   (global $room (mut i32) (i32.const 1024))
-  (func (export "guest_start") (param i32 i32) (result i32) (i32.const 1))
+  (func (export "guest_start") (param i32 i32 i32) (result i32) (i32.const 1))
   (func (export "guest_room") (param i32) (result i32) (global.get $room))
   ;; With a member in $uses, a script calls that one with the ten bytes at 2048, and every function that C# calls then traps.
   (global $uses (mut i32) (i32.const -1))
@@ -20,7 +20,7 @@
     (global.get $place))
   (func (export "guest_done") (param i32 i32 i32))
   (func (export "guest_collect"))
-  (func (export "guest_forget"))
+  (func (export "guest_forget") (result i32) (i32.const 0))
   (func (export "set") (param i32 i32) (global.set $place (local.get 0)) (global.set $room (local.get 1)))
   (func (export "send") (param i32 i32 i32 i32 i32) (result i32) (call $call (local.get 0) (local.get 1) (local.get 2) (local.get 3) (local.get 4)))
   (func (export "answer") (param i32) (call $answer (local.get 0)))

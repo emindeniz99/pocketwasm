@@ -16,11 +16,14 @@ static class Program
         }
 #endif
         byte[] file(string name) => File.ReadAllBytes(Path.Combine(a[0], name));
+        Compiled.Partner = new WasmCore.Module(file("partner.wasm"));
         Compiled.Good("Rust", file("rust.wasm"));
         Compiled.Waits("Rust", file("rust.wasm"));
         Compiled.Turns(file("rust.wasm"));
         Compiled.Good("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
+        Compiled.Second(file("c.wasm"));
+        Compiled.Partners(file("rust.wasm"));
         Compiled.Fails5000(file("c.wasm"));
         Compiled.Lies(file("lies.wasm"));
         Offered.Good(file("rust.wasm"));
