@@ -102,20 +102,22 @@ namespace EventSample
             }
             var on = new HashSet<string>();
             foreach (Order one in orders?.list ?? new Order[0])
-            {
-                About about = one == null ? null : game.Follow(one.name, Encoding.UTF8.GetBytes(one.order));
-                if (about == null)
-                    continue;
-                all.TryGetValue(about.name, out One was);
-                bool isLost = was != null && was.Host == null && Time.realtimeSinceStartup >= was.Since + Lost;
-                if (was != null && !was.IsDone && !isLost)
-                    // A new version waits for the next start of the game.
-                    was.Until = about.Until;
-                else if ((was == null || isLost || about.serial > was.About.serial) && about.IsOn(game.Now))
-                    Fetch(about);
-                if (game.Now < about.Until)
-                    on.Add(about.name);
-            }
+                try
+                {
+                    Follow(one, on);
+                }
+                // An order with an end that is no date, or a file that another program has: the other events begin all the same.
+                catch (Exception e)
+                    when (e is FormatException
+                        || e is ArgumentException
+                        || e is IOException
+                        || e is UnauthorizedAccessException
+                    )
+                {
+                    Debug.LogWarning(one.name + ": " + e.Message);
+                    // Its module stays for the next look.
+                    on.Add(one.name);
+                }
             // The other modules go from the phone, also those of events that ended while the player was away. What players got stays noted, for an event can come again.
             try
             {
@@ -124,6 +126,22 @@ namespace EventSample
                         File.Delete(kept);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        }
+
+        void Follow(Order one, HashSet<string> on)
+        {
+            About about = one == null ? null : game.Follow(one.name, Encoding.UTF8.GetBytes(one.order));
+            if (about == null)
+                return;
+            all.TryGetValue(about.name, out One was);
+            bool isLost = was != null && was.Host == null && Time.realtimeSinceStartup >= was.Since + Lost;
+            if (was != null && !was.IsDone && !isLost)
+                // A new version waits for the next start of the game.
+                was.Until = about.Until;
+            else if ((was == null || isLost || about.serial > was.About.serial) && about.IsOn(game.Now))
+                Fetch(about);
+            if (game.Now < about.Until)
+                on.Add(about.name);
         }
 
         void Fetch(About about)
@@ -163,7 +181,8 @@ namespace EventSample
                 {
                     Debug.LogWarning(about.name + ": " + e.Message);
                 }
-                if (module != null)
+                // Its time can be over by now, also by a newer order, and the answer of a server says what time it is.
+                if (module != null && about.IsOn(game.Now) && game.Now < one.Until)
                     Begin(one, module);
                 else
                     // The next look asks again.
