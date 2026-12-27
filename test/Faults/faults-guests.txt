@@ -321,9 +321,9 @@ src/WasmCore.Guests/GuestMemory.cs
 + throw;
 
 an answer for a call that was stopped
-src/WasmCore.Guests/GuestMemory.cs
-- if (run.IsDone) return;
-+ 
+src/WasmCore.Guests/GuestHost.cs
+- get { return Run != null && Run.IsDone; }
++ get { return false; }
 
 an answer costs a plugin nothing
 src/WasmCore.Guests/GuestMemory.cs
@@ -362,8 +362,8 @@ src/WasmCore.Guests/Generator/Shapes.cs
 
 two types with one name
 src/WasmCore.Guests/Generator/GuestGenerator.cs
-- if (taken.Add(wit)) break;
-+ if (taken.Add(wit) || i > 1) break;
+- if (!Files.IsTaken(script) && taken.Add(wit)) break;
++ if (!Files.IsTaken(script) && (taken.Add(wit) || i > 1)) break;
 
 casts are checked
 src/WasmCore.Guests/Generator/Writer.cs
@@ -558,7 +558,7 @@ src/WasmCore.Guests/GuestHost.cs
 an array of texts is the list of arguments
 src/WasmCore.Guests/ScriptHost.cs
 - if (arguments != null && arguments.GetType() != typeof(object[]))
-+ if (false)
++ if (arguments != null && arguments.GetType() == null)
 
 the name of an enum ends in the next one
 src/WasmCore.Guests/Packed.cs
@@ -582,8 +582,8 @@ src/WasmCore.Guests/Generator/Members.cs
 
 all types are walked through for each enum
 src/WasmCore.Guests/Generator/GuestGenerator.cs
-- if (from.TryGetValue(c.Code, out List<Shape> r)) return r; r =
-+ List<Shape> r =
+- if (names.TryGetValue(c.Code, out Dictionary<string, (string Wit, string Script)> r)) return r; r =
++ Dictionary<string, (string Wit, string Script)> r =
 
 Python takes compiled code of a script
 plugins/guests/python/python.c

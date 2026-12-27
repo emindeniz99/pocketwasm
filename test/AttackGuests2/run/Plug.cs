@@ -199,6 +199,13 @@ static class Plug
         }
         tests.Check("a plugin whose calls are stopped 20,000 times", last == "", "after " + i + ": " + last);
         tests.Same("questions of calls that were stopped", host.IsWaiting, false);
+
+        // Without Begin nothing can wait, so each call ends in the middle, with its stack in use.
+        p = Start(new Game(), new GuestHost());
+        for (i = 0; i < 20000; i++)
+            End(() => p.Call("work", 1, 3, -1));
+        tests.Same("a plugin whose plain calls fail 20,000 times", End(() => p.Call("spin", 10)), "");
+        tests.Same("what it says then", (uint)p.Call("spin", 10), want);
     }
 
     static void Shared(Tests tests)

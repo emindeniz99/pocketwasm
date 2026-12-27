@@ -70,7 +70,10 @@ def notice(fault, folder, filled):
     except subprocess.TimeoutExpired:
         return "it does not end"
     if run.returncode == 0:
-        return attack(copy, modules, program, file)
+        try:
+            return attack(copy, modules, program, file)
+        except subprocess.TimeoutExpired as e:
+            return "it does not end: " + Path(e.cmd[1]).name
     lines = (run.stdout + run.stderr).split("\n")
     return next((line for line in lines if line.startswith("WRONG") or "Unhandled" in line), lines[0])[:160]
 
