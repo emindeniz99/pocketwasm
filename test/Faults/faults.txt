@@ -2627,6 +2627,11 @@ Compiler.cs
 < if (g.Mutable || Type.IsReference(g.Type))
 > if (Type.IsReference(g.Type))
 
+a restored state takes the code of resume and suspend away
+Store.cs
+< if (Functions[i].Home?.Group == null)
+> if (true)
+
 a restored state leaves the code that has another number for a global
 Snapshot.cs
 < Store.Remake();

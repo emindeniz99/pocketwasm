@@ -105,6 +105,8 @@ fi
 if part pages; then
   # What the pages show, as somebody who copies it.
   start pages python3 "$here/Pages/pages.py"; wait_for pages
+  # The kit of docs/live-game.md, with the class on that page.
+  start live-game "$here/../samples/live-game/run.sh"; wait_for live-game
 fi
 if part languages; then
   # Programs of 14 languages. The first time downloads their tools, 900 MB.

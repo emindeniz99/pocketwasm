@@ -76,6 +76,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 | <a id="modules-from-a-server"></a>modules from a server, kept and signed | [In Unity](unity/server.md), [in C#](docs/use.md#modules-from-a-server) |
 | a new version of a plugin, of your app or of this package | [A new version](docs/new-version.md) |
 | the smallest app, and the rest from a server | [The smallest app](unity/settings.md#the-smallest-app) |
+| to ship it in a live game: a switch, 1 percent first, reports, check lists | [A live game](docs/live-game.md) |
 | to know why it runs in the editor and fails on a phone | [On the phone](unity/first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) |
 | **before you decide** | |
 | to know what a plugin of others can do, and what stays your work | [Plugins of others](docs/plugins-of-others.md) |
