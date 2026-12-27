@@ -1,8 +1,8 @@
 # Components that others published
 
-Can everybody who makes a plugin give it to your game as a component? 35 published ones were downloaded and tried, from registries and from the shop of an editor, and nobody wrote them for this engine. **All 35 load and start,** as [an ordinary module](publish-component.md) and with [the loader](components.md). 17 of them have a function that the test can call, and 16 answer it as they should. The last one traps, and it does so in wasmtime too.
+Can everybody who makes a plugin give it to your game as a component? 35 published ones were downloaded and tried, from registries and from the shop of an editor, and nobody wrote them for this engine. **All 35 load and start,** as [an ordinary module](publish-component.md) and with [the loader](components.md). 18 of them have a function that the test can call, and 17 answer it as they should. The last one traps, and it does so in wasmtime too.
 
-The other 18 only start here. Eleven are web servers, which wait for a request that a game never gets.
+The other 17 only start here. Eleven are web servers, which wait for a request that a game never gets.
 
 ## These were called
 
@@ -22,6 +22,7 @@ The other 18 only start here. Eleven are web servers, which wait for a request t
 | `yoshuawuyts/time` | JavaScript | 11,106, 3,580 | 10,979, 3,586 | 94 | 107 | 5.0 | gives the time |
 | `yoshuawuyts/fetch` | Rust | 18,124, 5,210 | 2,657, 1,074 | 33 | 51 | 6.0 | makes Markdown of a page |
 | `componentized/logging/to-stdout` | Rust, WASI 0.3 | 371, 93 | 223, 80 | 2.6 | 13 | 1.8 | writes a line |
+| `wasmcp/kv-store` | Rust | 183, 61 | 172, 61 | 2.1 | 11 | | keeps texts and numbers in `WasiKeyValue.cs` |
 | `html` of Zed | Rust | 310, 115 | 286, 114 | 3.8 | 11 | 0.6 | a plugin of the editor Zed: its first function |
 | `toml` of Zed | Rust | 361, 134 | 322, 126 | 4.2 | 12 | 0.6 | the same |
 | `dockerfile` of Zed | Rust | 439, 158 | 383, 147 | 4.5 | 16 | 0.6 | the same |
@@ -30,7 +31,7 @@ The first eleven are tools for chat programs from [Wassette](https://github.com/
 
 ## What the game needs for them
 
-- **Values:** all 17 have functions with texts, lists or records. [`ConvertedComponent.cs`](../plugins/components/join/README.md#talk-to-it) reads any of them and adds 20 KB to the app. When you know the functions while you build the game, none of the 17 needs it: publish with `-known`, and [a class with `[Guest]`](guests.md#call-what-a-plugin-offers) takes its place.
+- **Values:** all 18 have functions with texts, lists or records. [`ConvertedComponent.cs`](../plugins/components/join/README.md#talk-to-it) reads any of them and adds 20 KB to the app. When you know the functions while you build the game, 17 do without it: publish with `-known`, and [a class with `[Guest]`](guests.md#call-what-a-plugin-offers) takes its place. `kv-store` needs it, because it gives the game objects of its own.
 - **HTTP:** ten ask the game for it, also some that never use it. That is `WasiHttp.cs`, with a list of servers that you allow.
 - **Tasks:** `logging-to-stdout` is for WASI 0.3 and needs `ComponentTasks.cs`, 5 KB, also with `-known`.
 - **Your own functions:** a plugin made for another program asks for what that program gives. The three of Zed want functions of the editor, so a game would have to add those.
@@ -44,7 +45,6 @@ The first eleven are tools for chat programs from [Wassette](https://github.com/
 | `componentized/filesystem/chroot` | 3,113, 634 | 334, 97 | 4.0 | 21 | another component calls it for files |
 | `componentized/static-config/factory` | 39,791, 8,444 | 3,755, 1,110 | 34 | 64 | makes components |
 | `componentized/valkey/client` | 30,877, 5,962 | 3,572, 961 | 37 | 81 | needs sockets of WASI 0.3 |
-| `wasmcp/kv-store` | 183, 61 | 172, 61 | 2.1 | 11 | needs `wasi:keyvalue` 0.2.0-draft |
 | `wasmcp/tools-middleware` | 232, 71 | 225, 72 | 2.6 | 9.5 | a part of a server for tools |
 | `wasmcp/method-not-found` | 163, 52 | 161, 53 | 5.5 | 8.6 | the same |
 | `wasmcp/stdio-transport` | 462, 149 | 411, 143 | 4.3 | 9.7 | the same |

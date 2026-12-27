@@ -344,7 +344,7 @@ namespace WasmCore.Guests.Generator
                     wit = Shapes.Kebab(script);
                     if (c.Members.Any(m => m.Kebab == wit))
                         wit += s.Kind == Kind.Object ? "-object" : "-value";
-                    if (taken.Add(wit))
+                    if (!Files.IsTaken(script) && taken.Add(wit))
                         break;
                     script = plain + i;
                 }

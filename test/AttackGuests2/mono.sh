@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# mono.sh FOLDER [plug|js|lua|crowd|chaos]: run/ with Mono, the runtime of Unity's editor. FOLDER: the modules that run.sh made. Needs what ../mono.sh needs.
+# mono.sh FOLDER [plug|js|lua|python|crowd|chaos]: run/ with Mono, the runtime of Unity's editor. FOLDER: the modules that run.sh made. Needs what ../mono.sh needs.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; library=/usr/lib/mono/4.5; out="$(mktemp -d "${TMPDIR:-/tmp}/attack-guests2-mono.XXXX")"; analyzer="$(. "$core/bench/common.sh"; generator)"
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"

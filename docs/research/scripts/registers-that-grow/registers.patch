@@ -1,20 +1,20 @@
 diff --git a/projects/csharp-wasm-core/docs/how-it-works.md b/projects/csharp-wasm-core/docs/how-it-works.md
-index e4497aef7..9b6397982 100644
+index db58e6c74..b4611d371 100644
 --- a/projects/csharp-wasm-core/docs/how-it-works.md
 +++ b/projects/csharp-wasm-core/docs/how-it-works.md
-@@ -159,6 +159,7 @@ A count that is taken first and a check that throws after it was the most common
+@@ -161,6 +161,7 @@ A count that is taken first and a check that throws after it was the most common
  - **Where a trap was** is known because the main loop calls `Store.At` before it does something that can trap, and `Store.Trap` where it finds one itself. `Store.Call`, `Store.Go` and `Store.Enter` give the calls to the trap in the filter of a `catch` (`Store.Note`). .NET runs all filters before the first `finally`, IL2CPP one after the other, so the filter puts `depth` back itself.
  - **An exception of the module** (`throw`) goes through waiting functions in `Store.Unwind`, and through C# functions between them as a `WasmTrap` with the exception in it (`Store.Called`). When nobody catches it, it reaches the game with the kind `Exception`.
  - **An exception of a C# function** passes the module unchanged. No module can catch it.
 +- **Registers that grow** (`Store.Need`, and `Store.Reach` for the places of calls). The main loop keeps the array in a variable and never looks at the field again: a second assignment there cost all programs 13 percent as IL2CPP code. So it ends when a new array came (`Store.again`), and `Store.Further` begins it anew at the function that stands at `depth`. Whoever writes behind the registers of the last function calls `Need` first.
  - **A pause** leaves everything where it is: registers in `Store.Stack`, places in `Store.frames`. `Store.Pause` adds the last place, and `Store.Go` begins there. Other calls work above it. When another paused call begins or goes on, `Store.MakeRoom` moves the registers and frames of the first one to arrays (`Execution.Registers`, `Frames`) and brings them back later, at another place too: then it adds the difference to each `fp`. So at most one paused call lies on the stack, and `Store.apart` has the others, where the collector, `Joiner` and `Store.Notify` have to look as well. `Store.IsTurnOf` says who may go on, by the pile that begins at `Store.standing`. Until the call ends or `Execution.Stop` gives it up, `Instance.Save`, `Instance.Restore` and `Instance.Link` refuse (`Store.Idle`).
  - **A saved state** has memory, globals, tables and which segments are gone. It has no objects, no C# objects and no functions of others: `Instance.Save` refuses then. `SavedStart` keeps one in a file. What C# functions did at the first start does not happen again, and random numbers that the module drew stay the same.
- - **A joined module that left** leaves functions that trap at its numbers (`Store.Part`), and the next one of the same caller and type gets the number.
+ - **A joined module that left** leaves functions that trap at its numbers (`Store.Part`), and the next one of the same caller and type gets the number. So `Store.Runs` has to know each place where one of its functions can still go on: waiting frames, paused calls, stacks, and the function that calls the joiner right now, which is in no frame.
 diff --git a/projects/csharp-wasm-core/docs/net.md b/projects/csharp-wasm-core/docs/net.md
-index e49950583..4faac0b28 100644
+index 0ce3d14a4..a0c015e14 100644
 --- a/projects/csharp-wasm-core/docs/net.md
 +++ b/projects/csharp-wasm-core/docs/net.md
-@@ -170,7 +170,7 @@ async Task<string> Run(Customer customer, string text, CancellationToken gone)
+@@ -172,7 +172,7 @@ async Task<string> Run(Customer customer, string text, CancellationToken gone)
          if (++lines <= 20 && c.Int(1) <= 500) app.Logger.LogInformation("{Plugin} says {Text}", customer.Name, c.Text(0));
          return 0;
      });
@@ -23,7 +23,7 @@ index e49950583..4faac0b28 100644
      if (instance.Memory == null) throw new WasmTrap(TrapKind.Unlinkable, "the plugin exports no memory");
      byte[] bytes = Encoding.UTF8.GetBytes(text);
      int at = (int)instance.Call("make", bytes.Length);
-@@ -217,10 +217,9 @@ Limit: out of steps
+@@ -219,10 +219,9 @@ Limit: out of steps
  | | `shout` | QuickJS |
  |---|---:|---:|
  | reading the file, once | 0.9 ms | 6 ms |
@@ -50,10 +50,27 @@ index 2f688f8f0..13f1e80d4 100644
  
  ## Your day
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
-index bf698be6b..e0532bf8a 100644
+index 4723508c2..fb65b6f99 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
-@@ -654,7 +654,7 @@ namespace WasmCore
+@@ -111,7 +111,6 @@ namespace WasmCore
+             f.Constants = null;
+             if (keptCount > 0)
+                 Array.Copy(kept, f.Constants = new long[keptCount], keptCount);
+-            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
+             f.Cost = 1 + (L >> 3);
+             store.Longest = Math.Max(store.Longest, cn);
+ #if !WASM_NO_EXCEPTIONS
+@@ -122,6 +121,8 @@ namespace WasmCore
+             f.Wide = wide;
+ #endif
+             f.Code = made;
++            // Last: the main loop takes a function that has a size for one that has code. When .NET has no memory for the arrays above, the next call compiles it again.
++            f.Frame = Math.Max(L + max, f.Type.Results.Length) + 1;
+         }
+ 
+         void Translate(Function f)
+@@ -653,7 +654,7 @@ namespace WasmCore
          {
              if (n == v.Length)
              {
@@ -77,10 +94,10 @@ index 8eee27cc7..c23f27427 100644
  #if !WASM_NO_SIMD
              if (t.Wide)
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
-index 70f47f0d8..1a7b94945 100644
+index 52bac3a4f..cd1201e96 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
-@@ -272,32 +272,71 @@ namespace WasmCore
+@@ -274,32 +274,71 @@ namespace WasmCore
              frames[r + 2] = fp;
          }
  
@@ -166,7 +183,7 @@ index 70f47f0d8..1a7b94945 100644
          // f: any function of a module.
          void GoOn(Function f, int at, int bottom)
          {
-@@ -447,13 +486,8 @@ namespace WasmCore
+@@ -455,13 +494,8 @@ namespace WasmCore
                              }
                              if (!Called(to, at, f, pc, fp, bottom))
                              {
@@ -181,7 +198,7 @@ index 70f47f0d8..1a7b94945 100644
                                  goto Resume;
                              }
                              // It may have called a module that made its memory grow, or made another instance.
-@@ -462,10 +496,10 @@ namespace WasmCore
+@@ -471,10 +505,10 @@ namespace WasmCore
                          }
  
                          {
@@ -195,7 +212,7 @@ index 70f47f0d8..1a7b94945 100644
                              }
                              var frame = new Span<int>(frames, depth++ * 3, 3);
                              frame[0] = f.Address;
-@@ -499,26 +533,8 @@ namespace WasmCore
+@@ -508,26 +542,8 @@ namespace WasmCore
                          if (to.Host == null)
                              goto Enter;
                          Fuel -= pc;
@@ -225,11 +242,11 @@ index 70f47f0d8..1a7b94945 100644
  #if !WASM_NO_STACKS
                      case Op.StackResume:
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Limits.cs b/projects/csharp-wasm-core/src/WasmCore/Limits.cs
-index 2d2f0a27f..ed5ad9722 100644
+index 1a9400849..44ab08c21 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Limits.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Limits.cs
-@@ -9,10 +9,10 @@ namespace WasmCore
-         /// <summary>Bytes for memories, tables, compiled code and what is known of each function, for the whole store.</summary>
+@@ -10,10 +10,10 @@ namespace WasmCore
+         /// <para>In a browser a call also ends when C# throws away more than 256 MB beside this: nothing is given back there before the frame ends.</para></summary>
          public long Bytes = 256 << 20;
  
 -        /// <summary>The stack for parameters, variables and intermediate values of all running functions, 8 bytes each.</summary>
@@ -242,7 +259,7 @@ index 2d2f0a27f..ed5ad9722 100644
  
          /// <summary>How often a C# function that a module called may call into a module again. Each time takes 600 bytes of the thread's own stack as IL2CPP code, and what the C# function takes; the smallest thread of iOS has 512 KB. Lua needs one for each pcall inside a pcall, and allows 200 itself.
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Pause.cs b/projects/csharp-wasm-core/src/WasmCore/Pause.cs
-index 233991cc7..06af14458 100644
+index 88f6af9a9..fbecab2b0 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Pause.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Pause.cs
 @@ -274,8 +274,8 @@ namespace WasmCore
@@ -291,7 +308,7 @@ index 7593077a0..dc70bb73c 100644
  
  #if !WASM_NO_PIECES
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Stacks.cs b/projects/csharp-wasm-core/src/WasmCore/Stacks.cs
-index 87c270dfb..de4e9f2f6 100644
+index b1879f50e..082caed0a 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Stacks.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Stacks.cs
 @@ -387,6 +387,7 @@ namespace WasmCore
@@ -337,7 +354,7 @@ index 87c270dfb..de4e9f2f6 100644
              }
              for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
              if (d < bottom)
-@@ -517,8 +523,8 @@ namespace WasmCore
+@@ -518,8 +524,8 @@ namespace WasmCore
                  most = end;
              for (int i = 0; i < c.Calls; i += 3)
                  most = Math.Max(most, at + c.Frames[i + 2] + Functions[c.Frames[i]].Frame);
@@ -349,7 +366,7 @@ index 87c270dfb..de4e9f2f6 100644
              Array.Copy(c.Registers, 0, Stack, at, c.Size);
              Array.Clear(Stack, end, most - end);
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Store.cs b/projects/csharp-wasm-core/src/WasmCore/Store.cs
-index 6831b3bb6..2a79eb775 100644
+index 98d2567fc..bf1f48171 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Store.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Store.cs
 @@ -45,7 +45,8 @@ namespace WasmCore
@@ -478,17 +495,17 @@ index 6831b3bb6..2a79eb775 100644
              Stop(f, 0, fp);
              return false;
          }
-@@ -297,8 +363,7 @@ namespace WasmCore
+@@ -296,6 +362,9 @@ namespace WasmCore
+ #endif
              if (nesting > limits.Nesting)
                  Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
- #if !WASM_NO_PAUSE
--            if (depth > limits.Depth)
--                Fail.Limit("call stack exhausted");
++#if !WASM_NO_PAUSE
 +            Reach(depth);
- #endif
++#endif
              Arguments(f, arguments, at);
  #if !WASM_NO_PAUSE
-@@ -378,8 +443,7 @@ namespace WasmCore
+             // What cannot stop does not end where the steps of a frame do.
+@@ -379,8 +448,7 @@ namespace WasmCore
              if (Functions[f.Address] != f)
                  Fail.Trap("the function belongs to a joined module that is gone");
  #endif
@@ -498,7 +515,7 @@ index 6831b3bb6..2a79eb775 100644
              int n = 0;
              for (int i = 0; i < parameters.Length; i++)
              {
-@@ -455,8 +519,7 @@ namespace WasmCore
+@@ -456,8 +524,7 @@ namespace WasmCore
              }
  #endif
              int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
@@ -508,7 +525,7 @@ index 6831b3bb6..2a79eb775 100644
  #if !WASM_NO_GC
              if (crowded)
                  Collect(end);
-@@ -536,6 +599,7 @@ namespace WasmCore
+@@ -537,6 +604,7 @@ namespace WasmCore
              place = pc;
  #endif
              Fuel -= pc;
@@ -516,7 +533,7 @@ index 6831b3bb6..2a79eb775 100644
  #if WASM_NO_EXCEPTIONS
              CallHost(to, at, f.Home);
  #else
-@@ -569,6 +633,7 @@ namespace WasmCore
+@@ -570,6 +638,7 @@ namespace WasmCore
  #endif
              if (Fuel < 0)
                  Spend(0);
@@ -524,7 +541,7 @@ index 6831b3bb6..2a79eb775 100644
              Fuel = Math.Min(Fuel, MostFuel) + pc;
              int r = depth * 3;
              frames[r] = f.Address;
-@@ -581,16 +646,27 @@ namespace WasmCore
+@@ -582,16 +651,27 @@ namespace WasmCore
              Fuel += pc;
  #if !WASM_NO_PAUSE
              if (!Waits)
@@ -555,10 +572,10 @@ index 6831b3bb6..2a79eb775 100644
          internal static WasmTrap Converted(Exception e, bool runs = false)
          {
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Switching.cs b/projects/csharp-wasm-core/src/WasmCore/Switching.cs
-index 43907aee4..0120fc4aa 100644
+index 1b70d0fd5..30c37fff4 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Switching.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Switching.cs
-@@ -341,8 +341,7 @@ namespace WasmCore
+@@ -342,8 +342,7 @@ namespace WasmCore
          void Put(Suspended c, int at, int from, int count)
          {
              Append(c, from, count);
@@ -569,7 +586,7 @@ index 43907aee4..0120fc4aa 100644
  #if !WASM_NO_SIMD
              if (c.ValuesHigh != null)
 diff --git a/projects/csharp-wasm-core/test/Faults/faults.txt b/projects/csharp-wasm-core/test/Faults/faults.txt
-index df3b78ceb..4d203432e 100644
+index dfef4c8b5..2930a26b7 100644
 --- a/projects/csharp-wasm-core/test/Faults/faults.txt
 +++ b/projects/csharp-wasm-core/test/Faults/faults.txt
 @@ -532,8 +532,8 @@ Compiler.cs
@@ -583,18 +600,30 @@ index df3b78ceb..4d203432e 100644
  
  an exception of another store
  Store.cs
-@@ -587,8 +587,8 @@ Pause.cs
+@@ -585,6 +585,11 @@ Pause.cs
+ < if (nesting > 0) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
+ > if (nesting > 1) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
  
- a deep call above a paused one
- Store.cs
--< if (depth > limits.Depth) Fail
--> if (depth > limits.Depth + 5) Fail
++a deep call above a paused one
++Store.cs
 +< Reach(depth);
 +> ;
- 
++
  what an instruction takes more than a run has ends the call
  Interpreter.cs
-@@ -1687,8 +1687,8 @@ Pause.cs
+ < if (left >= 0) { Fuel = 0; return; }
+@@ -997,8 +1002,8 @@ Store.cs
+ 
+ a table that has no fuel to grow stays counted
+ Externs.cs
+-< if (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
+-> Store.Take(by * 4);\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);
++< if (pay) Store.Spend(was + by >> 2);\n\t\t\tStore.Drops(was * 4L);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
++> Store.Take(by * 4);\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tStore.Drops(was * 4L);\n\t\t\tArray.Resize(ref Items, was + (int)by);
+ 
+ a memory that has no fuel to grow stays counted
+ Memory.cs
+@@ -1692,8 +1697,8 @@ Pause.cs
  
  a call that is handed over costs nothing
  Interpreter.cs
@@ -605,7 +634,7 @@ index df3b78ceb..4d203432e 100644
  
  after a call that is handed over another function goes on
  Interpreter.cs
-@@ -1822,13 +1822,13 @@ Stacks.cs
+@@ -1827,13 +1832,13 @@ Stacks.cs
  
  a stack comes back where there is no room
  Stacks.cs
@@ -622,7 +651,7 @@ index df3b78ceb..4d203432e 100644
  
  what a paused call gets back is cleared
  Pause.cs
-@@ -1857,8 +1857,8 @@ Stacks.cs
+@@ -1862,8 +1867,8 @@ Stacks.cs
  
  a stack comes back where only its last function has room
  Stacks.cs
@@ -633,10 +662,10 @@ index df3b78ceb..4d203432e 100644
  
  C# makes a memory larger for a module and nobody pays
  Memory.cs
-@@ -2034,3 +2034,33 @@ one that was given up below others stays in the pile
- Pause.cs
- < y.Before = x.Before;
- > y.Before = y.Before;
+@@ -2099,3 +2104,33 @@ a piece of the memory is shorter than its places say
+ Memory.cs
+ < = new int[Piece >> 2];
+ > = new int[(Piece >> 2) - 1];
 +
 +the main loop goes on with the old registers after its own start of a function
 +Store.cs
@@ -668,10 +697,10 @@ index df3b78ceb..4d203432e 100644
 +< if (first == null && had == Stack)
 +> if (first == null)
 diff --git a/projects/csharp-wasm-core/test/Safety/Program.cs b/projects/csharp-wasm-core/test/Safety/Program.cs
-index 3aed1ab17..8e352098a 100644
+index 39f3c20a6..34c1a0e38 100644
 --- a/projects/csharp-wasm-core/test/Safety/Program.cs
 +++ b/projects/csharp-wasm-core/test/Safety/Program.cs
-@@ -3835,6 +3835,195 @@ static class Program
+@@ -4083,6 +4083,195 @@ static class Program
  #endif
      }
  
@@ -867,7 +896,7 @@ index 3aed1ab17..8e352098a 100644
  #if !WASM_NO_PAUSE
      // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
      static void Order()
-@@ -4011,6 +4200,7 @@ static class Program
+@@ -4259,6 +4448,7 @@ static class Program
          Deep();
          Order();
  #endif
@@ -876,10 +905,10 @@ index 3aed1ab17..8e352098a 100644
  #if WASM_PROPOSALS
          Proposals();
 diff --git a/projects/csharp-wasm-core/test/Stacks/Program.cs b/projects/csharp-wasm-core/test/Stacks/Program.cs
-index 133a5fdde..2f83637de 100644
+index c3d7e748a..465c5de77 100644
 --- a/projects/csharp-wasm-core/test/Stacks/Program.cs
 +++ b/projects/csharp-wasm-core/test/Stacks/Program.cs
-@@ -463,6 +463,26 @@ static class Program
+@@ -467,6 +467,26 @@ static class Program
                  return "no end";
              });
          }
@@ -907,13 +936,13 @@ index 133a5fdde..2f83637de 100644
          Execution other = one.Begin("sum", 1000);
          other.Run(100);
 diff --git a/projects/csharp-wasm-core/test/grows.txt b/projects/csharp-wasm-core/test/grows.txt
-index 8f959d51b..118f7d2a7 100644
+index 12f76bc14..d51782e0d 100644
 --- a/projects/csharp-wasm-core/test/grows.txt
 +++ b/projects/csharp-wasm-core/test/grows.txt
 @@ -1,3 +1,3 @@
 -core 65536
--tiny 105984
--full 163840
-+core 66560
-+tiny 107520
-+full 165376
+-tiny 106496
+-full 164864
++core 67072
++tiny 108032
++full 165888

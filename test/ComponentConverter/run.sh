@@ -24,7 +24,7 @@ P
   fi
 }
 # ---- the files
-for one in values bad two memories lone lends hogs things uses texts edges odd returns errors; do wasm-tools parse "$here/$one.wat" -o "$out/values/$one.wasm"; done
+for one in values bad two memories lone lends hogs things uses texts edges odd returns errors unknown; do wasm-tools parse "$here/$one.wat" -o "$out/values/$one.wasm"; done
 python3 - "$here/refuse.txt" "$out/values" <<'P'
 import sys
 with open(sys.argv[2] + "/refuse.txt", "w") as names:

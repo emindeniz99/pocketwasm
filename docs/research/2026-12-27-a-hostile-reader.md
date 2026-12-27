@@ -17,10 +17,10 @@
 
 | The page said | What was missing |
 |---|---|
-| WaaS takes 1.4 times as long | **We measured WaaS without its fast loop.** With the package Burst it uses another one, and its page puts that near our speed. We have no Unity editor here, so the number is still missing. The page says so |
+| WaaS is slower in most rows of the table | **We measured WaaS without its fast loop.** With the package Burst it uses another one, and its page puts that near our speed. We have no Unity editor here, so the number is still missing. The page says so |
 | WaaS adds 1.08 MB and WACS 1.94 | From a build for a PC and with another stripping level, beside our numbers for phones, and no script made them. `bench/engine-sizes.sh` does it for all in the same way now: 1.6 and 2.5 MB, or 1.0 and 1.8 with High. The old numbers flattered them, and a reader could not check either |
 | WACS starts QuickJS in 589 ms and not in 15 | True, 472 and 14 now, but not why: it compiles all functions first, and this core one at its first call |
-| Nothing about engines that compile | On a server or a PC they are many times as fast. The README names Wasmtime in its third sentence now |
+| Nothing about engines that compile | On a server or a PC they are many times as fast. The README names Wasmtime near its top now |
 | Nothing about the libraries that WACS makes ahead | The page on speed names them beside `tools/to-csharp` |
 
 ## Not proven
