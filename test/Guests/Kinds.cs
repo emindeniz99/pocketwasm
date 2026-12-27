@@ -295,7 +295,7 @@ namespace Tests
 
         public ValueTask Later() => new ValueTask(Task.CompletedTask);
 
-        public string Optional(string a, int b = 5, string? c = null, Rarity d = Tests.Rarity.Rare, float e = 1.5f) =>
+        public string Optional(string a, int b = 5, string? c = "none", Rarity d = Tests.Rarity.Rare, float e = 1.5f) =>
             a + b + (c ?? "-") + d + e.ToString(System.Globalization.CultureInfo.InvariantCulture);
     }
 }
