@@ -6,7 +6,7 @@ namespace WasmCore
     /// <summary>Whether a game takes a file. It gets the name and the version that the game asked for, and the bytes. Instead of false it may throw a <see cref="WasmTrap"/> that says why not.</summary>
     public delegate bool FileCheck(string name, int version, byte[] file);
 
-    /// <summary>Keeps downloaded modules in a folder. It does not download, because each game has its own way to do that. The last good file of a name stays until the next one is written whole.</summary>
+    /// <summary>Keeps downloaded modules in a folder. It does not download, because each game has its own way to do that. The two newest good files of a name stay: when the last one does not start, the one before is still there.</summary>
     public sealed class Loader
     {
         readonly string folder;
@@ -112,7 +112,7 @@ namespace WasmCore
             return module;
         }
 
-        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start, in the place of the one before. When a newer one is there that the game takes, that one stays: the slower of two downloads may be the older one. The module reads its functions out of the array later, so do not change the array.
+        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start. Call it when the module has started, which you read with <see cref="Read(string, int, byte[])"/>: of the older ones only the newest stays, so two bad versions in a row would push the last good one out. When a newer one is there that the game takes, nothing is written: the slower of two downloads may be the older one. The module reads its functions out of the array later, so do not change the array.
         /// An exception of the file system, an IOException or UnauthorizedAccessException such as for a full disk, passes to you; then use <see cref="Read"/>.</summary>
         /// <param name="last">As for <see cref="Find"/>: a kept file above it does not count as newer and goes.</param>
         public Module Keep(string name, int version, byte[] file, int last = int.MaxValue)
@@ -139,7 +139,8 @@ namespace WasmCore
                         return false;
                     }
                 },
-                last
+                last,
+                true
             );
             return module;
         }

@@ -87,12 +87,19 @@ It works without a thread, so also in a browser. While a call is paused:
 
 ## Modules from a server
 
-The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
+The loader keeps downloaded modules in a folder, which has to be there. The game says which files it takes; the last good one stays until the next is written whole, and beside it as the version before. `Find` gives null when there is none that the game takes, and `Keep` throws a `WasmTrap` for a file that it does not take. When a newer file is there that the game takes, `Keep` leaves that one, for the slower of two downloads may be the older one:
 
 ```csharp
 var loader = new Loader(Application.persistentDataPath, (name, version, file) => Hash(file) == hashFromMyConfiguration);
-Module quickjs = loader.Find("quickjs", 3) ?? loader.Keep("quickjs", 3, await Download("quickjs.wasm"));
+byte[] file = null;
+Module quickjs = loader.Find("quickjs", 3) ?? loader.Read("quickjs", 3, file = await Download("quickjs.wasm"));
+var instance = new Instance(quickjs, imports, store);    // and what your game calls first, such as _initialize
+if (file != null)
+    loader.Keep("quickjs", 3, file);
 ```
+
+**Start a new version before you keep it.** One that ends in its start would be there at each start of the game. When version 3 does not start, `loader.Find("quickjs", 0, 2)` gives the one before, if your check takes that one too: with a SHA-256, the configuration has to name both.
+A module can also end the game itself, such as with too much memory on an old phone. For that write down what you start, and clear it afterwards. [The component for Unity](../unity/server.md#a-version-that-does-not-start) does all this.
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](../tools/started/README.md).
 `instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).

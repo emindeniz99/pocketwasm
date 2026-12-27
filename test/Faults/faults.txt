@@ -490,6 +490,16 @@ Loader.cs
 < foreach (char c in name) if
 > foreach (char c in "") if
 
+the version before goes when a new one is kept
+TwoPlaces.cs
+< if (!keepsOlder || good < 0 || there >= version)
+> 
+
+a file of the same or a higher number stays beside a new one
+TwoPlaces.cs
+< if (!keepsOlder || good < 0 || there >= version)
+> if (!keepsOlder)
+
 two files of one name stay
 TwoPlaces.cs
 < File.Delete(path + "." + (1 - place));

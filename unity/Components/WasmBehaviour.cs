@@ -51,6 +51,11 @@ namespace WasmCore
         )]
         public int LowestVersion;
 
+        [Tooltip(
+            "The highest version to take, or 0 for any. With 1 here and in Lowest Version a team goes back from version 3 to 1"
+        )]
+        public int HighestVersion;
+
         [Tooltip("For Url: a download that takes longer is an error. 0: no limit")]
         public int TimeoutSeconds = 60;
 
@@ -99,13 +104,13 @@ namespace WasmCore
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.Continue</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
 
-        /// <summary>Comes once, when the module has started.</summary>
+        /// <summary>Comes when the module has started. Once, but for a module of a server whose first frame fails: then the version before starts in its place, and it comes again.</summary>
         public event Action<WasmBehaviour> Started;
 
         /// <summary>The module that runs, or null: not loaded yet, or an error. Its limits are those of this component.</summary>
         public Instance Instance { get; private set; }
 
-        /// <summary>What went wrong, as the Console shows it, or null. After an error in the function of a frame it is not called any more.</summary>
+        /// <summary>What went wrong, as the Console shows it, or null. After an error in the function of a frame it is not called any more. Also there when a new version did not start and the one before runs in its place: then <see cref="Instance"/> is not null.</summary>
         public string Error { get; private set; }
 
         /// <summary>The name for the Console: that of the asset, or the last part of the place.</summary>
@@ -190,6 +195,10 @@ namespace WasmCore
         {
             int version = Version(file);
             Check(version, file);
+            if (version > Highest)
+                throw new InvalidOperationException(
+                    "it is version " + version + ", and Highest Version is " + HighestVersion
+                );
             // Without a key too: a server or a cache on the way may still have the file of before.
             if (Math.Max(version, 0) < LowestVersion)
                 throw new InvalidOperationException(
@@ -200,6 +209,11 @@ namespace WasmCore
                         : "it is version " + version + ", and Lowest Version is " + LowestVersion
                 );
             return new Module(file, true, (long)Megabytes << 20);
+        }
+
+        int Highest
+        {
+            get { return HighestVersion == 0 ? int.MaxValue : HighestVersion; }
         }
 
         bool Check(int version, byte[] file)
@@ -238,9 +252,105 @@ namespace WasmCore
         // Null: the module has no name to be kept under. The validator has seen the file when it came. No folder of its own: the code of .NET that makes one weighs 4 KB.
         Loader Kept()
         {
-            return SignedName.Length == 0
-                ? null
-                : new Loader(Application.persistentDataPath, (name, version, file) => Check(version, file));
+            return SignedName.Length == 0 ? null : new Loader(Application.persistentDataPath, (name, version, file) =>
+                {
+                    found = version;
+                    return Check(version, file);
+                });
+        }
+
+        // A version is on trial from its start to the end of its first frame. For that time there is an empty file, its mark. So when the game itself ends in between, the next start finds the mark and does without this version once.
+        // The marks that this run of the game made: another component may have the same module on trial now. The only static field that changes, for it is about the process and not about a store.
+        static string marks = "";
+        int found, // the version that the loader looked at last
+            trial = -1,
+            failed = -1,
+            tries;
+        byte[] fresh; // came from the server and is kept after the trial
+
+        string MarkOf(int version)
+        {
+            return Application.persistentDataPath + "/trial-" + version + KeptName();
+        }
+
+        // Without room or rights on the device it goes without.
+        void Mark(int version, bool isOn)
+        {
+            try
+            {
+                if (isOn)
+                    File.Create(MarkOf(version)).Dispose();
+                else
+                    File.Delete(MarkOf(version));
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { }
+        }
+
+        void Try(Module module, int version)
+        {
+            trial = version;
+            tries++;
+            string mark = MarkOf(version);
+            bool isMine = marks.Contains(mark);
+            // The server may give the one that has just failed.
+            if (version == failed || !isMine && File.Exists(mark))
+            {
+                Fail("start it", "version " + version + " ended the last time. The next start tries it again");
+                EndTrial(false);
+                return;
+            }
+            if (!isMine)
+                marks += mark;
+            Mark(version, true);
+            Begin(module);
+        }
+
+        // Two versions at most in one start: after the wanted one the one before, or what the server has when none is there.
+        void EndTrial(bool isGood)
+        {
+            int version = trial;
+            byte[] file = fresh;
+            if (version < 0)
+                return;
+            trial = -1;
+            fresh = null;
+            // It may be below Lowest Version, for it ran until now.
+            Module old = isGood || tries > 1 ? null : Kept().Find(KeptName(), 0, version - 1);
+            if (old == null)
+            {
+                Mark(version, false);
+                Mark(failed, false);
+            }
+            if (!isGood)
+            {
+                Instance = null;
+                failed = version;
+                if (old != null)
+                {
+                    Warn("version " + version + " did not start, so version " + found + " runs");
+                    Try(old, found);
+                }
+                else if (tries < 2 && file == null)
+                    Ask();
+            }
+            else if (file != null)
+                // No room or no rights on the device: it runs, and the next start loads it again.
+                try
+                {
+                    // After a kept one that did not start, what the server gives is right, also with a lower number.
+                    Kept().Keep(KeptName(), version, file, tries > 1 ? version : Highest);
+                }
+                catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+                {
+                    Warn("could not keep it on the device, so the next start loads it again: " + e.Message);
+                }
+        }
+
+        // The object goes in the middle of a trial, such as with its scene. That says nothing about the version.
+        void OnDestroy()
+        {
+            if (trial >= 0)
+                Mark(trial, false);
         }
 #endif
 
@@ -263,22 +373,27 @@ namespace WasmCore
         void Download()
         {
 #if !WASM_NO_LOADER
-            Module kept;
-            try
-            {
-                kept = Kept()?.Find(KeptName(), LowestVersion);
-            }
-            catch (Exception e)
-            {
-                Fail("load it", e);
-                return;
-            }
-            if (kept != null)
-            {
-                Begin(kept);
-                return;
-            }
+            if (SignedName.Length > 0)
+                try
+                {
+                    Module kept = Kept().Find(KeptName(), LowestVersion, Highest);
+                    if (kept != null)
+                    {
+                        Try(kept, found);
+                        return;
+                    }
+                }
+                catch (Exception e)
+                {
+                    Fail("load it", e);
+                    return;
+                }
 #endif
+            Ask();
+        }
+
+        void Ask()
+        {
             var request = download = UnityEngine.Networking.UnityWebRequest.Get(Place);
             request.timeout = TimeoutSeconds;
             // Another server is none that you chose.
@@ -320,33 +435,24 @@ namespace WasmCore
                         return;
                     }
                     Module module;
+                    byte[] file = request.downloadHandler.data;
                     try
                     {
-                        byte[] file = request.downloadHandler.data;
                         module = Read(file);
-#if !WASM_NO_LOADER
-                        // No room or no rights on the device: it runs, and the next start loads it again.
-                        try
-                        {
-                            Kept()?.Keep(KeptName(), Math.Max(Version(file), 0), file);
-                        }
-                        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-                        {
-                            Debug.LogWarning(
-                                "WebAssembly: "
-                                    + ModuleName
-                                    + ": could not keep it on the device, so the next start loads it again: "
-                                    + e.Message,
-                                this
-                            );
-                        }
-#endif
                     }
                     catch (Exception e)
                     {
                         Fail("load it", e);
                         return;
                     }
+#if !WASM_NO_LOADER
+                    if (SignedName.Length > 0)
+                    {
+                        fresh = file;
+                        Try(module, Math.Max(Version(file), 0));
+                        return;
+                    }
+#endif
                     Begin(module);
                 }
             };
@@ -403,12 +509,7 @@ namespace WasmCore
                     && FrameFunction != "_start"
                     && made.Export("_start") is Function
                 )
-                    Debug.LogWarning(
-                        "WebAssembly: "
-                            + ModuleName
-                            + ": it is a program with a main, and nothing starts it. Write _start into Start Function",
-                        this
-                    );
+                    Warn("it is a program with a main, and nothing starts it. Write _start into Start Function");
 #endif
                 if (FrameFunction.Length > 0)
                 {
@@ -430,6 +531,9 @@ namespace WasmCore
             catch (Exception e)
             {
                 Fail(doing, e);
+#if !WASM_NO_URL && !WASM_NO_LOADER
+                EndTrial(false);
+#endif
                 return;
             }
             Started?.Invoke(this);
@@ -445,7 +549,13 @@ namespace WasmCore
                 download.Abort();
 #endif
             if (frame == null)
+            {
+#if !WASM_NO_URL && !WASM_NO_LOADER
+                if (Instance != null)
+                    EndTrial(true);
+#endif
                 return;
+            }
             try
             {
 #if !WASM_NO_PAUSE
@@ -464,6 +574,12 @@ namespace WasmCore
                 passed = Time.deltaTime;
                 SetSeconds();
                 frame.Call(frameArguments);
+#endif
+#if !WASM_NO_URL && !WASM_NO_LOADER
+#if !WASM_NO_PAUSE
+                if (running == null)
+#endif
+                    EndTrial(true);
 #endif
             }
             catch (Exception e)
@@ -498,6 +614,9 @@ namespace WasmCore
             running = null;
 #endif
             Fail("call " + FrameFunction + ", which is not called any more", e);
+#if !WASM_NO_URL && !WASM_NO_LOADER
+            EndTrial(false);
+#endif
         }
 
         void SetSeconds()
@@ -540,6 +659,11 @@ namespace WasmCore
 #endif
             Error = "WebAssembly: " + ModuleName + ": could not " + doing + ": " + why;
             Debug.LogError(Error, this);
+        }
+
+        void Warn(string text)
+        {
+            Debug.LogWarning("WebAssembly: " + ModuleName + ": " + text, this);
         }
 
         /// <summary>What the message cannot know: the tick of the page Project Settings > WebAssembly, or the field of the component. Nothing in a finished game.</summary>

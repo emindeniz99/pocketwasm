@@ -45,17 +45,20 @@ using WasmCore;
 using WasmCore.Converted;
 
 var loader = new Loader(Application.persistentDataPath, Signature.Of(publicKey));
-Module module = loader.Find("shop", 3) ?? loader.Keep("shop", 3, Download("shop.wasm"));
+byte[] file = null;
+Module module = loader.Find("shop", 3) ?? loader.Read("shop", 3, file = Download("shop.wasm"));
 var plugin = new ComponentInstance(new ComponentModule(module), game);
+if (file != null)
+    loader.Keep("shop", 3, file);    // only one that started
 ```
 
 From here on all is as with [the loader for components](components.md#call-it-from-c): `game` has the functions that the game gives, and `plugin.Call(...)` calls it. After `-known` you need only the `Module`, as for any other plugin.
 
 **What the phone keeps is safe:**
 
-- `Keep` writes the new file whole before it takes the place of the old one. When the app ends in the middle, the last good one is still there.
+- `Keep` writes the new file whole, and the version before stays beside it. When the app ends in the middle, the last good one is still there. When version 3 does not start, `loader.Find("shop", 0, 2)` gives the one before.
 - The signature is checked at each start, not only after the download. A file that somebody changed on the phone counts as none, and the game downloads it again.
-- The core checks the module once, in `Keep`. Later starts only compare its sum.
+- The core checks a module when it comes. Later starts only compare its sum.
 
 No expert has checked the code for signatures yet. [A SHA-256 in your configuration](use.md#modules-from-a-server) is the other way.
 

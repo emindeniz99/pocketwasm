@@ -14,6 +14,10 @@ cp "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/"
 # One that needs objects, exceptions and tail calls, made simple.
 "$here/../../test/needs.sh" cargo; "$here/../../tools/lower/build.sh" "$out/lower"; wasm-tools parse "$here/../../test/Lower/objects.wat" -o "$out/objects.wasm"; node "$out/lower/lower.mjs" "$out/objects.wasm" "$out/translated.wasm"
 wasm-tools parse -o "$out/component.wasm" - <<< '(component (import "log" (func $log)) (export "say" (func $log)))'
+# An event in five versions: 3 ends at its start, 4 and 6 in their first frame.
+for one in 1:: 3:unreachable: 4::unreachable 5:: 6::unreachable; do IFS=: read -r version start frame <<< "$one"
+  wasm-tools parse -o "$out/plain.wasm" - <<< "(module (import \"game\" \"seen\" (func \$seen)) (func (export \"start\") call \$seen $start) (func (export \"frame\") $frame) (func (export \"version\") (result i32) i32.const $version))"
+  node "$here/../../tools/sign.mjs" about event "$version" "$out/plain.wasm" "$out/event$version.wasm" > /dev/null; done
 echo 'this is no module' > "$out/text.wasm"
 node "$here/../../tools/sign.mjs" new-key "$out/key.pem" | sed -n 's/^base64: //p' | tr -d '\n' > "$out/key.txt"
 node "$here/../../tools/sign.mjs" "$out/key.pem" plugin 5 "$out/test.wasm" "$out/signed.wasm"

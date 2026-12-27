@@ -278,6 +278,8 @@ static class Pages
             count();
             return Task.FromResult(Bytes("plugin.wasm"));
         }
+        var imports = new Imports().Add("game", "say", "ii:", c => 0);
+        var store = new Store();
         //@ docs/use.md: var loader = new Loader(
         return quickjs;
     }

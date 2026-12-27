@@ -99,6 +99,9 @@ static class Program
                 FromFile,
                 Signed,
                 FromUrl,
+#if !WASM_NO_URL && !WASM_NO_LOADER
+                NewVersions,
+#endif
                 Prints,
                 Parts,
                 Translated,
@@ -593,6 +596,160 @@ static class Program
 #endif
     }
 
+#if !WASM_NO_URL && !WASM_NO_LOADER
+    // A team sends version 3, and it does not start. What the player has then, now and at the next starts, and how the team goes back.
+    static void NewVersions()
+    {
+        const string url = "https://example.com/event.wasm";
+        byte[] file(int version) => File.ReadAllBytes(Path.Combine(modules, "event" + version + ".wasm"));
+        string[] all(string end) => Directory.GetFiles("persistent", end);
+        int started = 0;
+        string trial = null;
+        Func<int, int, WasmBehaviour> go = (lowest, highest) =>
+        {
+            Scene.Clear();
+            Lines();
+            UnityWebRequest.Asked = started = 0;
+            var b = new GameObject().AddComponent<WasmBehaviour>();
+            (b.Source, b.Place, b.SignedName) = (WasmSource.Url, url, "event");
+            (b.LowestVersion, b.HighestVersion, b.StartFunction, b.FrameFunction) = (lowest, highest, "start", "frame");
+            b.Imports.Add("game", "seen", ":", c =>
+            {
+                trial = all("trial-*")[0]; // it is there before the module runs
+                return 0;
+            });
+            b.Started += x => started++;
+            Frames(5);
+            return b;
+        };
+        Func<WasmBehaviour, string> runs = b =>
+            (b.Instance == null ? "nothing" : b.Call("version") + "") + ", asked " + UnityWebRequest.Asked;
+        // The game itself ended in a trial of these versions, and it begins anew.
+        Action<int[]> dies = versions =>
+        {
+            foreach (int version in versions)
+                File.Create(trial.Replace(trial.Split('-')[1], version + "wasm")).Dispose();
+            typeof(WasmBehaviour).GetField("marks", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, "");
+        };
+
+        UnityWebRequest.Server[url] = file(1);
+        Is("version 1", runs(go(1, 0)) + all("*wasm-event-*").Length, "1, asked 11");
+        UnityWebRequest.Server[url] = file(3);
+        WasmBehaviour three = go(3, 0);
+        Is("version 3 ends at its start: the one before runs", runs(three), "1, asked 1");
+        string[] said = Lines().Split(" | ");
+        Is(
+            "and the Console has both",
+            said[0].Split('\n')[0] + (three.Error == said[0].Substring(7)) + said[1] + said.Length,
+            "Error: WebAssembly: event.wasm: could not call start: Trap: unreachableTrue"
+                + "Warning: WebAssembly: event.wasm: version 3 did not start, so version 1 runs2"
+        );
+        Is("the next start asks again", runs(go(3, 0)), "1, asked 1");
+        Is("the team goes back", runs(go(1, 0)) + Lines(), "1, asked 0");
+        UnityWebRequest.Server[url] = file(4);
+        Is("version 4 ends in its first frame", runs(go(4, 0)) + ", started " + started, "1, asked 1, started 2");
+        UnityWebRequest.Server[url] = file(5);
+        Is("version 5 is good, and the one before stays", runs(go(5, 0)) + all("*wasm-event-*").Length, "5, asked 12");
+        Is("the next start has it", runs(go(5, 0)) + Lines(), "5, asked 0");
+        Is("with Highest Version the team takes it back without a new number", runs(go(1, 1)), "1, asked 0");
+        Is("and forward again", runs(go(1, 0)), "5, asked 0");
+
+        const string ended = "Error: WebAssembly: event.wasm: could not start it: version ";
+        dies(new[] { 5 });
+        Is(
+            "the game ended in the start of 5: once without it",
+            runs(go(5, 0)) + Lines(),
+            "1, asked 0"
+                + ended
+                + "5 ended the last time. The next start tries it again"
+                + " | Warning: WebAssembly: event.wasm: version 5 did not start, so version 1 runs"
+        );
+        Is("then again", all("trial-*").Length + runs(go(5, 0)), "05, asked 0");
+        dies(new[] { 5, 1 });
+        three = go(5, 0);
+        Is(
+            "it ended in the one before too: once with nothing",
+            runs(three) + three.Error.Contains("version 1 ended"),
+            "nothing, asked 0True"
+        );
+        Is("then again, too", all("trial-*").Length + runs(go(5, 0)), "05, asked 0");
+        UnityWebRequest.Server[url] = file(6);
+        dies(new[] { 6 });
+        Is("it ended in one that the server gave", runs(go(6, 0)), "5, asked 1");
+        dies(new[] { 6 });
+        UnityWebRequest.Server[url] = file(5);
+        Is("and then the server has another one", runs(go(6, 0)), "nothing, asked 1");
+        Is("which is wanted", runs(go(5, 0)), "5, asked 0");
+        dies(new int[0]);
+        foreach (string left in all("trial-*"))
+            File.Delete(left);
+        Scene.Clear();
+        var again = new GameObject().AddComponent<WasmBehaviour>();
+        var beside = new GameObject().AddComponent<WasmBehaviour>();
+        foreach (WasmBehaviour b in new[] { again, beside })
+        {
+            (b.Source, b.Place, b.SignedName, b.StartFunction) = (WasmSource.Url, url, "event", "start");
+            b.Imports.Add("game", "seen", ":", c => 0);
+            // Unity calls Start of both before Update of the first.
+            Scene.Send(b, "Start");
+            b.HasStarted = true;
+        }
+        Frames(1);
+        Is("two of them in one frame", again.Call("version") + " " + beside.Call("version") + Lines(), "5 5");
+        again = new GameObject().AddComponent<WasmBehaviour>();
+        (again.Source, again.Place, again.SignedName) = (WasmSource.Url, url, "event");
+        again.Imports.Add("game", "seen", ":", c => 0);
+        again.Started += x => UnityEngine.Object.Destroy(x);
+        Frames(1);
+        Is("an object that goes in the middle of a trial", all("trial-*").Length, 0);
+
+        // A kept one that does not start any more, such as after an update of the app.
+        string name = Path.GetFileName(all("wasm-event-*").First());
+        name = name.Substring(0, name.Length - 2);
+        var loader = new Loader("persistent", null);
+        loader.Keep(name, 6, file(6));
+        Is("the kept one ends: the one before, and nobody is asked", runs(go(1, 0)), "5, asked 0");
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        loader.Keep(name, 6, file(6));
+        UnityWebRequest.Server[url] = file(1);
+        Is("the kept one ends, and there is none before: the server", runs(go(1, 0)), "1, asked 1");
+        Is("and what it gave stays", runs(go(1, 0)) + Lines(), "1, asked 0");
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        loader.Keep(name, 5, file(5));
+        UnityWebRequest.Server[url] = file(5);
+        dies(new[] { 5 });
+        three = go(5, 0);
+        Is(
+            "the game ended in the only one, and the server has the same: it does not run now",
+            runs(three)
+                + three.Error.EndsWith("version 5 ended the last time. The next start tries it again")
+                + all("trial-*").Length,
+            "nothing, asked 1True0"
+        );
+        Is("and at the next start it does", runs(go(5, 0)), "5, asked 0");
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        loader.Keep(name, 4, file(4));
+        UnityWebRequest.Server[url] = file(6);
+        Is(
+            "two tries and not a third",
+            runs(go(1, 0)) + ", started " + started + ", " + Lines().Split(" | ").Length,
+            "nothing, asked 1, started 2, 2"
+        );
+        UnityWebRequest.Server[url] = file(5);
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        Is(
+            "a server with one above Highest Version",
+            runs(go(1, 1)) + Lines(),
+            "nothing, asked 1Error: WebAssembly: event.wasm: could not load it: it is version 5, and Highest Version is 1"
+        );
+        Scene.Clear();
+    }
+#endif
+
     static void Prints()
     {
         WasmBehaviour b = Make("wasi", "", "_start");
@@ -879,7 +1036,10 @@ static class Program
         foreach (
             var (source, hidden) in new[]
             {
-                (WasmSource.Asset, "Place PublicKey SignedName LowestVersion TimeoutSeconds MostMegabytes"),
+                (
+                    WasmSource.Asset,
+                    "Place PublicKey SignedName LowestVersion HighestVersion TimeoutSeconds MostMegabytes"
+                ),
                 (WasmSource.File, "Asset TimeoutSeconds MostMegabytes"),
                 (WasmSource.Url, "Asset"),
             }
