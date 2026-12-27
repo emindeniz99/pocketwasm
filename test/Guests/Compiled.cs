@@ -88,6 +88,9 @@ namespace Tests
         public static void Fails5000(byte[] file)
         {
             Instance guest = Start(file, New());
+            // A component that was made plain again has no such export.
+            if (guest.Export("__stack_pointer") == null)
+                return;
             string last = "";
             for (int i = 0; i < 5000; i++)
                 last = Fails(() => guest.Call("nothing")).Message;

@@ -163,6 +163,14 @@ impl<'a> Made<'a> {
         f
     }
 
+    /// The trap for an exception that leaves the module. Its name says so among the calls of the trap, for without exceptions no engine can.
+    fn uncaught(&mut self) -> u32 {
+        if let Some(&f) = self.names.get("uncaught_exception") { return f }
+        let f = self.small(&[], &[], &[], vec![I::Unreachable]);
+        self.names.insert("uncaught_exception".to_string(), f);
+        f
+    }
+
     pub fn runtime(&mut self, name: &str) -> u32 {
         if let Some(&f) = self.names.get(name) { return f }
         let f = match name {
@@ -189,7 +197,7 @@ impl<'a> Made<'a> {
                 },
                 Payload::ImportSection(r) => for i in r.into_imports() {
                     let i = i.unwrap();
-                    match i.name { "roots" => functions.push(roots), "globals" => functions.push(globals), "whole" => functions.push(roots + 1), "box" => functions.push(roots + 2), "unbox" => functions.push(roots + 3), "handles" => handles = self.own_table("handles", Ref::EXTERNREF), "memory" => {}, n => constants.push(numbers.iter().find(|x| x.0 == n).unwrap().1) }
+                    match i.name { "clean" => functions.push(roots), "variables" => functions.push(globals), "whole" => functions.push(roots + 1), "box" => functions.push(roots + 2), "unbox" => functions.push(roots + 3), "handles" => handles = self.own_table("handles", Ref::EXTERNREF), "memory" => {}, n => constants.push(numbers.iter().find(|x| x.0 == n).unwrap().1) }
                 },
                 Payload::FunctionSection(r) => for t in r { let t = types[t.unwrap() as usize]; signatures.push(t); functions.push(self.reserve(t)) },
                 Payload::ExportSection(r) => for e in r { let e = e.unwrap(); self.names.insert(e.name.to_string(), functions[e.index as usize]); },
@@ -245,7 +253,7 @@ fn counted(e: &wasmparser::ConstExpr) -> Option<u64> {
     s.pop().map(|x| x.0)
 }
 
-/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. hide: the game sees only the first of the memories that it could see.
+/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. 0: 64 in front of objects, 512 in front of another memory, and none when no function of the module makes it larger. hide: the game sees only the first of the memories that it could see.
 pub struct Options { pub room: u64, pub hide: bool }
 
 /// The new module, and for places in its file those in the old one: the second is where each new instruction comes from.
@@ -331,12 +339,14 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let mut called: HashSet<(u32, u32)> = HashSet::new();
     let mut circle: HashSet<u32> = HashSet::new();
     let mut raw: Vec<(Vec<u32>, Vec<u32>, bool, Vec<u32>, Vec<u32>, bool)> = vec![];
+    let mut grows = false;
     for (_, b) in &bodies {
         let mut x = (vec![], vec![], false, vec![], vec![], false);
         for op in b.get_operators_reader().unwrap() {
             let op = op.unwrap();
             look(&op, &mut plan);
             match op {
+                O::MemoryGrow { .. } => grows = true,
                 O::Call { function_index } => x.0.push(function_index),
                 O::CallIndirect { type_index, table_index } => { x.1.push(type_index); called.insert((type_index, table_index)); }
                 O::CallRef { type_index } => x.1.push(type_index),
@@ -461,7 +471,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         }
     }
     let table_imports = m.plan.tables.len() as u32;
-    if objects { let t = m.plan.add_type(vec![V::I32; 5], vec![V::I32]); section.push(("lower", "roots", EntityType::Function(t))); let t = m.plan.add_type(vec![V::I32; 2], vec![V::I32]); section.push(("lower", "whole", EntityType::Function(t))); }
+    if objects { let t = m.plan.add_type(vec![V::I32; 3], vec![V::I32]); section.push(("lower", "clean", EntityType::Function(t))); let t = m.plan.add_type(vec![V::I32; 2], vec![V::I32]); section.push(("lower", "whole", EntityType::Function(t))); }
     if m.plan.boxes { let (a, b) = (m.plan.add_type(vec![V::I32], vec![V::Ref(Ref::EXTERNREF)]), m.plan.add_type(vec![V::Ref(Ref::EXTERNREF)], vec![V::I32])); section.push(("lower", "box", EntityType::Function(a))); section.push(("lower", "unbox", EntityType::Function(b))); }
 
     // One memory for all. The one that the game sees comes first, so that its places stay as they are. Behind each is room for what it may grow to, and at the end stand the objects. Without them the last memory grows as before.
@@ -473,13 +483,14 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let native = !objects && memories.len() == 1 && memories[0].page_size_log2.is_none_or(|p| p == 16);
     if native && memories[0].initial > 65536 || tables.iter().any(|t| t.ty.initial > u32::MAX as u64) { fail("more than 4 GB cannot be here") }
     m.plan.memories = memories.iter().map(|&ty| Memory { ty, base: 0, limit: None, most: 0, last: false }).collect();
+    let room = if options.room > 0 { options.room } else if !grows { 0 } else if objects { 64 } else { 512 };
     let (mut next, mut needed) = (0u64, 0u64);
     for (n, &k) in order.iter().enumerate() {
         let last = !objects && n == order.len() - 1;
         let p = &m.plan.memories[k];
         let (page, first) = (p.page(), p.bytes());
         let most = p.ty.maximum.unwrap_or(u64::MAX).min(u64::MAX >> page) << page;
-        let most = if last { most.min((65535 << 16) - next) } else { most.min(options.room << 16).max(first) };
+        let most = if last { most.min((65535 << 16) - next) } else { most.min(room << 16).max(first) };
         if next + first > 65535 << 16 && !native { fail("its memories have more than 4 GB together") }
         let limit = if native { None } else { Some(m.global(V::I32, true, I::I32Const(first as i32))) };
         let p = &mut m.plan.memories[k];
@@ -510,13 +521,11 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     if m.plan.escapes.contains(&true) { for t in circle { if let (Some(n), false) = (m.plan.tables[t as usize].to, touched_tables.contains(&t) || t < table_imports || exports.iter().any(|e| e.kind == ExternalKind::Table && e.index == t)) { m.tables.push(Ref::FUNCREF); m.twins.insert(n, m.first_table + m.tables.len() as u32 - 1); } } }
 
     // Globals: a first value that is one number stays, and the rest is counted at the start.
-    let mut late = vec![];
     for (k, (g, host)) in import_globals.iter().enumerate() {
         let low = m.plan.low(g.content_type);
         let to = if low == [*host] { vec![k as u32] } else {
             if g.mutable { fail("an imported global that changes and has a reference is not known here yet") }
             let t = m.global(low[0], true, I::I32Const(-1));
-            late.push(t);
             vec![t]
         };
         m.plan.globals.push(Global { ty: g.content_type, to, imported: true });
@@ -576,10 +585,10 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         for f in m.plan.slot_list.clone() { let t = &m.plan.list[m.plan.signatures[f as usize] as usize]; block.push(m.plan.ranges[&t.id].0) }
     }
     let heap = (m.plan.base + TYPES + 4 * block.len() as u32 + 0xffff) >> 16 << 16;
-    let empty = m.plan.add_type(vec![], vec![]);
     let marks = if objects {
-        let marks = m.reserve(empty);
-        m.collector(roots, marks, &[("base", m.plan.base), ("types", m.plan.base + TYPES), ("stack", m.plan.base + BUFFERS), ("stack_end", m.plan.base + TYPES), ("heap", heap)]);
+        let number = m.plan.add_type(vec![], vec![V::I32]);
+        let marks = m.reserve(number);
+        m.collector(roots, marks, &[("base", m.plan.base), ("heap", heap)]);
         Some(marks)
     } else { None };
 
@@ -616,9 +625,6 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         m.put(w, plain(&locals, code));
         m.functions[f as usize] = w;
     }
-    for (k, t) in late.iter().enumerate() {
-        let _ = (k, t);
-    }
 
     // What the game calls. It may have other types than the function inside, and an exception that comes out of it is a trap.
     // A function in a table that the game sees is called by the module too, and then the exception goes on. So a global says whether the module runs already. After a trap it still says so, until the game calls an exported function. Neither runs with an exception on the way, so what a trap left of one goes.
@@ -644,7 +650,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             if throws {
                 c.extend([I::LocalGet(was), I::GlobalSet(inside), I::GlobalGet(tag)]);
                 if table { c.extend([I::I32Eqz, I::LocalGet(was), I::I32Or, I::I32Eqz]) }
-                c.extend([I::If(wasm_encoder::BlockType::Empty), I::I32Const(0), I::GlobalSet(tag), I::Unreachable, I::End]);
+                c.extend([I::If(wasm_encoder::BlockType::Empty), I::I32Const(0), I::GlobalSet(tag), I::Call(m.uncaught()), I::Unreachable, I::End]);
             }
             let mut locals = if throws { vec![V::I32] } else { vec![] };
             let or = flat(m, old.results());
@@ -789,19 +795,21 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     drop(b);
     let begin = if out.is_empty() { start.map(|s| direct[s as usize]).filter(|_| !m.plan.throws[start.unwrap() as usize]) } else { None }.or_else(|| if out.is_empty() && start.is_none() { None } else {
         let mut c = out;
-        if let Some(s) = start { c.push(I::Call(direct[s as usize])); if m.plan.throws[s as usize] { let t = m.tag(); c.extend([I::GlobalGet(t), I::If(wasm_encoder::BlockType::Empty), I::Unreachable, I::End]) } }
+        if let Some(s) = start { c.push(I::Call(direct[s as usize])); if m.plan.throws[s as usize] { let (t, u) = (m.tag(), m.uncaught()); c.extend([I::GlobalGet(t), I::If(wasm_encoder::BlockType::Empty), I::Call(u), I::Unreachable, I::End]) } }
         Some(m.small(&[], &[], &locals, c))
     });
 
     if let Some(f) = marks {
-        let mark = m.names["mark"];
         let mut c = vec![];
         let mut list: Vec<u32> = vec![];
         for g in &m.plan.globals { if matches!(g.ty, ValType::Ref(r) if matches!(m.plan.kind(r.heap_type()), Kind::Object | Kind::Extern)) { list.extend(&g.to) } }
         list.extend(m.plan.tables.iter().filter_map(|t| t.array));
         list.extend(m.plan.segments.values());
         list.sort();
-        for g in list { c.extend([I::GlobalGet(g), I::Call(mark)]) }
+        // They stand in a row for the game, which cannot see them.
+        if list.len() > ((TYPES - BUFFERS) / 4) as usize { fail("it has more than 65,536 variables with objects") }
+        for (k, g) in list.iter().enumerate() { c.extend([I::I32Const((m.plan.base + BUFFERS) as i32 + 4 * k as i32), I::GlobalGet(*g), I::I32Store(mem(0, 2))]) }
+        c.push(I::I32Const(list.len() as i32));
         m.put(f, plain(&[], c));
     }
 
@@ -818,7 +826,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     }
 
     // The game can make an array for a function that takes one.
-    if objects && exports.iter().any(|e| e.kind == ExternalKind::Func && matches!(&types[types.core_type_at_in_module(m.plan.signatures[e.index as usize])].composite_type.inner, CompositeInnerType::Func(f) if f.params().iter().any(|t| matches!(t, ValType::Ref(r) if m.plan.kind(r.heap_type()) == Kind::Object)))) { export_section.export("lower.array", ExportKind::Func, m.names["game_array"]); }
+    if objects && exports.iter().any(|e| e.kind == ExternalKind::Func && matches!(&types[types.core_type_at_in_module(m.plan.signatures[e.index as usize])].composite_type.inner, CompositeInnerType::Func(f) if f.params().iter().any(|t| matches!(t, ValType::Ref(r) if m.plan.kind(r.heap_type()) == Kind::Object)))) { export_section.export("lower.array", ExportKind::Func, m.names["game_array"]); export_section.export("lower.in", ExportKind::Func, m.names["in"]); }
 
     let game = m.plan.slot_list.clone();
     let game: Option<Vec<u32>> = m.table_names.contains_key("shown").then(|| game.iter().map(|&f| wrap(&mut m, f, true)).collect());
@@ -904,9 +912,10 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     }
     if !block.is_empty() { d.active(0, &ConstExpr::i32_const((m.plan.base + TYPES) as i32), block.iter().flat_map(|x| x.to_le_bytes()).collect::<Vec<u8>>()); }
     out.section(&DataCountSection { count: d.len() }).section(&code).section(&d);
-    if !old_names.is_empty() {
-        let mut names: std::collections::BTreeMap<u32, String> = m.names.iter().map(|(n, &f)| (f, format!("lower.{n}"))).collect();
-        for &(f, n) in &old_names { if let Some(&to) = direct.get(f as usize) { names.insert(to, n.to_string()); if inner[f as usize] != to { names.insert(inner[f as usize], n.to_string()); } } }
+    let mut names: std::collections::BTreeMap<u32, String> = m.names.iter().filter(|(n, _)| !old_names.is_empty() || *n == "uncaught_exception").map(|(n, &f)| (f, format!("lower.{n}"))).collect();
+    if !names.is_empty() || !old_names.is_empty() {
+        let around: HashMap<u32, u32> = m.game.iter().map(|(&(f, _), &w)| (f, w)).collect();
+        for &(f, n) in &old_names { if let Some(&to) = direct.get(f as usize) { names.insert(to, n.to_string()); if inner[f as usize] != to { names.insert(inner[f as usize], n.to_string()); } if let Some(&w) = around.get(&f) { names.insert(w, n.to_string()); } } }
         let mut map = wasm_encoder::NameMap::new();
         for (f, n) in &names { map.append(*f, n) }
         let mut section = wasm_encoder::NameSection::new();

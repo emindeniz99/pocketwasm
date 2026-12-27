@@ -29,6 +29,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Kept modules | 3.7 | 2.9 |
 | Programs for threads | 3.2 | 3.0 |
 | The browser's engine | 0.3 | 0.1 |
+| Translated modules | 7.8 | 5.8 |
 | Signed modules | 5.1 | 9.2 |
 | One class for all guests | 42.5 | 36.1 |
 | Plugins for them | 12.2 | 8.5 |

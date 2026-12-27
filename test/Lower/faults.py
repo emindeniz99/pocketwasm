@@ -16,7 +16,7 @@ os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 work = Path(tempfile.mkdtemp(prefix="faults.", dir=cache / "lower"))
 TICKS = "WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
 # Of the official tests those that are about something that is translated.
-FILES = "br_on_null call_indirect call_ref data elem exceptions_throw exceptions_throw_ref exceptions_try_table gc_array gc_array_copy gc_array_fill gc_array_init_data gc_array_init_elem gc_array_new_data gc_array_new_elem gc_br_on_cast gc_br_on_cast_fail gc_extern gc_i31 gc_ref_cast gc_ref_eq gc_ref_test gc_struct gc_type-subtyping memory64_memory64 memory64_memory_grow64 multi-memory_load0 multi-memory_memory_copy0 multi-memory_memory_grow multi-memory_store1 multi-memory_memory-multi ref_null return_call return_call_indirect return_call_ref simd_simd_address simd_simd_i8x16_arith simd_simd_i16x8_arith simd_simd_memory-multi simd_simd_store table table_grow".split()
+FILES = "br_on_null call_indirect call_ref data elem exceptions_throw exceptions_throw_ref exceptions_try_table gc_array gc_array_copy gc_array_fill gc_array_init_data gc_array_init_elem gc_array_new_data gc_array_new_elem gc_br_on_cast gc_br_on_cast_fail gc_extern gc_i31 gc_ref_cast gc_ref_eq gc_ref_test gc_struct gc_type-subtyping memory64_memory64 memory64_memory_grow64 multi-memory_load0 multi-memory_memory_copy0 multi-memory_memory_grow multi-memory_store1 multi-memory_traps0 multi-memory_memory-multi ref_null return_call return_call_indirect return_call_ref simd_simd_address simd_simd_i8x16_arith simd_simd_i16x8_arith simd_simd_memory-multi simd_simd_store table table_grow".split()
 
 
 def run(*command, **more):
@@ -96,7 +96,7 @@ for part in (here / "faults.txt").read_text().split("\n\n")[1:]:
 if len(sys.argv) > 1:
     faults = [f for f in faults if sys.argv[1] in f[0]]
 random = []
-for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.js", "simd exceptions", 300), ("make.js", "simd tail exceptions memories", 300), ("make.js", "exceptions", 300), ("make.js", "simd operations", 30))):
+for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.js", "simd exceptions", 300), ("make.js", "simd tail exceptions memories", 300), ("make.js", "exceptions", 300), ("make.js", "simd operations", 30), ("make.js", "tail", 1500))):
     file = work / ("random%d.txt" % k)
     file.write_text(run("node", "--experimental-wasm-exnref", project / "test/Random" / script, 4000 + k, count, parts).stdout)
     random.append(file)

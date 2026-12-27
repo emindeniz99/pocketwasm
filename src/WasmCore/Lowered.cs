@@ -11,7 +11,7 @@ namespace WasmCore
         {
             HostFunction all = Do;
             return imports
-                .Add("lower", "roots", "iiiii:i", all)
+                .Add("lower", "clean", "iii:i", all)
                 .Add("lower", "whole", "ii:i", all)
                 .Add("lower", "box", "i:e", all)
                 .Add("lower", "unbox", "e:i", all);
@@ -21,8 +21,12 @@ namespace WasmCore
         static long Do(Call c)
         {
             int n = c.Count;
-            if (n == 5)
-                return c.Roots();
+            if (n == 3)
+            {
+                // What the running functions hold a module cannot tell in WebAssembly. Here all variables of all calls of a store stand in a few arrays. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.
+                c.Clean();
+                return 0;
+            }
             if (n == 2)
             {
                 // A call from C# into the module is never paused, so what its collector may not leave half done comes through here.
@@ -52,9 +56,9 @@ namespace WasmCore
             return f.Type.Key == type.Key;
         }
 
-        internal long Roots()
+        internal void Clean()
         {
-            return store.Roots(Memory, Int(0), Int(1), Int(2), Int(3), Int(4), at);
+            store.Clean(Memory, (uint)Int(0), (uint)Int(1), Int(2), at);
         }
 
 #if !WASM_NO_GC
@@ -75,63 +79,6 @@ namespace WasmCore
 
     partial class Store
     {
-        // What the running functions hold. A module cannot tell in WebAssembly, and here all variables of all calls of a store stand in one array, or in one for each stack and each paused call whose place another one took. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.
-        // from..to of the heap; where the numbers go that may be references to there, room for how many with the 0 behind them, and which register is next. Gives the next one, or 0 after the last.
-        internal long Roots(Memory memory, int from, int to, int place, int room, int i, int size)
-        {
-            long[] registers = Stack;
-            int begins = 0,
-                end = place + 4 * room - 4;
-#if !WASM_NO_PAUSE
-            int k = 0;
-#endif
-#if !WASM_NO_STACKS
-            int n = 0;
-#endif
-            // A module of strangers may ask for anything.
-            while (i >= 0)
-            {
-                Spend(Math.Max(0, size - i + begins) >> 3);
-                for (; i - begins < size && place < end; i++)
-                {
-                    int x = (int)registers[i - begins];
-                    if ((uint)(x - from) < (uint)(to - from) && (x & 7) == 7)
-                    {
-                        memory.WriteInt(place, x);
-                        place += 4;
-                    }
-                }
-                if (i - begins < size)
-                    break;
-                begins += size;
-#if !WASM_NO_PAUSE
-                if (k < apartCount)
-                {
-                    registers = apart[k].Registers;
-                    size = apart[k++].Size;
-                    continue;
-                }
-#endif
-#if !WASM_NO_STACKS
-                if (n < stackCount)
-                {
-                    Stacks.One one = stacks[n++];
-                    // The registers of an open one are among those above. One that did not begin has its argument.
-                    registers = one.First != null ? new long[] { one.Argument } : one.Registers;
-                    size =
-                        one.IsOpen ? 0
-                        : one.First != null ? 1
-                        : one.Size;
-                    continue;
-                }
-#endif
-                i = 0;
-                break;
-            }
-            memory.WriteInt(place, 0);
-            return i;
-        }
-
 #if WASM_NO_GC
         // Objects of C# that a module got as an externref, for the languages that take their texts from the game: Dart and Java. Without the core's own objects such a reference is any number of 32 bits, and these are the numbers from First on.
         // The lowest numbers of all are those that a module gives out for objects of its own.
@@ -171,29 +118,14 @@ namespace WasmCore
         void Sweep(int used)
         {
             var kept = new object[given.Length];
-            long all = used + globalCount + given.Length;
-            for (int i = 0; i < used; i++)
-                Keep((int)Stack[i], kept);
-#if !WASM_NO_PAUSE
-            for (int i = 0; i < apartCount; i++)
+            long all = globalCount + given.Length;
+            long[] registers;
+            for (int i = 0; (registers = RegistersOf(i, used, out int size)) != null; i++)
             {
-                all += apart[i].Size;
-                for (int k = 0; k < apart[i].Size; k++)
-                    Keep((int)apart[i].Registers[k], kept);
+                all += size;
+                for (int k = 0; k < size; k++)
+                    Keep((int)registers[k], kept);
             }
-#endif
-#if !WASM_NO_STACKS
-            // The registers of an open one are among those above, and one that did not begin has only a number.
-            for (int i = 0; i < stackCount; i++)
-            {
-                Stacks.One one = stacks[i];
-                if (one.IsOpen || one.First != null)
-                    continue;
-                all += one.Size;
-                for (int k = 0; k < one.Size; k++)
-                    Keep((int)one.Registers[k], kept);
-            }
-#endif
             for (int i = 0; i < globalCount; i++)
                 Keep((int)Globals[i], kept);
             for (int i = 0; i < tableCount; i++)

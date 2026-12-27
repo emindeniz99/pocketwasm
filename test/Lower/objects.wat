@@ -4,6 +4,7 @@
   (type $list (array (mut (ref null $node))))
   (type $bytes (array (mut i8)))
   (type $texts (array (mut externref)))
+  (type $numbers (array (mut i64)))
   (type $leaf (func (param i32) (result i32)))
   (tag $t (param (ref null $node)))
   (global $kept (mut (ref null $node)) (ref.null $node))
@@ -67,8 +68,21 @@
   (func $deep (export "deep") (param $n i32) (result i32) (local $a (ref null $node))
     (local.set $a (struct.new $node (ref.null $node) (local.get $n) (ref.null $node)))
     (i32.add (if (result i32) (local.get $n) (then (call $deep (i32.sub (local.get $n) (i32.const 1)))) (else (i32.and (call $churn (i32.const 300)) (i32.const 0)))) (struct.get $node $x (local.get $a))))
+  ;; Arrays that are filled in a loop, in the middle of which a call can be paused.
+  (func (export "filled") (param $n i32) (result i32) (local $a (ref null $numbers)) (local $i i32) (local $r i32)
+    (loop $again
+      (local.set $a (array.new $numbers (i64.extend_i32_u (local.get $n)) (i32.const 200)))
+      (local.set $i (i32.const 200))
+      (loop $next
+        (local.set $r (i32.add (local.get $r) (i32.wrap_i64 (array.get $numbers (local.get $a) (local.tee $i (i32.sub (local.get $i) (i32.const 1)))))))
+        (br_if $next (local.get $i)))
+      (br_if $again (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+    (local.get $r))
+  ;; An array of so many references that stays.
+  (func (export "nulls") (param $n i32) (global.set $wide (array.new_default $list (local.get $n))))
   ;; An array of so many references.
   (func (export "huge") (param $n i32) (result i32) (array.len (array.new_default $list (local.get $n))))
+  (func (export "throws") (throw $t (ref.null $node)))
   ;; For the game.
   (func (export "give") (param $n i32) (result (ref null $node)) (call $chain (local.get $n)))
   (func (export "take") (param $l (ref null $node)) (result i32) (call $sum (local.get $l)))
