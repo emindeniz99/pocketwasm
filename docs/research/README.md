@@ -13,6 +13,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A second engine, only for tests: built, and left out](2026-12-27-a-second-engine.md)
 - [A second switch in the main loop, written by a script](2026-12-27-a-second-switch-from-csharp.md)
 - [A simulated world](2026-12-27-a-simulated-world.md)
+- [Attacking the kept code: no wrong instance, and the rule that keeps it so](2026-12-27-attacking-the-kept-code.md)
 - [The bindings, a third look: by accident](2026-12-27-bindings-by-accident.md)
 - [Guests, scripts and the new cells: 2 KB less, and what they cost](2026-12-27-bytes-of-guests-and-scripts.md)
 - [Bytes that buy nothing: 6.6 KB less in Tiny](2026-12-27-bytes-that-buy-nothing.md)
