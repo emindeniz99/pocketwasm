@@ -142,7 +142,7 @@ It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out 
 Two translated modules cannot catch each other's exceptions or read each other's objects. Make one of them first, with `wasm-merge` of [Binaryen](https://github.com/WebAssembly/binaryen). The names behind the files are those by which they import each other:
 
 ```sh
-wasm-merge -all base.wasm base plugin.wasm plugin -o both.wasm
+wasm-merge -all --disable-custom-descriptors base.wasm base plugin.wasm plugin -o both.wasm
 node out/lower.mjs both.wasm small.wasm
 ```
 

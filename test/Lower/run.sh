@@ -73,7 +73,7 @@ programs() {
   local merge; merge="$(ls "$cache"/languages/tools/binaryen/*/bin/wasm-merge 2> /dev/null | tail -1)" || true
   if [ -n "$merge" ]; then
     for one in a b; do wasm-tools parse "$here/pair/$one.wat" -o "$out/$one.wasm"; done
-    "$merge" -all "$out/a.wasm" a "$out/b.wasm" b -o "$out/both.wasm"; "$lower" "$out/both.wasm" "$out/both-lowered.wasm"
+    "$merge" -all --disable-custom-descriptors "$out/a.wasm" a "$out/b.wasm" b -o "$out/both.wasm"; "$lower" "$out/both.wasm" "$out/both-lowered.wasm"
     program Lower; play Lower "$out/both-lowered.wasm" pair && echo "two modules made one: right" || code=1
   else echo "NOT TRIED: two modules made one: test/Languages/run.sh ocaml brings Binaryen"; fi
 }

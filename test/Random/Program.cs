@@ -35,6 +35,9 @@ static class Program
     // The modules went through tools/lower. An exception that nobody catches is a trap then, and traps have other reasons.
     static bool lowered;
 
+    // Whether the last call ended because an exception wanted to leave its module.
+    static bool left;
+
     static string Plain(string kind)
     {
         return kind != "" && kind[0] >= 'a' && kind != "stack" && !kind.StartsWith("nan", StringComparison.Ordinal)
@@ -227,13 +230,8 @@ static class Program
                     want = (lowered ? Plain(p[3]) : p[3]) + "\t" + string.Join("\t", p, 4, p.Length - 4);
                 if (got == want)
                     continue;
-                // An exception of the other module does not come in, so nobody catches it.
-                if (
-                    lowered
-                    && p[1][0] == 'b'
-                    && got.StartsWith("trap\t", StringComparison.Ordinal)
-                    && !want.StartsWith("trap\t", StringComparison.Ordinal)
-                )
+                // An exception of the other module does not come in, so nobody catches it, and the call ends there. In V8 it goes on, and may end later for another reason.
+                if (lowered && p[1][0] == 'b' && left)
                 {
                     between++;
                     pair = null;
@@ -360,6 +358,7 @@ static class Program
     // Calls it, and says what came back or why nothing did.
     static string Call(Function f, string arguments)
     {
+        left = false;
         try
         {
             string types = f.Signature.Substring(f.Signature.IndexOf(':') + 1);
@@ -372,6 +371,9 @@ static class Program
         }
         catch (WasmTrap e)
         {
+#if !WASM_NO_TRACES
+            left = e.Report().Contains("at lower.uncaught_exception (");
+#endif
             return Reason(e)
                 + (
                     e.InnerException == null || e.InnerException is IndexOutOfRangeException
