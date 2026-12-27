@@ -73,10 +73,10 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 19 KB joined to it | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
-| File | 620 KB, 279 zipped | 295 KB, 107 zipped. `LUA_OPT=-Os` makes 235, 96 zipped | 8,614 KB, 2,994 zipped |
-| Needs | WASI | the part *Exceptions* | WASI |
-| Read, then started, on a PC | 7 and 6 ms | 4 and 2 ms | 41 and 14 ms |
+| Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
+| File | 813 KB, 308 zipped | 295 KB, 107 zipped. `LUA_OPT=-Os` makes 235, 96 zipped | 8,614 KB, 2,994 zipped |
+| Needs | WASI, for the time | the part *Exceptions* | WASI |
+| Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
 | Nine small games, geometric mean of their times | 122 ms | 32 ms | 59 ms |
 | the same, its busy functions as C# by [tools/to-csharp](../tools/to-csharp/README.md) | 13 ms, 144 KB more in the app | 4.3 ms, 148 KB | 8.8 ms, 450 KB |

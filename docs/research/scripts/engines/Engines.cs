@@ -55,7 +55,7 @@ static class Engines
             Console.WriteLine("  as C#: this is another file");
 #endif
         double read = watch.Elapsed.TotalMilliseconds;
-        var limits = new Limits { Bytes = 1L << 30, Fuel = long.MaxValue / 4 };
+        var limits = new Limits { Bytes = 1L << 30, Fuel = long.MaxValue / 4, Depth = int.Parse(Environment.GetEnvironmentVariable("DEPTH") ?? "8192") };
         Store store;
         long held;
         int code;
