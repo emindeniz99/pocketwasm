@@ -102,13 +102,13 @@ namespace EventSample
         public Choice[] list = new Choice[0];
     }
 
-    /// <summary>What an event gave so far. giving: how many times; open: what the game was to get when this was saved.</summary>
+    /// <summary>What an event gave so far. giving: the name of the last one; open: what the game was to get by that name when this was saved.</summary>
     [Serializable]
     public sealed class Given
     {
         public double day;
-        public int inDay,
-            giving;
+        public int inDay;
+        public string giving = "";
         public string[] ids = new string[0];
         public Item[] open = new Item[0];
     }
@@ -130,8 +130,8 @@ namespace EventSample
         /// <summary>An event wants coins, and the player touched no button with this price. Ask in a window of your own, with your own words: true for yes. The script has no say in what it shows.</summary>
         void AskToPay(int price, Action<bool> answer);
 
-        /// <summary>Gives things that are checked, and saves the player before it returns. giving: a name that no other one has.
-        /// When the game ends in the middle, the same giving comes again at the next start. Save the name with the player, and give nothing for one that you know: then each reward comes once.</summary>
+        /// <summary>Gives things that are checked, and saves the player before it returns. giving: its name. That of a reward with a name is the same on each phone, weekend/reward/chest; any other giving has one that is never made again.
+        /// When the game ends in the middle, the same giving comes again at the next start. Save the name with the player, and give nothing for one that you know, however old: then each reward comes once, also when the player has two phones and the bag is on your server.</summary>
         void Give(string giving, Item[] items);
         void Sold(string offer);
 
@@ -489,7 +489,8 @@ namespace EventSample
                 {
                     Item[] items = Read<Items>(a[0]).list;
                     Check(items);
-                    Give(Kept(), items);
+                    // Two phones, or two events at a time, never make the same one.
+                    Give(Kept(), "once/" + Guid.NewGuid().ToString("N"), items);
                     return null;
                 };
             all["has"] = a => Has(all, (string)a[0]);
@@ -540,9 +541,7 @@ namespace EventSample
                 player.View = null;
             script.MayWait = true;
             // What was on its way when the game ended.
-            Given kept = Kept();
-            if (kept.open.Length > 0)
-                Finish(kept);
+            GoOn(Kept());
         }
 
         /// <summary>The player touched the badge or the offer of this event: calls touched() of the script, when there is one. After it the event may open a window at once, also when the player has just closed one.</summary>
@@ -708,7 +707,7 @@ namespace EventSample
             {
                 one.Day = day;
                 string[] old = (game.Load(one.Key) ?? "").Split(' ');
-                one.Of = old[0] == day + "" && old.Length > 1 && int.TryParse(old[1], out int n) ? n : 0;
+                one.Of = old[0] == day + "" && old.Length > 1 && int.TryParse(old[1], out int n) ? Math.Max(0, n) : 0;
             }
             if (one.Of >= most)
                 return false;
@@ -1037,7 +1036,7 @@ namespace EventSample
             Given kept = Kept();
             if (!IsNew(kept, id))
                 return false;
-            Give(kept, items);
+            Give(kept, "reward/" + id, items);
             return true;
         }
 
@@ -1069,18 +1068,17 @@ namespace EventSample
             int place = 0;
             for (int drawn = Draw(sum); drawn >= all[place].shares; place++)
                 drawn -= all[place].shares;
-            Give(kept, all[place].items);
+            Give(kept, "reward/" + id, all[place].items);
             return place;
         }
 
         // That it is given and what it is stand in one file, which is saved in one step. When the game ends before the player has it, Begin goes on here.
-        void Give(Given kept, Item[] items)
+        void Give(Given kept, string giving, Item[] items)
         {
-            if (kept.open.Length > 0)
-                Finish(kept);
+            GoOn(kept);
             double day = Today();
-            // The clock of a server never goes back, and when it seems to, it is not that clock.
-            if (rules.ServerClock != 0 ? day > kept.day : day != kept.day)
+            // The clock of a server never goes back, and an hour or two back is no new day. When more is saved, that clock was wrong once, and nobody waits a year for it.
+            if (rules.ServerClock != 0 ? day > kept.day || day < kept.day - 1 : day != kept.day)
             {
                 kept.day = day;
                 kept.inDay = 0;
@@ -1089,15 +1087,33 @@ namespace EventSample
                 throw new InvalidOperationException("an event gives " + rules.RewardsInDay + " times a day at most");
             Room(2, 0);
             kept.inDay++;
-            kept.giving++;
+            kept.giving = name + "/" + giving;
             kept.open = items;
             Save("/given", game.Write(kept), false);
             Finish(kept);
         }
 
+        void GoOn(Given kept)
+        {
+            if (kept.open.Length == 0)
+                return;
+            // Whoever can write this file could put a million there.
+            try
+            {
+                Check(kept.open);
+            }
+            catch (ArgumentException)
+            {
+                kept.open = new Item[0];
+                return;
+            }
+            if (kept.giving.StartsWith(name + "/", StringComparison.Ordinal))
+                Finish(kept);
+        }
+
         void Finish(Given kept)
         {
-            game.Give(name + "/" + kept.giving, kept.open);
+            game.Give(kept.giving, kept.open);
             kept.open = new Item[0];
             // The player has it. A note that stays open is closed the next time, and the game knows this giving by then.
             try
@@ -1136,7 +1152,10 @@ namespace EventSample
         Given Kept()
         {
             string text = game.Load(name + "/given");
-            return text == null ? new Given() : game.Read<Given>(text);
+            Given kept = text == null ? new Given() : game.Read<Given>(text);
+            // From a file, which can say anything.
+            kept.inDay = Math.Max(0, kept.inDay);
+            return kept;
         }
 
         void Check(Item[] items)

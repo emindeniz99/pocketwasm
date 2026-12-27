@@ -10,7 +10,8 @@
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(JsEngine)/**/*.cs" Exclude="$(JsEngine)/obj/**;$(JsEngine)/bin/**" />
+    <!-- Both engines ask il2cpp for its checks with an attribute that they declare themselves. In one assembly the core's is enough. -->
+    <Compile Include="$(JsEngine)/**/*.cs" Exclude="$(JsEngine)/obj/**;$(JsEngine)/bin/**;$(JsEngine)/Checks.cs" />
     <ProjectReference Include="../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
     <ProjectReference Include="../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

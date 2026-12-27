@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""files.py FOLDER KNOWN: what the compiler of TypeScript, Lua's language server, pyright, Rust and clang say of the files that names.dll wrote for each case. Environment: TSC, LUALS, PYRIGHT, WASI; CASE: a part of a case's name."""
+"""files.py FOLDER KNOWN: what the compiler of TypeScript, Lua's language server, pyright, Rust, clang and Kotlin say of the files that names.dll wrote for each case. Environment: TSC, LUALS, PYRIGHT, WASI; CASE: a part of a case's name."""
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 folder, known_file = sys.argv[1:3]
@@ -49,10 +49,28 @@ def of(case):
         if lines: said["Rust"] = "; ".join(lines[:3])
     return case, said
 
+def kotlin():
+    """All cases at once, each with packages of its own, for the compiler takes seconds to begin."""
+    to = f"{folder}.kt"; os.makedirs(to); said = {}
+    for i, case in enumerate(cases):
+        for f in os.listdir(f"{folder}/{case}"):
+            if f.endswith(".kt"):
+                text = open(f"{folder}/{case}/{f}").read()
+                open(f"{to}/{f}" if f == "guest.kt" else f"{to}/{i}_{f}", "w").write(re.sub(r"^package guest\.", f"package guest.case{i}.", text, flags=re.M))
+    r = run(os.path.dirname(os.path.abspath(__file__)) + "/../../../plugins/guests/kotlin.sh", "/dev/null", *sorted(f"{to}/{f}" for f in os.listdir(to)), env={**os.environ, "NAMES": "1"})
+    if r.returncode == 3: print("LEFT OUT Kotlin: it needs Java"); return None
+    for l in r.stderr.split("\n"):
+        m = re.search(r"/(\d+)_([^/:]*\.kt:\d+).*?(error: .*)", l)
+        if m: said.setdefault(cases[int(m[1])], []).append(m[2] + " " + m[3])
+    if r.returncode and not said: said[cases[0]] = ["the compiler ends with " + r.stderr[-300:]]
+    return {c: "; ".join(l[:3]) for c, l in said.items()}
+
+kotlin_said = kotlin()
 wrong = expected = count = 0
 with ThreadPoolExecutor(4) as pool:
     for case, said in pool.map(of, cases):
-        for tool in ("TypeScript", "TypeScript with a browser's types", "Lua", "Python", "C", "Rust"):
+        if kotlin_said is not None: said["Kotlin"] = kotlin_said.get(case)
+        for tool in ("TypeScript", "TypeScript with a browser's types", "Lua", "Python", "C", "Rust", *(["Kotlin"] if kotlin_said is not None else [])):
             count += 1
             name, bad = f"{case}, {tool}", said.get(tool)
             line = known.pop(name, None)

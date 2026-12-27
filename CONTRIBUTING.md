@@ -23,7 +23,7 @@ test/check.sh core spec        # parts of it: test/check.sh -help
 tools/format.sh                # gives the C# its form; the check looks whether it did
 ```
 
-The part `languages` takes up to 10 GB below `~/.cache/csharp-wasm-core-tests`; the others take 2. What cannot be built on your machine is NOT TRIED, and the line says what is missing. More, when you touched it:
+The part `languages` takes up to 10 GB below `~/.cache/csharp-wasm-core-tests`; the others take 2. The folders of single runs go after a day. What cannot be built on your machine is NOT TRIED, and the line says what is missing. More, when you touched it:
 
 | | |
 |---|---|

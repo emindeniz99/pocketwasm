@@ -1,6 +1,6 @@
 # to-csharp
 
-Turns a WebAssembly module that you know when you build a game into C#. Unity's il2cpp compiles that C# to machine code with the rest of the game, so the module runs 7 to 10 times faster than in the interpreter: [scripts 9 times on an Android phone and on a Mac with Apple's chip](../../docs/research/2026-12-27-in-real-players.md#modules-as-c). It works on iPhones too.
+Turns a WebAssembly module that you know when you build a game into C#. Unity's il2cpp compiles that C# to machine code with the rest of the game, so the module runs many times as fast as in the interpreter: [scripts 6 to 8 times on an Android phone, an iPad and a Mac](../../docs/research/2026-12-27-in-real-players.md#modules-as-c). It works on iPhones too.
 When the game later downloads a newer version of the module, the core interprets that one.
 
 ```sh
@@ -24,7 +24,7 @@ You use the instance as before. Two things to set up:
 All of QuickJS adds more than 1 MB to the download of a game. The 226 functions in which 99 % of the steps ran in nine small games add 342 KB (x64, `-O3`, zipped) and run 8 times as fast as interpreted ones. With `WASM_NO_PIECES`, which keeps the memory in one array, they add 326 KB and run 9.6 times as fast: set it when your game does not need pieces.
 Lua gets 7 to 9 times as fast for 148 KB. Its coroutines do not: a script that yields all the time stays faster in the interpreter. [The numbers](docs/research/2026-12-26-in-the-core.md).
 
-For the ready QuickJS and Lua [the profile lies beside the engine](../../docs/guests.md#make-scripts-fast). For another module:
+For the ready QuickJS and Lua [the profile lies beside the engine](../../docs/script-host.md#make-scripts-fast). For another module:
 
 1. Build with `WASM_PROFILE`, play, and write `instance.Profile()` into a file.
 2. `to-csharp quickjs.wasm Quick.cs -class Quick -profile FILE -share 99`

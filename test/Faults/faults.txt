@@ -331,9 +331,84 @@ Store.cs
 > catch (Exception e) when (!(e is WasmTrap))
 
 C# and the module call each other without end
+Visit.cs
+< if (thread.Level > 0 && thread.Level > Math.Min(thread.Most, limits.Nesting))
+> if (thread.Level > 100000)
+
+each store counts for itself how deep C# and modules call each other
+Visit.cs
+< thread.Level = level = above + 1;
+> thread.Level = level = level + 1;
+
+a store below with a smaller limit does not count
+Visit.cs
+< if (above == 0 || limits.Nesting < thread.Most)
+> if (true)
+
+another store has steps of its own
+Visit.cs
+< Fuel = Math.Min(Fuel, left);
+> ;
+
+who calls another store does not pay
+Visit.cs
+< from.Pay(used);
+> ;
+
+another store may take the last step
+Visit.cs
+< left = Math.Max(0, left - (left >> 6));
+> left = Math.Max(0, left);
+
+a store that calls itself through another one pays twice
+Visit.cs
+< Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
+> Fuel = was.Fuel - used;
+
+the last store of a thread counts as one that calls
+Visit.cs
+< return above == 0 ? null : Share(
+> return last == null ? null : Share(
+
+a thread forgets who called when another store comes back
+Visit.cs
+< thread.Last = from.me;
+> ;
+
+something keeps each store alive
 Store.cs
-< if (nesting > limits.Nesting)
-> if (nesting > 1000000)
+< me = new WeakReference(this);
+> me = new WeakReference(this); System.Runtime.InteropServices.GCHandle.Alloc(this);
+
+a call does not give the thread back
+Store.cs
+< GoBack(thread, from, ref visit);
+> ;
+
+a call gives the thread back only when it ends well
+Store.cs
+< GoBack(thread, from, ref visit);
+> if (ended) GoBack(thread, from, ref visit);
+
+a call that paused does not give the thread back
+Pause.cs
+< GoBack(thread, from, ref visit);
+> ;
+
+the store of the thread is one for all threads
+Visit.cs
+< [ThreadStatic] static OnThread here;
+> static OnThread here;
+
+what another store takes ends the slice for good
+Visit.cs
+< if (from.CanStop) left += from.reserve;
+> 
+
+the slice of another store has the reserve of its own
+Visit.cs
+< reserve = Math.Min(reserve, left - Fuel);
+> 
 
 an instance is saved while it runs
 Store.cs
@@ -522,8 +597,8 @@ SavedStart.cs
 
 a wrong state ends the game
 SavedStart.cs
-< catch (WasmTrap) { return false; }
-> catch (FormatException) { return false; }
+< catch (WasmTrap) { instance = null; return false; }
+> catch (FormatException) { instance = null; return false; }
 
 only the first place is read
 TwoPlaces.cs
@@ -542,8 +617,8 @@ Compiler.cs
 
 a clause of a block that a tail call left
 Interpreter.cs
-< if (!Called(to, at, f, 0, fp, bottom))
-> if (!Called(to, at, f, pc, fp, bottom))
+< Hand(to, at, f, 0, fp);
+> Hand(to, at, f, pc, fp);
 
 an exception of another store
 Store.cs
@@ -595,9 +670,14 @@ Pause.cs
 < if (nesting > 0) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
 > if (nesting > 1) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
 
+a deep call above a paused one
+Store.cs
+< Reach(depth);
+> ;
+
 what an instruction takes more than a run has ends the call
-Interpreter.cs
-< if (left >= 0) { Fuel = 0; return; }
+Visit.cs
+< if (left >= 0) { Fuel = 0; return true; }
 > 
 
 a state is saved while a call is paused
@@ -981,12 +1061,12 @@ Imports.cs
 > 
 
 fuel wraps around after many that ran out
-Interpreter.cs
+Visit.cs
 < Fuel = -1;
 > 
 
 the reserve wraps around after many that ran out
-Interpreter.cs
+Visit.cs
 < reserve = Math.Max(left, 0);
 > reserve = left;
 
@@ -1582,8 +1662,8 @@ Compiler.cs
 
 the window does not fit behind the last register
 Store.cs
-< new long[limits.Registers + Cell.Window]
-> new long[limits.Registers + 16]
+< new long[Math.Min(limits.Registers, 1024) + Cell.Window]
+> new long[Math.Min(limits.Registers, 1024) + 16]
 
 the stack is as long as its array
 Store.cs
@@ -1702,8 +1782,8 @@ Pause.cs
 
 a call that is handed over costs nothing
 Interpreter.cs
-< Fuel += 1 - pc;
-> Fuel += 1;
+< Fuel -= pc;\n                }
+> }
 
 after a call that is handed over another function goes on
 Interpreter.cs
@@ -1837,13 +1917,13 @@ Stacks.cs
 
 a stack comes back where there is no room
 Stacks.cs
-< if (most > limits.Registers || depth + c.Calls / 3 > limits.Depth) Fail.Limit("call stack exhausted");
+< Reach(depth + c.Calls / 3);
 > ;
 
 the first stack at the deepest place
 Stacks.cs
-< else if (d == limits.Depth) Fail.Limit("call stack exhausted");
-> 
+< Reach(d + 1);
+> ;
 
 what a paused call gets back is cleared
 Pause.cs
@@ -1872,8 +1952,8 @@ Stacks.cs
 
 a stack comes back where only its last function has room
 Stacks.cs
-< if (most > limits.Registers ||
-> if (end > limits.Registers ||
+< Need(most);
+> Need(end);
 
 C# makes a memory larger for a module and nobody pays
 Memory.cs
@@ -2134,3 +2214,38 @@ a piece of the memory is shorter than its places say
 Memory.cs
 < = new int[Piece >> 2];
 > = new int[(Piece >> 2) - 1];
+
+the main loop goes on with the old registers after its own start of a function
+Store.cs
+< again = grew;
+> again = false;
+
+a function that waits for C# far down is lost
+Interpreter.cs
+< if (pc > 0) Pause(f, pc, fp);\n\t\t\t\t\t\treturn;
+> return;
+
+the main loop goes on with the old registers after a function of C#
+Store.cs
+< if (had == Stack || pc == 0)
+> if (true)
+
+registers that grew do not count
+Store.cs
+< Take((size - had) * (high == null ? 8L : 16L), "registers");
+> Take(0, "registers");
+
+places for calls do not count
+Store.cs
+< Take((most - deep) * 12L, "waiting calls");
+> Take(0, "waiting calls");
+
+what is new counts as clean though the old end was not
+Store.cs
+< if (unclean > Cell.Window)
+> if (false)
+
+a stack that comes back makes the registers grow, and the main loop does not know
+Stacks.cs
+< if (first == null && had == Stack)
+> if (first == null)

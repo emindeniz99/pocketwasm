@@ -10,11 +10,13 @@
 #   safety      damaged and hostile modules
 #   compiled    modules as C#, which tools/to-csharp writes
 #   sizes       fails when the tables of sizes are of another core. Only when it is named: a full run says it in a note, because tools/sizes.py takes ten minutes and one run before a release does for many changes
-# Not here: test/il2cpp.sh, test/mono.sh, test/AttackAround, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py and test/Lower/faults.py, which take longer.
+# Not here: test/il2cpp.sh, test/mono.sh, most parts of test/AttackAround, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py and test/Lower/faults.py, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 for one in "$@"; do case $one in core | spec | components | guests | pages | languages | lower | safety | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
 "$(dirname "$0")/needs.sh" || exit 2
+# Each run keeps its folder, such as wasi.x2Bq, so that you can look at what failed. After a day it goes: some 1,700 of them took 18 GB.
+find "${TESTS:-$HOME/.cache/csharp-wasm-core-tests}" -mindepth 1 -maxdepth 2 -type d -mtime +0 2> /dev/null | grep -E '\.[A-Za-z0-9_]{4,8}$' | while read -r old; do rm -rf -- "$old"; done
 parts=" ${*:-core spec components guests pages languages lower safety compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
@@ -42,6 +44,9 @@ if part core; then
   start format "$here/../tools/format.sh" -check; wait_for format
   start without without; wait_for without
   start checks python3 "$here/../tools/checks.py"; wait_for checks
+  # Events are made simple by lower.wasm: an older one lacks the repairs of tools/lower.
+  if [ -d "$here/../tools/scripts/node_modules/jz" ] && command -v cargo > /dev/null; then start lower-file env CHECK=1 "$here/../tools/scripts/lower.sh"; wait_for lower-file
+  else echo "NOT TRIED lower-file: npm ci --prefix tools/scripts --ignore-scripts, and cargo"; fi
   start grows "$here/grows.sh"; wait_for grows
   python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"; wait_for links
@@ -115,6 +120,7 @@ if part safety; then
   start attack attack; wait_for attack
   start review "$here/Review/run.sh"; wait_for review
   # From a server to the phone: the loader, the component and the sample.
+  start around env PARTS="loader unity examples" "$here/AttackAround/run.sh"; wait_for around
   start way "$here/AttackWay/run.sh"; wait_for way; start order "$here/AttackOrder/run.sh"; wait_for order; start tools "$here/AttackTools/run.sh"; wait_for tools; start stage "$here/AttackStage/run.sh"; wait_for stage; start month "$here/Month/run.sh"; wait_for month
 fi
 if part compiled; then

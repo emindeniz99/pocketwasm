@@ -1,0 +1,122 @@
+# Scripts in full: ScriptHost
+
+[Scripts as text](scripts.md) has a small project that runs, and [the first script in Unity](../unity/first-script.md) the same for a game object. This page is for the questions after that. How to write the class that scripts use: [one class for every guest](guests.md).
+
+| You want to know | |
+|---|---|
+| what `Run` and `Call` give, and how numbers come over | [Run and call](#run-and-call) |
+| what happens with a mistake in a script, or one that never ends | [Errors and limits](#errors-and-limits) |
+| how a script waits for the player | [Answers that come later](#answers-that-come-later) |
+| how your editor knows the game's functions | [In an editor](#in-an-editor) |
+| how to start faster | [Save the start](#save-the-start) |
+| which engine to take | [The three engines](#the-three-engines) |
+| how to make scripts and their calls four times as fast | [Make scripts fast](#make-scripts-fast) |
+| what is special in Python | [Python](#python) |
+
+## Run and call
+
+```csharp
+var scripts = new ScriptHost().Give(game);
+Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module); // QuickJS and Python ask WASI for the time
+var engine = new Instance(module, imports);
+engine.Call("_initialize"); // not for Python, which comes started
+scripts.First(engine);
+
+scripts.Run(File.ReadAllText("shop.lua"), "shop.lua");
+object answer = scripts.Call("onHit", hero, 5); // a global function of the script
+scripts.Update(); // in each frame: answers that came
+```
+
+`Run` gives the last value of the script, in Python that of its last line when it is an expression, `Call` what the function returns. An array of texts or of objects, such as `new[] { "a", "b" }`, is one argument; only an `object[]` is the list of them. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`. A script gives lists as arrays; a `Map` or a `Set` is an error.
+
+**Numbers.** A whole number of Lua or Python is a `long` in C#, one with a point a `double`. JavaScript has one kind of number, always a `double` here, and a `BigInt` is a `long`. So `(double)scripts.Call("price")` works for JavaScript and is an `InvalidCastException` for `return 30` in Lua; `Convert.ToInt32(scripts.Call("price"))` works for all. What one script gives can go to another one, and 42 stays 42. In your classes with `[Guest]` the type of the member counts, and none of this matters.
+
+## Errors and limits
+
+**Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
+
+**A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
+
+**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
+
+## Answers that come later
+
+A method of your class that gives a `Task<T>` is a question to the player or the server. JavaScript and Python write `await game.ask("Heal?", ["yes", "no"])`, in Lua the plain call waits. The game goes on meanwhile, and sets the result of the task when the player has pressed. `scripts.Update()` in each frame then takes the script on.
+
+**Answers come in the order of the questions,** as many in one `Update` as have used the steps of one call, the store's `Fuel`. The others come in the next frames. An answer that begins always gets the steps of a whole call, so a frame can have up to twice as many.
+
+## In an editor
+
+`game.d.ts` types JavaScript and TypeScript, `game.d.lua` works with [LuaLS](https://luals.github.io), and `game.pyi` with [pyright](https://github.com/microsoft/pyright) and Pylance in VS Code. A wrong name or a missing check for null is a warning while you type. TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
+
+**Without a `tsconfig.json`** TypeScript takes the types of a browser too, and a class that scripts begin with as `name` or `event` stands there already. Set `"lib": ["es2022"]`, or take another name.
+
+For Python put `game.pyi` and `__builtins__.pyi` into the first folder of the project. pyright takes the second one for what all files know, so scripts import nothing. It also warns when `await` is missing before a call that answers later. It does not know `await` outside of a function, which works here. Write `async def main():` and `create_task(main())` when you want no wrong line there. The names of the types are there for annotations; a script that runs does not have them.
+
+## Save the start
+
+When your libraries take long, start them once and go on from there:
+
+```csharp
+Instance engine = new SavedStart(path, 1).Start(module, imports, () => new Store(), first =>
+{
+    first.Call("_initialize"); // not for Python
+    scripts.First(first);
+    scripts.Run(library, "library.js");
+}, scripts.Use);
+```
+
+A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.Use` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.Use(Instance.Continue(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held, which mean nothing later, so save it while `host.Objects` is 0.
+
+## The three engines
+
+QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plugins/guests/engines/LICENSES.md) for the credits of your game. `plugins/guests/build.sh` made them, and makes Python, on Linux x64: on Windows take WSL for that, on a Mac a container.
+
+| | JavaScript | Lua | Python |
+|---|---|---|---|
+| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 19 KB joined to it | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
+| File | 620 KB, 276 zipped | 260 KB, 103 zipped. `LUA_OPT=-Os` makes 206, 92 zipped | 8,614 KB, 2,994 zipped |
+| Needs | WASI | the part *Exceptions* | WASI |
+| Read, then started, on a PC | 7 and 6 ms | 4 and 2 ms | 41 and 14 ms |
+| Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
+| Nine small games, geometric mean of their times | 122 ms | 32 ms | 59 ms |
+| the same, [its busy functions as C#](#make-scripts-fast) | 13 ms, 168 KB more in the app | 4.3 ms, 172 KB | 8.8 ms, 450 KB |
+| Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
+
+**You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
+
+## Make scripts fast
+
+As C#, an engine runs scripts seven to ten times as fast and lets them call your class three to nine times as fast. Scripts stay text. For JavaScript, and for Lua with its names:
+
+1. Take `quickjs.wasm` and `quickjs.profile` from `plugins/guests/engines`, and ship this very `.wasm`. The profile names the functions that are busy, so the rest of the engine adds nothing to your app.
+2. `dotnet run -c Release --project tools/to-csharp -- quickjs.wasm FastQuickJs.cs -class FastQuickJs -profile quickjs.profile`
+3. Put `FastQuickJs.cs` into a folder with an Assembly Definition Reference to `WasmCore`, and set the define `WASM_COMPILED`.
+4. `FastQuickJs.Attach(module);` before you make the instance. It gives `false` for another file, which then runs as before.
+
+| One call from a script, IL2CPP on a PC | JavaScript | as C# | Lua | as C# |
+|---|---:|---:|---:|---:|
+| two numbers there, one back | 1.6 µs | 0.42 µs | 2.0 µs | 0.48 µs |
+| a short text there and back | 2.9 µs | 0.86 µs | 2.4 µs | 0.69 µs |
+| read a property | 1.2 µs | 0.33 µs | 1.0 µs | 0.29 µs |
+| a record with three fields there | 21 µs | 2.3 µs | 6.8 µs | 1.7 µs |
+| C# calls a function of the script | 2.4 µs | 0.81 µs | 3.6 µs | 1.3 µs |
+
+A record costs as much as four to thirteen calls with numbers, for each field crosses with its name. In a loop, give numbers.
+
+Your own profile serves better when you have it: build with `WASM_PROFILE`, play, and write `instance.Profile()` into a file. Scripts have to call your class in that time. A profile without calls leaves the way to C# interpreted, and calls are 1.2 to 1.9 times as fast then in the place of four.
+
+One thing differs as C#: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`. [How this was measured](research/2026-12-27-what-a-script-call-costs.md).
+
+## Python
+
+The engine is the CPython of python.org, so scripts have the whole language and 71 modules of its library, among them `json`, `re`, `dataclasses`, `enum`, `random`, `datetime` and `decimal`. [The report](research/2026-12-26-python.md) says why it is this one and what it costs. What to know:
+
+- **It comes started.** The build runs Python's start once and writes the memory into the file ([tools/started](../tools/started)), so the game waits 14 ms and not half a second. For a smaller file that starts itself take `BARE=FILE`: 2,326 KB zipped, 360 ms. The file stands in the phone's memory beside the 6.3 MB.
+- **`await` also works outside of a function.** A script waits there, and others go on. There is no `asyncio`. `create_task(coroutine)` begins a second one, and `await` on it gives its result.
+- **An exception of C# is a `GameError`.** A wrong argument is a `TypeError`.
+- **Scripts share one set of globals**, as in Lua. A script cannot import another one.
+- **A member with a name that is a word of Python** gets a `_` behind it: `Pass` is `game.pass_()`. So does a field of a struct. In a dict the field keeps its plain name.
+- **Scripts bring text and no compiled code.** `exec` and `eval` work. `marshal.loads` and `code.replace` are an error, because bytes that no compiler wrote can break Python for all scripts of its engine.
+- **When the memory ends**, a script gets a `MemoryError` and the engine stays well. An endless loop stops at the fuel, as everywhere.
+- **Give it 32 MB or more** in `Limits.Bytes`: it begins with 9. A file without its start needs 86 million steps of `Fuel` before the first script.

@@ -1,6 +1,6 @@
 # Scripts as text: JavaScript, Lua, Python
 
-A script engine is a module like any other: the game ships or downloads one file, and then runs scripts as text, without a compiler. This page is for scripts of your team or of players, and for somebody who comes from [MoonSharp or xLua](lua.md).
+A script engine is a module like any other: the game ships or downloads one file, and then runs scripts as text, without a compiler. **In Unity begin with [Your first script](../unity/first-script.md).** This page does the same in a .NET program, with more of it: objects, and a script that waits for the player. You come from [MoonSharp or xLua](lua.md)?
 
 `ScriptHost` runs them. You mark a class of your game with `[Guest]`, and scripts in JavaScript, Lua 5.5 and Python 3.15 use it: objects, lists, records, enums, and answers of the player that they wait for. Your editor knows the types.
 
@@ -11,7 +11,7 @@ A script engine is a module like any other: the game ships or downloads one file
 
 In the app `ScriptHost` takes 30 to 32 KB, zipped, once for all three. An engine can come from your server.
 
-Python has [some things to know](guests.md#give-it-to-scripts). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
+Python has [some things to know](script-host.md#python). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
 
 `WASM` is your clone of this repository in all commands, as `export WASM=~/csharp-wasm-core`. On Windows take the bash that comes with Git. You need the .NET SDK 10. QuickJS and Lua are under the MIT licence.
 
@@ -139,12 +139,13 @@ not enough gold
 85 left
 ```
 
-- **[One class for every guest](guests.md)** has all types, the limits, errors, and files that type your scripts in an editor. The same class serves plugins in Rust, C, C++ and Go.
-- **Scripts of different people** get an engine and a store each: [one store or many](stores.md).
+- **[Scripts in full](script-host.md)** has errors, limits, numbers, a saved start and files that type your scripts in an editor.
+- **[One class for every guest](guests.md)** has all types that a class can use. The same class serves plugins in Rust, C, C++, Go and Kotlin.
 - **[A new version](new-version.md)** of a script while the old one still waits for the player: an engine for each, and the state goes from one to the other.
 - **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Remember()`.
-- **A library of yours that takes long to load** loads once on your computer, and the game begins behind it: [tools/started](../tools/started/README.md). On the device do it with [a saved start](guests.md#give-it-to-scripts).
-- **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [a class in Unity](../unity/first-plugin.md#one-class-for-plugins-and-scripts). Call `scripts.Update()` in `Update`. The sample *JavaScript* of [the package](../unity/README.md#install) has all of it.
+- **A library of yours that takes long to load** loads once on your computer, and the game begins behind it: [tools/started](../tools/started/README.md). On the device do it with [a saved start](script-host.md#save-the-start).
+- **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [your first script](../unity/first-script.md).
+- **Scripts of others,** such as of players: an engine and a store for each, and a class with what they may do. [Plugins of others](plugins-of-others.md).
 
 ## Lua or Python as a program
 

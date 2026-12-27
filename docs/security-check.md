@@ -31,13 +31,13 @@ This is the list of 2026-12-27. Each folder of attacks has a `known.txt` with th
 | Where | What happens |
 |---|---|
 | imports, only with `WASM_PROPOSALS` | one valid module, which no tool is known to write, is [refused](../test/Attack/known.txt) |
-| the stack of a thread | two stores that call each other through your C# take [twice the room](../test/AttackAround/known.txt), and an overflow ends the process. On .NET a function of yours that catches and throws again takes 16 KB for each turn |
+| the stack of a thread | an overflow ends the process. The engine keeps within `Limits.Nesting` for all stores of a thread together, and what your own C# functions take comes on top. On .NET a function of yours that catches and throws again takes 16 KB for each turn |
 
 ## What `Limits.Bytes` does not count
 
 - **Reading a file** comes before there is a store. It took up to 44 times the size of the file in what we tried, and its lists take 256 MB at most: `new Module(file, true, 16 << 20)` allows less.
 - **One store for each stranger.** In a shared one, a plugin can take the memory and the turn of the others. [One store or many](stores.md).
-- **The registers of a store** are 1 MB. `Limits.Registers = 1 << 14` makes it 128 KB, and a plugin that needs more ends in a `WasmTrap`.
+- **The first registers of a store,** 40 KB, and places for 256 calls. What a plugin needs more counts, up to `Limits.Registers` and `Limits.Depth`.
 - **What your own functions keep.**
 
 ## Your day
@@ -52,6 +52,6 @@ This is the list of 2026-12-27. Each folder of attacks has a `known.txt` with th
 |---|---|
 | your team, and a hash or a signature says so | the engine keeps mistakes in, which is what it is best tested for |
 | your customers, on a server | [limits, turns and logs](net.md#a-server-with-plugins-of-customers), in a process or container without your secrets, with a limit of the system on memory and time |
-| anybody, on a player's device | no secrets in the app, and values that matter on your server. A player can change the app anyway |
+| anybody, on a player's device | no secrets in the app, and values that matter on your server: [what it has to do](../tools/scripts/docs/your-server.md). A player can change the app anyway |
 
 A hole? [SECURITY.md](../SECURITY.md) says what counts and where to send it.

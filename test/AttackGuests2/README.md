@@ -16,8 +16,9 @@ Written by somebody who had not written [the bindings](../../docs/guests.md), af
 | `update/` | a plugin and scripts that get version 2 while version 1 waits, holds objects and stands in the middle of a call; a version that ends at its start; the next version of the app itself |
 | `scene/` | the life of a scene in Unity: `SceneLife.cs` runs on the strict stand-in `Strict.cs` and in a real editor, `Program.cs` has what only the stand-in can do |
 | `money/` | money and cheating: files that a player changes, another player's files, clocks, answers of a server, and numbers through the sample's host, `[Guest]` and plain `Imports` |
+| `accident/` | what a programmer meets by accident: a state from before the class changed, a number that does not fit, a hero that Unity has destroyed, and Kotlin's class |
 | `component/` | the component of Unity with a bad version from a server, on the stand-in of `unity/Check` |
 | `many-plugins/` | five partners in C, Rust, JavaScript, Lua and Kotlin, each with a class of its own and one that all share, in one store and in five. `dotnet partners.dll hour`, `cost` and `ring` measure; its `il2cpp.sh` does the same with Unity's code |
 | `il2cpp.sh`, `mono.sh` | `run/` as Unity's players and its editor run it. In `il2cpp.sh` the game is a DLL that High stripping cuts, without a `link.xml`. Nothing of the first may be published |
 
-`ONLY=lua ./run.sh` runs one part: `names`, `files`, `plug`, `js`, `lua`, `python`, `crowd`, `chaos`, `two`, `many`, `update`, `component`, `scene`, `money` or `partners`. `run.sh` prints the folder with the modules, and the other two scripts take it. `TALK=1` also shows each line of the generator.
+`ONLY=lua ./run.sh` runs one part: `names`, `files`, `plug`, `js`, `lua`, `python`, `crowd`, `chaos`, `two`, `many`, `update`, `component`, `scene`, `money`, `accident` or `partners`. `run.sh` prints the folder with the modules, and the other two scripts take it. `TALK=1` also shows each line of the generator.

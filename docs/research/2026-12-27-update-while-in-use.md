@@ -6,7 +6,7 @@ The tests are `update` and `component` of [test/AttackGuests2](../../test/Attack
 
 **In short:** a new instance beside the old one works, and nothing of the old one stays. No page says so. Going back does not work: the bad version has pushed the good one off the device.
 
-**Repaired on the same day: 2, 4 and 5.** An engine keeps a sum of all types and members, `Use` compares it, and `SavedStart` with `scripts.Use` as its last argument starts anew by itself. A `GuestHost` refuses a second instance. A whole number of Lua or Python is a `long`. [The page](../guests.md#give-it-to-scripts) has all three.
+**Repaired on the same day: 2, 4 and 5.** An engine keeps a sum of all types and members, `Use` compares it, and `SavedStart` with `scripts.Use` as its last argument starts anew by itself. A `GuestHost` refuses a second instance. A whole number of Lua or Python is a `long`. [The page](../script-host.md) has all three.
 
 ## What the pages say
 

@@ -13,28 +13,8 @@ namespace WasmCore
         /// <summary>Takes fuel for work of C# whose size a module chose, as <see cref="Call.Spend"/> does. At the end of a slice it takes from the next one, which changing <see cref="Fuel"/> does not.</summary>
         public void Spend(long steps)
         {
-            if ((Fuel -= steps) < 0)
-                Empty();
-        }
-
-        void Empty()
-        {
-#if !WASM_NO_PAUSE
-            // It may be in the middle of something, and stops at the next loop or call.
-            if (CanStop)
-            {
-                long left = reserve + Fuel;
-                reserve = Math.Max(left, 0);
-                if (left >= 0)
-                {
-                    Fuel = 0;
-                    return;
-                }
-            }
-#endif
-            // How much is missing says nothing. C# may catch this and go on, and a module that asks for 2^63 again and again must not come out above 0.
-            Fuel = -1;
-            Fail.Limit(Fail.NoFuel);
+            if (!Pay(steps))
+                Fail.Limit(Fail.NoFuel);
         }
 
         // At a loop or a call without fuel. Run returns behind it, and does not ask whether it has to: a call here from which the loop goes on would cost each instruction a sixth of its speed.
@@ -274,30 +254,72 @@ namespace WasmCore
             frames[r + 2] = fp;
         }
 
-        // Runs a function, and calls those of C# that the main loop leaves.
+        // The main loop ended because the registers have another place now, and has to go on with the function at depth.
+        bool again;
+
+        // Runs a function.
         void Turns(Function f, int at)
         {
             int bottom = depth;
             Run(f, at);
-            while (handed != null)
+            Further(at, bottom);
+        }
+
+        // What the main loop leaves to others, for a comparison there costs each instruction: a function of C#, and registers that grew.
+        void Further(int at, int bottom)
+        {
+            while (again || handed != null)
             {
-                Function to = handed;
-                handed = null;
-                int pc = frames[depth * 3 + 1],
-                    fp = frames[depth * 3 + 2];
-                f = Functions[frames[depth * 3]];
-                if (Called(to, handedAt, f, pc, fp, bottom))
+                Function f = Functions[frames[depth * 3]];
+                if (handed != null)
                 {
-                    if (pc > 0)
-                        Stay(f, pc, fp);
-                    else if (depth == bottom)
+                    Function to = handed;
+                    handed = null;
+                    int pc = frames[depth * 3 + 1],
+                        fp = frames[depth * 3 + 2];
+                    if (Called(to, handedAt, f, pc, fp, bottom))
+                    {
+                        if (pc > 0)
+                            Stay(f, pc, fp);
+                        else if (depth == bottom)
+                            return;
+                        else
+                            depth--;
+                    }
+#if !WASM_NO_PAUSE
+                    else if (Waits)
+                    {
+                        again = false;
+                        // After a tail call the function is over, so its caller goes on when the result is there.
+                        if (pc > 0)
+                            Pause(f, pc, fp);
                         return;
-                    else
-                        depth--;
+                    }
+#endif
+                    Fuel -= pc;
                 }
-                Fuel += 1 - pc;
+                again = false;
+                Fuel++;
+                // No steps below 0 come here, or Enter would stop behind a call: CallHost and Begin see to that.
                 GoOn(f, at, bottom);
             }
+        }
+
+        // Whether the main loop ends after a function of C# that did not just return: it waits, or the registers grew.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        bool Leaves(Function f, int pc, int fp)
+        {
+#if !WASM_NO_PAUSE
+            if (Waits)
+            {
+                again = false;
+                Pause(f, pc, fp);
+                return true;
+            }
+#endif
+            if (again)
+                Fuel -= pc;
+            return again;
         }
 
         // f: any function of a module.
@@ -451,20 +473,15 @@ namespace WasmCore
                         Call:
                         if (to.Host != null)
                         {
-                            if (nesting > Near)
+                            if (level > Near)
                             {
                                 Hand(to, at, f, pc, fp);
                                 return;
                             }
                             if (!Called(to, at, f, pc, fp, bottom))
                             {
-#if !WASM_NO_PAUSE
-                                if (Waits)
-                                {
-                                    Pause(f, pc, fp);
+                                if (Leaves(f, pc, fp))
                                     return;
-                                }
-#endif
                                 goto Resume;
                             }
                             // It may have called a module that made its memory grow, or made another instance.
@@ -473,10 +490,10 @@ namespace WasmCore
                         }
 
                         {
-                            if (depth == limits.Depth)
+                            if (depth == deep)
                             {
-                                At(f, pc);
-                                Fail.Limit("call stack exhausted");
+                                Deeper(f, pc, fp, to, at);
+                                return;
                             }
                             var frame = new Span<int>(frames, depth++ * 3, 3);
                             frame[0] = f.Address;
@@ -510,26 +527,8 @@ namespace WasmCore
                         if (to.Host == null)
                             goto Enter;
                         Fuel -= pc;
-                        if (nesting > Near)
-                        {
-                            Hand(to, at, f, 0, fp);
-                            return;
-                        }
-                        // This function is over, so none of its blocks catches, and when the result comes later, its caller goes on.
-                        if (!Called(to, at, f, 0, fp, bottom))
-                        {
-#if !WASM_NO_PAUSE
-                            if (Waits)
-                                return;
-#endif
-                            Fuel += pc;
-                            goto Resume;
-                        }
-                        if (depth == bottom)
-                            return;
-                        Fuel += pc;
-                        depth--;
-                        goto Resume;
+                        Hand(to, at, f, 0, fp);
+                        return;
 #endif
 #if !WASM_NO_STACKS
                     case Op.StackResume:
@@ -541,6 +540,8 @@ namespace WasmCore
 #if WASM_SWITCHING
                     case Op.Switching:
                         to = Switching(f, ++pc, fp, bottom);
+                        // Put of the resumed values may have grown the registers.
+                        s = Stack;
                         if (to == null)
                             goto Resume;
                         at = entry;

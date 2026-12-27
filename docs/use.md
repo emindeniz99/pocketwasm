@@ -50,7 +50,7 @@ long sum = instance.Call("add", 2, 3);                                          
 **A start that takes long**, such as a script engine with a library of the game: do it once on your computer. [tools/started](../tools/started/README.md) writes a module that stands where the start ended, and the game downloads it as any other.
 QuickJS with a library of 52 KB is ready after 5 ms instead of 160, at the first start on a device too, and the app has nothing for it.
 
-**Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. A function behind `first` gets the instance that goes on from the file; when it ends in a `WasmTrap`, the state is of no use and the module starts from its beginning. [Scripts](guests.md#give-it-to-scripts) need it.
+**Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. A function behind `first` gets the instance that goes on from the file; when it ends in a `WasmTrap`, the state is of no use and the module starts from its beginning. [Scripts](script-host.md) need it.
 A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
 
 ## Calls over many frames
@@ -87,7 +87,7 @@ It works without a thread, so also in a browser. While a call is paused:
 - While it waits for the result of a C# function, you may call the instance, and `Done` often needs that, to make a text in the module's memory. Calls that you begin meanwhile have to end first; then it goes on.
 - `store.AnyOrder = true` takes this rule away, for modules that can take it: threads that have a stack each, or a plugin that knows itself when others may come in. Four calls of one small C program by turns ended in a trap within a second.
 - Each paused call counts against `Limits.Bytes` with its registers.
-- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance. A call that waited for C# is no such case for [plugins with `[Guest]`](guests.md#give-it-to-a-compiled-plugin).
+- `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance. A call that waited for C# is no such case for [plugins with `[Guest]`](compiled-plugins.md).
 - A state cannot be saved.
 - **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.
 - A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
@@ -141,7 +141,7 @@ The engine takes at most so much of the thread's own stack with its usual limits
 | A module and C# that call each other, 250 times (`Limits.Nesting`), 50 without optimization | 170 to 290 | 260 to 450 | 250 to 490 |
 | Modules as C# (`Limits.NativeStack`, 512 KB) | 512 | interpreted there | up to an exception, which becomes a trap |
 
-Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Two stores that call each other need twice as much. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
+Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Stores that call each other through your C# count together, so they need no more than one. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
 
 ## Without the validator
 

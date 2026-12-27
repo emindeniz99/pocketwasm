@@ -1,6 +1,6 @@
 # One thread for all stores
 
-**Plugins that ask each other through the game now share the stack and the steps of one call.** Before, each `Store` counted for itself: a ring of five plugins ended the app, and one plugin that asked an endless one 100 times took 100 times its steps ([five partners in one game](2026-12-27-many-plugins.md)). The code waits for the fast form and is a patch until then.
+**Plugins that ask each other through the game now share the stack and the steps of one call.** Before, each `Store` counted for itself: a ring of five plugins ended the app, and one plugin that asked an endless one 100 times took 100 times its steps ([five partners in one game](2026-12-27-many-plugins.md)).
 
 ## The rules
 
@@ -14,21 +14,26 @@ The 64th is the rule of [Ethereum](https://eips.ethereum.org/EIPS/eip-150). With
 
 ## How
 
-`Visit.cs` has one `[ThreadStatic]` field, `Store.here`: the store whose call runs on this thread. `Store.Call` and `Store.Go` look at it, and put it back in their `finally`. It is the only static field of the core that changes. The components had a count of their own for the same purpose (`Tasks.deep`), and use this one now.
+`Visit.cs` has one `[ThreadStatic]` field, `Store.here`: how many calls from C# stand on this thread, the smallest `Limits.Nesting` of their stores, and the store whose call was the newest. `Store.Call` and `Store.Go` look at it, and put it back in their `finally`. It is the only static field of the core that changes. The components had a count of their own for the same purpose (`Tasks.deep`), and use this one now.
 
 ## What it costs
 
-| | before | with it |
-|---|---:|---:|
-| a call from C# into a module, IL2CPP, x64 | 28 ns | 45 ns |
-| the same with a C# function in it | 58 ns | 80 ns |
-| the main loop | | nothing |
-| *Tiny*, zipped, `-Os`, High | 113.2 KB | 113.4 KB |
-| the core with all parts | 171.0 KB | 172.3 KB |
+A call from C# as IL2CPP code, x64, the median of 14 rounds in turn:
 
-A third of the 17 ns is IL2CPP that looks up the thread, and the rest mostly two references that the collector of Unity has to hear of. The first version looked the thread up three times and took 32 ns. A thread that remembers its last store would save two thirds, and would keep that store in memory for ever.
+| | without | the first form | now |
+|---|---:|---:|---:|
+| into a module | 24.1 ns | 39.1 | **34.4** |
+| into a module that calls a C# function | 52.0 | 69.2 | 60.2 |
+| which calls the same store again | 70.8 | 100.5 | 93.7 |
+| or another store | 71.6 | 119.2 | 124.4 |
 
-A game with 1,000 calls into plugins in each frame pays 17 µs on a PC. No phone was measured.
+- **What is left** is mostly the look-up of the thread, some 5 ns, and plain writes. The very first version looked the thread up three times and took 32 ns more.
+- **A reference that is written** costs as much as a look-up, because the collector of Unity has to hear of it. So a call that begins alone only writes numbers. The thread remembers its last store behind a `WeakReference`, and writes that only when another one ran before. It keeps no store alive by that.
+- **A call of another store** pays for it, 5 ns: it has to find the store that asks.
+- **The main loop** pays nothing.
+- **Size:** 0.2 KB of *Tiny*, zipped, and 1.2 of the core with all parts, measured with the first form.
+
+A game with 1,000 calls into plugins in each frame pays 10 µs on a PC. No phone was measured.
 
 ## What it repaired
 
@@ -43,15 +48,11 @@ The main loop hands a C# function to `Store.Further` when more than four calls s
 
 ## Tests
 
-- **On a746fc2d with its jump repaired and the core at a520211f:** `test/check.sh`; `test/il2cpp.sh safety stacks use tasks`; the 128 planted faults of `Visit`, `Interpreter`, `Pause` and `Store`. All right but two of the faults, which nobody noticed.
-- **Those two are repaired in the first patch.** One aimed at a line that only builds with modules as C# still have. The other was a gap since the cells: no test gave a module all steps that there are and let it jump far.
-- **On 306c8c56 with the core at 78f59725, as the patches stand here:** `test/Safety`, `Stacks` and `Use`, and `test/il2cpp.sh safety`.
+On d51e4032, together with [the small registers](2026-12-27-registers-that-grow.md): `test/check.sh core safety guests compiled` and `test/il2cpp.sh safety stacks use`, all right. Against that state without both:
 
-## To take it in
+| | before | with both |
+|---|---:|---:|
+| 25 programs as IL2CPP code, x64, mean of four layouts | 1.000 | 0.988 |
+| instructions of the main loop on ARM64: loop, calls, sorting | 1.000 | 0.948, 0.994, 0.999 |
 
-Two patches in [after-the-fast-form](scripts/after-the-fast-form), one after the other with `git apply --3way`, on the fast form at 306c8c56 joined with the core at 78f59725:
-
-| | |
-|---|---|
-| `1-registers.patch` | [registers that begin small](2026-12-27-registers-that-grow.md) |
-| `2-thread.patch` | this page, with its texts in `use.md`, `decisions.md`, `how-it-works.md`, `security-check.md` and the changelog |
+126 of 128 planted faults were noticed on an earlier state. The two others are repaired. One aimed at a line that only builds with modules as C# still have. The other was a gap since the cells: no test gave a module all steps that there are and let it jump far.

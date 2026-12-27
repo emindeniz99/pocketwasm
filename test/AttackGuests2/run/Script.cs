@@ -391,6 +391,28 @@ static class Script
                 end + " " + Get(() => s.Run("1 + 1 + len(hole)")) + ", " + game.Said.Count + " answers"
             );
         }
+        tests.Same(
+            "questions that wait are not in what gc shows",
+            Run(
+                "",
+                "",
+                "import gc\nkept = game.ask('a')\nlen([x for x in gc.get_objects() if type(x) is dict and any(v is kept for v in x.values()) and x is not globals()])"
+            ),
+            0L
+        );
+        // The engine takes a task for an answer of its own. In a number it would write over the value.
+        {
+            var game = new Game();
+            ScriptHost s = New(game);
+            s.Failed += e => { };
+            s.Run(
+                "import gc\nzero = float('0')\nasync def one(): await question\nquestion = game.ask('a')\nkept = create_task(one())\nfor y in gc.get_referents(question):\n  if type(y) is list: y[:] = [5, zero]\nNone"
+            );
+            foreach (TaskCompletionSource<string> t in game.Asked)
+                t.SetResult("yes");
+            End(s.Update);
+            tests.Same("a number that a script put where a task waits", Get(() => s.Run("zero == 0.0")), true);
+        }
         // Coroutines that a script handles itself.
         foreach (
             (string what, string code) in new[]
@@ -826,6 +848,9 @@ static class Script
                 ? "not measured: the collector of IL2CPP freed more meanwhile"
                 : "C# holds " + grew + " MB, " + end
         );
+        // JavaScript cannot give one up, and Unanswered counts what waits.
+        if (how.EndsWith("gives up") && language != "js")
+            tests.Same("a script may ask again after " + how, end, "");
         // The best of three: .NET compiles Update when it runs the first time.
         double best = double.MaxValue;
         for (int i = 0; i < 3; i++)

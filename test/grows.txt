@@ -1,3 +1,3 @@
-core 65536
-tiny 106496
-full 164864
+core 68608
+tiny 109568
+full 167424

@@ -287,4 +287,4 @@ Sizes were measured on 2026-12-27 with the versions in this page. How long such 
 
 ## The same plugin without a component
 
-For Rust, leave out `wasm-tools component new`. For C, compile for `wasm32-wasip1` instead of `wasm32-wasip2`. The file is a plain module with the same functions, and a class with [`[GuestExports("game:shop/shop@1.0.0")]`](guests.md#call-what-a-plugin-offers) calls them. It has no `variant`: let `buy` give a `result<u32, string>` in the place of `answer`. Better still, let the game write the interface: mark a class with `[Guest]`, and the `.wit` file comes out of your C#.
+For Rust, leave out `wasm-tools component new`. For C, compile for `wasm32-wasip1` instead of `wasm32-wasip2`. The file is a plain module with the same functions, and a class with [`[GuestExports("game:shop/shop@1.0.0")]`](compiled-plugins.md#call-what-a-plugin-offers) calls them. It has no `variant`: let `buy` give a `result<u32, string>` in the place of `answer`. Better still, let the game write the interface: mark a class with `[Guest]`, and the `.wit` file comes out of your C#.

@@ -11,16 +11,12 @@ partners-one an answer for one partner while a later one still waits, one store 
 partners-one the others while one partner stands in the middle of its work, one store | the same: nobody else of the store may run | large
 partners-one a partner that the game let go of is gone, one store | what was made in a store lives as long as the store | middle
 partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
-partners-five one call that asks an endless partner 100 times, five stores | each store has its own Limits.Fuel for each call, also for one from another partner | large: one call takes 100 times the steps that the game allows
-partners-five five that call each other without end on 1 MB of stack, five stores | (only .NET) Limits.Nesting counts for a store: five stores go five times as deep | large: the app ends without an exception
-money-phone two phones of an honest player, each with another reward | samples/scripts/host/EventHost.cs, Finish: a giving is called EVENT/1, EVENT/2 by a count in the files of the phone, so two phones use the same names for other rewards | large when the bag is on a server: the reward is lost, and the script hears true
-money-phone a new phone with a new reward | the same | large when the bag is on a server
-money-phone the second player on one phone gets a reward too | samples/scripts/host/UnityGame.cs, Load and Save: the names of the files do not have the player | large for games with accounts
-money-phone a file that says that a million gems are on their way | samples/scripts/host/EventHost.cs, Begin: what is open in the file is given without Check | large when only the bag is on a server
-money-phone a file that counts from minus a million | samples/scripts/host/EventHost.cs, Give: inDay is taken from the file as it stands | middle: a player can delete the file too
-money-phone yesterday's file of the event 20 times, with today's bag | samples/scripts/host/DemoGame.cs, Give: only the last giving of an event is remembered | middle: DemoGame is for a try, and people copy it
-money-phone a game can say who asks, without a change in UnityGame | samples/scripts/host/UnityGame.cs, Request and Ask: no header, and not virtual | middle: the server cannot know whose answer it gives
-money-clock daily: the days after a clock that was a year ahead for one start | samples/scripts/templates/daily.ts: kept.day >= today | large for the player whom it happens to: nothing for a year
-money-clock wheel: the days after a clock that was a year ahead for one start | samples/scripts/templates/wheel.ts: the same | large for the player whom it happens to
-money-clock hunt: the days after a clock that was a year ahead for one start | samples/scripts/templates/hunt.ts: the same | large for the player whom it happens to
-money-clock gifts after the server said a wrong year once | samples/scripts/host/EventHost.cs, Give: day > kept.day | large: one wrong hour of a server, and giveItems is over for all who played then
+accident-dead quickjs: a method that gives a destroyed hero gives none | src/WasmCore.Guests/Generator/Writer.cs, line 1266: the cast to IGuest leaves the == of UnityEngine.Object behind, so an object that Destroy ended is no null | large: `if (hero)` in a script is true where C# says null
+accident-dead lua: a method that gives a destroyed hero gives none | the same | large
+accident-holds a hero out of a saved state, when the game gave another one since | the state has the number of an object, and the next game gives the same numbers to others. docs/guests.md says to save while host.Objects is 0 | middle: another hero, without a word
+accident-kotlin game.boss.hp in each frame, which leaves an object open each time | src/WasmCore.Guests/Generator/Kotlin.cs, Members: a property that gives an object is a val, and nothing in `game.boss.hp` looks like something to close | large: right for 10,000 frames, some three minutes, and then the plugin ends
+accident-kotlin a hero that is closed says so | src/WasmCore/Exceptions.cs: an exception that leaves the module is "uncaught exception", and the words that guest.kt wrote stay in the plugin | middle: nobody finds the line
+accident-kotlin a refusal that nobody catches says why | the same: the words were the game's own | middle
+accident-kotlin an exception of Kotlin says its words | the same | middle
+accident-kotlin who forgets Wasi.Run hears what is missing | the same: `lateinit var market` has not been set | middle
+accident-kotlin Save of a plugin in Kotlin says why it does not work | src/WasmCore/Snapshot.cs, Number: objects of garbage collection are in no state, and the message speaks of a table and the outside | small

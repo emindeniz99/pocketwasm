@@ -123,7 +123,9 @@ static class Names
                         for (int i = 0; i < all.Length; i += 2)
                         {
                             File.WriteAllText(Path.Combine(folder, all[i]), all[i + 1]);
-                            text += all[i + 1];
+                            // What the files for Kotlin use themselves, which no name of a game can be.
+                            if (all[i] != "guest.kt")
+                                text += System.Text.RegularExpressions.Regex.Replace(all[i + 1], @"\w+_\d+\b", "");
                             if (!all[i].EndsWith(".wit"))
                                 continue;
                             string wit = Path.Combine(folder, all[i]),

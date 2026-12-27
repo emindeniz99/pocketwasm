@@ -699,3 +699,53 @@ the file for Python forgets that an answer comes later
 src/WasmCore.Guests/Generator/Files.cs
 - m.IsLater ? "async "
 + m.IsLater ? ""
+
+Kotlin: the plugin keeps the room of what it gets
+test/Guests/expected/guest.kt
+- { if (size > 0) componentModelRealloc(at, size, 0) }
++ { if (size > 9999999) componentModelRealloc(at, size, 0) }
+
+Kotlin: an answer that comes later has its place among the arguments
+test/Guests/expected/guest.kt
+- val at = take_0(size)
++ val at = place_0(size)
+
+Kotlin: the place of the arguments begins anew in each call
+test/Guests/expected/guest.kt
+- internal fun ready_0(top: Int) { top_0 = if (top in begin..end) top else begin }
++ internal fun ready_0(top: Int) { }
+
+Kotlin: more arguments than there is room for
+test/Guests/expected/guest.kt
+- if (size > end - at) {
++ if (size > end + 100000 - at) {
+
+Kotlin: a closed object is given once more
+test/Guests/expected/guest.kt
+- if (number != 0) number else error("this object of the game is closed")
++ number
+
+Kotlin: closing lets nothing go
+test/Guests/expected/guest.kt
+- if (number != 0) drop_0(give_0())
++ if (number != 0) give_0()
+
+Kotlin: a text with letters beyond ASCII goes byte by byte
+test/Guests/expected/guest.kt
+- if (c > 127) return bytes_0(x.encodeToByteArray())
++ if (c > 255) return bytes_0(x.encodeToByteArray())
+
+Kotlin: a text with letters beyond ASCII comes byte by byte
+test/Guests/expected/guest.kt
+- if (c < 0) return toBytes_0
++ if (c < -200) return toBytes_0
+
+Kotlin: an error is no error
+test/Guests/expected/guest.kt
+- if (getByte_0(at) != 0) throw
++ if (getByte_0(at) > 1) throw
+
+Kotlin: the text of an error stands in another place
+test/Guests/expected/echo.kt
+- catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 8
++ catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 4

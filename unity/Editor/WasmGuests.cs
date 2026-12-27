@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace WasmCore.Editor
 {
-    /// <summary>The files for who writes plugins and scripts, made from the classes with [Guest("name")]: name.wit, name.d.ts, name.d.lua and name.pyi.</summary>
+    /// <summary>The files for who writes plugins and scripts, made from the classes with [Guest("name")]: name.wit, name.kt with guest.kt, name.d.ts, name.d.lua and name.pyi.</summary>
     static class WasmGuests
     {
         [MenuItem("Tools/WebAssembly/Write Files For Guests")]
