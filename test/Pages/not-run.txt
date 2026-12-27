@@ -20,6 +20,11 @@ tools/scripts/README.md | node panel/build.mjs -o events | tools/scripts/test/ru
 tools/scripts/README.md | declare module "game" | an example of a list, not a whole one
 tools/scripts/README.md | node scriptc/build.mjs | needs scriptc, 1.1 GB
 tools/scripts/docs/ai.md | node mcp/server.mjs | mcp/test.mjs starts both; approve.mjs asks at a terminal
+tools/scripts/docs/after-release.md | {"stop":true} | test/AttackGuests2 writes it: release/team.mjs for the tools, and the part money for a game that plays
+tools/scripts/docs/after-release.md | node tools/scripts/mcp/approve.mjs EVENTS weekend --stop | mcp/test.mjs takes an event back this way; it asks at a terminal
+tools/scripts/docs/after-release.md | string Given(UnityGame game | samples/scripts/host/run.sh compiles it with Unity's compiler
+tools/scripts/docs/after-release.md | weekend: | the part money of test/AttackGuests2 looks for such a line
+tools/scripts/docs/after-release.md | git pull | release/team.mjs of test/AttackGuests2 has two people who publish, and runs what stands behind gather.mjs
 tools/scripts/docs/programmer.md | public class LiveEvents | samples/scripts/host/run.sh compiles it with Unity's compiler, and test/Month plays the class behind it
 tools/scripts/docs/programmer.md | node tools/scripts/reports.mjs | mcp/test.mjs runs it with reports of its own
 tools/scripts/docs/programmer.md | node tools/scripts/mcp/approve.mjs | mcp/test.mjs runs it; it asks at a terminal

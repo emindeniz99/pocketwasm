@@ -13,11 +13,11 @@ A module of WebAssembly knows numbers and its own memory. A component is a file 
 
 ## The loader
 
-It runs a component as it is, without a converter. In Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 100 KB more, zipped:
+It runs a component as it is, without a converter. In Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 99 KB more, zipped:
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
-| none | 100 KB | everything on this page |
+| none | 99 KB | everything on this page |
 | `WASM_NO_ASYNC` | 78 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
 | `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 67 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
