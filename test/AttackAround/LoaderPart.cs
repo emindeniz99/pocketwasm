@@ -204,6 +204,7 @@ static class LoaderPart
     static void Synced(Tests t, string[] lines)
     {
         string steps = "";
+        // Two in a row: the good file once more before the next one, for the app that wrote it may have ended before its flush. proof/Loader.tla.
         foreach (string l in lines)
             if (l.Contains("fsync(") || l.Contains("fdatasync("))
                 steps += "disk ";
@@ -217,7 +218,7 @@ static class LoaderPart
         t.Same(
             "each file is on the disk before the one in the other place goes",
             steps,
-            "write 0 disk write 1 disk write 0 disk write 1 disk delete 0 "
+            "write 0 disk disk write 1 disk disk write 0 disk disk write 1 disk delete 0 "
         );
     }
 
