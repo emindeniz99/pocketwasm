@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>attack</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Only this program, as csc.rsp of a Unity project does it: the engine has its own assembly. -->
+    <CheckForOverflowUnderflow>$(Checked)</CheckForOverflowUnderflow>
+    <IntermediateOutputPath Condition="'$(Checked)' != ''">obj/checked/</IntermediateOutputPath>
+    <NoWarn>$(NoWarn);GUEST002</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../../AttackAround/Tests.cs" />
+    <ProjectReference Include="../../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
+    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

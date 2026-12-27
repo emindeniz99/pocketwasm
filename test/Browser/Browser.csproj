@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>browser</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);WASM_BROWSER;$(Ticks)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Not a reference, because the counter and the glue are nobody else's business. -->
+    <Compile Include="Program.cs;../../src/WasmCore/*.cs" />
+  </ItemGroup>
+</Project>

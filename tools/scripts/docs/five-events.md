@@ -37,4 +37,4 @@ The race needs a game with version 2 of the [building blocks](building-blocks.md
 
 ## What is not tried
 
-No event ran on a phone or in Unity yet. The tests play each one from beginning to end on the host in C#, and on four engines.
+These five did not run on a phone or in Unity yet. The sample *Event* of [the package](../../../unity/README.md#what-was-tried) did, but that is another and smaller one. The tests play each one from beginning to end on the host in C#, and on four engines.

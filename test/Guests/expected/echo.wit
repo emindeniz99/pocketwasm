@@ -1,0 +1,76 @@
+// Made from Echo in C#. Change it there.
+package guest:echo;
+
+/// Gives back what it gets.
+interface echo {
+    /// How rare a thing is.
+    enum rarity-value {
+        common,
+        rare,
+        very-rare,
+    }
+
+    enum side-value {
+        left,
+        right,
+        middle,
+    }
+
+    record point-value {
+        x: f32,
+        y: f32,
+    }
+
+    record price-value {
+        gold: f64,
+    }
+
+    /// A thing with everything in it.
+    record thing-value {
+        tiny: u8,
+        /// What players read.
+        name: string,
+        large: s64,
+        rarity: rarity-value,
+        at: option<point-value>,
+        note: option<string>,
+        path: list<point-value>,
+        is-open: bool,
+    }
+
+    %bool: func(x: bool) -> bool;
+    %u8: func(x: u8) -> u8;
+    %s8: func(x: s8) -> s8;
+    %u16: func(x: u16) -> u16;
+    %s16: func(x: s16) -> s16;
+    %u32: func(x: u32) -> u32;
+    %s32: func(x: s32) -> s32;
+    %u64: func(x: u64) -> u64;
+    %s64: func(x: s64) -> s64;
+    %f32: func(x: f32) -> f32;
+    %f64: func(x: f64) -> f64;
+    text: func(x: string) -> string;
+    bytes: func(x: list<u8>) -> list<u8>;
+    rarity: func(x: rarity-value) -> rarity-value;
+    side: func(x: side-value) -> side-value;
+    maybe: func(x: option<s32>) -> option<s32>;
+    maybe-text: func(x: option<string>) -> option<string>;
+    point: func(x: point-value) -> point-value;
+    price: func(x: price-value) -> price-value;
+    thing: func(x: thing-value) -> thing-value;
+    maybe-thing: func(x: option<thing-value>) -> option<thing-value>;
+    things: func(x: list<thing-value>) -> list<thing-value>;
+    texts: func(x: list<string>) -> list<string>;
+    lists: func(x: list<list<s32>>) -> list<list<s32>>;
+    many: func(a: string, m: s64, r: thing-value, to: bool, all: option<string>, %result: f64) -> string;
+    /// Adds up what it was told.
+    tell: func(text: string);
+    told: func() -> s32;
+    /// Too much is an error.
+    pay: func(price: f64) -> result<f64, string>;
+    check: func(good: bool) -> result<_, string>;
+}
+
+world guest {
+    export echo;
+}

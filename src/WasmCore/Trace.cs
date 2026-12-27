@@ -157,7 +157,7 @@ namespace WasmCore
                 Add(null, 0);
         }
 
-        public Module Outermost
+        public Instance Outermost
         {
             get
             {
@@ -165,7 +165,7 @@ namespace WasmCore
                 {
                     Function f = functions[i < First ? i : First + (i - First) % Last];
                     if (f != null)
-                        return f.Home.Module;
+                        return f.Home;
                 }
                 return null;
             }

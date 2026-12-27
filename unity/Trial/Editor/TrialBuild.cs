@@ -1,4 +1,5 @@
-// Builds the app from the command line: Unity -batchmode -quit -projectPath PROJECT -executeMethod TrialBuild.Android (or TrialBuild.Ios). It writes PROJECT/trial.apk or the Xcode project PROJECT/trial-ios.
+// Builds the app from the command line: Unity -batchmode -quit -projectPath PROJECT -executeMethod TrialBuild.Android (or TrialBuild.Ios). It writes PROJECT/trial.apk, with SMALL=1 PROJECT/trial-small.apk, or the Xcode project PROJECT/trial-ios.
+using System;
 using System.IO;
 using UnityEditor;
 using UnityEditor.Build;
@@ -15,7 +16,13 @@ public static class TrialBuild
     {
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.forceInternetPermission = true;
-        Build(BuildTarget.Android, NamedBuildTarget.Android, "trial.apk");
+        // The tick of the page of settings, as Apply writes it.
+        bool isSmall = Environment.GetEnvironmentVariable("SMALL") == "1";
+        PlayerSettings.SetScriptingDefineSymbols(
+            NamedBuildTarget.Android,
+            isSmall ? new[] { "WASM_ANDROID_FLAGS" } : new string[0]
+        );
+        Build(BuildTarget.Android, NamedBuildTarget.Android, isSmall ? "trial-small.apk" : "trial.apk");
     }
 
     public static void Ios()

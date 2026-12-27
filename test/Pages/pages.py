@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, components, unity or scripts. Two minutes.
+"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, rust, components, unity or scripts. Two minutes.
 
 How a page says what to do with a block:
   ```rust hello/plugin.rs   a file, written into the folder of the page
@@ -128,6 +128,8 @@ if only in "net":
     walk("docs/net.md", place("net"))
 if only in "text":
     walk("docs/scripts.md", place("text"))
+if only in "rust":
+    walk("docs/rust-plugin.md", place("rust"))
 if only in "components":
     walk("docs/components.md", place("components"))
 if only in "unity":
@@ -167,6 +169,9 @@ if not only:
         ["node", "--no-warnings", "tools/scripts/build.mjs", "samples/scripts/offer.ts", "-o", f"{folder}/offer.wasm"],
         ["clang", "--target=wasm32", "-O1", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/plugin.wasm"],
         ["clang", "--target=wasm32", "-O1", "-DLATER", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/later.wasm"],
+        ["clang", "--target=wasm32", "-O1", "-DGUEST", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/guest.wasm"],
+        ["dotnet", "build", "src/WasmCore.Guests/Generator", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/generator"],
+        ["plugins/guests/build.sh", "lua", f"{folder}/lua.wasm"],
         ["clang", "--target=wasm32", "-O1", "-nostdlib", "-Wl,--no-entry", f"{folder}/stacks.c", "-o", f"{folder}/stacks.wasm"],
         ["dotnet", "build", "tools/to-csharp", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/to-csharp"],
         ["dotnet", f"{folder}/to-csharp/to-csharp.dll", f"{folder}/plugin.wasm", f"{folder}/Quick.cs", "-class", "Quick"],

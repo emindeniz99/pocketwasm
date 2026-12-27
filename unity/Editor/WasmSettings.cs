@@ -210,6 +210,16 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "The browser's engine",
+                Symbol = "WASM_BROWSER",
+                IsExtra = true,
+                Text =
+                    "the class Browser, with which a WebGL game gives a module to the browser's own WebAssembly, 14 to 19 times as fast as the interpreter. The game says for which modules. "
+                    + "A WebGL build with it is some 13 KB larger with Brotli. Other platforms get nothing but a method that says no",
+                Without = "C# that uses it does not compile, and modules are interpreted in a browser too",
+            },
+            new Part
+            {
                 Name = "Signed modules",
                 Symbol = "WASM_SIGNATURES",
                 Needs = "WASM_NO_LOADER",
@@ -218,6 +228,35 @@ namespace WasmCore.Editor
                     "takes only modules that your key signed (Ed25519), for their name and version. "
                     + "No expert has checked this code. Not in Full, because it is no part of WebAssembly, and a game that trusts its server and HTTPS does not need it",
                 Without = "signatures are not in this game",
+            },
+            new Part
+            {
+                Name = "One class for all guests",
+                Symbol = "WASM_GUESTS",
+                Needs = "WASM_NO_PAUSE",
+                IsExtra = true,
+                Text =
+                    "write [Guest] on a class of the game, and plugins in Rust, C, C++ or Go and scripts in JavaScript or Lua can use it. "
+                    + "The menu Tools > WebAssembly writes the files for who makes them. With the stripping level High the size above is for a game that does not use it yet",
+                Without = "C# with [Guest] does not compile",
+            },
+            new Part
+            {
+                Name = "Plugins for them",
+                Symbol = "WASM_NO_GUEST_PLUGINS",
+                Inside = "WASM_GUESTS",
+                IsExtra = true,
+                Text = "the functions of these classes for compiled plugins, over a .wit file",
+                Without = "the method AddTo of such a class is not there, so only scripts can use it",
+            },
+            new Part
+            {
+                Name = "Scripts for them",
+                Symbol = "WASM_NO_GUEST_SCRIPTS",
+                Inside = "WASM_GUESTS",
+                IsExtra = true,
+                Text = "the class ScriptHost, for QuickJS, Lua and other script engines",
+                Without = "C# that uses ScriptHost does not compile",
             },
             new Part
             {
@@ -355,11 +394,23 @@ namespace WasmCore.Editor
             foreach (Part p in Parts)
                 if (p.IsExtra && (p.Inside == null || IsTicked(Parts.First(x => x.Symbol == p.Inside))))
                     Show(p, isHigh);
+            bool isSmall = HasFlags;
+            // The numbers of docs/research/2026-12-26-what-tiny-weighs.md.
+            if (
+                EditorGUILayout.ToggleLeft("Smaller code for Android, of the whole game (some 7 %)", isSmall) != isSmall
+            )
+                changes[WasmAndroidFlags.Symbol] = !isSmall;
+            EditorGUI.indentLevel += 2;
+            Text(
+                "builds all C++ of the game with two more flags, that of Unity's il2cpp too: a small game had 2.51 MB to download in place of 2.72. It runs as fast. "
+                    + "A crash report of a phone can have fewer lines, and below Android 6 as the lowest version only a third of it is saved. Not tried on a phone yet."
+            );
+            EditorGUI.indentLevel -= 2;
             EditorGUILayout.Space();
             Text(
                 "KB are what a phone downloads, measured with the stripping level "
                     + (isHigh ? "High, which this project has" : "Minimal")
-                    + " (Player > Managed Stripping Level). The ticks are for all platforms."
+                    + " (Player > Managed Stripping Level). These ticks are for all platforms."
             );
             using (new EditorGUI.DisabledScope(changes.Count == 0))
                 if (GUILayout.Button("Apply: Unity compiles again", GUILayout.ExpandWidth(false)))
@@ -391,6 +442,17 @@ namespace WasmCore.Editor
             return changes.TryGetValue(p.Symbol, out bool isOn) ? isOn : IsOn(p, Selected);
         }
 
+        static bool HasFlags
+        {
+            get
+            {
+                PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android, out string[] symbols);
+                return changes.TryGetValue(WasmAndroidFlags.Symbol, out bool isOn)
+                    ? isOn
+                    : Array.IndexOf(symbols, WasmAndroidFlags.Symbol) >= 0;
+            }
+        }
+
         // A part that needs another one goes with it.
         static void Tick(Part p, bool on)
         {
@@ -413,6 +475,7 @@ namespace WasmCore.Editor
         static void Apply()
         {
             bool[] on = Parts.Select(IsTicked).ToArray();
+            bool isSmall = HasFlags;
             foreach (
                 NamedBuildTarget target in new[]
                 {
@@ -437,6 +500,9 @@ namespace WasmCore.Editor
                     else
                         all.RemoveAll(x => x == Parts[i].Symbol);
                 }
+                all.RemoveAll(x => x == WasmAndroidFlags.Symbol);
+                if (isSmall && target.Equals(NamedBuildTarget.Android))
+                    all.Add(WasmAndroidFlags.Symbol);
                 if (!all.SequenceEqual(symbols))
                     PlayerSettings.SetScriptingDefineSymbols(target, all.ToArray());
             }
