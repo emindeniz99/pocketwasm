@@ -139,7 +139,7 @@ not enough gold
 85 left
 ```
 
-- **[One class for every guest](guests.md)** has all types, the limits, errors, and files that type your scripts in an editor. The same class serves plugins in Rust, C, C++ and Go.
+- **[One class for every guest](guests.md)** has all types, the limits, errors, and files that type your scripts in an editor. The same class serves plugins in Rust, C, C++, Go and Kotlin.
 - **Scripts of different people** get an engine and a store each: [one store or many](stores.md).
 - **[A new version](new-version.md)** of a script while the old one still waits for the player: an engine for each, and the state goes from one to the other.
 - **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Remember()`.

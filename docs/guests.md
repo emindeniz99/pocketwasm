@@ -1,8 +1,8 @@
 # One class for every guest
 
-You write a class of the game once and mark it with `[Guest]`. Plugins in Rust, C, C++ and Go can use it, and so can scripts in JavaScript, Lua and Python. A source generator writes the code while the game compiles, so nothing here uses reflection.
+You write a class of the game once and mark it with `[Guest]`. Plugins in Rust, C, C++, Go and Kotlin can use it, and so can scripts in JavaScript, Lua and Python. A source generator writes the code while the game compiles, so nothing here uses reflection.
 
-[samples/one-game](../samples/one-game) does the same thing with six guests on one class: `shop.js`, `shop.lua`, `shop.py`, and plugins in Rust, C++ and Go. All six print the same lines. [The research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.
+[samples/one-game](../samples/one-game) does the same thing with seven guests on one class: `shop.js`, `shop.lua`, `shop.py`, and plugins in Rust, C++, Go and Kotlin. All of them print the same lines. [The research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.
 
 ## Turn it on
 
@@ -127,7 +127,7 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 
 **[A new version](new-version.md)** gets a `Store` and a `GuestHost` of its own. That page has the change from one to the other while the game runs.
 
-**The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.d.ts`, `game.d.lua` and `game.pyi`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
+**The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.kt`, `guest.kt`, `game.d.ts`, `game.d.lua` and `game.pyi`. Elsewhere set the define `GUEST_FILES` and call `WasmCore.Generated.GuestFiles.Write(folder)`. No finished game has them.
 
 [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.58 makes the guest's side of `game.wit`:
 
@@ -140,6 +140,41 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 | C#, D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
+
+**Kotlin** needs no wit-bindgen: `game.kt` has the class, and `guest.kt` what all such files share. This is [the plugin of the sample](../samples/one-game/plugin/shop.kt):
+
+```kotlin
+import guest.GuestFailed
+import guest.game.*
+import kotlin.wasm.*
+
+@OptIn(ExperimentalWasmInterop::class)
+@WasmExport
+fun shop() {
+    for (offer in game.offers()) {
+        try {
+            game.pay(offer.price)
+            game.log("bought ${offer.name}, ${game.gold} gold left")
+        } catch (e: GuestFailed) {
+            game.log("no ${offer.name}: ${e.message}")
+        }
+    }
+    game.find("Ada")!!.use { hero ->
+        if (game.ask("Heal ${hero.name}?", listOf("yes", "no")) == 0) hero.heal(50)
+    }
+}
+
+fun main() {}
+```
+
+- **Compile all the files together** with Kotlin 2.5 for `wasm-wasi`: `plugins/guests/kotlin.sh shop.wasm game.kt guest.kt shop.kt` does it. Take Binaryen behind it, as that script does. Without it the plugin is twice as large and takes twice as long.
+- **Close each object of the game**, best with `use { }`. Kotlin does not tell when one is gone, and a plugin may hold 10,000. A list of heroes is a list of objects to close. A hero that you give away in a struct is closed for you.
+- **`[GuestCanFail]` throws a `GuestFailed`.** Arguments with a default can be left out.
+- **The app gives it WASI** for some random bytes: `new Wasi().AddTo(imports, module)`. It has garbage collection and exceptions, or takes the file through [tools/lower](../tools/lower/README.md).
+- **A call with numbers costs as much as in Rust, one with texts ten times as much:** 10 µs for a text both ways on a PC, for Kotlin's own memory is slow. So ask for a list once and not for each entry.
+- **What the plugin offers:** `market.kt` has an interface `Market`. Set `market = object : Market { ... }` in `main`, and let the game run `main` before the first call, with `Wasi.Run(plugin)`. Throw a `GuestFailed` for an error.
+
+**Java and Dart** have no such file. [The report](research/2026-12-27-kotlin-from-the-class.md) says what they would take. Until then name each function by hand, with numbers alone.
 
 The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
 
@@ -166,7 +201,7 @@ Offer[] offers = market.Offers(3);
 string thanks = market.Buy(offers[0].Name);
 ```
 
-- **For who writes the plugin** there is `market.wit`, written with the other files. It has `export market;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it.
+- **For who writes the plugin** there is `market.wit`, written with the other files. It has `export market;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it, and Kotlin has the interface in `market.kt`.
 - **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `[GuestExports("")]` is for functions that stand in the world itself, as `export fetch: func(...)`. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` made a plain module of it.
 - **With `[GuestCanFail]`** the plugin gives a `result`, and its error is a `GuestFailed` in C#. The plugin goes on after it. A `WasmTrap` ends a plugin, as everywhere.
 - **The constructor looks for each function**, and a missing one is an error there. `new Market(plugin, canLack: true)` is for plugins that are older than the game: ask `market.Has(nameof(market.Buy))` first.
@@ -344,4 +379,4 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 
 ## Tests
 
-`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript, Lua and Python, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust offers. Python takes minutes to build, so the tests say `LEFT OUT Python` until `WITH_PYTHON=1` allowed that once. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.
+`test/Guests/run.sh` sends each type both ways through Rust, C, Kotlin (when there is Java), JavaScript, Lua and Python, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust or Kotlin offers. Python takes minutes to build, so the tests say `LEFT OUT Python` until `WITH_PYTHON=1` allowed that once. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.

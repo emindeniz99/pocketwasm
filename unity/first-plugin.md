@@ -93,7 +93,7 @@ void Greet(WasmBehaviour plugin, string name)
 
 ## One class for plugins and scripts
 
-With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("wallet")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
+With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("wallet")]`, and its public members are there for plugins in Rust, C, C++, Go and Kotlin, and for scripts in JavaScript and Lua:
 
 ```csharp Assets/Wallet.cs
 using UnityEngine;
@@ -113,7 +113,7 @@ In `Awake`, before the module starts:
 new Wallet().AddTo(plugin.Imports);
 ```
 
-*Tools > WebAssembly > Write Files For Guests* writes `wallet.wit`, `wallet.d.ts`, `wallet.d.lua` and `wallet.pyi` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts. The engines for them lie in `plugins/guests/engines` there, `quickjs.wasm` and `lua.wasm`.
+*Tools > WebAssembly > Write Files For Guests* writes `wallet.wit`, `wallet.kt`, `wallet.d.ts`, `wallet.d.lua` and `wallet.pyi` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts. The engines for them lie in `plugins/guests/engines` there, `quickjs.wasm` and `lua.wasm`.
 
 ## When something is wrong
 
