@@ -74,7 +74,7 @@ public class Ready : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 			Sleep = (call, nanoseconds) => StartCoroutine(After(nanoseconds / 1e9f, call.Wait())),
@@ -180,12 +180,12 @@ public class Scores : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,    // a folder of its own for each program
 			Arguments = new[] { "scores", "Ada", "120" },
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 		};
-		int code = Services.Run(services.Start(new Module(Program.Bytes), new Module(Wasi.Bytes)));
+		int code = Services.Run(services.Start(Program.Module, Wasi.Module));
 		Debug.Log("it ended with " + code + " and has " + string.Join(", ", services.FileNames()));
 	}
 

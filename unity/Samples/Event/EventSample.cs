@@ -42,9 +42,7 @@ namespace WasmCore.Samples
         IEnumerator Start()
         {
             byte[] file = null;
-            if (Address.Length == 0)
-                file = Resources.Load<WasmFile>("event").Bytes;
-            else
+            if (Address.Length > 0)
                 using (UnityWebRequest request = UnityWebRequest.Get(Address))
                 {
                     yield return request.SendWebRequest();
@@ -61,7 +59,11 @@ namespace WasmCore.Samples
             windows.Touched = () => Try(() => script.Call("touched"));
             Try(() =>
             {
-                script = new JzScript(new Module(file), game.Functions)
+                // The one of the asset keeps its code, so the event starts faster the next time.
+                script = new JzScript(
+                    file == null ? Resources.Load<WasmFile>("event").Module : new Module(file),
+                    game.Functions
+                )
                 {
                     Log = (level, line) => Show(line, false),
                     Unhandled = e => Show(e.Name + ": " + e.Message, true),
