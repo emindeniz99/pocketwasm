@@ -653,6 +653,12 @@ namespace Tests
                         "x = 4\nh = kinds.make('x')\nwhile True: pass",
                         "stopped with an object in its hands"
                     ),
+                    (
+                        "x = 5; for (let i = 0; i < 50; i++) kinds.find('Ada').hp; for (;;);",
+                        "x = 5 for i = 1, 50 do last = kinds.find('Ada') end while true do end",
+                        "x = 5\nfor i in range(50): last = kinds.find('Ada')\nwhile True: pass",
+                        "stopped after it got the same object often"
+                    ),
                 }
             )
             {
@@ -677,6 +683,12 @@ namespace Tests
                 );
             }
             Same(Show(s.Call("gold")), "100", l.Name + ", after all limits");
+            // It counts from before the scripts that were stopped, so the last one who forgets it lets it go.
+            s.Run(
+                l.Of("ada = null", "ada = nil collectgarbage() collectgarbage()", "import gc\nada = None\ngc.collect()")
+            );
+            Same(s.Objects, held - 1, l.Name + ", an object from before that it forgets");
+            s.Run(l.Of("ada = kinds.find('Ada')", "ada = kinds.find('Ada')", "ada = kinds.find('Ada')"));
             if (l.Name == "Lua")
             {
                 // Stopped by a function of the collector, while C# writes a list that has an object from before.

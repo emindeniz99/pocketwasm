@@ -17,8 +17,8 @@
   (func (export "guest_words") (result i32)
     ;; 0: good. The number in the exception is the one that was thrown.
     (if (i32.ne (global.get $how) (block $h (result i32) (try_table (catch $t $h) (call $again)) (i32.const -1))) (then (unreachable)))
-    (block $6 (block $5 (block $4 (block $3 (block $2 (block $1 (block $0
-      (br_table $0 $1 $2 $3 $4 $5 $6 (global.get $how)))
+    (block $7 (block $6 (block $5 (block $4 (block $3 (block $2 (block $1 (block $0
+      (br_table $0 $1 $2 $3 $4 $5 $6 $7 (global.get $how)))
       (return (i32.const 100)))
       ;; It lets the exception through.
       (call $again) (return (i32.const 100)))
@@ -29,5 +29,7 @@
       (loop $l (br $l)))
       ;; The game's own method throws in it.
       (return (call $broken)))
+      ;; A text of 100,000 letters.
+      (return (i32.const 116)))
     ;; One exception after another.
     (call $deep) (throw $t (i32.const 7))))

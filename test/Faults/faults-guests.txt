@@ -793,7 +793,7 @@ src/WasmCore.Guests/GuestHost.cs
 the warning comes each time
 src/WasmCore.Guests/GuestHost.cs
 - isWarned = true;
-+ 
++ isWarned = false;
 
 the warning names the member that came last
 src/WasmCore.Guests/GuestHost.cs
@@ -805,15 +805,10 @@ src/WasmCore.Guests/GuestMemory.cs
 - message = Said(home.Memory, (int)words.Call());
 + words.Call();
 
-the words of an exception run where a call has its values
-src/WasmCore.Guests/GuestMemory.cs
-- told = null; top = had;
-+ told = null;
-
 one exception and never another one
 src/WasmCore.Guests/GuestMemory.cs
-- told = null; top = had;
-+ top = had;
+- told = null;
++ 
 
 no steps for the words, and the trap of the words comes
 src/WasmCore.Guests/GuestMemory.cs

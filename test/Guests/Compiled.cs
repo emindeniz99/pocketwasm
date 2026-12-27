@@ -191,6 +191,15 @@ namespace Tests
             );
             Same(said.Split('|').Length, 2, name + ", how often it warns");
 #endif
+#if !UNITY_5_3_OR_NEWER
+            // Another member gave the last one.
+            said = "";
+            var second = new GuestHost { Warned = text => said += text };
+            Instance other = Start(file, kinds, second);
+            other.Call("leaks", 999);
+            other.Call("reads", 1);
+            Is(said.Contains("999 of them are Hero out of kinds.make"), name + ", the member that gave most: " + said);
+#endif
             Exception e = Fails(() => guest.Call("leaks", 10000));
             Is(
                 e is WasmTrap trap && trap.Kind == TrapKind.Limit && host.Objects == host.MostObjects,
@@ -269,6 +278,9 @@ namespace Tests
                         && e.Message == "uncaught exception" + (how == 0 ? ": words" : ""),
                     "words of kind " + how + ": " + e
                 );
+                long steps = 10000000 - guest.Store.Fuel;
+                // Kind 4 does not end, and kind 7 goes as deep as it can.
+                Is(how == 4 || how == 7 || steps < 1000, "words of kind " + how + " take " + steps + " steps");
                 Same(guest.Call("throws", 9), 9L, "a call after words of kind " + how);
             }
             Is(Fails(() => guest.Call("again")).Message.Contains("guest_words alone"), "again outside of guest_words");

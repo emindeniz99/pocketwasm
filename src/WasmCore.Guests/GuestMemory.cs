@@ -451,7 +451,7 @@ namespace WasmCore
                 || words.Signature != ":i"
             )
                 return;
-            int had = top;
+            // The call that ends here puts it back.
             top = at;
             told = x;
             try
@@ -462,11 +462,7 @@ namespace WasmCore
             {
                 // Then it stays without words, also when the function called a method of the game that threw.
             }
-            finally
-            {
-                told = null;
-                top = had;
-            }
+            told = null;
         }
 
         internal static long Again(Call c)
