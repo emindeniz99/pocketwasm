@@ -1963,11 +1963,11 @@ static class Program
 
         // Refused ones leave nothing behind.
         Check(
-            join(one, new byte[8]) == 0 && error() == "magic header not detected: this is no .wasm file",
+            join(one, new byte[8]) == 0 && error() == "magic header not detected: no .wasm file",
             "what is no module: " + error()
         );
         Check(
-            join(one, Adds(5, 3, "sub")) == 0 && error() == "unknown import: env.sub, a function \"ii:i\"",
+            join(one, Adds(5, 3, "sub")) == 0 && error() == "unknown import: env.sub, type \"ii:i\"",
             "an import that is not there: " + error()
         );
         Check(

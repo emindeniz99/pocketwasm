@@ -218,8 +218,7 @@ static class Program
         Is(
             "a function that the game does not give",
             Lines(),
-            "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add, a function \"ii:i\""
-                + Way
+            "Error: WebAssembly: test: could not start it: Unlinkable: unknown import: game.add, type \"ii:i\"" + Way
         );
         new GameObject().AddComponent<WasmBehaviour>();
         Frames(1);
@@ -352,7 +351,7 @@ static class Program
         Is(
             "a file that is no module",
             Lines(),
-            "Error: WebAssembly: text.wasm: could not load it: Malformed: magic header not detected: this is no .wasm file"
+            "Error: WebAssembly: text.wasm: could not load it: Malformed: magic header not detected: no .wasm file"
         );
         From(WasmSource.File, Path.Combine(modules, "invalid.wasm"));
         Frames(1);
@@ -555,12 +554,12 @@ static class Program
             true
         );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
-		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write, a function \"iiii:i\". Project Settings > WebAssembly has a tick for each part");
+		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write, type \"iiii:i\". Project Settings > WebAssembly has a tick for each part");
 #else
         Is(
             "without WASI",
             Lines(),
-            "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write, a function \"iiii:i\""
+            "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write, type \"iiii:i\""
         );
 #endif
     }
@@ -709,7 +708,7 @@ static class Program
         Is(
             "a file that is no module",
             Lines(),
-            "Import error: Assets/text.wasm: Malformed: magic header not detected: this is no .wasm file"
+            "Import error: Assets/text.wasm: Malformed: magic header not detected: no .wasm file"
         );
         file = Asset("invalid");
 #if WASM_NO_VALIDATOR

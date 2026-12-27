@@ -180,7 +180,7 @@ namespace WasmCore
         // The type of a function as Add takes it, so that whoever reads the error knows what to write.
         static string Wants(Item one)
         {
-            return one.Kind == ExternKind.Function ? ", a function \"" + Letters.Show(one.Function) + "\"" : "";
+            return one.Kind == ExternKind.Function ? ", type \"" + Letters.Show(one.Function) + "\"" : "";
         }
 
         // made: whether it is a new function for this instance alone.
