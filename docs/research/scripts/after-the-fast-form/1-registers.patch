@@ -94,7 +94,7 @@ index 8eee27cc7..c23f27427 100644
  #if !WASM_NO_SIMD
              if (t.Wide)
 diff --git a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
-index abbe3bb82..dff0d6efa 100644
+index 6a30d004a..60f5f75f1 100644
 --- a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
 +++ b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
 @@ -274,32 +274,71 @@ namespace WasmCore
@@ -586,7 +586,7 @@ index 1b70d0fd5..30c37fff4 100644
  #if !WASM_NO_SIMD
              if (c.ValuesHigh != null)
 diff --git a/projects/csharp-wasm-core/test/Faults/faults.txt b/projects/csharp-wasm-core/test/Faults/faults.txt
-index 8d2165078..ca4a4a266 100644
+index e7b4986b8..66742a4e7 100644
 --- a/projects/csharp-wasm-core/test/Faults/faults.txt
 +++ b/projects/csharp-wasm-core/test/Faults/faults.txt
 @@ -532,8 +532,8 @@ Compiler.cs
@@ -612,6 +612,17 @@ index 8d2165078..ca4a4a266 100644
  what an instruction takes more than a run has ends the call
  Interpreter.cs
  < if (left >= 0) { Fuel = 0; return; }
+@@ -1572,8 +1577,8 @@ Compiler.cs
+ 
+ the window does not fit behind the last register
+ Store.cs
+-< new long[limits.Registers + Cell.Window]
+-> new long[limits.Registers + 16]
++< new long[Math.Min(limits.Registers, 1024) + Cell.Window]
++> new long[Math.Min(limits.Registers, 1024) + 16]
+ 
+ the stack is as long as its array
+ Store.cs
 @@ -1692,8 +1697,8 @@ Pause.cs
  
  a call that is handed over costs nothing
@@ -651,7 +662,7 @@ index 8d2165078..ca4a4a266 100644
  
  C# makes a memory larger for a module and nobody pays
  Memory.cs
-@@ -2119,3 +2124,33 @@ a piece of the memory is shorter than its places say
+@@ -2124,3 +2129,33 @@ a piece of the memory is shorter than its places say
  Memory.cs
  < = new int[Piece >> 2];
  > = new int[(Piece >> 2) - 1];
@@ -686,10 +697,47 @@ index 8d2165078..ca4a4a266 100644
 +< if (first == null && had == Stack)
 +> if (first == null)
 diff --git a/projects/csharp-wasm-core/test/Safety/Program.cs b/projects/csharp-wasm-core/test/Safety/Program.cs
-index 6c7341005..61f927b23 100644
+index fd0f323f3..8f7b58035 100644
 --- a/projects/csharp-wasm-core/test/Safety/Program.cs
 +++ b/projects/csharp-wasm-core/test/Safety/Program.cs
-@@ -4174,6 +4174,195 @@ static class Program
+@@ -1317,6 +1317,36 @@ static class Program
+         Joins();
+ #endif
+ 
++        // C# gives all steps that there are and calls back. A place in the code is added to them, so they must not be the highest number: a jump over much code, and then a loop that looks at them.
++        Instance far = null;
++        far = new Instance(
++            new Module(
++                new Build()
++                    .Type("i", "i")
++                    .Add(2, "e", "h", 0, 0)
++                    .Function(0, null, 0x20, 0, 0x10, 0)
++                    .Function(
++                        0,
++                        null,
++                        Join(0x02, 0x40, 0x20, 0, 0x0D, 0),
++                        Repeat(3000, 0x41, 1, 0x24, 0),
++                        Join(0x0B, 0x03, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B, 0x41, 7)
++                    )
++                    .Add(6, I32, 1, 0x41, 0, 0x0B)
++                    .Export("ask", 0, 1)
++                    .Export("far", 0, 2)
++                    .Bytes()
++            ),
++            new Imports().Add("e", "h", "i:i", c =>
++            {
++                far.Store.Fuel = long.MaxValue;
++                return far.Call("far", 3);
++            }),
++            new Store()
++        );
++        string ends = End(() => far.Call("ask", 1));
++        Check(ends == "returned" && far.Call("ask", 1) == 7, "all steps that there are: " + ends);
++
+         // Two stores do not see each other.
+         var alone = new Instance(module, imports, new Store());
+         Check(
+@@ -4179,6 +4209,195 @@ static class Program
  #endif
      }
  
@@ -885,7 +933,7 @@ index 6c7341005..61f927b23 100644
  #if !WASM_NO_PAUSE
      // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
      static void Order()
-@@ -4350,6 +4539,7 @@ static class Program
+@@ -4355,6 +4574,7 @@ static class Program
          Deep();
          Order();
  #endif
