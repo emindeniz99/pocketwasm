@@ -132,7 +132,7 @@ if part safety; then
   start review "$here/Review/run.sh"; wait_for review
   # From a server to the phone: the loader, the component and the sample.
   start around env PARTS="loader unity examples" "$here/AttackAround/run.sh"; wait_for around
-  start way "$here/AttackWay/run.sh"; wait_for way; start order "$here/AttackOrder/run.sh"; wait_for order; start tools "$here/AttackTools/run.sh"; wait_for tools; start stage "$here/AttackStage/run.sh"; wait_for stage; start month "$here/Month/run.sh"; wait_for month; start files-attack "$here/AttackFiles/run.sh"; wait_for files-attack
+  start way "$here/AttackWay/run.sh"; wait_for way; start order "$here/AttackOrder/run.sh"; wait_for order; start tools "$here/AttackTools/run.sh"; wait_for tools; start stage "$here/AttackStage/run.sh"; wait_for stage; start month "$here/Month/run.sh"; wait_for month; start world "$here/World/run.sh" 14400; wait_for world; start files-attack "$here/AttackFiles/run.sh"; wait_for files-attack
 fi
 if part compiled; then
   # The same modules as C#, which tools/to-csharp writes.

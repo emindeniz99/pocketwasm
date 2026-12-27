@@ -639,52 +639,53 @@ namespace WasmCore
             sent.completed += done =>
             {
                 using (request)
-                {
-                    if (download != request)
-                        return; // the object is gone, or another one runs
-                    download = null;
-                    if (file.IsFull)
-                    {
-                        Fail(
-                            "load it",
-                            "it has more than "
-                                + MostMegabytes
-                                + " MB, the most that this component downloads: "
-                                + Place
-                        );
-                        return;
-                    }
-                    if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success)
-                    {
-                        isCut = true;
-                        if (isBack)
-                            Ask();
-                        else
-                            Fail("load it", request.error + ": " + Place);
-                        return;
-                    }
-                    Module module;
-                    byte[] bytes = file.data;
-                    try
-                    {
-                        module = Read(bytes);
-                    }
-                    catch (Exception e)
-                    {
-                        Fail("load it from " + Place, e);
-                        return;
-                    }
-#if !WASM_NO_LOADER
-                    if (SignedName.Length > 0)
-                    {
-                        fresh = bytes;
-                        Try(module, Math.Max(Version(bytes), 0));
-                        return;
-                    }
-#endif
-                    Begin(module);
-                }
+                    Came(request, file);
             };
+        }
+
+        // The answer of the server. Not inside of the using above, where clang makes more code of it.
+        void Came(UnityEngine.Networking.UnityWebRequest request, Receiver file)
+        {
+            if (download != request)
+                return; // the object is gone, or another one runs
+            download = null;
+            if (file.IsFull)
+            {
+                Fail(
+                    "load it",
+                    "it has more than " + MostMegabytes + " MB, the most that this component downloads: " + Place
+                );
+                return;
+            }
+            if (request.result != UnityEngine.Networking.UnityWebRequest.Result.Success)
+            {
+                isCut = true;
+                if (isBack)
+                    Ask();
+                else
+                    Fail("load it", request.error + ": " + Place);
+                return;
+            }
+            Module module;
+            byte[] bytes = file.data;
+            try
+            {
+                module = Read(bytes);
+            }
+            catch (Exception e)
+            {
+                Fail("load it from " + Place, e);
+                return;
+            }
+#if !WASM_NO_LOADER
+            if (SignedName.Length > 0)
+            {
+                fresh = bytes;
+                Try(module, Math.Max(Version(bytes), 0));
+                return;
+            }
+#endif
+            Begin(module);
         }
 #endif
 

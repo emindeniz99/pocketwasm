@@ -98,15 +98,12 @@ namespace WasmCore
         {
             var guest = root as IGuest;
             if (guest == null || guest.Type.Root == null)
-                throw new ArgumentException(
-                    "scripts begin with an object of a class with [Guest(\"name\")]",
-                    nameof(root)
-                );
+                Fail.Argument("scripts begin with an object of a class with [Guest(\"name\")]");
             if (engine != null)
-                throw new InvalidOperationException("give it before the engine starts");
-            foreach (IGuest other in roots)
-                if (other.Type.Root == guest.Type.Root)
-                    throw new ArgumentException("scripts have " + guest.Type.Root + " already", nameof(root));
+                Fail.State("give it before the engine starts");
+            for (int i = 0; i < roots.Count; i++)
+                if (roots[i].Type.Root == guest.Type.Root)
+                    Fail.Argument("scripts have " + guest.Type.Root + " already");
             roots.Add(guest);
             Know(guest.Type);
             // The first numbers belong to these, so they are the same after a saved start.
@@ -228,9 +225,7 @@ namespace WasmCore
                 }
             }
             if (Objects >= MostObjects)
-                throw new InvalidOperationException(
-                    "scripts hold " + MostObjects + " objects of the game and let none go"
-                );
+                Fail.State("scripts hold " + MostObjects + " objects of the game and let none go");
         }
 
         // The name says the form of the bridge. When a byte of it means something else, this becomes guest-2, and an engine of before is refused at its start: tools/forms.py.
@@ -354,7 +349,7 @@ namespace WasmCore
             int length = c.Int(3);
             c.Spend(20 + ((uint)length >> 2));
             if ((uint)length > (uint)MostBytes)
-                throw new WasmTrap(TrapKind.Limit, "the arguments take more than " + MostBytes + " bytes");
+                Fail.Limit("the arguments take more than " + MostBytes + " bytes");
             // What an engine did not fetch.
             p.Discard();
             p.Load(c.Memory.Read(c.Int(2), length));
@@ -363,11 +358,9 @@ namespace WasmCore
             try
             {
                 if (o == null)
-                    throw new InvalidOperationException("the game has let go of this object");
+                    Fail.State("the game has let go of this object");
                 if (Questions >= MostQuestions && Line(o.Type, c.Int(1))[0] == 'a')
-                    throw new InvalidOperationException(
-                        "scripts wait for " + MostQuestions + " answers of the game already"
-                    );
+                    Fail.State("scripts wait for " + MostQuestions + " answers of the game already");
                 o.Call(c.Int(1), p);
             }
             catch (Exception e)
@@ -402,10 +395,13 @@ namespace WasmCore
         public byte[] Beginning()
         {
             var text = new StringBuilder("    ");
-            foreach (GuestType type in types)
-                text.Append(type.Text).Append('\n');
-            foreach (IGuest root in roots)
-                text.Append("o ").Append(root.Type.Root).Append(' ').Append(types.IndexOf(root.Type)).Append('\n');
+            for (int i = 0; i < types.Count; i++)
+                text.Append(types[i].Text).Append('\n');
+            for (int i = 0; i < roots.Count; i++)
+            {
+                GuestType type = roots[i].Type;
+                text.Append("o ").Append(type.Root).Append(' ').Append(types.IndexOf(type)).Append('\n');
+            }
             byte[] bytes = Encoding.UTF8.GetBytes(text.ToString());
             // FNV-1a. A saved state has it, so that the next version of the game knows whether its members still have the same numbers.
             uint sum = 2166136261;
@@ -428,7 +424,7 @@ namespace WasmCore
                 three[1] = bytes.Length - 4;
                 three[2] = BitConverter.ToInt32(bytes, 0);
                 if (instance.Function("guest_start").Call(three) == 0)
-                    throw new WasmTrap(TrapKind.Limit, "the script engine has too little memory to start");
+                    Fail.Limit("the script engine has too little memory to start");
             }
             finally
             {
@@ -442,8 +438,7 @@ namespace WasmCore
         {
             Free();
             if ((int)instance.Function("guest_forget").Call() != BitConverter.ToInt32(Beginning(), 0))
-                throw new WasmTrap(
-                    TrapKind.Unlinkable,
+                Fail.Unlinkable(
                     "the state is from another version of the game, in which a class with [Guest] had other members; start the engine anew with First"
                 );
             Take(instance);
@@ -452,7 +447,7 @@ namespace WasmCore
         void Free()
         {
             if (engine != null)
-                throw new InvalidOperationException("these scripts have an engine; make a new object for another one");
+                Fail.State("these scripts have an engine; make a new object for another one");
         }
 
         void Take(Instance instance)
@@ -484,10 +479,10 @@ namespace WasmCore
         void Ready()
         {
             if (engine == null)
-                throw new InvalidOperationException("the engine has not started: call First or Use");
+                Fail.State("the engine has not started: call First or Use");
             Back();
             if (isStopped || broken != null)
-                throw new InvalidOperationException(
+                Fail.State(
                     CanGoBack
                         ? "a script was stopped, and the engine goes back to what it remembered when no other call of its store is open; give scripts a store of their own"
                         : "a script was stopped before, and Remember was never called"
@@ -520,7 +515,7 @@ namespace WasmCore
             one[0] = length + 1;
             long to = room.Call(one);
             if (to == 0)
-                throw new WasmTrap(TrapKind.Limit, "the script engine has no memory for " + length + " bytes");
+                Fail.Limit("the script engine has no memory for " + length + " bytes");
             engine.Memory.Write((int)to, new ReadOnlySpan<byte>(bytes, 0, length));
             return to;
         }
@@ -530,8 +525,7 @@ namespace WasmCore
         /// <exception cref="ScriptError"/>
         public object Run(string code, string name = "script")
         {
-            if (code == null)
-                throw new ArgumentNullException(nameof(code));
+            Fail.IfNull(code, nameof(code));
             // Editors of Windows put this in front of a file, and Lua takes it for a part of the script.
             if (code.Length > 0 && code[0] == '\uFEFF')
                 code = code.Substring(1);
@@ -542,8 +536,7 @@ namespace WasmCore
         /// <exception cref="ScriptError"/>
         public object Call(string function, params object[] arguments)
         {
-            if (function == null)
-                throw new ArgumentNullException(nameof(function));
+            Fail.IfNull(function, nameof(function));
             // C# takes each array of a class for the list itself. One of texts or heroes is meant as one argument.
             if (arguments != null && arguments.GetType() != typeof(object[]))
                 arguments = new object[] { arguments };
@@ -554,25 +547,12 @@ namespace WasmCore
         {
             Ready();
             if (packed.Length != 1)
-                throw new InvalidOperationException("a script cannot run while a value for another one is written");
+                Fail.State("a script cannot run while a value for another one is written");
             Begin();
             last = null;
             try
             {
-                packed.Give(name ?? "script");
-                if (code != null)
-                    packed.Give(code);
-                if (arguments != null)
-                    foreach (object x in arguments)
-                        packed.GiveAny(x);
-                byte[] bytes = packed.Goes;
-                int length = packed.Length;
-                two[0] = Put(bytes, length);
-                two[1] = length;
-                packed.Clear();
-                object r = Answer((int)f.Call(two));
-                Rested();
-                return r;
+                return Asks(f, name, code, arguments);
             }
             catch (WasmTrap e)
             {
@@ -584,13 +564,37 @@ namespace WasmCore
             }
         }
 
+        // What Ask does. Not inside of its try, where clang makes more code of it.
+        object Asks(Function f, string name, string code, object[] arguments)
+        {
+            packed.Give(name ?? "script");
+            if (code != null)
+                packed.Give(code);
+            if (arguments != null)
+                foreach (object x in arguments)
+                    packed.GiveAny(x);
+            two[0] = Send(out two[1]);
+            object r = Answer((int)f.Call(two));
+            Rested();
+            return r;
+        }
+
+        // Gives the engine what is packed.
+        long Send(out long length)
+        {
+            length = packed.Length;
+            long to = Put(packed.Goes, packed.Length);
+            packed.Clear();
+            return to;
+        }
+
         // The place of an answer: its length, and then as C# gives its own.
         object Answer(int at)
         {
             Memory memory = engine.Memory;
             int length = memory.ReadInt(at);
             if ((uint)length > (uint)MostBytes)
-                throw new WasmTrap(TrapKind.Limit, "the answer takes more than " + MostBytes + " bytes");
+                Fail.Limit("the answer takes more than " + MostBytes + " bytes");
             packed.Load(memory.Read(at + 4, length));
             string error;
             try
@@ -691,23 +695,7 @@ namespace WasmCore
                 Begin();
                 try
                 {
-                    try
-                    {
-                        end(packed, t);
-                    }
-                    catch (Exception e) when (broken == null)
-                    {
-                        last = e;
-                        packed.Fail(e);
-                    }
-                    byte[] bytes = packed.Goes;
-                    int length = packed.Length;
-                    three[1] = Put(bytes, length);
-                    three[0] = number;
-                    three[2] = length;
-                    packed.Clear();
-                    done.Call(three);
-                    Rested();
+                    Came(number, t, end);
                 }
                 catch (WasmTrap e)
                 {
@@ -719,6 +707,24 @@ namespace WasmCore
                 }
             });
             return number;
+        }
+
+        // An answer goes to the engine.
+        void Came(int number, AnyTask task, Action<Packed, AnyTask> end)
+        {
+            try
+            {
+                end(packed, task);
+            }
+            catch (Exception e) when (broken == null)
+            {
+                last = e;
+                packed.Fail(e);
+            }
+            three[1] = Send(out three[2]);
+            three[0] = number;
+            done.Call(three);
+            Rested();
         }
     }
 }

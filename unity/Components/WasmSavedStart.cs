@@ -37,7 +37,16 @@ namespace WasmCore
 
         void Awake()
         {
-            GetComponent<WasmBehaviour>().Make = Make;
+            var behaviour = GetComponent<WasmBehaviour>();
+            behaviour.Make = Make;
+#if (WASM_NO_SNAPSHOTS || WASM_NO_SAVED_START) && (UNITY_EDITOR || DEVELOPMENT_BUILD)
+            Debug.LogWarning(
+                "WebAssembly: "
+                    + behaviour.ModuleName
+                    + ": saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\"",
+                this
+            );
+#endif
         }
 
         Instance Make(Module module, Imports imports, Store store)
