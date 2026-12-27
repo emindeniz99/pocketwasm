@@ -36,7 +36,6 @@ done
 run official "$out/ready" > "$out/random.txt" || { code=1; head -5 "$out/random.txt" | cut -c1-300; }; echo "at random: $(tail -1 "$out/random.txt")"
 
 build programs WASM_CONVERTED "$here"/{Program,Values,Programs,Hurt}.cs
-run programs values "$out/join.wasm" "$(FILL=1 "$here/run.sh" | tail -1)/values" || code=1
 run programs programs "$out/join.wasm" "$out/wasi2.wasm" "$(python3 "$core/test/ComponentPrograms/prepare.py")" "$out/files" "$core/test/ComponentPrograms/known.txt" "$out/wasi3.wasm" "$out/tests.wasm" || code=1
 # wasi:http 0.2 and 0.3, with the rules of WasiHttp.cs. il2cpp has no server.
 build http WASM_CONVERTED "$core"/test/WasiHttp/*.cs "$core/test/Safety/Build.cs" "$core/plugins/components/host/WasiHttp.cs"

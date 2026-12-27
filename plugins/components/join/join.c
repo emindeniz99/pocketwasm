@@ -511,6 +511,8 @@ static void need(Type *t, Options *o, int lowered) {
 static int talks;
 static _Noreturn void needsClass(const char *what) { failFor("only a game with ConvertedComponent.cs can use this component: ", name(what)); }
 
+static int hasUnknown(Type *f);
+
 // A handle for a resource of the game is the game's own number, as in a module that wit-bindgen makes without a component. That is right as long as one instance alone has such handles. As soon as two have, each one gets handles of its own from the runtime: one may lend a thing to the other one, and that one lets go only of the loan.
 static int isPlain(Resource *r) { return !talks && r->isGames && !r->isShared; }
 static void sees(Resource *r, Inst *i) { if (r->user && r->user != i) r->isShared = 1; r->user = i; }
@@ -616,7 +618,6 @@ static Thing *taskCanon(Scope *s, R *r, int what) {
 }
 
 static int isService(Func *f);
-static int hasUnknown(Type *f);
 static Thing *canon(Scope *s, R *r) {
 	int what = B(r);
 	if (what == 0) {
@@ -892,7 +893,7 @@ static void streamsOf(Type *t) {
 	for (u32 i = 0; i < gamesStreams.n; i++) if (gamesStreams.at[i] == t) return;
 	push(&gamesStreams, t);
 	if (!talks) needsClass("a stream or a future");
-	for (u32 i = 0; i < t->of.n; i++) streamsOf(t->of.at[i]);
+	if (t->kind != STREAM && t->kind != FUTURE) { for (u32 i = 0; i < t->of.n; i++) streamsOf(t->of.at[i]); return; }
 }
 // Whether the game cannot give or take it: an error context, or a stream of resources or of streams.
 static int isUnknown(Type *t) {
@@ -903,6 +904,7 @@ static int isUnknown(Type *t) {
 	return is;
 }
 static int hasUnknown(Type *f) { int is = isUnknown(f->result); for (u32 i = 0; i < f->of.n; i++) is |= isUnknown(f->of.at[i]); return is; }
+static u32 describe(Type *t);
 static void useForGame(Type *f) {
 	streamsOf(f->result);
 	for (u32 i = 0; i < f->of.n; i++) streamsOf(f->of.at[i]);
@@ -949,7 +951,7 @@ static void useHelper(Ref *ref) {
 	case GAMES: {
 		// The functions of Services and the like take only numbers and places of bytes. Whoever calls them, the game sees places of the whole memory.
 		int isPlain = h->f->isDoor || begins(h->f->interface, "app:services/"), same_ = 0;
-		// A component of a stranger may name such a function and never call it. It is a trap.
+		// A component of a stranger may name such a function and never call it. It is a trap, also with the option async.
 		if (hasUnknown(h->f->type)) break;
 		if (h->o->memory) use(h->o->memory);
 		if (!isPlain) { slotless(h->o->realloc); useForGame(h->f->type); instNumber(h->inst); }

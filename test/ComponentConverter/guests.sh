@@ -10,19 +10,21 @@ cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; from="$(ls -dt "$cache"/g
 for one in rust c; do
   # The guests give their functions as C does, and a component gives only what its world says. A name in WIT has no underscore.
   wasm-tools strip --delete component-type "$from$one.wasm" -o "$out/bare.wasm"; wasm-tools print "$out/bare.wasm" | sed 's/(export "wait_bad"/(export "wait-bad"/' > "$out/bare.wat"
-  mkdir -p "$out/wit-$one/deps/echo"; cp "$guests/expected/echo.wit" "$out/wit-$one/deps/echo/"
-  python3 - "$guests/expected/kinds.wit" "$out/bare.wat" > "$out/wit-$one/$one.wit" <<'P'
+  python3 - "$guests/expected/kinds.wit" "$out/bare.wat" > "$out/$one.wit" <<'P'
 import re, sys
 wit, wat = open(sys.argv[1]).read(), open(sys.argv[2]).read()
 def given(name):
     type_ = re.search(r"\n  \(func \(;" + re.search(r'\(export "' + name + r'" \(func (\d+)\)\)', wat)[1] + r";\)[^\n]*", wat)[0]
-    return f"    export {name}: func({'n: s32' if 'param' in type_ else ''}){' -> s32' if 'result' in type_ else ''};\n"
+    return f"    export {name}: func({'n: s32' if 'param' in type_ else ''}){' -> f64' if 'result f64' in type_ else ' -> s32' if 'result' in type_ else ''};\n"
 end = wit.index("}", wit.index("world guest {"))
-# The one in Rust also has a function for calls by turns, and offers an interface.
-offers = "    export guest:echo/echo;\n" if '(export "guest:echo/echo#' in wat else ""
-print(wit[:end] + offers + "".join(given(x) for x in ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget", "ask") if '(export "%s"' % x in wat) + wit[end:])
+# The functions of the world that this guest has, and an interface that it offers.
+names = [n for n in ("values", "members", "objects", "now", "wait", "wait-bad", "broken", "nothing", "forget", "ask", "numbers") if f'(export "{n}" ' in wat]
+echo = open(sys.argv[1].replace("kinds.wit", "echo.wit")).read() if "guest:echo/echo#" in wat else ""
+print(wit[:end] + "".join(map(given, names)) + ("    export guest:echo/echo;\n" if echo else "") + wit[end:])
+if echo:
+    package, rest = echo[echo.index("package guest:echo"):].split(";", 1); print(package, "{", re.sub(r"\nworld .*?\n}", "", rest, flags=re.S), "}")
 P
-  wasm-tools component embed "$out/wit-$one" -w guest "$out/bare.wat" -o "$out/with.wasm"; wasm-tools component new "$out/with.wasm" -o "$out/$one.component"
+  wasm-tools component embed "$out/$one.wit" -w guest "$out/bare.wat" -o "$out/with.wasm"; wasm-tools component new "$out/with.wasm" -o "$out/$one.component"
   node "$core/plugins/components/join/join.mjs" --known "$out/join.wasm" "$out/$one.component" "$out/back.wasm"; wasm-tools print "$out/back.wasm" 2> /dev/null | sed 's/(export "wait-bad"/(export "wait_bad"/' > "$out/back.wat"
   wasm-tools parse "$out/back.wat" -o "$out/$one.wasm"; echo "$one: the plain module $(stat -c %s "$from$one.wasm") bytes, the component $(stat -c %s "$out/$one.component"), converted $(stat -c %s "$out/back.wasm")"
 done

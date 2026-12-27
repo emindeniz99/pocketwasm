@@ -435,12 +435,15 @@ namespace WasmCore
             return Ask(run, name, code, null);
         }
 
-        /// <summary>Calls a global function of the scripts. Arguments: null, bool, numbers, string, byte[], arrays, Dictionary&lt;string, object&gt;, and types with [Guest].</summary>
+        /// <summary>Calls a global function of the scripts. Arguments: null, bool, numbers, string, byte[], arrays, Dictionary&lt;string, object&gt;, and types with [Guest]. An array whose type is not object[] is one argument.</summary>
         /// <exception cref="ScriptError"/>
         public object Call(string function, params object[] arguments)
         {
             if (function == null)
                 throw new ArgumentNullException(nameof(function));
+            // C# takes each array of a class for the list itself. One of texts or heroes is meant as one argument.
+            if (arguments != null && arguments.GetType() != typeof(object[]))
+                arguments = new object[] { arguments };
             return Ask(call, function, null, arguments);
         }
 

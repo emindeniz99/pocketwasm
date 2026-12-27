@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>two</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);GUEST_FILES</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Game.cs;../../../AttackAround/Tests.cs" />
+    <ProjectReference Include="../lib/lib.csproj" />
+    <ProjectReference Include="../../../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
+    <ProjectReference Include="../../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

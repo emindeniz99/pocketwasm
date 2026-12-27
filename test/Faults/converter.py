@@ -25,7 +25,7 @@ sdk = Path(os.path.realpath(shutil.which("dotnet"))).parent
 csc = sorted(sdk.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = [x for x in sorted(sdk.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1].glob("*.dll")]
 JOIN, HOST, test = project / "plugins/components/join", project / "plugins/components/host", project / "test"
-FILES = [JOIN / x for x in ("join.c", "runtime.c", "tasks.c", "game.c")] + [HOST / x for x in ("ConvertedComponent.cs", "ComponentTasks.cs", "ComponentConverter.cs")]
+FILES = [JOIN / x for x in ("join.c", "runtime.c", "tasks.c")] + [HOST / x for x in ("ConvertedComponent.cs", "ComponentTasks.cs", "ComponentConverter.cs")]
 CODE = {f.name: f.read_text() for f in FILES}
 SETTINGS = '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}'
 CONVERTER = test / "ComponentConverter"
@@ -53,11 +53,11 @@ def build(folder, file=None, change=None):
         if r.returncode:
             return r.stderr.strip().split("\n")[0]
     if file is None or file.endswith(".cs"):
-        for f in FILES[4:]:
+        for f in FILES[3:]:
             (folder / f.name).write_text(change if f.name == file else CODE[f.name])
         for name, (ticks, sources) in PROGRAMS.items():
             # The parts for components are no library, so the core is in each program too.
-            problem = compiled(folder / (name + ".dll"), ticks, [*sources, *(folder / f.name for f in FILES[4:]), *(project / "src/WasmCore").glob("*.cs")])
+            problem = compiled(folder / (name + ".dll"), ticks, [*sources, *(folder / f.name for f in FILES[3:]), *(project / "src/WasmCore").glob("*.cs")])
             if problem:
                 return problem
             (folder / (name + ".runtimeconfig.json")).write_text(SETTINGS)
@@ -109,7 +109,7 @@ def judge(name, file, old, new, place=None):
         if file:
             text = CODE[file]
             change = replace(text, old, new, once=False) if place is None else text[:place] + new + text[place + len(old):]
-            for one in ([folder / x for x in ("join.wasm", "join.c", "runtime.c", "tasks.c", "game.c", "build.sh")] if file.endswith(".c") else [x for x in folder.iterdir() if x.suffix in (".cs", ".dll", ".json")]):
+            for one in ([folder / x for x in ("join.wasm", "join.c", "runtime.c", "tasks.c", "build.sh")] if file.endswith(".c") else [x for x in folder.iterdir() if x.suffix in (".cs", ".dll", ".json")]):
                 if one.is_symlink():
                     one.unlink()
             if build(folder, file, change):

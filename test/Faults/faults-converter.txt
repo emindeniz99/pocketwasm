@@ -114,28 +114,3 @@ what runs after a result in a record gets the wrong register
 runtime.c
 < while (t && t->registers == 1 &&
 > while (t && t->registers != 1 &&
-
-half of a pair from a component goes to the game
-runtime.c
-< if ((low & 0xFC00) != 0xDC00) trap();
-> if (0 && (low & 0xFC00) != 0xDC00) trap();
-
-the module takes a number that is too large for its type
-game.c
-< if (t->size < 8 && x >> bits && (x >> bits != -1 || !(t->kind & 1)))
-> if (0 && t->size < 8 && x >> bits && (x >> bits != -1 || !(t->kind & 1)))
-
-the module takes a letter that is none
-game.c
-< if (tag != S64 || its >> 32 || !isLetter(its))
-> if (tag != S64 || its >> 32)
-
-the module takes a record with fewer fields
-game.c
-< if (its != t->count) return no("another number of values");
-> if (its > t->count) return no("another number of values");
-
-the module takes flags that there are not
-game.c
-< if (bits >> t->count) return no("only the flags that it has");
-> ;

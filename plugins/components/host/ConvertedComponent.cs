@@ -269,8 +269,7 @@ namespace WasmCore.Converted
         public ComponentModule(byte[] file)
             : this(new Module(file)) { }
 
-        /// <summary>One that is there already, such as from <see cref="Loader"/> with a signature.</summary>
-        public ComponentModule(Module module)
+        internal ComponentModule(Module module)
         {
             Module = module;
             if (Array.IndexOf(module.ExportNames, "task type") < 0)

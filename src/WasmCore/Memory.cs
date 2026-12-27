@@ -279,6 +279,7 @@ namespace WasmCore
 #else
             if (pay)
                 Store.Spend(size >> 6);
+            Store.Drops(Size);
             try
             {
                 Array.Resize(ref Words, (int)(size + 3 >> 2));
@@ -487,6 +488,7 @@ namespace WasmCore
             if (part.Length == length)
                 return part;
             Store.Fits(length);
+            Store.Drops(length);
             var r = new byte[length];
             for (int i = 0; i < length; )
             {

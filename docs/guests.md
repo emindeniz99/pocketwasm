@@ -1,8 +1,8 @@
 # One class for every guest
 
-You write a class of the game once and mark it with `[Guest]`. Plugins in Rust, C, C++ and Go can use it, and so can scripts in JavaScript and Lua. A source generator writes the code while the game compiles, so nothing here uses reflection.
+You write a class of the game once and mark it with `[Guest]`. Plugins in Rust, C, C++ and Go can use it, and so can scripts in JavaScript, Lua and Python. A source generator writes the code while the game compiles, so nothing here uses reflection.
 
-[samples/one-game](../samples/one-game) does the same thing with five guests on one class: `shop.js`, `shop.lua`, and plugins in Rust, C++ and Go. All five print the same lines. [The research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.
+[samples/one-game](../samples/one-game) does the same thing with six guests on one class: `shop.js`, `shop.lua`, `shop.py`, and plugins in Rust, C++ and Go. All six print the same lines. [The research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.
 
 ## Turn it on
 
@@ -69,20 +69,20 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 
 **Classes that extend each other.** A guest that has a `Boss` can use what `Hero` offers, when both have `[Guest]`. A class between them without the mark is passed over, with a `GUEST002` for each public member of it. To hide a member, hide it where it first stands: the mark on an override alone is an error, because guests would still reach it through the class above.
 
-| C# | Compiled guests (WIT) | JavaScript | Lua |
-|---|---|---|---|
-| `bool` | `bool` | boolean | boolean |
-| `sbyte` to `uint` | `s8` to `u32` | number | integer |
-| `long`, `ulong` (for scripts up to the largest `long`) | `s64`, `u64` | number up to 2^53, above that bigint | integer |
-| `float`, `double` | `f32`, `f64` | number | number |
-| `string` | `string` | string | string |
-| `byte[]` | `list<u8>` | Uint8Array | string |
-| `T[]`, `List<T>` | `list<T>` | array | table from 1 on |
-| `int?`, and `string?` with `#nullable enable` | `option<T>` | null | nil |
-| an enum | `enum` | its name: `"veryRare"` | its name |
-| a struct with `[Guest]` | `record` | object, a copy | table, a copy |
-| a class with `[Guest]` | `resource` | object of the game | userdata of the game |
-| `Task<T>`, `ValueTask<T>` | the plain `T`, and the plugin waits | promise | the line waits |
+| C# | Compiled guests (WIT) | JavaScript | Lua | Python |
+|---|---|---|---|---|
+| `bool` | `bool` | boolean | boolean | bool |
+| `sbyte` to `uint` | `s8` to `u32` | number | integer | int |
+| `long`, `ulong` (for scripts up to the largest `long`) | `s64`, `u64` | number up to 2^53, above that bigint | integer | int |
+| `float`, `double` | `f32`, `f64` | number | number | float |
+| `string` | `string` | string | string | str |
+| `byte[]` | `list<u8>` | Uint8Array | string | bytes |
+| `T[]`, `List<T>` | `list<T>` | array | table from 1 on | list |
+| `int?`, and `string?` with `#nullable enable` | `option<T>` | null | nil | None |
+| an enum | `enum` | its name: `"veryRare"` | its name | its name |
+| a struct with `[Guest]` | `record` | object, a copy | table, a copy | an object with fields, a copy. For C# a dict or a dataclass does too |
+| a class with `[Guest]` | `resource` | object of the game | userdata of the game | object of the game |
+| `Task<T>`, `ValueTask<T>` | the plain `T`, and the plugin waits | promise | the line waits | `await` |
 
 **An object in a struct.** `Hit { Hero Who; int Points; }` works. When only guests give the struct, they lend the hero, `borrow<hero>` in the `.wit` file. When C# gives it too, the hero in it belongs to the guest, and a guest that gives such a struct back gives its hero away. Scripts notice nothing of this.
 
@@ -131,7 +131,7 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
 
-The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
+The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md) makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
 
 In C the names are long, such as `guest_game_game_pay`. A `#define` for each function that you use is friendlier than one more generator.
 
@@ -157,7 +157,7 @@ string thanks = market.Buy(offers[0].Name);
 ```
 
 - **For who writes the plugin** there is `market.wit`, written with the other files. It has `export market;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it.
-- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` made a plain module of it.
+- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine. A component works too, after [join.wasm](../plugins/components/join/README.md) made a plain module of it.
 - **With `[GuestCanFail]`** the plugin gives a `result`, and its error is a `GuestFailed` in C#. The plugin goes on after it. A `WasmTrap` ends a plugin, as everywhere.
 - **The constructor looks for each function**, and a missing one is an error there. `new Market(plugin, canLack: true)` is for plugins that are older than the game: ask `market.Has(nameof(market.Buy))` first.
 - **The types** are those of the table above, without objects of the game and without `Task`. A plugin that waits for an answer inside of such a call ends in a trap; begin its function with `plugin.Begin` instead.
@@ -169,9 +169,9 @@ Scripts do not need this: `scripts.Call("onHit", hero, 5)` in the next part call
 
 ```csharp
 var scripts = new ScriptHost().Give(game);
-Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module); // QuickJS asks WASI for the time
+Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module); // QuickJS and Python ask WASI for the time
 var engine = new Instance(module, imports);
-engine.Call("_initialize");
+engine.Call("_initialize"); // not for Python, which comes started
 scripts.First(engine);
 
 scripts.Run(File.ReadAllText("shop.lua"), "shop.lua");
@@ -179,20 +179,41 @@ object answer = scripts.Call("onHit", hero, 5); // a global function of the scri
 scripts.Update(); // in each frame: answers that came
 ```
 
-`Run` gives the last value of the script, `Call` what the function returns. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`. A script gives lists as arrays; a `Map` or a `Set` is an error.
+`Run` gives the last value of the script, in Python that of its last line when it is an expression, `Call` what the function returns. An array of texts or of objects, such as `new[] { "a", "b" }`, is one argument; only an `object[]` is the list of them. A name with a dot works too: `Call("shop.open")` calls it with `shop` as `this` in JavaScript. For an enum, give its name as a text, and for a dictionary a `Dictionary<string, object>`. A script gives lists as arrays; a `Map` or a `Set` is an error.
 
 **Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
-`plugins/guests/build.sh` makes the two engines:
+`plugins/guests/build.sh` makes the three engines:
 
-| | JavaScript | Lua |
-|---|---|---|
-| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 19 KB joined to it | Lua 5.5.1 from lua.org |
-| File | 620 KB, 279 zipped | 295 KB, 107 zipped. `LUA_OPT=-Os` makes 235, 96 zipped |
-| Needs | WASI | the part *Exceptions* |
-| Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts |
+| | JavaScript | Lua | Python |
+|---|---|---|---|
+| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 19 KB joined to it | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
+| File | 620 KB, 279 zipped | 295 KB, 107 zipped. `LUA_OPT=-Os` makes 235, 96 zipped | 8,614 KB, 2,994 zipped |
+| Needs | WASI | the part *Exceptions* | WASI |
+| Read, then started, on a PC | 7 and 6 ms | 4 and 2 ms | 41 and 14 ms |
+| Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
+| Nine small games, geometric mean of their times | 122 ms | 32 ms | 59 ms |
+| the same, its busy functions as C# by [tools/to-csharp](../tools/to-csharp/README.md) | 13 ms, 144 KB more in the app | 4.3 ms, 148 KB | 8.8 ms, 450 KB |
+| Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
+
+**You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
+
+**As C#**, an engine runs seven to ten times as fast, and scripts stay text. One thing differs: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`.
+
+**Python** is the CPython of python.org, so scripts have the whole language and 71 modules of its library, among them `json`, `re`, `dataclasses`, `enum`, `random`, `datetime` and `decimal`. [The report](research/2026-12-26-python.md) says why it is this one and what it costs. What to know:
+
+- **It comes started.** The build runs Python's start once and writes the memory into the file ([tools/started](../tools/started)), so the game waits 14 ms and not half a second. For a smaller file that starts itself take `BARE=FILE`: 2,326 KB zipped, 360 ms. The file stands in the phone's memory beside the 6.3 MB.
+- **`await` also works outside of a function.** A script waits there, and others go on. There is no `asyncio`. `create_task(coroutine)` begins a second one, and `await` on it gives its result.
+- **An exception of C# is a `GameError`.** A wrong argument is a `TypeError`.
+- **Scripts share one set of globals**, as in Lua. A script cannot import another one.
+- **A member with a name that is a word of Python**, such as `Pass`, needs `getattr(game, "pass")()`. `[Guest("skip")]` gives it another name.
+- **Scripts have no types of the game in an editor yet**: nobody writes a `game.pyi`.
+- **When the memory ends**, a script gets a `MemoryError` and the engine stays well. An endless loop stops at the fuel, as everywhere.
+- **Give it 32 MB or more** in `Limits.Bytes`: it begins with 9. A file without its start needs 86 million steps of `Fuel` before the first script.
 
 **In an editor** `game.d.ts` types JavaScript and TypeScript, and `game.d.lua` works with [LuaLS](https://luals.github.io). A wrong name or a missing check for null is a warning while you type. TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
+
+**Answers come in the order of the questions,** as many in one `Update` as have used the steps of one call, the store's `Fuel`. The others come in the next frames. An answer that begins always gets the steps of a whole call, so a frame can have up to twice as many.
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
 
@@ -255,12 +276,13 @@ These stay your work:
 - **Check numbers as if they came from the network.** `Pay(-5)` reaches your method.
 - **The message of your exception reaches the script.** Put no paths or keys into it.
 - **The browser's names, in an editor without a `tsconfig.json`.** TypeScript then takes the types of a browser, and a class that guests begin with as `name` or `event` stands there already. Set `"lib": ["es2022"]`, or take another name.
+- **An exception costs a script or plugin 5,000 steps,** about the time that it takes.
 - **The time that your method takes costs no fuel.** A method with a count as an argument needs a limit of its own.
 - **Give an object only to the guest that may use all of it.** There are no rights within a class. Make a second class for scripts of players.
 
 ## The bytes between C# and a script engine
 
-You need this for another engine, such as Python. C# stays as it is; the engine gets a file in C like [lua.c](../plugins/guests/lua.c), which includes [guest.h](../plugins/guests/guest.h).
+You need this for another engine, such as Ruby. C# stays as it is; the engine gets a file in C like [lua.c](../plugins/guests/lua.c) or [python.c](../plugins/guests/python/python.c), which includes [guest.h](../plugins/guests/guest.h).
 
 A value is a byte for its kind, and then its content. Numbers have their lowest byte first.
 
@@ -295,4 +317,4 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 
 ## Tests
 
-`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript and Lua, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust offers. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.
+`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript, Lua and Python, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust offers. Python takes minutes to build, so the tests say `LEFT OUT Python` until `PYTHON=1` allowed that once. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.
