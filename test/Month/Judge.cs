@@ -171,7 +171,20 @@ sealed class Judge
                     .Select(v => "not at " + When(v.From))
             );
         // Each yes brings something, at once.
-        foreach (string name in new[] { "daily", "gem-days", "hello", "overlap", "last-day" })
+        foreach (
+            string name in new[]
+            {
+                "daily",
+                "gem-days",
+                "hello",
+                "overlap",
+                "last-day",
+                "new-year",
+                "chest-day",
+                "secret",
+                "mistake",
+            }
+        )
             None(
                 name + ": a yes brings the gift",
                 All("answers", name)
@@ -180,6 +193,8 @@ sealed class Judge
                         && !Broke(e.T, e.T + 0.01)
                         && !All("gets", name).Any(g => g.T >= e.T - 0.01 && g.T < e.T + 0.01)
                     )
+                    // Killed between a gift and the note about it, the event asks once more.
+                    .Where(e => !All("gets", name).Any(g => g.T < e.T && Broke(g.T, g.T + 0.01)))
                     .Where(e => !life.Cheats)
                     .Select(e => "none at " + When(e.T))
             );
