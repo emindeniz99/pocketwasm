@@ -168,6 +168,19 @@ namespace WasmCore
             return this;
         }
 
+        /// <summary>
+        /// Every function of this module that nobody gives answers with <see cref="NotThere"/>, and is no error: a plugin of a later day tries a function, and takes another way when the app is too old for it.
+        /// <see cref="Services"/> says this for its own.
+        /// </summary>
+        public Imports AddUnknown(string module)
+        {
+            items["?" + module] = this;
+            return this;
+        }
+
+        /// <summary>What a function answers that this app does not have: "function not supported" of WASI. One that is there never gives it.</summary>
+        public const int NotThere = -52;
+
         /// <summary>Gives an export of another instance, or something made in C#.</summary>
         public Imports Add(string module, string name, Extern item)
         {
@@ -226,6 +239,8 @@ namespace WasmCore
                         Store.Told
                 );
 #endif
+            else if (wanted.Kind == ExternKind.Function && items.ContainsKey("?" + wanted.Module))
+                return new Function(store, store.Intern(wanted.Function), null, call => NotThere);
             else if (MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
                 return new Function(store, store.Intern(wanted.Function), null, call =>
                 {

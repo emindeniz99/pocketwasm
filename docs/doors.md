@@ -1,0 +1,62 @@
+# What an app answers for as long as people have it
+
+An app with this engine stays on phones for years, and a plugin of a later day has to know what it can ask there. These are the functions that an app gives to modules, and what never changes about them. You need this page when you make a plugin or a tool that has to run in apps that shipped long before it. [What a server can bring to an app of today](../unity/settings.md#what-a-server-can-bring-later) is on another page.
+
+## The rules
+
+1. **The name is the number.** A function is a module name and a name, such as `app.time`. Its types and its meaning never change. Something new gets a new name.
+2. **Numbers and bytes only.** A text is a place and a length in the memory of the module, as UTF-8. C# reads no format.
+3. **What an app does not have answers with -52.** A module that asks for `app.tomorrow` starts in an app of today, and the function gives -52, as a number of 32 or 64 bits. That is the error "function not supported" of WASI. A function that is there never gives -52, and one without a result does nothing. So each new function has a result, and a plugin calls it once with harmless arguments to know.
+4. **An error is a number below 0,** out of a list that only grows at its end.
+5. **An answer may come later.** Each function can hold up the call until the game has an answer: the game goes on, and so do the other stacks of the module. That works in a call over many frames, `Begin`.
+
+Rule 3 holds for the modules `app` and `http`. For the functions of your own game say it once, in the app that you ship: `imports.AddUnknown("game")`. A function that has the right name and other types is still an error at the start, for it would read the numbers wrongly.
+
+```c
+__attribute__((import_module("app"), import_name("tomorrow"))) int tomorrow(int what);
+int isThere(void) { return tomorrow(0) != -52; }
+```
+
+## What the app says of itself
+
+`Module.Parts` is a text such as `0.1.0 lower pause stacks-1 app files http`: the version of the package and a word for each part. Send it with the request for a plugin, and your server knows in 2030 what an app of today can run:
+
+```csharp
+behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // in Awake, for the source Url
+```
+
+- A word never changes its meaning. Pass over a word that you do not know.
+- `simd`, `relaxed-simd`, `exceptions`, `tail-calls`, `function-references`, `gc` and `memories` are the parts of WebAssembly 3.0 that a build can leave out. *Tiny* has none of them.
+- `lower.mjs -for "0.1.0 lower pause stacks-1 app files http" plugin.wasm small.wasm` makes the file for exactly this app: it translates what the app cannot run, leaves a file as it is that needs nothing, and ends with an error when the app lacks something that cannot be translated.
+
+## The functions
+
+**`app`, of the class `Services`.** The letters are those of `Imports.Add`: `i` 32 bits, `l` 64 bits, the result behind the colon. Errors are those of WASI 0.1, below 0. [files.c](../plugins/files/files.c) has each one in full.
+
+| Function | Types | What it does |
+|---|---|---|
+| `text` | `iiii:i` | argument (list 0) or variable (list 1) number i, into a place with room: its length, or -1 |
+| `time` | `i:l` | nanoseconds since 1970 (0), or since some moment and never going back (1) |
+| `random` | `ii:` | fills a place with random bytes |
+| `exit` | `i:` | ends the program with a number |
+| `sleep` | `l:` | the game goes on for so many nanoseconds |
+| `move` | `iiiil:i` | reads or writes a stream or a file: 0, 1 and 2 are input, output and errors |
+| `kind`, `note`, `close` | `i:i`, `il:l`, `ii:i` | what an open number is, a number that the program keeps with it, and its end |
+| `open`, `seek`, `size`, `entry`, `info`, `times`, `change` | | files, when the app has `files` and the game gave a folder. Without it: "no such file" |
+
+**`http`, of the class `WasiHttp`.** `open`, `write`, `send`, `state`, `read`, `close`, `wait`, `answer`: a request in pieces, and an answer that comes later. [services.wit](../plugins/components/services.wit) has the types. Errors are the places in the `error-code` of `wasi:http`, plus one and below 0. Only the servers that the game lists are asked. `close` takes a request back.
+
+**`stacks-1`**: tasks of a plugin that go on by turns. [Six functions](stacks.md).
+
+**`lower`**: what a translated module needs. Only `tools/lower` writes calls of it.
+
+Everything else is made of these by modules that a server can replace: WASI 0.1 by [plugins/wasi](../plugins/wasi/README.md), 0.2, 0.3 and `wasi:http` by [plugins/components](../plugins/components/README.md), files by [plugins/files](../plugins/files/README.md).
+
+## Why not one function for all of it
+
+It was measured on 2026-12-27. Files have one door between C# and `files.wasm` already. One for the rest too would make *Tiny* at most 2.9 KB smaller with the stripping level Minimal and 0.3 KB with High (ARM64, `-Os`, zipped, `tools/sizes.py try`), before the code that would stand there in its place. And each plugin would need a table of numbers that nobody can read, where `wasm-tools print` shows names today. [The numbers](research/2026-12-27-one-door.md).
+
+## How it stays so
+
+- `test/Later/frozen` has the engine of an app as it shipped, with *Tiny*. `test/Later/run.sh frozen` gives it all plugins of today.
+- `tools/forms.py` stops when somebody changes the list of functions here or their types.

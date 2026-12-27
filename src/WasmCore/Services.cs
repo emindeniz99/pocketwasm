@@ -61,6 +61,8 @@ namespace WasmCore
                 Sleep?.Invoke(c, c.Long(0));
                 return 0;
             });
+            // What a later plugin asks for, and this app has not.
+            imports.AddUnknown("app").AddUnknown("http");
             More?.Invoke(this, imports);
             return imports;
         }

@@ -27,6 +27,8 @@ AGREED = {
                 "Phones have a JzScript.cs that knows the values of this JZ. Run test/Versions/run.sh, and events of the new JZ with the JzScript.cs of the last release. When that does not go: raise the name of the module \"host\", as host-2, in glue.mjs, compile.mjs and JzScript.cs. A game of before says then that it cannot run the event."),
     "orders": ([("tools/scripts/order.mjs", "return JSON.stringify({ name, game,", "\n")],
                "A game of before reads an order and passes over a field that it does not know. When the field is a limit or a condition, that game gives more than the team wants: write \"order-2\" into functions of such an order. No game of before has a function with this name, so none begins the event."),
+    "doors": ([("src/WasmCore/Services.cs", "const string Functions =", ";"), ("src/WasmCore/Services.cs", 'imports.Add("app", "sleep"', "c =>"), ("src/WasmCore/Imports.cs", "public const int NotThere", ";"), ("src/WasmCore/WasiHttp.cs", "public enum HttpError", "}"), ("src/WasmCore/WasiHttp.cs", "public Imports AddTo(Imports imports)", "// The bytes of its bodies")],
+              "Apps that shipped answer these functions as before, and plugins are made for them: docs/doors.md. A function keeps its types and its meaning, and a new one gets a new name and has a result."),
     "compiled": ([("src/WasmCore/Compiled.cs", None, None)],
                  "Projects have C# that to-csharp wrote before. When it would still compile and mean something else: raise Compiled.Form1, as Form2, there and in Writer.cs. An old file is an error of the compiler then."),
 }
