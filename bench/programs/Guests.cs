@@ -1,4 +1,4 @@
-// A call from a guest to C#, for guests.sh: nanoseconds and bytes of garbage, with one class for a plugin in C, QuickJS and Lua, and for QuickJS also with JSON and with handles in place of packed bytes.
+// A call from a guest to C#, for guests.sh: nanoseconds and bytes of garbage, with one class for a plugin in C, QuickJS and Lua, and for QuickJS also with JSON, with handles, and with typed functions in place of packed bytes.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -440,7 +440,7 @@ static class Program
     static void Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
-        only = a.Length > 4 ? a[4] : null;
+        only = a.Length > 5 ? a[5] : null;
         var border = new Border();
         var plugin = new Instance(new Module(File.ReadAllBytes(a[0])), border.AddTo(new Imports()));
         foreach (string name in new[] { "empty", "number", "text", "rows", "pass", "property", "write" })
@@ -469,5 +469,35 @@ static class Program
         handles.Run(WithHandles);
         foreach (string name in new[] { "empty_", "number", "text", "rows_", "pass" })
             Measure("handles." + name.Trim('_'), count => handles.Run(name + "(" + count + ")"));
+        Typed(border, new Module(File.ReadAllBytes(a[4])));
+    }
+
+    // C# gives the class as to a plugin, and the module has the rest.
+    static void Typed(Border border, Module module)
+    {
+        var engine = new Instance(module, new Wasi().AddTo(border.AddTo(new Imports()), module), new Store(new Limits { Fuel = long.MaxValue }));
+        engine.Call("_initialize");
+        int Put(string text)
+        {
+            byte[] b = Encoding.UTF8.GetBytes(text + "\0");
+            int at = (int)engine.Call("cabi_realloc", 0, 0, 1, b.Length);
+            engine.Memory.Write(at, b);
+            return at;
+        }
+        if (engine.Call("guest_begin", Put(JavaScript), Encoding.UTF8.GetByteCount(JavaScript)) == 0)
+            throw new Exception("the script failed");
+        Function loop = engine.Function("guest_loop");
+        var r = new long[1];
+        foreach (string name in new[] { "empty", "number", "text", "rows", "pass" })
+        {
+            var three = new long[] { Put(name), name.Length, 0 };
+            Measure("typed." + name, count =>
+            {
+                three[2] = count;
+                loop.Call(three, r);
+                if (r[0] == 0)
+                    throw new Exception("the script failed");
+            });
+        }
     }
 }
