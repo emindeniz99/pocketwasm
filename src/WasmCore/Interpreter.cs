@@ -398,6 +398,9 @@ namespace WasmCore
                         // Each loop goes through here, through a table of jumps or through Rare. Cell.At needs the second comparison.
                         if (Fuel < pc || (uint)pc >= (uint)c.Length)
                         {
+                            // A jump forward is no loop. See Look.
+                            if (go >= 0 && pc < c.Length)
+                                break;
                             Stop(f, pc, fp);
                             return;
                         }
@@ -466,8 +469,7 @@ namespace WasmCore
                             }
                             // It may have called a module that made its memory grow, or made another instance.
                             m = f.Main.Words;
-                            go = 0;
-                            goto Taken;
+                            goto Look;
                         }
 
                         {
@@ -588,8 +590,7 @@ namespace WasmCore
                         break;
                     case Op.ConstLong:
                         r[Cell.D(i)] = c[pc++];
-                        go = 0;
-                        goto Taken;
+                        goto Look;
                     case Op.CopyIn:
                         r[Cell.D(i)] = s[fp + (int)(i >> 32)];
                         break;
@@ -1141,16 +1142,29 @@ namespace WasmCore
                         r[Cell.D(i)] = (int)r[Cell.A(i)] & (int)(i >> 32);
                         break;
                     default:
-                        pc = Rare(pc, fp, f, m);
-                        go = 0;
-                        goto Taken;
+                        go = Rare(pc, fp, f, m);
+                        if (go < 0)
+                        {
+                            // A cast that jumps.
+                            go = ~go - pc;
+                            goto Taken;
+                        }
+                        pc = go;
+                        // Cell.At needs it. Nothing stops here for want of fuel: a module may rely on that a run ends only at a loop or a call, and C# may look at it then.
+                        Look:
+                        if ((uint)pc >= (uint)c.Length)
+                        {
+                            Stop(f, pc, fp);
+                            return;
+                        }
+                        break;
                 }
             }
             Outside:
             Trap(f, pc, "out of bounds memory access");
         }
 
-        // The operations of the parts, all behind one call: each further place in the loop that calls something, a register more there or the address of i costs each instruction of each module. Gives the next place.
+        // The operations of the parts, all behind one call: each further place in the loop that calls something, a register more there or the address of i costs each instruction of each module. Gives the next place, or ~ of it when that is a jump.
         [MethodImpl(MethodImplOptions.NoInlining)]
 #if !WASM_NO_PIECES
         int Rare(int pc, int fp, Function f, int[][] m)
@@ -1192,16 +1206,14 @@ namespace WasmCore
                     if (Is((int)s[fp + i.A], i.B))
                     {
                         // The length counts from the second cell.
-                        Fuel += i.D - 1;
-                        pc += i.D - 1;
+                        return ~(pc + i.D - 1);
                     }
                     break;
                 case Op.BrOnCastFail:
                     if (!Is((int)s[fp + i.A], i.B))
                     {
                         // The length counts from the second cell.
-                        Fuel += i.D - 1;
-                        pc += i.D - 1;
+                        return ~(pc + i.D - 1);
                     }
                     break;
                 // The most common ones of Heap.cs.

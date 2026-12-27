@@ -3435,6 +3435,58 @@ static class Program
     }
 #endif
 
+#if !WASM_NO_PAUSE
+    // A run stops at a loop or a call and nowhere else, whatever takes its last steps. The converter of components relies on it: it moves a memory and then writes down where it is.
+    static void Whole()
+    {
+        byte[] file = new Build()
+            .Type("i", "")
+            .Add(2, "m", "f", 0, 0)
+            .Function(
+                0,
+                null,
+                Join(0x03, 0x40),
+                Join(0x41, 0, 0x20, 0, 0x41, S(65536), 0xFC, 11, 0),
+                Join(0x42, S(0x123456789AL), 0x24, 1),
+                // Jumps forward, by a condition, a table and an else.
+                Join(0x02, 0x40, 0x20, 0, 0x0D, 0, 0x41, 1, 0x1A, 0x0B),
+                Join(0x02, 0x40, 0x02, 0x40, 0x20, 0, 0x0E, 1, 0, 1, 0x0B, 0x0B),
+                Join(0x20, 0, 0x41, 1, 0x71, 0x04, 0x40, 0x41, 1, 0x1A, 0x05, 0x41, 2, 0x1A, 0x0B),
+                Join(0x41, 0, 0x10, 0),
+                Join(0x41, 0, 0x41, S(32768), 0x41, S(32768), 0xFC, 10, 0, 0),
+                Join(0x20, 0, 0x24, 0),
+                Join(0x20, 0, 0x41, 1, 0x6B, 0x22, 0, 0x0D, 0, 0x0B)
+            )
+            .Add(5, 0, 1)
+            .Add(6, I32, 1, 0x41, 0, 0x0B)
+            .Add(6, I64, 1, 0x42, 0, 0x0B)
+            .Export("f", 0, 1)
+            .Export("m", 2, 0)
+            .Export("g", 3, 0)
+            .Bytes();
+        var random = new Random(5);
+        int stops = 0;
+        for (int round = 0; round < 20; round++)
+        {
+            Store store = new Store();
+            var one = new Instance(new Module(file), new Imports().Add("m", "f", "i:", c =>
+                {
+                    c.Spend(random.Next(3000));
+                    return 0;
+                }), store);
+            var memory = (Memory)one.Export("m");
+            var written = (Global)one.Export("g");
+            Execution call = one.Begin("f", 100);
+            while (!call.Run(random.Next(1, 6000)))
+            {
+                stops++;
+                Check(memory[0] == written.Value, "a run stops in the middle: " + memory[0] + ", " + written.Value);
+            }
+        }
+        Check(stops > 1000, "runs that stop: " + stops);
+    }
+#endif
+
     // IL2CPP reads the next cell of the register code without a look at the length of its array. So the main loop must look before, whatever the compiler does wrong: here a test does it wrong for it.
     static void Damaged()
     {
@@ -3459,7 +3511,7 @@ static class Program
         byte[] param = Join(1, I32);
         var bodies = new[]
         {
-            // A loop with an addition in its jump, one with a condition, two numbers of 64 bits, a call through the table of C# and one of the module, an operation outside of the main loop.
+            // A loop with an addition in its jump, one with a condition, two numbers of 64 bits, a call through the table of C# and one of the module, memory.grow, an operation outside of the main loop.
             Join(
                 0x02,
                 0x40,
@@ -3487,6 +3539,7 @@ static class Program
             Join(0x20, 0, 0x41, 0, 0x11, 0, 0),
             Join(0x20, 0, 0x41, 1, 0x11, 0, 0),
             Join(0x3F, 0, 0x40, 0, 0x1A),
+            Join(0x41, 0, 0x41, 0, 0x41, 0, 0xFC, 11, 0),
         };
         int outside = 0,
             other = 0;
@@ -4548,6 +4601,17 @@ static class Program
         Check(Start(list(60, true), new Limits { Bytes = 5000 }) == "returned", "60 objects in 5000 bytes");
 #endif
 
+        // One with a loop is translated from its start again, when the loop comes. It pays for its 15,000 bytes once all the same.
+        var again = new Instance(
+            new Module(One(none, Repeat(5000, 0x41, 1, 0x1A), 0x03, 0x40, 0x0B).Bytes()),
+            null,
+            new Store(new Limits { Fuel = 100000 })
+        );
+        again.Call("f");
+        long translated = 100000 - again.Store.Fuel;
+        again.Call("f");
+        translated -= 100000 - again.Store.Fuel;
+        Check(translated >= 15000 && translated < 16000, "translating 15,000 bytes costs " + translated);
         // A function pays for its registers, also at its first call, and stops there without the steps for them.
         byte[] large = new Build()
             .Type()
@@ -4660,6 +4724,9 @@ static class Program
 
         Borders();
         Damaged();
+#if !WASM_NO_PAUSE
+        Whole();
+#endif
 #if !WASM_NO_GC && !WASM_NO_PAUSE
         Mixed();
 #endif

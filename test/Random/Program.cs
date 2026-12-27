@@ -164,9 +164,7 @@ static class Program
         string seed = "";
         var numbers = new Dictionary<Function, string>();
         int inBrowser = 0;
-#if WASM_BROWSER
         var all = new List<Instance>();
-#endif
         foreach (string line in File.ReadLines(a[0]))
         {
             string[] p = line.Split('\t');
@@ -198,9 +196,7 @@ static class Program
                             Differs("seed " + seed, "the browser takes it", why);
 #endif
                         made[i] = new Instance(module, imports, store);
-#if WASM_BROWSER
                         all.Add(made[i]);
-#endif
                         imports.Add("a", made[i]);
                         foreach (string name in made[i].Module.ExportNames)
                             if (name[0] == 'f')

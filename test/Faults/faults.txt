@@ -307,7 +307,7 @@ Interpreter.cs
 
 a loop does not look at the fuel
 Interpreter.cs
-< if (Fuel < pc || (uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; } break;
+< if (Fuel < pc || (uint)pc >= (uint)c.Length) { if (go >= 0 && pc < c.Length) break; Stop(f, pc, fp); return; } break;
 > break;
 
 a jump table charges the code that it leaves out
@@ -997,7 +997,7 @@ Store.cs
 
 a table that has no fuel to grow stays counted
 Externs.cs
-< if (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
+< if (pay) Store.Spend(was + by >> 2);\n\t\t\tStore.Drops(was * 4L);\n\t\t\tArray.Resize(ref Items, was + (int)by);\n\t\t\tStore.Take(by * 4);
 > Store.Take(by * 4);\n\t\t\tif (pay) Store.Spend(was + by >> 2);\n\t\t\tArray.Resize(ref Items, was + (int)by);
 
 a memory that has no fuel to grow stays counted
@@ -2052,13 +2052,33 @@ Interpreter.cs
 
 a constant of two cells goes on behind the code
 Interpreter.cs
-< r[Cell.D(i)] = c[pc++]; go = 0; goto Taken;
+< r[Cell.D(i)] = c[pc++]; goto Look;
 > r[Cell.D(i)] = c[pc++]; break;
 
 a call of C# goes on behind the code
 Interpreter.cs
-< m = f.Main.Words; go = 0; goto Taken;
+< m = f.Main.Words; goto Look;
 > m = f.Main.Words; break;
+
+a run stops at a jump forward
+Interpreter.cs
+< if (go >= 0 && pc < c.Length) break; Stop
+> Stop
+
+a run stops behind a long operation
+Interpreter.cs
+< Look: if ((uint)pc >= (uint)c.Length)
+> Look: if (Fuel < pc || (uint)pc >= (uint)c.Length)
+
+a long operation goes on behind the code
+Interpreter.cs
+< pc = go;
+> pc = go; if (pc > 0) break;
+
+a function with a loop pays twice for its translation
+Compiler.cs
+< store.Spend(f.End - f.Start);
+> store.Spend(2 * (f.End - f.Start));
 
 a jump out of the code pauses and never ends
 Interpreter.cs

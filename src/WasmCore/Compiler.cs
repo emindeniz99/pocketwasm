@@ -91,6 +91,8 @@ namespace WasmCore
         {
             far = distant = false;
             room = 0;
+            // Paid once: it begins again three times at most, for room, far and distant, and mostly at the first loop.
+            store.Spend(f.End - f.Start);
             do Translate(f);
             while (again);
 #if !WASM_NO_TRACES
@@ -136,7 +138,6 @@ namespace WasmCore
             Known = store.List;
             Numbers = home.Numbers;
 #endif
-            store.Spend(End - P);
             long all = f.Type.Params.Length;
 #if !WASM_NO_SIMD
             wide = f.Type.Wide;
