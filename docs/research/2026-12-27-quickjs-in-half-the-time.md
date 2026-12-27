@@ -66,6 +66,21 @@ WebAssembly keeps most of a frame where QuickJS cannot measure it. So a parser t
 
 Each function that looks at the stack takes 64 bytes of it now, and the parser more. No way ends the engine any more, also when the core allows 5,000 calls and not 8,192. One, a text that grows at both ends, takes longer than a minute with either file: [below](#what-is-left). Three of them, `in`, `Object.keys` and `getPrototypeOf` on a chain of 100,000 proxies, end the engine with npm's file. A function that calls itself gets 835 levels deep, 830 before.
 
+## On the core of the same evening
+
+While this was made, the core got fewer cells for the same work, and the bridge a shorter way from JavaScript into the game. Both engines once more on that core, the best of 10 runs that took turns, and `bench/calls.sh` for one call:
+
+| | npm's file | ours |
+|---|---:|---:|
+| nine games, mean | 74.0 ms | **35.2 ms** |
+| the same, busy functions as C# | 13.3 ms | **8.1 ms** |
+| what that C# adds to a game, zipped | 169 KB | 199 KB |
+| two numbers into C#, one back | 1.18 µs | **0.83 µs** |
+| a record with three fields into C# | 16.6 µs | **9.0 µs** |
+| C# calls a function of the script | 1.91 µs | **1.70 µs** |
+
+Lua needs 22.0 ms for the games there and Python 41.1. So QuickJS passed Python.
+
 ## Is it still JavaScript?
 
 - **test262**, with QuickJS's own runner on x64: 82,220 tests, 40 errors, the same 40 with the patch and without. They are in QuickJS's list of known ones. The run found two faults of the patch on the way: `delete` read a hash table in the old way, and the name of a symbol counted as a text of its own.
