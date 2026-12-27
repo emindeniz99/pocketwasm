@@ -1,0 +1,1 @@
+using System.Collections; using UnityEngine; using UnityEngine.Networking; public class Asks : MonoBehaviour { IEnumerator Start() { using (var r = UnityWebRequest.Get("https://example.com/")) { yield return r.SendWebRequest(); Debug.Log(r.result); } } }
