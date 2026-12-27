@@ -181,10 +181,9 @@ namespace EventSample
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void Forget()
         {
-            // The one before holds the folder until then.
-            Services before = files;
+            // Else the folder stays taken, and the second Play has no event.
+            files?.Close();
             files = null;
-            before?.Close();
             texts.Clear();
         }
 

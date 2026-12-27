@@ -12,6 +12,9 @@ import subprocess
 import sys
 import tempfile
 
+if sys.argv[1:2] in (["-h"], ["-help"], ["--help"]):
+    sys.exit(__doc__)
+
 project = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find  # noqa: E402
