@@ -27,7 +27,7 @@ module that reaches a limit ends in an error, and the game goes on.
 A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
 - **Full**: everything.
-- **Tiny**: the core with the validator, kept modules, services (files, time, random numbers), memory in pieces, pausing, and stacks for plugins that bring tasks. [What a server can bring later, and what not](#the-smallest-app).
+- **Tiny**: the core with the validator, kept modules, services (time, random numbers, streams, and no files), memory in pieces, pausing, and stacks for plugins that bring tasks. [What a server can bring later, and what not](#the-smallest-app).
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
 ## The smallest app
@@ -40,7 +40,8 @@ Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A g
 |---|---|
 | plugins in Rust or C without exceptions, rules, offers | yes, as they are |
 | [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
-| programs that print, read the clock or keep files (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them, and for files [the file system](../plugins/files/README.md), `files.wasm`, 10 KB zipped |
+| programs that print or read the clock (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
+| programs that keep files | only with the tick *Files for programs* in the app. [The file system](../plugins/files/README.md), `files.wasm`, can come from the server then. A module with state needs no files: `Save` gives its bytes, with the tick *Saved states* |
 | components | yes, with [a converter](../plugins/components/join/README.md) of 32 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 20 KB in the app |
 | a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
@@ -50,7 +51,7 @@ A module that needs a part that is not there ends in an error with the name of t
 
 ## Files of a program
 
-The class `Services` gives a program files in one folder, and your game `ReadFile` and `WriteFile`. Its file system is a module of 23 KB (10 KB zipped), `Files/files.wasm` of the package. Unity does not put it into the game by itself: pull it onto a field of type `WasmFile`, copy it into a folder `Resources`, or put it on your server.
+*Tiny* does not have them: choose *Custom* and the tick *Files for programs*. The class `Services` gives a program files in one folder, and your game `ReadFile` and `WriteFile`. Its file system is a module of 23 KB (10 KB zipped), `Files/files.wasm` of the package. Unity does not put it into the game by itself: pull it onto a field of type `WasmFile`, copy it into a folder `Resources`, or put it on your server.
 
 ```csharp
 var services = new Services { Files = new Module(filesAsset.Bytes), Folder = folder };
