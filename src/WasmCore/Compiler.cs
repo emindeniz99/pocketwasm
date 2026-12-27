@@ -154,8 +154,6 @@ namespace WasmCore
             if (all > 50000)
                 Fail.Limit("more than 50,000 variables");
             int count = (int)all;
-            if (far)
-                room = 0;
             keptCount = loops = 0;
             L = far ? Ints.Max(count + 4, Cell.FarEnd) : count + room;
             store.Spend(L);
@@ -382,7 +380,7 @@ namespace WasmCore
                     case Op.LocalTee:
                         if ((uint)X >= (uint)count)
                             Fail.Invalid("unknown local");
-                        if (far && X >= Cell.Far)
+                        if (X >= Cell.Far)
                             X += 4;
                         if (op == Op.LocalGet)
                             Variable(X);
@@ -881,7 +879,7 @@ namespace WasmCore
             copies[x] = -1;
             if (r == Constant)
                 Fixed(x, constants[i]);
-            else if (r >= L && last >= 0 && gives == r)
+            else if (last >= 0 && gives == r)
                 Retarget(x);
             else if (r != x)
                 Copy(x, r);
@@ -991,7 +989,7 @@ namespace WasmCore
                     // Binary leaves eq ne lt_s lt_u and le_s le_u.
                     jump = Op.BrIfCompare + op - (op < 0x4A ? Op.I32Eq : Op.I32Eq + 2);
                     // One operand is a constant that the instruction before put into a register for it, and not into a variable, and no jump comes to the comparison with another one.
-                    if (last > 0 && constantAt == last - 1 && constantIn >= L && target != last)
+                    if (constantAt == last - 1 && constantIn >= L && target != last)
                         WithConstant();
                     if (!when)
                         Turn();

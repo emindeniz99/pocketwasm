@@ -338,8 +338,6 @@ namespace WasmCore
             long r = (uint)At(m, e);
             if (bits > 32)
                 r |= (long)At(m, e + 4) << 32;
-            if (k == 0)
-                return r;
             r = (long)((ulong)r >> k);
             return bits > 64 ? r | (long)At(m, e + 8) << 64 - k : r;
         }
@@ -473,8 +471,7 @@ namespace WasmCore
                 for (int i = at >> 2; i < end >> 2; i++)
                     words[i] = all;
             at = end & ~3;
-            if (at < end)
-                Fill(words, at, end - at, value);
+            Fill(words, at, end - at, value);
         }
 
         // ---- for C#
@@ -510,7 +507,7 @@ namespace WasmCore
             {
                 part = Part(e + i, length - i, false);
                 part.CopyTo(r.AsSpan(i));
-                i += part.Length > 0 ? part.Length : (int)Ints.Min(length - i, Piece - (e + i & Piece - 1));
+                i += (int)Ints.Min(length - i, Piece - (e + i & Piece - 1));
             }
             return r;
 #else

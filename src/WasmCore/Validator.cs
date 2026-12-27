@@ -538,8 +538,6 @@ namespace WasmCore
                             after = P;
                         Pop(Type.I32);
                         P = X;
-                        for (int i = 0; i < count; i++)
-                            U();
                         int arity = LabelAt(U()).Length;
                         P = X;
                         for (int i = 0; i <= count; i++)
@@ -662,8 +660,8 @@ namespace WasmCore
                         Pop(Type.I32);
                         ValType x = Pop(),
                             y = Pop();
-                        // Nothing stands below an Any, so y is one too when x is.
-                        if (x != Any && Type.IsReference(x) || y != Any && Type.IsReference(y) || x != y && y != Any)
+                        // Nothing stands below an Any, so y is one too when x is. A y that is a reference is the same as x or another type.
+                        if (x != Any && Type.IsReference(x) || x != y && y != Any)
                             Mismatch();
                         Push(x);
                     }
@@ -843,8 +841,8 @@ namespace WasmCore
                     break;
                 case Op.RefIsNull:
                     {
-                        ValType t = Pop();
-                        if (t != Any && !Type.IsReference(t))
+                        // An Any counts as one.
+                        if (!Type.IsReference(Pop()))
                             Mismatch();
                         Push(Type.I32);
                     }

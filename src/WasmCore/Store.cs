@@ -463,7 +463,7 @@ namespace WasmCore
                 compiled = active;
 #endif
 #if !WASM_NO_PAUSE
-                if (inside && Fuel > 0)
+                if (inside)
                     Keep(slice, all);
 #endif
                 GoBack(thread, from, ref visit);
