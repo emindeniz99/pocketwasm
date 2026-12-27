@@ -208,7 +208,7 @@ A `catch` and a handler of a suspended stack begin behind a jump of their own, s
 | `test/mono.sh` | right, but for the same five numbers |
 | `unity/check.sh`, `unity/Trial/check.sh` | right, with 23 parts in the app |
 | `test/AttackTasks`, mixed games | 12,000 of 12,000 right |
-| `test/Faults/plant.py` | each fault that was new or changed here is noticed. The whole lists, 614 faults, have not run on the last state yet. In the last whole run seven got through, three of them in the core before too; all seven have a test now or were none |
+| `test/Faults/plant.py` | 614 of 614 noticed: 425 in the core, 119 with objects, 47 with atomics, 23 with switching. Two tests had to be repaired for that: the loop with the highest fuel never went back, and the waiting calls with atomics did not say that they go on in any order |
 
 ## What I did not do
 
