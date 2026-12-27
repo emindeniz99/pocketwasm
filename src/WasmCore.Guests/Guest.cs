@@ -58,16 +58,21 @@ namespace WasmCore.Generated
         public static int Place(int[] values, int v)
         {
             int i = Array.IndexOf(values, v);
-            return i >= 0
-                ? i
-                : throw new InvalidOperationException("an enum for a guest has the value " + v + ", which has no name");
+            if (i < 0)
+                NoName(v);
+            return i;
+        }
+
+        static void NoName(int v)
+        {
+            Fail.State("an enum for a guest has the value " + v + ", which has no name");
         }
 
         /// <summary>The number of an enum's value, when they count from 0.</summary>
         public static int Case(int v, int count)
         {
             if ((uint)v >= (uint)count)
-                throw new InvalidOperationException("an enum for a guest has the value " + v + ", which has no name");
+                NoName(v);
             return v;
         }
     }
@@ -94,7 +99,7 @@ namespace WasmCore.Generated
         /// <summary>The class above it that guests know too, or null.</summary>
         public readonly GuestType Base;
 
-        // The types that its members use, and the classes below it. A function, because two types can use each other.
+        // The types that its members use, and the classes below it. A function, because two types can use each other. Null: none.
         readonly Func<GuestType[]> uses;
 
         public GuestType(string root, string text, GuestType above, Func<GuestType[]> uses)
@@ -107,7 +112,7 @@ namespace WasmCore.Generated
 
         public GuestType[] Uses()
         {
-            return uses();
+            return uses?.Invoke() ?? new GuestType[0];
         }
     }
 #endif
