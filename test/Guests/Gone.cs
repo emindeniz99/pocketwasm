@@ -321,6 +321,34 @@ namespace Tests
             guest.Call("drop", twice);
             nobody(guest, twice, "a foe that it got twice and dropped twice");
 
+            // One that comes back is a new one, so a number from before means nobody still.
+            scene = new Scene();
+            guest = Start(module, scene);
+            long before = guest.Call("find");
+            guest.Call("drop", before);
+            long back = guest.Call("find");
+            Is(back != before, "a foe that comes back has the number that it had");
+            nobody(guest, before, "the number that a foe had before it came back");
+            Same(guest.Call("hp", back), 100L, "a foe that came back");
+
+            // Hours of a game: ten foes that stay and many that come and go. What C# keeps for them does not grow.
+            for (int i = 0; i < 10; i++)
+            {
+                scene.Next = new Foe();
+                guest.Call("find");
+            }
+            long bytes = 0;
+            for (int i = 0; i < 300000; i++)
+            {
+                if (i == 1000)
+                    bytes = GC.GetTotalMemory(true);
+                scene.Next = new Foe();
+                guest.Call("drop", guest.Call("find"));
+            }
+            bytes = GC.GetTotalMemory(true) - bytes;
+            Is(bytes < 200000, "after 300,000 foes C# keeps " + bytes + " bytes more");
+            Same(guest.Call("hp", back), 100L, "a foe that stayed for hours");
+
             // Near the last number that there is, which stands behind the sum of the module, against a table that does not think.
             for (int i = 0; i < 4; i++)
                 state[8 + i] = (byte)(int.MaxValue - 2000 >> i * 8);
