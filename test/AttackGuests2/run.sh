@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh: the second attack on the bindings for guests, against known.txt. Brings its tools itself, each by its hash: test/Guests, test/AttackGuests.
-# ONLY: names, files, plug, js, lua, python, crowd, chaos, two, many, update, component, scene, money or partners. TALK=1: names also says what the generator said of each case.
+# ONLY: names, files, plug, js, lua, python, crowd, chaos, two, many, update, component, scene, money, accident or partners. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$cache/attack-guests2"; mkdir -p "$out/modules" "$out/rust/src"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 . "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server" PYRIGHT="$tools/tools/pyright/package/index.js"
@@ -56,6 +56,13 @@ if want money; then
   build money; files="$(mktemp -d "$out/money.XXXX")"; "$here/money/build.sh" "$files" "$out/modules" || exit 1
   for how in numbers phone clock files; do mkdir "$files/$how"; (cd "$files/$how" && dotnet "$out/money/money.dll" "$files" "$here/known.txt" $how) > "$said/money-$how" 2>&1 & done; wait
 fi
+if want accident; then
+  build accident; files="$(mktemp -d "$out/accident.XXXX")"; engines="$core/plugins/guests/engines"; guest() { dotnet "$out/accident/accident.dll" "$engines" "$here/known.txt" "$@"; }
+  "$WASM_TOOLS" parse "$here/accident/holds.wat" -o "$files/holds.wasm"
+  (dotnet "$out/accident/accident.dll" files "$files" && "$core/plugins/guests/kotlin.sh" "$files/kotlin.wasm" "$files"/{game,market,guest}.kt "$here/accident/plugin.kt" >&2; [ $? = 3 ] || guest kotlin "$files/kotlin.wasm" > "$said/accident-kotlin" 2>&1) &
+  ("$here/accident/versions.sh" "$files/versions" "$engines" "$out/accident" "$out/accident/WasmCore.Guests.Generator.dll" >&2; guest versions "$files/versions/said" > "$said/accident-versions" 2>&1) &
+  guest numbers > "$said/accident-numbers" 2>&1 & guest dead > "$said/accident-dead" 2>&1 & guest holds "$files/holds.wasm" > "$said/accident-holds" 2>&1 & wait
+fi
 if want partners; then
   dotnet build "$here/many-plugins" -c Release -v q -nologo -clp:NoSummary -o "$out/partners" > "$out/partners.txt" || { grep -m 5 " error " "$out/partners.txt" >&2; exit 1; }
   "$here/many-plugins/build.sh" "$out/partners/partners.dll" "$out/modules" "$(mktemp -d "$out/partners.XXXX")" >&2 || exit 1
@@ -63,6 +70,6 @@ if want partners; then
 fi
 if want many; then build many; dotnet "$out/many/many.dll" "$here/known.txt" > "$said/many" 2>&1; fi
 # Each part ends in a line "N tests, W wrong, K known faults"; the last line has their sum. A part that did not come to its end is wrong.
-for part in names ways files plug js lua python crowd chaos two many update app component scene money-numbers money-phone money-clock money-files partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
+for part in names ways files plug js lua python crowd chaos two many update app component scene money-numbers money-phone money-clock money-files accident-numbers accident-dead accident-holds accident-kotlin accident-versions partners-five partners-one; do [ -f "$said/$part" ] || continue; echo "== $part"; cut -c1-500 "$said/$part"; grep -qE '^[0-9]+ tests, ' "$said/$part" || echo "1 tests, 1 wrong, 0 known faults" | tee -a "$said/$part"; done
 echo "== all"; echo "$out/modules"
 cat "$said"/* | awk '/^[0-9]+ tests, / { n += $1; w += $3; k += $5 } END { print n " tests, " w " wrong, " k " known faults"; exit w > 0 || n == 0 }'

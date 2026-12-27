@@ -70,6 +70,7 @@ namespace WasmCore
         public Store(Limits limits = null)
         {
             this.limits = limits = limits ?? new Limits();
+            me = new WeakReference(this);
             Fuel = limits.Fuel;
 #if WASM_COMPILED || WASM_SWITCHING
             // Code that was compiled with the game keeps the array while it runs, and a switch goes on in the main loop.
@@ -361,18 +362,17 @@ namespace WasmCore
                 counted = null;
 #endif
             OnThread thread = Here();
-            Store from = thread.Runs;
 #if !WASM_NO_PAUSE
             Reach(depth);
 #endif
             Arguments(f, arguments, at);
             var visit = new Visit();
-            Come(thread, from, ref visit, false);
+            Store from = Come(thread, ref visit, false);
 #if !WASM_NO_PAUSE
             // What cannot stop does not end where the steps of a frame do.
             long slice = Fuel,
                 all = 0;
-            bool inside = CanStop && visit.Gave < 0;
+            bool inside = CanStop && from == null;
             if (inside)
             {
                 all = Fuel = Math.Min(Fuel + reserve, MostFuel);

@@ -900,31 +900,31 @@ namespace WasmCore
         // Counts more for what stands on the thread now, and what is above it, until Dispose.
         internal readonly struct TurnTaken : IDisposable
         {
-            readonly Store store;
+            readonly OnThread thread;
             readonly int more;
 
-            public TurnTaken(Store store, int more)
+            public TurnTaken(OnThread thread, int more)
             {
-                this.store = store;
+                this.thread = thread;
                 this.more = more;
             }
 
             public void Dispose()
             {
-                if (store != null)
-                    store.level -= more;
+                if (thread != null)
+                    thread.Level -= more;
             }
         }
 
         internal TurnTaken TakeTurn(int more)
         {
-            Store from = here?.Runs;
-            if (from == null)
+            OnThread thread = here;
+            if (thread == null || thread.Level == 0)
                 return default;
-            if (from.level + more > Math.Min(from.most, limits.Nesting))
+            if (thread.Level + more > Math.Min(thread.Most, limits.Nesting))
                 Fail.Limit("C# and components call each other too deep");
-            from.level += more;
-            return new TurnTaken(from, more);
+            thread.Level += more;
+            return new TurnTaken(thread, more);
         }
 
         // A function of C# for modules in the place of one of a component, with the memory that this one names. It is called first of all, so its registers are the last ones.
