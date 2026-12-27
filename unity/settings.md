@@ -118,6 +118,7 @@ The functions of your own game belong here too. A plugin can do later only what 
 | Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
 | Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
 | One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
+| Modules as C#, with Fast JavaScript and Fast Lua | 8, and some 170 for each | no | scripts run at the usual speed. An engine from a server is never as fast, so take them for logic in each frame |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
 | Modules from a server | 6, and 550 to 620 for Unity's network | no | the source *Url* is not in the Inspector. Take it, or load files with your own C# |
 
