@@ -76,25 +76,26 @@ static class HostPart
             Sales.Add(offer);
         }
 
-        public void ShowOffer(Offer offer, double secondsLeft)
+        public void ShowOffer(string eventName, Offer offer, double secondsLeft)
         {
             Shown = offer;
             Left = secondsLeft;
             Offers++;
         }
 
-        public void HideOffer(string id)
+        public void HideOffer(string eventName, string id)
         {
             Shown = null;
         }
 
-        public void ShowBadge(string text, double secondsLeft) { }
+        public void ShowBadge(string eventName, string text, double secondsLeft) { }
 
-        public void HideBadge() { }
+        public void HideBadge(string eventName) { }
 
-        public void ShowWindow(WindowContent content, Action<int> answer)
+        public void ShowWindow(string eventName, WindowContent content, Action<int> answer)
         {
-            Windows.Add(answer);
+            if (content != null)
+                Windows.Add(answer);
         }
 
         public string Load(string key)
@@ -200,15 +201,15 @@ static class HostPart
 
         public override void Sold(string offer) { }
 
-        public override void ShowOffer(Offer offer, double secondsLeft) { }
+        public override void ShowOffer(string eventName, Offer offer, double secondsLeft) { }
 
-        public override void HideOffer(string id) { }
+        public override void HideOffer(string eventName, string id) { }
 
-        public override void ShowBadge(string text, double secondsLeft) { }
+        public override void ShowBadge(string eventName, string text, double secondsLeft) { }
 
-        public override void HideBadge() { }
+        public override void HideBadge(string eventName) { }
 
-        public override void ShowWindow(WindowContent content, Action<int> answer) { }
+        public override void ShowWindow(string eventName, WindowContent content, Action<int> answer) { }
     }
 
     sealed class Event

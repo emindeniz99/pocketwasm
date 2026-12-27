@@ -60,7 +60,7 @@ The same [in Turkish](docs/pictures/panel-tr.gif). `node panel/film.mjs events d
 | Pictures, sounds, effects | `loadPicture`, `playSound`, `playEffect` | 8 pictures, which go at the end of the event; 5 sounds and 5 effects a second, more are dropped |
 | Purchases | `products`, `buy` | one at a time, and 10 questions for products a minute; after a no only for a touch; the store asks, and the game gives what it confirms, never the script |
 | Windows made of parts, what happens in the game, facts about the player, places in the game, counting | `showView`, `happened`, `facts`, `group`, `openScreen`, `track` | 60 parts, 20 changes in a frame, 10 screens and 30 countings a minute, 300 a day: [building blocks](docs/building-blocks.md) |
-| Outside of the game | `remind`, `showAd`, `share`, `askForRating`, `vibrate` | 3 reminders; an ad and a window for sharing only after a touch, 10 ads a day |
+| Outside of the game | `remind`, `showAd`, `share`, `askForRating`, `vibrate` | for all events together: 6 reminders, an ad and a window for sharing only after a touch and 10 a day, a rating once in 60 days |
 | Things in the scene | `put`, `move`, `play`, `takeAway` | 10 things, 20 changes in a frame, and all go at the end of the event |
 | Which game is this | `has`, `hostVersion` | |
 
@@ -168,6 +168,8 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 ## JZ or scriptc
 
 [JZ](https://github.com/dy/jz) 1.0.3 is the usual way. [scriptc](https://github.com/vercel-labs/scriptc) 0.6.0 by Vercel Labs takes only strict TypeScript, calls itself experimental, and frees memory while a call runs.
+
+**Credits:** each module holds code of JZ, which is under the MIT licence. Put [its notice](../../unity/THIRD-PARTY-NOTICES.md) where your game names the work of others.
 
 | | JZ | scriptc |
 |---|---|---|

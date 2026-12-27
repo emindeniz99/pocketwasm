@@ -21,9 +21,9 @@ if (shop == null)
 }
 ```
 
-`Run` stops after about so many milliseconds. `Keep` checks the module and puts it on the disk. `Find` gives it back at the next start, and gives null when the component, a plugin or the converter is another one than last time. Check the signature of a component before, for the module has none.
+`Run` stops after about so many milliseconds. `Keep` checks the module and puts it on the disk, whole, before it takes the place of the last one. `Find` gives it back at the next start, and gives null when the component, a plugin or the converter is another one than last time. Check the signature of a component before, for the module has none.
 
-On the way to the device Node does the same: `node join.mjs join.wasm shop.wasm wasi2.wasm shop.bytes`.
+**For your own components do this before the phone gets them.** [One command](../../../docs/publish-component.md) converts, checks and signs. `node join.mjs join.wasm shop.wasm wasi2.wasm shop.bytes` only converts.
 
 | IL2CPP on x64 | shop in Rust, 77 KB | program in Go, 379 KB |
 |---|---:|---:|
@@ -97,6 +97,8 @@ It ends with a reason, and `Run` throws it as a `WasmTrap`.
 - Modules and components as imports from the game.
 - In a plugin: atomics, and data whose place is no constant.
 
+Streams of resources, streams of streams and error contexts cannot go between the game and the component. The rest of such a component works: a function of the game that has one in it is a trap when the component calls it, and a function of the component is not there.
+
 ### Components from strangers
 
 A component ends in a reason, in a module that the core refuses, or in a module that harms nobody but itself. These are the ways to the game that the converter and the C# class close:
@@ -143,7 +145,7 @@ C# never goes into the module by itself, for a slice can end inside of a compone
 
 `test/ComponentConverter/run.sh`, some 90 seconds, on .NET or with `il2cpp`:
 
-- 86 checks of the side of C#: every type, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, two components with a memory each, and 15,000 calls of modules whose description of types is damaged;
+- 123 checks of the side of C#: every type, texts in three encodings, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, two components with a memory each, and 15,000 calls of modules whose description of types is damaged;
 - a shop beside the same game with the loader, with the same output;
 - 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
 - 1,500 damaged components: a reason, or a module that is checked like any other.
@@ -155,5 +157,7 @@ C# never goes into the module by itself, for a slice can end inside of a compone
 - 2,736 programs at random with streams, futures, sets, tasks and threads, against the loader;
 - `wasi:http` 0.2 and 0.3, with the rules and a server;
 - functions that take threads, tasks or streams without end, and 3,000 damaged components and modules.
+
+`test/Faults/converter.py` plants 23 faults in `join.c` and `runtime.c`, one by one, and these tests notice each. With `random 250` it changes 250 small things. `test/Published/run.sh` runs [components that others published](../../../docs/ready-components.md).
 
 [test/AttackJoin](../../../test/AttackJoin/README.md) attacks it with odd, large and damaged components, and asks wasmtime who is right. [test/AttackTasks](../../../test/AttackTasks/README.md) attacks the side of C#: answers in any order, slices of any size, many calls, streams and components at a time, with the loader as judge.

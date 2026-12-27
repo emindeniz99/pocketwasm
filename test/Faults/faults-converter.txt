@@ -1,0 +1,141 @@
+# Faults in the converter for components that the tests have to notice, in the form of faults.txt. converter.py reads this.
+
+a component of a stranger: a resource of WASI in an interface of the game becomes one of the game
+join.c
+< if (t->kind != RESOURCE || t->resource->home) return want;
+> if (t->kind != RESOURCE || t->resource->isGames) return want;
+
+a function with a stream of streams is no trap but goes to the game
+join.c
+< if (hasUnknown(h->f->type)) break;
+> 
+
+the game sees a function with a stream of streams
+join.c
+< if (t->sort != FUNCS || !f->callee || hasUnknown(f->type)) continue;
+> if (t->sort != FUNCS || !f->callee) continue;
+
+a list of functions for a second table is read from the wrong byte
+join.c
+< if (!k && f & 3) B(&r);
+> if (0 && !k && f & 3) B(&r);
+
+a declared list of functions counts as one that fills a table
+join.c
+< isActive = k ? f != 1 : !(f & 1);
+> isActive = k ? f != 1 : 1;
+
+a clean-up function that gives something
+join.c
+< if (lowered || after->gives ||
+> if (lowered ||
+
+a clean-up function with one more parameter
+join.c
+< after->takes != its->gives || its->gives &&
+> after->takes != its->gives && its->gives &&
+
+task.return with a text and no memory
+join.c
+< if (t && (t->hasPlace || t->flats > FLAT) && !o->memory)
+> if (0 && t && (t->hasPlace || t->flats > FLAT) && !o->memory)
+
+an error context is an unknown type
+join.c
+< if (x == -28) return simple(ERROR);
+> if (0 && x == -28) return simple(ERROR);
+
+the lanes of a shuffle count as operations
+join.c
+< if (more == 12 || more == 13) part(r, 16);
+> if (more == 12) part(r, 16);
+
+a reference with a type of its own goes through
+join.c
+< if (b < 0x6F || b > 0x7F || b > 0x70 && b < 0x7B)
+> if (b > 0x7F || b > 0x70 && b < 0x7B)
+
+ref.null of an outer reference is refused
+join.c
+< if (B(r) != 0x70 && r->p[-1] != 0x6F &&
+> if (B(r) != 0x70 &&
+
+a callback with another type
+join.c
+< if (o->callback && o->callback->sig
+> if (0 && o->callback && o->callback->sig
+
+atomics in the memory of a plugin
+join.c
+< above = 9;
+> ;
+
+a text that ends in the middle of a letter
+runtime.c
+< more > end - a) trap();
+> more > end + a) trap();
+
+a text that gets longer has no larger place
+runtime.c
+< if (encoding != 0 && size > units) {
+> if (encoding == 0 && size > units) {
+
+letters above 0x7FF have two bytes
+runtime.c
+< if (c < 0x800) store8(at++, 0xC0 | c >> 6);
+> if (c <= 0x800) store8(at++, 0xC0 | c >> 6);
+
+the last letter of 16 bits counts as a pair
+runtime.c
+< c > 0xFFFF ? 4 : 2
+> c >= 0xFFFF ? 4 : 2
+
+a yes is copied as it is
+runtime.c
+< return kind > BOOL && kind < CHAR;
+> return kind >= BOOL && kind < CHAR;
+
+an error context does not arrive
+runtime.c
+< case ERROR: copyFault(a, b); break;
+> case ERROR: break;
+
+registers that a case does not use keep what they had
+runtime.c
+< if (b.registers) for (u32 i = 1; i < t->registers; i++) b.registers[i] = 0;
+> 
+
+a function with 17 values does not hear where they are
+runtime.c
+< f->slots[0] = to;
+> ;
+
+what runs after a result in a record gets the wrong register
+runtime.c
+< while (t && t->registers == 1 &&
+> while (t && t->registers != 1 &&
+
+half of a pair from a component goes to the game
+runtime.c
+< if ((low & 0xFC00) != 0xDC00) trap();
+> if (0 && (low & 0xFC00) != 0xDC00) trap();
+
+the module takes a number that is too large for its type
+game.c
+< if (t->size < 8 && x >> bits && (x >> bits != -1 || !(t->kind & 1)))
+> if (0 && t->size < 8 && x >> bits && (x >> bits != -1 || !(t->kind & 1)))
+
+the module takes a letter that is none
+game.c
+< if (tag != S64 || its >> 32 || !isLetter(its))
+> if (tag != S64 || its >> 32)
+
+the module takes a record with fewer fields
+game.c
+< if (its != t->count) return no("another number of values");
+> if (its > t->count) return no("another number of values");
+
+the module takes flags that there are not
+game.c
+< if (bits >> t->count) return no("only the flags that it has");
+> ;
