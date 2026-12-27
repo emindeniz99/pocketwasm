@@ -327,6 +327,11 @@ static class Tests
         e.Try("hide bag");
         e.Try("pay 100");
         Same("one that is hidden is not sold", e.Game.Bought.Length, 1);
+        // The price fell while the player looked at the window with the one before. Paid and not sold, the offer would come again for money.
+        e.Try("offer 300 late");
+        e.Try("offer 200 late");
+        e.Try("pay 300");
+        Same("the price of before buys it too", string.Join(",", e.Game.Bought), "chest,late");
 
         e = new Event("wants");
         foreach (string left in new[] { "NaN", "-5", "1e300", "Infinity" })

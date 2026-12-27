@@ -357,7 +357,8 @@ namespace EventSample
         // What the player agreed to pay, until when, and what the event took without a question.
         int agreed = -1,
             taken;
-        double agreedUntil;
+        double agreedUntil,
+            priceBefore;
 
         // A window that waits until the player had some peace.
         Action later;
@@ -1022,6 +1023,8 @@ namespace EventSample
             Price(offer.price, false);
             Check(offer.items);
             game.ShowOffer(name, offer, Seconds(secondsLeft));
+            // The price can change while the player looks at the window with the one before, and pays that.
+            priceBefore = this.offer != null && this.offer.id == offer.id ? this.offer.price : offer.price;
             this.offer = offer;
             sold = false;
         }
@@ -1030,7 +1033,12 @@ namespace EventSample
         void Take(int price)
         {
             game.Pay(price);
-            if (offer == null || sold || price != offer.price || Array.IndexOf(game.Bought, offer.id) >= 0)
+            if (
+                offer == null
+                || sold
+                || price != offer.price && price != priceBefore
+                || Array.IndexOf(game.Bought, offer.id) >= 0
+            )
                 return;
             sold = true;
             game.Sold(offer.id);
