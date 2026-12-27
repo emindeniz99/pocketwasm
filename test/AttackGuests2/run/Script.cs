@@ -798,9 +798,33 @@ static class Script
             );
         }
 
-        // A thousand scripts wait, and the game ends the scene. Up to three looks: .NET compiles in the first one.
-        double fastest = double.MaxValue;
-        for (int look = 0; look < 3 && fastest >= 2000; look++)
+        // Many scripts wait, and the game ends the scene. Four times as many take four times as long, and 16 times if each looked at all the others.
+        // The best of up to five looks at both: .NET compiles in the first ones.
+        double few = double.MaxValue,
+            thousand = double.MaxValue;
+        for (int look = 0; look < 5 && (look == 0 || thousand >= 7 * few || thousand >= 2000); look++)
+        {
+            few = Math.Min(few, Wait(250));
+            thousand = Math.Min(thousand, Wait(1000));
+        }
+        tests.Check("1,000 scripts wait as cheaply as 250", thousand < 7 * few, thousand + " ms, 250 of them " + few);
+        tests.Check("1,000 scripts in two seconds", thousand < 2000, thousand.ToString("0") + " ms");
+        tests.Note("1,000 scripts: " + thousand.ToString("0") + " ms");
+        // And in steps, which are the same each time. Here a start that does its work twice shows, which takes 6 ms.
+        var store = new Store(new Limits { Fuel = 2000000000, Bytes = 128 << 20 });
+        var mine = new Game();
+        ScriptHost its = null;
+        long start = Cost.Steps(store, () => its = New(mine, language, out _, null, store)),
+            run = Cost.Steps(store, () =>
+            {
+                for (int i = 0; i < 1000; i++)
+                    its.Run(Of("1", "return 1", "1"));
+            });
+        // A quarter more than now. A new engine may need other numbers.
+        tests.Check("steps of a start", start < int.Parse(Of("1400000", "330000", "800000")), start + "");
+        tests.Check("steps of 1,000 scripts", run < int.Parse(Of("35000000", "10000000", "86000000")), run + "");
+
+        double Wait(int many)
         {
             var game = new Game();
             ScriptHost s = New(game);
@@ -811,7 +835,7 @@ static class Script
             );
             double cost = Cost.Milliseconds(() =>
             {
-                for (int i = 0; i < 1000; i++)
+                for (int i = 0; i < many; i++)
                     s.Run(waits);
                 s.Update();
             });
@@ -819,35 +843,16 @@ static class Script
             for (int i = 0; i < 100; i++)
                 s.Update();
             long made = Allocated.Bytes - before;
-            tests.Check("garbage of 100 frames while 1,000 scripts wait", made < 100, made + " bytes");
+            tests.Check("garbage of 100 frames while " + many + " scripts wait", made < 100, made + " bytes");
             cost += Cost.Milliseconds(() =>
             {
-                for (int i = 999; i >= 0; i--)
+                for (int i = many - 1; i >= 0; i--)
                     game.Asked[i].SetResult(i + "");
                 s.Update();
             });
-            tests.Same("1,000 scripts that wait", game.Said.Count + " " + s.IsWaiting, "1000 False");
-            fastest = Math.Min(fastest, cost);
+            tests.Same(many + " scripts that wait", game.Said.Count + " " + s.IsWaiting, many + " False");
+            return cost;
         }
-        tests.Check("1,000 scripts in two seconds", fastest < 2000, fastest.ToString("0") + " ms");
-        // And in steps, which are the same each time. Here a start that does its work twice shows, which takes 6 ms.
-        var store = new Store(new Limits { Fuel = 2000000000, Bytes = 128 << 20 });
-        var mine = new Game();
-        ScriptHost its = null;
-        long start = Cost.Steps(store, () => its = New(mine, language, out _, null, store)),
-            thousand = Cost.Steps(store, () =>
-            {
-                for (int i = 0; i < 1000; i++)
-                    its.Run(Of("1", "return 1", "1"));
-            });
-        // A quarter more than now. A new engine may need other numbers.
-        tests.Check("steps of a start", start < int.Parse(Of("1400000", "330000", "800000")), start + "");
-        tests.Check(
-            "steps of 1,000 scripts",
-            thousand < int.Parse(Of("35000000", "10000000", "86000000")),
-            thousand + ""
-        );
-        tests.Note("1,000 scripts: " + fastest.ToString("0") + " ms");
     }
 
     // ---- limits
