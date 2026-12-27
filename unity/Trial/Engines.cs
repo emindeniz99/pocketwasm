@@ -89,7 +89,7 @@ namespace WasmTrial
                     var scripts = new ScriptHost().Give(game);
                     var store = new Store(new Limits { Bytes = 256 << 20, Fuel = long.MaxValue / 4 });
                     var instance = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module), store);
-                    if (module.ExportNames.Contains("_initialize"))
+                    if (Array.IndexOf(module.ExportNames, "_initialize") >= 0)
                         instance.Call("_initialize");
                     scripts.First(instance);
                     double started = watch.Elapsed.TotalMilliseconds;
