@@ -125,6 +125,52 @@ static partial class Program
                 Console.WriteLine(i);
             }
         }
+        if (a[1] == "price")
+        {
+            // price FOLDER HOW SAVES: so many saves of 2,000 bytes in the way HOW, for by-hand.sh price, which looks at the disk below.
+            int saves = int.Parse(a[4]);
+            byte[] save = Many(2000, 's');
+            if (a[3] == "plain")
+            {
+                // As a game does it without us: a new file, flushed, over the old one.
+                for (int i = 0; i < saves; i++)
+                {
+                    save[i % 2000]++;
+                    using (var f = new FileStream(a[2] + "/new", FileMode.Create, FileAccess.Write, FileShare.None, 1))
+                    {
+                        f.Write(save, 0, save.Length);
+                        f.Flush(true);
+                    }
+                    File.Move(a[2] + "/new", a[2] + "/save", true);
+                }
+                return 0;
+            }
+            var s = For(a[2]);
+            if (a[3] == "log")
+            {
+                var app = new App(s);
+                long f = app.Open("log", Create | Writes);
+                for (int i = 0; i < saves; i++)
+                    if (app.Write(f, Many(100, 'l'), -2) != 100 || app["size", f, -2] < 0)
+                        return 1;
+            }
+            else
+                for (int i = 0; i < saves; i++)
+                {
+                    save[i % 2000]++;
+                    s.WriteFile("save", save);
+                }
+            s.Close();
+            return 0;
+        }
+        if (a[1] == "names")
+        {
+            // names FOLDER COUNT: a folder with so many names.
+            int n = int.Parse(a[3]);
+            File.WriteAllBytes(a[2] + "/files.0", new byte[0]);
+            File.WriteAllBytes(a[2] + "/files.1", ListOf(Names_(n, i => "name" + i), 7, 0));
+            return 0;
+        }
         if (a[1] == "full")
         {
             // full FOLDER START: ends with 3 when it wants to start again.

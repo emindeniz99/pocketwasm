@@ -28,6 +28,9 @@ sealed class Model
     Dictionary<long, Node> open = new Dictionary<long, Node>();
     int ids;
     List<Moment> may = new List<Moment>();
+
+    // What a file had before its app ended without a flush. A disk that refused bytes over others and forgot them can bring those back later: the page says so.
+    readonly Dictionary<int, List<byte[]>> before_ = new Dictionary<int, List<byte[]>>();
     readonly Module[] versions;
 
     // Each start takes one of the versions, as a player who gets another files.wasm and the old one again.
@@ -133,6 +136,8 @@ sealed class Model
                     .Select(x => x.Data)
                     .Distinct()
                     .ToList();
+                if (before_.TryGetValue(one.Value.Id, out var more))
+                    forms.AddRange(more);
                 int least = forms.Min(x => x.Length);
                 for (int i = 0; i < b.Length && bad == null; i++)
                     if (!(b[i] == 0 && i >= least) && !forms.Any(x => i < x.Length && x[i] == b[i]))
@@ -531,7 +536,8 @@ sealed class Model
             flash.At = "khafel".Contains(what)
                 ? flash.Changes + random.Next(random.Next(3) == 0 ? 5 : 60)
                 : long.MaxValue;
-            flash.Many = random.Next(1, 4);
+            // Refused twice in a row, a change may be there after all, and whole: that is kind o.
+            flash.Many = what == 'f' || kinds.Contains('o') ? random.Next(1, 4) : 1;
             bool gone = false;
             Node of_ = null;
             int calls = random.Next(3, 30),
@@ -574,6 +580,9 @@ sealed class Model
                         return;
                     }
                     long f = box[".flush", 0];
+                    // Only a call of the game can break off, when it has as few steps as here. Flush says it once, when something of a program was lost by it.
+                    if (f == -29 && a.Name.StartsWith("put", StringComparison.Ordinal))
+                        f = box[".flush", 0];
                     if (f < 0)
                         Fail("flush after the steps ended: " + f);
                     Adopt(now, m);
@@ -695,6 +704,15 @@ sealed class Model
             var found = Look(dies ? flash.Copy() : Again(flash), "the next start", out Moment which);
             if (found == null)
                 return;
+            if (!dies && kinds.Contains('l'))
+                foreach (Moment m in may)
+                foreach (var one in m.All.Values)
+                {
+                    if (!before_.TryGetValue(one.Id, out var list))
+                        before_[one.Id] = list = new List<byte[]>();
+                    if (!list.Contains(one.Data))
+                        list.Add(one.Data);
+                }
             Adopt(found, which);
             if (dies)
                 may.Clear();
