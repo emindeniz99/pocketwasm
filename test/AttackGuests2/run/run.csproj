@@ -10,7 +10,7 @@
     <NoWarn>$(NoWarn);GUEST002</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../../AttackAround/Tests.cs" />
+    <Compile Include="*.cs;../../AttackAround/Tests.cs;../../AttackAround/Cost.cs" />
     <ProjectReference Include="../../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
     <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

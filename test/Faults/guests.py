@@ -34,7 +34,8 @@ def notice(fault, folder, filled):
     for one in ["src", "plugins/guests", "tools/started", "test/Guests", "test/AttackGuests", "test/AttackGuests2"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "target"))
     (copy / "test/AttackAround").mkdir()
-    shutil.copy(project / "test/AttackAround/Tests.cs", copy / "test/AttackAround")
+    for one in ["Tests.cs", "Cost.cs"]:
+        shutil.copy(project / "test/AttackAround" / one, copy / "test/AttackAround")
     if old:
         path = copy / file
         code = path.read_text(encoding="utf-8")
