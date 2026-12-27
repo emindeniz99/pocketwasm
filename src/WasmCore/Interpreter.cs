@@ -1364,8 +1364,10 @@ namespace WasmCore
         int Rare(int pc, int fp, Function f, int[] m)
 #endif
         {
-            Ins i = Cell.Read(f.Code, pc),
-                more = Cell.More(f.Code, pc + 1);
+            Ins i = Cell.Read(f.Code, pc);
+#if !WASM_NO_SIMD || !WASM_NO_GC
+            Ins more = Cell.More(f.Code, pc + 1);
+#endif
             long[] s = Stack;
             At(f, pc);
             pc++;

@@ -61,6 +61,7 @@ namespace WasmCore
             };
         }
 
+#if !WASM_NO_SIMD || !WASM_NO_GC
         // What stands behind it, if anything does.
         public static Ins More(long[] c, int pc)
         {
@@ -74,6 +75,7 @@ namespace WasmCore
                 B = (int)(c[pc + 1] >> 32),
             };
         }
+#endif
     }
 
     partial class Compiler
@@ -112,7 +114,7 @@ namespace WasmCore
         int constantAt,
             constantIn;
 
-        // What Compile finds out on its way, and begins again with: there are more registers than the window shows; a jump is longer than 16 bits.
+        // What Compile finds out on its way, and begins again with: there are more registers than the window shows, and until then none from Cell.FarEnd on is in a cell that stays; a jump is longer than 16 bits.
         bool far,
             distant,
             again;
@@ -146,7 +148,7 @@ namespace WasmCore
         // A register that an instruction reads: itself, or one of three that gets its value.
         int In(int register, int which)
         {
-            if (!far || register < Cell.FarEnd)
+            if (register < Cell.FarEnd)
                 return register;
             Put(Op.CopyIn, Cell.Far + which, 0, register);
             return Cell.Far + which;
@@ -156,7 +158,7 @@ namespace WasmCore
         [MethodImpl(MethodImplOptions.NoInlining)]
         void To(int op, int d, int a, int c)
         {
-            if (far && d >= Cell.FarEnd)
+            if (d >= Cell.FarEnd)
             {
                 Put(op, Cell.Far, a, c);
                 Put(Op.CopyOut, 0, Cell.Far, d);
@@ -217,7 +219,7 @@ namespace WasmCore
                 To(Op.ConstHigh, to, 0, (int)(value >> 32));
             else
             {
-                bool isFar = far && to >= Cell.FarEnd;
+                bool isFar = to >= Cell.FarEnd;
                 Put(Op.ConstLong, isFar ? Cell.Far : to, 0, 0);
                 Put(value);
                 if (isFar)
