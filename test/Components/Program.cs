@@ -46,7 +46,7 @@ static class Program
         if (a[0] == "damage")
             return Damage.Run(a);
         if (a[0] == "bombs")
-            return Bombs.Run();
+            return Bombs.Run(a);
 #endif
 #if !WASM_NO_ASYNC
         if (a[0] == "host")

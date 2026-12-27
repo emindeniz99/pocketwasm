@@ -1,0 +1,155 @@
+# The official tests that fail with modules in the browser, and why: version, FILE:LINE, reason. Most need two modules with one memory or table, which a game leaves to the interpreter.
+3.0 bulk-memory_table_copy:2796 the length pays before the table says that it is too long
+3.0 bulk-memory_table_copy:2953 the length pays before the table says that it is too long
+3.0 bulk-memory_table_init:2136 the length pays before the table says that it is too long
+3.0 bulk-memory_table_init:2230 the length pays before the table says that it is too long
+3.0 elem:971 another module takes its table
+3.0 elem:980 another module changed its table or memory
+3.0 elem:981 another module changed its table or memory
+3.0 elem:984 another module takes its table
+3.0 elem:993 another module changed its table or memory
+3.0 elem:994 another module changed its table or memory
+3.0 elem:995 another module changed its table or memory
+3.0 elem:1093 a function without a name, through a reference
+3.0 exceptions_try_table:411 an exception does not cross to another module
+3.0 exceptions_try_table:455 an exception does not cross to another module
+3.0 imports:419 another module takes its table
+3.0 imports:420 another module takes its table
+3.0 imports:421 another module takes its table
+3.0 imports:422 another module takes its table
+3.0 imports:423 another module takes its table
+3.0 imports:424 another module takes its table
+3.0 imports:425 another module takes its table
+3.0 imports:426 another module takes its table
+3.0 imports:427 another module takes its table
+3.0 imports:428 another module takes its table
+3.0 imports:429 another module takes its table
+3.0 imports:430 another module takes its table
+3.0 imports:506 another module takes its memory
+3.0 imports:518 another module takes its memory
+3.0 imports:520 another module takes its memory
+3.0 imports:521 another module takes its memory
+3.0 imports:522 another module takes its memory
+3.0 imports:523 another module takes its memory
+3.0 imports:524 another module takes its memory
+3.0 imports:525 another module takes its memory
+3.0 imports:526 another module takes its memory
+3.0 imports:527 another module takes its memory
+3.0 imports:528 another module takes its memory
+3.0 imports:529 another module takes its memory
+3.0 imports:530 another module takes its memory
+3.0 instance:15 another module takes its table
+3.0 instance:54 the module that failed above
+3.0 instance:55 the module that failed above
+3.0 instance:56 the module that failed above
+3.0 instance:57 the module that failed above
+3.0 instance:62 another module takes its table
+3.0 instance:101 the module that failed above
+3.0 instance:102 the module that failed above
+3.0 instance:103 the module that failed above
+3.0 instance:104 the module that failed above
+3.0 instance:128 another module takes its table
+3.0 instance:167 the module that failed above
+3.0 instance:168 the module that failed above
+3.0 instance:169 the module that failed above
+3.0 instance:170 the module that failed above
+3.0 linking:326 another module takes its table
+3.0 linking:342 the module that failed above
+3.0 linking:344 another module changed its table or memory
+3.0 linking:345 another module changed its table or memory
+3.0 linking:347 another module changed its table or memory
+3.0 linking:348 the module that failed above
+3.0 linking:350 another module changed its table or memory
+3.0 linking:351 another module changed its table or memory
+3.0 linking:353 another module changed its table or memory
+3.0 linking:354 the module that failed above
+3.0 linking:360 the module that failed above
+3.0 linking:362 the module that failed above
+3.0 linking:364 another module takes its table
+3.0 linking:410 another module changed its table or memory
+3.0 linking:423 another module changed its table or memory
+3.0 linking:440 another module changed its table or memory
+3.0 linking:451 another module takes its table
+3.0 linking:514 another module takes its memory
+3.0 linking:523 another module changed its table or memory
+3.0 linking:524 another module changed its table or memory
+3.0 linking:526 the module that failed above
+3.0 linking:528 another module takes its memory
+3.0 linking:541 another module takes its memory
+3.0 linking:549 the module that failed above
+3.0 linking:550 the module that failed above
+3.0 linking:551 the module that failed above
+3.0 linking:552 the module that failed above
+3.0 linking:553 the module that failed above
+3.0 linking:554 the module that failed above
+3.0 linking:555 the module that failed above
+3.0 linking:556 the module that failed above
+3.0 linking:580 another module changed its table or memory
+3.0 linking:581 another module changed its table or memory
+3.0 linking:593 another module changed its table or memory
+3.0 linking:626 another module changed its table or memory
+3.0 linking:627 another module changed its table or memory
+3.0 linking:642 another module takes its table
+3.0 linking:654 the module that failed above
+3.0 linking:656 the module that failed above
+3.0 memory64_table_copy64:2796 the length pays before the table says that it is too long
+3.0 memory64_table_copy64:2953 the length pays before the table says that it is too long
+3.0 memory64_table_init64:2321 the length pays before the table says that it is too long
+3.0 memory64_table_init64:2415 the length pays before the table says that it is too long
+3.0 memory_grow:324 another module takes its memory
+3.0 memory_grow:329 the module that failed above
+3.0 memory_grow:330 the module that failed above
+3.0 memory_grow:331 the module that failed above
+3.0 memory_grow:336 the module that failed above
+3.0 multi-memory_linking0:42 another module changed its table or memory
+3.0 multi-memory_linking3:82 another module changed its table or memory
+3.0 multi-memory_linking3:83 another module changed its table or memory
+3.0 multi-memory_load1:10 another module takes its memory
+3.0 multi-memory_load1:25 another module changed its table or memory
+3.0 multi-memory_load1:26 another module changed its table or memory
+3.0 multi-memory_load1:27 another module changed its table or memory
+3.0 multi-memory_load1:28 another module changed its table or memory
+3.0 multi-memory_load1:29 another module changed its table or memory
+3.0 multi-memory_load1:31 the module that failed above
+3.0 multi-memory_load1:32 the module that failed above
+3.0 multi-memory_load1:33 the module that failed above
+3.0 multi-memory_load1:34 the module that failed above
+3.0 multi-memory_load1:35 the module that failed above
+3.0 multi-memory_load1:37 the module that failed above
+3.0 multi-memory_load1:38 the module that failed above
+3.0 multi-memory_load1:39 the module that failed above
+3.0 multi-memory_load1:40 the module that failed above
+3.0 multi-memory_load1:41 the module that failed above
+3.0 multi-memory_store1:30 another module takes its memory
+3.0 multi-memory_store1:49 the module that failed above
+3.0 multi-memory_store1:50 the module that failed above
+3.0 multi-memory_store1:51 the module that failed above
+3.0 multi-memory_store1:52 the module that failed above
+3.0 multi-memory_store2:6 another module takes its memory
+3.0 multi-memory_store2:43 the module that failed above
+3.0 multi-memory_store2:44 the module that failed above
+3.0 multi-memory_store2:45 the module that failed above
+3.0 multi-memory_store2:46 the module that failed above
+3.0 multi-memory_store2:47 the module that failed above
+3.0 multi-memory_store2:48 the module that failed above
+3.0 multi-memory_store2:49 the module that failed above
+3.0 multi-memory_store2:50 the module that failed above
+3.0 multi-memory_store2:51 the module that failed above
+3.0 multi-memory_store2:52 the module that failed above
+3.0 multi-memory_store2:53 the module that failed above
+3.0 multi-memory_store2:55 the module that failed above
+3.0 multi-memory_store2:56 the module that failed above
+3.0 multi-memory_store2:57 the module that failed above
+3.0 multi-memory_store2:58 the module that failed above
+3.0 multi-memory_store2:59 the module that failed above
+3.0 multi-memory_store2:60 the module that failed above
+3.0 multi-memory_store2:61 the module that failed above
+3.0 multi-memory_store2:62 the module that failed above
+3.0 multi-memory_store2:63 the module that failed above
+3.0 multi-memory_store2:64 the module that failed above
+3.0 multi-memory_store2:65 the module that failed above
+3.0 table_grow:118 another module takes its table
+3.0 table_grow:123 the module that failed above
+3.0 table_grow:124 the module that failed above
+3.0 table_grow:125 the module that failed above
+3.0 table_grow:130 the module that failed above

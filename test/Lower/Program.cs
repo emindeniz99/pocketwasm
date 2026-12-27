@@ -77,7 +77,8 @@ static class Program
         }
         Is("cut off", cut > 1000 ? 1 : 0, 1);
         Is("the module still works", (int)x.Call("churn", 2000), (int)Make().Call("churn", 2000));
-        // Nothing is lost for good: a cell that a cut left alone comes back.
+        // Nothing is lost for good: a cell that a cut left alone comes back. So much stays that no collection comes to its end with this fuel, and then nothing new gets a place either.
+        x.Call("keep", 30000);
         long pages = x.Memory.Pages;
         for (int i = 0; i < 300; i++)
         {
@@ -166,6 +167,7 @@ static class Program
         var limits = new Limits();
         Instance x = Make(limits),
             y = Make(limits, x.Store);
+        x.Store.AnyOrder = true;
         int a = (int)x.Call("keep", 300),
             b = (int)y.Call("keep", 200);
         for (int steps = 300; steps < 30000; steps = steps * 3 / 2)
@@ -177,11 +179,35 @@ static class Program
                 two.Run(steps / 2);
                 x.Call("lower.collect");
                 y.Call("lower.collect");
+                x.Call("churn", 100);
                 y.Call("churn", 3);
                 while (!two.Run(100000)) { }
                 Is("a call on top of a paused one", (int)two.Results[0], 2 * 20 * 21);
             }
             Is("a call in slices of " + steps, (int)one.Results[0], 2 * 60 * 61);
+        }
+        // One that is paused while it fills an array, which has no type yet.
+        for (int steps = 300; steps < 3000; steps += 100)
+        {
+            Execution one = x.Function("filled").Begin(20);
+            while (!one.Run(steps))
+            {
+                x.Call("lower.collect");
+                x.Call("filled", 60);
+            }
+            Is("an array that was filled in slices of " + steps, (int)one.Results[0], 200 * 210);
+        }
+        // One that is paused while it takes a page, and others need pages too.
+        for (int steps = 500; steps < 12000; steps += 500)
+        {
+            Execution one = x.Function("variables").Begin(1000);
+            for (int k = 0; !one.Run(steps); k++)
+                if (k % 8 == 0)
+                {
+                    x.Call("lower.collect");
+                    x.Call("churn", 150);
+                }
+            Is("a page in slices of " + steps, (int)one.Results[0], 2 * 1000 * 1001);
         }
         // Calls that go on by turns, so that each time most of them lie beside the stack.
         for (int steps = 200; steps < 20000; steps *= 3)
@@ -240,17 +266,51 @@ static class Program
             unchecked((int)(200000L * 199999 / 2))
         );
         Is("a table of objects", (int)x.Call("in_table", 100), 100 * 101);
+        x.Call("nulls", 300000);
+        x.Call("lower.collect");
+        Is("a long array costs steps", new Limits().Fuel - x.Store.Fuel > 300000 ? 1 : 0, 1);
         Is("a million tail calls in a circle", x.Call("even", 1000001), 0);
 
+#if !WASM_NO_TRACES
+        try
+        {
+            x.Call("throws");
+        }
+        catch (WasmTrap e)
+        {
+            Is(
+                "the lines say that it was an exception",
+                e.Report().Contains("at lower.uncaught_exception (") ? 1 : 0,
+                1
+            );
+        }
+#endif
+
         // Values of the game: the places of those that are gone come back.
-        for (int i = 0; i < 200000; i++)
+        // At first one is alive, then a thousand.
+        for (int i = 0; i < 100000; i++)
+            x.Call("text", 0, Value(x, i + 1));
+        for (int i = 0; i < 600000; i++)
             x.Call("text", i, Value(x, i + 1));
         for (int i = 0; i < 1000; i++)
-            Is("a value of the game", Number(x, x.Call("text_at", i)), 199000 + i + 1);
-        Is("few places for them", x.Store.BytesUsed < 100 << 20 ? 1 : 0, 1);
+            Is("a value of the game", Number(x, x.Call("text_at", i)), 599000 + i + 1);
+        // How many places the table for them ever had: runtime.wat keeps that behind the one page that this module has for itself. A thousand are alive.
+        int places = x.Memory.ReadInt(65536 + 160);
+        Is("places for them", places, 16384);
+
+        // No room for the list of objects to follow, which doubles at 131,072: none may be forgotten.
+        var tight = new Limits();
+        Instance t = Make(tight);
+        t.Call("wide", 132000);
+        long most = tight.Bytes;
+        tight.Bytes = t.Store.BytesUsed + 1000;
+        t.Call("lower.collect");
+        tight.Bytes = most;
+        t.Call("churn", 10000);
+        Is("a collection without room", (int)t.Call("wide_sum"), unchecked((int)(132000L * 131999 / 2)));
 
         // A memory that is full: each call ends, and when there is room again the module goes on.
-        var limits = new Limits { Bytes = 40 << 20 };
+        var limits = new Limits { Bytes = 12 << 20 };
         x = Make(limits);
         int want = (int)x.Call("keep", 1000);
         for (int i = 0; i < 20; i++)
@@ -292,7 +352,7 @@ static class Program
     // Objects of C# that a module got: those that it has stay, and the others go.
     static void Given()
     {
-        var store = new Store(new Limits());
+        var store = new Store(new Limits()) { AnyOrder = true };
         Instance x = MakeValues(store),
             y = MakeValues(store);
         Is("values in a variable, a global and a table", x.Call("values", 100000), 1);
@@ -384,12 +444,23 @@ static class Program
         try
         {
             one.Memory.Write((int)one.Call("room", module.Length), module);
-            return At(one.Call("lower", module.Length, 512, 0, 0)).ToArray();
+            return At(one.Call("lower", module.Length, 0, 0, 0)).ToArray();
         }
         catch (WasmTrap e) when (e.Kind == TrapKind.Trap)
         {
             throw new WasmTrap(e.Kind, System.Text.Encoding.UTF8.GetString(At(one.Call("said"))), e);
         }
+    }
+
+    // Whatever it does, it ends well or in a WasmTrap that says what the module did.
+    static void Stands(Action call)
+    {
+        try
+        {
+            call();
+        }
+        catch (WasmTrap e) when (e.Kind != TrapKind.Engine) { }
+        right++;
     }
 
     // A module of strangers that calls what only a collector should.
@@ -402,19 +473,51 @@ static class Program
         var x = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
         for (int i = 0; i < 20000; i++)
         {
-            var a = new long[5];
-            for (int k = 0; k < 5; k++)
+            var a = new long[4];
+            for (int k = 0; k < 4; k++)
                 a[k] = random.Next(3) == 0 ? random.Next() - random.Next() : some[random.Next(some.Length)];
-            try
+            Stands(() =>
             {
-                x.Call("roots", a);
+                x.Call("clean", a);
                 x.Call("unbox", x.Call("box", a[0]));
-                right++;
-            }
-            catch (WasmTrap)
+            });
+        }
+        // Heaps that look nearly right: a table of 60 pages, four types, objects that refer to each other, and some numbers that are wrong. The last argument is a register that may refer to one.
+        const int heap = 0x150000;
+        for (int i = 0; i < 3000; i++)
+        {
+            Memory m = x.Memory;
+            int Any()
             {
-                right++;
+                return random.Next(40) == 0
+                    ? (int)some[random.Next(some.Length)]
+                    : heap + random.Next(60 << 11) * 8 - 1;
             }
+            m.WriteInt(128, random.Next(50) == 0 ? random.Next() : 60);
+            m.WriteInt(164, Any());
+            for (int k = 0; k < 60; k++)
+                m.WriteInt(
+                    1024 + 4 * k,
+                    random.Next(30) == 0 ? random.Next() - random.Next()
+                        : random.Next(5) == 0 ? 64 + 256 * random.Next(4)
+                        : random.Next(30)
+                );
+            // Types without references, an array of them, one with two of them, and one that is wrong.
+            int[] types = { 0, 0, 0, 1, 0, 0x144100, 0, random.Next(), 0, 0 };
+            for (int k = 0; k < types.Length; k++)
+                m.WriteInt(0x144000 + 4 * k, types[k]);
+            m.WriteInt(0x144100, random.Next(20) == 0 ? random.Next() : 2);
+            m.WriteInt(0x144104, 4);
+            m.WriteInt(0x144108, 8);
+            for (int k = 0; k < 400; k++)
+            {
+                int o = Any() + 1 & 0x1FFFF8;
+                m.WriteInt(o, random.Next(5));
+                m.WriteInt(o + 4, random.Next(3) == 0 ? random.Next(40) : Any());
+                m.WriteInt(o + 8, Any());
+                m.WriteInt(0x104000 + 4 * (k % 50), Any());
+            }
+            Stands(() => x.Call("clean", 0, heap, random.Next(50), Any()));
         }
         Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
 #if !WASM_NO_GC
@@ -425,9 +528,9 @@ static class Program
         Is("something else to call back", Traps(() => x.Call("whole"), TrapKind.Unlinkable) ? 1 : 0, 1);
     }
 
-    // Imports lower.roots, box, unbox and whole, and exports a function for each that does nothing but call it. One page of memory, and no function "lower.slow".
+    // Imports lower.clean, box, unbox and whole, and exports a function for each that does nothing but call it; clean has one more argument. 40 pages of memory, and no function "lower.slow".
     const string Stranger =
-        "AGFzbQEAAAABHwVgBX9/f39/AX9gAX8Bb2ABbwF/YAJ/fwF/YAF/AX8CNwQFbG93ZXIFcm9vdHMAAAVsb3dlcgNib3gAAQVsb3dlcgV1bmJveAACBWxvd2VyBXdob2xlAAMDBQQAAQIEBQMBAAEHHwQFcm9vdHMABANib3gABQV1bmJveAAGBXdob2xlAAcKJwQOACAAIAEgAiADIAQQAAsGACAAEAELBgAgABACCwgAIAAgABADCwAUBG5hbWUBDQQAAXIBAWICAXUDAXc=";
+        "AGFzbQEAAAABJQZgA39/fwF/YAF/AW9gAW8Bf2ACf38Bf2AEf39/fwF/YAF/AX8CNwQFbG93ZXIFY2xlYW4AAAVsb3dlcgNib3gAAQVsb3dlcgV1bmJveAACBWxvd2VyBXdob2xlAAMDBQQEAQIFBQMBACgHKAUGbWVtb3J5AgAFY2xlYW4ABANib3gABQV1bmJveAAGBXdob2xlAAcKIwQKACAAIAEgAhAACwYAIAAQAQsGACAAEAILCAAgACAAEAMLABQEbmFtZQENBAABcgEBYgIBdQMBdw==";
 
     // Its lower.slow takes nothing.
     const string Other =
@@ -436,6 +539,15 @@ static class Program
     static int Main(string[] a)
     {
         file = File.ReadAllBytes(a[0]);
+        if (a.Length == 2 && a[1] == "pair")
+        {
+            // Two modules as one: pair/a.wat and pair/b.wat.
+            Instance both = Make();
+            Is("no exception", both.Call("try", 5), 5);
+            Is("an exception from one module into the other", both.Call("try", -5), 95);
+            Is("an object from one module in the other", both.Call("get", 7), 7);
+            return wrong == 0 ? 0 : 1;
+        }
         values = File.ReadAllBytes(a[1]);
         Cut();
         Hold();

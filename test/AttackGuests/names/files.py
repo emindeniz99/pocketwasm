@@ -1,0 +1,55 @@
+#!/usr/bin/env python3
+"""files.py FOLDER KNOWN: what the compiler of TypeScript, Lua's language server, Rust and clang say of the files that names.dll wrote for each case. Environment: TSC, LUALS, WASI; ONLY: a part of a case's name."""
+import json, os, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
+folder, known_file = sys.argv[1:3]
+known = {l.split(" | ")[0][6:]: l for l in open(known_file) if l.startswith("files ")}
+cases = sorted(c for c in os.listdir(folder) if os.path.isdir(f"{folder}/{c}") and os.environ.get("ONLY", "") in c and any(f.endswith(".wit") for f in os.listdir(f"{folder}/{c}")))
+run = lambda *a, **k: subprocess.run(a, capture_output=True, text=True, **k)
+
+def of(case):
+    here, said = f"{folder}/{case}", {}
+    files = os.listdir(here)
+    ts = [f"{here}/{f}" for f in files if f.endswith(".d.ts")]
+    for name, libs in ("TypeScript", "es2022"), ("TypeScript with a browser's types", "es2022,dom"):
+        config = f"{here}/{libs.replace(',', '-')}.json"
+        json.dump({"compilerOptions": {"strict": True, "noEmit": True, "target": "es2022", "lib": libs.split(","), "types": []}, "files": ts}, open(config, "w"))
+        r = run("node", os.environ["TSC"], "-p", config)
+        lines = [re.sub(r"^.*?/([^/]*\.d\.ts)", r"\1", l) for l in r.stdout.split("\n") if "error TS" in l]
+        # The second one only says what the first one did not.
+        if lines and "TypeScript" not in said: said[name] = "; ".join(lines[:3])
+    if "LUALS" in os.environ:
+        os.makedirs(f"{here}/lua", exist_ok=True)
+        for f in files:
+            if f.endswith(".d.lua"): open(f"{here}/lua/{f}", "w").write(open(f"{here}/{f}").read())
+        r = run(os.environ["LUALS"], f"--check={here}/lua", "--checklevel=Warning", "--check_format=json", f"--logpath={here}/lua-log")
+        if "Diagnosis complete" not in r.stdout: said["Lua"] = "the language server did not end: " + r.stdout[-200:]
+        elif os.path.exists(f"{here}/lua-log/check.json"):
+            found = json.load(open(f"{here}/lua-log/check.json"))
+            lines = [str(one["range"]["start"]["line"] + 1) + " " + one["message"].split("\n")[0] for v in (found.values() if isinstance(found, dict) else []) for one in v]
+            if lines: said["Lua"] = "; ".join(lines[:3])
+    if os.path.exists(f"{here}/c/guest.c"):
+        r = run(os.environ["WASI"] + "/bin/clang", "--target=wasm32-wasip1", "-w", "-c", "-o", f"{here}/c/guest.o", f"{here}/c/guest.c")
+        lines = [l.split("error: ", 1)[1] for l in r.stderr.split("\n") if "error: " in l]
+        if lines: said["C"] = "; ".join(lines[:3])
+    if os.path.exists(f"{here}/rust/guest.rs"):
+        os.makedirs(f"{here}/rust/src", exist_ok=True)
+        r = run("rustc", "--edition", "2021", "--crate-type", "lib", "--emit", "metadata", "-A", "warnings", "--target", "wasm32-unknown-unknown", "--extern", "wit_bindgen=" + os.environ["WIT_RLIB"], *[x for f in os.environ["WIT_LIBS"].split() for x in ("-L", f)], "--out-dir", f"{here}/rust/src", f"{here}/rust/guest.rs")
+        lines = [l for l in r.stderr.split("\n") if l.startswith("error") and "aborting" not in l]
+        if lines: said["Rust"] = "; ".join(lines[:3])
+    return case, said
+
+wrong = expected = count = 0
+with ThreadPoolExecutor(4) as pool:
+    for case, said in pool.map(of, cases):
+        for tool in ("TypeScript", "TypeScript with a browser's types", "Lua", "C", "Rust"):
+            count += 1
+            name, bad = f"{case}, {tool}", said.get(tool)
+            line = known.pop(name, None)
+            if bad and line: expected += 1; print("known", name + ":", bad[:250])
+            elif bad: wrong += 1; print("WRONG", name + ":", bad[:300])
+            elif line: wrong += 1; print("REPAIRED", name + ": take it out of known.txt")
+if not os.environ.get("ONLY"):
+    for name in known: wrong += 1; print("NOT TRIED", name)
+print(f"{count} tests, {wrong} wrong, {expected} known faults")
+sys.exit(1 if wrong or not count else 0)

@@ -16,10 +16,11 @@ ORDER = [
     ("Interpreter Store Numerics Trace", "`Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it"),
     ("Memory Memories", "sizes near 2^31 and 2^32, values across two pieces"),
     ("Instance", "the order of what is made, and what a failure in the middle leaves"),
-    ("Heap Exceptions Lowered", "what the collector sees, and when"),
+    ("Heap Exceptions Lowered LoweredHeap Garbage", "what the collector sees, and when"),
     ("Pause Stacks Switching Atomics Joiner NewCode", "what waits while something else runs or goes"),
     ("Snapshot SavedStart TwoPlaces KeptFile Loader Signature", "files that somebody changed. The curve in `Signature` needs an expert"),
     ("Services Wasi", "names and sizes that a program chooses. Then plugins/files/files.c, where the file system is"),
+    ("Browser Glue Counter", "only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted"),
     ("Simd", "much, and simple: one operation after the other"),
     ("Compiled Profile ../../tools/to-csharp/src/Writer", "only when the game brings compiled modules"),
 ]

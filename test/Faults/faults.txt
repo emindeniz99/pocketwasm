@@ -640,6 +640,16 @@ Joiner.cs
 < if (nesting > 1) return true;
 > 
 
+a joined module goes while its function calls the joiner
+Joiner.cs
+< if (one.Made == caller) return true;
+> 
+
+a joined module that failed goes with a stack that waits
+Joiner.cs
+< if (!store.Runs(all[id], caller)) Part(id, store);
+> Part(id, store);
+
 a joined module goes while it waits
 Joiner.cs
 < if (Among(one, frames, depth * 3)) return true;
@@ -662,7 +672,7 @@ Store.cs
 
 a refused module stays
 Joiner.cs
-< error = e.Message;\n\t\t\t\tstore.Part(one);
+< error = e.Message;\n\t\t\t\tGo(id, store, caller);
 > error = e.Message;
 
 what a start function makes belongs to the joined module
@@ -1924,13 +1934,13 @@ Services.cs
 
 the end of a program keeps nothing
 Instance.cs
-< finally { Store.End(isRight); }
-> finally { }
+< Store.End(false); throw; } Store.End(true);
+> throw; }
 
 a program that ended in a trap keeps its files open
 Instance.cs
-< finally { Store.End(isRight); }
-> finally { if (isRight) Store.End(isRight); }
+< Store.End(false); throw; } Store.End(true);
+> throw; } Store.End(true);
 
 calls for files cost nothing
 Services.cs
@@ -2066,3 +2076,23 @@ a number without sign does not fit into 32 bits
 Externs.cs
 < return x == clean || x == (uint)clean;
 > return x == clean;
+
+a call comes into the middle of a paused one
+Store.cs
+< if (nesting == 0 && !IsTurnOf(null))
+> if (false && !IsTurnOf(null))
+
+a call that waited goes on before those that began later
+Pause.cs
+< standing.Waits != null && (x == null || x.At < 0)
+> standing.Waits != null
+
+a call begins in the middle of a paused one
+Pause.cs
+< || standing.Waits != null && (x == null || x.At < 0);
+> || x == null && standing.Waits != null || x != null && x.At < 0;
+
+one that was given up below others stays in the pile
+Pause.cs
+< y.Before = x.Before;
+> y.Before = y.Before;

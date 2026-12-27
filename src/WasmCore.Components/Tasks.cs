@@ -180,6 +180,10 @@ namespace WasmCore
         public Tasks(Store store)
         {
             Store = store;
+#if !WASM_NO_ASYNC
+            // Each task has a stack of its own, and one lets others in only where the Component Model says so.
+            store.AnyOrder = true;
+#endif
         }
 
         public static Tasks Of(Store store)
@@ -346,6 +350,12 @@ namespace WasmCore
 #endif
             {
                 then(task);
+                return;
+            }
+            // C# waits for it and no component does, so all others may go on: a plugin for WASI 0.3 is one of them.
+            if (task.IsForHost)
+            {
+                Block(() => task.IsResolved, () => then(task));
                 return;
             }
             // The others of its instance may help it to its end.

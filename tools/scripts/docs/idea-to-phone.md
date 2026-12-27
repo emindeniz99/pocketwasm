@@ -10,14 +10,14 @@ Before your game goes to the store, look through the [building blocks](building-
 
 1. Copy the folder `samples/scripts` of the repository and make it yours: put your own pictures as PNG into its `pictures`, 512 by 512 like those that are there. Then make the panel with `--game` and that folder, and put it where your team can open it. [How](../README.md#the-panel)
 2. Put the package WebAssembly into the Unity project. [How](../../../unity/README.md#install) Any choice in *Project Settings > WebAssembly* runs the events of the panel, also **Tiny**.
-3. Copy into `Assets`: `Script.cs`, `JzScript.cs` and `Utf8.cs` from `tools/scripts/csharp`, and `EventHost.cs`, `EventViews.cs`, `EventBlocks.cs`, `EventOutside.cs`, `EventStage.cs`, `EventOrder.cs`, `UnityGame.cs` and `DemoGame.cs` from `host` of your folder of step 1, and `Checks.cs` from `src/WasmCore`. Copy `Files/files.wasm` of the package into `Assets/Resources`: with it the game keeps what events save.
+3. Copy into `Assets`: `Script.cs` and `JzScript.cs` from `tools/scripts/csharp`, and `EventHost.cs`, `EventViews.cs`, `EventBlocks.cs`, `EventOutside.cs`, `EventStage.cs`, `EventOrder.cs`, `UnityGame.cs`, `UnityEvents.cs` and `DemoGame.cs` from `host` of your folder of step 1, and `Checks.cs` from `src/WasmCore`. Copy `Files/files.wasm` of the package into `Assets/Resources`: with it the game keeps what events save.
 4. Copy the PNG files of `pictures` into `Assets/Resources/events`, also your own. Put sounds and effects for events there too. Write their names down: small letters, digits, - and _.
 5. Make an empty scene with one object and add the component **Demo Game** to it. This is your test game. Tick **Any Time**, so that an event can be tried before it begins.
    Write the words that players read, such as `gold` and `Close`, in their language into its fields. **Server** may stay empty; with an address, `https://` in front, the game asks it for `/events/...` and sends it reports of failures.
 
 ## For each event: 6 to 12
 
-6. **Say it in one sentence.** Who gets it, what do they see, what do they get, and when is it over? "Players from level 5 find a chest this weekend, with 100 gold, once."
+6. **Say it in one sentence.** Who gets it, what do they see, what do they get, and when is it over? "Players from level 5 get a message this weekend, with 100 gold for the first button, once." That is the template *Message*. *Treasure* has a chest with a picture, and is for all levels.
 7. **Choose a template** in the panel: [offer, seven days of rewards, wheel of fortune, questionnaire, treasure hunt](five-events.md), message, countdown or treasure. None fits? Ask a programmer for a new one.
 8. **Fill in the form.** For pictures, sounds and effects write the names of step 4.
 9. **Play it in the panel** as three players: one who should get it, one who should not, and one who comes a second time.

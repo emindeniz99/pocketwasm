@@ -31,7 +31,7 @@ namespace WasmCore.Editor
             }
         }
 
-        // Full is each finished part of WebAssembly. A line for each symbol: ../stage.sh reads this list too, and the errors of the component say these names.
+        // Full is each finished part of WebAssembly. A line for each symbol: ../parts.py reads this list too, and the errors of the component say these names.
         internal static readonly Part[] Parts =
         {
             new Part
@@ -62,7 +62,8 @@ namespace WasmCore.Editor
             {
                 Name = "Exceptions",
                 Symbol = "WASM_NO_EXCEPTIONS",
-                Text = "try, catch and throw of C++ and others, as WebAssembly 3.0 has them",
+                Text =
+                    "try, catch and throw of C++ and others, as WebAssembly 3.0 has them. The events of the panel do without",
                 Without = "Malformed: the module needs a part that WASM_NO_EXCEPTIONS took out of this build",
             },
             new Part
@@ -199,6 +200,17 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Translated modules",
+                Symbol = "WASM_LOWERED",
+                Needs = "WASM_NO_PIECES",
+                IsExtra = true,
+                Text =
+                    "modules with objects, such as those of Kotlin, that tools/lower of the repository translated before you published them. They run without the ticks Objects, Exceptions and SIMD. "
+                    + "With C++ and other languages without objects a translated module needs no tick",
+                Without = "Unlinkable: unknown import: lower.clean",
+            },
+            new Part
+            {
                 Name = "Programs for threads",
                 Symbol = "WASM_ATOMICS",
                 IsExtra = true,
@@ -206,6 +218,16 @@ namespace WasmCore.Editor
                     "atomic instructions and shared memories, so that a module that was built for threads runs on one. No thread starts by itself. "
                     + "Not in Full, because it is no part of WebAssembly 3.0",
                 Without = "Malformed: illegal opcode: atomic instructions need a build with WASM_ATOMICS",
+            },
+            new Part
+            {
+                Name = "The browser's engine",
+                Symbol = "WASM_BROWSER",
+                IsExtra = true,
+                Text =
+                    "the class Browser, with which a WebGL game gives a module to the browser's own WebAssembly, 14 to 19 times as fast as the interpreter. The game says for which modules. "
+                    + "A WebGL build with it is some 13 KB larger with Brotli. Other platforms get nothing but a method that says no",
+                Without = "C# that uses it does not compile, and modules are interpreted in a browser too",
             },
             new Part
             {
@@ -217,6 +239,35 @@ namespace WasmCore.Editor
                     "takes only modules that your key signed (Ed25519), for their name and version. "
                     + "No expert has checked this code. Not in Full, because it is no part of WebAssembly, and a game that trusts its server and HTTPS does not need it",
                 Without = "signatures are not in this game",
+            },
+            new Part
+            {
+                Name = "One class for all guests",
+                Symbol = "WASM_GUESTS",
+                Needs = "WASM_NO_PAUSE",
+                IsExtra = true,
+                Text =
+                    "write [Guest] on a class of the game, and plugins in Rust, C, C++ or Go and scripts in JavaScript or Lua can use it. "
+                    + "The menu Tools > WebAssembly writes the files for who makes them. With the stripping level High the size above is for a game that does not use it yet",
+                Without = "C# with [Guest] does not compile",
+            },
+            new Part
+            {
+                Name = "Plugins for them",
+                Symbol = "WASM_NO_GUEST_PLUGINS",
+                Inside = "WASM_GUESTS",
+                IsExtra = true,
+                Text = "the functions of these classes for compiled plugins, over a .wit file",
+                Without = "the method AddTo of such a class is not there, so only scripts can use it",
+            },
+            new Part
+            {
+                Name = "Scripts for them",
+                Symbol = "WASM_NO_GUEST_SCRIPTS",
+                Inside = "WASM_GUESTS",
+                IsExtra = true,
+                Text = "the class ScriptHost, for QuickJS, Lua and other script engines",
+                Without = "C# that uses ScriptHost does not compile",
             },
             new Part
             {
@@ -283,6 +334,9 @@ namespace WasmCore.Editor
 #endif
 #if !WASM_NO_GC
                 on += "objects ";
+#endif
+#if WASM_LOWERED
+                on += "translated ";
 #endif
 #if WASM_COMPONENTS
                 on += "components ";

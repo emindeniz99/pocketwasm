@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, rust, components, unity or scripts. Two minutes.
+"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, rust, components, lower, unity or scripts. Two minutes.
 
 How a page says what to do with a block:
   ```rust hello/plugin.rs   a file, written into the folder of the page
@@ -131,12 +131,17 @@ if only in "text":
 if only in "rust":
     walk("docs/rust-plugin.md", place("rust"))
 if only in "components":
-    walk("docs/components.md", place("components"))
+    folder = place("components")
+    walk("docs/components.md", folder)
+    key = re.search(r"base64: (\S+)", "".join(walk("docs/publish-component.md", folder)))
+    open(os.path.join(folder, "public.txt"), "w").write(key[1] if key else "")
+if only in "lower":
+    walk("tools/lower/README.md", place("lower"))
 if only in "unity":
     folder = place("unity/MyGame")
     package = os.path.join(folder, "Packages/com.emindeniz99.csharp-wasm-core")
-    r = run(["unity/stage.sh", package])
-    tell("unity/stage.sh", None if r.returncode == 0 else r.stdout[-800:])
+    r = run(["node", "unity/stage.mjs", package])
+    tell("unity/stage.mjs", None if r.returncode == 0 else r.stdout[-800:])
     os.makedirs(os.path.join(folder, "Assets"))
     said = [walk("unity/%s.md" % page, folder) for page in ("first-plugin", "server")]
     key = re.search(r"base64: (\S+)", "".join(said[1]))
@@ -162,6 +167,9 @@ if not only:
     open(os.path.join(folder, "Cases.cs"), "w").write("\n".join(lines))
     if os.path.exists(os.path.join(out, "components/shop.component.wasm")):
         shutil.copy(os.path.join(out, "components/shop.component.wasm"), os.path.join(folder, "shop.wasm"))
+    if os.path.exists(os.path.join(out, "components/shop.wasm")):
+        shutil.copy(os.path.join(out, "components/shop.wasm"), os.path.join(folder, "published.wasm"))
+        shutil.copy(os.path.join(out, "components/public.txt"), folder)
     open(os.path.join(folder, "stacks.c"), "w", encoding="utf-8").write(sample("docs/stacks.md", "int stack_new("))
     shutil.copy("plugins/files/files.wasm", folder)
     made = [
@@ -170,6 +178,9 @@ if not only:
         ["node", "--no-warnings", "tools/scripts/build.mjs", "samples/scripts/offer.ts", "-o", f"{folder}/offer.wasm"],
         ["clang", "--target=wasm32", "-O1", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/plugin.wasm"],
         ["clang", "--target=wasm32", "-O1", "-DLATER", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/later.wasm"],
+        ["clang", "--target=wasm32", "-O1", "-DGUEST", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/guest.wasm"],
+        ["dotnet", "build", "src/WasmCore.Guests/Generator", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/generator"],
+        ["plugins/guests/build.sh", "lua", f"{folder}/lua.wasm"],
         ["clang", "--target=wasm32", "-O1", "-nostdlib", "-Wl,--no-entry", f"{folder}/stacks.c", "-o", f"{folder}/stacks.wasm"],
         ["dotnet", "build", "tools/to-csharp", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/to-csharp"],
         ["dotnet", f"{folder}/to-csharp/to-csharp.dll", f"{folder}/plugin.wasm", f"{folder}/Quick.cs", "-class", "Quick"],

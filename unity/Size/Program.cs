@@ -13,6 +13,48 @@ public class Own : MonoBehaviour
     }
 }
 
+#if WASM_GUESTS
+[Guest]
+public partial struct Offer
+{
+    public string Name;
+    public int Price;
+}
+
+[Guest]
+public sealed partial class Hero
+{
+    public string Name { get; set; }
+
+    public int Heal(int points)
+    {
+        return points;
+    }
+}
+
+[Guest("game")]
+public sealed partial class Game
+{
+    public readonly Hero Ada = new Hero();
+
+    [GuestCanFail]
+    public void Pay(int price)
+    {
+        Debug.Log(price);
+    }
+
+    public Offer[] Offers()
+    {
+        return new Offer[3];
+    }
+
+    public System.Threading.Tasks.Task<int?> Ask(string text, string[] buttons)
+    {
+        return System.Threading.Tasks.Task.FromResult((int?)(text.Length + buttons.Length));
+    }
+}
+#endif
+
 static class Program
 {
     static void Main()
@@ -50,6 +92,11 @@ static class Program
                 Debug.Log(c.Text(0));
                 return 0;
             });
+#if WASM_BROWSER
+            var file = new Module(new byte[8]);
+            if (!Browser.Use(file, out string why))
+                Debug.Log(why);
+#endif
             b.Started += x => Debug.Log(x.Call("add", 2, 3));
 #if !WASM_NO_SNAPSHOTS
             b.Make = (module, imports, store) =>
@@ -100,6 +147,21 @@ static class Program
         new Loader("a", Signature.Of(new byte[32])).Keep("a", 1, new byte[8]);
 #elif !WASM_NO_LOADER
         new Loader("a", (name, version, file) => version > 1).Keep("a", 1, new byte[8]);
+#endif
+#if WASM_GUESTS
+        var game = new Game();
+#if !WASM_NO_GUEST_PLUGINS
+        var host = new GuestHost();
+        new Instance(module, game.AddTo(imports, host)).Call("shop");
+        host.Update();
+#endif
+#if !WASM_NO_GUEST_SCRIPTS
+        ScriptHost scripts = new ScriptHost().Give(game);
+        scripts.First(new Instance(module, scripts.AddTo(imports)));
+        scripts.Run("a");
+        scripts.Call("b", game.Ada, 5);
+        scripts.Update();
+#endif
 #endif
 #if WASM_COMPONENTS
         ComponentImports functions = new ComponentImports().Add("game:host/log", "say", c =>

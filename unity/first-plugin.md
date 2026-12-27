@@ -4,7 +4,7 @@ You need the package in your project: [Install](README.md#install).
 
 It counts coins and calls the game. You write one file in C or Rust, make a `.wasm` file of it, and write one script in C#. All commands run in the folder of your Unity project, the one with `Assets` in it.
 
-In C you need clang and lld (`brew install llvm lld`, or `apt install clang lld`). The source goes into `Plugins~`, a new folder: Unity does not look at names with `~` at the end. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
+In C you need clang and lld (`brew install llvm lld`, or `apt install clang lld`). On a Mac the command `clang` is Apple's, which cannot make WebAssembly: put the other one first with `export PATH="$(brew --prefix llvm)/bin:$PATH"`. The source goes into `Plugins~`, a new folder: Unity does not look at names with `~` at the end. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
 
 ```c Plugins~/coins.c
 __attribute__((import_module("game"), import_name("show"))) void show(const char *text, int length, float value);
@@ -91,12 +91,51 @@ void Greet(WasmBehaviour plugin, string name)
 }
 ```
 
+## One class for plugins and scripts
+
+With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("wallet")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
+
+```csharp Assets/Wallet.cs
+using UnityEngine;
+using WasmCore;
+
+[Guest("wallet")]
+public sealed partial class Wallet
+{
+	public int Gold { get; private set; } = 100;
+	public void Log(string text) { Debug.Log(text); }
+}
+```
+
+In `Awake`, before the module starts:
+
+```csharp
+new Wallet().AddTo(plugin.Imports);
+```
+
+*Tools > WebAssembly > Write Files For Guests* writes `wallet.wit`, `wallet.d.ts` and `wallet.d.lua` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts.
+
 ## When something is wrong
 
 The Console says the name of the module, what the component wanted to do and why it could not: `WebAssembly: shop: could not call update, which is not called any more: Trap: unreachable`. After an error in the function of a frame
 that function is not called any more; `Error` of the component has the text. `Call` gives the `WasmTrap` to you.
 
-Under the error stand the functions of the module that ran, the last one first, such as `at buy (shop:wasm-function[12]:0x1a2)`. The number at the end is the place in the file; `node tools/where.mjs shop.wasm 0x1a2` of the repository gives the line of the source, when your compiler wrote a source map, a file that knows the line of each instruction. AssemblyScript does.
+| The error has | What to do |
+|---|---|
+| `unknown import: game.show. Imports.Add has to give it as "iif:"` | Call `Imports.Add("game", "show", "iif:", ...)` in `Awake`, with this name and this type. Small and capital letters count |
+| `incompatible import type: game.show` | The function is there with another type. The quoted one is right |
+| `the module exports no function Update` | A wrong name. The Inspector of the `.wasm` file shows the names |
+| `it has the signature ii:i. A start function takes nothing` | A function with numbers is for `Call` in C# |
+| `the function takes 2 arguments and got 1` | `Call` got too few or too many numbers. A text takes two |
+| `the module gives a C# function fewer arguments than it needs` | `c.Text(1)` or `c.Int(2)` reads behind the last number. `c.Text(0)` takes the numbers 0 and 1 |
+| `out of fuel` | A loop without an end, or *Million Steps* is too low |
+| `unreachable` | The module ended itself, as Rust does after a panic |
+| `out of bounds memory access` | A wrong pointer in the plugin, or a stack that is too small |
+| `no .wasm file. A web page, zipped, text?` | A page of the server that says "not found", a file that is still zipped, or `.wat` |
+| `a component, for ComponentFile and WASM_COMPONENTS` | [A component](README.md#use) and not a module |
+| `illegal opcode` | Often the old exceptions, which many compilers still make: [what to tell them](../docs/languages.md#old-exceptions) |
+
+A part that is not in the game is named with its tick. Under the error stand the functions of the module that ran, the last one first, such as `at buy (shop:wasm-function[12]:0x1a2)`. The number at the end is the place in the file; `node tools/where.mjs shop.wasm 0x1a2` of the repository gives the line of the source, when your compiler wrote a source map, a file that knows the line of each instruction. AssemblyScript does.
 
 **For C and Rust** build the same source once more: in C with `-g`, in Rust with `-g` in place of `-C strip=debuginfo`. That file is large. Keep it, and ship the small one; the numbers are the same. Then `wasm-tools addr2line shop-g.wasm 0x1a2` says the line, after `cargo install wasm-tools`.
 A panic in Rust shows as `unreachable`, and its first lines are of Rust's library: look up the first one with a name of your own. [One line in the plugin](../docs/rust-plugin.md#what-a-mistake-looks-like) makes it say why.

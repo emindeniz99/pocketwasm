@@ -145,6 +145,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | Steps, `Limits.Fuel` | `Store.Run`: `pc++` pays for an instruction, and a jump changes `Fuel` by its length, so what it skips costs nothing. `Loop` and `Enter` look whether some are left | Work whose size a module chooses pays with `Store.Spend` before it begins: ranges, compiling, collecting, growing, catching. C# functions pay with `Call.Spend` |
 | Memory, `Limits.Bytes` | `Store.Take`, and `Store.Has` before something that can still fail | memories, tables, objects, code (16 bytes an instruction), functions, globals, types, segments, exceptions, joined modules. `Memory.Grow` counts what a module asked for, not what it touched |
 | Not in it | | copies for a C# function, which only have to fit beside the rest (`Store.Fits`), the file, the lists of `Module` (`maxBytes`), the stack of the store, and what reading and compiling take for a moment |
+| Garbage, in WebGL only | `Store.Drops` in `Garbage.cs`: before each function of C#, and where the main loop drops something | what C# uses more than at the start of the call, or of this part of a paused one, may be 256 MB beside what the store counts. Unity collects between two frames only |
 | Registers and depth, `Limits.Registers`, `Limits.Depth` | `Store.Run` at `Enter` and `Call` | the stack of the thread does not grow with them |
 | C# and module by turns, `Limits.Nesting` | `Store.Call` | here the stack of the thread does grow. From the fifth turn on the main loop hands the call to `Store.Turns` and is not on the stack while C# runs: in a build with -O0 it takes 19 KB there. Each store counts its own turns |
 | Work of the validator | `Validator.Work` | in proportion to the file, with a fixed amount on top |
@@ -158,9 +159,9 @@ A count that is taken first and a check that throws after it was the most common
 - **Where a trap was** is known because the main loop calls `Store.At` before it does something that can trap, and `Store.Trap` where it finds one itself. `Store.Call`, `Store.Go` and `Store.Enter` give the calls to the trap in the filter of a `catch` (`Store.Note`). .NET runs all filters before the first `finally`, IL2CPP one after the other, so the filter puts `depth` back itself.
 - **An exception of the module** (`throw`) goes through waiting functions in `Store.Unwind`, and through C# functions between them as a `WasmTrap` with the exception in it (`Store.Called`). When nobody catches it, it reaches the game with the kind `Exception`.
 - **An exception of a C# function** passes the module unchanged. No module can catch it.
-- **A pause** leaves everything where it is: registers in `Store.Stack`, places in `Store.frames`. `Store.Pause` adds the last place, and `Store.Go` begins there. Other calls work above it. When another paused call begins or goes on, `Store.MakeRoom` moves the registers and frames of the first one to arrays (`Execution.Registers`, `Frames`) and brings them back later, at another place too: then it adds the difference to each `fp`. So at most one paused call lies on the stack, and `Store.apart` has the others, where the collector, `Joiner` and `Store.Notify` have to look as well. Until the call ends or `Execution.Stop` gives it up, `Instance.Save`, `Instance.Restore` and `Instance.Link` refuse (`Store.Idle`).
+- **A pause** leaves everything where it is: registers in `Store.Stack`, places in `Store.frames`. `Store.Pause` adds the last place, and `Store.Go` begins there. Other calls work above it. When another paused call begins or goes on, `Store.MakeRoom` moves the registers and frames of the first one to arrays (`Execution.Registers`, `Frames`) and brings them back later, at another place too: then it adds the difference to each `fp`. So at most one paused call lies on the stack, and `Store.apart` has the others, where the collector, `Joiner` and `Store.Notify` have to look as well. `Store.IsTurnOf` says who may go on, by the pile that begins at `Store.standing`. Until the call ends or `Execution.Stop` gives it up, `Instance.Save`, `Instance.Restore` and `Instance.Link` refuse (`Store.Idle`).
 - **A saved state** has memory, globals, tables and which segments are gone. It has no objects, no C# objects and no functions of others: `Instance.Save` refuses then. `SavedStart` keeps one in a file. What C# functions did at the first start does not happen again, and random numbers that the module drew stay the same.
-- **A joined module that left** leaves functions that trap at its numbers (`Store.Part`), and the next one of the same caller and type gets the number.
+- **A joined module that left** leaves functions that trap at its numbers (`Store.Part`), and the next one of the same caller and type gets the number. So `Store.Runs` has to know each place where one of its functions can still go on: waiting frames, paused calls, stacks, and the function that calls the joiner right now, which is in no frame.
 
 ## Modules that were compiled to C#
 
@@ -193,7 +194,8 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_MEMORIES` | one memory, 32 bits, pages of 64 KB: `Memories.cs` goes |
 | `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_STACKS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
-| `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_SWITCHING`, `WASM_LOWERED`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Switching.cs`, `Lowered.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
+| `WASM_BROWSER` | in a browser modules can run in its own engine: `Browser.cs`, `Counter.cs`, `Glue.cs`, and a few lines in `Memory.cs`. [How](browser.md) |
+| `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_SWITCHING`, `WASM_LOWERED`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Switching.cs`, `Lowered.cs` with `LoweredHeap.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
 
 ## Read in this order
 
@@ -202,20 +204,21 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 <!-- made by tools/how-it-works.py -->
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
-| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,069 | 1.6 | the words that all others use: `Ins`, `Function`, `Call` |
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,105 | 1.6 | the words that all others use: `Ins`, `Function`, `Call` |
 | 2 | `Reader`, `Module` | 1,354 | 2.0 | nothing is read beyond the end, no list is longer than the file |
 | 3 | `Validator`, `References`, `Objects` | 2,200 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
 | 4 | `Compiler` | 1,034 | 1.5 | the second table above. Take your time with `last`, `target`, `copies` and `clean` |
-| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,467 | 3.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
-| 6 | `Memory`, `Memories` | 683 | 1.0 | sizes near 2^31 and 2^32, values across two pieces |
-| 7 | `Instance` | 384 | 0.6 | the order of what is made, and what a failure in the middle leaves |
-| 8 | `Heap`, `Exceptions`, `Lowered` | 1,414 | 2.1 | what the collector sees, and when |
-| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,318 | 3.4 | what waits while something else runs or goes |
-| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,202 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
-| 11 | `Services`, `Wasi` | 764 | 1.1 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
-| 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
-| 13 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
-| | all | 17,955 | 26 | |
+| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,476 | 3.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 6 | `Memory`, `Memories` | 727 | 1.1 | sizes near 2^31 and 2^32, values across two pieces |
+| 7 | `Instance` | 390 | 0.6 | the order of what is made, and what a failure in the middle leaves |
+| 8 | `Heap`, `Exceptions`, `Lowered`, `LoweredHeap`, `Garbage` | 1,681 | 2.5 | what the collector sees, and when |
+| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,368 | 3.5 | what waits while something else runs or goes |
+| 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,204 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
+| 11 | `Services`, `Wasi` | 782 | 1.1 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
+| 12 | `Browser`, `Glue`, `Counter` | 1,749 | 2.6 | only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted |
+| 13 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
+| 14 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
+| | all | 20,136 | 30 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

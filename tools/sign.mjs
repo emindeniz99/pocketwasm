@@ -73,6 +73,8 @@ async function askAndSign(key, from, to) {
 	// The archive of approve.mjs has it without a signature: --again needs it with one.
 	if (fs.existsSync(kept)) fs.writeFileSync(kept, signed);
 	fs.writeFileSync(to, signed);
+	// What a game with many events asks for.
+	if (path.basename(path.dirname(path.resolve(to))) === "live") createRequire(import.meta.url)("./scripts/gather.mjs").gather(path.dirname(to));
 	console.log(`Signed: ${to}`);
 }
 

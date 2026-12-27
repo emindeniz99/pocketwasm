@@ -2080,6 +2080,7 @@ static class Program
             .Export("leaves", 0, 9)
             .Export("through", 0, 10)
             .Export("twice", 0, 11)
+            .Export("direct", 0, 0)
             .Bytes();
         HostFunction now = null;
         var module = new Module(b);
@@ -2287,6 +2288,42 @@ static class Program
                 && End(() => one.Call("call", 3, 10)) == "Trap",
             "and goes when that is over"
         );
+
+        // It lets go of itself, calls the joiner, and lets another one join, whose function would get its number. When its code went, it came back into the code of that one, with constants of that one as instructions.
+        one = make(store);
+        byte[] next = Adds(7, 6);
+        one.Memory.Write(2000, next);
+        Func<Build> begin = () =>
+            new Build()
+                .Type("ii", "i")
+                .Type("i", "i")
+                .Type("i", "")
+                .Type()
+                .Add(2, "env", "memory", 2, 0, 1)
+                .Add(2, "env", "table", 1, 0x70, 0, 1)
+                .Add(2, "env", "join", 0, 0)
+                .Add(2, "env", "call", 0, 0);
+        byte[] another = Join(0x41, S(2000), 0x41, S(next.Length), 0x10, 0, 0x1A, 0x41, 6, 0x41, 1, 0x10, 1, 0x1A);
+        id = join(
+            one,
+            begin()
+                .Add(2, "env", "leave", 0, 2)
+                .Add(2, "env", "direct", 0, 0)
+                .Function(
+                    1,
+                    null,
+                    Join(0x41, 1, 0x10, 2, 0x41, 0, 0x41, 0, 0x10, 3, 0x1A, another, 0x20, 0, 0x41, 1, 0x6A)
+                )
+                .Add(9, 0, 0x41, 3, 0x0B, 1, 4)
+                .Bytes()
+        );
+        Check(id == 1 && one.Call("call", 3, 10) == 11, "a function that runs keeps its code: " + error());
+        Check(
+            join(one, new byte[8]) == 0
+                && End(() => one.Call("call", 3, 10)) == "Trap"
+                && one.Call("call", 6, 10) == 17,
+            "and goes when it is over"
+        );
 #if !WASM_NO_PAUSE
         one = make(store);
         Check(
@@ -2353,6 +2390,46 @@ static class Program
         stacks.Stop();
         join(one, new byte[8]);
         Check(store.BytesUsed < with - 5000, "the module goes with the stack: " + (with - store.BytesUsed));
+
+        // Its start function makes a stack and fails. The stack is still there, so the function has to be too.
+        one = new Instance(
+            module,
+            new Joiner { Imports = stacks.AddTo(new Imports()) }.AddTo(new Imports().Add("e", "h", "ii:i", c => 0)),
+            store
+        );
+        one.Memory.Write(2000, next);
+        Check(
+            End(() =>
+                join(
+                    one,
+                    Starting(
+                        begin()
+                            .Add(2, "stacks-1", "new", 0, 0)
+                            .Function(2, null, Join(another, 0x41, 60, 0x41, 7, 0x36, 2, 0))
+                            .Function(3, null, 0x41, 3, 0x41, 0, 0x10, 2, 0x1A, 0x00)
+                            .Add(9, 0, 0x41, 3, 0x0B, 1, 3)
+                            .Add(8)
+                            .Bytes(),
+                        4
+                    )
+                )
+            ) == "Trap",
+            "a start function that fails"
+        );
+        var runner = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Add(2, "stacks-1", "resume", 0, 0)
+                    .Function(0, null, 0x20, 0, 0x10, 0)
+                    .Export("resume", 0, 1)
+                    .Bytes()
+            ),
+            stacks.AddTo(new Imports()),
+            store
+        );
+        string runs = End(() => runner.Call("resume", 1));
+        Check(runs == "returned" && one.Memory[60] == 7, "the stack of a module that failed: " + runs);
 #endif
 
         // Two callers in one store do not let go of each other's modules, and damaged modules end in a trap or in 0.
@@ -2546,7 +2623,7 @@ static class Program
         var module = new Module(build.Bytes());
 #endif
         HostFunction now = null;
-        var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 });
+        var store = new Store(new Limits { Fuel = 5000000, Depth = 1000 }) { AnyOrder = true };
         var one = new Instance(module, new Imports().Add("e", "h", "i:i", c => now(c)), store);
 
         // Steps.
@@ -3835,6 +3912,106 @@ static class Program
     }
 
 #if !WASM_NO_PAUSE
+    // A module of C has one heap and one stack in its memory. So nobody comes in while a call stands anywhere in its work, and one that waits for the game goes on after those that came later.
+    static void Order()
+    {
+        // work(n) runs around n times and gives n, asks(n) gives what the game says and n, calls(n) lets the game call work.
+        byte[] file = new Build()
+            .Type("i", "i")
+            .Add(2, "e", "ask", 0, 0)
+            .Add(2, "e", "in", 0, 0)
+            .Function(
+                0,
+                Join(1, U(1), 0x7F),
+                0x03,
+                0x40,
+                0x20,
+                1,
+                0x41,
+                1,
+                0x6A,
+                0x22,
+                1,
+                0x20,
+                0,
+                0x48,
+                0x0D,
+                0,
+                0x0B,
+                0x20,
+                1
+            )
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x20, 0, 0x10, 2, 0x6A)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Function(0, null, 0x20, 0, 0x10, 2, 0x1A, 0x00)
+            .Export("work", 0, 2)
+            .Export("asks", 0, 3)
+            .Export("calls", 0, 4)
+            .Export("fails", 0, 5)
+            .Bytes();
+        Pending later = null;
+        var imports = new Imports()
+            .Add("e", "ask", "i:i", c =>
+            {
+                later = c.Wait();
+                return 0;
+            })
+            .Add("e", "in", "i:i", c => c.Caller.Call("work", c.Int(0)));
+        var one = new Instance(new Module(file), imports);
+        const string busy = "InvalidOperationException";
+        Execution x = one.Begin("work", 1000),
+            y = one.Begin("work", 500);
+        Check(!y.IsWaiting && End(() => one.Call("work", 5)) == "returned", "two that did not begin");
+        Check(!x.Run(100) && End(() => one.Call("work", 5)) == busy, "a call into the middle of another one");
+        Check(y.IsWaiting && !y.Run(100000) && y.Steps == 0 && !y.RunFor(10), "one that waits for its turn");
+        Check(!x.IsWaiting && x.Run(100000) && x.Result == 1000, "the first one");
+        Check(!y.IsWaiting && y.Run(100000) && y.Result == 500, "and then the other one");
+
+        x = one.Begin("asks", 1000);
+        Check(!x.Run(100000) && one.Call("work", 5) == 5, "a call while one waits for the game");
+        Pending first = later;
+        y = one.Begin("work", 500);
+        Check(!y.IsWaiting && !y.Run(100), "another one that begins then");
+        first.Done(3);
+        Check(x.IsWaiting && !x.Run(100000) && End(() => one.Call("work", 5)) == busy, "it lets that one end");
+        Check(y.Run(100000) && !x.IsWaiting, "that one ends");
+        // Its result came, but it still stands where it asked.
+        Check(one.Call("work", 5) == 5 && x.Run(100000) && x.Result == 1003, "and it goes on");
+
+        // The answers come in the wrong order. The newest one is in the middle, and one below it is given up.
+        x = one.Begin("asks", 10);
+        x.Run(1000);
+        first = later;
+        y = one.Begin("asks", 1000);
+        y.Run(1000);
+        Pending second = later;
+        first.Done(1);
+        Check(x.IsWaiting && !x.Run(1000), "the older one waits for a newer one that waits");
+        Execution z = one.Begin("work", 1000);
+        z.Run(100);
+        second.Done(2);
+        Check(x.IsWaiting && y.IsWaiting && !z.IsWaiting, "a pile of three");
+        y.Stop();
+        Check(!y.IsWaiting && x.IsWaiting && z.Run(100000) && !x.IsWaiting, "without the middle one");
+        Check(x.Run(100000) && x.Result == 11, "the oldest one");
+
+        x = one.Begin("work", 1000);
+        x.Run(100);
+        x.Stop();
+        Check(one.Call("work", 5) == 5, "one that was given up is in nobody's way");
+        x = one.Begin("fails", 1000);
+        x.Run(100);
+        Check(End(() => x.Run(100000)) == "Trap" && one.Call("work", 5) == 5, "nor is one that failed");
+        x = one.Begin("calls", 7);
+        Check(x.Run(100000) && x.Result == 7, "the C# function of a paused call comes in");
+
+        one.Store.AnyOrder = true;
+        x = one.Begin("work", 1000);
+        y = one.Begin("work", 500);
+        Check(!x.Run(100) && !y.Run(100) && !x.IsWaiting && one.Call("work", 5) == 5, "in any order");
+        Check(x.Run(100000) && y.Run(100000) && x.Result == 1000 && y.Result == 500, "and all are right");
+    }
+
     // A call that is paused with nearly all of the stack in use does not take it from others.
     static void Deep()
     {
@@ -3878,7 +4055,7 @@ static class Program
             }
         )
         {
-            var one = new Instance(new Module(file), null, new Store(limits));
+            var one = new Instance(new Module(file), null, new Store(limits) { AnyOrder = true });
             int most = 0;
             try
             {
@@ -3908,6 +4085,7 @@ static class Program
         Numbers();
 #if !WASM_NO_PAUSE
         Deep();
+        Order();
 #endif
         byte[] none = null;
 #if WASM_PROPOSALS

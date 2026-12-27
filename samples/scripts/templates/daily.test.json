@@ -41,8 +41,17 @@
       ]
     },
     {
-      "name": "a day is missing",
+      "name": "one day of UTC between two visits: the row goes on",
       "game": {"saved": "{\"count\":2,\"day\":20817}"},
+      "steps": [
+        {"call": "start", "with": [{"title": "Your reward", "picture": "calendar", "sound": "coins", "rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 5}, {"kind": "gold", "count": 150}, {"kind": "gem", "count": 10}, {"kind": "gold", "count": 300}, {"kind": "gem", "count": 50}], "text": "Day {day} of {days}: {things}", "take": "Take", "mustBeInRow": true}]},
+        {"answer": true},
+        {"answer": 0, "game": [["giveReward", "day-20819", [{"kind": "gem", "count": 5}]]]}
+      ]
+    },
+    {
+      "name": "two days are missing",
+      "game": {"saved": "{\"count\":2,\"day\":20816}"},
       "steps": [
         {"call": "start", "with": [{"title": "Your reward", "picture": "calendar", "sound": "coins", "rewards": [{"kind": "gold", "count": 50}, {"kind": "gold", "count": 100}, {"kind": "gem", "count": 5}, {"kind": "gold", "count": 150}, {"kind": "gem", "count": 10}, {"kind": "gold", "count": 300}, {"kind": "gem", "count": 50}], "text": "Day {day} of {days}: {things}", "take": "Take", "mustBeInRow": true}]},
         {"answer": true},

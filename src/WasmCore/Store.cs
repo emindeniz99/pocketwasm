@@ -276,6 +276,10 @@ namespace WasmCore
         internal long Call(Function f, long[] arguments, long[] results)
         {
 #if !WASM_NO_PAUSE
+            if (nesting == 0 && !IsTurnOf(null))
+                throw new InvalidOperationException(
+                    "a paused call stands in the middle of its work: run it to its end, or call an instance of another store (Store.AnyOrder)"
+                );
             Aside();
 #endif
             int at = top,
@@ -365,9 +369,14 @@ namespace WasmCore
                 if (inside && Fuel > 0)
                     Keep(slice, all);
 #endif
+                if (!ended)
+                    AtRest();
             }
             return Results(f, at, results);
         }
+
+        // A call ended without its last instruction. src/WasmCore.Guests has a body for it; without that no call of it is compiled.
+        partial void AtRest();
 
         // Puts the arguments into the registers from at on.
         void Arguments(Function f, long[] arguments, int at)

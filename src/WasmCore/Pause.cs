@@ -7,7 +7,7 @@ namespace WasmCore
     /// <summary>
     /// A call that can stop in the middle and go on later, such as in the next frame: <see cref="Function.Begin"/> makes it, <see cref="Run"/> goes on with it. It needs no thread.
     /// It stops when the steps of a <see cref="Run"/> are used up, or when a C# function says with <see cref="Call.Wait"/> that its result comes later.
-    /// While it is paused, other calls into the store run as always, and any number of them can be paused: they go on in any order. Each paused one counts against <see cref="Limits.Bytes"/> with its registers.
+    /// Any number of them can be paused. Each counts against <see cref="Limits.Bytes"/> with its registers. One that began later has to end first, see <see cref="Store.AnyOrder"/>.
     /// </summary>
     public sealed class Execution
     {
@@ -20,6 +20,9 @@ namespace WasmCore
 
         // The one that runs below it: a C# function that it called goes on with this one.
         internal Execution Below;
+
+        // The one that stood in the store when this one began.
+        internal Execution Before;
         internal Pending Waits;
         internal bool Runs;
 
@@ -45,10 +48,10 @@ namespace WasmCore
         /// <summary>Whether it came to its end, by itself, with an exception, or by <see cref="Stop"/>.</summary>
         public bool IsDone { get; internal set; }
 
-        /// <summary>Whether a C# function has not given its result yet. <see cref="Run"/> does nothing then.</summary>
+        /// <summary>Whether a C# function has not given its result yet, or another call has to go on first: see <see cref="Store.AnyOrder"/>. <see cref="Run"/> does nothing then.</summary>
         public bool IsWaiting
         {
-            get { return Waits != null && !Waits.IsHere(Function.Store); }
+            get { return Waits != null && !Waits.IsHere(Function.Store) || !IsDone && !Function.Store.IsTurnOf(this); }
         }
 
         /// <summary>All results, when the function came to its end. Null before, and after an exception.</summary>
@@ -159,6 +162,23 @@ namespace WasmCore
         // The paused ones whose place another one took.
         Execution[] apart = new Execution[4];
         int apartCount;
+
+        // The last one that began and did not end.
+        Execution standing;
+
+        /// <summary>
+        /// Whether paused calls of this store go on in any order, and others come in while one stands anywhere in its work.
+        /// Off, because a module of C, C++ or Rust has one heap and one stack in its memory, and the steps of a <see cref="Execution.Run"/> can end in the middle of malloc. Then the calls of a store are a pile: while one stands in the middle, others wait, and a <see cref="Function.Call(long[])"/> is an error.
+        /// While it waits for the result of a C# function, others may begin, and it goes on when they ended.
+        /// <para>On: for modules that can take it, such as threads with a stack each, or a plugin that knows itself when others may come in.</para>
+        /// </summary>
+        public bool AnyOrder { get; set; }
+
+        // Whether x may go on now. Null: a call that cannot stop.
+        internal bool IsTurnOf(Execution x)
+        {
+            return standing == null || standing == x || AnyOrder || standing.Waits != null && (x == null || x.At < 0);
+        }
 
         // Steps for what cannot stop.
         long reserve;
@@ -336,6 +356,8 @@ namespace WasmCore
                 x.Bottom = depth;
                 x.Below = paused;
                 paused = x;
+                x.Before = standing;
+                standing = x;
             }
             Fuel = Math.Max(0, Math.Min(steps, MostFuel));
             reserve = Math.Min(limits.Fuel, MostFuel);
@@ -451,6 +473,13 @@ namespace WasmCore
             x.Frames = null;
             x.Waits = null;
             x.IsDone = true;
+            if (standing == x)
+                standing = x.Before;
+            for (Execution y = standing; y != null; y = y.Before)
+                if (y.Before == x)
+                    y.Before = x.Before;
+            x.Before = null;
+            AtRest();
         }
 
         internal void Stop(Execution x)

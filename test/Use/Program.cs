@@ -743,6 +743,20 @@ static class Program
         reader.Memory.Write(4, BitConverter.GetBytes(2));
         reader.Call("fd_read", 0, 0, 1, 8);
         Same(reader.Memory[8] + " " + reader.Memory[101] + " " + reader.Memory[102], "2 2 0", "too much to read");
+#if !UNITY_5_3_OR_NEWER
+        // It has no Write: who starts a program and forgets it hears so, once.
+        var heard = new StringWriter();
+        TextWriter errors = Console.Error;
+        Console.SetError(heard);
+        reader.Call("fd_write", 1, 0, 1, 8);
+        reader.Call("fd_write", 1, 0, 1, 8);
+        Console.SetError(errors);
+        Same(
+            heard.ToString().Trim(),
+            "WasmCore: the program prints, and nobody listens. Set Write, to (stream, bytes) => { } when that is right",
+            "a program that nobody listens to"
+        );
+#endif
     }
 
     // ---- the loader
@@ -1479,7 +1493,8 @@ static class Program
         Func<string, Execution> begin = s => js.Begin("qjs_eval", put(s), s.Length, put("a.js"), 0);
         Func<Execution, double> number = e => Bits.Double(js.Call("qjs_get_float64", e.Result));
 
-        // The same script in one go and in frames, with another script between two of them.
+        // The same script in one go and in frames, with a script of another instance between two of them: in the same one it could come in the middle of malloc.
+        Instance beside = Instance.Continue(state, module, imports, null);
         const string work =
             "var l = []; for (let i = 0; i < 20000; i++) l.push((i * 7919) % 10007); l.sort((a, b) => a - b); l.map(x => x * 2).filter(x => x % 3 == 0).reduce((a, b) => a + b, 0) + JSON.stringify(l).length";
         double want = number(Done(begin(work), 1000000000));
@@ -1495,7 +1510,7 @@ static class Program
             if (done)
                 break;
             frames++;
-            others += Eval(js, "counter + " + frames);
+            others += Eval(beside, "counter + " + frames);
         }
         Check(
             number(x) == want && want > 0 && frames > 2 && others == frames * 40.0 + frames * (frames + 1.0) / 2,
@@ -1530,7 +1545,16 @@ static class Program
         x = begin("for (;;) ;");
         for (int i = 0; i < 100; i++)
             x.Run(10000);
-        Check(!x.IsDone && Eval(js, "counter") == 40, "a script without end");
+        string busy = "";
+        try
+        {
+            Eval(js, "counter");
+        }
+        catch (InvalidOperationException e)
+        {
+            busy = e.Message;
+        }
+        Check(!x.IsDone && busy.StartsWith("a paused call stands in the middle"), "a script without end: " + busy);
         x.Stop();
         js.Restore(state);
         Check(Eval(js, "counter") == 40, "after it was given up");

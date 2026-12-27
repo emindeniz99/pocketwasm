@@ -8,6 +8,7 @@
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" />
+    <ProjectReference Include="../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
+    <ProjectReference Include="../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

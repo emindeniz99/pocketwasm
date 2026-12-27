@@ -10,21 +10,28 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 |---|---|---|
 | Rules, events or a plugin, written by your own team | **Rust** | 82 KB with its library, less without; no garbage collector; exact types. It needs no optional part of the core |
 | The same, and your team writes C or C++ | **C or C++** with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk) or Emscripten | 18 to 30 KB for C, 170 to 280 KB for C++ with exceptions. Read about [old exceptions](#old-exceptions) |
-| Mods from players who know JavaScript or Lua, or you come from MoonSharp or xLua | **[QuickJS or Lua as one download](scripts.md)**, and scripts as text | 303 KB for QuickJS without its command line, and 125 KB for Lua, zipped, once for all scripts. A script starts without a compiler |
+| Mods from players who know JavaScript or Lua | **[QuickJS or Lua as one download](scripts.md)**, and scripts as text | 279 KB and 107 KB zipped with [the game's classes](guests.md), once for all scripts. A script starts without a compiler. Only Lua, or you come from MoonSharp or xLua: [lua.md](lua.md) names a faster one |
+| Mods from players who know Python | **[CPython as one download](scripts.md)**, and scripts as text | 3.0 MB zipped, starts in 14 ms on a PC, and has the whole language. [The small Pythons](research/2026-12-26-python.md) lack too much of it |
 | Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
 | A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
 | Small files and garbage collection | **MoonBit** (12 to 15 KB), **OCaml** (105 KB) | OCaml is quick here, MoonBit is a young language |
-| Code that you share with an app | **Dart** (41 KB), **Kotlin** (195 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core, and a small app runs the first three [without it](../tools/lower/README.md). Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
-| Go | **TinyGo** (330 KB) | Go itself makes 2.5 MB and takes 27 ms to read |
+| Code that you share with an app | **Dart** (41 KB), **Kotlin** (97 KB), **Java** by TeaVM (29 KB), **Swift** embedded (247 KB) | they use the garbage collector of the core, and a small app runs the first three [without it](../tools/lower/README.md). Dart and Java need a file of C# from [plugins/languages](../plugins/languages/README.md) |
+| Go | **TinyGo** (322 KB) | Go itself makes 2.5 MB and takes 27 ms to read |
 | Plugins that also run in other programs | **[Extism](../plugins/extism/README.md)** in Rust | one kind of plugin for many hosts |
 
-Leave these for a tool or an editor: Python (32 MB), Ruby (37 MB, 323 MB of memory), PHP (13 MB), Swift with its whole library (7 MB). They run, and they are too large to download into a game. Grain runs and takes about ten times as long as the other compiled languages.
+Leave these for a tool or an editor: Ruby (17 MB, 323 MB of memory), PHP (13 MB), Swift with its whole library (6 MB). They run, and they are too large to download into a game. Grain runs and takes about ten times as long as the other compiled languages.
 
 C# as a mod is 4 MB (1.2 MB zipped) and quick. It suits a team that wants to replace rules in C# without a new version of the game.
+
+**To run one:** [a program with a main](net.md#a-program-with-a-main) in .NET, or [in Unity](../unity/README.md#use). "Beside WASI" in the next table names the file of C# that some languages need too.
+
+**To make one,** take the release build of the compiler and strip it. The commands for all languages stand in [test/Languages/run.sh](../test/Languages/run.sh), each in a function such as `build_kotlin`.
 
 ## The numbers
 
 The program counts 20,000 words in a map, sorts them, throws and catches an error and prints some lines with letters outside of ASCII. "Time" is all of it, from reading the file to the last line, as IL2CPP code for x64 with `-O3` on one core of a cloud machine, one run. A cheap phone takes five to six times as long, by [what Kotlin took there](#on-a-cheap-phone). The parts are those that the module needs beside the plain core; [features.md](features.md) has the bytes of each.
+
+**Take out what is for debuggers before you ship a file.** The table shows the sizes after `wasm-tools strip --all`. As they come, Python has 32,521 KB, Ruby 37,154, Swift 7,227, QuickJS 1,586, TinyGo 330 and Kotlin 195. The others have nothing to take out.
 
 | | File, KB | Zipped, KB | Time, ms | Parts of the core | Beside WASI |
 |---|---:|---:|---:|---|---|
@@ -36,9 +43,9 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 | C++, Emscripten without `-fwasm-exceptions` | 199 | 67 | 61 | none | `Emscripten.cs` |
 | Zig 0.17 | 60 | 25 | 80 | none | [plugins/wasi](../plugins/wasi/README.md) |
 | Go 1.27 | 2,510 | 720 | 131 | none | |
-| TinyGo 0.45 | 330 | 119 | 75 | none | |
+| TinyGo 0.45 | 322 | 116 | 75 | none | |
 | AssemblyScript 0.28 | 13 | 6 | 122 | none | `AssemblyScript.cs`, or its shim for WASI |
-| Kotlin 2.5 | 195 | 59 | 101 | garbage collection, exceptions, SIMD | |
+| Kotlin 2.5 | 97 | 37 | 101 | garbage collection, exceptions, SIMD | |
 | Dart 3.14 | 41 | 15 | 99 | garbage collection, exceptions | `Dart.cs` |
 | Java, TeaVM 0.17 | 29 | 13 | 56 | garbage collection, exceptions | `TeaVm.cs` |
 | Scala.js 1.23 | 197 | 63 | 59 | garbage collection, exceptions, tail calls | functions that it writes in JavaScript for each program |
@@ -47,14 +54,14 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 | Grain 0.7 | 155 | 60 | 782 | tail calls | |
 | OCaml 5.5 | 105 | 49 | 56 | garbage collection, exceptions, tail calls | |
 | Swift 6.4, embedded | 247 | 106 | 42 | none | |
-| Swift 6.4 | 7,227 | 1,925 | 117 | none | |
+| Swift 6.4 | 5,580 | 1,621 | 117 | none | |
 | JavaScript, JZ 1.0 | 42 | 20 | 28 | SIMD, exceptions | |
 | JavaScript, Javy 9.1 | 1,359 | 532 | 305 | SIMD | |
-| JavaScript, quickjs-ng 0.19 | 1,586 | 551 | 302 | none | |
+| JavaScript, quickjs-ng 0.19 | 1,193 | 412 | 302 | none | |
 | Lua 5.5 | 338 | 125 | 128 | exceptions | |
 | PHP 8.2 | 13,164 | 4,121 | 517 | none | |
-| Python 3.15 | 32,521 | 12,292 | 1,103 | none | its library as a file, 3 to 10 MB |
-| Ruby 4.0 | 37,154 | 12,141 | 2,014 | none | |
+| Python 3.15, as published | 7,903 | 2,352 | 1,103 | none | its library as a file, 3 to 10 MB |
+| Ruby 4.0 | 16,619 | 4,910 | 2,014 | none | |
 
 ### On a cheap phone
 
@@ -134,13 +141,11 @@ moon build --release --target wasm-gc
 
 ### 2. Translate, for a small app
 
-Skip this when your app has garbage collection and exceptions. [tools/lower](../tools/lower/README.md#translate) says how to get `lower.mjs`:
+Skip this when your app has garbage collection and exceptions. [tools/lower](../tools/lower/README.md#the-command) says how to get `lower.mjs`:
 
 ```sh
-node lower.mjs -room 4 plugin.wasm small.wasm
+node lower.mjs plugin.wasm small.wasm
 ```
-
-`-room 4` gives the plugin 4 MB for its objects. Without it that is 32 MB. The room counts against `Limits.Bytes`.
 
 ### 3. Call it
 

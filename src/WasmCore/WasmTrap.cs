@@ -63,7 +63,7 @@ namespace WasmCore
             r.Append(Kind).Append(": ").Append(Message).Append('\n');
             if (Way != null)
             {
-                Module module = Way.Outermost;
+                Module module = Way.Outermost?.Module;
                 if (module != null && module.Name != null)
                     r.Append("module: ").Append(module.Name).Append('\n');
                 if (Way.Steps >= 0)
@@ -90,6 +90,18 @@ namespace WasmCore
     // A call of these is a few bytes of machine code; a throw at each place would be dozens.
     static class Fail
     {
+#if !UNITY_5_3_OR_NEWER
+        // Not in Unity: the component WasmBehaviour sets Write there, and a game would pay for the class Console.
+        public static void Unheard(ref bool isTold)
+        {
+            if (!isTold)
+                Console.Error.WriteLine(
+                    "WasmCore: the program prints, and nobody listens. Set Write, to (stream, bytes) => { } when that is right"
+                );
+            isTold = true;
+        }
+#endif
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         public static void Malformed(string message)
         {

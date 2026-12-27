@@ -28,6 +28,10 @@ namespace WasmCore
         /// <summary>Gets what the program writes: 1 for standard output, 2 for errors, and the bytes.</summary>
         public Action<int, byte[]> Write;
 
+#if !UNITY_5_3_OR_NEWER
+        bool isTold;
+#endif
+
         /// <summary>Gives what the program reads: at most so many bytes, none at the end.</summary>
         public Func<int, byte[]> Read;
 
@@ -418,6 +422,10 @@ namespace WasmCore
                         b = Copy(m, p, n);
                         if (n > 0)
                             Write?.Invoke(a, b);
+#if !UNITY_5_3_OR_NEWER
+                        if (Write == null)
+                            Fail.Unheard(ref isTold);
+#endif
                         return n;
                     case 7:
                         return a == 0 ? MostBytes

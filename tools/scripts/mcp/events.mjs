@@ -14,6 +14,7 @@ import { archive } from '../failures.mjs'
 import { checked, isLabel, isNumber, next, order, tighter, within } from '../order.mjs'
 import { uses } from '../settings.mjs'
 import { given, isName, limited, mistakes } from '../settings.mjs'
+import { gather } from '../gather.mjs'
 import { isSigned, signOrder } from '../../sign.mjs'
 
 const most = 200000, seconds = +(process.env.COMPILE_SECONDS ?? 60)
@@ -26,7 +27,7 @@ export function events(root, game) {
   const templates = Object.fromEntries(fs.readdirSync(path.join(game, 'templates')).filter(f => f.endsWith('.schema.json')).map(f => [f.slice(0, -12), limited(JSON.parse(read(path.join(game, 'templates', f))), rules)]))
   const { game: id = '', publicKey } = JSON.parse(read(path.join(game, 'apps.json')) ?? '{}')
   // A name is never a way to another folder.
-  const place = (name) => { if (!isName(name)) throw new Error('a name has small letters, digits and -, 40 at most, and is no device of Windows'); return path.join(root, 'drafts', name) }
+  const place = (name) => { if (!isName(name) || name === 'all') throw new Error('a name has small letters, digits and -, 40 at most, and is no device of Windows'); return path.join(root, 'drafts', name) }
   const folders = (where) => fs.existsSync(where) ? fs.readdirSync(where).filter(n => /^[a-z0-9-]+$/.test(n)) : []
   // Anybody who can write in this folder can write there. key: with it, a signature has to be right.
   const live = (name, key) => {
@@ -64,7 +65,7 @@ export function events(root, game) {
 
   return {
     rules, id, templates, types: () => read(path.join(game, 'game.d.ts')), draft, live, coming, archived: (name) => numbers(name).length,
-    list: () => ({ drafts: folders(path.join(root, 'drafts')), live: fs.existsSync(path.join(root, 'live')) ? fs.readdirSync(path.join(root, 'live')).filter(f => f.endsWith('.json')).map(f => { try { const { name, version, begins, ends } = live(f.slice(0, -5)); return { name, version, begins, ends } } catch (e) { return { name: f.slice(0, -5), wrong: e.message } } }) : [] }),
+    list: () => ({ drafts: folders(path.join(root, 'drafts')), live: fs.existsSync(path.join(root, 'live')) ? fs.readdirSync(path.join(root, 'live')).filter(f => f.endsWith('.json') && f !== 'all.json').map(f => { try { const { name, version, begins, ends } = live(f.slice(0, -5)); return { name, version, begins, ends } } catch (e) { return { name: f.slice(0, -5), wrong: e.message } } }) : [] }),
     writeScript(name, script, tests, settings = null) { put(name, { 'event.ts': String(script), 'event.test.json': String(tests), 'settings.json': JSON.stringify(settings) }) },
     writeTemplate(name, template, settings) {
       if (!Object.hasOwn(templates, template)) throw new Error(`there is no template ${String(template).slice(0, 40)}: ${Object.keys(templates).join(', ')}`)
@@ -145,6 +146,8 @@ export function events(root, game) {
     const { name } = about, kept = path.join(root, 'archive')
     if (!isLabel(about.channel ??= 'store')) throw new Error('a channel has small letters, digits and .-_')
     if ((key || toSign) && !isLabel(id)) throw new Error(`a signed order says for which game it is: write "game": "com.example.mygame" into ${path.join(game, 'apps.json')}`)
+    const { channel } = live(name) ?? about
+    if (channel && channel !== about.channel) throw new Error(`players of the channel ${channel} have ${name} from this folder, and an order for ${about.channel} would take it from them. Take another folder of events for that channel, on another server`)
     let serial = coming(name, about.version, key), text
     // Each number once, also when two persons approve at the same time.
     for (; ; serial++) try { text = order({ ...about, serial: next(serial - 1) }); if (key) text = signOrder(key, text); else if (toSign) checked(text); fs.writeFileSync(path.join(kept, `${name}.order.${serial}.json`), text, { flag: 'wx' }); break } catch (e) { if (e.code !== 'EEXIST') throw e }
@@ -152,6 +155,7 @@ export function events(root, game) {
     fs.mkdirSync(to, { recursive: true }); fs.writeFileSync(part, text)
     // The higher number stays, whoever was faster.
     if (!toSign && (live(name)?.serial ?? 0) > serial) fs.rmSync(part); else fs.renameSync(part, path.join(to, `${name}.json`))
+    if (!toSign) gather(to)
     return JSON.parse(text)
   }
 }

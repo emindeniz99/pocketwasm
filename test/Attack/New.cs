@@ -185,6 +185,7 @@ static class New
         string got = Misbehave.End(() =>
         {
             long id = join(one, Counts(1, 1000, 5));
+            one.Store.AnyOrder = true;
             Execution x = one.Begin("call", 1);
             x.Run(50);
             one.Call("leave", id);
@@ -567,7 +568,7 @@ static class New
             held = 0,
             broken = 0;
         var limits = new Limits();
-        var one = new Instance(Caller(), new Joiner().AddTo(new Imports()), new Store(limits));
+        var one = new Instance(Caller(), new Joiner().AddTo(new Imports()), new Store(limits) { AnyOrder = true });
         Func<byte[], long> join = m =>
         {
             one.Memory.Write(1000, m);

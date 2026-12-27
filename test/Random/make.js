@@ -1,6 +1,7 @@
 // make.js SEED COUNT PARTS: makes random WebAssembly modules, runs them in V8 and prints the modules with what V8 did, for Program.cs. The same SEED gives the same modules.
 // PARTS: some of "simd tail exceptions memories atomics", or nothing. memories: three of them, the last one with addresses of 64 bits. atomics: instructions of the proposal for threads, and shared memories. And one of these for another kind of test:
 //   where: beside any of these: a trap also says which functions it ended, and where each was.
+//   alone: beside any of these: the two modules have nothing to do with each other, and export only what a browser below C# can give: numbers. test/Browser uses them.
 //   operations: each plain operation with all pairs of edge values, each vector operation with COUNT vectors, each memory operation at the ends of the memory.
 //   damage: COUNT modules with random damage, and whether V8 takes them.
 //
@@ -14,7 +15,7 @@ const fs = require("fs");
 let state = Number(process.argv[2]) || 1;
 const COUNT = Number(process.argv[3]) || 10, PARTS = (process.argv[4] || "").split(/[ ,]+/);
 const WHERE = PARTS.includes("where"); if (WHERE) Error.stackTraceLimit = Infinity;
-const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories"), ATOMICS = PARTS.includes("atomics");
+const SIMD = PARTS.includes("simd"), TAIL = PARTS.includes("tail"), EXCEPTIONS = PARTS.includes("exceptions"), MEMORIES = PARTS.includes("memories"), ATOMICS = PARTS.includes("atomics"), ALONE = PARTS.includes("alone");
 
 function random() { // mulberry32
 	state = (state + 0x6D2B79F5) | 0;
@@ -406,7 +407,7 @@ function make(other) {
 		...section(5, vec([[1, PAGES, 3], ...(MEMORIES ? [[1, PAGES, 3], [5, PAGES, 4]] : [])].map(([flag, ...rest]) => [ATOMICS && chance(70) ? flag | 2 : flag, ...rest]))),
 		...(EXCEPTIONS ? section(13, vec(tagTypes.map(t => [0, ...u(t)]))) : []),
 		...section(6, vec(globals.slice(other ? 4 : 0).map((t, i) => [t, 1, ...(t === FUNC ? refs(-1) : [...constant(t), 0x0B])]))),
-		...section(7, vec([[...text("m"), 2, 0], ...(MEMORIES ? [[...text("m1"), 2, 1], [...text("m2"), 2, 2]] : []), [...text("t0"), 1, 0], [...text("t1"), 1, 1], ...globals.flatMap((t, i) => crosses(t) ? [[...text("g" + i), 3, ...u(i)]] : []), ...functions.slice(imports).map((f, i) => [...text("f" + (imports + i)), 0, ...u(imports + i)])])),
+		...section(7, vec([[...text("m"), 2, 0], ...(MEMORIES ? [[...text("m1"), 2, 1], [...text("m2"), 2, 2]] : []), ...(ALONE ? [] : [[...text("t0"), 1, 0], [...text("t1"), 1, 1]]), ...globals.flatMap((t, i) => crosses(t) ? [[...text("g" + i), 3, ...u(i)]] : []), ...functions.slice(imports).flatMap((f, i) => ALONE && !visible.includes(imports + i) ? [] : [[...text("f" + (imports + i)), 0, ...u(imports + i)]])])),
 		// All functions stand in the first segment, so that ref.func may name them.
 		...section(9, vec([[3, 0, ...vec(functions.map((f, i) => u(i)))], [5, FUNC, ...vec([0, 1, 2, 3].map(() => refs(chance(80) ? below(functions.length) : -1)))], [4, 0x41, 0, 0x0B, ...vec(slots.map(refs))]])),
 		...section(12, [MEMORIES ? 3 : 2]),
@@ -444,11 +445,11 @@ function compiled(b, seed) {
 function programs() {
 	const crosses = t => t !== V && t !== FUNC && t !== EXN;
 	for (let n = 0; n < COUNT; n += 2) {
-		const seed = state, a = make(null), b = make(a), pair = [];
+		const seed = state, a = make(null), b = make(ALONE ? null : a), pair = [];
 		for (const m of [a, b]) {
 			const module = compiled(m.bytes, seed);
 			if (!module) break;
-			const e = new WebAssembly.Instance(module, pair.length ? { h, a: pair[0].e } : { h }).exports;
+			const e = new WebAssembly.Instance(module, pair.length && !ALONE ? { h, a: pair[0].e } : { h }).exports;
 			pair.push({ m, e });
 		}
 		if (pair.length < 2) continue;
@@ -467,7 +468,7 @@ function programs() {
 			catch (x) { r = reason(x); }
 			// Everything that can be seen: the log, the globals, the memories, the tables (which functions are in them, and where nothing is).
 			const globalsNow = pair.map(({ m, e }) => m.globals.flatMap((t, j) => crosses(t) ? [show(t, e["g" + j].value)] : []).join(" ")).join("/");
-			const tables = [a, b].flatMap((_, j) => [pair[j].e.t0, pair[j].e.t1]).map(t => Array.from({ length: t.length }, (_, j) => t.get(j) === null ? "-" : number.get(t.get(j)) || "?").join(" ")).join("/");
+			const tables = ALONE ? "" : [a, b].flatMap((_, j) => [pair[j].e.t0, pair[j].e.t1]).map(t => Array.from({ length: t.length }, (_, j) => t.get(j) === null ? "-" : number.get(t.get(j)) || "?").join(" ")).join("/");
 			out.push(["C", "ab"[k] + f, bits.join(" "), r, log.length + ":" + hash(Int32Array.from(Buffer.from(log.join(",")))), globalsNow, pair.map(({ e }) => [e.m, e.m1, e.m2].filter(m => m).map(m => m.buffer.byteLength / 65536 + ":" + hash(new Int32Array(m.buffer))).join(" ")).join("/"), tables].join("\t"));
 		}
 	}

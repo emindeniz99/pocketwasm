@@ -107,7 +107,8 @@ namespace EventSample
                 string[] all = languages.Split(' ');
                 int place = Array.IndexOf(all, Application.systemLanguage.ToString());
                 RuntimePlatform on = Application.platform;
-                double today = Math.Floor((DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalDays);
+                // By the clock of the server when it has said the time: that of the phone can be wrong.
+                double today = Math.Floor(Now / 86400000);
                 // No event has a name with a dot.
                 if (!double.TryParse(Load("host.first"), out double first))
                     Save("host.first", (first = today) + "");
@@ -133,11 +134,11 @@ namespace EventSample
 
         public abstract void Give(string giving, Item[] items);
         public abstract void Sold(string offer);
-        public abstract void ShowOffer(Offer offer, double secondsLeft);
-        public abstract void HideOffer(string id);
-        public abstract void ShowBadge(string text, double secondsLeft);
-        public abstract void HideBadge();
-        public abstract void ShowWindow(WindowContent content, Action<int> answer);
+        public abstract void ShowOffer(string eventName, Offer offer, double secondsLeft);
+        public abstract void HideOffer(string eventName, string id);
+        public abstract void ShowBadge(string eventName, string text, double secondsLeft);
+        public abstract void HideBadge(string eventName);
+        public abstract void ShowWindow(string eventName, WindowContent content, Action<int> answer);
 
         // The files of the engine: each save is whole or not there, whenever the game ends. A player can change them: when a reward is worth something, keep it on your server.
         static Services files;
@@ -187,15 +188,16 @@ namespace EventSample
             get { return serverTime >= 0; }
         }
 
+        /// <summary>Milliseconds since 1970 by the clock of the phone.</summary>
+        protected virtual double OwnClock
+        {
+            get { return (DateTime.UtcNow.Ticks - 621355968000000000) / 10000.0; }
+        }
+
         /// <summary>Milliseconds since 1970: the time of the server of the last <see cref="Download"/>, or that of the phone, which a player can change.</summary>
         public double Now
         {
-            get
-            {
-                return HasServerTime
-                    ? serverTime + (Time.realtimeSinceStartup - serverAt) * 1000
-                    : (DateTime.UtcNow.Ticks - 621355968000000000) / 10000.0;
-            }
+            get { return HasServerTime ? serverTime + (Time.realtimeSinceStartup - serverAt) * 1000 : OwnClock; }
         }
 
         /// <summary>A file of a server: over HTTPS, from this server and no other, at most so many bytes, and with the timeout of this game. Null: there is none. For <c>yield return</c>.</summary>

@@ -406,22 +406,21 @@ namespace WasmCore
         public int RunProgram()
         {
             int code;
-            bool isRight = false;
             try
             {
                 code = Code(Call(RunName));
-                isRight = true;
             }
             catch (WasmTrap e) when (e.Kind == TrapKind.Exit)
             {
                 code = e.Code;
-                isRight = true;
             }
 #if !WASM_NO_SERVICES
-            finally
+            catch
             {
-                Store.End(isRight);
+                Store.End(false);
+                throw;
             }
+            Store.End(true);
 #endif
             return code;
         }

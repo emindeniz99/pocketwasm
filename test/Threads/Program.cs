@@ -46,7 +46,7 @@ static class Program
 
     sealed class Host
     {
-        readonly Store store = new Store();
+        readonly Store store = new Store { AnyOrder = true };
         readonly Module module;
         readonly Imports imports = new Imports();
         readonly Wasi wasi = new Wasi();

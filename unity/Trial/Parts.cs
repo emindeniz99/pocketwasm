@@ -111,7 +111,9 @@ namespace WasmTrial
 
         IEnumerator Components()
         {
-            yield return Test("damaged and endless", ComponentTests.Program.Main, "bombs");
+            // A page gives memory back between two frames only.
+            for (int i = 0; i < 8; i++)
+                yield return Test("damaged and endless " + i, ComponentTests.Program.Main, "bombs", i.ToString(), "8");
             yield return Test("the side of C#", ComponentTests.Program.Main, "host", In("components-own/host.wasm"));
             yield return Test(
                 "official",

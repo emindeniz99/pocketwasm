@@ -6,7 +6,8 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
-cargo build -q --release --locked --target-dir "$cache/lower/tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$cache/lower/tool/release/lower"
+# A folder for each clone: two of them can test at the same time.
+tool="$cache/lower/tool-$(cksum <<< "$here" | cut -d" " -f1)"; cargo build -q --release --locked --target-dir "$tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$tool/release/lower"
 out="$(mktemp -d "$cache/lower/run.XXXX")"; ticks="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
 # APPS: a folder with the programs, made in another way: test/il2cpp.sh and test/mono.sh.
 play() { if [ -n "${APPS:-}" ]; then "$APPS/$1/app" "${@:2}"; else dotnet "$out/$1/${1,,}.dll" "${@:2}"; fi; }
@@ -65,9 +66,17 @@ programs() {
   done
   # The plugins of docs/languages.md, each called 20,001 times.
   for one in kotlin java dart ocaml moonbit; do
-    [ -f "$cache/languages/plugins/$one-small.wasm" ] || { echo "NOT TRIED: the plugin in $one: test/Languages/run.sh plugins builds it"; continue; }
-    play Languages plugin "$one" "$cache/languages/plugins/$one-small.wasm" || code=1
+    [ -f "$cache/languages/plugins/$one.wasm" ] || { echo "NOT TRIED: the plugin in $one: test/Languages/run.sh plugins builds it"; continue; }
+    # Translated here: an older tool asks C# for other functions.
+    "$lower" "$cache/languages/plugins/$one.wasm" "$out/$one-small.wasm"; play Languages plugin "$one" "$out/$one-small.wasm" || code=1
   done
+  # Two modules with exceptions and objects between them, made one before.
+  local merge; merge="$(ls "$cache"/languages/tools/binaryen/*/bin/wasm-merge 2> /dev/null | tail -1)" || true
+  if [ -n "$merge" ]; then
+    for one in a b; do wasm-tools parse "$here/pair/$one.wat" -o "$out/$one.wasm"; done
+    "$merge" -all --disable-custom-descriptors "$out/a.wasm" a "$out/b.wasm" b -o "$out/both.wasm"; "$lower" "$out/both.wasm" "$out/both-lowered.wasm"
+    program Lower; play Lower "$out/both-lowered.wasm" pair && echo "two modules made one: right" || code=1
+  else echo "NOT TRIED: two modules made one: test/Languages/run.sh ocaml brings Binaryen"; fi
 }
 [ $# -gt 0 ] || set -- official random objects damaged module where programs
 for part in "$@"; do "$part"; done

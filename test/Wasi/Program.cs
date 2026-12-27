@@ -621,6 +621,18 @@ static partial class Program
         var none = new App(new Services { Files = system });
         Same(none["kind", 3], -8, "without a folder");
         Same(none.Open("x", Create), -8, "open without a folder");
+#if !UNITY_5_3_OR_NEWER
+        var heard = new StringWriter();
+        TextWriter errors = Console.Error;
+        Console.SetError(heard);
+        none.Write(1, "a");
+        none.Write(2, "b");
+        Console.SetError(errors);
+        Check(
+            heard.ToString().Split("nobody listens").Length == 2,
+            "a program that nobody listens to says so once: " + heard
+        );
+#endif
         var gone = new App(new Services { Files = system, Folder = Path.Combine(root, "gone") });
         Check(gone.Open("x", Create | Writes) < 0, "a folder that is not there");
     }
