@@ -272,9 +272,8 @@ def either(name, a, b, w):
 
 
 def product(ctx, a, b):
-    """Of two whole numbers. Where nothing is asked of it but that it is the same, it is a function that nothing is known of."""
-    x, y = a.v, b.v
-    return V(a.w, x * y if ctx.exact or type(x) is int and type(y) is int else either("product", a, b, a.w))
+    """Of two whole numbers in the main loop. One of 64 bits is hard for Z3, so where nothing is asked of it but that it is the same, it is a function that nothing is known of."""
+    return V(a.w, a.v * b.v if ctx.exact or a.w == 32 else either("product", a, b, a.w))
 
 
 def calculate(ctx, name, given, w=None):
@@ -469,7 +468,7 @@ class Program:
                 push(answer(question(ctx, op[1:3], a, b, op.endswith(".un"))))
             elif op in ARITHMETIC:
                 b, a = pop(), pop()
-                push(arithmetic(ctx, op, a, b))
+                push(product(ctx, a, b) if op == "mul" and a.__class__ is V and name.startswith("WasmCore.Store::Run(") else arithmetic(ctx, op, a, b))
             elif op == "neg":
                 a = pop()
                 push(F(a.w, bv(a) ^ (1 << a.w - 1)) if isinstance(a, F) else V(a.w, -a.v))
@@ -666,7 +665,7 @@ def arithmetic(ctx, op, a, b):
         return V(a.w, x | y)
     if op == "xor":
         return V(a.w, x ^ y)
-    return product(ctx, a, b) if op == "mul" else V(a.w, x + y if op == "add" else x - y)
+    return V(a.w, x * y if op == "mul" else x + y if op == "add" else x - y)
 
 
 def convert(ctx, to, a):

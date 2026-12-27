@@ -225,7 +225,7 @@ def prove(path, number_, seconds=60):
     except Unsure as e:
         return name, "open", 0, 0, cells, str(e), time.time() - began
     except Exception:
-        return name, "ERROR", 0, 0, cells, traceback.format_exc(), time.time() - began
+        return name, "ERROR", 0, 0, cells, traceback.format_exc()[-700:], time.time() - began
 
 
 program, todo = None, []

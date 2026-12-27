@@ -31,7 +31,8 @@ SUM = lambda a, b, c, e: z3.ZeroExt(1, a + c)
 SHIFTED = lambda a, b, c, e: z3.ZeroExt(1, a + (b << e))
 WORD = lambda a, b, c, e: z3.ZeroExt(1, a << 2) + z3.ZeroExt(1, c)
 MEMORY = {op: (PLAIN, op) for op in {**FIRST_LOAD, **FIRST_STORE}}
-MEMORY.update({0xDA: (SUM, 0x28), 0xDB: (SUM, 0x29), 0xDC: (SUM, 0x2D), 0xDD: (SHIFTED, 0x28), 0xDE: (SHIFTED, 0x29), 0xDF: (SHIFTED, 0x2F), 0xE2: (WORD, 0x28)})
+# The two that load less than a word do so for both types, so they are the one of 64 bits.
+MEMORY.update({0xDA: (SUM, 0x28), 0xDB: (SUM, 0x29), 0xDC: (SUM, 0x31), 0xDD: (SHIFTED, 0x28), 0xDE: (SHIFTED, 0x29), 0xDF: (SHIFTED, 0x33), 0xE2: (WORD, 0x28)})
 
 
 def reached(cell, register):
@@ -97,7 +98,7 @@ class Bytes:
                 for l in rest[0]:
                     b += u(l)
             elif op == "call_indirect":
-                b += [0x11] + u(rest[0]) + [0]
+                b += [0x11] + u(len(shape.types)) + [0]  # the type of the first function of C#
             elif isinstance(op, str):
                 b += [{"get": 0x20, "set": 0x21, "tee": 0x22, "global.get": 0x23, "global.set": 0x24, "br": 0x0C, "br_if": 0x0D, "return": 0x0F, "call": 0x10, "drop": 0x1A, "select": 0x1B, "unreachable": 0, "nop": 1, "size": 0x3F, "grow": 0x40}[op]]
                 for r in rest:
@@ -158,7 +159,7 @@ class Machine:
                 self.globals.d[GLOBAL_AT[k]] = V(64, value)
             fixed.append(Obj("WasmCore.Global", Address=V(32, GLOBAL_AT[k]), Mutable=V(32, int(value is None)), Type=V(32, TYPE[t])))
         home.f["Items"] = Arr(5, None, {0: self.array(items), 1: Arr(0), 2: self.array([self.main]), 3: self.array(fixed), 4: Arr(0)})
-        self.module.f["Types"] = self.array([kind(*t) for t in shape.types])
+        self.module.f["Types"] = home.f["Types"] = self.array([kind(*t) for t in shape.types + (shape.functions or [HOST])[:1]])
         self.bytes = Bytes(shape)
         self.module.f["Bytes"] = self.array([V(32, x) for x in self.bytes.b])
         self.function = f = Obj("WasmCore.Function", Type=kind(shape.params, shape.results), Address=V(32, 2), Home=home, Start=V(32, 0), End=V(32, len(self.bytes.b)), Frame=V(32, 1 << 30), Host=None)
@@ -205,7 +206,7 @@ class Machine:
         code, pc = a = list(a)
         if type(pc.v) is not int:
             pc = a[1] = ctx.one(pc)
-        if self.back is not None and pc.v < self.last:
+        if self.back is not None and pc.v <= self.last:
             raise Ended("Back", pc.v)
         self.last = pc.v
         self.ran.append(pc.v)
