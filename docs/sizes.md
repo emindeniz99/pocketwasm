@@ -1,7 +1,10 @@
 # What each part adds to a game
 
 `tools/sizes.py` measured this and wrote it, for the core `7507e397e5b52ae9`: `tools/sizes.py check` fails when the code is another one. The numbers are bytes: what a game for ARM64 with Android's `-Os` has more than the same game without the engine, machine code and metadata, each zipped, by the il2cpp of Unity 6000.0.
-Unity's own C++ is not in them. Minimal is Unity's stripping level when nobody chooses, High removes more.
+Unity's own C++ is not in them.
+
+**Minimal is the column that counts: it is what Unity does when nobody chooses.** With IL2CPP a new project of 2022.3 and of 6000.0 has the stripping level Minimal ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/ManagedCodeStripping.html)), *IL2CPP Code Generation: Faster runtime* ([Unity](https://docs.unity3d.com/2022.3/Documentation/Manual/IL2CPP.html)), the C++ configuration Release and the incremental collector, and these numbers are measured so. For the last two Unity's manual names no default; [Defaults.cs](research/scripts/unity-defaults/Defaults.cs) prints what a new project has, and nobody has run it yet. One more thing is not settled: whether Unity gives il2cpp the option `EnableFullSharing` for that. It would change Tiny by less than 3 KB and the core alone by 4.
+High is for a game that has this level already.
 
 The [game](../unity/Size/Program.cs) uses each part that it has. With High a game that does not use a part does not pay for it either, with or without its tick.
 Read a line as good to about 3 KB: zip packs the whole program again each time. A game that already uses files or cryptography of .NET pays less for the parts that need them.
@@ -47,7 +50,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | Proposals that can still change | `WASM_PROPOSALS` | 3267 | 3340 |
 | The instructions of the stack switching proposal | `WASM_SWITCHING` | 4377 | 5021 |
 | Modules as C#, only the place for them | `WASM_COMPILED` | 8347 | 2944 |
-| Modules that tools/lower made simple, with objects, on top of Tiny | `WASM_LOWERED` | 3989 | 2392 |
+| Translated modules | `WASM_LOWERED` | 7809 | 5775 |
 
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|

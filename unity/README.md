@@ -7,13 +7,13 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 
 ## Install
 
-There is no download yet. In a clone of the repository one command writes the package into your project, on Linux or a Mac with Python 3. Close Unity first, and write the path of your project in place of `MyGame`:
+Each release will have the package as a zip to unpack into the folder `Packages` of your project. There is no release yet. Until then one command in a clone of the repository writes the package there, on Windows, a Mac or Linux. It needs [Node](https://nodejs.org) 18 or later and nothing else. Close Unity first, and write the path of your project in place of `MyGame`:
 
 ```sh
-unity/stage.sh MyGame/Packages/com.emindeniz99.csharp-wasm-core
+node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 ```
 
-`Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. On Windows, run the command in WSL, or let somebody send you that folder.
+`Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. The same command replaces it with a newer one.
 
 *Window > Package Manager > In Project > WebAssembly > Samples* has five samples. Import one, add its component to an empty object and press Play:
 
@@ -47,6 +47,10 @@ A module that wants functions of the game gets them in C#, in an `Awake` as in [
 
 The type of such a function is a text: `"iif:"` says two whole numbers, a float and no result. The letters are `i` and `l` for 32 and 64 bits, `f` for float and `d` for double. A call takes and gives `long`; `Bits.Of` and `Bits.Float` or `Bits.Double` turn floating point into it and
 back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no error says so. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
+
+**A program with a `main`**, in Rust, C, Kotlin or another language, gets WASI from the component: what it prints is in the Console, and it has the clock and random numbers. Write `_start` into *Start Function*, which is the name of `main` in the file. In Rust: `rustc -O -C strip=symbols --target wasm32-wasip1 greet.rs`. For files take the sample *Wasi*.
+
+**A component**, a `.wasm` file whose functions take texts and lists, is an asset like any other when the tick *Component Model* is on. The component *WebAssembly* does not run it: pull it onto a field of the type `WasmFile` and write [`new ComponentFile(file.Bytes)`](../docs/components.md#a-plugin-in-rust) in C#.
 
 ## Saved starts
 

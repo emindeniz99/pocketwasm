@@ -21,6 +21,10 @@ namespace WasmCore
         /// <summary>Gets what the program writes: 1 for standard output, 2 for errors, and the bytes.</summary>
         public Action<int, byte[]> Write;
 
+#if !UNITY_5_3_OR_NEWER
+        bool isTold;
+#endif
+
         /// <summary>Gives what the program reads: at most so many bytes, none at the end.</summary>
         public Func<int, byte[]> Read;
 
@@ -670,6 +674,10 @@ namespace WasmCore
                 {
                     if (bytes.Length > 0)
                         Write?.Invoke(one.Number, bytes.ToArray());
+#if !UNITY_5_3_OR_NEWER
+                    if (Write == null)
+                        Fail.Unheard(ref isTold);
+#endif
                     return bytes.Length;
                 }
                 byte[] got = Read?.Invoke(bytes.Length) ?? new byte[0];

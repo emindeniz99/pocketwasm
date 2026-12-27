@@ -22,6 +22,10 @@ Leave these for a tool or an editor: Python (32 MB), Ruby (37 MB, 323 MB of memo
 
 C# as a mod is 4 MB (1.2 MB zipped) and quick. It suits a team that wants to replace rules in C# without a new version of the game.
 
+**To run one:** [a program with a main](net.md#a-program-with-a-main) in .NET, or [in Unity](../unity/README.md#use). "Beside WASI" in the next table names the file of C# that some languages need too.
+
+**To make one,** take the release build of the compiler and strip it. The commands for all languages stand in [test/Languages/run.sh](../test/Languages/run.sh), each in a function such as `build_kotlin`.
+
 ## The numbers
 
 The program counts 20,000 words in a map, sorts them, throws and catches an error and prints some lines with letters outside of ASCII. "Time" is all of it, from reading the file to the last line, as IL2CPP code for x64 with `-O3` on one core of a cloud machine, one run. A cheap phone takes five to six times as long, by [what Kotlin took there](#on-a-cheap-phone). The parts are those that the module needs beside the plain core; [features.md](features.md) has the bytes of each.
@@ -134,13 +138,11 @@ moon build --release --target wasm-gc
 
 ### 2. Translate, for a small app
 
-Skip this when your app has garbage collection and exceptions. [tools/lower](../tools/lower/README.md#translate) says how to get `lower.mjs`:
+Skip this when your app has garbage collection and exceptions. [tools/lower](../tools/lower/README.md#the-command) says how to get `lower.mjs`:
 
 ```sh
-node lower.mjs -room 4 plugin.wasm small.wasm
+node lower.mjs plugin.wasm small.wasm
 ```
-
-`-room 4` gives the plugin 4 MB for its objects. Without it that is 32 MB. The room counts against `Limits.Bytes`.
 
 ### 3. Call it
 

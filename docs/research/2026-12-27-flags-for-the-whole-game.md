@@ -1,6 +1,6 @@
 # Two build flags for the whole game: not taken
 
-**Not taken.** The owner decided on 2026-12-27 that we tell nobody to change the build flags of their game: Unity's defaults with the stripping level Minimal are what counts. This note keeps what was measured until then, for [what Tiny weighs](2026-12-26-what-tiny-weighs.md#flags-for-the-whole-game).
+**Not taken**, decided on 2026-12-27: we tell nobody to change the build flags of their game: Unity's defaults with the stripping level Minimal are what counts. This note keeps what was measured until then, for [what Tiny weighs](2026-12-26-what-tiny-weighs.md#flags-for-the-whole-game).
 
 `--compiler-flags=-fno-asynchronous-unwind-tables --linker-flags=-Wl,--pack-dyn-relocs=android` by `PlayerSettings.SetAdditionalIl2CppArgs`, on a Moto G Play 2024 with Android 14.
 

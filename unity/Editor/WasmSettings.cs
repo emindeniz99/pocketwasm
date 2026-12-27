@@ -31,7 +31,7 @@ namespace WasmCore.Editor
             }
         }
 
-        // Full is each finished part of WebAssembly. A line for each symbol: ../stage.sh reads this list too, and the errors of the component say these names.
+        // Full is each finished part of WebAssembly. A line for each symbol: ../parts.py reads this list too, and the errors of the component say these names.
         internal static readonly Part[] Parts =
         {
             new Part
@@ -62,7 +62,8 @@ namespace WasmCore.Editor
             {
                 Name = "Exceptions",
                 Symbol = "WASM_NO_EXCEPTIONS",
-                Text = "try, catch and throw of C++ and others, as WebAssembly 3.0 has them",
+                Text =
+                    "try, catch and throw of C++ and others, as WebAssembly 3.0 has them. The events of the panel do without",
                 Without = "Malformed: the module needs a part that WASM_NO_EXCEPTIONS took out of this build",
             },
             new Part
@@ -199,6 +200,17 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Translated modules",
+                Symbol = "WASM_LOWERED",
+                Needs = "WASM_NO_PIECES",
+                IsExtra = true,
+                Text =
+                    "modules with objects, such as those of Kotlin, that tools/lower of the repository translated before you published them. They run without the ticks Objects, Exceptions and SIMD. "
+                    + "With C++ and other languages without objects a translated module needs no tick",
+                Without = "Unlinkable: unknown import: lower.clean",
+            },
+            new Part
+            {
                 Name = "Programs for threads",
                 Symbol = "WASM_ATOMICS",
                 IsExtra = true,
@@ -323,6 +335,9 @@ namespace WasmCore.Editor
 #if !WASM_NO_GC
                 on += "objects ";
 #endif
+#if WASM_LOWERED
+                on += "translated ";
+#endif
 #if WASM_COMPONENTS
                 on += "components ";
 #endif
@@ -393,23 +408,11 @@ namespace WasmCore.Editor
             foreach (Part p in Parts)
                 if (p.IsExtra && (p.Inside == null || IsTicked(Parts.First(x => x.Symbol == p.Inside))))
                     Show(p, isHigh);
-            bool isSmall = HasFlags;
-            // The numbers of docs/research/2026-12-26-what-tiny-weighs.md.
-            if (
-                EditorGUILayout.ToggleLeft("Smaller code for Android, of the whole game (some 7 %)", isSmall) != isSmall
-            )
-                changes[WasmAndroidFlags.Symbol] = !isSmall;
-            EditorGUI.indentLevel += 2;
-            Text(
-                "builds all C++ of the game with two more flags, that of Unity's il2cpp too: a small game had 2.51 MB to download in place of 2.72. It runs as fast. "
-                    + "A crash report of a phone can have fewer lines, and below Android 6 as the lowest version only a third of it is saved. Not tried on a phone yet."
-            );
-            EditorGUI.indentLevel -= 2;
             EditorGUILayout.Space();
             Text(
                 "KB are what a phone downloads, measured with the stripping level "
                     + (isHigh ? "High, which this project has" : "Minimal")
-                    + " (Player > Managed Stripping Level). These ticks are for all platforms."
+                    + " (Player > Managed Stripping Level). The ticks are for all platforms."
             );
             using (new EditorGUI.DisabledScope(changes.Count == 0))
                 if (GUILayout.Button("Apply: Unity compiles again", GUILayout.ExpandWidth(false)))
@@ -441,17 +444,6 @@ namespace WasmCore.Editor
             return changes.TryGetValue(p.Symbol, out bool isOn) ? isOn : IsOn(p, Selected);
         }
 
-        static bool HasFlags
-        {
-            get
-            {
-                PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.Android, out string[] symbols);
-                return changes.TryGetValue(WasmAndroidFlags.Symbol, out bool isOn)
-                    ? isOn
-                    : Array.IndexOf(symbols, WasmAndroidFlags.Symbol) >= 0;
-            }
-        }
-
         // A part that needs another one goes with it.
         static void Tick(Part p, bool on)
         {
@@ -474,7 +466,6 @@ namespace WasmCore.Editor
         static void Apply()
         {
             bool[] on = Parts.Select(IsTicked).ToArray();
-            bool isSmall = HasFlags;
             foreach (
                 NamedBuildTarget target in new[]
                 {
@@ -499,9 +490,6 @@ namespace WasmCore.Editor
                     else
                         all.RemoveAll(x => x == Parts[i].Symbol);
                 }
-                all.RemoveAll(x => x == WasmAndroidFlags.Symbol);
-                if (isSmall && target.Equals(NamedBuildTarget.Android))
-                    all.Add(WasmAndroidFlags.Symbol);
                 if (!all.SequenceEqual(symbols))
                     PlayerSettings.SetScriptingDefineSymbols(target, all.ToArray());
             }

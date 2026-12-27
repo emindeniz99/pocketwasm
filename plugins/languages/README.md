@@ -29,14 +29,14 @@ if (dart.IsWaiting) dart.Update();   // in each frame: timers and futures
 
 What each adds to a game that already runs WASI modules, zipped, ARM64, `-Os` (`bench/glue.sh`), with the files that it needs:
 
-| | High | Minimal |
+| | Minimal | High |
 |---|---:|---:|
-| `MoonBit.cs` | 0.5 KB | 0.7 KB |
-| `AssemblyScript.cs` | 12 KB | 10 KB |
-| `SideModules.cs` | 12 KB | 8 KB |
-| `Emscripten.cs` | 13 KB | 7 KB |
-| `TeaVm.cs` | 17 KB | 13 KB |
-| `Dart.cs` | 40 KB | 32 KB |
+| `MoonBit.cs` | 0.7 KB | 0.5 KB |
+| `AssemblyScript.cs` | 10 KB | 12 KB |
+| `SideModules.cs` | 8 KB | 12 KB |
+| `Emscripten.cs` | 7 KB | 13 KB |
+| `TeaVm.cs` | 13 KB | 17 KB |
+| `Dart.cs` | 32 KB | 40 KB |
 
 High is more than Minimal, probably because High takes more out of the game without them, which these files bring back.
 

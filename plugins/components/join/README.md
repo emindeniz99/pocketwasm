@@ -21,9 +21,9 @@ if (shop == null)
 }
 ```
 
-`Run` stops after about so many milliseconds. `Keep` checks the module and puts it on the disk. `Find` gives it back at the next start, and gives null when the component, a plugin or the converter is another one than last time. Check the signature of a component before, for the module has none.
+`Run` stops after about so many milliseconds. `Keep` checks the module and puts it on the disk, whole, before it takes the place of the last one. `Find` gives it back at the next start, and gives null when the component, a plugin or the converter is another one than last time. Check the signature of a component before, for the module has none.
 
-On the way to the device Node does the same: `node join.mjs join.wasm shop.wasm wasi2.wasm shop.bytes`.
+**For your own components do this before the phone gets them.** [One command](../../../docs/publish-component.md) converts, checks and signs. `node join.mjs join.wasm shop.wasm wasi2.wasm shop.bytes` only converts.
 
 | IL2CPP on x64 | shop in Rust, 77 KB | program in Go, 379 KB |
 |---|---:|---:|
@@ -57,7 +57,7 @@ A game that knows the functions of a plugin when it is built can go without the 
 | room for what the game gives | `cabi_realloc` |
 | to call after a result was read | `cabi_post_game:shop/shop@1.0.0#buy` |
 
-Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` can give the imports, and a source generator writes the code for them: [docs/guests.md](../../../docs/guests.md). `test/ComponentConverter/guests.sh` makes components of the guests in Rust and C of `test/Guests`, converts them, and runs all checks of that test.
+Values lie as the canonical ABI says, and a handle for an object of the game is the number that the game gave. So a C# class with `[Guest]` can give the imports, and one with `[GuestExports("game:shop/shop@1.0.0")]` calls the functions of the plugin. A source generator writes the code of both: [docs/guests.md](../../../docs/guests.md). `test/ComponentConverter/guests.sh` makes components of the guests in Rust and C of `test/Guests`, converts them, and runs all checks of that test.
 
 Some components need the class after all. `Module.ExportNames` shows it: one name begins with `handle ` or `base `.
 
@@ -98,6 +98,8 @@ It ends with a reason, and `Run` throws it as a `WasmTrap`.
 - Garbage collection, typed references, memories with 64 bits, shared memories.
 - Modules and components as imports from the game.
 - In a plugin: atomics, and data whose place is no constant.
+
+Streams of resources, streams of streams and error contexts cannot go between the game and the component. The rest of such a component works: a function of the game that has one in it is a trap when the component calls it, and a function of the component is not there.
 
 ### Components from strangers
 
@@ -145,7 +147,7 @@ A second description, in a section with the name `component`, tells `ConvertedCo
 
 `test/ComponentConverter/run.sh`, some 90 seconds, on .NET or with `il2cpp`:
 
-- 87 checks of the side of C#: every type, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, a module that lies, two components with a memory each, and 15,000 calls of modules whose description is damaged;
+- 123 checks of the side of C#: every type, texts in three encodings, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, a module that lies, two components with a memory each, and 15,000 calls of modules whose description is damaged;
 - the official tests of the Component Model: 894 of 1,876 commands pass without async, 686 need it, 296 wrong components are taken;
 - a shop beside the same game with the loader, with the same output;
 - 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
@@ -158,5 +160,7 @@ A second description, in a section with the name `component`, tells `ConvertedCo
 - 2,736 programs at random with streams, futures, sets, tasks and threads, against the loader;
 - `wasi:http` 0.2 and 0.3, with the rules and a server;
 - functions that take threads, tasks or streams without end, and 3,000 damaged components and modules.
+
+`test/Faults/converter.py` plants 23 faults in `join.c` and `runtime.c`, one by one, and these tests notice each. With `random 250` it changes 250 small things. `test/Published/run.sh` runs [components that others published](../../../docs/ready-components.md).
 
 [test/AttackJoin](../../../test/AttackJoin/README.md) attacks it with odd, large and damaged components, and asks wasmtime who is right. [test/AttackTasks](../../../test/AttackTasks/README.md) attacks the side of C#: answers in any order, slices of any size, many calls, streams and components at a time, with the loader as judge.
