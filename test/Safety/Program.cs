@@ -855,6 +855,11 @@ static class Program
         Says("a type that is not there", "no type is called s. Take i, l, f or d", () =>
             new Imports().Add("game", "say", "s:", none)
         );
+        Says(
+            "a memory that is too large says how much it wants",
+            "memory too large: it begins with 2 MB, above Limits.Bytes or what the core can hold",
+            () => new Memory(new Store(new Limits { Bytes = 1 << 20 }), 17)
+        );
         Instance good = With(new Imports().Add("game", "say", "ii:", none));
         Says("a wrong name of an export", "the module exports no function lop. See Module.ExportNames", () =>
             good.Call("lop")

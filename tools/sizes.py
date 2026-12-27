@@ -199,7 +199,7 @@ def unknown():
     known = [(page, before, after) for page, before, _, after in sentences(from_page())]
     for page in subprocess.run(["git", "-C", project, "ls-files", "*.md"], capture_output=True, text=True, check=True).stdout.split():
         # Reports and decisions say what was so on their day. The other two are written by tools.
-        if "research/" in page or page.startswith("test/") or page in ("docs/decisions.md", "docs/sizes.md", "docs/features.md", "unity/Size/README.md", "PLAN.md", "CHANGELOG.md"):
+        if "research/" in page or page.startswith("test/") or page.startswith("PLAN") or page in ("docs/decisions.md", "docs/sizes.md", "docs/features.md", "unity/Size/README.md", "CHANGELOG.md"):
             continue
         for number, line in enumerate((project / page).read_text(encoding="utf-8").splitlines(), 1):
             places = [m.span() for of, before, after in known if of == page for m in re.finditer(re.escape(before) + NUMBERS + re.escape(after), line)]

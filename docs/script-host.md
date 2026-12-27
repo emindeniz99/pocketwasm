@@ -32,7 +32,7 @@ scripts.Update(); // in each frame: answers that came
 
 ## Errors and limits
 
-**Errors.** A script's error is a `ScriptError` with the place in the script. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
+**Errors.** A script's error is a `ScriptError`. Its message begins with the place, such as `shop:2:8: TypeError: not a function`, and `Calls` has the functions on the way there. *Out of memory* means the store's `Bytes`, *Megabytes* in Unity. A member that your class does not have is `undefined` in JavaScript and no error, so let [your editor](#in-an-editor) check the names. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
 

@@ -214,6 +214,10 @@ namespace WasmCore
                     + name
                     + (
                         wanted.Module == "wasi_snapshot_preview1" ? ". This is WASI: take the class Wasi or Services"
+#if WASM_GUESTS
+                        : wanted.Module.StartsWith("guest:", StringComparison.Ordinal)
+                            ? ". A class of the game with [Guest] gives it, with AddTo. If it did, the plugin is for another version of the class"
+#endif
                         : wanted.Kind == ExternKind.Function
                             ? ". Imports.Add has to give it as \"" + Letters.Show(wanted.Function) + "\""
                         : ""
