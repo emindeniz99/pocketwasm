@@ -4,6 +4,8 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 **For you** if your game or server has to take new rules, events or plugins without a new version of the app, also on iPhones.
 
+**See it in a minute,** in a clone of this repository with the .NET SDK 10: `dotnet run -c Release --project samples/try`. A plugin in C fills a chest, a script in JavaScript asks the player and sells a potion, an event of 513 bytes chooses an offer for three players, and the engine stops a plugin that never ends. Each says what it costs.
+
 **It is not** for heavy work in each frame, because it interprets and makes no machine code. Where your program may make machine code, on a server or a PC, an engine that compiles, such as [Wasmtime](https://wasmtime.dev), is many times as fast. It is no script language: QuickJS or Lua run on it as modules. It is not finished: there is no release yet.
 
 | | |
@@ -16,7 +18,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 ## Begin here
 
-To see it work first, go to [Try it](#try-it): a minute for the samples, five for a plugin in a project of your own, with .NET alone.
+For a plugin in a project of your own, go to [Try it](#try-it): five minutes, with .NET alone.
 
 | You are | Read |
 |---|---|
