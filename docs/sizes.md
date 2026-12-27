@@ -34,6 +34,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | Services | `WASM_NO_SERVICES` | 16438 | 14525 |
 | Files for programs | `WASM_NO_FILES` | 9587 | 9322 |
 | Calls of a trap | `WASM_NO_TRACES` | 4850 | 4001 |
+| Faster on phones | `WASM_NO_SECOND_SWITCH` | 786 | 258 |
 | Unity components | `WASM_NO_BEHAVIOUR` | 24706 | 26774 |
 | Modules from a server | `WASM_NO_URL` | 6503 | 6535 |
 | Kept modules | `WASM_NO_LOADER` | 5560 | 5205 |

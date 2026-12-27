@@ -38,6 +38,7 @@ The tests are the official ones, without those about the text format. For 50 of 
 | Stacks for a plugin | 7.0 | 7.9 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
 | Joining | 5.2 | 6.8 |  |
 | The calls of a trap | 4.8 | 4.0 | which function, which instruction, and by [tools/where.mjs](../tools/where.mjs) which line |
+| The switch of the main loop once more, for phones | 0.8 | 0.3 | 5 to 11% less time there, and in no other build ([measured](research/2026-12-27-a-second-switch-from-csharp.md)) |
 | Services: time, random bytes, streams and files for programs | 16.4 | 14.5 | with the files |
 | Files for programs | 9.6 | 9.3 | and [files.wasm](../plugins/files/README.md) beside it, which can come from a server |
 | WASI without files | 5.1 | 5.0 |  |

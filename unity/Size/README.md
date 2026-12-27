@@ -25,6 +25,7 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | Services | 16.4 | 14.5 |
 | Files for programs | 9.6 | 9.3 |
 | Calls of a trap | 4.8 | 4.0 |
+| Faster on phones | 0.8 | 0.3 |
 | Unity components | 24.7 | 26.8 |
 | Modules from a server | 6.5 | 6.5 |
 | Kept modules | 5.6 | 5.2 |

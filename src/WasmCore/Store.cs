@@ -255,6 +255,13 @@ namespace WasmCore
             return bytes;
         }
 
+        // Lets the code of all functions go.
+        internal void Remake()
+        {
+            for (int i = 1; i < functionCount; i++)
+                Take(-Drop(Functions[i]));
+        }
+
 #if !WASM_NO_SERVICES
         // The steps that a C# function may use which a module called: those of the next frames too.
         internal long Left

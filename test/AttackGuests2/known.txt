@@ -11,3 +11,4 @@ partners-one an answer for one partner while a later one still waits, one store 
 partners-one the others while one partner stands in the middle of its work, one store | the same: nobody else of the store may run | large
 partners-one a partner that the game let go of is gone, one store | what was made in a store lives as long as the store | middle
 partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
+lua a million cells from the game, and then | the first call ends when the 128 MB of the store are full of what Lua has not collected yet, and the next one finds no memory for its own text. Seen since the cells of 2026-12-27 are fewer; the core before does the same when the limit is 16 KB higher | middle: the engine stays unusable until somebody makes a new one

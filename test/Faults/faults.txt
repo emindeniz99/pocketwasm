@@ -97,8 +97,8 @@ Interpreter.cs
 
 an address with its offset wraps around at 32 bits
 Interpreter.cs
-< case 0x28: case 0x2A: case 0x34: { long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
-> case 0x28: case 0x2A: case 0x34: { long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
+< case 0x28: case 0x2A: case 0x34: place = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
+> case 0x28: case 0x2A: case 0x34: place = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
 
 8 bits without sign are read with it
 Interpreter.cs
@@ -1122,7 +1122,22 @@ Interpreter.cs
 
 a load across two words does not say its place
 Interpreter.cs
+< case 0x2B: { long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32); if (Memory.IsOutside(m, e)) goto Outside; if (Memory.IsSplit(e)) At(f, pc);
+> case 0x2B: { long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32); if (Memory.IsOutside(m, e)) goto Outside;
+
+a load of 32 bits across two words does not say its place
+Interpreter.cs
+< Apart: At(f, pc);
+> Apart:
+
+a joined load of 64 bits across two words does not say its place
+Interpreter.cs
 < if (Memory.IsSplit(e)) At(f, pc);
+> ;
+
+a joined load of 16 bits across two words does not say its place
+Interpreter.cs
+< if ((e & 3) == 3) At(f, pc);
 > ;
 
 a store of two bytes across two words does not say its place
@@ -2521,6 +2536,176 @@ a stack that comes back makes the registers grow, and the main loop does not kno
 Stacks.cs
 < if (first == null && had == Stack)
 > if (first == null)
+
+a question that reads a variable looks at the cell before it, which is somebody else's
+Compiler.cs
+< while (op == Op.I32Eqz && row > 0 && Cell.A(cell) == gives && Cell.D(code[last - 1]) == gives)
+> while (op == Op.I32Eqz && row > 0)
+
+two questions in a row are asked once
+Compiler.cs
+< cn = last--; row--; when = !when;
+> cn = last--; row--;
+
+a question about 32 bits takes the number of a constant for a cell
+Compiler.cs
+< while (op == Op.I32Eqz && row > 0 && Cell.A(cell) == gives
+> while (op == Op.I32Eqz && last > 0 && Cell.A(cell) == gives
+
+a question about 64 bits takes the number of a constant for a cell
+Compiler.cs
+< if ( row > 0 && (byte)code[last - 1] == 0x83
+> if ( last > 0 && (byte)code[last - 1] == 0x83
+
+a question about 64 bits forgets what two registers have in common
+Compiler.cs
+< && jumpA == gives && Cell.D(code[last - 1]) == gives )
+> && Cell.D(code[last - 1]) == gives )
+
+a cell counts the one before it though a jump comes between them
+Cells.cs
+< row = last >= 0 && last == cn - 1 ? row + 1 : 0;
+> row = cn > 0 ? row + 1 : 0;
+
+a constant of more than 16 bits goes into a jump
+Compiler.cs
+< if (op == Op.AndConst && !distant && (short)(cell >> 32) == cell >> 32)
+> if (op == Op.AndConst && !distant)
+
+a jump with a mask gets 32 bits for its length
+Cells.cs
+< return op >= Op.BrIfCompareConst && op < Op.AddConst || (op & ~1) == Op.BrIfAndConst;
+> return op >= Op.BrIfCompareConst && op < Op.AddConst;
+
+the opposite of a joined question is the same one
+Compiler.cs
+< if (jump >= Op.BrIfAnd) { jump ^= 1; return; }
+> if (jump >= Op.BrIfAnd) { return; }
+
+the opposite of a comparison of 64 bits keeps its registers
+Compiler.cs
+< if (op > 1 && first != Op.BrIfCompareConst)
+> if (op > 1 && first == Op.BrIfCompare)
+
+a comparison of 64 bits looks at 32
+Interpreter.cs
+< case Op.BrIfCompareLong + 0: if (r[Cell.D(i)] == r[Cell.A(i)])
+> case Op.BrIfCompareLong + 0: if ((int)r[Cell.D(i)] == (int)r[Cell.A(i)])
+
+a comparison of 64 bits without a sign has one
+Interpreter.cs
+< case Op.BrIfCompareLong + 5: if ((ulong)r[Cell.D(i)] <= (ulong)r[Cell.A(i)])
+> case Op.BrIfCompareLong + 5: if (r[Cell.D(i)] <= r[Cell.A(i)])
+
+common bits of 32 bits are looked for in 64
+Interpreter.cs
+< case Op.BrIfAnd: if (((int)r[Cell.D(i)] & (int)r[Cell.A(i)]) != 0)
+> case Op.BrIfAnd: if ((r[Cell.D(i)] & r[Cell.A(i)]) != 0)
+
+common bits of 64 bits are looked for in 32
+Interpreter.cs
+< case Op.BrIfAndLong + 1: if ((r[Cell.D(i)] & r[Cell.A(i)]) == 0)
+> case Op.BrIfAndLong + 1: if (((int)r[Cell.D(i)] & (int)r[Cell.A(i)]) == 0)
+
+a mask loses its sign
+Interpreter.cs
+< case Op.BrIfAndConst: if (((int)r[Cell.A(i)] & (short)(i >> 32)) != 0)
+> case Op.BrIfAndConst: if (((int)r[Cell.A(i)] & (ushort)(i >> 32)) != 0)
+
+a number of 64 bits is 0 when its lower half is
+Interpreter.cs
+< case Op.BrIfLong: if (r[Cell.A(i)] != 0)
+> case Op.BrIfLong: if ((int)r[Cell.A(i)] != 0)
+
+a global that changes counts as a constant
+Compiler.cs
+< if (g.Mutable || Type.IsReference(g.Type))
+> if (Type.IsReference(g.Type))
+
+a restored state leaves the code that has another number for a global
+Snapshot.cs
+< Store.Remake();
+> ;
+
+a call takes a copy that a jump goes around
+Compiler.cs
+< if (op == Op.Call && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
+> if (op == Op.Call && copyAt == cn - 1 && !far && c < 1 << 20)
+
+the next copy goes into the call that took one
+Compiler.cs
+< copyAt = -3; } Put((uint)(op | L + n << 8)
+> } Put((uint)(op | L + n << 8)
+
+a global moves with the register of another one
+Compiler.cs
+< IsMoved(Op.GlobalGetAdd) && Cell.D(code[movedAt]) == value && Cell.A(code[movedAt]) == address
+> IsMoved(Op.GlobalGetAdd) && Cell.D(code[movedAt]) == value
+
+a global moves with a register that has something else
+Compiler.cs
+< IsMoved(Op.GlobalGetAdd) && Cell.D(code[movedAt]) == value && Cell.A(code[movedAt]) == address
+> IsMoved(Op.GlobalGetAdd) && Cell.A(code[movedAt]) == address
+
+a global and its sum become one though a jump comes between them
+Cells.cs
+< return movedAt == cn - 1 && target != cn && (byte)code[movedAt] == op;
+> return movedAt == cn - 1 && (byte)code[movedAt] == op;
+
+a function returns with a sum of more than 16 bits
+Compiler.cs
+< if ((short)plus == plus) movedAt = cn - 1;
+> movedAt = cn - 1;
+
+a function that puts a global back returns another register
+Compiler.cs
+< ^ Op.GlobalSetAdd ^ Op.GlobalSetReturn | (long)at << 48;
+> ^ Op.GlobalSetAdd ^ Op.GlobalSetReturn;
+
+a load from a sum forgets its offset
+Compiler.cs
+< else if (X != 0) joined = 0; else if ((byte)sum == Op.AddConst)
+> else if ((byte)sum == Op.AddConst)
+
+a load from a table of words takes any shift
+Compiler.cs
+< if ((byte)sum == Op.ShlConst && by == 2 && word)
+> if ((byte)sum == Op.ShlConst && word)
+
+a load from a table of words forgets its offset
+Compiler.cs
+< joined = Op.LoadWord; by = X;
+> joined = Op.LoadWord; by = 0;
+
+a load joins a sum that is not its address
+Compiler.cs
+< int joined = 0; if (last >= 0 && gives == at)
+> int joined = 0; if (last >= 0)
+
+the sum of a load has 33 bits
+Interpreter.cs
+< case Op.LoadSum: place = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
+> case Op.LoadSum: place = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
+
+the shifted sum of a load has 33 bits
+Interpreter.cs
+< case Op.LoadShifted: place = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i)));
+> case Op.LoadShifted: place = (uint)r[Cell.A(i)] + (long)(uint)((int)r[Cell.B(i)] << Cell.E(i));
+
+the offset behind a shift begins again at 0
+Interpreter.cs
+< place = (uint)((int)r[Cell.A(i)] << 2) + (long)(uint)(i >> 32);
+> place = (uint)(((int)r[Cell.A(i)] << 2) + (int)(i >> 32));
+
+a joined load of 16 bits reads one word where there are two
+Interpreter.cs
+< case Op.LoadShiftedShort: { long e = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i))); if (Memory.IsOutside(m, e)) goto Outside; if ((e & 3) == 3) At(f, pc); r[Cell.D(i)] = (ushort)( (e & 3) == 3 ?
+> case Op.LoadShiftedShort: { long e = (uint)((int)r[Cell.A(i)] + ((int)r[Cell.B(i)] << Cell.E(i))); if (Memory.IsOutside(m, e)) goto Outside; if ((e & 3) == 3) At(f, pc); r[Cell.D(i)] = (ushort)( (e & 3) == 4 ?
+
+a joined load does not look at the end of the memory
+Interpreter.cs
+< case Op.LoadSumByte: { long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32)); if (Memory.IsOutside(m, e))
+> case Op.LoadSumByte: { long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32)) & 0xFFFFF; if (Memory.IsOutside(m, e))
 
 a memory that is too large says fewer megabytes than it needs
 Memory.cs
