@@ -661,6 +661,11 @@ static class Program
             body(proposal, "0xFC " + op, 0xFC, op);
 #endif
         body("malformed memop flags", "a load with an alignment of 2^32", 0x41, 0, 0x28, 32, 0, 0x1A);
+        says(
+            "unexpected end",
+            "a function that ends in the middle of a load",
+            new Build().Type().Add(5, 0, 1).Add(3, 0).Add(10, 5, 0, 0x41, 0, 0x28, 2).Bytes()
+        );
         body("malformed block type", "a block of the type -65", 0x02, 0xBF, 0x7F, 0x0B);
 #if !WASM_NO_VALIDATOR
         // The limits of the validator, which come before those of the compiler.
