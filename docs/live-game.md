@@ -1,0 +1,172 @@
+# A live game
+
+For a team that ships this engine once and keeps the game for years. It says what can go wrong, gives you a kit to copy, and has three check lists. [Take the check lists](#the-week-before-the-release) if you have read the rest.
+
+**Two kinds of files come from your server, and each has its own switch:**
+
+| | Switch, versions and reports |
+|---|---|
+| events of [the panel or of tools/scripts](../tools/scripts/README.md) | are there already: [when your game is with players](../tools/scripts/docs/after-release.md) |
+| plugins of your own, as `.wasm` files in Unity | the kit on this page, [samples/live-game](../samples/live-game) |
+
+The kit does not take scripts as text, and it is C# of your game: change it as you like.
+
+## What the kit does
+
+Your server has a small file, `live.json`. The game asks for it at the start, when the player comes back, and every five minutes, and keeps it.
+
+- **A switch:** all plugins off, or one, for everybody. It also holds at the next start without a network.
+- **Some players first:** 1, 10, then 100 percent. A player stays in the same part, so who has it at 10 has it at 100.
+- **A way back by itself:** a version that fails at two starts is left alone on that phone. The version before takes its place, and when that one fails too, the game goes on without the plugin.
+- **A report** with plugin, version, app and phone: one a day for a version, three a day in all. It has the kind of the error and the functions on the way there, and nothing that a player wrote or is called.
+
+## Build it in
+
+1. In *Project Settings > WebAssembly* you need *Modules from a server* and *Kept modules*. *Tiny* has not got the first one. Take *Signed modules* too, and [make a key](../unity/server.md).
+2. Copy three files into `Assets`: `LivePlan.cs` and `LivePlugins.cs` of `samples/live-game`, and `Checks.cs` of `src/WasmCore`.
+3. Put **Live Plugins** on an object. **Address** is a folder on your server for this app, such as `https://example.com/1/`. **Reports** may stay empty.
+4. Say what the plugin is for, and what the game does without it:
+
+```csharp ShopPrices.cs
+using LiveGame;
+using UnityEngine;
+using WasmCore;
+
+public class ShopPrices : MonoBehaviour
+{
+	public LivePlugins Live;
+	WasmBehaviour plugin;    // null: the game goes on without it
+
+	void Start() { Live.Use("shop", Prepare, () => plugin = null); }
+
+	void Prepare(WasmBehaviour shop)
+	{
+		plugin = null;
+		shop.StartFunction = "start";
+		shop.FrameFunction = "frame";
+		shop.MillionSteps = 5;
+		shop.Megabytes = 4;
+		shop.Started += x => plugin = x;
+	}
+
+	public long Price(int item)
+	{
+		if (plugin == null)
+			return 10;    // your price without the plugin
+		try { return plugin.Call("price", item); }
+		catch (WasmTrap e) { Live.Failed("shop", e); return 10; }
+	}
+}
+```
+
+`Prepare` comes again when another version takes the place of one that failed. Do not keep the component longer than `plugin` here.
+
+**A first start without a network** has no plugin: nobody knows a version yet. Put the `live.json` of the release into the project as a text and pull it onto **Comes With**: then a server that has the plugins and no `live.json` is enough.
+
+## Publish
+
+```sh
+node samples/live-game/publish.mjs LIVE shop 5 shop.wasm --key key.pem     # version 5, for 1 percent
+node samples/live-game/publish.mjs LIVE shop --percent 10                  # and later 100
+node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
+node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
+node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
+```
+
+`LIVE` is a folder on your computer. Upload the `.wasm` files first and `live.json` last. Leave out `--key` when you have none.
+
+- **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
+- **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
+- **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
+- **`live.json` has no signature.** Who can write on your server can switch plugins off and choose among the versions that you signed. They cannot bring one of their own when you have a key.
+
+## What can go wrong
+
+Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) does it again in half a minute, on .NET with a stand-in for Unity. **No phone has run the kit yet.**
+
+| What | The player | The team | What to do |
+|---|---|---|---|
+| The plugin breaks, at its start or in a frame | has the version before, in the same start | a report `Trap` with the function | `--back`, repair, publish the next number |
+| It never ends | waits as long as *Million Steps* takes, then the same | `Limit, out of fuel` | the same |
+| It takes all memory | the same | `Trap` | the same, or raise *Megabytes* |
+| It fails when the game calls it | your price without the plugin for a moment, then the version before | a report, because your class calls `Failed` | the same |
+| It fails a second time on this phone | does not meet that version any more | nothing new | nothing: a new number is tried again |
+| No version works | the game without the plugin | reports of each version | `--off`, then look |
+| The app dies in the start of a new version | the version before at the next start | a report `the app ended in this version` | `--back` |
+| The server is gone | nothing: what the phone knows goes on | your own alarm for the server | nothing |
+| It is gone at the first start of all | the game without the plugin until the next start | the same | *Comes With* |
+| The server is slow | nothing: nobody waits for it but at the first start. After 10 seconds the question ends | | |
+| The answer is something else: the page of a hotel's network, half a file, no end | nothing | a warning in the Console | look at the address |
+| The new `.wasm` is not there, or damaged | the version before | a report `Load, HTTP/1.1 404 Not Found` with the address, or `Malformed` | upload it. It does not count against the version |
+| The disk is full | the plugin all the same, loaded at each start | a warning in the Console | nothing |
+| A file that your key did not sign | the version before | a report `Malformed, the module is not signed` | find out who put it there |
+| An app of three years ago gets a plugin for the new one | the version before | `Unlinkable, unknown import: game.gift` | a folder for each app: [how](new-version.md#a-new-version-of-the-app) |
+| The clock of the player is wrong | nothing: the kit uses it for the three reports of a day only | | |
+| A bad version is live | has it until the game looks again | your support | `{"off":true}`, then `--back`, and upload |
+
+**For events** the same questions were played in [a month of a studio](../test/Month/README.md) with ten phones, and in [the release of a game](research/2026-12-27-the-team-ships.md):
+
+| What | The player | What to do |
+|---|---|---|
+| The event breaks, never ends or takes too much | the event is over until the next start, and the game and the others go on | the report names the line of the script. Take it back, or go [back to the version before](../tools/scripts/docs/programmer.md#how-to-take-an-event-back) |
+| No server | no event begins. One that is open goes on until its end | nothing |
+| A wrong event is live | has it for six minutes at most, when your CDN keeps `all.json` for one | [`{"stop":true}`](../tools/scripts/docs/after-release.md#a-bad-event-at-night). What players got stays with them |
+| The clock is two days wrong | the event begins and ends by the time of your server, once it has answered | send the header `Date` |
+| The disk is full for two days | sees the windows of the event and gets nothing out of them. The reward comes when there is room again | nothing |
+
+## Read the reports
+
+The game sends `{ "name", "version", "report", "app", "phone" }` with POST to **Reports**. Let your server write each body into a file, a line for each, and answer with nothing. Every phone tells a server its address: do not write that down.
+
+```sh
+node tools/scripts/reports.mjs failed.txt --more-than 20
+```
+
+```text
+41 times: shop, version 5. The script broke. The calls below say where. (Trap)
+  apps: 2.1 (38), 2.0 (3)
+  phones: motorola moto g play, Android OS 14 (22), samsung SM-A155F, Android OS 15 (12), iPhone14,5, iOS 19.2 (7)
+  at shop.5.wasm:wasm-function[12]:0x1a2
+```
+
+That is an example. The command ends with 1 when one failure came more often than `--more-than` says, so your alarm can hang on it. Events send to `/events/failed` in the same form, and the same command reads both. [From such a place to the line of your source](../unity/first-plugin.md#when-something-is-wrong). A report is a hint: anybody can send one, and a phone without a network sends none.
+
+## The week before the release
+
+- [ ] Play the game with the switch off, and with airplane mode on after a fresh install. It is whole without any plugin.
+- [ ] Write `{"off":true}` on the real server, with a phone, as at night. Take the time until a second phone obeys. Put it back.
+- [ ] Look at the headers: `live.json` with `Cache-Control: max-age=60`, the `.wasm` files with a year.
+- [ ] Publish a version that breaks on purpose, for 100 percent of a test folder. See the version before come, and the report arrive.
+- [ ] Set *Million Steps* and *Megabytes* for the slowest phone that you support, on that phone.
+- [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
+- [ ] Look through the ticks: [what your app does not have on this day, no download brings later](../unity/settings.md#the-smallest-app).
+- [ ] Read [the rules of the stores](../README.md#the-rules-of-the-stores) and [the day for security](security-check.md).
+- [ ] Read [what can never be changed](#what-you-cannot-change-later), with the address and the names in front of you.
+
+## The day
+
+- [ ] The app goes out with a version of each plugin that is older than this week.
+- [ ] Write down who may switch off, and put the address of the page of your server into their phones.
+- [ ] Look at the reports after an hour, and in the evening.
+- [ ] A new version: 1 percent, a day; 10 percent, a day; then 100. Compare the reports of the two versions each time.
+
+## The years after
+
+- [ ] Each new app with other functions for plugins gets a folder of its own. The old folder stays as long as players have the old app.
+- [ ] You update this package: [what happens to old files, and five steps](new-version.md#you-update-this-package).
+- [ ] Twice a year: try the switch again, send a report by hand, and look whether both people still find the key.
+- [ ] Never write over a `.wasm` that is on the server. `publish.mjs` refuses it.
+- [ ] A phone that nobody has updated for three years still asks its old address. Keep the domain.
+
+## What you cannot change later
+
+An app that is out keeps these until its player updates it:
+
+- **the address** of your server and the folder in it;
+- **the public key,** and with it who may publish;
+- **the names** of plugins, and of the functions that your game gives them, with the types and the order of their arguments;
+- **the fields of a struct and the cases of an enum** that a plugin knows: [what each change does](new-version.md#a-new-version-of-the-app);
+- **the ticks that are off;**
+- **what the game does without a plugin.**
+
+What the engine itself writes on phones, and what says its form, is in [versions.md](versions.md).

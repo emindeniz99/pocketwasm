@@ -1,0 +1,314 @@
+// The plugins of a game that is in the store: your server says which version runs, for how many players, or that none does. A version that fails twice on a phone is left alone there. Copy this file and LivePlan.cs into Assets. docs/live-game.md
+#nullable disable
+#if UNITY_5_3_OR_NEWER
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using UnityEngine.Networking;
+using WasmCore;
+
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+
+namespace LiveGame
+{
+    public class LivePlugins : MonoBehaviour
+    {
+        [Tooltip(
+            "The folder on your server that publish.mjs writes, https, with / at the end. A folder of its own for each app that has other functions for plugins"
+        )]
+        public string Address = "https://example.com/1/";
+
+        [Tooltip("As in the component WebAssembly: only plugins that this key signed. Needs the tick Signed modules")]
+        public string PublicKey = "";
+
+        [Tooltip("Where reports go with POST, such as https://example.com/plugins/failed. Empty: none")]
+        public string Reports = "";
+
+        [Tooltip(
+            "live.json as it was when you built this app, for a first start without a network. The plugins still come from the server"
+        )]
+        public TextAsset ComesWith;
+
+        const double SecondsToLookAgain = 300;
+
+        sealed class One
+        {
+            public string Name;
+            public Action<WasmBehaviour> Prepare;
+            public Action Gone;
+            public WasmBehaviour Plugin;
+            public Line Line;
+            public readonly List<int> Tried = new List<int>();
+            public bool IsGone;
+            public string Error;
+            public int Frames; // since the error
+        }
+
+        readonly List<One> all = new List<One>();
+        LivePlan live;
+        bool hasStarted,
+            isAsking;
+        double next;
+
+        /// <summary>Your name for the player, which is the same on all their phones. It does not leave the phone. Null: one for this phone.</summary>
+        protected virtual string Player
+        {
+            get { return null; }
+        }
+
+        LivePlan Live
+        {
+            get
+            {
+                if (live == null)
+                {
+                    live = new LivePlan(
+                        key => PlayerPrefs.GetString("live." + key, null),
+                        Keep,
+                        JsonUtility.FromJson<Plan>,
+                        Player
+                    );
+                    if (!live.IsThere && ComesWith != null)
+                        live.Follow(ComesWith.text);
+                }
+                return live;
+            }
+        }
+
+        static void Keep(string key, string text)
+        {
+            try
+            {
+                PlayerPrefs.SetString("live." + key, text);
+                PlayerPrefs.Save();
+            }
+            // No room: the game goes on, and the next start knows less.
+            catch (Exception e)
+            {
+                Debug.LogWarning("live." + key + ": " + e.Message);
+            }
+        }
+
+        /// <summary>Says that the game has a place for this plugin. Call it once, in Start.</summary>
+        /// <param name="prepare">Gets the component before it starts: give it your functions, its limits, and listen to Started. It comes again with a new component when a version fails.</param>
+        /// <param name="gone">There is no plugin, or no more: the game does without it until the next start.</param>
+        public void Use(string name, Action<WasmBehaviour> prepare, Action gone)
+        {
+            var one = new One
+            {
+                Name = name,
+                Prepare = prepare,
+                Gone = gone,
+            };
+            all.Add(one);
+            if (hasStarted)
+                Begin(one);
+        }
+
+        void Start()
+        {
+            hasStarted = true;
+            Look();
+            // With what this phone knows already. Nobody waits for the server but at the first start.
+            foreach (One one in all.ToArray())
+                Begin(one);
+        }
+
+        void OnApplicationPause(bool isPaused)
+        {
+            if (!isPaused && hasStarted)
+                Look();
+        }
+
+        /// <summary>Asks the server for live.json. By itself at the start, when the player comes back, and every five minutes.</summary>
+        public void Look()
+        {
+            next = Time.realtimeSinceStartupAsDouble + SecondsToLookAgain;
+            if (isAsking)
+                return;
+            isAsking = true;
+            var file = new Small();
+            var request = new UnityWebRequest(Address + "live.json", "GET", file, null)
+            {
+                timeout = 10,
+                redirectLimit = 0,
+            };
+            UnityWebRequestAsyncOperation sent;
+            try
+            {
+                sent = request.SendWebRequest();
+            }
+            // Unity refuses http:// in a build.
+            catch (InvalidOperationException e)
+            {
+                Debug.LogWarning("live.json: " + e.Message);
+                request.Dispose();
+                isAsking = false;
+                return;
+            }
+            sent.completed += done =>
+            {
+                bool isGood = request.result == UnityWebRequest.Result.Success;
+                string why = request.error;
+                request.Dispose();
+                isAsking = false;
+                // The scene can be gone.
+                if (this == null)
+                    return;
+                if (!isGood)
+                    Debug.LogWarning("live.json did not come, and what this phone knows goes on: " + why);
+                else if (!Live.Follow(Encoding.UTF8.GetString(file.Bytes)))
+                    Debug.LogWarning("live.json is no plan, and what this phone knows goes on");
+                foreach (One one in all.ToArray())
+                    if (one.IsGone)
+                        continue;
+                    else if (one.Plugin == null)
+                        Begin(one);
+                    // A newer version waits for the next start. Off, or taken back, is now.
+                    else if (Live.Choose(one.Name, one.Tried) == null || !Live.Names(one.Name, one.Line.version))
+                    {
+                        Destroy(one.Plugin);
+                        Begin(one);
+                    }
+            };
+        }
+
+        void Begin(One one)
+        {
+            one.Error = null;
+            one.Frames = 0;
+            one.Line = Live.Choose(one.Name, one.Tried);
+            if (one.Line == null)
+            {
+                // The first start of all: the answer is on its way.
+                if (Live.IsThere || !isAsking)
+                    Leave(one);
+                return;
+            }
+            var plugin = one.Plugin = gameObject.AddComponent<WasmBehaviour>();
+            plugin.Source = WasmSource.Url;
+            plugin.Place = Address + one.Line.file;
+            plugin.PublicKey = PublicKey;
+            plugin.SignedName = one.Name;
+            plugin.LowestVersion = plugin.HighestVersion = one.Line.version;
+            one.Prepare(plugin);
+        }
+
+        static void Leave(One one)
+        {
+            one.Plugin = null;
+            one.IsGone = true;
+            one.Gone?.Invoke();
+        }
+
+        void Update()
+        {
+            if (Time.realtimeSinceStartupAsDouble >= next)
+                Look();
+            foreach (One one in all.ToArray())
+                if (one.Plugin != null && one.Plugin.Error != null)
+                {
+                    one.Error = one.Error ?? one.Plugin.Error;
+                    // The component goes back to the version before by itself, and notes when that one runs. Two frames later this takes over.
+                    if (++one.Frames > 2)
+                        // A file that did not come, or that is not the right one, is no fault of the version.
+                        Broke(one, one.Error, !one.Error.Contains(": could not load it"));
+                }
+        }
+
+        /// <summary>A call of your game into this plugin threw. The version before takes its place, or none.</summary>
+        public void Failed(string name, Exception e)
+        {
+            One one = all.Find(x => x.Name == name);
+            if (one?.Plugin == null)
+                return;
+            string text = ": " + e.GetType().Name + ": ";
+            if (e is WasmTrap trap)
+            {
+                text = ": " + trap.Kind + ": " + trap.Message;
+#if !WASM_NO_TRACES
+                text += "\n" + trap.Calls;
+#endif
+            }
+            Broke(one, text, true);
+        }
+
+        void Broke(One one, string error, bool hasRun)
+        {
+            int version = one.Line.version;
+            one.Tried.Add(version);
+            if (hasRun)
+                Live.Failed(one.Name, version);
+            Tell(one.Name, version, error);
+            Destroy(one.Plugin);
+            one.Plugin = null;
+            Begin(one);
+        }
+
+        [Serializable]
+        sealed class Failure
+        {
+            public string name,
+                report,
+                app,
+                phone;
+            public int version;
+        }
+
+        void Tell(string name, int version, string error)
+        {
+            if (Reports.Length == 0 || !Live.MayReport(name, version, DateTime.UtcNow))
+                return;
+            var failure = new Failure
+            {
+                name = name,
+                version = version,
+                report = LivePlan.Report(error),
+                app = Application.version,
+                // The model and the system, which thousands have. Never deviceUniqueIdentifier or deviceName.
+                phone = SystemInfo.deviceModel + ", " + SystemInfo.operatingSystem,
+            };
+            try
+            {
+                var request = new UnityWebRequest(
+                    Reports,
+                    "POST",
+                    new Small(),
+                    new UploadHandlerRaw(Encoding.UTF8.GetBytes(JsonUtility.ToJson(failure)))
+                )
+                {
+                    timeout = 10,
+                    redirectLimit = 0,
+                };
+                request.SetRequestHeader("Content-Type", "application/json");
+                request.SendWebRequest().completed += done => request.Dispose();
+            }
+            catch (InvalidOperationException e)
+            {
+                Debug.LogWarning("the report did not go: " + e.Message);
+            }
+        }
+
+        // Ends an answer without an end.
+        sealed class Small : DownloadHandlerScript
+        {
+            readonly MemoryStream all = new MemoryStream();
+
+            public byte[] Bytes
+            {
+                get { return all.ToArray(); }
+            }
+
+            protected override bool ReceiveData(byte[] data, int length)
+            {
+                all.Write(data, 0, length);
+                return all.Length <= 100000;
+            }
+        }
+    }
+}
+#endif

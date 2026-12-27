@@ -50,7 +50,8 @@ static class Program
 
     // Two times what a slow phone would take is still a second here.
     // SLOWER: how many times as much an emulator may take.
-    static readonly int MostMilliseconds = 3000 * int.Parse(Environment.GetEnvironmentVariable("SLOWER") ?? "1");
+    static readonly int Slower = int.Parse(Environment.GetEnvironmentVariable("SLOWER") ?? "1"),
+        MostMilliseconds = 3000 * Slower;
 
     // Reads the module, starts it and calls "f". kind: how it has to end, or null for any end. Fuel: 20 million steps, which are some tenths of a second.
     static void Attack(string name, TrapKind? kind, Func<byte[]> make, Imports imports = null, Limits limits = null)
@@ -2030,7 +2031,8 @@ static class Program
 #endif
         now = c => one.Call("throw", c.Int(0) + 1);
         Check(End(() => one.Call("again", 1)) == "Limit", "exceptions through C# for ever");
-        for (int i = 0; i < 20; i++)
+        // 5 million steps of exceptions, each time. Under qemu one of them takes four minutes.
+        for (int i = 0; i < 20; i += Slower)
             End(() => one.Call("again", 1));
         Check(one.Call("catch", 5) == 6 && store.BytesUsed < 8 << 20, "and after many");
     }
