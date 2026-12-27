@@ -406,7 +406,7 @@ namespace WasmCore
         {
             int i = Names.IndexOf(c);
             if (i < 0)
-                throw new ArgumentException("no type is called " + c + ", only i, l, f and d");
+                throw new ArgumentException("no type is called " + c + ": i, l, f or d");
             return (ValType)Types[i];
         }
 
