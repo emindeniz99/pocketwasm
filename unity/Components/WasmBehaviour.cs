@@ -372,6 +372,9 @@ namespace WasmCore
 #if !WASM_NO_WASI
                 new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
 #endif
+#if WASM_LOWERED
+                Lowered.AddTo(Imports);
+#endif
                 Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
                 if (Make == null && made.Export("_initialize") is Function)
                     made.Call("_initialize");
@@ -524,6 +527,10 @@ namespace WasmCore
         internal static string Hint(string message)
         {
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
+#if !WASM_LOWERED
+            if (message.StartsWith("unknown import: lower.", StringComparison.Ordinal))
+                return ". tools/lower translated it: it needs the tick \"Translated modules\" in Project Settings > WebAssembly";
+#endif
             bool isOut = message.Contains("WASM_NO_");
 #if WASM_NO_WASI
             isOut |= message.StartsWith("unknown import: wasi_snapshot_preview1", StringComparison.Ordinal);

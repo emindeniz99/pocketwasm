@@ -134,13 +134,11 @@ moon build --release --target wasm-gc
 
 ### 2. Translate, for a small app
 
-Skip this when your app has garbage collection and exceptions. [tools/lower](../tools/lower/README.md#translate) says how to get `lower.mjs`:
+Skip this when your app has garbage collection and exceptions. [tools/lower](../tools/lower/README.md#the-command) says how to get `lower.mjs`:
 
 ```sh
-node lower.mjs -room 4 plugin.wasm small.wasm
+node lower.mjs plugin.wasm small.wasm
 ```
-
-`-room 4` gives the plugin 4 MB for its objects. Without it that is 32 MB. The room counts against `Limits.Bytes`.
 
 ### 3. Call it
 

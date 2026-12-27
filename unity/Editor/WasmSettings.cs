@@ -200,6 +200,17 @@ namespace WasmCore.Editor
             },
             new Part
             {
+                Name = "Translated modules",
+                Symbol = "WASM_LOWERED",
+                Needs = "WASM_NO_PIECES",
+                IsExtra = true,
+                Text =
+                    "modules with objects, such as those of Kotlin, that tools/lower of the repository translated before you published them. They run without the ticks Objects, Exceptions and SIMD. "
+                    + "With C++ and other languages without objects a translated module needs no tick",
+                Without = "Unlinkable: unknown import: lower.clean",
+            },
+            new Part
+            {
                 Name = "Programs for threads",
                 Symbol = "WASM_ATOMICS",
                 IsExtra = true,
@@ -323,6 +334,9 @@ namespace WasmCore.Editor
 #endif
 #if !WASM_NO_GC
                 on += "objects ";
+#endif
+#if WASM_LOWERED
+                on += "translated ";
 #endif
 #if WASM_COMPONENTS
                 on += "components ";

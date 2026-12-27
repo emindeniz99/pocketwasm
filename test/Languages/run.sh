@@ -245,7 +245,7 @@ plugins() {
     # The compiler comes with the program in this language.
     [ -f "$O/$(sed 's/java/teavm/' <<< "$one").wasm" ] || { echo "NOT TRIED $one: test/Languages/run.sh $(sed 's/java/teavm/' <<< "$one") brings its compiler"; continue; }
     (set -e; "plugin_$one") > "$L/plugin-$one.txt" 2>&1 || { echo "FAILED $one:"; tail -5 "$L/plugin-$one.txt" | cut -c1-300; code=1; continue; }
-    "$lower/release/lower" -room 4 "$one.wasm" "$one-small.wasm"
+    "$lower/release/lower" "$one.wasm" "$one-small.wasm"
     cp "$one.wasm" "$one-small.wasm" "$C/plugins/"
     dotnet "$C/bin/languages.dll" plugin "$one" "$one.wasm" && dotnet "$C/small/languages.dll" plugin "$one" "$one-small.wasm" || code=1
   done

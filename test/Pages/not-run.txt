@@ -46,17 +46,19 @@ tools/scripts/docs/building-blocks.md | export function remind( | a part of game
 tools/scripts/docs/building-blocks.md | export function put( | a part of game.d.ts
 tools/lower/README.md | tools/lower/build.sh out | test/Lower/run.sh module runs both
 tools/lower/README.md | node out/lower.mjs -map | the same
-tools/lower/README.md | Imports imports = Lowered.AddTo | needs WASM_LOWERED; test/Lower/Program.cs does it
+tools/lower/README.md | Imports imports = Lowered.AddTo(new Imports()); | needs WASM_LOWERED; test/Lower/Program.cs does it
 tools/lower/README.md | long hero = plugin.Call("hero") | a module that is not there; Hold in test/Lower/Program.cs does it
 tools/lower/README.md | static byte[] Lower(byte[] tool | test/Lower/Program.cs has the same function, and test/Lower/run.sh module plays it
 docs/ready-programs.md | string[] wants = | one line with a file that is not there
 samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these
+tools/lower/README.md | plugin.Imports.Add("game", "coins" | the walk calls the same functions without Unity; unity/check.sh plays another translated module in the component
+tools/lower/README.md | wasm-merge -all --disable-custom-descriptors | needs Binaryen; test/Lower/run.sh programs does it with test/Lower/pair
 docs/languages.md | npm install kotlin-compiler@2.5.0 | test/Languages/run.sh plugins builds the five plugins with the same commands
 docs/languages.md | mvn process-classes | the same
 docs/languages.md | dart compile wasm | the same
 docs/languages.md | ocamlc -no-check-prims | the same
 docs/languages.md | moon build --release | the same
-docs/languages.md | node lower.mjs -room 4 | the same
+docs/languages.md | node lower.mjs plugin.wasm small.wasm | the same
 docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/Languages/Plugin.cs calls the five plugins this way
 docs/languages.md | // Java | the same
 unity/settings.md | behaviour.Make = (module, imports, store) => | a part of a script: unity/Check/Program.cs plays it, and test/Browser/web.sh the same calls in a browser
