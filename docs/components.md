@@ -268,7 +268,7 @@ if (values.HasChanged) PlayerPrefs.SetString("shop-plugin", values.Save());     
 | File | Interface | Limits |
 |---|---|---|
 | [WasiConfig.cs](../plugins/components/host/WasiConfig.cs) | `wasi:config/store@0.2.0-rc.1` | the program only reads |
-| [WasiKeyValue.cs](../plugins/components/host/WasiKeyValue.cs) | `wasi:keyvalue` `store`, `atomics` and `batch` `@0.2.0-draft2` | keys, bytes, letters in a key; `IsReadOnly` |
+| [WasiKeyValue.cs](../plugins/components/host/WasiKeyValue.cs) | `wasi:keyvalue` `store`, `atomics` and `batch` `@0.2.0-draft2`, and `@0.2.0-draft` for programs of 2025 | keys, bytes, letters in a key; `IsReadOnly` |
 | [WasiLogging.cs](../plugins/components/host/WasiLogging.cs) | `wasi:logging/logging@0.1.0-draft` | the least level, lines in a minute, letters in a line. More is dropped without an error |
 
 A player can change what is on the device. Keep values that are worth something on your server.

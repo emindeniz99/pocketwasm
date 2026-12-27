@@ -27,6 +27,7 @@ says() { # NAME WHAT [-known]: the lines behind the size
   got="$(node "$core/plugins/components/publish.mjs" ${3:-} test 1 "$files/$1.wasm" "$out/published.wasm" | sed -n 2,3p | tr '\n' ';')"; [ "$got" = "plugins in it: $2;" ] || { echo "WRONG publish.mjs says of $1 ${3:-}: $got"; code=1; }
 }
 says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs, ComponentTasks.cs, ConvertedComponent.cs"
+says kv-store "wasi2;C# beside the core: WasiKeyValue.cs, ComponentTasks.cs, ConvertedComponent.cs"
 says logging-to-stdout "wasi2, wasi3;C# beside the core: ComponentTasks.cs, ConvertedComponent.cs"
 says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs" -known
 says zed-html "wasi2;C# beside the core: none" -known

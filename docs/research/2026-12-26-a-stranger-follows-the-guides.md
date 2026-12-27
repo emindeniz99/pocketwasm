@@ -113,3 +113,7 @@ A small program made each mistake. The official tests compare the beginning of a
 ## What was run after the third walk
 
 `test/check.sh core spec components pages safety compiled` on the merged tree: 58 parts, none failed. `unity/check.sh` with a compiler of Unity: `PACKAGE_PASS`, but the windows of the sample *Event*, whose package was not there. **Not run:** `test/il2cpp.sh`, `test/mono.sh`, the parts `languages` and `lower`, an editor and a phone. The tables of sizes are of an older core, as `test/check.sh` notes: `tools/sizes.py` runs once before a release.
+
+## What was run after the second reader's points
+
+On 2026-12-27, on a tree that the core has joined since: `test/check.sh core safety components spec compiled guests pages`, 67 parts, none failed. On the newest core after that: `unity/check.sh` with a compiler of Unity, `unity/Trial/check.sh` with 22 parts right, and the parts `guests` and `pages` again. **Not run:** a real Windows, on which `unity/stage.mjs` is to work, `test/mono.sh`, an editor and a phone. `.github/workflows/check.yml` has a job that writes the package on Windows, and no such workflow has run yet.

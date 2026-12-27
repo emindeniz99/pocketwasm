@@ -108,7 +108,7 @@ def attack2(copy, modules, file):
                 (two / "build.txt").write_text(made.stdout)
         (two / "tools.txt").write_text("")
         more = [["two.bin/two.dll", modules, here / "known.txt", two], ["many/many.dll", here / "known.txt"]]
-    for command in more + [["names/names.dll", here / "names/cases.txt", copy / "cases2", here / "known.txt"]] + [["run2/attack2.dll", modules, here / "known.txt", part] for part in ["plug", "js", "lua"]]:
+    for command in more + [["names/names.dll", here / "names/cases.txt", copy / "cases2", here / "known.txt"]] + [["run2/attack2.dll", modules, here / "known.txt", part] for part in ["plug", "js", "lua", *(["python"] if (modules / "python.wasm").exists() else [])]]:
         run = subprocess.run(["dotnet", copy / command[0], *command[1:]], capture_output=True, text=True, timeout=400, env={**os.environ, **TOOLS})
         said = [line for line in (run.stdout + run.stderr).split("\n") if line.startswith("WRONG") or "Unhandled" in line]
         if said or run.returncode:
@@ -128,7 +128,7 @@ def main():
         chosen = [f for f in faults() if only in f[0]]
         if not (Path(filled) / "python.wasm").exists():
             # test/Guests/python.sh says how it comes.
-            print("LEFT OUT the faults in python.c: PYTHON=1 builds Python")
+            print("LEFT OUT the faults in python.c: WITH_PYTHON=1 builds Python")
             chosen = [f for f in chosen if not f[1].endswith("python.c")]
         missed = 0
         with ThreadPoolExecutor(3) as pool:

@@ -1296,6 +1296,7 @@ static class Program
 
 #if !WASM_NO_GC
         Shared();
+        Collects();
 #endif
 #if !WASM_NO_EXCEPTIONS
         Thrown();
@@ -3190,6 +3191,43 @@ static class Program
             store.Object(5) == null && store.Object(0) == null && store.Reference(null) == 0,
             "what is no object of C#"
         );
+    }
+
+    // A collection that comes as a module calls C# has to keep the references the call carries as
+    // arguments. They stand from "at" on, right above the caller's own registers, so the range reaches to
+    // "at" plus the width of the call, not only to "at". relay() makes a fresh reference with mark, keeps it
+    // on the stack across churn (which makes the store crowded, so the next call collects), then hands it to
+    // grab as its one argument. A range that stopped at "at" would let the argument go, and grab, which the
+    // collection is about to enter, would read a reference whose object is already gone.
+    static void Collects()
+    {
+        var marker = new object();
+        byte[] b = new Build()
+            .Type("", "e")
+            .Type("e", "i")
+            .Type("", "")
+            .Type("", "i")
+            .Add(2, "m", "mark", 0, 0)
+            .Add(2, "m", "grab", 0, 1)
+            .Add(2, "m", "churn", 0, 2)
+            .Function(3, null, 0x10, 0, 0x10, 2, 0x10, 1)
+            .Export("relay", 0, 3)
+            .Bytes();
+        var store = new Store(new Limits { Bytes = 64 << 20 });
+        var one = new Instance(
+            new Module(b),
+            new Imports()
+                .Add("m", "mark", ":e", c => store.Reference(marker))
+                .Add("m", "churn", ":", c =>
+                {
+                    for (int i = 0; i < 4000; i++)
+                        store.Hold(store.Reference(new object()));
+                    return 0;
+                })
+                .Add("m", "grab", "e:i", c => ReferenceEquals(store.Object(c.Long(0)), marker) ? 1 : 0),
+            store
+        );
+        Check(one.Call("relay") == 1, "a collection at a call keeps the reference the call got");
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

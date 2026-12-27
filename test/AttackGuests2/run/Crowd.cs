@@ -40,7 +40,28 @@ function work(id, steps, ends)
   game.say(id .. ' ' .. h)
 end
 function start(id, steps, ends) id = id // 1 steps = steps // 1 ends = ends // 1 local ok, e = pcall(work, id, steps, ends) if not ok then game.say(id .. ' ' .. e) end end
-function back(id, x) return helper(id // 1, x // 1) end";
+function back(id, x) return helper(id // 1, x // 1) end",
+        Python =
+            @"def helper(id, x):
+  r = id
+  for c in str(x): r = (r * 31 + ord(c)) % 1000003
+  return r
+async def work(id, steps, ends):
+  mine, heroes, h = [], [], id
+  for i in range(steps):
+    a = await game.ask(f'{id}:{i}:{h}')
+    mine.append(a); heroes.append(game.make()); heroes[i].name = a; heroes[i].heal(i)
+    h = helper(id, ','.join(mine)); h = (h + int(game.call(f'{id} {len(a)}'))) % 1000003
+    if i == ends: raise ValueError(f'ends {id} {h}')
+    for x in heroes: h = (h * 7 + x.hp + len(x.name)) % 1000003
+    try: await game.try_(f'{id}?{i}')
+    except GameError as e: h = (h + len(str(e))) % 1000003
+    if i % 3 == 1: heroes[i - 1] = game.make()
+  game.say(f'{id} {h}')
+async def start(id, steps, ends):
+  try: await work(id, steps, ends)
+  except ValueError as e: game.say(f'{id} {e}')
+def back(id, x): return helper(id, x)";
 
     static string Reply(string question)
     {
@@ -79,15 +100,15 @@ function back(id, x) return helper(id // 1, x // 1) end";
         Script.From(folder);
         const int count = 100,
             steps = 7;
-        foreach (bool lua in new[] { false, true })
+        foreach (string l in Script.Languages)
         {
-            string of = lua ? ", lua" : ", js",
-                code = lua ? Lua : Js;
+            string of = ", " + l,
+                code = Script.Of(l, Js, Lua, Python);
             int ends(int id) => id % 11 == 3 ? id % 5 : -1;
             // One after the other.
             ScriptHost s = null;
             Game game = Make(() => s);
-            s = Script.New(game, lua, out _);
+            s = Script.New(game, l, out _);
             s.Run(code);
             for (int i = 0; i < count; i++)
             {
@@ -105,7 +126,7 @@ function back(id, x) return helper(id // 1, x // 1) end";
                 var random = new Random(seed);
                 ScriptHost t = null;
                 Game g = Make(() => t);
-                t = Script.New(g, lua, out _);
+                t = Script.New(g, l, out _);
                 t.Run(code);
                 int[] order = Enumerable.Range(0, count).OrderBy(x => random.Next()).ToArray();
                 int next = 0;
@@ -143,7 +164,7 @@ function back(id, x) return helper(id // 1, x // 1) end";
                 var random = new Random(seed);
                 ScriptHost t = null;
                 Game g = Make(() => t);
-                t = Script.New(g, lua, out _, new Limits { Fuel = 100000000, Bytes = 128 << 20 });
+                t = Script.New(g, l, out _, new Limits { Fuel = 100000000, Bytes = 128 << 20 });
                 t.Run(code);
                 for (int i = 0; i < 40; i++)
                     t.Call("start", i, steps, ends(i));
@@ -165,7 +186,11 @@ function back(id, x) return helper(id // 1, x // 1) end";
                         t.Call("start", 40 + turn, steps, ends(40 + turn));
                 }
                 int objects = t.Objects;
-                string end = Script.End(() => t.Run(lua ? "while true do game.make() end" : "for (;;) game.make()"));
+                string end = Script.End(() =>
+                    t.Run(
+                        Script.Of(l, "for (;;) game.make()", "while true do game.make() end", "while True: game.make()")
+                    )
+                );
                 if (!end.StartsWith("ScriptError"))
                     shown = "the endless script: " + end;
                 g.Said.Clear();
