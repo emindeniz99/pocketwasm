@@ -198,7 +198,7 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_FILES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_STACKS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
 | `WASM_BROWSER` | in a browser modules can run in its own engine: `Browser.cs`, `Counter.cs`, `Glue.cs`, and a few lines in `Memory.cs`. [How](browser.md) |
-| `WASM_NO_SECOND_SWITCH`, `WASM_SECOND_SWITCH` | which of two main loops is in the build. Phones have `LoopTwice.cs`, all others the one in `Interpreter.cs`. The first is made from the second by `tools/twice.py`, and `tools/checks.py` fails when it is an old one: read only the second |
+| `WASM_NO_SECOND_SWITCH`, `WASM_SECOND_SWITCH` | which of two main loops is in the build. Phones have `LoopTwice.cs`, all others the one in `Interpreter.cs`: on x64 the one of phones takes [9 % longer](research/2026-12-27-speed.md#the-second-switch-stays-with-the-phones). The first is made from the second by `tools/twice.py`, and `tools/checks.py` fails when it is an old one: read only the second |
 | `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_SWITCHING`, `WASM_LOWERED`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Switching.cs`, `Lowered.cs` with `LoweredHeap.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
 
 ## Read in this order

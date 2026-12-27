@@ -150,7 +150,8 @@ namespace WasmTrial
                 New("wasi"),
                 In("plugins/files.wasm"),
                 "-known",
-                In("wasi-known.txt")
+                In("wasi-known.txt"),
+                "-few"
             );
         }
 

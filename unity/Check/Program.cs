@@ -1356,10 +1356,19 @@ static class Program
             true
         );
 #else
-        Is("without saved states each start is a first one", start(1, "") + "," + start(1, ""), first + "," + first);
+        string told = Field(
+            "Warning: WebAssembly: test: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\""
+        );
+        Is(
+            "without saved states each start is a first one, and the component says so once",
+            start(1, "") + "," + start(1, ""),
+            first + told + "," + first + told
+        );
 #endif
         WasmBehaviour wrong = Make("test");
         wrong.gameObject.AddComponent<WasmSavedStart>().Functions = new[] { "nobody" };
+        // What it says when the build has no saved starts.
+        Lines();
         Frames(1);
         Is(
             "an error of the first start",

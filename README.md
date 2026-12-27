@@ -16,7 +16,7 @@ Such a file is a program in WebAssembly and ends in `.wasm`. Compilers of Rust, 
 | | |
 |---|---|
 | **Download** | adds 66 to 71 KB to a game's download with its validator, 194 to 198 KB with every part. The validator looks at each file before it runs. [Each part](#what-it-runs-and-what-each-part-adds). A script engine is a file beside it that a server can give, zipped 279 KB for JavaScript and 107 for Lua |
-| **Speed** | it interprets, so it is for events, rules and small work, not for heavy work in each frame. The plugin of the sample *Orbit*, which moves a cube, takes 0.035 ms of a frame on a Moto G Play 2024. A program in C takes 1.7 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, and a script in QuickJS 1.45 times. [Numbers](docs/research/2026-12-27-speed.md) |
+| **Speed** | it interprets, so it is for events, rules and small work, not for heavy work in each frame. The plugin of the sample *Orbit*, which moves a cube, takes 0.035 ms of a frame on a Moto G Play 2024. A program in C takes 1.6 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, and a script in QuickJS 1.3 times. [Numbers](docs/research/2026-12-27-speed.md) |
 | **Risk** | begun on 2026-12-25. There is no release, no finished game uses it, and names can still change. It ran on one Android phone, one iPad and in browsers. It passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them. Nobody from outside has attacked it yet: [SECURITY.md](SECURITY.md) |
 | **Money** | none, MIT licence |
 
@@ -76,11 +76,12 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 | <a id="modules-from-a-server"></a>modules from a server, kept and signed | [In Unity](unity/server.md), [in C#](docs/use.md#modules-from-a-server) |
 | a new version of a plugin, of your app or of this package | [A new version](docs/new-version.md) |
 | the smallest app, and the rest from a server | [The smallest app](unity/settings.md#the-smallest-app) |
+| to ship it in a live game: a switch, 1 percent first, reports, check lists | [A live game](docs/live-game.md) |
 | to know why it runs in the editor and fails on a phone | [On the phone](unity/first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) |
 | **before you decide** | |
 | to know what a plugin of others can do, and what stays your work | [Plugins of others](docs/plugins-of-others.md) |
 | to know whether it is safe enough for a product | [A day for security](docs/security-check.md) |
-| to know what is decided and why, and how the code works | [Decisions](docs/decisions.md), [how it works](docs/how-it-works.md) |
+| to know what is decided and why, and how the code works | [Decisions](docs/decisions.md), [how it works](docs/how-it-works.md), [all that was measured and tried](docs/research/README.md) |
 
 **What two parts add,** which are off at first:
 

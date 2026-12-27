@@ -4,6 +4,8 @@ What is settled and why. Change this page before the code that it describes.
 
 **The order of wishes:** a small download, safety, portability, room to grow, then speed. Where size costs speed, a define decides.
 
+**What is in an app stays there for years.** So a part that a team misses only after the release is on by default, also in *Tiny*, and a part whose absence shows while you build may be off (2026-12-27). [The discussion, with its sources](research/2026-12-27-ready-for-years.md).
+
 - **Register code, made at a function's first call.** An operand that only copies a variable or is a constant gets no instruction. So the start is short.
 - **An instruction is one number of 64 bits, and names registers with 12** (2026-12-26). It was a struct of 16 bytes. The code takes half the memory, and the main loop compares nothing for a register: it sees 4,096 of them at once, and a number of 12 bits cannot be larger. [Measured](research/2026-12-26-is-our-fast-form-right.md).
 - **On phones the main loop has its `switch` nine times, and a script writes eight of them** (2026-12-27). ARM64 has one indirect jump for the whole loop, and a phone waits there. Over 20 programs a Moto G takes 9 % less time, an iPad with an M5 5 % and an M2 Pro 11 %, for 1.2 KB in an APK. It is worse for a PC (x64 takes 6 % more), so PCs, WebGL, .NET and the editor keep the short loop, and for a game with "Faster (smaller) builds" on Apple's chips (2 % more). `Store.Run` is still written once: `tools/twice.py` makes `LoopTwice.cs`, `tools/checks.py` fails when that is an old one, and both loops run the same tests. [Measured](research/2026-12-27-a-second-switch-from-csharp.md).

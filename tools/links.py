@@ -44,7 +44,7 @@ def slugs(path):
 
 for f in files:
     home = any(f == s or s.endswith("/") and f.startswith(s) for s in stays)
-    if f == "tools/links.py" or not re.search(r"\.(md|sh|py|mjs|js|ts|cs|csproj|c|h|txt|yml|json|editorconfig|wat|wit)$", f):
+    if f in ("tools/links.py", "tools/research.py") or not re.search(r"\.(md|sh|py|mjs|js|ts|cs|csproj|c|h|txt|yml|json|editorconfig|wat|wit)$", f):
         continue
     with open(f, encoding="utf-8", errors="replace") as g:
         lines = g.read().split("\n")

@@ -83,6 +83,7 @@ The last two columns are within what clang's layout moves by itself. The last on
 - **The place before the last cell can be a number.** A constant of 64 bits takes two cells, and the second one can look like any operation. A module could have chosen it so that a jump asks the wrong registers. `Compiler.row` now counts how many cells before the last one are whole.
 - **The call stood where the copy had stood**, and the next copy went into the call. An event found it at once.
 - **A state from another host** can bring another number for an imported global that never changes. Code has that number now, so `Instance.Restore` lets the code of the store go when one differs.
+- **That repair broke something else, and a second look the same evening found it.** It let the code of all functions go, also that of `resume` and `suspend`, which `Stacks` writes by hand. After such a restore every module of the store that uses stacks trapped. `Store.Remake` leaves the two alone now, `test/Stacks` tries it, and a planted fault takes the repair away.
 - **A Lua engine with a full store stays unusable.** `test/AttackGuests2` fills 128 MB, and the next `return 1 + 1` finds no memory. It was there before and showed itself because the code is smaller now: the old core does the same when the limit is 16 KB higher. It is in `known.txt`.
 
 **Steps:** a step is still one cell, so a limit of the same number of steps lets a script run about an eighth further.
@@ -95,15 +96,24 @@ The last two columns are within what clang's layout moves by itself. The last on
 
 **What ran:** `test/check.sh` on the core before and after the merge of the newest one. Before that merge also `test/il2cpp.sh` whole on x64, its official tests and random modules on ARM64, both and `safety` without the checks of arrays, `unity/check.sh`, `unity/Trial/check.sh` and the whole list of planted faults. Of these 6 got through the first time. Five are noticed now, four with more tests and one with its line put right.
 
-**Two things that were there before and are open:**
+**Two things that were there before:**
 
-- The planted fault "a new file over the one that the game takes" (`Loader.cs`) is noticed by no test, on the core before either.
-- `test/mono.sh` ends with 1: "a store that ran last on this thread stays in memory". It does so on the core before too. Mono's collector probably finds an old address on the stack, as the test itself says of IL2CPP's.
+- The planted fault "a new file over the one that the game takes" (`Loader.cs`) is noticed by no test, on the core before either. That is open.
+- `test/mono.sh` ended with 1: "a store that ran last on this thread stays in memory", on the core before too. Since the core of the same evening it is right.
 
 The tables of `docs/sizes.md` still show the core before: `tools/sizes.py` measures them again.
 
+## States of the version before
+
+[states.sh](2026-12-27-fewer-cells/states.sh) saves with one core and restores with the other, with a module whose constant globals stand in a loop, a comparison, a mask and a sum, one of them given by the game. **A state from a core without fewer cells is read rightly, and the other way round.** It does not matter whether the game now gives another number, or whether functions ran before: 16 of 16 ways give the same result, and the numbers of the state count, as before. A state holds no place in the code, so the cells may be others. One that begins with `WCS2` is refused, as `test/Versions` says.
+
+## After the devices
+
+- **No pair has to go back.** [On phones](2026-12-27-the-last-round.md) fewer cells alone are 13 to 14 % slower in one program, `loop`, and faster in the mean of each group. That program runs none of the new cells: clang lays the loop out anew. Leaving pairs out would be a guess at that layout. The second `switch`, which every phone has, turns it round: 0.72 and 0.87 of the time before.
+- **ARM64, with the loop for phones:** the official tests, the random modules and all of `test/Safety` are right under qemu, built with `-Os`; `callbacks` has 369 tests, 0 wrong. That part had not ended after 80 minutes and looked as if it hung. It was one loop: 20 times 5 million steps of exceptions that cross C#, four minutes each under qemu. With `SLOWER` it goes once.
+- **Planted faults on the joined core:** 38 for the new cells and 49 in the loop for phones, all noticed.
+
 ## What I would do next
 
-1. Run `before` and `after` on the Moto, the M2 and the iPad.
-2. Constants of 64 bits in `shr_u`, `and`, `shl` and `i32.eq`: 4 % of the cells of events for some 160 bytes. Nothing for scripts.
-3. Nothing more of this kind for scripts. The largest pair that is left saves 1.8 %.
+1. Constants of 64 bits in `shr_u`, `and`, `shl` and `i32.eq`: 4 % of the cells of events for some 160 bytes. Events gained 1 to 6 % on the devices from 11.9 % fewer cells, so expect 1 %. Not worth it now.
+2. Nothing more of this kind for scripts. The largest pair that is left saves 1.8 %.
