@@ -23,7 +23,7 @@ namespace WasmCore.Guests.Generator
             text.Append(line).Append('\n');
         }
 
-        public string Write(IEnumerable<Class> roots)
+        public string Write(IEnumerable<Class> roots, IEnumerable<Class> offered)
         {
             var r = new StringBuilder("#if UNITY_EDITOR || GUEST_FILES\nnamespace WasmCore.Generated\n{\n");
             r.Append("    /// <summary>The files for who writes guests: name and text by turns.</summary>\n");
@@ -43,6 +43,14 @@ namespace WasmCore.Guests.Generator
                 text = new StringBuilder();
                 write(c);
                 r.Append("            \"" + c.Root + end + "\",\n");
+                r.Append("            @\"" + text.ToString().Replace("\"", "\"\"") + "\",\n");
+            }
+            // A whole name says that somebody else has the file.
+            foreach (Class c in offered.Where(c => c.Root != null))
+            {
+                text = new StringBuilder();
+                Wit(c);
+                r.Append("            \"" + c.Root + ".wit\",\n");
                 r.Append("            @\"" + text.ToString().Replace("\"", "\"\"") + "\",\n");
             }
             r.Append("        };\n\n        public static void Write(string folder)\n        {\n");
@@ -171,7 +179,7 @@ namespace WasmCore.Guests.Generator
             Line("}");
             Line("");
             Line("world guest {");
-            Line("    import " + Word(name) + ";");
+            Line("    " + (c.Interface != null ? "export " : "import ") + Word(name) + ";");
             Line("}");
         }
 

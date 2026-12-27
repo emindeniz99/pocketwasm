@@ -16,6 +16,8 @@ mkdir "$out/Runtime/Guests" "$out/Runtime/Analyzers"; cp "$project"/src/WasmCore
 built="$(mktemp -d)"; trap 'rm -rf "$built"' EXIT; cp "$project"/src/WasmCore.Guests/Generator/*.cs* "$built/"
 dotnet build "$built" -c Release -nologo -v q -clp:NoSummary -o "$built/bin" > "$built/log" || { cat "$built/log"; exit 1; }
 cp "$built/bin/WasmCore.Guests.Generator.dll" "$out/Runtime/Analyzers/"
+# Unity gives it to a game for a browser, and that takes of it only what C# calls: nothing without the symbol WASM_BROWSER.
+mkdir "$out/Runtime/Browser"; cp "$here/Browser/WasmBrowser.jslib" "$out/Runtime/Browser/"
 cp -R "$here/Components" "$here/Editor" "$out/"; cp "$project/src/WasmCore/Checks.cs" "$out/Components/"; cp "$project/tools/sign.mjs" "$out/Tools~/"
 cp -R "$here/Samples" "$out/Samples~"; rm "$out/Samples~/build.sh"
 # The event of the scripts' own sample, with the C# that goes with it. The names end in .txt so that no package for TypeScript takes them.

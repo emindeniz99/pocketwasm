@@ -18,9 +18,12 @@ static class Program
         byte[] file(string name) => File.ReadAllBytes(Path.Combine(a[0], name));
         Compiled.Good("Rust", file("rust.wasm"));
         Compiled.Waits("Rust", file("rust.wasm"));
+        Compiled.Turns(file("rust.wasm"));
         Compiled.Good("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
         Compiled.Lies(file("lies.wasm"));
+        Offered.Good(file("rust.wasm"));
+        Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);
         foreach (string name in new[] { "JavaScript", "Lua", "Python" })
         {

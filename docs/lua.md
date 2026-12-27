@@ -11,7 +11,7 @@ Lua 5.5 runs on this engine as a module of 107 KB, with [your classes in it](gue
 
 **What you win here:**
 
-- **A small app.** 104 to 119 KB, and the module of 107 KB can come from your server. The fork adds 1.2 to 1.3 MB.
+- **A small app.** 119 KB, and the module of 107 KB can come from your server. The fork adds 1,310 KB, 103 more than the original.
 - **More than Lua.** The same class of your game serves [JavaScript and Python](scripts.md) and plugins in Rust, C and Go, and the engine runs [other ready programs](ready-programs.md).
 - **A limit in steps**, `Fuel`, that is the same on each device, and a limit for all memory. A script that is stopped, and all that it did, [can be taken back](use.md#states-and-starts).
 - **Lua itself,** the C of lua.org: texts are bytes, and `__gc` and weak tables work.
@@ -35,7 +35,8 @@ Nine small games, the same file `games.lua` in each engine, with the same result
 | C# calls Lua, µs | 0.44 | 0.17 | 4.4 | 3.0 | 0.06 or more | 0.06 or more |
 | Garbage of a call of a method | 769 bytes | 0 | 0 | 0 | not measured | not measured |
 | Garbage of one round of the games | 173 MB | 6 MB | 0 | 0 | 0, by its nature | 0 |
-| KB more for the app, zipped, ARM64 | 850 to 1,207 | 1,208 to 1,310 | 104 to 119 | 148 on top of that | 481 to 816, and 103 for its Lua in C | |
+| KB more for the app, zipped, ARM64, with Unity's default stripping | 1,207 | 1,310 | 119 | 148 on top of that | 481, and 103 for its Lua in C | |
+| the same with High | 850 | 1,208 | 104 | | 816, and 103 | |
 | The module, zipped, in the app or from your server | | | 107 | 107 | | |
 
 - **In WebGL** the collector of C# runs between frames, so its time is not in the numbers of the two MoonSharps.
@@ -63,6 +64,10 @@ Nine small games, the same file `games.lua` in each engine, with the same result
 | Scripts of strangers | not for that | `Script.CreateSandboxed()` | not for that | yes |
 
 The rows for the others are from their pages. Of the fork's sandbox we tried 12 hostile scripts, and it stopped each.
+
+## From the original MoonSharp to its fork
+
+The names of the classes stay. A new `Script` runs Lua 5.5 and not 5.2. One line before the first script keeps your scripts in 5.2: `Script.DefaultOptions.LanguageVersion = LuaVersion.Lua52;`. Some results differ even then, such as rounding, the order of a sorted list and random numbers with a seed: [its page for that](https://github.com/emindeniz99/moonsharp/blob/master/docs/upgrading.md) lists them.
 
 ## Which word is which
 

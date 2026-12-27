@@ -25,7 +25,9 @@ one() { # NAME: one kind of test
       node "$bench/web.mjs" "$app" --files "$cache/tests-3.0" --files "$here/Spec" -- "$cache/tests-3.0" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1
       { read -r app; read -r files; } < <(CHECKS=off "$here/AttackAround/stack.sh" web 2> /dev/null); how=(--with chromium); ! command -v jsc > /dev/null || how+=(--with jsc --stack 1024)
       for one in "${how[*]:0:2}" "${how[*]:2}"; do [ -n "$one" ] || { echo "NOT TRIED: the stack of an iPhone, for there is no jsc"; continue; }; read -ra one <<< "$one"
-        said="$(node "$here/AttackAround/web-stack.mjs" "$app" "$files" --hold 0 0 "${one[@]}")" || { code=1; grep -E "THE PAGE ENDS|FAILED|ended with" <<< "$said"; }; echo "stack, ${one[*]:1}: $(grep -c HELD <<< "$said") ways hold, $(grep -c "THE PAGE ENDS" <<< "$said") end the page"; done ;;
+        said="$(node "$here/AttackAround/web-stack.mjs" "$app" "$files" --hold 0 0 "${one[@]}")" || { code=1; grep -E "THE PAGE ENDS|FAILED|ended with" <<< "$said"; }; echo "stack, ${one[*]:1}: $(grep -c HELD <<< "$said") ways hold, $(grep -c "THE PAGE ENDS" <<< "$said") end the page"; done
+      # Modules in the browser's own engine.
+      "$here/Browser/web.sh" || code=1 ;;
     random) where=where; [[ "$ticks" != *WASM_NO_TRACES* ]] || where=""; app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"
       for i in 0 1 2 3 4; do parts=("" "$where simd tail exceptions memories" "simd" "tail exceptions" "$where simd operations")
         node --experimental-wasm-exnref "$here/Random/make.js" $((5000 + i)) $((i < 4 ? 3000 : 30)) "${parts[$i]}" > "$out/$i.txt"; [[ "${parts[$i]}" = where* ]] && more=("" -where) || more=(); run "$app" "$out/$i.txt" "${more[@]}" || code=1

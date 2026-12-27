@@ -1,6 +1,17 @@
+GUEST001: 'Both' cannot be given to guests: it cannot have [Guest] too: one is for what the game gives, the other for what a guest offers
 GUEST001: 'Generic<T>' cannot be given to guests: it is generic
+GUEST001: 'Good' cannot be given to guests: two classes have the name good for guests
+GUEST001: 'HasConstructor' cannot be given to guests: the generator writes its constructor
+GUEST001: 'NameOfAnother' cannot be given to guests: two classes have the name good for guests
 GUEST001: 'NoFields' cannot be given to guests: the struct NoFields has no public fields that can be set
+GUEST001: 'NoFunctions' cannot be given to guests: it has no method such as public partial string Greet(string name);
+GUEST001: 'NoName' cannot be given to guests: a guest cannot write the name of its interface
 GUEST001: 'NotPartial' cannot be given to guests: it has to be partial, because its other part is generated
+GUEST001: 'Offers.Again(int)' cannot be given to guests: there is a function twice already; give another name with [Guest("...")]
+GUEST001: 'Offers.Closed()' cannot be given to guests: it has to be public and partial, and nothing else
+GUEST001: 'Offers.Later()' cannot be given to guests: a guest gives its result at once, so it cannot be a Task
+GUEST001: 'Offers.Object()' cannot be given to guests: an object of the game cannot go this way yet; give the guest a number or a text
+GUEST001: 'Offers.When()' cannot be given to guests: its result: guests cannot have the type System.DateTime
 GUEST001: 'One' cannot be given to guests: two classes have the name same for guests
 GUEST001: 'Outside.Inside' cannot be given to guests: it stands inside of another type; put it outside
 GUEST001: 'RootStruct' cannot be given to guests: a struct is copied, so guests cannot begin with it: [Guest] without a name

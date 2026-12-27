@@ -92,6 +92,7 @@ static class Program
                 Prints,
                 Parts,
                 Continues,
+                InBrowser,
                 SavedStarts,
                 Imports,
                 Page,
@@ -675,6 +676,37 @@ static class Program
 #endif
     }
 
+    // The example of unity/settings.md, which says there how to give a module to a browser. Here is none, so it has to change nothing.
+    static void InBrowser()
+    {
+#if WASM_BROWSER
+        WasmBehaviour behaviour = Make("test", "frame", "start");
+        behaviour.Make = (module, imports, store) =>
+        {
+            if (!Browser.Use(module, out string why))
+                Debug.Log("interpreted: " + why);
+            var instance = new Instance(module, imports, store);
+            if (instance.Export("_initialize") is Function start)
+                start.Call();
+            return instance;
+        };
+        Frames(5);
+        behaviour.Instance.Dispose();
+        Frames(1);
+        Is(
+            "a module for a browser, where none is",
+            behaviour.Call("begun")
+                + " "
+                + behaviour.Call("frames")
+                + " "
+                + Browser.Runs(behaviour.Instance)
+                + " "
+                + Lines().Contains("this is no browser"),
+            "101 6 False True"
+        );
+#endif
+    }
+
     static void SavedStarts()
     {
         int firsts = 0;
@@ -871,7 +903,7 @@ static class Program
             "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the four extras and the flags",
+            "a new project has all but the five extras and the flags",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -884,8 +916,10 @@ static class Program
                 + " "
                 + shows("[ ] Programs for threads (")
                 + " "
+                + shows("[ ] The browser's engine (")
+                + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True True 5"
+            "True False True True True True True 6"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");

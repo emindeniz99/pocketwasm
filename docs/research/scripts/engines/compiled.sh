@@ -14,7 +14,7 @@ made() { csc "$1" -target:library "-define:$2" "-out:$1/WasmCore.dll" $(sources 
 if [ -n "${BRIDGE:-}" ]; then
   cp "$bench/programs/Guests.cs" "$work/"; python3 "$project/tools/find_code.py" "$work/Guests.cs" "var module = new Module(File.ReadAllBytes(file));" "var module = new Module(File.ReadAllBytes(file)); Made.Attach(module);"
   made "$work/dll" "WASM_COMPILED;WASM_GUESTS" "$work/src"; { echo "-define:WASM_COMPILED"; generator; echo "$work/Guests.cs"; } > "$work/main.rsp"; app="$(il2cpp "engines-bridge-$name" "$work/dll" "@$work/main.rsp" Experimental)"
-  cd "$(dirname "$app/app")"; taskset -c "$(($(nproc) - 1))" "$app/app" "$BENCH/build/guests/plugin.wasm" "$BENCH/build/guests/quickjs.wasm" "$work/engine.wasm" "$("$bench/modules.sh")/quickjs.wasm" lua; exit
+  cd "$(dirname "$app/app")"; taskset -c "$(($(nproc) - 1))" "$app/app" "$BENCH/build/guests/plugin.wasm" "$BENCH/build/guests/quickjs.wasm" "$work/engine.wasm" "$("$bench/modules.sh")/quickjs.wasm" "$BENCH/build/guests/typed.wasm" lua; exit
 fi
 made "$work/dll" WASM_COMPILED "$work/src"; echo "-define:WASM_COMPILED" > "$work/main.rsp"; echo "$here/Engines.cs" >> "$work/main.rsp"
 app="$(OPT=-O3 il2cpp "engines-compiled-$name" "$work/dll" "@$work/main.rsp" Minimal)"; for _ in $(seq "${TIMES:-3}"); do if [ -n "${WEB:-}" ]; then node "$bench/web.mjs" "$app" --files "$work/engine.wasm" --files "$script" -- "$name" "$work/engine.wasm" "$script"; else taskset -c "$(($(nproc) - 1))" "$app/app" "$name" "$work/engine.wasm" "$script"; fi; done

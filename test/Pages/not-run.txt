@@ -1,5 +1,6 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
+docs/browser.md | var module = new Module(bytes); | needs a browser: test/Browser/web.sh makes, calls and disposes instances that way
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
 docs/how-it-works.md | 20 02 | the same
@@ -58,3 +59,4 @@ docs/languages.md | node lower.mjs -room 4 | the same
 docs/languages.md | var store = new Store(new Limits { Fuel = 50000000 | test/Languages/Plugin.cs calls the five plugins this way
 docs/languages.md | // Java | the same
 docs/lua.md | unpack, loadstring | test/Guests/run.sh takes these lines from the page and runs them
+unity/settings.md | behaviour.Make = (module, imports, store) => | a part of a script: unity/Check/Program.cs plays it, and test/Browser/web.sh the same calls in a browser

@@ -1,5 +1,6 @@
 // A plugin that uses every type of the class Kinds, with what wit-bindgen makes of kinds.wit. Each function gives the line of the first check that fails, or 0.
 wit_bindgen::generate!({ path: "../expected/kinds.wit", world: "guest" });
+mod offered;
 use guest::kinds::kinds::{self as k, PointValue, PriceValue, RarityValue, SideValue, ThingValue};
 
 macro_rules! check {
@@ -96,6 +97,14 @@ pub extern "C" fn wait() -> i32 {
     let a = k::ask("Buy?", &["yes".into(), "no".into()]);
     let b = k::ask("Sure?", &[]);
     check! { a == Some(1); b.is_none(); k::load("later") == "a page"; k::get("good") == Ok("file good".into()); k::get("bad") == Err("no such file".into()); k::soon(7) == 7; }
+}
+
+// One question, for many calls by turns.
+#[no_mangle]
+pub extern "C" fn ask() -> i32 {
+    let words: Vec<String> = (0..50).map(|i| format!("word {i}")).collect();
+    let answer = k::ask("Buy?", &words);
+    check! { answer.is_none() || answer == Some(1); words.iter().enumerate().all(|(i, w)| *w == format!("word {i}")); k::soon(7) == 7; }
 }
 
 #[no_mangle]

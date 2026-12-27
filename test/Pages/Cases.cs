@@ -63,6 +63,16 @@ namespace OneClass
 
     //@ docs/guests.md: [Guest("game")] // what guests begin with
     //@ docs/guests.md: [Guest("events")]
+    //@ docs/guests.md: [GuestExports("shop")]
+    static class Offered
+    {
+        public static string Play(Instance plugin)
+        {
+            //@ docs/guests.md: var shop = new Shop(plugin);
+            return offers.Length + thanks;
+        }
+    }
+
     class Screens : IEventScreens
     {
         public bool OpenScreen(string name, string data)
@@ -306,6 +316,7 @@ static class Pages
             game.Window.SetResult(0);
             //@ docs/guests.md: Execution call = plugin.Begin("shop");
             Is("a plugin that waits", game.Gold, 40);
+            Is("what a plugin offers", OneClass.Offered.Play(plugin), "1you have a sword");
         }
         {
             var module = new Module(Bytes("lua.wasm"));
@@ -454,7 +465,7 @@ static class Pages
         Is("a call over frames", Debug.Lines.Last(), "84");
         {
             WasmBehaviour plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
-            //@ unity/first-plugin.md: new Shop().AddTo(plugin.Imports);
+            //@ unity/first-plugin.md: new Wallet().AddTo(plugin.Imports);
         }
         // A saved start.
         Scene.Clear();

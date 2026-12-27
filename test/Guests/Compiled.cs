@@ -1,5 +1,6 @@
 // The class Kinds for compiled guests: rust/src/lib.rs and c/guest.c with what wit-bindgen makes, and lies.wat, which is made by hand.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using WasmCore;
 using static Tests.Checks;
@@ -81,6 +82,59 @@ namespace Tests
             Same(string.Join("|", kinds.Log), "Buy?: yes/no|Sure?: ", name + ", what it asked");
             Exception e = Fails(() => guest.Begin("wait_bad").Run(1000000));
             Is(e is InvalidOperationException && e.Message == "no such page", name + ", a task that failed: " + e);
+        }
+
+        // Many calls of one plugin in slices, whose answers come at any moment. Each has to end as it does alone.
+        public static void Turns(byte[] file)
+        {
+            Kinds kinds = New();
+            var host = new GuestHost();
+            Instance guest = Start(file, kinds, host);
+            // One waits, and its answer comes while another one stands in the middle.
+            Execution first = guest.Begin("wait");
+            Is(!first.Run(1000000) && kinds.Asked.Count == 1, "the first call asks");
+            Execution second = guest.Begin("values");
+            Is(!second.Run(5000) && !second.IsWaiting, "the second one stands in the middle");
+            kinds.Asked[0].SetResult(1);
+            Is(Fails(host.Update) == null && host.IsWaiting && kinds.Asked.Count == 1, "the answer stays");
+            Is(
+                Fails(() => guest.Call("now")) is InvalidOperationException,
+                "a plain call in the middle of another one"
+            );
+            while (!second.Run(5000)) { }
+            Same(second.Result, 0L, "the line of the check in the second one");
+            host.Update();
+            Is(!first.Run(1000000) && kinds.Asked.Count == 2, "the first one goes on with its answer");
+            first.Stop();
+
+            var random = new Random(5);
+            kinds = New();
+            host = new GuestHost();
+            guest = Start(file, kinds, host, new Limits { Fuel = long.MaxValue });
+            var open = new List<Execution>();
+            int ended = 0,
+                begun = 0,
+                turns = 0,
+                answered = 0;
+            for (; ended < 100 && turns < 10000000; turns++)
+            {
+                if (begun < 100 && open.Count < 10 && random.Next(20) == 0)
+                    open.Add(guest.Begin(begun++ % 2 == 0 ? "ask" : "values"));
+                if (answered < kinds.Asked.Count && random.Next(4) == 0)
+                    kinds.Asked[answered++].SetResult(answered % 2 == 1 ? 1 : (int?)null);
+                if (random.Next(3) == 0)
+                    host.Update();
+                if (open.Count == 0)
+                    continue;
+                Execution one = open[random.Next(open.Count)];
+                if (!one.Run(random.Next(1, 20000)))
+                    continue;
+                ended++;
+                open.Remove(one);
+                Is(one.Result == 0, "a call by turns failed in line " + one.Result);
+            }
+            Same(ended, 100, "calls by turns that ended after " + turns + " slices");
+            Same(host.Objects, 0, "objects after calls by turns");
         }
 
         public static void Lies(byte[] file)
