@@ -118,7 +118,7 @@ def rethrown(text):
     """The il2cpp of Unity 2022.3 puts a catch inside of a later one that has a filter, and so its "throw;" arrives there, which C# does not do: docs/research/2026-12-27-unity-2022.md. Such a filter leaves the type out itself."""
     earlier, end = [], -1
     for m in re.finditer(r"\bcatch\s*\(([\w.]+)[^)]*\)\s*(when\s*\()?", text):
-        if end < 0 or re.sub(r"//.*", "", text[end:m.start()]).strip():
+        if end < 0 or re.sub(r"(?m)//.*|^\s*#.*", "", text[end:m.start()]).strip():
             earlier = []
         begin = text.index("{", m.end())
         if m[2]:
