@@ -43,7 +43,9 @@ The main loop hands a C# function to `Store.Further` when more than four calls s
 
 ## Tests
 
-On the fast form at a746fc2d with its jump repaired and the core at a520211f: `test/check.sh`, all right. On 306c8c56 with the core at 78f59725: `test/Safety`, `Stacks` and `Use`.
+- **On a746fc2d with its jump repaired and the core at a520211f:** `test/check.sh`; `test/il2cpp.sh safety stacks use tasks`; the 128 planted faults of `Visit`, `Interpreter`, `Pause` and `Store`. All right but two of the faults, which nobody noticed.
+- **Those two are repaired in the first patch.** One aimed at a line that only builds with modules as C# still have. The other was a gap since the cells: no test gave a module all steps that there are and let it jump far.
+- **On 306c8c56 with the core at 78f59725, as the patches stand here:** `test/Safety`, `Stacks` and `Use`, and `test/il2cpp.sh safety`.
 
 ## To take it in
 
