@@ -118,10 +118,10 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 |---|---:|---:|
 | The core alone, as sources | 64 | 55 |
 | The same with the validator | 69 | 62 |
-| Tiny: the package for modules from a server | 131 | 122 |
+| Tiny: the package for modules from a server | 130 | 122 |
 | Full: the package with all of WebAssembly 3.0 | 201 | 195 |
 
-The largest parts that a game can leave out: Services (24 KB), Typed references (24 KB), Unity components (21 KB), Objects (19 KB), SIMD (12 KB), Validator (12 KB).
+The largest parts that a game can leave out: Services (24 KB), Typed references (24 KB), Unity components (21 KB), Objects (19 KB), Validator (12 KB), SIMD (11 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 SIMD is there for modules that need it: loops with it take about as long as without.
 

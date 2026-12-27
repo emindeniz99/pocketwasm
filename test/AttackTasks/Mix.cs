@@ -43,6 +43,7 @@ sealed class Mix
     readonly List<Deed> deeds = new List<Deed>();
     readonly List<(HostCall, string)> asked = new List<(HostCall, string)>();
     readonly List<Door> doors = new List<Door>();
+    readonly List<System.Threading.Thread> threads = new List<System.Threading.Thread>();
     readonly List<(ComponentResource, string)> boxes = new List<(ComponentResource, string)>();
     int ended,
         nested;
@@ -300,6 +301,8 @@ sealed class Mix
         thread.Start();
         if (random.Next(2) == 0)
             thread.Join();
+        else
+            threads.Add(thread);
     }
 
     void Boxes()
@@ -361,6 +364,9 @@ sealed class Mix
         // What was given up still waits for its answer.
         while (asked.Count > 0)
             Give();
+        // An answer that is still on its way is not lost.
+        foreach (System.Threading.Thread thread in threads)
+            thread.Join();
         isCalling = true;
         for (int i = 0; i < 100 && !one.Run(1000000); i++) { }
         foreach (Deed deed in deeds)
@@ -394,7 +400,11 @@ sealed class Mix
                         e.GetType().Name
                         + " "
                         + e.Message.Split('\n')[0]
-                        + (Environment.GetEnvironmentVariable("WHERE") == null ? "" : e.StackTrace);
+                        + (
+                            Environment.GetEnvironmentVariable("WHERE") == null
+                                ? ""
+                                : (e as WasmTrap)?.Calls + e.StackTrace
+                        );
                 }
                 if (!end.StartsWith("right"))
                     wrong++;

@@ -101,7 +101,7 @@ namespace Published
             var game = new ComponentImports()
                 .Add("game:shop/host@1.0.0", "log", c => null)
                 .Add("game:shop/host@1.0.0", "price", c => 23u);
-            //@ docs/publish-component.md: FileCheck isOurs = Signature.Of(publicKey);
+            //@ docs/publish-component.md: var loader = new Loader(Application.persistentDataPath, Signature.Of(publicKey));
             return ((Case)plugin.Call("game:shop/shop@1.0.0#buy", "sword", 30u)).Value + " " + Downloads;
         }
     }

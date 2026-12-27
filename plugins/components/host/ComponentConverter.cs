@@ -1,5 +1,5 @@
 // Runs plugins/components/join: a component from a server becomes one ordinary module on the device, so that a game can run it without the define WASM_COMPONENTS.
-#if !WASM_NO_PAUSE && !WASM_NO_LOADER
+#if !WASM_NO_PAUSE && !WASM_NO_STACKS && !WASM_NO_LOADER
 using System;
 using System.Diagnostics;
 
@@ -27,6 +27,9 @@ namespace WasmCore.Converted
         /// <summary>The most steps for one component. The constructor sets it by the size of the files: real ones take 10 to 90 for each byte, and may take 500.</summary>
         public long MostSteps = 20000000;
 
+        /// <summary>For a game that knows the functions of the component and their types when it is built: the module looks like one that never was a component, and <see cref="ComponentInstance"/> does not take it. Use <see cref="Result"/> then.</summary>
+        public bool IsKnown;
+
         /// <param name="tool">plugins/components/join/build.sh makes it.</param>
         /// <param name="files">The component, then the plugins that it may use, such as the one for WASI 0.2.</param>
         public ComponentConverter(byte[] tool, params byte[][] files)
@@ -52,7 +55,7 @@ namespace WasmCore.Converted
                         one.Memory.Write(at, file);
                         one.Function("add").Call(at, file.Length);
                     }
-                    join = one.Function("join").Begin();
+                    join = one.Function("join").Begin(IsKnown ? 1 : 0);
                 }
                 if (Result != null)
                     return true;
@@ -109,7 +112,7 @@ namespace WasmCore.Converted
         /// <summary>Checks the module and keeps it on the device for the next start, in the place of the one before with this name.</summary>
         public ComponentModule Keep(string folder, string name)
         {
-            return new ComponentModule(Result, new Loader(folder, null).Keep(name, 0, Result));
+            return new ComponentModule(new Loader(folder, null).Keep(name, 0, Result));
         }
 
         /// <summary>The module that was made of just these files, or null.</summary>
@@ -123,7 +126,7 @@ namespace WasmCore.Converted
                 return file.Length > 16 && BitConverter.ToInt64(file, file.Length - 8) == mark;
             });
             Module module = loader.Find(name);
-            return module == null ? null : new ComponentModule(kept, module);
+            return module == null ? null : new ComponentModule(module);
         }
     }
 }
