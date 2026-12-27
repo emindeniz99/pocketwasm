@@ -14,7 +14,9 @@ static partial class Program
         var random = new Random(seed);
         var flash = new Flash();
         ends = 0;
-        int sure = 0;
+        // seen: what the check after the last end found, on a copy. It is sure when a start on the device itself came to its end: the page promises no more to an app that was killed.
+        int sure = 0,
+            seen = 0;
         string log = journal + " seed " + seed;
         for (int life = 0; life < 4; life++)
         {
@@ -25,6 +27,9 @@ static partial class Program
             bool gone = false;
             try
             {
+                if (box[".start", 0] < 0)
+                    return log + ": no start";
+                sure = seen;
                 int code = box.Run(bank, wasi, "bank", "bank.db", journal, "8");
                 if (code != 0)
                     return log + ": code " + code + " " + said;
@@ -42,7 +47,14 @@ static partial class Program
                 else if (line.Length > 0)
                     return log + ": " + line;
             bool dies = !restarts || random.Next(2) == 0;
-            log += ", life " + life + (gone ? " cut" : " whole") + " after " + sure + (dies ? ", battery" : ", killed");
+            log +=
+                ", life "
+                + life
+                + (gone ? " cut" : " whole")
+                + " after "
+                + sure
+                + (seen > sure ? ", seen " + seen : "")
+                + (dies ? ", battery" : ", killed");
             if (dies)
                 flash = flash.Dead(random);
             var looks = new StringBuilder();
@@ -58,10 +70,12 @@ static partial class Program
                 || p[1] != "5000"
                 || p[2] != "ok"
                 || int.Parse(p[0]) < sure
-                || int.Parse(p[0]) > sure + 1
+                || int.Parse(p[0]) > Math.Max(sure, seen) + 1
             )
                 return log + ": said " + sure + ", and there is " + looks;
-            sure = int.Parse(p[0]);
+            seen = int.Parse(p[0]);
+            if (dies)
+                sure = seen;
         }
         return null;
     }

@@ -59,7 +59,8 @@ static partial class Program
             Cuts(int.Parse(a[5]), int.Parse(a[6]));
             return wrong == 0 ? 0 : 1;
         }
-        Official(a[0], plugin, a.Length > 5 ? a[5] : null);
+        Official(a[0], plugin, a.Length > 5 ? a[5] : null, false);
+        Official(a[0], plugin, a.Length > 5 ? a[5] : null, true);
         Console.WriteLine("official: " + tests + " tests, " + wrong + " wrong");
         Paths();
         Files();
@@ -74,13 +75,17 @@ static partial class Program
         Room();
         Costs();
         Preview1(plugin);
-        Streams(plugin);
+        Streams(plugin, system);
+        Streams(plugin, null);
+        Alone();
+        Real();
         Linking();
         Console.WriteLine(tests + " tests, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }
 
-    static void Official(string from, Module plugin, string list)
+    // isReal: with plugins/files/RealFolder.cs, only those that have files.
+    static void Official(string from, Module plugin, string list, bool isReal)
     {
         var known = new Dictionary<string, string>();
         if (list != null)
@@ -90,20 +95,43 @@ static partial class Program
         foreach (string line in File.ReadAllLines(Path.Combine(from, "list.txt")))
         {
             string[] p = line.Split('\t');
+            string name = p[0].Substring(6).Replace("/testsuite/wasm32-wasip1", "").Replace(".wasm", "");
+            // These two set a time that is 100 nanoseconds earlier. Mono and Unity set microseconds.
+            if (
+                isReal
+                && (p[1].Length == 0 || (name == "rust/fd_filestat_set" || name == "rust/path_filestat") && Rounds())
+            )
+            {
+                known.Remove(name);
+                continue;
+            }
             var said = new StringBuilder();
             var services = new Services
             {
-                Files = system,
+                Files = p[1].Length > 0 && !isReal ? system : null,
                 Arguments = Texts(p[4]),
                 Environment = Texts(p[5]),
-                Folder = p[1].Length > 0 ? New() : null,
+                Folder = p[1].Length > 0 && !isReal ? New() : null,
                 Write = (stream, bytes) => said.Append(stream == 1 ? "" : "2:").Append(Encoding.UTF8.GetString(bytes)),
             };
+            string at = isReal ? New() : null;
+            RealFolder real = isReal ? new RealFolder(at) : null;
+            if (isReal)
+                services.More = real.AddTo;
             if (p[1].Length > 0)
             {
                 string start = Path.Combine(from, p[1]);
                 foreach (string one in Directory.GetFiles(start, "*", SearchOption.AllDirectories))
-                    services.WriteFile(one.Substring(start.Length + 1).Replace('\\', '/'), File.ReadAllBytes(one));
+                {
+                    string name_ = one.Substring(start.Length + 1);
+                    if (isReal)
+                    {
+                        Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(at, name_)));
+                        File.Copy(one, Path.Combine(at, name_));
+                    }
+                    else
+                        services.WriteFile(name_.Replace('\\', '/'), File.ReadAllBytes(one));
+                }
             }
             string got;
             try
@@ -122,7 +150,7 @@ static partial class Program
                 got = e.Kind + " " + e.Message + ": " + said;
             }
             services.Close();
-            string name = p[0].Substring(6).Replace("/testsuite/wasm32-wasip1", "").Replace(".wasm", "");
+            real?.Close();
             if (known.Remove(name))
                 Check(got != null, name + " passes, but the list says it fails");
             else
@@ -2132,7 +2160,84 @@ static partial class Program
         app.Services.Close();
     }
 
-    static void Streams(Module plugin)
+    // Without a file system C# answers, as files.c does when there is no folder: any calls in any order, and the memory after them.
+    static void Alone()
+    {
+        var said = new[] { new StringBuilder(), new StringBuilder() };
+        var both = new App[2];
+        for (int i = 0; i < 2; i++)
+        {
+            StringBuilder to = said[i];
+            int reads = 0;
+            both[i] = new App(
+                new Services
+                {
+                    Files = i == 0 ? system : null,
+                    Arguments = new[] { "p", "", "ü€😀", "half " + '\uD83D' },
+                    Environment = new[] { "a=b" },
+                    Write = (s, b) => to.Append(s).Append(':').Append(b.Length).Append(' '),
+                    Read = n => new byte[Math.Min(n, ++reads % 5 * 7)],
+                    Now = () => 77,
+                    Random = b => Array.Fill(b, (byte)b.Length),
+                }
+            );
+        }
+        string[] all =
+            "text 2 kind 1 open 4 close 2 note 2 move 5 seek 3 size 2 change 7 entry 4 info 4 times 5 random 2".Split(
+                ' '
+            );
+        long[] some = { 0, 0, 1, 1, 2, 3, 4, -1, -1, -2, 5, 64, 100, 5000, int.MaxValue, int.MinValue };
+        var random = new Random(7);
+        string bad = null,
+            log = "";
+        int answers = 0;
+        for (int i = 0; i < 20000 && bad == null; i++)
+        {
+            int k = random.Next(all.Length / 2) * 2;
+            var a = new long[all[k] == "text" ? 4 : int.Parse(all[k + 1])];
+            for (int n = 0; n < a.Length; n++)
+                a[n] = some[random.Next(some.Length)];
+            // The streams are closed sooner or later.
+            if (i % 200 == 0)
+            {
+                both[0].Services.Close();
+                both[0] = new App(both[0].Services);
+                both[1] = new App(both[1].Services);
+                log = "";
+            }
+            var got = new string[2];
+            for (int w = 0; w < 2; w++)
+                try
+                {
+                    got[w] = both[w][all[k], a] + "";
+                }
+                catch (WasmTrap e)
+                {
+                    got[w] = e.Kind + "";
+                }
+            log += all[k] + " " + string.Join(" ", a) + " = " + got[0] + "\n";
+            answers += got[0][0] != '-' && got[0][0] != 'M' ? 1 : 0;
+            if (
+                got[0] != got[1]
+                || said[0].ToString() != said[1].ToString()
+                || !both[0].Instance.Memory.Read(0, 131072).SequenceEqual(both[1].Instance.Memory.Read(0, 131072))
+            )
+                bad = log + "with the file system " + got[0] + ", without " + got[1];
+        }
+        Check(bad == null, "without a file system: " + bad);
+        Check(answers > 2000, "only " + answers + " calls said something");
+        both[1].Services.Flush();
+        both[1].Services.Close();
+        Services.End(both[1].Instance.Store);
+        string[] ends =
+        {
+            EndOf(() => new App(new Services { Folder = New() })),
+            EndOf(() => new Services { Folder = New() }.WriteFile("a", new byte[1])),
+        };
+        Check(string.Join(" ", ends) == "InvalidOperationException InvalidOperationException", string.Join(" ", ends));
+    }
+
+    static void Streams(Module plugin, Module system)
     {
         var said = new List<string>();
         var app = new App(

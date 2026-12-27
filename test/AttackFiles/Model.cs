@@ -29,8 +29,6 @@ sealed class Model
     int ids;
     List<Moment> may = new List<Moment>();
 
-    // What a file had before its app ended without a flush. A disk that refused bytes over others and forgot them can bring those back later: the page says so.
-    readonly Dictionary<int, List<byte[]>> before_ = new Dictionary<int, List<byte[]>>();
     readonly Module[] versions;
 
     // Each start takes one of the versions, as a player who gets another files.wasm and the old one again.
@@ -139,8 +137,6 @@ sealed class Model
                     .Select(x => x.Data)
                     .Distinct()
                     .ToList();
-                if (before_.TryGetValue(one.Value.Id, out var more))
-                    forms.AddRange(more);
                 int least = forms.Min(x => x.Length);
                 forms.AddRange(forgotten.Where(x => x.Id == one.Value.Id).Select(x => x.Data));
                 for (int i = 0; i < b.Length && bad == null; i++)
@@ -542,7 +538,8 @@ sealed class Model
                 : long.MaxValue;
             // Refused twice in a row, a change may be there after all, and whole: that is kind o.
             flash.Many = what == 'f' || kinds.Contains('o') ? random.Next(1, 4) : 1;
-            bool gone = false;
+            bool gone = false,
+                refused = false;
             Node of_ = null;
             int calls = random.Next(3, 30),
                 steps = what == 's' ? random.Next(calls) : -1;
@@ -584,8 +581,8 @@ sealed class Model
                         return;
                     }
                     long f = box[".flush", 0];
-                    // Only a call of the game can break off, when it has as few steps as here. Flush says it once, when something of a program was lost by it.
-                    if (f == -29 && a.Name.StartsWith("put", StringComparison.Ordinal))
+                    // Only a call of the game can break off, when it has as few steps as here, WriteFile and Flush. The next Flush says it once, when something of a program was lost by it.
+                    if (f == -29 && (a.Name == "flush" || a.Name.StartsWith("put", StringComparison.Ordinal)))
                         f = box[".flush", 0];
                     if (f < 0)
                         Fail("flush after the steps ended: " + f);
@@ -605,10 +602,17 @@ sealed class Model
                 }
                 box.Fuel = 1L << 50;
                 log[log.Count - 1] += " = " + r;
-                // The file system may have saved by itself for room, and has nothing more to do for this file.
-                if (tight && of_ != null && of_ != a.Of)
-                    a.Sure = a.Sure && a.Of == null;
-                of_ = a.Writes ?? of_;
+                // The file system may have saved by itself for room, or when a file was closed that a refused write had touched. Then a close or a sync has something to do only for the file that was written last, and after one that may have done nothing, or a refused write, for none until the next write.
+                if ((tight || refused) && of_ != null && of_ != a.Of && a.Of != null && a.Sure)
+                {
+                    a.Sure = false;
+                    of_ = new Node();
+                }
+                of_ =
+                    a.Writes == null ? of_
+                    : r < 0 ? new Node()
+                    : a.Writes;
+                refused |= a.Can && r < 0 && a.Writes != null;
                 bool faulty = flash.Hit && "fel".Contains(what) && flash.Changes >= flash.At;
                 if (faulty && !hit)
                     Faults++;
@@ -708,15 +712,6 @@ sealed class Model
             var found = Look(dies ? flash.Copy() : Again(flash), "the next start", out Moment which);
             if (found == null)
                 return;
-            if (!dies && kinds.Contains('l'))
-                foreach (Moment m in may)
-                foreach (var one in m.All.Values)
-                {
-                    if (!before_.TryGetValue(one.Id, out var list))
-                        before_[one.Id] = list = new List<byte[]>();
-                    if (!list.Contains(one.Data))
-                        list.Add(one.Data);
-                }
             Adopt(found, which);
             if (dies)
             {
