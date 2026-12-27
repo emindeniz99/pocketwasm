@@ -23,6 +23,7 @@ namespace WasmCore
             Caller = caller;
             this.type = type;
             this.at = at;
+            store.Drops(0);
         }
 
         // The module says how many there are when the import was added without a signature.
@@ -85,6 +86,7 @@ namespace WasmCore
             store.Spend(bytes.Length >> 2);
             // Two bytes for a letter, beside the copy.
             store.Fits(bytes.Length * 3L);
+            store.Drops(bytes.Length * 3L);
             return Encoding.UTF8.GetString(bytes);
         }
 

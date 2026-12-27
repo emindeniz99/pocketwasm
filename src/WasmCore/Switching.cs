@@ -302,6 +302,7 @@ namespace WasmCore
             if (crowded || !Has(bytes))
                 Collect(used);
             Take(bytes, "a continuation");
+            Drops(bytes);
             c.Bytes += bytes;
             return Outside(c);
         }

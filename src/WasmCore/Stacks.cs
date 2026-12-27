@@ -494,6 +494,7 @@ namespace WasmCore
                     bytes += c.Size * 8L;
 #endif
                 Take(bytes - c.Bytes, "a stack");
+                Drops(bytes);
                 c.Bytes = bytes;
                 c.Registers = new long[c.Size];
                 c.Frames = new int[c.Calls];

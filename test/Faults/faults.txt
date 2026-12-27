@@ -635,6 +635,16 @@ Joiner.cs
 < if (nesting > 1) return true;
 > 
 
+a joined module goes while its function calls the joiner
+Joiner.cs
+< if (one.Made == caller) return true;
+> 
+
+a joined module that failed goes with a stack that waits
+Joiner.cs
+< if (!store.Runs(all[id], caller)) Part(id, store);
+> Part(id, store);
+
 a joined module goes while it waits
 Joiner.cs
 < if (Among(one, frames, depth * 3)) return true;
@@ -657,7 +667,7 @@ Store.cs
 
 a refused module stays
 Joiner.cs
-< error = e.Message;\n\t\t\t\tstore.Part(one);
+< error = e.Message;\n\t\t\t\tGo(id, store, caller);
 > error = e.Message;
 
 what a start function makes belongs to the joined module
