@@ -28,4 +28,13 @@ P
   node "$core/plugins/components/join/join.mjs" --known "$out/join.wasm" "$out/$one.component" "$out/back.wasm"; wasm-tools print "$out/back.wasm" 2> /dev/null | sed 's/(export "wait-bad"/(export "wait_bad"/' > "$out/back.wat"
   wasm-tools parse "$out/back.wat" -o "$out/$one.wasm"; echo "$one: the plain module $(stat -c %s "$from$one.wasm") bytes, the component $(stat -c %s "$out/$one.component"), converted $(stat -c %s "$out/back.wasm")"
 done
+# The interfaces of the game go with a converted module, so that a class with [Guest] sees when its structs have changed: the plugins of shapes.sh, those that import something and say what.
+converted=0
+for one in "$out"/shapes/*.wasm; do
+  case "$one" in *-offers* | *-unsaid*) continue ;; esac
+  wasm-tools component new "$one" -o "$out/shape.component"; node "$core/plugins/components/join/join.mjs" --known "$out/join.wasm" "$out/shape.component" "$one"
+  grep -q "component-type" "$one" || { echo "WRONG ${one##*/}: the converted module does not say which structs it was made with"; exit 1; }
+  converted=$((converted + 1))
+done
+echo "$converted plugins with other structs, converted"
 dotnet "$out/program/guests.dll" "$out"

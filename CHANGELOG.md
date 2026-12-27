@@ -19,7 +19,7 @@ There is no release yet. The first one will have:
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
 - [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript or Lua, without a compiler.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
-- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin.
+- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game three to nine times as fast.
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
 - A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
@@ -29,12 +29,17 @@ There is no release yet. The first one will have:
 - An order for paused calls: no call comes in while another one of the store stands in the middle of its work, for a module of C has one heap. `Store.AnyOrder` takes it away.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
 - One class of the game for plugins in Rust, C, C++, Go and Kotlin and for scripts in JavaScript, Lua and Python, with types for editors, behind a define. The same generator writes the calls of what a plugin offers to the game.
+- A compiled plugin that was made before a struct or an enum of the game changed does not start any more, and the error names what changed. Before, it took the price for the count.
+- A hero that Unity has destroyed is null for scripts and plugins, as in C#, and a guest that still has it hears that the game has destroyed it.
 - A saved state of a script engine knows the classes of the game: after an update of the app with other members, `SavedStart` starts anew by itself. A whole number of a Lua or Python script is a `long` in C#.
 - A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs, for plugins in Kotlin, Java, Dart, OCaml and MoonBit too, with a tick in the Unity package.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, Recast, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.
 - Each template asks who gets the event: level, days since the first start, bought before or not, countries. The treasure is there once.
 - A reward has the same name on each phone of a player, and each account has files of its own. [What your server has to do](tools/scripts/docs/your-server.md) is a page.
+- A new version of the package checks each kept module again when its validator is another one or a part was taken out. Before, such a module could end in the middle of the game. An engine for scripts of another version says so at its start.
+- `SavedStart.VersionOf(text)`: another library is another start, without a number to raise.
+- An event that names a function which the game does not have does not begin, also when its script never calls it.
 - One class that runs all events of a server at a time, with one window for the player and one set of limits. `{"stop":true}` in the place of `all.json` ends them all. Modules of events that are over go from the phone.
 - Each event notes its last 20 givings with their time, for who answers players. `gather.mjs FOLDER ADDRESS` says before an upload what somebody else published meanwhile. [When your game is with players](tools/scripts/docs/after-release.md) is a page for the night, for support and for two who publish.
 - Tools beside the core: modules as C#, files for the languages that need something of their host, plugins of Extism.

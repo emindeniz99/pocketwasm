@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # compiled.sh NAME FILE.wasm SCRIPT [SHARE]: an engine of plugins/guests as C# of tools/to-csharp: the functions in which SHARE percent of the steps ran, 99, in the games of SCRIPT. Prints what run.sh prints, and what the C# adds to a game for ARM64 with -Os.
+# PROFILE=FILE: by this profile, such as plugins/guests/engines/quickjs.profile, and not by one of the games alone.
 # BRIDGE=1, after bench/guests.sh: bench/programs/Guests.cs, what a call costs.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../../bench/common.sh"; "$bench/unity.sh"; name="$1"; script="$(realpath "$3")"; tool="$project/tools/to-csharp"; work="$(mktemp -d "$BENCH/engines-compiled.XXXX")"; cp "$2" "$work/engine.wasm"
 mkdir "$work/profile" "$work/src" "$work/dll" "$work/plain"; cp "$project"/src/WasmCore/*.cs "$here/Engines.cs" "$work/profile/"
 echo '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><DefineConstants>$(DefineConstants);WASM_PROFILE</DefineConstants></PropertyGroup></Project>' > "$work/profile/profile.csproj"
 dotnet build "$work/profile" -c Release -v q -nologo -clp:NoSummary -o "$work/profile/out" > "$work/log" || { grep -m 5 error "$work/log"; exit 1; }
-dotnet "$work/profile/out/profile.dll" "$name" "$work/engine.wasm" "$script" > /dev/null
+if [ -n "${PROFILE:-}" ]; then cp "$PROFILE" "$work/engine.wasm.profile"; else dotnet "$work/profile/out/profile.dll" "$name" "$work/engine.wasm" "$script" > /dev/null; fi
 dotnet build "$tool" -c Release -v q -nologo -clp:NoSummary > "$work/log" || { grep -m 5 error "$work/log"; exit 1; }
 cp "$project"/src/WasmCore/*.cs "$work/src/"; dotnet "$tool/bin/Release/net10.0/to-csharp.dll" "$work/engine.wasm" "$work/src/Made.cs" -class Made -profile "$work/engine.wasm.profile" -share "${4:-99}"
 # shellcheck disable=SC2046 # one argument per file

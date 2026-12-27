@@ -14,10 +14,12 @@ namespace WasmCore.Generated
         readonly long[][] arguments;
         readonly long[] one = new long[1];
 
-        /// <summary>list: a line for each function, its name, a blank, and the registers. canLack: a function that is not there is an error when somebody calls it, and not now.</summary>
-        public GuestCalls(Instance guest, GuestHost host, string at, string list, bool canLack)
+        /// <summary>list: a line for each function, its name, a blank, and the registers. canLack: a function that is not there is an error when somebody calls it, and not now. types: as GuestMemory.Know has them, or null for an interface that others wrote.</summary>
+        public GuestCalls(Instance guest, GuestHost host, string at, string list, string types, bool canLack)
         {
             this.guest = guest;
+            if (types != null)
+                GuestShapes.Check(guest.Module, at, types, true);
             // Not the one for the functions that the game gives: the guest can call the game while the game calls it.
             memory = new GuestMemory(host ?? new GuestHost());
             names = list.Split('\n');

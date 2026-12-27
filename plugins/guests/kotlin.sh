@@ -14,6 +14,8 @@ if [ ! -f "$one.wasm" ]; then
   compile -ir-output-dir "$work/library" "$@"; [ -z "${NAMES:-}" ] || exit 0
   compile -Xir-produce-js -Xinclude="$work/library/plugin.klib" -Xir-dce -ir-output-dir "$work/module"
   "$BINARYEN/wasm-opt" --enable-gc --enable-simd --enable-reference-types --enable-exception-handling --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-multivalue --closed-world --inline-functions-with-loops --traps-never-happen --type-ssa -O3 -O3 --gufa -O3 --type-merging -O3 -Oz "$work/module/plugin.wasm" -o "$one.part$$"
+  # Which structs it was made with, so that the game can say when they changed: the .wit beside each .kt.
+  for file in "$@"; do [ ! -f "${file%.kt}.wit" ] || "$WASM_TOOLS" component embed "${file%.kt}.wit" "$one.part$$" -o "$one.part$$"; done
   mv "$one.part$$" "$one.wasm"
 fi
 cp "$one.wasm" "$out"

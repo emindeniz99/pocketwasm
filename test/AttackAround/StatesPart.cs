@@ -226,9 +226,9 @@ static class StatesPart
         t.Same("a state twice", i.Save().SequenceEqual(state), true);
         t.Same("a state of another module", Tests.End(() => n.Restore(state)), "WasmTrap Malformed");
         t.Same("an empty state", Tests.End(() => i.Restore(new byte[0])), "WasmTrap Malformed");
-        // The length of the shared table stands behind the ten variables of the module and the one of the neighbour, one of them twice as wide. No module can make a table or a memory smaller, so a state that does is damaged.
+        // The length of the shared table stands behind the three numbers at the start, the ten variables of the module and the one of the neighbour, one of them twice as wide. No module can make a table or a memory smaller, so a state that does is damaged.
         byte[] less = (byte[])state.Clone();
-        int at = 8 + 12 * 8;
+        int at = 12 + 12 * 8;
         t.Same("where the length of the shared table stands", BitConverter.ToInt32(less, at), 2);
         BitConverter.GetBytes(1).CopyTo(less, at);
         less = less.Take(at + 8).Concat(less.Skip(at + 12)).ToArray();

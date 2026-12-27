@@ -5,7 +5,7 @@ A script in JavaScript or Lua uses a class of your game. You need no compiler: c
 You need the package in your project: [Install](README.md#install).
 
 1. **Turn it on:** *Edit > Project Settings > WebAssembly*, tick *One class for all guests*, *Apply*.
-2. **Get the engine:** *Window > Package Manager > WebAssembly > Samples*, import *JavaScript*. In newer versions, such as 6000.3, the Package Manager is below *Window > Package Management*. It brings `quickjs.wasm`, which runs the scripts: 279 KB in the game, zipped.
+2. **Get the engine:** *Window > Package Manager > WebAssembly > Samples*, import *JavaScript*. In newer versions, such as 6000.3, the Package Manager is below *Window > Package Management*. It brings `quickjs.wasm`, which runs the scripts: 276 KB in the game, zipped.
 3. **Write the class.** Scripts can use its public members, and nothing else of your game:
 
 ```csharp Assets/ShopGame.cs
@@ -88,7 +88,7 @@ one sword, 70 gold left
 no castle: not enough gold
 ```
 
-**The same in Lua:** pull `lua.wasm` onto *Asset* and a script in Lua onto *Script*. The C# stays as it is. The file lies in `plugins/guests/engines` of the repository, 107 KB zipped.
+**The same in Lua:** pull `lua.wasm` onto *Asset* and a script in Lua onto *Script*. The C# stays as it is. The file lies in `plugins/guests/engines` of the repository, 103 KB zipped.
 
 ```lua Assets/shop.lua.txt
 shop.log("the shop is open, you have " .. shop.gold .. " gold")

@@ -220,14 +220,14 @@ static class Program
             UnityObject.Destroy(game.Ada);
             t.Check(
                 name + "a destroyed hero whose method uses Unity",
-                Get(() => s.Run(give + Code("hero.where()"))).Contains("has been destroyed"),
+                Get(() => s.Run(give + Code("hero.where()"))).Contains("the game has destroyed this Hero"),
                 Get(() => s.Run(give + Code("hero.where()")))
             );
             t.Same(name + "the script goes on after that", Get(() => s.Run(give + "1 + 1")), "2");
-            t.Note(
-                name
-                    + "a destroyed hero whose method uses only C#: heal gives "
-                    + Get(() => s.Run(give + Code("hero.heal(1)")))
+            t.Check(
+                name + "a destroyed hero whose method uses only C#",
+                Get(() => s.Run(give + Code("hero.heal(1)"))).Contains("the game has destroyed this Hero"),
+                Get(() => s.Run(give + Code("hero.heal(1)")))
             );
             // In C# the same line says that there is none.
             t.Same(name + "C#: game.Find() == null", game.Find() == null, true);

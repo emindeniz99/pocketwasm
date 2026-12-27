@@ -21,7 +21,7 @@ src/WasmCore.Guests/GuestMemory.cs
 + if (v >= count) throw Trap
 
 an object below zero
-src/WasmCore.Guests/GuestHost.cs
+src/WasmCore.Guests/ScriptHost.cs
 - return (uint)number < (uint)used ? objects[number] : null;
 + return number < used ? objects[number] : null;
 
@@ -41,12 +41,17 @@ src/WasmCore.Guests/ScriptHost.cs
 + if (code.Length < 0)
 
 a dropped object stays
-src/WasmCore.Guests/GuestHost.cs
+src/WasmCore.Guests/ScriptHost.cs
 - objects[number] = null;
 + 
 
 objects without end
-src/WasmCore.Guests/GuestHost.cs
+src/WasmCore.Guests/GuestMemory.cs
+- if (count >= host.MostObjects)
++ if (count < 0)
+
+objects without end for an engine
+src/WasmCore.Guests/ScriptHost.cs
 - if (Objects >= Places) Full();
 + if (Objects < 0) Full();
 
@@ -127,13 +132,13 @@ src/WasmCore.Guests/ScriptHost.cs
 
 objects after going back
 src/WasmCore.Guests/ScriptHost.cs
-- objects();
+- objects = (object[])objectsThen.Clone();
 + 
 
 numbers after going back
 src/WasmCore.Guests/ScriptHost.cs
-- places.Add(o, i);
-+ places.Add(o, i + 1);
+- places.Add(objects[i], i);
++ places.Add(objects[i], i + 1);
 
 nobody asks the engine to collect
 src/WasmCore.Guests/ScriptHost.cs
@@ -312,8 +317,8 @@ plugins/guests/lua.c
 
 an exception of a handler goes through the engine
 src/WasmCore.Guests/ScriptHost.cs
-- act(); } catch (Exception e) { late = late ?? e; }
-+ act(); } catch (Exception e) { late = late ?? e; throw; }
+- Failed(error); } catch (Exception e) { late = late ?? e; }
++ Failed(error); } catch (Exception e) { late = late ?? e; throw; }
 
 nobody hears of an exception of a handler
 src/WasmCore.Guests/ScriptHost.cs
@@ -347,8 +352,8 @@ src/WasmCore.Guests/GuestMemory.cs
 
 an object in a record stays
 src/WasmCore.Guests/GuestMemory.cs
-- host.Drop(number); return o;
-+ return o;
+- return Release(number);
++ return Object(number);
 
 the trap of another plugin ends this one
 src/WasmCore.Guests/GuestMemory.cs
@@ -497,8 +502,8 @@ src/WasmCore/Store.cs
 
 a guest lets go of an object as one of another class
 src/WasmCore.Guests/GuestMemory.cs
-- if (!isOne || !host.Drop(number))
-+ if (!host.Drop(number))
+- if (!isOne || Release(number) == null)
++ if (Release(number) == null)
 
 the question of a stopped call stays
 src/WasmCore.Guests/GuestHost.cs
@@ -557,8 +562,33 @@ plugins/guests/lua.c
 
 a script says of which class an object is
 plugins/guests/quickjs.c
-- if (is_ours && types[object] != member->type) return
-+ if (0) return
+- if ((!object || types[object] != member->type) &&
++ if (!object &&
+
+an object of an argument stays with the engine for ever
+plugins/guests/quickjs.c
+- if (held_count > had) release(had);
++ 
+
+a script that the game let go of an object hears something else
+plugins/guests/quickjs.c
+- if (is_ours && !number_of(self)) JS_ThrowTypeError
++ if (0) JS_ThrowTypeError
+
+a method takes anything before the dot
+plugins/guests/quickjs.c
+- else if (JS_IsUndefined(self) && g_types
++ else if (g_types
+
+undefined at the end is an argument
+plugins/guests/quickjs.c
+- while (count && JS_IsUndefined(values[count - 1])) count--;
++ 
+
+an argument that cannot cross is let through
+plugins/guests/quickjs.c
+- else if (put(values[i], 0) < 0) {
++ else if (put(values[i], 0) < -1) {
 
 a Map is an empty list
 plugins/guests/quickjs.c
@@ -602,13 +632,13 @@ src/WasmCore.Guests/Generator/GuestGenerator.cs
 
 a saved state of another version of the game goes on
 src/WasmCore.Guests/ScriptHost.cs
-- if ((int)instance.Function("guest_forget").Call() != Sum())
+- if ((int)instance.Function("guest_forget").Call() != BitConverter.ToInt32(Beginning(), 0))
 + if ((int)instance.Function("guest_forget").Call() == 0 && false)
 
-the sum of the members is always the same
+the sum of the members knows only how many letters they have
 src/WasmCore.Guests/ScriptHost.cs
-- r = unchecked(r * 31 + type.Sum);
-+ r = unchecked(r * 31);
+- sum = unchecked((sum ^ bytes[i]) * 16777619);
++ sum = unchecked(sum * 16777619);
 
 a host takes a second plugin when it calls
 src/WasmCore.Guests/GuestMemory.cs
@@ -739,3 +769,113 @@ Kotlin: the text of an error stands in another place
 test/Guests/expected/echo.kt
 - catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 8
 + catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 4
+
+a destroyed object is there for guests
+src/WasmCore.Guests/Generator/Writer.cs
+- return Shapes.CanBeGone(s.Symbol) ? s.Code + ".GuestAlive(" + v + ")" : v;
++ return v;
+
+each class pays for a look whether its objects are destroyed
+src/WasmCore.Guests/Generator/Shapes.cs
+- if (!t.GetMembers("op_Equality").IsEmpty) return true; return false;
++ if (!t.GetMembers("op_Equality").IsEmpty) return true; return true;
+
+a script uses a destroyed object
+src/WasmCore.Guests/Generator/Writer.cs
+- if (Shapes.CanBeGone(c.Symbol)) Line("GuestCheck();");
++ if (c.Root == "-") Line("GuestCheck();");
+
+a plugin uses a destroyed object
+src/WasmCore.Guests/Generator/Writer.cs
+- if (Shapes.CanBeGone(c.Symbol)) Line(on + ".GuestCheck();");
++ if (c.Root == "-") Line(on + ".GuestCheck();");
+
+a number of an earlier object finds the one at its place
+src/WasmCore.Guests/GuestMemory.cs
+- return numbers[at] == number && objects[at] != null ? at : -1;
++ return objects[at] != null ? at : -1;
+
+a new game gives the numbers of a saved state again
+src/WasmCore/Snapshot.cs
+- Given = Math.Max(Given, (int)r.Fixed(4));
++ r.Fixed(4);
+
+a state that comes back brings its numbers back
+src/WasmCore/Snapshot.cs
+- Given = Math.Max(Given, (int)r.Fixed(4));
++ Given = (int)r.Fixed(4);
+
+a place in use is given again
+src/WasmCore.Guests/GuestMemory.cs
+- while (objects[number & objects.Length - 1] != null);
++ while (number < 0);
+
+the numbers end
+src/WasmCore.Guests/GuestMemory.cs
+- caller.Given == int.MaxValue ? 1 : caller.Given + 1;
++ caller.Given + 1;
+
+more objects lose their numbers
+src/WasmCore.Guests/GuestMemory.cs
+- numbers[at] = had[i];
++ numbers[at] = i;
+
+a plugin starts whose structs have changed
+src/WasmCore.Guests/GuestShapes.cs
+- if (one.said != null)
++ if (one.said == "")
+
+nobody asks a class what its structs are
+src/WasmCore.Guests/Generator/Writer.cs
+- if (Types(c) is string types) Line(
++ if (Types(c) is string types && types == "") Line(
+
+a struct that a plugin offers can be another one
+src/WasmCore.Guests/GuestCalls.cs
+- if (types != null) GuestShapes.Check(guest.Module, at, types, true);
++ if (types == "") GuestShapes.Check(guest.Module, at, types, true);
+
+a struct counts that the plugin does not use
+src/WasmCore.Guests/GuestShapes.cs
+- else if (sort == 1 && used.ContainsKey(at + "#" + word))
++ else if (sort == 1)
+
+a struct inside of a struct can be another one
+src/WasmCore.Guests/GuestShapes.cs
+- wrong = Compare(word, its) ?? wrong;
++ wrong = Compare(word, its);
+
+an enum with a case more is another one
+src/WasmCore.Guests/GuestShapes.cs
+- here == there || isEnum && here.StartsWith(there + " ", StringComparison.Ordinal)
++ here == there
+
+a type with a longer name is another one
+src/WasmCore.Guests/GuestShapes.cs
+- isThere |= its == there;
++ isThere |= line == there;
+
+components inside of components end the process
+src/WasmCore.Guests/GuestShapes.cs
+- if (deep > 4) Unknown();
++ if (deep < 0) Unknown();
+
+a damaged section keeps a plugin from its start with another error
+src/WasmCore.Guests/GuestShapes.cs
+- catch (WasmTrap) { }
++ catch (WasmTrap e) { throw new InvalidOperationException("", e); }
+
+a small section takes much memory
+src/WasmCore.Guests/GuestShapes.cs
+- if ((left -= s.Length) < 0) Unknown();
++ if ((left -= s.Length) == 7) Unknown();
+
+a type names one that is not there
+src/WasmCore.Guests/GuestShapes.cs
+- if ((uint)type >= (uint)s.Count) Unknown();
++ if (type < 0) Unknown();
+
+a struct with many fields of a long type takes much memory
+src/WasmCore.Guests/GuestShapes.cs
+- all.Append(':').Append(Short(Value(r, s)));
++ all.Append(':').Append(Value(r, s));
