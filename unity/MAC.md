@@ -74,3 +74,11 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 4. Load a scene with the component 200 times, with `Dispose` and without. With it nothing changes. Without it the log may say that there is no room, and the page goes on.
 
 **From a server.** A signed module over https, then without the network, then with a changed byte: it runs, it runs, "the signature is wrong". `tools/sign.mjs` makes the key and signs.
+
+**A new version, and the life of an app.** Only a stand-in for Unity has seen these. On an iPhone and an Android phone, with an address that you can change:
+
+1. Version 1 runs. Put a module on the server that ends in its first frame, with *Lowest Version* above it. Version 1 runs, the Console has one red line and one yellow, and so it is without a network.
+2. Send a version that takes all memory until the phone ends the game. The next start has the version before, and the one after that tries again.
+3. Start without a network, put the app into the background, switch the network on and come back: the module starts by itself.
+4. Leave the scene in the middle of a slow download: the server sees the connection end. The same with an object that is switched off and a file without an end, which stops at *Most Megabytes*.
+5. Swipe the app away in its first second, ten times. No version is left out at the next start.
