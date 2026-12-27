@@ -9,7 +9,7 @@ using AnyTask = System.Threading.Tasks.Task;
 namespace WasmCore.Generated
 {
     /// <summary>
-    /// Values as script engines and C# hand them to each other: a byte for the kind, then the content, the lowest byte first. docs/guests.md has the list.
+    /// Values as script engines and C# hand them to each other: a byte for the kind, then the content, the lowest byte first. docs/another-engine.md has the list.
     /// <para>One object reads what came and writes what goes. A copy of what came is taken first, so nothing that the guest does later changes it.</para>
     /// </summary>
     public sealed class Packed

@@ -557,12 +557,13 @@ namespace WasmCore
             bool host = inHost,
                 ended = false,
                 counts = f.Home != null;
-            if (counts && level > most)
+            OnThread thread = here;
+            if (counts && thread.Level > thread.Most)
                 Fail.Limit(TooDeep);
             if (counts)
             {
                 nesting++;
-                level++;
+                level = ++thread.Level;
             }
 #if !WASM_NO_PAUSE
             Execution runs = running;
@@ -599,7 +600,7 @@ namespace WasmCore
                 if (counts)
                 {
                     nesting--;
-                    level--;
+                    level = --thread.Level;
                 }
 #if !WASM_NO_PAUSE
                 running = runs;

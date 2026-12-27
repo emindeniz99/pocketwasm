@@ -15,7 +15,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 
 `Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. The same command replaces it with a newer one.
 
-*Window > Package Manager > In Project > WebAssembly > Samples* has five samples. Import one, add its component to an empty object and press Play:
+*Window > Package Manager > In Project > WebAssembly > Samples* has five samples. In newer versions, such as 6000.3, the Package Manager is below *Window > Package Management*. Import one, add its component to an empty object and press Play:
 
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
@@ -27,6 +27,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 
 | You want | Read |
 |---|---|
+| your class in JavaScript or Lua, as text that you change without a build | [Your first script](first-script.md) |
 | <a id="your-first-plugin"></a>to write a plugin in C or Rust, and see it run | [Your first plugin](first-plugin.md) |
 | <a id="when-something-is-wrong"></a>to know what an error means, and which line it was | [When something is wrong](first-plugin.md#when-something-is-wrong) |
 | a new version of a plugin while players still have the old one | [A new version](../docs/new-version.md) |

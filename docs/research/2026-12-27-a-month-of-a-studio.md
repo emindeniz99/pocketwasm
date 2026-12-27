@@ -27,6 +27,17 @@ The runs showed 4 and 5. The others came up while the phone and the team were wr
 - **`daily` gives at a start of the game.** Somebody who leaves the game open for two days gets one gift.
 - **Two people who publish the same event:** the later number wins, and the signer cannot bring the older one back. The first of the two learns that only when they look.
 
+## Two phones for each player
+
+The month runs three times now: with one phone for each player, and twice with two of them that take turns.
+
+| On the server of the game | Rewards lost, or given twice | What the player notices |
+|---|---|---|
+| the bag | none | the second phone asks again and brings nothing, and has a row of days, races and reports of its own |
+| the bag, and what the events keep | none | nothing |
+
+With the names that givings had before, a count for each phone, the second phone lost rewards, and the month says so. Two phones that play in the same minute were not tried.
+
 ## Does the test see anything?
 
 Eight faults were planted, one at a time, and each month with one ends in `WRONG`: two windows at a time, no peace, gifts that are not remembered, an end that a newer order does not change, a beginning that is not looked at, a report at each failure, the clock of the phone in place of the server's, an end that is not looked at. The two about the end were seen only after the phones also wrote down which events are open.

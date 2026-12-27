@@ -87,6 +87,8 @@ public class LiveEvent : MonoBehaviour
 
 Put the module on the server first and `NAME.json` last.
 
+**Is a reward worth money, or do your players have accounts?** Then read [what your server has to do](your-server.md) before the first release.
+
 ### Many events at a time
 
 `UnityEvents.cs` in place of the script above runs all events of your server at once: it begins each when its time comes, also while the game is open, and ends it at its end or when your team takes it back. One that fails ends alone.
@@ -125,6 +127,7 @@ public class LiveEvents : MonoBehaviour
 - **One object of your game is behind all events.** Then the limits of a player count for all of them together, and only one window is open at a time: the others wait, and also give some peace after a closed one.
 - **Your game draws several badges and offers.** Each call says the name of the event that it is from. A window with `null` in place of its content goes, because its event has ended. `DemoGame` draws one of each and is for a try of one event.
 - **Players of a test build get events from another folder and server.** An order for the channel `test` in the folder of the players would take the event from them, so `approve.mjs` refuses it.
+- **A template of your own that saves a day** takes a day after tomorrow for none: `if (kept.day >= today && kept.day - today < 2) return`. Else one start with a wrong clock ends it for a year.
 
 ### Sign what the game does
 
@@ -143,7 +146,7 @@ public class LiveEvents : MonoBehaviour
 - **Do not change a signed file,** not even a space at its end or the ends of its lines. Git and some editors do that by themselves.
 - **An order that somebody changed is not signed.** The tools sign only a text that they would write themselves, and go on from no order in `live/` with a wrong signature.
 - **What a key does not prevent:** whoever holds your server can keep the newest event from players. A phone that follows its first event ever knows no number yet and takes any order that you signed. An end for each event helps against an old file that a CDN still has.
-- **Whoever holds your server says what time it is.** They can let an event go on after its end, and they can say that each start of the game is another day. Then the gifts of a day come with each start. So the most that they get is what `gifts` allows, as often as they like. For a reward that is worth something, let your own server count.
+- **Whoever holds your server says what time it is.** They can let an event go on after its end, and they can say that each start of the game is another day. Then the gifts of a day come with each start. So the most that they get is what `gifts` allows, as often as they like. For a reward that is worth something, [let your own server count](your-server.md).
 - **An event ends while the game is open too.** `DemoGame` looks at the end in each frame; do the same in your game.
 
 ## When it fails
