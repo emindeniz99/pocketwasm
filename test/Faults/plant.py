@@ -104,7 +104,7 @@ def programs():
     for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Wasi/Real.cs", "../plugins/files/RealFolder.cs", "Wasi/Device.cs", "Wasi/Raw.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"), ("files", *("AttackFiles/" + x.name for x in sorted((project / "test/AttackFiles").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs", "../samples/sqlite/Sqlite.cs", "../samples/ready/Emscripten.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
-        problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
+        problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-define:NET", "-r:%s" % (folder / "WasmCore.dll"))
         assert problem is None, problem
     return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "WasmCore.dll"]
 

@@ -51,6 +51,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Ways to pass values between a game and its plugins](2026-12-27-ways-to-pass-values.md)
 - [WebAssembly, or what else could carry the plugins](2026-12-27-webassembly-or-what.md)
 - [What a script's call of the game costs, in bytes and in time](2026-12-27-what-a-script-call-costs.md)
+- [Where the time of an event goes](2026-12-27-where-an-event-goes.md)
 - [Where an event saves](2026-12-27-where-an-event-saves.md)
 - [Why did the event not start on this phone?](2026-12-27-why-did-it-not-start.md)
 

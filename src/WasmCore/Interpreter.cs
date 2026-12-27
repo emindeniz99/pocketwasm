@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace WasmCore
 {
@@ -65,6 +66,15 @@ namespace WasmCore
 
         void Compile(Function f)
         {
+            KeptCode kept = f.Home.Kept;
+            FunctionCode made = kept == null ? null : Volatile.Read(ref kept.All[f.Number]);
+            if (made != null)
+            {
+                Spend(made.Steps);
+                Take(made.Code.Length * 8L, "code");
+                f.Take(made);
+                return;
+            }
             // One that needed much, or that failed, is not kept.
             Compiler c = compiler ?? new Compiler(this);
             compiler = null;

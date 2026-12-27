@@ -8,6 +8,7 @@ There is no release yet. The first one will have:
 
 - WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
 - Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where.
+- A `Module` keeps the code of its functions for its next instance, so an event that starts again takes a third of the time. `script.Prepare()` makes that code ahead, also on another thread.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
 - `Services`: files, time and streams for programs. Its file system is a module, `files.wasm`, that you give to `Services.Files`. `Flush` puts on the disk what a program wrote and did not close; call it when the game goes to the background. One `Services` for a folder and one thread at a time: a second one gets an exception. `Services.End` says that a program with `Begin` ended. A program without files needs no `files.wasm`, and the tick *Files for programs* takes the files out.
 - `plugins/files/RealFolder.cs` gives your own programs a real folder.

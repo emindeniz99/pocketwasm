@@ -64,6 +64,9 @@ namespace WasmCore
         internal int Start,
             End;
 
+        // Which one it is of those that the file has code for.
+        internal int Number;
+
         // After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
         internal long[] Code;
 

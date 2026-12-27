@@ -15,6 +15,9 @@ namespace WasmCore
     {
         public static readonly NameHash Compare = new NameHash();
 
+        // Refuses what is no text. Not in Reader: with a static field there, IL2CPP asks in each of its methods whether the class is ready.
+        public static readonly UTF8Encoding Strict = new UTF8Encoding(false, true);
+
         readonly ulong secret = (ulong)Guid.NewGuid().GetHashCode() << 32 | (uint)Guid.NewGuid().GetHashCode() | 1;
 
         public bool Equals(string x, string y)
@@ -43,6 +46,12 @@ namespace WasmCore
 #if !WASM_NO_SIMD
         // The upper half of the last constant of 128 bits.
         public long High;
+#endif
+
+        // The operands of the last constant, and the upper halves of vectors, which fields of an object can need. Constant writes each before it reads it.
+        public long[] Values = new long[2];
+#if !WASM_NO_GC
+        public long[] Highs = new long[2];
 #endif
 
         public Reader(byte[] bytes, int start, int end)
@@ -78,8 +87,20 @@ namespace WasmCore
             return h;
         }
 
+        // Most numbers have one byte. The others have a method of their own, so that this one needs no registers to save.
         [MethodImpl(MethodImplOptions.NoInlining)]
         public int U()
+        {
+            int p = P,
+                x;
+            if (p >= End || (x = b[p]) > 127)
+                return Longer();
+            P = p + 1;
+            return x;
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        int Longer()
         {
             int r = 0;
             for (int s = 0; ; s += 7)
@@ -113,6 +134,12 @@ namespace WasmCore
         [MethodImpl(MethodImplOptions.NoInlining)]
         public long S(int bits)
         {
+            int one;
+            if (P < End && (one = b[P]) < 128)
+            {
+                P++;
+                return one << 25 >> 25;
+            }
             long r = 0;
             for (int s = 0; ; s += 7)
             {
@@ -171,7 +198,7 @@ namespace WasmCore
                 at = Skip(n);
             try
             {
-                return new UTF8Encoding(false, true).GetString(b, at, n);
+                return NameHash.Strict.GetString(b, at, n);
             }
             catch (ArgumentException)
             {
@@ -293,7 +320,9 @@ namespace WasmCore
 
         public int Next(Module m)
         {
-            int op = Byte();
+            if (P >= End)
+                Fail.Malformed("unexpected end");
+            int op = b[P++];
             X = Y = 0;
             W = 0;
             if (op >= Op.FirstLoad && op <= Op.LastStore)
@@ -517,7 +546,7 @@ namespace WasmCore
             const bool wide = false;
 #endif
             // It has up to 64 bits in the file for each memory.
-            long offset = Large();
+            long offset = P < End && b[P] < 128 ? b[P++] : Large();
             X = (int)offset;
             if ((ulong)offset > uint.MaxValue)
             {
