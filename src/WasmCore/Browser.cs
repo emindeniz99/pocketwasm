@@ -429,6 +429,7 @@ namespace WasmCore
         internal byte[] Read(long at, int length)
         {
             store.Fits(length);
+            store.Drops(length);
             var r = new byte[length];
             WasmBrowserRead(handle, (int)at, ref r[0], length);
             return r;

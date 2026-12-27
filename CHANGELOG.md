@@ -21,3 +21,4 @@ There is no release yet. The first one will have:
 - One class that runs all events of a server at a time, with one window for the player and one set of limits.
 - Tools beside the core: modules as C#, files for the languages that need something of their host, plugins of Extism.
 - For WebGL games a tick that lets the browser's own engine run a module, 14 to 19 times as fast as the interpreter, within the same limits.
+- In WebGL a module that makes C# throw away memory without end stops in a `Limit`, before the page is full.
