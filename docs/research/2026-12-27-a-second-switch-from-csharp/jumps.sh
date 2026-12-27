@@ -20,17 +20,19 @@ static class Program
 }
 C
 traced() { # APP TO ARGUMENTS...
-  local app="$1" to="$2" at size base ranges n=0 jumps=0; shift 2
+  local app="$1" to="$2" at size base ranges starts n=0 jumps=0; shift 2
   read -r at size <<< "$(llvm-nm -S "$app/app" | awk '/ Store_Run_/ { print $1, $2; exit }')"
-  for _ in 1 2 3 4 5 6; do
+  # qemu puts the program at one of several places. The right one is where the first instruction that is traced is the first one of the function.
+  for _ in $(seq 20); do
     (cd "$app" && "${qemu[@]}" -d page -D "$to.log" ./app "$modules" C fib 2 > /dev/null) || true
     base="$(awk '/^[0-9a-f]+-.*r--/ { print; exit }' "$to.log" | cut -d- -f1)"
     ranges="$(for d in -0x8200000 0 0x8200000; do printf '0x%x+0x%x,' $((0x$base + d + 0x$at)) $((0x$size)); done)"
-    mkfifo "$to.pipe"; perl -ne 'if (m{^Trace [^/]*/([0-9a-f]+)/}) { my $p = hex $1; $n++; $j++ if $p != $q + 4; $q = $p } END { print $n + 0, " ", $j + 0, "\n" }' < "$to.pipe" > "$to.count" & local counter=$!
+    starts="$(for d in -0x8200000 0 0x8200000; do printf '%x ' $((0x$base + d + 0x$at)); done)"
+    mkfifo "$to.pipe"; STARTS="$starts" perl -ne 'if (m{^Trace [^/]*/([0-9a-f]+)/}) { my $p = hex $1; if (!$n) { $right = grep { hex($_) == $p } split / /, $ENV{STARTS} } $n++; $j++ if $p != $q + 4; $q = $p } END { print $right ? $n : 0, " ", $j + 0, "\n" }' < "$to.pipe" > "$to.count" & local counter=$!
     (cd "$app" && "${qemu[@]}" -one-insn-per-tb -d exec,nochain -dfilter "${ranges%,}" -D "$to.pipe" ./app "$modules" "$@" > "$to.said"); wait $counter || true
     rm "$to.pipe"; read -r n jumps < "$to.count"; [ "$n" = 0 ] || break
   done
-  echo "$n" > "$to"; echo "$jumps" > "$to.jumps"
+  [ "$n" != 0 ] || echo "NOT COUNTED: $*" >&2; echo "$n" > "$to"; echo "$jumps" > "$to.jumps"
 }
 names=(); apps=()
 for one in "$@"; do
