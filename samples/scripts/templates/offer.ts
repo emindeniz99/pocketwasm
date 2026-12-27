@@ -53,6 +53,11 @@ export async function touched(): Promise<void> {
   if (answer === 0 && offer !== null) {
     if (coins() < price) await showWindow({ title: settings.title, text: fill(settings.tooFew, price - coins()), picture: null, buttons: ["OK"] })
     else {
+      // The price can have changed while the player looked. A game has sold an offer when its price is paid, so that is the one of the window again.
+      if (offer.price !== price) {
+        offer.price = price
+        showOffer(offer, secondsLeft)
+      }
       save("pays " + offer.id)
       pay(price)
       giveReward(offer.id, items)
