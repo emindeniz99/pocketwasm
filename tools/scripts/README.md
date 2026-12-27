@@ -169,6 +169,8 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 
 [JZ](https://github.com/dy/jz) 1.0.3 is the usual way. [scriptc](https://github.com/vercel-labs/scriptc) 0.6.0 by Vercel Labs takes only strict TypeScript, calls itself experimental, and frees memory while a call runs.
 
+**Credits:** each module holds code of JZ, which is under the MIT licence. Put [its notice](../../unity/THIRD-PARTY-NOTICES.md) where your game names the work of others.
+
 | | JZ | scriptc |
 |---|---|---|
 | installed | 18 MB, and TypeScript | 1.1 GB, and zig |
