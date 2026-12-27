@@ -14,7 +14,7 @@ mkdir "$out/Runtime/Components"; cp "$project"/src/WasmCore.Components/*.cs "$ou
 # The same with WASM_GUESTS. Unity runs the generator for this assembly and each one that refers to it. Built from a copy, for other builds of it that run now.
 mkdir "$out/Runtime/Guests" "$out/Runtime/Analyzers"; cp "$project"/src/WasmCore.Guests/*.cs "$out/Runtime/Guests/"
 built="$(mktemp -d)"; trap 'rm -rf "$built"' EXIT; cp "$project"/src/WasmCore.Guests/Generator/*.cs* "$built/"
-dotnet build "$built" -c Release -nologo -v q -clp:NoSummary -o "$built/bin" > "$built/log" || { cat "$built/log"; exit 1; }
+dotnet build "$built" -c Release -p:DebugType=none -nologo -v q -clp:NoSummary -o "$built/bin" > "$built/log" || { cat "$built/log"; exit 1; }
 cp "$built/bin/WasmCore.Guests.Generator.dll" "$out/Runtime/Analyzers/"
 # Unity gives it to a game for a browser, and that takes of it only what C# calls: nothing without the symbol WASM_BROWSER.
 mkdir "$out/Runtime/Browser"; cp "$here/Browser/WasmBrowser.jslib" "$out/Runtime/Browser/"
