@@ -1,6 +1,6 @@
 # Attacks on the bindings for guests
 
-Round eight, 2026-12-26, against `feat/csharp-wasm-bindings` at `5567fdcb7`. The code is in [test/AttackGuests](../../test/AttackGuests). Each fault has a test that fails, and a line in [known.txt](../../test/AttackGuests/known.txt) with its place and cause. I changed nothing in `src` or `plugins`.
+2026-12-26, against the bindings at `5567fdcb7`. The code is in [test/AttackGuests](../../test/AttackGuests). Each fault has a test that fails, and a line in [known.txt](../../test/AttackGuests/known.txt) with its place and cause. I changed nothing in `src` or `plugins`.
 
 I ran 643 checks with .NET 10. 129 of them fail; many share a cause. The 231 checks of plugins and scripts gave the same on Mono 6.8 and with Unity's IL2CPP at `-O3` and High stripping. The one test that counts the garbage of C# says nothing there.
 

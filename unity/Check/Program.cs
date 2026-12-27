@@ -808,7 +808,7 @@ static class Program
                 + shows("[ ] Programs for threads (")
                 + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True 3"
+            "True False True True True 4"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
