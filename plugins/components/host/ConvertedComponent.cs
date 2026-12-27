@@ -2027,7 +2027,11 @@ namespace WasmCore.Converted
                 int i = 0;
                 foreach (byte one in bytes)
                 {
-                    all[isUtf16 ? i / 2 : i] |= (char)(isUtf16 && (i & 1) == 1 ? one << 8 : one);
+                    // Not "? one << 8 : one": il2cpp makes a byte of it, and the upper half is gone.
+                    int part = one;
+                    if (isUtf16 && (i & 1) == 1)
+                        part <<= 8;
+                    all[isUtf16 ? i / 2 : i] |= (char)part;
                     i++;
                 }
                 return new string(all);
