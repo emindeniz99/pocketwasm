@@ -240,7 +240,7 @@ namespace WasmCore
         // A paused call that takes much of the stack moves away, so that it does not end others.
         void Aside()
         {
-            if (nesting == 0 && (depth > limits.Depth >> 1 || top > Stack.Length >> 1))
+            if (nesting == 0 && (depth > limits.Depth >> 1 || top > limits.Registers >> 1))
                 MakeRoom(null);
         }
 
@@ -274,7 +274,7 @@ namespace WasmCore
             }
             if (x == null || x.Apart < 0)
                 return moved;
-            if (top + x.Size > Stack.Length || depth + x.Calls / 3 > limits.Depth + 1)
+            if (top + x.Size > limits.Registers || depth + x.Calls / 3 > limits.Depth + 1)
                 Fail.Limit("call stack exhausted");
             Together(x);
             Array.Copy(x.Registers, 0, Stack, top, x.Size);

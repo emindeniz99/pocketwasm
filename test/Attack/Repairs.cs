@@ -93,9 +93,8 @@ static class Repairs
                     0,
                     Repeat(50, 0x41, 1, 0x24, 0),
                     0x0B,
-                    0x03,
-                    0x40,
-                    0x0B
+                    // A loop that goes back until the variable is 0 again, for only there somebody looks at the fuel.
+                    Join(0x03, 0x40, 0x23, 0, 0x41, 1, 0x6A, 0x41, 3, 0x71, 0x24, 0, 0x23, 0, 0x0D, 0, 0x0B)
                 )
                 .Add(6, I32, 1, 0x41, 0, 0x0B)
                 .Export("f", 0, 1)

@@ -603,21 +603,19 @@ namespace WasmCore
                 case Op.ArrayNewDefault:
                     Give(op, Pop(), t.Id);
                     break;
-                // The last number stands in the next instruction.
+                // The last number stands behind it.
                 case Op.ArrayNewFixed:
                     if (Y < 0)
                         Fail.Invalid("type mismatch");
                     Take(Y);
                     Give(op, L + n, t.Id);
-                    Emit(Op.Nop, 0, Y, 0);
-                    last = cn - 2;
+                    More(0, 0, Y, 0);
                     break;
                 case Op.ArrayNewData:
                 case Op.ArrayNewElem:
                     Take(2);
                     Give(op, L + n, t.Id);
-                    Emit(Op.Nop, 0, Y, 0);
-                    last = cn - 2;
+                    More(0, 0, Y, 0);
                     break;
                 case Op.ArrayGet:
                 case Op.ArrayGet + 1:
@@ -659,13 +657,7 @@ namespace WasmCore
                     {
                         // Compilers like to cast again what a jump just found to be of the type. That counts only when no other jump comes here: one that does has tested nothing.
                         int r = Top();
-                        if (
-                            cn == 0
-                            || target == cn
-                            || code[cn - 1].Op != Op.BrOnCastFail
-                            || code[cn - 1].A != r
-                            || code[cn - 1].B != Y
-                        )
+                        if (target == cn || leaped != cn - 2 || jump != Op.BrOnCastFail || jumpA != r || jumpB != Y)
                             Emit(Op.RefCast, 0, r, Y);
                     }
                     break;

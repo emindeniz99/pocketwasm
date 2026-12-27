@@ -16,9 +16,9 @@ Compiler.cs
 > ;
 
 a set changes the target of an instruction that is not the last one
-Compiler.cs
-< i.B = y;\n\t\t\tlast = -1;
-> i.B = y;
+Cells.cs
+< Put((uint)(op | d << 8 | a << 20) | (long)c << 32); last = -1;
+> Put((uint)(op | d << 8 | a << 20) | (long)c << 32);
 
 an if keeps operands as copies of variables
 Compiler.cs
@@ -27,18 +27,18 @@ Compiler.cs
 
 a loop keeps operands as copies of variables
 Compiler.cs
-< case Op.Loop: { Flush(n);
-> case Op.Loop: {
+< loops++; Flush(n);
+> loops++;
 
 the opposite of a comparison without sign
 Compiler.cs
-< if (!when) op = op < 2 ? op ^ 1 : op < 4 ? op + 6
-> if (!when) op = op < 2 ? op ^ 1 : op < 4 ? op + 4
+< jump = first + (op < 2 ? op ^ 1 : op ^ 6);
+> jump = first + (op < 2 ? op ^ 1 : op == 3 ? 4 : op ^ 6);
 
 a jump that is not made still moves its value
 Compiler.cs
-< if (Still(l)) { Jump(jump, jumpA, jumpB, l); return; }\n\t\t\tint over = cn;
-> if (!Still(l) && l.Takes == 1 && l.Kind != Op.Nop) Copy(L + l.Height, Pop());\n\t\t\tif (Still(l)) { Jump(jump, jumpA, jumpB, l); return; }\n\t\t\tint over = cn;
+< if (Still(l)) { Jump(jump, jumpA, jumpB, l); return; } Turn();
+> if (!Still(l) && l.Takes == 1 && l.Kind != Op.Nop) Copy(L + l.Height, Pop()); if (Still(l)) { Jump(jump, jumpA, jumpB, l); return; } Turn();
 
 several values of a jump go to the wrong height
 Compiler.cs
@@ -47,8 +47,8 @@ Compiler.cs
 
 the last target of a jump table
 Compiler.cs
-< Emit(Op.BrTable, 0, register, count);
-> Emit(Op.BrTable, 0, register, count - 1);
+< Put(Op.BrTable, plus & Cell.Most, In(register, 0), count);
+> Put(Op.BrTable, plus & Cell.Most, In(register, 0), count - 1);
 
 a label after a jump forgets how many operands there are
 Compiler.cs
@@ -56,19 +56,19 @@ Compiler.cs
 > for (int i = 1; i < k; i++) Push(L + n, 0);\n\t\t\tclean = n;
 
 a comparison before a label becomes part of a jump after it
-Compiler.cs
-< chain = before; }\n\t\t\tlast = -1;
-> chain = before; }
+Cells.cs
+< Aim(chain, cn); last = -1;
+> Aim(chain, cn);
 
 select takes the wrong one
 Compiler.cs
-< Give(Op.Select, yes, no);
-> Give(Op.Select, no, yes);
+< Give(Op.Select, yes, In(no, 1) |
+> Give(Op.Select, no, In(yes, 1) |
 
 a store swaps its operands
 Compiler.cs
-< if (op >= Op.FirstStore) Emit(op, X, at, value);
-> if (op >= Op.FirstStore) Emit(op, X, value, at);
+< Put(op, In(value, 1), In(at, 0), X);
+> Put(op, In(at, 0), In(value, 1), X);
 
 reinterpreting is not free: a float keeps half of a register
 Compiler.cs
@@ -77,7 +77,7 @@ Compiler.cs
 
 variables do not start with 0
 Interpreter.cs
-< for (int k = f.Type.Params.Length; k < f.Locals; k++) s[fp + k] = 0;
+< for (int k = f.Given; k < f.Locals; k++) s[fp + k] = 0;
 > ;
 
 the type of an indirect call is not checked
@@ -87,18 +87,18 @@ Interpreter.cs
 
 the memory of the other module stays after a call
 Interpreter.cs
-< c = f.Code; m = f.Home.Main.Words;
-> c = f.Code;
+< m = f.Main.Words;\n#if WASM_PROFILE\nCount(f, Fuel - pc);
+> \n#if WASM_PROFILE\nCount(f, Fuel - pc);
 
 a memory that grew is not looked at again
 Interpreter.cs
-< s[fp + i.D] = Grow(f.Home, i.B, s[fp + i.A]); m = f.Home.Main.Words; break;
-> s[fp + i.D] = Grow(f.Home, i.B, s[fp + i.A]); break;
+< r[Cell.A(i)]); m = f.Main.Words; break;
+> r[Cell.A(i)]); break;
 
 an address with its offset wraps around at 32 bits
 Interpreter.cs
-< case 0x28: case 0x2A: case 0x34: { long e = (uint)s[fp + i.A] + (long)(uint)i.B;
-> case 0x28: case 0x2A: case 0x34: { long e = (uint)((int)s[fp + i.A] + i.B);
+< case 0x28: case 0x2A: case 0x34: { long e = (uint)r[Cell.A(i)] + (long)(uint)(i >> 32);
+> case 0x28: case 0x2A: case 0x34: { long e = (uint)((int)r[Cell.A(i)] + (int)(i >> 32));
 
 8 bits without sign are read with it
 Interpreter.cs
@@ -107,13 +107,13 @@ Interpreter.cs
 
 32 bits without sign in 64 are read with it
 Interpreter.cs
-< s[fp + i.D] = (uint)((e & 3) == 0
-> s[fp + i.D] = (int)((e & 3) == 0
+< r[Cell.D(i)] = (uint)((e & 3) == 0
+> r[Cell.D(i)] = (int)((e & 3) == 0
 
 a store of 8 bits clears its neighbours
 Interpreter.cs
-< w = w & ~(0xFF << k) | ((int)s[fp + i.B] & 0xFF) << k;
-> w = ((int)s[fp + i.B] & 0xFF) << k;
+< w = w & ~(0xFF << k) | ((int)r[Cell.D(i)] & 0xFF) << k;
+> w = ((int)r[Cell.D(i)] & 0xFF) << k;
 
 a store of 16 bits at the end of a word
 Interpreter.cs
@@ -122,8 +122,8 @@ Interpreter.cs
 
 a jump table beyond its end
 Interpreter.cs
-< k < (uint)i.B ? k : (uint)i.B
-> k <= (uint)i.B ? k : 0
+< k < (uint)(i >> 32) ? k : (uint)(i >> 32)
+> k <= (uint)(i >> 32) ? k : 0
 
 memory.copy forgets to check where it reads
 Interpreter.cs
@@ -147,18 +147,18 @@ Interpreter.cs
 
 shift by more than the bits
 Interpreter.cs
-< case 0x89: { ulong x = (ulong)s[fp + i.A]; int k = (int)s[fp + i.B] & 63;
-> case 0x89: { ulong x = (ulong)s[fp + i.A]; int k = (int)s[fp + i.B] & 31;
+< int k = (int)r[Cell.B(i)] & 63;
+> int k = (int)r[Cell.B(i)] & 31;
 
 i64.extend_i32_u keeps the sign
 Interpreter.cs
-< case 0xAD: s[fp + i.D] = (uint)s[fp + i.A];
-> case 0xAD: s[fp + i.D] = (int)s[fp + i.A];
+< case 0xAD: r[Cell.D(i)] = (uint)r[Cell.A(i)];
+> case 0xAD: r[Cell.D(i)] = (int)r[Cell.A(i)];
 
 i64.extend16_s forgets the sign
 Interpreter.cs
-< case 0xC1: case 0xC3: s[fp + i.D] = (short)s[fp + i.A];
-> case 0xC1: case 0xC3: s[fp + i.D] = (ushort)s[fp + i.A];
+< case 0xC1: case 0xC3: r[Cell.D(i)] = (short)r[Cell.A(i)];
+> case 0xC1: case 0xC3: r[Cell.D(i)] = (ushort)r[Cell.A(i)];
 
 copysign takes the wrong sign
 Numerics.cs
@@ -302,18 +302,18 @@ Validator.cs
 
 a jump does not pay its way: fuel
 Interpreter.cs
-< case Op.Br: Fuel += i.D - pc; pc = i.D; break;
-> case Op.Br: pc = i.D; break;
+< Fuel += go; pc += go;
+> pc += go;
 
 a loop does not look at the fuel
 Interpreter.cs
-< if (Fuel < pc) { Stop(f, pc, fp); return; } break;
+< if (Fuel < pc || (uint)pc >= (uint)c.Length) { if (go >= 0 && (uint)pc < (uint)c.Length) break; Stop(f, pc, fp); return; } break;
 > break;
 
 a jump table charges the code that it leaves out
 Interpreter.cs
-< Fuel += go - pc; pc = go;
-> pc = go;
+< go += 1 + (int)(c[pc + go] >> 32); } goto Taken;
+> go += 1 + (int)(c[pc + go] >> 32); } Fuel -= Math.Abs(go); goto Taken;
 
 fuel that a stopped call left
 Store.cs
@@ -466,8 +466,8 @@ Imports.cs
 > 
 
 the code of a function while it is made
-Compiler.cs
-< store.Room(cn * 32L);
+Cells.cs
+< store.Room(cn * 24L);
 > 
 
 exceptions that a module keeps
@@ -537,8 +537,8 @@ Wasi.cs
 
 a comparison takes a constant although a jump brings something else
 Compiler.cs
-< if (jumpB >= L && last > 0 && target != last &&
-> if (jumpB >= L && last > 0 &&
+< constantIn >= L && target != last)
+> constantIn >= L)
 
 a clause of a block that a tail call left
 Interpreter.cs
@@ -595,11 +595,6 @@ Pause.cs
 < if (nesting > 0) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
 > if (nesting > 1) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
 
-a deep call above a paused one
-Store.cs
-< if (depth > limits.Depth) Fail
-> if (depth > limits.Depth + 5) Fail
-
 what an instruction takes more than a run has ends the call
 Interpreter.cs
 < if (left >= 0) { Fuel = 0; return; }
@@ -617,7 +612,7 @@ Store.cs
 
 a paused call that stands deep ends others
 Pause.cs
-< if (nesting == 0 && (depth > limits.Depth >> 1 || top > Stack.Length >> 1))
+< if (nesting == 0 && (depth > limits.Depth >> 1 || top > limits.Registers >> 1))
 > if (false)
 
 a file that cannot be read now
@@ -637,7 +632,7 @@ TwoPlaces.cs
 
 a joined module that is gone keeps the bytes of its code
 Store.cs
-< long bytes = f.Code.Length * 16L;
+< long bytes = f.Code.Length * 8L;
 > long bytes = 0;
 
 a joined module that is gone keeps its places
@@ -772,7 +767,7 @@ Memories.cs
 
 memory 0 is not back after an access to another one
 Memories.cs
-< void Reached() { if (M != 0) Emit(Op.UseMemory, 0, 0, 0); }
+< void Reached() { if (M != 0) Put(Op.UseMemory, 0, 0, 0); }
 > void Reached() { }
 
 the length of a copy between two kinds of memory
@@ -1036,8 +1031,8 @@ Compiler.cs
 > 
 
 code that grows is not counted until it is whole
-Compiler.cs
-< store.Room(cn * 32L);
+Cells.cs
+< store.Room(cn * 24L);
 > 
 
 clauses are not counted until the code is whole
@@ -1387,13 +1382,13 @@ Interpreter.cs
 
 a division does not say its place
 Interpreter.cs
-< At(f, pc); s[fp + i.D] = Numerics.Rare(
-> s[fp + i.D] = Numerics.Rare(
+< At(f, pc); r[Cell.D(i)] = Numerics.Rare(
+> r[Cell.D(i)] = Numerics.Rare(
 
 the rare operations do not say their place
 Interpreter.cs
-< long[] s = Stack; At(f, pc);
-> long[] s = Stack;
+< long[] s = Stack; At(f, pc++);
+> long[] s = Stack; pc++;
 
 an empty place in a table says the last place
 Interpreter.cs
@@ -1404,11 +1399,6 @@ a function of another type says the last place
 Interpreter.cs
 < if (f.TypeId != (target & 0xFFFFF)) Trap(caller, pc, "indirect call type mismatch");
 > if (f.TypeId != (target & 0xFFFFF)) Fail.Trap("indirect call type mismatch");
-
-a copy of memory does not say its place
-Interpreter.cs
-< At(f, pc); Range(
-> Range(
 
 a call through a table says the function that it calls
 Interpreter.cs
@@ -1431,7 +1421,7 @@ Trace.cs
 > offsets[places[k]]
 
 the places of a function begin behind the operation
-Compiler.cs
+Cells.cs
 < places[cn] = here;
 > places[cn] = P;
 
@@ -1524,6 +1514,141 @@ waiting gives back the steps of the whole function
 Pause.cs
 < Fuel -= pc;
 > ;
+
+a > b is b < a: the operands stay as they are
+Compiler.cs
+< Give(op - 2, y, In(x, 1));
+> Give(op - 2, x, In(y, 1));
+
+the same for floating point
+Compiler.cs
+< Give(op - 1, y, In(x, 1));
+> Give(op - 1, x, In(y, 1));
+
+the opposite of a < b with registers is not b <= a
+Compiler.cs
+< jumpA = jumpB; jumpB = a;
+> ;
+
+a constant on the left counts as one on the right
+Compiler.cs
+< if (constantIn != jumpA) return; other = jumpB; if (op == 2 || op == 3)
+> if (constantIn != jumpA) return; other = jumpB; if (false)
+
+x <= c is x < c
+Compiler.cs
+< op -= 2; } if (distant
+> } if (distant
+
+x <= the largest number is never true
+Compiler.cs
+< if (++value == 0 && op == 5) return;
+> ++value;
+
+the largest number < x is always true
+Compiler.cs
+< if (++value == 0 && op == 3) return;
+> ++value;
+
+a constant of more than 16 bits in a jump
+Compiler.cs
+< if (distant || (short)value != value) return;
+> if (distant) return;
+
+a jump of more than 16 bits
+Cells.cs
+< if ((short)to != to) distant = again = true;
+> ;
+
+more registers than the window
+Compiler.cs
+< far = again = true;
+> ;
+
+a register behind the window is not brought
+Cells.cs
+< Put(Op.CopyIn, Cell.Far + which, 0, register);
+> ;
+
+a result behind the window stays inside
+Cells.cs
+< Put(op, Cell.Far, a, c); Put(Op.CopyOut, 0, Cell.Far, d);
+> Put(op, Cell.Far, a, c);
+
+variables behind the window lie in the four for copies
+Compiler.cs
+< X += 4;
+> ;
+
+the window does not fit behind the last register
+Store.cs
+< new long[limits.Registers + Cell.Window]
+> new long[limits.Registers + 16]
+
+the stack is as long as its array
+Store.cs
+< if (end > limits.Registers)
+> if (end > Stack.Length)
+
+two constants that agree in 32 bits are one
+Compiler.cs
+< if (kept[i] == value)
+> if ((int)kept[i] == (int)value)
+
+one constant too many
+Compiler.cs
+< if (keptCount == room) return -1;
+> if (keptCount == room) return L - room;
+
+the constants of a function are not brought
+Interpreter.cs
+< if (constants != null)
+> if (false)
+
+a second copy joins one that a jump comes behind
+Cells.cs
+< if (copyAt == cn - 1 && target != cn && !far)
+> if (copyAt == cn - 1 && !far)
+
+an addition joins a jump that others come to
+Cells.cs
+< sumAt == cn - 1 && target != cn && !distant
+> sumAt == cn - 1 && !distant
+
+an addition into another variable joins a jump
+Cells.cs
+< if ((byte)x == Op.AddConst && Cell.A(x) == register)
+> if ((byte)x == Op.AddConst)
+
+a sum that is a variable too is taken back
+Compiler.cs
+< if (last < 0 || gives != v[n - 1] ||
+> if (last < 0 ||
+
+a table of jumps forgets the upper bits of a constant
+Compiler.cs
+< if (c << 32 - bits >> 32 - bits != c) return Pop();
+> ;
+
+a table of jumps forgets the constant
+Compiler.cs
+< Put(Op.BrTable, plus & Cell.Most,
+> Put(Op.BrTable, 0,
+
+a global variable forgets the constant
+Interpreter.cs
+< Globals[Cell.D(i)] = (int)r[Cell.A(i)] + (int)(i >> 32);
+> Globals[Cell.D(i)] = (int)r[Cell.A(i)];
+
+a sum with a global variable takes another one
+Compiler.cs
+< code[last] >> 32 << 20 |
+> code[last] >> 32 << 21 |
+
+a shifted operand gives the wrong neighbour
+Compiler.cs
+< Give(Op.AddShifted, of == n ? second : first,
+> Give(Op.AddShifted, first,
 
 a paused call stays where another one runs
 Pause.cs
@@ -1662,8 +1787,8 @@ Interpreter.cs
 
 resume says 1 at a suspend
 Stacks.cs
-< new Ins { Op = Op.Const },
-> new Ins { Op = Op.Const, A = 1 },
+< Op.Return, Op.Const, Op.Return,
+> Op.Return, Op.Const | 1L << 32, Op.Return,
 
 a stack that ended stays
 Interpreter.cs
@@ -1712,7 +1837,7 @@ Stacks.cs
 
 a stack comes back where there is no room
 Stacks.cs
-< if (most > Stack.Length || depth + c.Calls / 3 > limits.Depth) Fail.Limit("call stack exhausted");
+< if (most > limits.Registers || depth + c.Calls / 3 > limits.Depth) Fail.Limit("call stack exhausted");
 > ;
 
 the first stack at the deepest place
@@ -1727,7 +1852,7 @@ Pause.cs
 
 an exception that leaves a stack leaves it open
 Stacks.cs
-< Resume.Regions = new[] { new Region { To = 1, Pc = 5, At = 1, Reference = true } };
+< Resume.Regions = new[] { new Region { To = 1, Pc = 6, At = 1, Reference = true } };
 > 
 
 the code of a joined module goes while a stack of it stands
@@ -1747,8 +1872,8 @@ Stacks.cs
 
 a stack comes back where only its last function has room
 Stacks.cs
-< if (most > Stack.Length ||
-> if (end > Stack.Length ||
+< if (most > limits.Registers ||
+> if (end > limits.Registers ||
 
 C# makes a memory larger for a module and nobody pays
 Memory.cs
@@ -1787,8 +1912,8 @@ Stacks.cs
 
 a stack that waits says that it suspended itself
 Stacks.cs
-< Stands(d, depth == d ? fp + 1 : fp + f.Frame, 7).Waits = p;
-> Stands(d, depth == d ? fp + 1 : fp + f.Frame, 3).Waits = p;
+< Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+> Stands(d, depth == d ? fp + 1 : fp + f.Frame, 4).Waits = p;
 
 a wait of a stack holds up the whole call
 Stacks.cs
@@ -1850,6 +1975,41 @@ Module.cs
 < version == 0x1000D
 > version == 0x2000D
 
+the first call of a function finds old numbers in its variables
+Store.cs
+< Array.Clear(Stack, variables, f.Locals - f.Given);
+> ;
+
+the same for the upper halves of vectors
+Store.cs
+< if (f.Wide) Array.Clear(High(), variables, f.Locals - f.Given);
+> ;
+
+the first call of a function does not bring its constants
+Store.cs
+< if (f.Constants != null) Array.Copy(
+> if (false) Array.Copy(
+
+the first call of a function costs nothing
+Store.cs
+< if ((Fuel -= f.Cost) >= 0)
+> if (Fuel >= 0)
+
+a function goes on without fuel after its first call
+Store.cs
+< Stop(f, 0, fp); return false;
+> return true;
+
+a function whose code went away has a size
+Store.cs
+< f.Frame = Function.Unmade;
+> ;
+
+a jump takes the constant of a variable, which stays as it was
+Compiler.cs
+< constantAt == last - 1 && constantIn >= L && target != last
+> constantAt == last - 1 && target != last
+
 a memory that could not grow is not named when the module gives up
 Memory.cs
 < Store.Refused = true;
@@ -1889,3 +2049,88 @@ one that was given up below others stays in the pile
 Pause.cs
 < y.Before = x.Before;
 > y.Before = y.Before;
+
+a jump does not look whether it stays in the code
+Interpreter.cs
+< if (Fuel < pc || (uint)pc >= (uint)c.Length)
+> if (Fuel < pc)
+
+nobody looks whether a function goes on inside of its code
+Interpreter.cs
+< Go:\n if ((uint)pc >= (uint)c.Length) { Stop(f, pc, fp); return; }
+> Go:
+
+a constant of two cells goes on behind the code
+Interpreter.cs
+< r[Cell.D(i)] = c[pc++]; goto Look;
+> r[Cell.D(i)] = c[pc++]; break;
+
+a call of C# goes on behind the code
+Interpreter.cs
+< m = f.Main.Words; goto Look;
+> m = f.Main.Words; break;
+
+a run stops at a jump forward
+Interpreter.cs
+< if (go >= 0 && (uint)pc < (uint)c.Length) break; Stop
+> Stop
+
+a place below 0 counts as one in the code
+Interpreter.cs
+< if (go >= 0 && (uint)pc < (uint)c.Length) break;
+> if (go >= 0 && pc < c.Length) break;
+
+a run stops behind a long operation
+Interpreter.cs
+< Look: if ((uint)pc >= (uint)c.Length)
+> Look: if (Fuel < pc || (uint)pc >= (uint)c.Length)
+
+a long operation goes on behind the code
+Interpreter.cs
+< pc = go;
+> pc = go; if (pc > 0) break;
+
+a function with a loop pays twice for its translation
+Compiler.cs
+< store.Spend(f.End - f.Start);
+> store.Spend(2 * (f.End - f.Start));
+
+a jump out of the code pauses and never ends
+Interpreter.cs
+< if ((uint)pc >= (uint)f.Code.Length) Fail.Trap("a jump out of the code");
+> ;
+
+a function does not end in a cell that stays
+Compiler.cs
+< var made = new long[cn + 1];
+> var made = new long[cn];
+
+a jump that took a sum looks like a sum to the next one
+Cells.cs
+< y = c; sumAt = -3;
+> y = c;
+
+a jump takes a comparison whose result is not its condition
+Compiler.cs
+< bool isHere = last >= 0 && gives == v[i];
+> bool isHere = last >= 0;
+
+an addition takes the shift of something else
+Compiler.cs
+< if (gives == v[of])
+> if (v[of] >= L)
+
+a sum with a constant takes a global variable that is not its operand
+Compiler.cs
+< && last >= 0 && gives == v[n - 1] && (byte)
+> && last >= 0 && (byte)
+
+the second of two copies reads before the first one wrote
+Interpreter.cs
+< r[Cell.D(i)] = r[Cell.A(i)]; r[Cell.E(i)] = r[Cell.B(i)];
+> { long both = r[Cell.B(i)]; r[Cell.D(i)] = r[Cell.A(i)]; r[Cell.E(i)] = both; }
+
+a piece of the memory is shorter than its places say
+Memory.cs
+< = new int[Piece >> 2];
+> = new int[(Piece >> 2) - 1];

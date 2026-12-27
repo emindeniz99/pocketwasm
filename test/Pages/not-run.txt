@@ -5,7 +5,7 @@ docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
 docs/how-it-works.md | 20 02 | the same
 docs/how-it-works.md | local.get $s    [i32] | the same
-docs/how-it-works.md |       Op        D  A  B | the same
+docs/how-it-works.md |       Op        D  A  C | the same
 docs/languages.md | wasm-opt -all | needs Binaryen; test/Languages/run.sh translates files with it
 docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
