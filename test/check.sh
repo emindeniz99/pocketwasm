@@ -114,8 +114,6 @@ if part languages; then
   start published "$here/Published/run.sh"; wait_for published
   start write-component python3 "$here/Pages/pages.py" own; wait_for write-component
   start language-components "$here/LanguageComponents/run.sh"; wait_for language-components
-fi
-if part languages; then
   # What a server can bring to a game with Tiny, in the languages that are built here.
   start later env HAVE=1 "$here/Later/run.sh"; wait_for later
 fi

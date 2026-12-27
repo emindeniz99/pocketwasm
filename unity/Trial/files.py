@@ -1,7 +1,7 @@
-# files.py WORK CACHE MODULES PROJECT COMMIT TO, for make.sh: all files that the tests of the app read, in one: a line "LENGTH NAME" and the bytes, for each. Also what the events begin with.
+# files.py WORK CACHE MODULES PROJECT COMMIT TO, or files.py later SERVER COMMIT TO, for make.sh: all files that the tests of the app read, in one: a line "LENGTH NAME" and the bytes, for each. Also what the events begin with.
 import json, os, re, subprocess, sys
 
-work, cache, modules, project, commit, to = sys.argv[1:]
+*_, commit, to = sys.argv[1:]
 pack = open(to + "/Assets/StreamingAssets/trial.pack", "wb")
 count = 0
 
@@ -23,6 +23,14 @@ def folder(path, name):
     for at, _, files in os.walk(path, followlinks=True):
         for f in sorted(files):
             add(name + "/" + os.path.relpath(at + "/" + f, path), read(at + "/" + f))
+
+
+if sys.argv[1] == "later":
+    folder(sys.argv[2], "later")
+    add("about.txt", "engine " + commit + ", with Tiny")
+    add("only.txt", "")
+    sys.exit()
+work, cache, modules, project = sys.argv[1:5]
 
 
 def small(path):

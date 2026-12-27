@@ -2,6 +2,7 @@
 # make.sh PROJECT: writes a Unity project with the app that tries the engine on a device: the package, the programs of test/ as they are, all files that they read, and the script that builds it. PROJECT is a new folder.
 # ONLY="speed ready-code": the app tries only these parts. The project has all files the same.
 # WITH_PYTHON=1: with Python as an engine for scripts, which takes some minutes and 500 MB the first time.
+# TINY=1: another app, with the ticks of Tiny and only test/Later in it: what a server can bring to a game that is in the shops.
 # It needs what test/check.sh and test/il2cpp.sh need, and runs where they do. Nothing of Unity is in the project.
 set -euo pipefail
 case "${1:-}" in ''|-*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
@@ -10,6 +11,15 @@ here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../.." && pwd)"; tes
 [ ! -e "$1" ] || { echo "$1 is there already" >&2; exit 1; }
 mkdir -p "$1/Assets/Trial/Editor" "$1/Assets/StreamingAssets" "$1/Assets/Resources/trial" "$1/Assets/Resources/events" "$1/Packages" "$cache"; to="$(cd "$1" && pwd)"; work="$(mktemp -d "$cache/trial.XXXX")"
 commit="$(git -C "$project" log -1 --format='%h of %cs' 2> /dev/null || echo unknown)"; [ -z "$(git -C "$project" status --porcelain -- "$project" 2> /dev/null)" ] || commit="$commit, with changes"
+
+if [ -n "${TINY:-}" ]; then
+  package="$to/Packages/com.emindeniz99.csharp-wasm-core"; "$project/unity/stage.sh" "$package" > /dev/null; server="$(FILL=1 "$test/Later/run.sh" | tail -1)"
+  python3 "$here/files.py" later "$server" "$commit" "$to"
+  mkdir "$to/Assets/Trial/Game"; cp "$test"/Later/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"; cp "$here"/{Trial,Later}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
+  echo "WASM_TRIAL;$(python3 "$project/unity/parts.py" tiny)" > "$to/Assets/Trial/defines.txt"; python3 "$here/sources.py" only "$to/Assets/Trial"
+  echo '{"dependencies": {"com.unity.modules.androidjni": "1.0.0", "com.unity.modules.imgui": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0"}}' > "$to/Packages/manifest.json"
+  echo "$to: $(du -m "$to/Assets/StreamingAssets/trial.pack" | cut -f1) MB of files, engine $commit, with Tiny"; exit
+fi
 
 # The files, side by side.
 filled() { FILL=1 "$test/$1/run.sh" 2> "$work/$1.log" | tail -1 > "$work/$1" || { echo "test/$1/run.sh:" >&2; tail -5 "$work/$1.log" >&2; return 1; }; }
