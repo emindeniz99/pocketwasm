@@ -47,6 +47,7 @@
     (func (export "say") (param $n i32) (param $bytes i32) (result i32) (loop $l (drop (call $text (i32.const 1048576) (local.get $bytes))) (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))) (i32.const 7))
     (func (export "add") (param i32) (result i32) (call $add (local.get 0)))
     (func (export "late") (param i32) (result i32) (call $late (local.get 0)))
+    (func (export "add-late") (param i32) (result i32) (call $late (call $add (local.get 0))))
     (func (export "mixed") (param i32) (result i32) (call $fire (call $mdoor (i32.const 5))))
     (func (export "mixed-end") (param i32) (result i32) (call $dgun (call $mdoor (i32.const 5))) (i32.const 0))
     ;; a door that is dropped while a slow function still has it
@@ -63,7 +64,7 @@
   (func (export "after") (result u32) (canon lift (core func $i "after")))
   (func (export "begin") (param "n" u32) (result u32) (canon lift (core func $i "begin"))) (func (export "give-up") async (param "n" u32) (result u32) (canon lift (core func $i "give-up"))) (func (export "again") async (param "n" u32) (result u32) (canon lift (core func $i "again")))
   (func (export "feed") (param "n" u32) (param "b" u32) (result u32) (canon lift (core func $i "feed"))) (func (export "say") (param "n" u32) (param "b" u32) (result u32) (canon lift (core func $i "say")))
-  (func (export "add") (param "n" u32) (result u32) (canon lift (core func $i "add"))) (func (export "late") (param "n" u32) (result u32) (canon lift (core func $i "late")))
+  (func (export "add") (param "n" u32) (result u32) (canon lift (core func $i "add"))) (func (export "late") (param "n" u32) (result u32) (canon lift (core func $i "late"))) (func (export "add-late") (param "n" u32) (result u32) (canon lift (core func $i "add-late")))
   (func (export "mixed") (param "n" u32) (result u32) (canon lift (core func $i "mixed"))) (func (export "mixed-end") (param "n" u32) (result u32) (canon lift (core func $i "mixed-end"))) (func (export "lent") async (param "n" u32) (result u32) (canon lift (core func $i "lent")))
   (func (export "never") async (param "n" u32) (result u32) (canon lift (core func $i "never"))) (func (export "breaks") (param "n" u32) (result u32) (canon lift (core func $i "breaks")))
   (func (export "doors") (param "n" u32) (result u32) (canon lift (core func $i "doors")))
