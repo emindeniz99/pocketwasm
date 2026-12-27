@@ -139,7 +139,7 @@ dotnet run --project week
 
 ```text
 [Open the chest?]
-event3.js stays out: ReferenceError: gmae is not defined
+event3.js stays out: event3.js:2:1: ReferenceError: gmae is not defined
 version 2 at visit 42 with 3 keys
 version 1 hears yes at visit 41
 0 old versions
