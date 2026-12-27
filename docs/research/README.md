@@ -10,6 +10,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A module may not end the page](2026-12-27-a-module-may-not-end-the-page.md)
 - [A month of a studio](2026-12-27-a-month-of-a-studio.md)
 - [A new version of the core](2026-12-27-a-new-version-of-the-core.md)
+- [A second engine, only for tests: built, and left out](2026-12-27-a-second-engine.md)
 - [A second switch in the main loop, written by a script](2026-12-27-a-second-switch-from-csharp.md)
 - [A simulated world](2026-12-27-a-simulated-world.md)
 - [The bindings, a third look: by accident](2026-12-27-bindings-by-accident.md)
@@ -57,7 +58,9 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Ways to pass values between a game and its plugins](2026-12-27-ways-to-pass-values.md)
 - [WebAssembly, or what else could carry the plugins](2026-12-27-webassembly-or-what.md)
 - [What a script's call of the game costs, in bytes and in time](2026-12-27-what-a-script-call-costs.md)
+- [Where the time of an event goes](2026-12-27-where-an-event-goes.md)
 - [Where an event saves](2026-12-27-where-an-event-saves.md)
+- [Where joined work meets](2026-12-27-where-joined-work-meets.md)
 - [Why did the event not start on this phone?](2026-12-27-why-did-it-not-start.md)
 
 ## 2026-12-26

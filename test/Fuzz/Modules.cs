@@ -248,7 +248,10 @@ namespace Fuzz
             try
             {
                 using Process p = Process.Start(
-                    new ProcessStartInfo("wasm-tools", "validate -f=wasm3,-custom-descriptors,-threads " + file)
+                    new ProcessStartInfo(
+                        "wasm-tools",
+                        "validate -f=wasm3,custom-page-sizes,memory-control,-custom-descriptors,-threads " + file
+                    )
                     {
                         RedirectStandardError = true,
                     }

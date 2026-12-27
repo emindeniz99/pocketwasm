@@ -855,10 +855,10 @@ static class Script
                     its.Run(Of("1", "return 1", "1"));
             });
         // A quarter more than now. A new engine may need other numbers.
-        tests.Check("steps of a start", start < int.Parse(Of("1400000", "330000", "800000")), start + "");
+        tests.Check("steps of a start", start < int.Parse(Of("1010000", "299000", "776000")), start + "");
         tests.Check(
             "steps of 1,000 scripts",
-            thousand < int.Parse(Of("35000000", "10000000", "86000000")),
+            thousand < int.Parse(Of("16000000", "9070000", "74400000")),
             thousand + ""
         );
         tests.Note("1,000 scripts: " + most.ToString("0") + " ms");

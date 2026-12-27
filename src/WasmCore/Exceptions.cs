@@ -79,7 +79,7 @@ namespace WasmCore
 #if !WASM_NO_SIMD
                 wide |= tag != null && tag.Type.Wide;
 #endif
-                store.Spend(k);
+                Spend(k);
                 for (; k > 0; k--)
                     Push(L + n, 0);
                 Go(l);

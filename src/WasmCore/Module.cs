@@ -175,6 +175,9 @@ namespace WasmCore
         internal Segment[] Elements = new Segment[0],
             Data = new Segment[0];
 
+        // The code that the last instance made of its functions.
+        internal KeptCode Kept;
+
         // Two for each function that is not imported: where its code starts and ends.
         internal int[] Bodies = new int[0];
         internal int Start = -1,
@@ -656,18 +659,24 @@ namespace WasmCore
         // Works out a constant. Without an instance it only finds its end and the functions in it.
         internal long Constant(Reader r, Instance instance)
         {
-            var v = new long[2];
+            // A module has hundreds of constants.
+            long[] v = r.Values;
 #if !WASM_NO_GC
-            // The upper halves of vectors, which fields of an object can need.
-            var high = new long[2];
+            long[] high = r.Highs;
 #endif
             for (int n = 0; ; )
             {
                 if (n == v.Length)
-                    Array.Resize(ref v, n * 2);
+                {
+                    Array.Resize(ref r.Values, n * 2);
+                    v = r.Values;
+                }
 #if !WASM_NO_GC
                 if (n == high.Length)
-                    Array.Resize(ref high, n * 2);
+                {
+                    Array.Resize(ref r.Highs, n * 2);
+                    high = r.Highs;
+                }
 #if !WASM_NO_SIMD
                 if (n > 0)
                     high[n - 1] = r.High;

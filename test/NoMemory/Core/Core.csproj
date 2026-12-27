@@ -9,6 +9,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Inside.cs;../../Safety/Build.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs;../../../src/WasmCore.Components/*.cs" />
-    <Compile Include="../../../plugins/components/host/ComponentTasks.cs;../../../plugins/components/host/ConvertedComponent.cs" />
+    <Compile Include="../../../plugins/components/host/ConvertedComponent.cs" />
   </ItemGroup>
 </Project>
