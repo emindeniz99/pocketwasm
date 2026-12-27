@@ -54,7 +54,7 @@ Read on 2026-12-26 in their sources, papers and blog posts. "Fits us" means: saf
 Three conclusions:
 
 1. **Slots and translation at the first call are right.** Every fast interpreter without its own machine code arrived there. Titzer's in-place interpreter comes near them only with hand-written machine code: without a jump table of its own the older one of WAMR takes more than twice the time.
-2. **What makes wasm3 and wasmi 2.0 faster than us is the way from one instruction to the next,** and C# cannot say it. I was half wrong there: when the `switch` is one block without a check, clang writes the jump behind each case for x64, though not for ARM64. [More](2026-12-26-cells-in-the-core.md#the-read-without-a-check).
+2. **What makes wasm3 and wasmi 2.0 faster than us is the way from one instruction to the next,** and C# cannot say it. I was half wrong there: when the `switch` is one block without a check, clang writes the jump behind each case for x64, though not for ARM64. [More](2026-12-26-cells-in-the-core.md#the-check-of-the-next-cell).
 3. **Our instruction was the largest of its kind.** wasmi went from 16 to 8 bytes, JavaScriptCore halved its own.
 
 ## 2. What our instructions are

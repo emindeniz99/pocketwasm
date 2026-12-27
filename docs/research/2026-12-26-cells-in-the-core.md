@@ -9,12 +9,12 @@ It puts two trials of 2026-12-26 together: [the cells](2026-12-26-is-our-fast-fo
 | Time on a Moto G Play 2024, 22 programs ([measured on the device](2026-12-26-combined-form-on-devices.md), with an earlier state) | 100 | **69** |
 | Time on the large core of an M2, the same | 100 | **91** |
 | Time on this PC, 25 programs | 100 | **73** |
-| Single operations of an ARM64 processor in the main loop, QuickJS | 100 | **58** |
-| Memory for the steps of all of QuickJS | 2,275 KB | **1,035 KB** |
-| the same for one event | 360 KB | **167 KB** |
+| Single operations of an ARM64 processor in the main loop, QuickJS | 100 | **59** |
+| Memory for the steps of all of QuickJS | 2,275 KB | **1,049 KB** |
+| the same for one event | 360 KB | **169 KB** |
 | Until QuickJS is there, its file known | 6.6 ms | 5.8 ms |
 
-**One thing to decide:** in a build for a phone, the main loop reads its next step without asking C# whether the place exists. That is worth 10 % of the time on a PC and 5 to 15 % of the operations on ARM64. [What can go wrong](#the-read-without-a-check) is below. Two deleted lines bring the check back.
+**The main loop never reads outside of the code, whatever the compiler does wrong.** An earlier state of this branch left that check out and trusted the compiler. The check is in another place now, where it costs nothing on x64 and 1 to 5 % of the operations on ARM64. [How](#the-check-of-the-next-cell) is below.
 
 ---
 
@@ -41,36 +41,36 @@ Each part went in alone, and stayed only when it was worth its bytes. Time: `ben
 
 ## Time
 
-x64, `-O3`, four alignments of the blocks in the main loop, three rounds by turns, the best of each. The core before is 110af101. The mean of each alignment alone is 0.724 to 0.734, so this is no luck of the place.
+x64, `-O3`, four alignments of the blocks in the main loop, three rounds by turns, the best of each. The core before is 651448e7. The mean of each alignment alone is 0.723 to 0.728, so this is no luck of the place. The last column is another run of the same day.
 
-| ms | core before | now | now, with the check |
+| ms | core before | now | with the check at each cell |
 |---|---:|---:|---:|
-| C loop | 22.4 (1.00) | 16.5 (0.73) | 17.4 (0.77) |
-| C fib | 2.04 (1.00) | 1.67 (0.82) | 1.95 (0.96) |
-| C sieve | 11 (1.00) | 8.31 (0.75) | 8.56 (0.78) |
-| C planets | 4.55 (1.00) | 2.89 (0.64) | 3.24 (0.71) |
-| C matrix | 7.52 (1.00) | 4.9 (0.65) | 5.83 (0.77) |
-| C checksum | 6.25 (1.00) | 3.57 (0.57) | 4.92 (0.79) |
-| C sort | 3.5 (1.00) | 2.49 (0.71) | 2.87 (0.82) |
-| C particles | 4.05 (1.00) | 2.96 (0.73) | 3.37 (0.83) |
-| QuickJS starts | 12.2 (1.00) | 11.6 (0.95) | 11.8 (0.97) |
-| JS fib(20) | 26.2 (1.00) | 19.6 (0.75) | 21.4 (0.82) |
-| JS 20,000 objects | 169 (1.00) | 118 (0.70) | 130 (0.77) |
-| JS entities | 6.6 (1.00) | 4.71 (0.71) | 5.22 (0.79) |
-| JS vectors | 8.4 (1.00) | 5.96 (0.71) | 6.43 (0.77) |
-| JS particles | 3.52 (1.00) | 2.58 (0.73) | 2.79 (0.79) |
-| JS path | 7.51 (1.00) | 5.71 (0.76) | 6.06 (0.81) |
-| JS events | 15.6 (1.00) | 12.2 (0.78) | 12.9 (0.83) |
-| JS inventory | 6.67 (1.00) | 5.1 (0.76) | 5.47 (0.82) |
-| JS results | 8.11 (1.00) | 5.88 (0.73) | 6.45 (0.80) |
-| JS behaviour | 1.57 (1.00) | 1.15 (0.73) | 1.27 (0.81) |
-| JS parse | 8.43 (1.00) | 6.75 (0.80) | 7.11 (0.84) |
-| JZ fib | 9.37 (1.00) | 7.93 (0.85) | 9.26 (0.99) |
-| JZ loop | 154 (1.00) | 99.3 (0.65) | 108 (0.70) |
-| JZ objects | 33.4 (1.00) | 22.8 (0.68) | 26.8 (0.80) |
-| JZ text | 249 (1.00) | 174 (0.70) | 205 (0.82) |
-| JZ event | 13.2 (1.00) | 9.06 (0.69) | 10.8 (0.82) |
-| **mean** | **1.00** | **0.728** | 0.812 |
+| C loop | 23.1 (1.00) | 16.5 (0.72) | 17.2 (0.75) |
+| C fib | 2.09 (1.00) | 1.69 (0.81) | 1.91 (0.92) |
+| C sieve | 11.2 (1.00) | 8.04 (0.72) | 8.53 (0.77) |
+| C planets | 4.54 (1.00) | 2.8 (0.62) | 3.25 (0.72) |
+| C matrix | 7.51 (1.00) | 4.95 (0.66) | 5.92 (0.79) |
+| C checksum | 6.11 (1.00) | 3.67 (0.60) | 4.87 (0.80) |
+| C sort | 3.5 (1.00) | 2.55 (0.73) | 2.79 (0.80) |
+| C particles | 4.05 (1.00) | 3.03 (0.75) | 3.39 (0.84) |
+| QuickJS starts | 12.3 (1.00) | 11.5 (0.93) | 11.6 (0.95) |
+| JS fib(20) | 26.5 (1.00) | 19.6 (0.74) | 21.3 (0.81) |
+| JS 20,000 objects | 169 (1.00) | 117 (0.69) | 128 (0.77) |
+| JS entities | 6.72 (1.00) | 4.71 (0.70) | 5.2 (0.79) |
+| JS vectors | 8.44 (1.00) | 5.9 (0.70) | 6.42 (0.78) |
+| JS particles | 3.53 (1.00) | 2.56 (0.73) | 2.78 (0.80) |
+| JS path | 7.48 (1.00) | 5.68 (0.76) | 6.05 (0.82) |
+| JS events | 15.6 (1.00) | 12 (0.77) | 12.8 (0.83) |
+| JS inventory | 6.64 (1.00) | 5.07 (0.76) | 5.46 (0.83) |
+| JS results | 8.1 (1.00) | 5.88 (0.73) | 6.47 (0.81) |
+| JS behaviour | 1.58 (1.00) | 1.15 (0.73) | 1.27 (0.81) |
+| JS parse | 8.35 (1.00) | 6.74 (0.81) | 7.08 (0.85) |
+| JZ fib | 9.25 (1.00) | 8.15 (0.88) | 9.04 (0.97) |
+| JZ loop | 154 (1.00) | 99.2 (0.64) | 109 (0.71) |
+| JZ objects | 33.8 (1.00) | 22.7 (0.67) | 26.4 (0.79) |
+| JZ text | 251 (1.00) | 171 (0.68) | 203 (0.81) |
+| JZ event | 13.2 (1.00) | 9.21 (0.70) | 10.6 (0.81) |
+| **mean** | **1.00** | **0.725** | 0.812 |
 
 Nothing got slower. "QuickJS starts" is mostly reading and checking the file, which did not change.
 
@@ -80,25 +80,25 @@ Nothing got slower. "QuickJS starts" is mostly reading and checking the file, wh
 
 ARM64 instructions of the main loop (`count.sh`, `-O3`):
 
-| | core before | now | now, with the check |
-|---|---:|---:|---:|
-| C loop 6000 | 1,014,519 (1.00) | 468,329 (0.46) | 543,355 (0.54) |
-| C fib 14 | 328,967 (1.00) | 250,792 (0.76) | 266,543 (0.81) |
-| C sort 150 | 1,158,659 (1.00) | 655,780 (0.57) | 709,558 (0.61) |
-| C planets 50 | 1,572,356 (1.00) | 730,756 (0.46) | 805,046 (0.51) |
-| QuickJS small-script | 49,405,293 (1.00) | 28,586,272 (0.58) | 31,189,164 (0.63) |
-| Lua small-script | 39,763,261 (1.00) | 23,343,981 (0.59) | 25,529,474 (0.64) |
-| Event offer | 3,240,204 (1.00) | 1,968,986 (0.61) | 2,150,706 (0.66) |
-| Event hunt | 16,035,498 (1.00) | 9,622,811 (0.60) | 10,543,658 (0.66) |
+| | core before | now | with a check at each cell | with a mask | without a check |
+|---|---:|---:|---:|---:|---:|
+| C loop 6000 | 1,014,519 | 492,329 (0.49) | 543,352 (0.54) | 514,837 (0.51) | 468,326 (0.46) |
+| C fib 14 | 328,967 | 254,207 (0.77) | 266,540 (0.81) | 259,461 (0.79) | 250,789 (0.76) |
+| C sort 150 | 1,158,659 | 670,548 (0.58) | 709,555 (0.61) | 691,210 (0.60) | 655,777 (0.57) |
+| C planets 50 | 1,572,356 | 740,411 (0.47) | 805,043 (0.51) | 773,145 (0.49) | 730,753 (0.46) |
+| QuickJS small-script | 49,405,293 | 29,367,213 (0.59) | 31,189,161 (0.63) | 30,091,860 (0.61) | 28,586,269 (0.58) |
+| Lua small-script | 39,763,261 | 24,001,507 (0.60) | 25,529,471 (0.64) | 24,616,320 (0.62) | 23,343,978 (0.59) |
+| Event offer | 3,240,204 | 2,019,459 (0.62) | 2,150,312 (0.66) | 2,068,155 (0.64) | 1,968,983 (0.61) |
+| Event hunt | 16,035,498 | 9,869,573 (0.62) | 10,543,643 (0.66) | 10,119,163 (0.63) | 9,622,788 (0.60) |
 
 ## Memory and starts
 
 | KB for all functions | before | now |
 |---|---:|---:|
-| QuickJS | 2,275 | **1,035** |
-| Lua | 993 | **464** |
-| `offer` / `daily` / `wheel` | 360 / 395 / 360 | **167 / 183 / 167** |
-| `questions` / `hunt` | 398 / 421 | **185 / 196** |
+| QuickJS | 2,275 | **1,049** |
+| Lua | 993 | **469** |
+| `offer` / `daily` / `wheel` | 360 / 395 / 360 | **169 / 186 / 169** |
+| `questions` / `hunt` | 398 / 421 | **188 / 199** |
 
 The stack of each store is 32 KB longer, 64 with vectors.
 
@@ -115,31 +115,46 @@ Translating takes 9 to 35 % longer, and a script that runs only once does not br
 
 ## Size
 
-The core alone, without the package, by `bench/size.sh`, ARM64, stripping High if nothing else is said, zipped, in bytes. *Everything* is without a define. *Before* is 110af101:
+The core alone, without the package, by `bench/size.sh`, ARM64, stripping High if nothing else is said, zipped, in bytes. *Everything* is without a define. *Before* is 651448e7:
 
 | | `-O3` before | now | `-Os` before | now |
 |---|---:|---:|---:|---:|
-| the smallest core | 56,278 | 58,334 (+2,056) | 52,071 | 53,791 (+1,720) |
-| with the validator | 63,335 | 65,619 (+2,284) | 58,179 | 60,116 (+1,937) |
-| everything | 185,435 | 188,061 (+2,626) | 166,288 | 167,990 (+1,702) |
-| the smallest core, stripping Minimal | 62,215 | 65,859 (+3,644) | 55,723 | 58,523 (+2,800) |
-| with the validator, stripping Minimal | 70,361 | 73,633 (+3,272) | 62,285 | 66,326 (+4,041) |
-| everything, stripping Minimal | 196,275 | 199,719 (+3,444) | 178,875 | 181,506 (+2,631) |
+| the smallest core | 57,129 | 59,312 (+2,183) | 52,041 | 54,335 (+2,294) |
+| with the validator | 63,918 | 67,040 (+3,122) | 58,871 | 60,932 (+2,061) |
+| everything | 186,301 | 189,138 (+2,837) | 167,728 | 169,691 (+1,963) |
+| the smallest core, stripping Minimal | 60,272 | 65,177 (+4,905) | 55,846 | 58,387 (+2,541) |
+| with the validator, stripping Minimal | 70,306 | 72,839 (+2,533) | 62,518 | 66,142 (+3,624) |
+| everything, stripping Minimal | 198,347 | 201,198 (+2,851) | 181,637 | 183,340 (+1,703) |
 
-`test/grows.sh` looks at the DLL, which grew by 5.6 to 6.1 KB: most of it is C# code of the compiler, for the steps that it joins. The main loop got smaller.
+`test/grows.sh` looks at the DLL, which grew by 4.6 KB: most of it is C# code of the compiler, for the steps that it joins. The main loop got smaller.
 
-The machine code hardly grew: from 0.9 KB less to 2.2 KB more before it is zipped, by build. `Store.Run` went from 14.2 to 7.7 KB at `-O3`, and the compiler took that place. The rest is names in the metadata, 0.5 to 1.1 KB zipped, and code that repeats itself less and so packs worse.
+The machine code hardly grew: from 0.9 KB less to 2.0 KB more before it is zipped, by build. `Store.Run` went from 14.2 to 7.7 KB at `-O3`, and the compiler took that place. The rest is names in the metadata, 0.5 to 1.1 KB zipped, and code that repeats itself less and so packs worse.
 
-## The read without a check
+## The check of the next cell
 
-`Cell.At` asks il2cpp to leave out two checks: that the code is not null, and that the place is inside of it.
+Two array checks stood in the way of the speed: one at each register, which the window of 4,096 makes needless, and one at each step that is taken from the code. With the second one each step has two ways to go on. Without it the way to the next step is one block, and clang copies that block behind each case for x64.
 
-- **Why it matters.** With the check, each step has two ways to go on. Without it the way to the next step is one block, and for x64 clang copies that block behind each case. That is what wasm3 gets from C and what we thought C# cannot say. `bench/layouts.sh` says 0.81 with the check and 0.73 without. On ARM64 the block is not copied, and the three saved instructions are the whole gain: 0.58 of the core before in QuickJS, and 0.63 with the check.
-- **Why the place is right.** Only our compiler writes it. Each function ends with a cell that goes somewhere else, and each jump comes from the place of a cell that is there. The file of a module has no word in it.
-- **How we would notice a mistake.** .NET and Mono keep the check with the same source, so each test there looks for it: 64,201 official tests of 3.0 and 52,853 of 2.0, 20,000 random modules, damaged modules with and without the validator, and 14 languages. None of them reached outside.
-- **If it is wrong all the same.** The loop would take numbers behind the code for steps. Registers, memory, globals and tables keep their checks, so such a step writes nowhere outside. It can read a place that the process does not have, and then the game ends.
+`Cell.At` has no check in a program of IL2CPP. `Store.Run` makes sure of the place before, with two rules:
 
-The core has a list of the places without a check (`tools/checks.py`, `bench/unchecked.py`), and this one is on it. So is `Memory.In`, whose place is cut to the size of a piece.
+1. **Each function ends in a cell that does not go on.** The compiler adds it behind everything it wrote, whatever that was: a 0, which is `unreachable`. A step alone moves the place by 1, so it cannot get past that cell.
+2. **Whoever moves the place by anything else looks whether it is in the array**: a jump, a call, a return, and each step of more than one cell. The jump looks at the fuel there already. A place outside ends in a trap, "a jump out of the code".
+
+So this does not rest on the compiler being right. `Damaged` in `test/Safety` cuts the code of functions off at each cell, gives each cell wrong lengths and turns single bits around. It runs in a program of IL2CPP without array checks too. Five planted faults, one for each place that looks, are noticed.
+
+What was compared, `bench/layouts.sh` and `count.sh`:
+
+| | time, x64 | ARM64 operations, QuickJS |
+|---|---:|---:|
+| no check at all, as this branch had it | 0.725 | 0.58 |
+| **the two rules** | **0.725** | **0.59** |
+| a mask on each place, with arrays of 2, 4, 8 and so on cells | 0.766 | 0.61 |
+| the check of C# at each cell | 0.812 | 0.63 |
+
+The mask also makes arrays longer than the code. The two rules cost one cell for each function, 14 KB of QuickJS's 1,049.
+
+`Memory.In` is the other place on the list of those without a check (`tools/checks.py`, `bench/unchecked.py`). It cuts the place to the size of a piece, only `Memory.Make` makes pieces, and a planted fault that makes them one word shorter is noticed.
+
+**Saved starts and kept modules need no new number.** Neither holds register code: a state can only be saved while nothing runs, and a kept module is the file as it came.
 
 ## What a reviewer should know
 
@@ -158,7 +173,24 @@ The core has a list of the places without a check (`tools/checks.py`, `bench/unc
 
 The official tests, 14 languages and thousands of random modules passed. One of the 500 modules that `test/Lower` translates showed it, a test that came with the newest core. The random modules had missed it because they hardly ever read a variable right after they wrote it, and programs do that all the time. `test/Random/make.js` writes conditions, sums and places in arrays as compilers do now, and finds the fault by itself. After the repair 3.7 million calls of 225,000 modules agree with V8.
 
-Whoever joins steps next: an instruction may only be taken back when its result is an operand that nobody else can read. The compiler does it in four places: `Condition` with `WithConstant`, `Sum`, `Binary` for `AddShifted`, and `Jump` for `AddBr`.
+**A second look at each rule that joins or drops steps found one more**. No official test and no program had shown it. After `i += c` had gone into the jump of an endless loop, the place of that sum stayed marked. The next jump, in code that nothing reaches, took the first jump for a sum and removed it, so the endless loop came to an end. `Jump` forgets the mark now, and `test/Safety` has the module.
+
+Whoever joins steps next has these questions to answer for each rule:
+
+| Rule | What it takes back | Why nobody misses it |
+|---|---|---|
+| `Condition` | a comparison | its result is the condition itself, an operand that is gone after the jump |
+| `Condition.WithConstant` | a constant before that | it went into an operand and not into a variable, and no jump comes between the two |
+| `Sum`, for `global.set` and `br_table` | an addition | the same as `Condition`, and nothing was written since, so its operand still has the value |
+| `Binary`, for `AddShifted` | a shift | the same |
+| `Binary`, for `GlobalGetAdd` | nothing; the read of the variable changes | the same |
+| `Set.Retarget` | a copy | the operand is gone, and the instruction writes its result last |
+| `Copy`, for `CopyTwo` | nothing; two copies become one | they run in the same order, and no jump comes between them |
+| `Jump`, for `AddBr` | an addition into a variable | the jump does the addition first, so a pause, a trap or a handler behind it sees the new value |
+| `Compiler.Objects`, `ref.cast` | a cast | the jump right before found the same of the same register, and no jump comes between them |
+| `Kept` | constants in a loop | their registers belong to no variable and no operand, and are written at the start of each call |
+
+A `catch` and a handler of a suspended stack begin behind a jump of their own, so nothing before them joins with them. A saved state has no registers. Each rule has a planted fault.
 
 ## Tests
 

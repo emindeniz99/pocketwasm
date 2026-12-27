@@ -2089,3 +2089,8 @@ the second of two copies reads before the first one wrote
 Interpreter.cs
 < r[Cell.D(i)] = r[Cell.A(i)]; r[Cell.E(i)] = r[Cell.B(i)];
 > { long both = r[Cell.B(i)]; r[Cell.D(i)] = r[Cell.A(i)]; r[Cell.E(i)] = both; }
+
+a piece of the memory is shorter than its places say
+Memory.cs
+< = new int[Piece >> 2];
+> = new int[(Piece >> 2) - 1];

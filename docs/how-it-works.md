@@ -107,7 +107,8 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | Promise | Made in | Relied on in | If not |
 |---|---|---|---|
 | No instruction names a register from `Frame` on | `Compiler.Push` keeps the maximum | `Store.Run` compares `fp + Frame` with `Limits.Registers` once, at `Enter` | registers of nobody. Never the end of the array: the window of 4,096 fits behind each place that `Enter` lets through |
-| Each jump lands on the first cell of an instruction, and the last cell of a function goes somewhere else | `Compiler.Aim`, `Compiler.Patch`, and `Compiler.Go` at the end of a function | `Cell.At`, **which has no check in a program of IL2CPP**: this is the one read of the main loop that could leave its array. With .NET and Mono it keeps the check, so the tests would see it | it runs numbers that are no code. Each of them still can only do what an instruction may, so nothing is written outside; it reads what is behind the array, and the process can end |
+| Each jump lands on the first cell of an instruction | `Compiler.Aim`, `Compiler.Patch` | `Store.Run` | it runs other cells, or numbers that are no code. Each of them still can only do what an instruction may, and none is outside of the array: `Store.Run` looks at the place at each jump, call and longer instruction |
+| The last cell of a function does not go on | `Compiler.Compile` adds it | `Cell.At`, **which has no check in a program of IL2CPP** | it reads what is behind the array, and the process can end |
 | Operands that a call, a range or a jump takes stand in a row, in their own registers | `Compiler.Flush`, `Compiler.Take`, `Compiler.Ready` | `Store.Run`, `Store.Range` | wrong arguments |
 | An operand that stands for a variable gets its old value before the variable changes | `Compiler.Set` with `copies` and `next` | everywhere | a wrong value |
 | Two operations become one only when no jump comes between them | `Compiler.Condition`, `Compiler.Set`, and the case `RefCast` in `Compiler.Objects`: they ask `last` and `target`, which `Compiler.Patch` and `Compiler.Put` keep, and `constantAt`, `copyAt`, `sumAt`, `leaped`, the places of the cells that can still be joined | `Store.Run` | a wrong comparison. **A cast that is left out wrongly breaks the promise about references. The worst fault so far was here**, in a module that the validator rightly took |
@@ -206,8 +207,8 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 | 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,099 | 1.6 | the words that all others use: `Ins`, `Function`, `Call` |
 | 2 | `Reader`, `Module` | 1,354 | 2.0 | nothing is read beyond the end, no list is longer than the file |
 | 3 | `Validator`, `References`, `Objects` | 2,192 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
-| 4 | `Compiler`, `Cells` | 1,474 | 2.2 | the second table above. Take your time with `last`, `target`, `copies` and `clean`, and with who writes which bits of a cell |
-| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,421 | 3.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 4 | `Compiler`, `Cells` | 1,475 | 2.2 | the second table above. Take your time with `last`, `target`, `copies` and `clean`, and with who writes which bits of a cell |
+| 5 | `Interpreter`, `Store`, `Numerics`, `Trace` | 2,431 | 3.6 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
 | 6 | `Memory`, `Memories` | 695 | 1.0 | sizes near 2^31 and 2^32, values across two pieces |
 | 7 | `Instance` | 374 | 0.6 | the order of what is made, and what a failure in the middle leaves |
 | 8 | `Heap`, `Exceptions`, `Lowered` | 1,410 | 2.1 | what the collector sees, and when |
@@ -216,7 +217,7 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 | 11 | `Services`, `Files`, `Wasi` | 1,573 | 2.3 | names and sizes that a program chooses |
 | 12 | `Simd` | 988 | 1.5 | much, and simple: one operation after the other |
 | 13 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
-| | all | 19,219 | 28 | |
+| | all | 19,230 | 28 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.
