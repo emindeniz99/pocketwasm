@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- App: 1, or 2 for the next version of the game itself, whose class has one more method. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <App Condition="'$(App)' == ''">1</App>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);GUEST_FILES;APP$(App)</DefineConstants>
+    <IntermediateOutputPath>obj/app$(App)/</IntermediateOutputPath>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../../AttackAround/Tests.cs" />
+    <ProjectReference Include="../../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
+    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>
