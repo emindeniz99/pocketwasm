@@ -33,7 +33,7 @@ Android, OptimizeSize chosen    --generics-option=None,EnableFullSharing   --gen
 So a new project does not get EnableFullSharing.
 
 --code-generation-option was in none of them.
-C++: Unity's own clang for Android gets -Os, in both. The Xcode project gives il2cpp --configuration=Release for each configuration but Debug, and --incremental-g-c-time-slice=3. For Android gc-max-time-slice=3 stands in the files of 6000.3.
+C++: Unity's own clang for Android gets -Os, in both. The Xcode project gives il2cpp --configuration=Release for each configuration but Debug, and --incremental-g-c-time-slice=3. For Android gc-max-time-slice=3 stands in boot.config, in both.
 il2cpp's C++ of the empty project, OptimizeSpeed and OptimizeSize: 48.1 and 37.3 MB in 2022.3, 51.5 and 38.3 MB in 6000.3.
 
 To read the options, grep needs -a: the command line stands in a binary file, *.dag, and without it grep says "Binary file matches" and no option. And a project in a folder with a name such as p-2022.3 does not build for Android, "Package Name has not been set up correctly", for Unity makes the package's name from that of the folder. Builds.cs sets one.
