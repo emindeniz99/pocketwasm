@@ -4,7 +4,7 @@ A module of WebAssembly knows numbers and its own memory. A component is a file 
 
 Take components when plugins come from several languages, when a plugin has more than a few functions, or when a program needs WASI 0.2 or 0.3. A plain module is smaller, starts faster and needs none of this. When only your game runs the plugins, [a class with `[Guest]`](guests.md) gives plain modules the same types, and scripts too.
 
-In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
+In Unity they are the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 95 KB more, zipped:
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|

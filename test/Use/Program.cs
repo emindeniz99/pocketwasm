@@ -743,6 +743,20 @@ static class Program
         reader.Memory.Write(4, BitConverter.GetBytes(2));
         reader.Call("fd_read", 0, 0, 1, 8);
         Same(reader.Memory[8] + " " + reader.Memory[101] + " " + reader.Memory[102], "2 2 0", "too much to read");
+#if !UNITY_5_3_OR_NEWER
+        // It has no Write: who starts a program and forgets it hears so, once.
+        var heard = new StringWriter();
+        TextWriter errors = Console.Error;
+        Console.SetError(heard);
+        reader.Call("fd_write", 1, 0, 1, 8);
+        reader.Call("fd_write", 1, 0, 1, 8);
+        Console.SetError(errors);
+        Same(
+            heard.ToString().Trim(),
+            "WasmCore: the program prints, and nobody listens. Set Write, to (stream, bytes) => { } when that is right",
+            "a program that nobody listens to"
+        );
+#endif
     }
 
     // ---- the loader

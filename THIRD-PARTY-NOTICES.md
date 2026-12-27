@@ -5,7 +5,7 @@
 | Arithmetic of Ed25519 | `src/WasmCore/Signature.cs` | [TweetNaCl](https://tweetnacl.cr.yp.to), Daniel J. Bernstein, Bernard van Gastel, Wesley Janssen, Tanja Lange, Peter Schwabe, Sjaak Smetsers, written anew in C# | public domain |
 | What JZ adds to the modules that it compiles | `unity/Samples/Offer/Resources/offer.wasm`, `unity/Samples/Event/Resources/event.wasm` | [JZ](https://github.com/dy/jz) 1.0.3 | MIT, [its notice](unity/THIRD-PARTY-NOTICES.md) |
 | The library that reads and writes modules, and what Rust adds | `tools/scripts/lower.wasm`, which the panel copies too | [wasmparser and wasm-encoder](https://github.com/bytecodealliance/wasm-tools) 0.264.0 by the Bytecode Alliance, [bitflags](https://github.com/bitflags/bitflags) 2.13.2, [leb128fmt](https://github.com/bluk/leb128fmt) 0.1.0, the standard library of [Rust](https://github.com/rust-lang/rust) with hashbrown | MIT, taken from "MIT or Apache-2.0", below |
-| Nine small games for measuring, and the first form of the scripts that build with Unity's il2cpp | `bench/programs/games.js`, `bench/*.sh`, `bench/build.py`, `unity/meta.py` | [moonsharp](https://github.com/emindeniz99/moonsharp), by way of a JavaScript engine of the same author | BSD 3-Clause, below |
+| Nine small games for measuring, and the first form of the scripts that build with Unity's il2cpp | `bench/programs/games.js`, `bench/*.sh`, `bench/build.py`, `unity/stage.mjs` | [moonsharp](https://github.com/emindeniz99/moonsharp), by way of a JavaScript engine of the same author | BSD 3-Clause, below |
 
 The pictures in `samples/scripts/pictures` were drawn for this project. The modules `orbit.wasm`, `greeting.wasm` and `wasi.wasm` hold only code of this project.
 

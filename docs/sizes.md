@@ -47,7 +47,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | Proposals that can still change | `WASM_PROPOSALS` | 3267 | 3340 |
 | The instructions of the stack switching proposal | `WASM_SWITCHING` | 4377 | 5021 |
 | Modules as C#, only the place for them | `WASM_COMPILED` | 8347 | 2944 |
-| Modules that tools/lower made simple, with objects, on top of Tiny | `WASM_LOWERED` | 3989 | 2392 |
+| Translated modules | `WASM_LOWERED` | 7809 | 5775 |
 
 | The core alone, without the package | Symbol | Minimal | High |
 |---|---|---:|---:|

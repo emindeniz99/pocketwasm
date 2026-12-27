@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, rust, components, unity or scripts. Two minutes.
+"""pages.py [WORD]: runs what the pages show, as somebody who copies it. Exit 1 when a page is wrong. WORD: only one walk: readme, net, text, rust, components, lower, unity or scripts. Two minutes.
 
 How a page says what to do with a block:
   ```rust hello/plugin.rs   a file, written into the folder of the page
@@ -135,11 +135,13 @@ if only in "components":
     walk("docs/components.md", folder)
     key = re.search(r"base64: (\S+)", "".join(walk("docs/publish-component.md", folder)))
     open(os.path.join(folder, "public.txt"), "w").write(key[1] if key else "")
+if only in "lower":
+    walk("tools/lower/README.md", place("lower"))
 if only in "unity":
     folder = place("unity/MyGame")
     package = os.path.join(folder, "Packages/com.emindeniz99.csharp-wasm-core")
-    r = run(["unity/stage.sh", package])
-    tell("unity/stage.sh", None if r.returncode == 0 else r.stdout[-800:])
+    r = run(["node", "unity/stage.mjs", package])
+    tell("unity/stage.mjs", None if r.returncode == 0 else r.stdout[-800:])
     os.makedirs(os.path.join(folder, "Assets"))
     said = [walk("unity/%s.md" % page, folder) for page in ("first-plugin", "server")]
     key = re.search(r"base64: (\S+)", "".join(said[1]))
