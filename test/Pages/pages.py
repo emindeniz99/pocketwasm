@@ -131,7 +131,10 @@ if only in "text":
 if only in "rust":
     walk("docs/rust-plugin.md", place("rust"))
 if only in "components":
-    walk("docs/components.md", place("components"))
+    folder = place("components")
+    walk("docs/components.md", folder)
+    key = re.search(r"base64: (\S+)", "".join(walk("docs/publish-component.md", folder)))
+    open(os.path.join(folder, "public.txt"), "w").write(key[1] if key else "")
 if only in "lower":
     walk("tools/lower/README.md", place("lower"))
 if only in "unity":
@@ -164,6 +167,9 @@ if not only:
     open(os.path.join(folder, "Cases.cs"), "w").write("\n".join(lines))
     if os.path.exists(os.path.join(out, "components/shop.component.wasm")):
         shutil.copy(os.path.join(out, "components/shop.component.wasm"), os.path.join(folder, "shop.wasm"))
+    if os.path.exists(os.path.join(out, "components/shop.wasm")):
+        shutil.copy(os.path.join(out, "components/shop.wasm"), os.path.join(folder, "published.wasm"))
+        shutil.copy(os.path.join(out, "components/public.txt"), folder)
     open(os.path.join(folder, "stacks.c"), "w", encoding="utf-8").write(sample("docs/stacks.md", "int stack_new("))
     made = [
         ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/scores.wasm", "samples/files/scores.rs"],
