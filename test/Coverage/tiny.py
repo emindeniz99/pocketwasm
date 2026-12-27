@@ -131,15 +131,15 @@ RUNS = [
     ("safety-damage", "safety", ["damage", 11, 3000, modules[1]], {}),
     ("safety-damage-off", "safety", ["damage", 12, 3000, modules[1], "-off"], {}),
     ("use", "use", [use[-1]], {}),
-    ("branches", "branches", [branches[-1]], {"DOTNET_GCHeapHardLimit": "0x200000000"}),
-    ("branches-memory", "branches", [branches[-1], "memory"], {"DOTNET_GCHeapHardLimit": "0x20000000"}),
+    ("branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000"}),
+    ("branches-memory", "branches", [branches[-1], test / "Branches/cells.txt", "memory"], {"DOTNET_GCHeapHardLimit": "0x20000000"}),
     ("wasi", "wasi", wasi, {}),
     *(("attack-" + p, "attack", [p, known], {}) for p in ("hosts", "slow", "memory", "steps", "repairs", "new")),
     *(("twice-spec-" + v, "spec", [cache / ("tests-" + v), "-known", work / "known.txt"], {"TWICE": "1"}) for v in ("2.0", "3.0", "own")),
     *(("twice-random-" + m.stem, "random", [m], {"TWICE": "1"}) for m in modules if m.stem != "damage"),
     ("twice-random-slices", "random", [modules[1]], {"SLICES": "1", "TWICE": "1"}),
     ("twice-stacks", "stacks", [stacks[-1], 20000], {"TWICE": "1"}),
-    ("twice-branches", "branches", [branches[-1]], {"DOTNET_GCHeapHardLimit": "0x200000000", "TWICE": "1"}),
+    ("twice-branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000", "TWICE": "1"}),
     ("twice-safety-edges", "safety", ["edges"], {"TWICE": "1"}),
     ("unity-editor", None, [work / "editor"], {}),
     ("unity-player", None, [work / "player"], {}),
@@ -170,13 +170,17 @@ def go(run, folder, out, limit=900, where=None, files=None, **environment):
     with open(out, "w") as to:
         # In a group of its own: what a test started goes with it.
         p = subprocess.Popen([str(x) for x in command], stdout=to, stderr=subprocess.STDOUT, cwd=where, start_new_session=True, env={**os.environ, "DOTNET_GCHeapHardLimit": "0x60000000", **more, **environment})
-        try:
-            return p.wait(limit) == 0
-        except subprocess.TimeoutExpired:
-            os.killpg(p.pid, signal.SIGKILL)
-            p.wait()
-            to.write("\nTOO LONG\n")
-            return False
+        end = time.monotonic() + limit
+        while True:
+            try:
+                return p.wait(1) == 0
+            except subprocess.TimeoutExpired:
+                # A test with a fault in the core can say the same for ever.
+                if time.monotonic() > end or os.path.getsize(out) > 50_000_000:
+                    os.killpg(p.pid, signal.SIGKILL)
+                    p.wait()
+                    to.write("\nTOO LONG\n")
+                    return False
 
 
 def each(runs, act):

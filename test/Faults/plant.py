@@ -121,7 +121,7 @@ clean = False  # While nothing is planted a test that fails says why.
 def run(*command, system=""):
     """True when the test passes."""
     try:
-        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=600 if command[0].name == "files.dll" else 150, env={**LIMITED, **({"FILES_WASM": str(system)} if system else {})}, text=True, errors="replace")
+        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=600 if command[0].name == "files.dll" else 150, env={**LIMITED, **({"DOTNET_GCHeapHardLimit": "0x100000000"} if command[0].name == "branches.dll" else {}), **({"FILES_WASM": str(system)} if system else {})}, text=True, errors="replace")
         if r.returncode and clean:
             print("  " + " ".join(Path(str(x)).name for x in command) + ":\n" + (r.stdout + r.stderr)[-2000:], file=sys.stderr, flush=True)
         return r.returncode == 0
@@ -165,7 +165,7 @@ def judged(folder, name, file, old, new, place=None):
             ("stacks", [("stacks.dll", tasks, 100000)] + [("stacks.dll", "official", switching)] * OBJECTS),
             ("safety", [("safety.dll", part) for part in ("callbacks", "edges")]),
             ("use", [("use.dll", files, "short")]),
-            ("branches", [("branches.dll", branches)]),
+            ("branches", [("branches.dll", branches, project / "test/Branches/cells.txt")]),
             ("attack", [("attack.dll", part, project / "test/Attack/known.txt") for part in ("hosts", "slow", "memory")])):
         if file in C and kind != "wasi" or SWITCHING and kind != "stacks":
             continue

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""branches.py [COUNT [SEED]] [-only FILE] [-all]: does a test notice when a branch of Tiny goes the wrong way? test/coverage.sh says that the tests take each one, and not that anybody looks at what follows.
+"""branches.py [COUNT [SEED]] [-only FILES] [-all] [-quiet OUTPUT]: does a test notice when a branch of Tiny goes the wrong way? test/coverage.sh says that the tests take each one, and not that anybody looks at what follows.
 
 Each fault takes one place out of the code that test/coverage.sh counts: a jump always goes the other way, a comparison always gives the other value, a case of a switch does what the next one does. SQLite's makers call it a test of the tests.
 The faults go into the finished DLL (Coverage/Program.cs -plant), which takes a moment, and only the tests that come to that place run on it, the fastest first, until one ends with an error or takes far too long.
-COUNT faults that SEED chooses, or all with -all: some hours. The cells of the main loop are not among them (Store.Run), for tools of their own look at those. -only: faults in that file. Prints those that nobody noticed: some change nothing that can be seen.
+COUNT faults that SEED chooses, or all with -all: some hours. The cells of the main loop are not among them (Store.Run), for tools of their own look at those. -only: faults in files whose name has that regular expression. -quiet: only those that nobody noticed in an earlier run, whose output is in that file, to see what new tests do. Prints those that nobody noticed: some change nothing that can be seen.
 Needs what test/coverage.sh needs. Ends with 0.
 """
 from concurrent.futures import ThreadPoolExecutor
@@ -11,6 +11,7 @@ import collections
 import os
 from pathlib import Path
 import random
+import re
 import shutil
 import sys
 import tempfile
@@ -41,14 +42,29 @@ known = set()
 for build, (folder, names) in builds.items():
     for number, what in enumerate((folder / "places.txt").read_text().splitlines()):
         kind, file, line, column, method, *more = what.split("\t")
-        if kind == "statement" or method == "Store.Run" or ONLY not in file or build != "core" and not file.startswith(("WasmBehaviour", "WasmSavedStart")) or what in known:
+        if kind == "statement" or method == "Store.Run" or not re.search(ONLY, file) or build != "core" and not file.startswith(("WasmBehaviour", "WasmSavedStart")) or what in known:
             continue
         there = sorted((n for n in names if seen[n][number]), key=seconds.get)
         if there:  # the others have their reason in Coverage/why.txt
             known.add(what)
             faults.append((build, number, what, there))
 all_of_them = len(faults)
-if "-all" not in sys.argv:
+
+
+def told(fault):
+    kind, file, line, column, method, *more = fault[2].split("\t")
+    source = next(d / file for d in (tiny.project / "src/WasmCore", tiny.project / "unity/Components") if (d / file).exists()).read_text().splitlines()
+    return "%s:%s %s: never %s %s\n    %s" % (file, line, method, kind, " ".join(more), source[int(line) - 1].strip())
+
+
+if "-quiet" in sys.argv:
+    # Lines move, so without their number. What an instruction reads may have another one too.
+    def key(text):
+        return re.sub(r"(\.cs):\d+|\bV\d+\b", r"\1", text)
+
+    earlier = {key(x) for x in re.findall(r"(?m)^(?:quiet: )?(\S+\.cs:\d+ .*: never .*\n    .*)$", Path(sys.argv[sys.argv.index("-quiet") + 1]).read_text())}
+    faults = [f for f in faults if key(told(f)) in earlier]
+elif "-all" not in sys.argv:
     faults = random.Random(SEED).sample(faults, min(COUNT, len(faults)))
 tiny.say("%d places, %d faults" % (all_of_them, len(faults)))
 
@@ -62,13 +78,15 @@ for build, dll, folders in (("core", tiny.plain / "core/WasmCore.dll", [tiny.pro
         list(pool.map(lambda part: tiny.done("dotnet", tiny.tool / "coverage.dll", "-plant", dll, planted / build, *folders, "--", *part), parts))
 tiny.say("planted")
 
-local, count, alone = threading.local(), 0, threading.Lock()
+local, count, alone, folders = threading.local(), 0, threading.Lock(), []
 
 
 def place():
     """A folder for each thread, with a copy of the programs."""
     if not hasattr(local, "folder"):
-        local.folder = Path(tempfile.mkdtemp(prefix="fault.", dir=tiny.work))
+        # In memory when there is any: the tests of files wait for the disk after each change.
+        local.folder = Path(tempfile.mkdtemp(prefix="fault.", dir="/dev/shm" if os.access("/dev/shm", os.W_OK) else tiny.work))
+        folders.append(local.folder)
         shutil.copytree(tiny.core, local.folder / "core")
         for one in ("editor", "player"):
             shutil.copytree(tiny.work / one / "plain", local.folder / one)
@@ -87,9 +105,9 @@ def notice(fault, names, limit=3):
         empty.mkdir()
         good = tiny.go(runs[name], folder / build, empty.with_suffix(".txt"), 20 + limit * seconds[name], empty, empty)
         shutil.rmtree(empty, ignore_errors=True)
+        empty.with_suffix(".txt").unlink()
         if not good:
             return name
-        empty.with_suffix(".txt").unlink()
     return None
 
 
@@ -98,6 +116,8 @@ def test(fault):
     who = notice(fault, [n for n in fault[3] if n not in tiny.TIMED])
     with alone:
         count += 1
+        if who is None:
+            print("quiet: " + told(fault), file=sys.stderr, flush=True)
         if count % 50 == 0:
             tiny.say("%d of %d" % (count, len(faults)))
     return who
@@ -114,8 +134,9 @@ for fault, name in zip(faults, who):
     table[file][0] += name is not None
     table[file][1] += 1
     if name is None:
-        source = next(d / file for d in (tiny.project / "src/WasmCore", tiny.project / "unity/Components") if (d / file).exists()).read_text().splitlines()
-        quiet.append("%s:%s %s: never %s %s\n    %s" % (file, line, method, kind, " ".join(more), source[int(line) - 1].strip()))
+        quiet.append(told(fault))
+for folder in folders:
+    shutil.rmtree(folder, ignore_errors=True)
 print("NOT NOTICED:\n" + "\n".join(sorted(quiet)) if quiet else "each fault is noticed")
 for file, (a, b) in sorted(table.items()):
     print("%-22s %5d of %5d" % (file, a, b))
