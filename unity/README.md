@@ -68,6 +68,7 @@ saved.First = instance => { scripts.First(instance); scripts.Run(library); };
 *Functions* of the component calls functions of the module without any C#. Raise *Version* when the library or the functions of the game change. A new module needs no new version, and a damaged file is written again.
 
 - What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
+- Unity does not copy a function, so a copy of a template or prefab has no `First`. Set it in an `Awake` of the same object. A start without `First` has a file of its own.
 - The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
 - A player who changes the file changes what the scripts do, as with every file on a device. Let a server decide what is worth money, and keep secrets out of the engine.
 
