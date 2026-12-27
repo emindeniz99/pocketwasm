@@ -340,7 +340,7 @@ static class UnityPart
             b.Error + rounds
         );
         t.Same("a call of the game meanwhile", b.Call("solve", 1000), 1000);
-        // What unity/README.md shows, while the function of the frame is not at its end.
+        // A game that runs its call itself, while the function of the frame is not at its end.
         b = Slow("slow");
         Frames(1);
         Execution solve = b.Instance.Begin("solve", 5000000);
@@ -356,13 +356,31 @@ static class UnityPart
         }
         // It waits for the call that began later, and goes on after it.
         Frames(40);
-        rounds = b.Instance.Call("rounds");
+        // The function of the frame may stand open now. Call of the component ends it first, and Call of the instance would be an error.
+        rounds = b.Call("rounds");
         t.Check(
             "a long call of the game beside a slow function of the frame",
             b.Error == null && rounds > 5,
             b.Error + " " + rounds + " rounds, " + end
         );
         t.Check("and that call comes to its end", solve.IsDone && end == "", end);
+        // What unity/README.md shows: the component runs it.
+        b = Slow("slow");
+        Frames(1);
+        string told = "";
+        b.Begin("solve", (call, error) => told += call.Result + " " + error?.Message + ";", 5000000);
+        for (int i = 0; i < 5000 && told == ""; i++)
+            Frames(1);
+        t.Same("a long call that the component runs beside it", told, "5000000 ;");
+        long before = b.Call("rounds");
+        Frames(40);
+        rounds = b.Call("rounds");
+        t.Check(
+            "and the function of the frame goes on after it",
+            b.Error == null && before > 0 && rounds > before + 5,
+            b.Error + " " + before + " and then " + rounds + " rounds"
+        );
+        t.Same("the end is told once", told, "5000000 ;");
 
         Lines();
         Scene.Clear();

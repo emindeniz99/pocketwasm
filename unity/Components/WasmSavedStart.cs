@@ -29,6 +29,9 @@ namespace WasmCore
         /// <summary>What else to do at the first start, such as to load a library. Set it before the first frame of this component. What belongs to every start, such as the time or random numbers, comes in <see cref="WasmBehaviour.Started"/>.</summary>
         public Action<Instance> First;
 
+        /// <summary>What looks at a module that goes on from the file, before anybody else has it. For scripts: ScriptHost.Use. A <see cref="WasmTrap"/> of it says that the state is of no use, and the module starts from its beginning.</summary>
+        public Action<Instance> Again;
+
         /// <summary>Whether the module went on from the file.</summary>
         public bool WasSaved { get; private set; }
 
@@ -59,7 +62,8 @@ namespace WasmCore
                     store = null;
                     return s;
                 },
-                Begin
+                Begin,
+                Again
             );
             WasSaved = saved.WasSaved;
             if (saved.NotSaved != null)

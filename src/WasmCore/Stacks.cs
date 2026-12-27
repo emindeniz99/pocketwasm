@@ -387,6 +387,7 @@ namespace WasmCore
             Stacks group = f.Home.Group;
             Stacks.One one;
             int d = depth;
+            long[] had = Stack;
             At(f, pc);
             frames[d * 3] = f.Address;
             frames[d * 3 + 1] = pc;
@@ -409,10 +410,9 @@ namespace WasmCore
                 Function first = one.First;
                 if (first == null)
                     GoOn(one, fp + 1);
-                else if (d == limits.Depth)
-                    Fail.Limit("call stack exhausted");
                 else
                 {
+                    Reach(d + 1);
                     depth++;
                     Stack[fp + 1] = one.Argument;
                     // What stood there may not keep anything.
@@ -424,13 +424,19 @@ namespace WasmCore
                 if (p != null)
                     Give(p, fp + 1);
 #endif
-                if (first == null)
+                if (first == null && had == Stack)
                     return true;
                 // As at Enter: Fuel has the place of what runs too much.
                 Fuel -= pc;
-                bool goes = Begin(first, fp + 1);
+                if (first == null)
+                {
+                    again = true;
+                    return false;
+                }
+                if (!Begin(first, fp + 1))
+                    return false;
                 Fuel += pc;
-                return goes;
+                return true;
             }
             for (d--; d >= bottom && Functions[frames[d * 3]] != group.Resume; d--) { }
             if (d < bottom)
@@ -518,8 +524,8 @@ namespace WasmCore
                 most = end;
             for (int i = 0; i < c.Calls; i += 3)
                 most = Math.Max(most, at + c.Frames[i + 2] + Functions[c.Frames[i]].Frame);
-            if (most > limits.Registers || depth + c.Calls / 3 > limits.Depth)
-                Fail.Limit("call stack exhausted");
+            Reach(depth + c.Calls / 3);
+            Need(most);
             Spend(c.Size >> 3);
             Array.Copy(c.Registers, 0, Stack, at, c.Size);
             Array.Clear(Stack, end, most - end);

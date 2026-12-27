@@ -342,8 +342,7 @@ namespace WasmCore
         void Put(Suspended c, int at, int from, int count)
         {
             Append(c, from, count);
-            if (at + c.Values.Length > limits.Registers)
-                Fail.Limit("call stack exhausted");
+            Need(at + c.Values.Length);
             Array.Copy(c.Values, 0, Stack, at, c.Values.Length);
 #if !WASM_NO_SIMD
             if (c.ValuesHigh != null)

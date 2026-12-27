@@ -1172,6 +1172,66 @@ static class Script
             tests.Same(what, Get(() => s.Run("{ " + code + " }")), want);
         tests.Same("a function with a dot that uses this", Get(() => s.Call("shop.open")), 5.0);
 
+        // What stands behind an await runs before Run comes back, when no answer of the game is missing.
+        const string later = "async function later(x) { await null; await 0; game.text('' + x); return x + 1 } ";
+        foreach (
+            (string code, object want) in new (string, object)[]
+            {
+                (later + "later(1); 5", 5.0),
+                (later + "later(2)", 3.0),
+                ("new Promise(() => {})", null),
+                ("(async () => { await null; throw new Error('gone') })()", "ScriptError: Error: gone"),
+                ("(async () => { try { await Promise.reject(4) } catch (e) { return e } })()", 4.0),
+                ("Promise.reject(1).catch(() => {}); 9", 9.0),
+                ("(function f() { Promise.resolve().then(f) })()", "ScriptError: the script was stopped"),
+                ("Promise.resolve().then(() => { for (;;); }); 1", "ScriptError: the script was stopped"),
+            }
+        )
+        {
+            ScriptHost one = New(new Game(), new Limits { Fuel = 200000000, Bytes = 64 << 20 });
+            one.Failed += e => { };
+            one.Remember();
+            object got = Get(() => one.Run(code));
+            // An error has more behind these words.
+            string is_ = (got ?? "null") + "",
+                should = (want ?? "null") + "";
+            tests.Check(
+                "behind an await: " + code,
+                want is string ? is_.StartsWith(should) : is_ == should,
+                "got " + is_ + ", want " + should
+            );
+            tests.Same("after it: " + code, Get(() => one.Run("1 + 1")), 2.0);
+        }
+        // Whatever a script does, the next one runs.
+        foreach (
+            string code in new[]
+            {
+                "let a = []; for (;;) a.push(a.slice())",
+                "'x'.repeat(2 ** 30)",
+                "new Uint8Array(2 ** 31)",
+                "let l = []; l.push(l); JSON.stringify(l)",
+                "throw null",
+                "throw { toString() { throw 5 } }",
+                "}{",
+                "import('x')",
+                "/(a+)+$/.test('a'.repeat(40) + 'b')",
+                "let d = []; for (let i = 0; i < 1e5; i++) d = [d]; JSON.stringify(d)",
+                "[].concat(...new Array(1e6))",
+                "Object.prototype.toString = null; globalThis.text = 5; Array.prototype.map = null",
+            }
+        )
+        {
+            ScriptHost one = New(new Game(), new Limits { Fuel = 200000000, Bytes = 64 << 20 });
+            one.Failed += e => { };
+            one.Remember();
+            string end = Get(() => one.Run(code)) + "";
+            tests.Check(
+                "a script that ends badly: " + code,
+                !end.Contains("Exception") && !end.Contains("Trap") && 2.0.Equals(Get(() => one.Run("1 + 1"))),
+                end
+            );
+        }
+
         s.Run(
             "var seen = 0; const r = new FinalizationRegistry(() => { seen++; game.text('gone') }); for (let i = 0; i < 100; i++) r.register(game.make(), 1); 1"
         );

@@ -32,7 +32,8 @@ tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh
 tools/started/README.md | node out/start.mjs plugin.wasm | the same
 tools/started/README.md | node out/start.mjs quickjs.wasm | the same
 tools/started/README.md | export const imports | an example for a module that is not there
-tools/started/README.md | scripts.Give("log" | the same test plays it, with tools/started/test/Program.cs
+tools/started/README.md | File.WriteAllBytes("game.start" | the same test plays it, with tools/started/test/Program.cs
+tools/started/README.md | var scripts = new ScriptHost() | the same
 tools/scripts/docs/building-blocks.md | export function has(what: string) | a part of samples/scripts/game.d.ts, with which each template is compiled
 tools/scripts/docs/building-blocks.md | export interface Part { | the same
 tools/scripts/docs/building-blocks.md | export function used(id: string | a script exports it: templates/race.ts
@@ -53,6 +54,7 @@ docs/ready-programs.md | string[] wants = | one line with a file that is not the
 samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these
 tools/lower/README.md | plugin.Imports.Add("game", "coins" | the walk calls the same functions without Unity; unity/check.sh plays another translated module in the component
 tools/lower/README.md | wasm-merge -all --disable-custom-descriptors | needs Binaryen; test/Lower/run.sh programs does it with test/Lower/pair
+docs/guests.md | import guest.GuestFailed | a shorter samples/one-game/plugin/shop.kt, which samples/one-game/run.sh builds and runs
 docs/languages.md | npm install kotlin-compiler@2.5.0 | test/Languages/run.sh plugins builds the five plugins with the same commands
 docs/languages.md | mvn process-classes | the same
 docs/languages.md | dart compile wasm | the same

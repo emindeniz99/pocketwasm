@@ -4,6 +4,8 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 **For you** if your game or server has to take new rules, events or plugins without a new version of the app, also on iPhones.
 
+**See it in a minute,** in a clone of this repository with the .NET SDK 10: `dotnet run -c Release --project samples/try`. A plugin in C fills a chest, a script in JavaScript asks the player and sells a potion, an event of 513 bytes chooses an offer for three players, and the engine stops a plugin that never ends. Each says what it costs.
+
 **It is not** for heavy work in each frame, because it interprets and makes no machine code. Where your program may make machine code, on a server or a PC, an engine that compiles, such as [Wasmtime](https://wasmtime.dev), is many times as fast. It is no script language: QuickJS or Lua run on it as modules. It is not finished: there is no release yet.
 
 | | |
@@ -16,7 +18,7 @@ A small WebAssembly engine in safe C#, for Unity and .NET. It runs `.wasm` files
 
 ## Begin here
 
-To see it work first, go to [Try it](#try-it): a minute for the samples, five for a plugin in a project of your own, with .NET alone.
+For a plugin in a project of your own, go to [Try it](#try-it): five minutes, with .NET alone.
 
 | You are | Read |
 |---|---|
@@ -125,7 +127,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 
 - **Programs with a `main`** need [six lines of C#](docs/net.md#a-program-with-a-main), and those with files [two modules of 23 and 4 KB](docs/use.md#programs-with-files).
 - **Scripts of players or of your team:** [QuickJS, Lua and Python as modules](docs/scripts.md), or [TypeScript that becomes a module](tools/scripts/README.md)
-- **One class for every guest:** plugins in Rust, C, C++ and Go, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [docs/guests.md](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
+- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [docs/guests.md](docs/guests.md). The define `WASM_GUESTS` adds 16 KB for plugins, 36 for scripts or 47 for both, and nothing to other games.
 - **Ready programs from npm,** such as SQLite, HarfBuzz, Rapier in 2D and Recast, with 30 to 200 lines of C# that you can copy: [docs/ready-programs.md](docs/ready-programs.md).
 - **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 69 to 97 KB to a game that has the define, and nothing to others.
 - **Plugins of Extism:** [plugins/extism](plugins/extism/README.md).

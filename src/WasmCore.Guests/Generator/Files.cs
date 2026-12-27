@@ -38,6 +38,7 @@ namespace WasmCore.Guests.Generator
                     (".d.ts", TypeScript),
                     (".d.lua", Lua),
                     (".pyi", Python),
+                    (".kt", x => text.Append(new Kotlin(reach).Write(x))),
                 }
             )
             {
@@ -61,7 +62,11 @@ namespace WasmCore.Guests.Generator
                 Wit(c);
                 r.Append("            \"" + c.Root + ".wit\",\n");
                 r.Append("            @\"" + text.ToString().Replace("\"", "\"\"") + "\",\n");
+                r.Append("            \"" + c.Root + ".kt\",\n");
+                r.Append("            @\"" + new Kotlin(reach).Write(c).Replace("\"", "\"\"") + "\",\n");
             }
+            r.Append("            \"guest.kt\",\n");
+            r.Append("            @\"" + Kotlin.Shared.Replace("\"", "\"\"") + "\",\n");
             r.Append("        };\n\n        public static void Write(string folder)\n        {\n");
             r.Append("            for (int i = 0; i < All.Length; i += 2)\n            {\n");
             r.Append(
@@ -84,7 +89,7 @@ namespace WasmCore.Guests.Generator
         // ---- comments
 
         // From /// above the member. Unity does not parse them, so this takes the text.
-        static string[] Said(ISymbol s)
+        public static string[] Said(ISymbol s)
         {
             foreach (SyntaxReference one in s.DeclaringSyntaxReferences)
             {

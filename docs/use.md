@@ -148,7 +148,7 @@ The engine takes at most so much of the thread's own stack with its usual limits
 | A module and C# that call each other, 250 times (`Limits.Nesting`), 50 without optimization | 170 to 290 | 260 to 450 | 250 to 490 |
 | Modules as C# (`Limits.NativeStack`, 512 KB) | 512 | interpreted there | up to an exception, which becomes a trap |
 
-Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Two stores that call each other need twice as much. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
+Without optimization means Unity's C++ configuration Debug and Xcode's scheme Debug. The engine finds that out at its start. Stores that call each other through your C# count together, so they need no more than one. [How it was measured](research/2026-12-26-attacks-around.md#fifth-round)
 
 ## Without the validator
 
