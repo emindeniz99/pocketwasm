@@ -84,6 +84,11 @@ namespace WasmCore.Guests.Generator
                     || m is IFieldSymbol { IsConst: true }
                 )
                     continue;
+                // What the generator wrote into a class of another assembly.
+                if (
+                    !b.Locations.Any(l => l.IsInSource) && (m.Name == "AddTo" || Array.IndexOf(Writer.Own, m.Name) >= 0)
+                )
+                    continue;
                 // What every class has.
                 if (m.IsOverride && Origin(m).ContainingType.SpecialType == SpecialType.System_Object)
                     continue;

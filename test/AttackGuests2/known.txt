@@ -1,1 +1,49 @@
 # Faults that stand: the part and the name of the test | file:line and cause | how bad it is for a game. A line whose fault is repaired has to go out.
+update a host that version 1 had is refused for version 2 | src/WasmCore.Guests/GuestMemory.cs, Use: a GuestHost takes any instance, and ScriptHost says "make a new object for another one" | middle: version 2 reaches the objects of version 1, and they stay for ever
+update a whole number of the state as a text, lua | src/WasmCore.Guests/Packed.cs, Any: a whole number of a script is a double in C#, and goes to the next script as one | small: 42 is 42.0 in a text of version 2
+update version 1 is on the device when version 3 does not start | src/WasmCore/TwoPlaces.cs, Write: the new file takes the old one away, and docs/use.md keeps before it starts | large: without a network the player has no plugin at all
+app a state that the last version of the app saved, js | src/WasmCore.Guests/ScriptHost.cs, Use: nothing compares the types of the state with those of the game | large: the script calls pay, and C# runs another method
+app a state that the last version of the app saved, lua | the same | large
+component back to version 1 | unity/Components/WasmBehaviour.cs, Download: what is kept and not below Lowest Version is taken before the server is asked, also when it did not start | large: a team that goes back reaches nobody who has the bad version
+component back to version 1 at the start after that | the same | large
+partners-one quiz, JavaScript needs 2 MB beside race, Rust with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
+partners-one farm, Lua needs 2 MB beside quiz, JavaScript with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
+partners-one quiz, JavaScript needs 2 MB beside farm, Lua with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
+partners-one quiz, JavaScript needs 2 MB beside garden, Kotlin with all memory, one store | Limits.Bytes counts for the store: one partner has the memory of all | large
+partners-one shop, C asks one that ends in a trap, one store | src/WasmCore.Guests/GuestMemory.cs, IsOwn: compares the store and not the instance, so the trap of another partner ends the one that asked, although it can catch it | large
+partners-one race, Rust asks one that ends in a trap, one store | src/WasmCore.Guests/GuestMemory.cs, IsOwn: compares the store and not the instance, so the trap of another partner ends the one that asked, although it can catch it | large
+partners-one shop, C asks one that ends in a burn, one store | what a module starts through C# shares its steps in one store (Store.cs, Refuel), so both end | middle
+partners-one race, Rust asks one that ends in a burn, one store | what a module starts through C# shares its steps in one store (Store.cs, Refuel), so both end | middle
+partners-one quiz, JavaScript asks one that ends in a burn, one store | what a module starts through C# shares its steps in one store (Store.cs, Refuel), so both end | middle
+partners-one farm, Lua asks one that ends in a burn, one store | what a module starts through C# shares its steps in one store (Store.cs, Refuel), so both end | middle
+partners-one an answer for one partner while a later one still waits, one store | the paused calls of a store are a pile (Pause.cs, IsTurnOf) | large: a window of one partner holds that of another one
+partners-one the others while one partner stands in the middle of its work, one store | the same: nobody else of the store may run | large
+partners-one a script goes back to its state while a partner waits for the player, one store | src/WasmCore.Guests/ScriptHost.cs, Stopped: Restore is an error while another call of the store is paused, and the engine stays in the middle without a mark | large: the next scripts run in an engine that was cut off
+partners-one a partner that the game let go of is gone, one store | what was made in a store lives as long as the store | middle
+partners-one 200 times a new partner in the place of one, one store | the same | middle: 63 changes fill the store
+partners-five one call that asks an endless partner 100 times, five stores | each store has its own Limits.Fuel for each call, also for one from another partner | large: one call takes 100 times the steps that the game allows
+partners-five five that call each other without end on 1 MB of stack, five stores | (only .NET) Limits.Nesting counts for a store: five stores go five times as deep | large: the app ends without an exception
+scene a call after the object of a coroutine was switched off | unity/README.md and docs/use.md show the loop as a coroutine, and Unity ends it with its object: the call stands in the middle for ever | large
+scene the Frame Function after the object of a coroutine was switched off | the same | large: the plugin stands still without a word
+scene the coroutine after its object is on again | the same | large
+scene a call after the object of a coroutine was destroyed | the same | large
+scene the Frame Function after the object of a coroutine was destroyed | the same | large
+scene no network at the start, and then there is one | unity/Components/WasmBehaviour.cs, Download: it asks once, and no function asks again | large: the plugin is missing until the scene is loaded again
+scene an hour in the background while a download runs | the same, when Unity counts the time asleep as part of TimeoutSeconds: Strict.cs supposes so | middle
+scene a download whose object is gone ends | unity/Components/WasmBehaviour.cs: it has no OnDestroy | middle
+scene an endless download after its object was destroyed | unity/Components/WasmBehaviour.cs, Update: only it looks at Most Megabytes, and it does not come any more | large with a server that is not yours
+scene an endless download after its object was switched off | the same | large with a server that is not yours
+scene 20 visits while a download takes long | unity/Components/WasmBehaviour.cs: it has no OnDestroy | middle
+scene a saved start after a copy without First | unity/Components/WasmSavedStart.cs, First: Unity does not copy a delegate, and a start without it writes the same file | large: the library is missing at every start on this device
+scene a compile while the game plays | unity/Components/WasmBehaviour.cs: Instance is no field that Unity saves, and Start does not come again | small: only in the editor, but without a word
+money-phone two phones of an honest player, each with another reward | samples/scripts/host/EventHost.cs, Finish: a giving is called EVENT/1, EVENT/2 by a count in the files of the phone, so two phones use the same names for other rewards | large when the bag is on a server: the reward is lost, and the script hears true
+money-phone a new phone with a new reward | the same | large when the bag is on a server
+money-phone the second player on one phone gets a reward too | samples/scripts/host/UnityGame.cs, Load and Save: the names of the files do not have the player | large for games with accounts
+money-phone a file that says that a million gems are on their way | samples/scripts/host/EventHost.cs, Begin: what is open in the file is given without Check | large when only the bag is on a server
+money-phone a file that counts from minus a million | samples/scripts/host/EventHost.cs, Give: inDay is taken from the file as it stands | middle: a player can delete the file too
+money-phone yesterday's file of the event 20 times, with today's bag | samples/scripts/host/DemoGame.cs, Give: only the last giving of an event is remembered | middle: DemoGame is for a try, and people copy it
+money-phone a game can say who asks, without a change in UnityGame | samples/scripts/host/UnityGame.cs, Request and Ask: no header, and not virtual | middle: the server cannot know whose answer it gives
+money-clock daily: the days after a clock that was a year ahead for one start | samples/scripts/templates/daily.ts: kept.day >= today | large for the player whom it happens to: nothing for a year
+money-clock wheel: the days after a clock that was a year ahead for one start | samples/scripts/templates/wheel.ts: the same | large for the player whom it happens to
+money-clock hunt: the days after a clock that was a year ahead for one start | samples/scripts/templates/hunt.ts: the same | large for the player whom it happens to
+money-clock gifts after the server said a wrong year once | samples/scripts/host/EventHost.cs, Give: day > kept.day | large: one wrong hour of a server, and giveItems is over for all who played then

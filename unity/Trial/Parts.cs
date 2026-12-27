@@ -41,6 +41,7 @@ namespace WasmTrial
                 new Part { Name = "frames", Do = Frames },
                 new Part { Name = "network", Do = Network },
                 new Part { Name = "speed", Do = Speed },
+                new Part { Name = "engines", Do = Engines },
                 new Part { Name = "ready-code", Do = ReadyStarts },
                 new Part
                 {
@@ -111,7 +112,9 @@ namespace WasmTrial
 
         IEnumerator Components()
         {
-            yield return Test("damaged and endless", ComponentTests.Program.Main, "bombs");
+            // A page gives memory back between two frames only.
+            for (int i = 0; i < 8; i++)
+                yield return Test("damaged and endless " + i, ComponentTests.Program.Main, "bombs", i.ToString(), "8");
             yield return Test("the side of C#", ComponentTests.Program.Main, "host", In("components-own/host.wasm"));
             yield return Test(
                 "official",

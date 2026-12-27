@@ -1,0 +1,35 @@
+;; A component that the app gets from a server. It asks the game for two things at the same time and waits for both.
+(component
+  (import "app:shop/host@1.0.0" (instance $h (export "ask" (func async (param "path" string) (result string)))))
+  (core module $Memory (memory (export "m") 2) (global $at (mut i32) (i32.const 4096))
+    (func (export "r") (param i32 i32 i32 i32) (result i32)
+      (global.set $at (i32.and (i32.add (global.get $at) (i32.const 7)) (i32.const -8))) (global.get $at) (global.set $at (i32.add (global.get $at) (local.get 3)))))
+  (core instance $mem (instantiate $Memory)) (alias core export $mem "m" (core memory $m)) (alias core export $mem "r" (core func $r))
+  (core func $ask (canon lower (func $h "ask") async (memory $m) (realloc $r)))
+  (core func $set (canon waitable-set.new)) (core func $join (canon waitable.join)) (core func $wait (canon waitable-set.wait (memory $m))) (core func $forget (canon subtask.drop))
+  (core module $M
+    (import "" "m" (memory 1)) (import "" "r" (func $r (param i32 i32 i32 i32) (result i32))) (import "" "ask" (func $ask (param i32 i32 i32) (result i32)))
+    (import "" "set" (func $set (result i32))) (import "" "join" (func $join (param i32 i32))) (import "" "wait" (func $wait (param i32 i32) (result i32))) (import "" "forget" (func $forget (param i32)))
+    (func $begin (param $path i32) (param $length i32) (param $to i32) (param $set i32) (result i32) (local $one i32)
+      (local.set $one (call $ask (local.get $path) (local.get $length) (local.get $to)))
+      ;; 2: the answer is there already
+      (if (i32.eq (i32.and (local.get $one) (i32.const 15)) (i32.const 2)) (then (return (i32.const 0))))
+      (call $join (i32.shr_u (local.get $one) (i32.const 4)) (local.get $set)) (i32.const 1))
+    (func (export "both") (param i32 i32 i32 i32) (result i32) (local $set i32) (local $open i32) (local $to i32)
+      (local.set $set (call $set))
+      (local.set $open (i32.add (call $begin (local.get 0) (local.get 1) (i32.const 16) (local.get $set)) (call $begin (local.get 2) (local.get 3) (i32.const 24) (local.get $set))))
+      (block $end (loop $next
+        (br_if $end (i32.eqz (local.get $open)))
+        (drop (call $wait (local.get $set) (i32.const 8)))
+        (br_if $next (i32.ne (i32.load (i32.const 12)) (i32.const 2)))
+        (call $join (i32.load (i32.const 8)) (i32.const 0)) (call $forget (i32.load (i32.const 8)))
+        (local.set $open (i32.sub (local.get $open) (i32.const 1))) (br $next)))
+      ;; both answers with " and " between them
+      (i32.store (i32.const 36) (i32.add (i32.add (i32.load (i32.const 20)) (i32.load (i32.const 28))) (i32.const 5)))
+      (local.set $to (call $r (i32.const 0) (i32.const 0) (i32.const 1) (i32.load (i32.const 36)))) (i32.store (i32.const 32) (local.get $to))
+      (memory.copy (local.get $to) (i32.load (i32.const 16)) (i32.load (i32.const 20))) (local.set $to (i32.add (local.get $to) (i32.load (i32.const 20))))
+      (memory.copy (local.get $to) (i32.const 40) (i32.const 5)) (local.set $to (i32.add (local.get $to) (i32.const 5)))
+      (memory.copy (local.get $to) (i32.load (i32.const 24)) (i32.load (i32.const 28))) (i32.const 32))
+    (data (i32.const 40) " and "))
+  (core instance $i (instantiate $M (with "" (instance (export "m" (memory $m)) (export "r" (func $r)) (export "ask" (func $ask)) (export "set" (func $set)) (export "join" (func $join)) (export "wait" (func $wait)) (export "forget" (func $forget))))))
+  (func (export "both") async (param "one" string) (param "two" string) (result string) (canon lift (core func $i "both") (memory $m) (realloc $r))))

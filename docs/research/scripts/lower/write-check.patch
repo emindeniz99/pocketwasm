@@ -1,0 +1,45 @@
+The trial of docs/research/2026-12-26-lowering.md#small-steps-worth-it-from-some-30000-objects-on: a check before each write of one reference, always 0. git apply it at the root of the project.
+--- a/tools/lower/src/body.rs
++++ b/tools/lower/src/body.rs
+@@ -489,6 +489,12 @@
+     fn ready(&mut self, p: u32, number: i32) { self.get(p); self.n(number); self.i(I::I32Store(mem(1, 2))); self.get(p) }
+     fn first(&mut self, p: u32) { self.get(p); self.n(9); self.i(I::I32Add) }
+ 
++    fn trial(&mut self) {
++        static G: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
++        let g = *G.get_or_init(|| self.m.global(V::I32, true, I::I32Const(0)));
++        self.i(I::GlobalGet(g)); self.i(I::If(wasm_encoder::BlockType::Empty)); self.i(I::Unreachable); self.i(I::End);
++    }
++
+     fn store(&mut self, s: StorageType, t: V, offset: u32) {
+         self.i(match (s, t) { (StorageType::I8, _) => I::I32Store8(mem(offset, 0)), (StorageType::I16, _) => I::I32Store16(mem(offset, 1)), (_, V::I32) => I::I32Store(mem(offset, 2)), (_, V::I64) => I::I64Store(mem(offset, 3)), (_, V::F32) => I::F32Store(mem(offset, 2)), (_, V::F64) => I::F64Store(mem(offset, 3)), _ => unreachable!() })
+     }
+@@ -848,7 +854,7 @@
+             }
+             O::StructSet { struct_type_index: t, field_index: f } => {
+                 let (mut at, slots, s) = self.struct_(t)[f as usize].clone();
+-                if slots.len() == 1 { return self.store(s, slots[0], at + 1) }
++                if slots.len() == 1 { if self.m.plan.is_reference(s) { self.trial() } return self.store(s, slots[0], at + 1) }
+                 let x = self.take_all(&slots);
+                 let p = self.hold(V::I32);
+                 for (t, x) in slots.iter().zip(&x) { self.get(p); self.put(x); self.store(s, *t, at + 1); at += bytes(*t) }
+@@ -919,7 +925,7 @@
+                 let i = self.take(V::I32);
+                 let p = self.hold(V::I32);
+                 self.element(p, &i, shift);
+-                if low.len() == 1 { self.put(&x[0]); return self.store(s, low[0], 9) }
++                if low.len() == 1 { self.put(&x[0]); if self.m.plan.is_reference(s) { self.trial() } return self.store(s, low[0], 9) }
+                 let l = self.hold(V::I32);
+                 for k in 0..2 { self.get(l); self.put(&x[k]); self.store(s, low[k], 9 + 8 * k as u32) }
+             }
+--- a/tools/lower/src/module.rs
++++ b/tools/lower/src/module.rs
+@@ -66,7 +66,7 @@
+ }
+ 
+ impl<'a> Made<'a> {
+-    fn global(&mut self, t: V, mutable: bool, first: I<'static>) -> u32 { self.globals.push((t, mutable, first)); self.first_global + self.globals.len() as u32 - 1 }
++    pub fn global(&mut self, t: V, mutable: bool, first: I<'static>) -> u32 { self.globals.push((t, mutable, first)); self.first_global + self.globals.len() as u32 - 1 }
+     pub fn tag(&mut self) -> u32 { if let Some(t) = self.tag { return t } let g = self.global(V::I32, true, I::I32Const(0)); self.tag = Some(g); g }
+     fn functions_before_code(&self) -> u32 { plan_imports(self) }
+     fn inside(&mut self) -> u32 { if let Some(t) = self.inside { return t } let g = self.global(V::I32, true, I::I32Const(0)); self.inside = Some(g); g }

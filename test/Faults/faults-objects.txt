@@ -589,3 +589,8 @@ a function with a loop keeps what stood in its registers for constants
 Interpreter.cs
 < for (int k = f.Given; k < f.Locals; k++)
 > for (int k = f.Given; k < (f.Constants == null ? f.Locals : f.Locals - Compiler.MostKept); k++)
+
+the collection at a call does not reach the reference the call carries
+Store.cs
+< Collect(end);
+> Collect(at);

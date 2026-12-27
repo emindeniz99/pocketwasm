@@ -1,4 +1,4 @@
-// One class of the game for every guest: shop.js in QuickJS, shop.lua in Lua, and plugins in Rust, C++ and Go. run.sh starts it: FOLDER-OF-SCRIPTS quickjs.wasm lua.wasm PLUGIN.wasm ...
+// One class of the game for every guest: shop.js in QuickJS, shop.lua in Lua, shop.py in Python, and plugins in Rust, C++ and Go. run.sh starts it: FOLDER-OF-SCRIPTS FILE.wasm ..., where quickjs.wasm, lua.wasm and python.wasm are engines and the others plugins
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -24,10 +24,12 @@ static class Program
         var module = new Module(engine);
         var scripts = new ScriptHost().Give(new Game(Window));
         scripts.Failed += e => Console.WriteLine("  failed: " + e.Message + "\n" + e.Calls);
-        // QuickJS takes the clock and random numbers from WASI. Lua takes nothing.
+        // QuickJS and Python take the clock and random numbers from WASI. Lua takes nothing.
         Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module);
         var instance = new Instance(module, imports, new Store(new Limits { Fuel = 200000000, Bytes = 64 << 20 }));
-        instance.Call("_initialize");
+        // Not in one that tools/started has started, such as Python.
+        if (instance.Export("_initialize") != null)
+            instance.Call("_initialize");
         scripts.First(instance);
 
         scripts.Run(File.ReadAllText(file), Path.GetFileName(file));
@@ -67,10 +69,18 @@ static class Program
             return 0;
         }
 #endif
-        PlayScript(File.ReadAllBytes(a[1]), Path.Combine(a[0], "shop.js"));
-        PlayScript(File.ReadAllBytes(a[2]), Path.Combine(a[0], "shop.lua"));
-        for (int i = 3; i < a.Length; i++)
-            PlayPlugin(a[i]);
+        for (int i = 1; i < a.Length; i++)
+        {
+            string name = Path.GetFileName(a[i]),
+                script = name == "quickjs.wasm" ? "shop.js"
+                : name == "lua.wasm" ? "shop.lua"
+                : name == "python.wasm" ? "shop.py"
+                : null;
+            if (script != null)
+                PlayScript(File.ReadAllBytes(a[i]), Path.Combine(a[0], script));
+            else
+                PlayPlugin(a[i]);
+        }
         return 0;
     }
 }

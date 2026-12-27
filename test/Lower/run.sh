@@ -46,6 +46,8 @@ damaged() {
 module() {
   "$here/../../tools/lower/build.sh" "$out/tool"; wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"; "$lower" -hide -room 1 -map "$out/want.map" "$out/objects.wasm" "$out/want.wasm"
   node "$out/tool/lower.mjs" -hide -room 1 -map "$out/objects.wasm" "$out/node.wasm"; cmp "$out/want.wasm" "$out/node.wasm" || code=1; cmp "$out/want.map" "$out/node.wasm.map" || code=1
+  # A large file, for which the memory of the tool grows by more than its usual step.
+  python3 -c 'print("(module (memory 16) (tag $t) (func (throw $t)) (data (i32.const 0) \"" + "x" * 900000 + "\"))")' | wasm-tools parse - -o "$out/large.wasm"; "$lower" "$out/large.wasm" "$out/want.wasm"; node "$out/tool/lower.mjs" "$out/large.wasm" "$out/node.wasm"; cmp "$out/want.wasm" "$out/node.wasm" || code=1
   # A module that needs nothing stays as it is, and one for threads is refused.
   echo '(module (memory (export "m") 1) (func (export "f") (result i32) (i32.load8_s (i32.const 9))))' | wasm-tools parse - -o "$out/least.wasm"; node "$out/tool/lower.mjs" -map "$out/least.wasm" "$out/same.wasm" > "$out/said.txt"; cmp "$out/least.wasm" "$out/same.wasm" && grep -q "needs nothing" "$out/said.txt" && [ ! -e "$out/same.wasm.map" ] || { echo "WRONG a module that needs nothing"; code=1; }
   echo '(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))' | wasm-tools parse - -o "$out/threads.wasm"; ! "$lower" "$out/threads.wasm" "$out/x.wasm" 2> "$out/said.txt" && grep -q threads "$out/said.txt" || { echo "WRONG a module for threads: $(cat "$out/said.txt")"; code=1; }
@@ -66,8 +68,9 @@ programs() {
   done
   # The plugins of docs/languages.md, each called 20,001 times.
   for one in kotlin java dart ocaml moonbit; do
-    [ -f "$cache/languages/plugins/$one-small.wasm" ] || { echo "NOT TRIED: the plugin in $one: test/Languages/run.sh plugins builds it"; continue; }
-    play Languages plugin "$one" "$cache/languages/plugins/$one-small.wasm" || code=1
+    [ -f "$cache/languages/plugins/$one.wasm" ] || { echo "NOT TRIED: the plugin in $one: test/Languages/run.sh plugins builds it"; continue; }
+    # Translated here: an older tool asks C# for other functions.
+    "$lower" "$cache/languages/plugins/$one.wasm" "$out/$one-small.wasm"; play Languages plugin "$one" "$out/$one-small.wasm" || code=1
   done
   # Two modules with exceptions and objects between them, made one before.
   local merge; merge="$(ls "$cache"/languages/tools/binaryen/*/bin/wasm-merge 2> /dev/null | tail -1)" || true

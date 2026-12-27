@@ -120,6 +120,7 @@ namespace WasmCore
         Thrown Throw(Tag tag, int at)
         {
             int k = tag.Type.Params.Length;
+            Drops(k * 8L);
 #if !WASM_NO_GC
             if (crowded)
                 Collect(at + k);

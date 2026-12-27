@@ -1,6 +1,6 @@
 # WebAssembly in Unity
 
-Runs `.wasm` modules in a Unity game, in C# only: with Mono and IL2CPP, on phones too. A plugin in C or Rust, a script engine, or rules of the shop can come as a file, also after the game is in the store. A module reaches its
+Runs `.wasm` modules in a Unity game, in C# only: with Mono and IL2CPP, on phones too. A plugin in C or Rust, a script engine, or rules of the shop can come as a file, also after the game is in the store: read [what the stores say to that](../README.md#the-rules-of-the-stores) first. A module reaches its
 own memory and the functions that you give it, nothing else. For Unity 2022.3 and 6000.0 and later.
 
 It interprets, so it is for events, rules and small work in a frame, not for heavy work in each frame.

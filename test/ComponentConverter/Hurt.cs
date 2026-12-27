@@ -170,7 +170,7 @@ static class Hurt
             "sync-block",
             "read",
             "write",
-        }.Where(x => all.Contains("\u0001\0" + (char)x.Length + x));
+        }.Where(x => all.Contains((char)x.Length + x + "\u0003"));
     }
 }
 #endif

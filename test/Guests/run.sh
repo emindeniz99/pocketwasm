@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, a guest that lies, and scripts. UPDATE=1 writes the folder expected anew.
+# run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, a guest that lies, and scripts in JavaScript, Lua and Python (python.sh). UPDATE=1 writes the folder expected anew.
 # FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/guests.XXXX")"
@@ -9,7 +9,10 @@ if [ -z "${FILL:-}" ]; then
   build
   # What the generator writes for who makes guests, against what stands in the repository.
   mkdir "$out/files"; dotnet "$out/program/guests.dll" files "$out/files"
-  [ -z "${UPDATE:-}" ] || cp "$out"/files/kinds.* "$here/expected/" && cp "$out/files/echo.wit" "$here/expected/"
+  [ -z "${UPDATE:-}" ] || cp "$out"/files/* "$here/expected/"
+  # Another part of the game wrote its own before, and this one is written twice.
+  mkdir "$out/again"; echo "from other import *" > "$out/again/__builtins__.pyi"; for _ in 1 2; do dotnet "$out/program/guests.dll" files "$out/again"; done
+  [ "$(grep -c '^from' "$out/again/__builtins__.pyi")" = 2 ] || { echo "WRONG the names that all files of Python know"; cat "$out/again/__builtins__.pyi"; exit 1; }
   diff -r "$here/expected" "$out/files" || { echo "WRONG the files for guests are others than in $here/expected"; exit 1; }
   # What it says of types and members that no guest can have.
   dotnet build "$here/wrong" -c Release -v q -nologo -clp:NoSummary -o "$out/wrong" | sed -nE 's/.*(error|warning) (GUEST[0-9]+: .*) \[.*/\2/p' | LC_ALL=C sort -u > "$out/wrong.txt" || true
@@ -30,6 +33,6 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 "$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
 "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
 for one in lies liar offers; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
-"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; cp "$here"/script.* "$out/"
+"$here/../../plugins/guests/build.sh" quickjs "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2; "$here/python.sh" "$out"; cp "$here"/script.* "$out/"; sed -n '/^```lua/,/^```/{/^```/!p}' "$here/../../docs/lua.md" > "$out/older.lua"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 dotnet "$out/program/guests.dll" "$out"

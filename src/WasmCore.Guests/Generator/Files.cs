@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis;
 
 namespace WasmCore.Guests.Generator
 {
-    /// <summary>The files for who writes a guest: name.wit for compiled ones, name.d.ts for JavaScript and TypeScript, name.d.lua for Lua. They stand as texts in a class that no finished game has.</summary>
+    /// <summary>The files for who writes a guest: name.wit for compiled ones, name.d.ts for JavaScript and TypeScript, name.d.lua for Lua, name.pyi for Python. They stand as texts in a class that no finished game has.</summary>
     sealed class Files
     {
         readonly Reach reach;
@@ -37,13 +37,22 @@ namespace WasmCore.Guests.Generator
                     (".wit", Wit),
                     (".d.ts", TypeScript),
                     (".d.lua", Lua),
+                    (".pyi", Python),
                 }
             )
             {
                 text = new StringBuilder();
                 write(c);
-                r.Append("            \"" + c.Root + end + "\",\n");
+                r.Append("            \"" + (end == ".pyi" ? PythonName(c.Root) : c.Root) + end + "\",\n");
                 r.Append("            @\"" + text.ToString().Replace("\"", "\"\"") + "\",\n");
+            }
+            if (roots.Any())
+            {
+                r.Append("            \"__builtins__.pyi\",\n");
+                r.Append("            @\"# Pylance and pyright read this for all scripts of the folder.\n");
+                foreach (Class c in roots)
+                    r.Append("from " + PythonName(c.Root) + " import *\n");
+                r.Append("\",\n");
             }
             // A whole name says that somebody else has the file.
             foreach (Class c in offered.Where(c => c.Root != null))
@@ -54,10 +63,21 @@ namespace WasmCore.Guests.Generator
                 r.Append("            @\"" + text.ToString().Replace("\"", "\"\"") + "\",\n");
             }
             r.Append("        };\n\n        public static void Write(string folder)\n        {\n");
-            r.Append("            for (int i = 0; i < All.Length; i += 2)\n");
+            r.Append("            for (int i = 0; i < All.Length; i += 2)\n            {\n");
             r.Append(
-                "                global::System.IO.File.WriteAllText(global::System.IO.Path.Combine(folder, All[i]), All[i + 1]);\n"
+                "                string at = global::System.IO.Path.Combine(folder, All[i]), text = All[i + 1];\n"
             );
+            // Another part of the game has classes of its own, and one file says for all of them that scripts know them.
+            r.Append(
+                "                if (All[i] == \"__builtins__.pyi\" && global::System.IO.File.Exists(at))\n                {\n"
+            );
+            r.Append("                    text = global::System.IO.File.ReadAllText(at);\n");
+            r.Append("                    foreach (string line in All[i + 1].Split('\\n'))\n");
+            r.Append(
+                "                        if (line != \"\" && !(\"\\n\" + text).Contains(\"\\n\" + line + \"\\n\"))\n"
+            );
+            r.Append("                            text += line + \"\\n\";\n                }\n");
+            r.Append("                global::System.IO.File.WriteAllText(at, text);\n            }\n");
             return r.Append("        }\n    }\n}\n#endif\n").ToString();
         }
 
@@ -120,7 +140,7 @@ namespace WasmCore.Guests.Generator
             return string.Join(" | ", s.Cases.Select(n => "\"" + n + "\""));
         }
 
-        /// <summary>Whether JavaScript, TypeScript or Lua have something of this name for all scripts.</summary>
+        /// <summary>Whether JavaScript, TypeScript or Lua have something of this name for all scripts, or no file for Python can have it.</summary>
         public static bool IsTaken(string name)
         {
             return ScriptWords.Contains(name) || LuaWords.Contains(name) || Globals.Contains(name);
@@ -133,6 +153,7 @@ namespace WasmCore.Guests.Generator
                 + "Int32Array Uint32Array Float16Array Float32Array Float64Array BigInt64Array BigUint64Array Intl Record Partial Required Readonly Pick Omit Exclude Extract Parameters ReturnType Awaited "
                 // What an editor knows beside, when no tsconfig.json says that there is no browser.
                 + "Text Node Event Range Image Element Document Window Location History Screen Animation Audio Option Selection Request Response File Blob Worker Notification Storage Lock Plugin Comment Cache Gamepad Touch Path2D "
+                + "None True False GameError "
                 + "string table math utf8 coroutine print pairs ipairs next select type tostring tonumber error assert pcall xpcall load require"
             ).Split(' ')
         );
@@ -517,6 +538,285 @@ namespace WasmCore.Guests.Generator
                     return ScriptName(s);
                 default:
                     return "integer";
+            }
+        }
+
+        // ---- Python, for pyright, Pylance and mypy
+
+        // As in plugins/guests/python/python.c, which gives them the same _.
+        static readonly HashSet<string> PythonWords = new HashSet<string>(
+            "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".Split(
+                ' '
+            )
+        );
+
+        static readonly HashSet<string> PythonOwn = new HashSet<string>(
+            "bool bytearray bytes float int list property str Exception".Split(' ')
+        );
+
+        static readonly HashSet<string> PythonTypes = new HashSet<string>(
+            "Any Awaitable Coroutine Literal NotRequired Protocol Sequence TypeAlias TypedDict final".Split(' ')
+        );
+
+        // Something of the game has the name of a type: a method list would be what "list" means in its class.
+        bool isHidden;
+
+        // The names of the types in this file.
+        HashSet<string> pythonNames;
+
+        static string PythonName(string name)
+        {
+            return PythonWords.Contains(name) ? name + "_" : name;
+        }
+
+        string Py(string type)
+        {
+            return !isHidden ? type
+                : PythonOwn.Contains(type) ? "builtins." + type
+                : "typing." + type;
+        }
+
+        void Python(Class c)
+        {
+            root = c;
+            List<Shape> all = reach.From(c);
+            pythonNames = new HashSet<string>(all.Select(PythonType));
+            isHidden = pythonNames
+                .Concat(new[] { c.Root })
+                .Concat(c.Members.Select(m => m.Name))
+                .Concat(all.Where(s => s.Kind == Kind.Record).SelectMany(s => s.Fields.Select(f => f.Name)))
+                .Concat(
+                    all.Where(s => s.Kind == Kind.Object).SelectMany(s => reach.ClassOf(s).Members.Select(m => m.Name))
+                )
+                .Any(n => PythonOwn.Contains(n) || PythonTypes.Contains(n));
+            Line(
+                "# Made from "
+                    + c.Symbol.Name
+                    + " in C#. Change it there. The names of types are for annotations: scripts cannot use them in another way."
+            );
+            if (isHidden)
+            {
+                Line("import builtins");
+                Line("import typing");
+            }
+            else
+            {
+                Line("from collections.abc import Awaitable, Coroutine, Sequence");
+                Line("from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict, final");
+            }
+            Line("");
+            Line("class GameError(" + Py("Exception") + "):");
+            Line("    \"\"\"The game says no.\"\"\"");
+            Line("");
+            Line(
+                "def create_task[T](run: "
+                    + Py("Coroutine")
+                    + "["
+                    + Py("Any")
+                    + ", "
+                    + Py("Any")
+                    + ", T], /) -> "
+                    + Py("Awaitable")
+                    + "[T]:"
+            );
+            Line("    \"\"\"Lets it run beside this script. await gives its result.\"\"\"");
+            foreach (Shape s in all)
+            {
+                Line("");
+                string type = PythonType(s);
+                if (s.Kind == Kind.Enum)
+                {
+                    Line(
+                        type
+                            + ": "
+                            + Py("TypeAlias")
+                            + " = "
+                            + Py("Literal")
+                            + "["
+                            + string.Join(", ", s.Cases.Select(n => "\"" + n + "\""))
+                            + "]"
+                    );
+                    Doc("", Said(s.Symbol));
+                }
+                else if (s.Kind == Kind.Record)
+                    PythonRecord(s, type);
+                else
+                    PythonClass(reach.ClassOf(s), type);
+            }
+            Line("");
+            string own = "_" + char.ToUpperInvariant(c.Root[0]) + c.Root.Substring(1);
+            while (pythonNames.Contains(own))
+                own += "_";
+            PythonClass(c, own);
+            Line("");
+            Line(PythonName(c.Root) + ": " + own);
+            Doc("", Said(c.Symbol));
+        }
+
+        string PythonType(Shape s)
+        {
+            return reach.NamesOf(root)[s.Code].Script;
+        }
+
+        // A record that a script makes as a dict.
+        string DictOf(Shape s)
+        {
+            string name = PythonType(s) + "Dict";
+            while (pythonNames.Contains(name))
+                name += "_";
+            return name;
+        }
+
+        bool Doc(string before, string[] said, string more = null)
+        {
+            if (more != null)
+                said = said.Concat(new[] { more }).ToArray();
+            if (said.Length == 0)
+                return false;
+            string all = string.Join("\n" + before, said).Replace("\\", "\\\\").Replace("\"\"\"", "\"\" \"");
+            Line(before + "\"\"\"" + all + (all.EndsWith("\"") ? " " : "") + "\"\"\"");
+            return true;
+        }
+
+        void PythonRecord(Shape s, string type)
+        {
+            // Any object with these fields will do, such as one of a dataclass.
+            Line("class " + type + "(" + Py("Protocol") + "):");
+            Doc("    ", Said(s.Symbol));
+            foreach (Field f in s.Fields)
+            {
+                Line("    " + PythonName(f.Name) + ": " + PythonOf(f.Shape, false));
+                Doc("    ", Said(f.Symbol));
+            }
+            if (s.Fields.Count == 0)
+                Line("    ...");
+            Line("");
+            string Field(Field f)
+            {
+                string of = PythonOf(f.Shape, true);
+                return f.Shape.Kind == Kind.Option ? Py("NotRequired") + "[" + of + "]" : of;
+            }
+            // In a dict a word of Python is a name like others, and only this form of a TypedDict can say so.
+            if (s.Fields.Any(f => PythonWords.Contains(f.Name)))
+            {
+                string name = DictOf(s);
+                Line(
+                    name
+                        + " = "
+                        + Py("TypedDict")
+                        + "(\""
+                        + name
+                        + "\", {"
+                        + string.Join(", ", s.Fields.Select(f => "\"" + f.Name + "\": " + Field(f)))
+                        + "})"
+                );
+                return;
+            }
+            Line("class " + DictOf(s) + "(" + Py("TypedDict") + "):");
+            foreach (Field f in s.Fields)
+                Line("    " + f.Name + ": " + Field(f));
+            if (s.Fields.Count == 0)
+                Line("    ...");
+        }
+
+        void PythonClass(Class c, string type)
+        {
+            Line("@" + Py("final"));
+            Line("class " + type + ":");
+            if (!Doc("    ", c.Root == null ? Said(c.Symbol) : new string[0]) && c.Members.Count == 0)
+                Line("    ...");
+            foreach (Member m in c.Members)
+            {
+                string name = PythonName(m.Name);
+                Member other = c.Members.FirstOrDefault(o =>
+                    o != m
+                    && o.Use != Use.Call
+                    && m.Use != Use.Call
+                    && o.Symbol.Equals(m.Symbol, SymbolEqualityComparer.Default)
+                );
+                if (m.Use == Use.Set && other != null)
+                    continue;
+                if (m.Use == Use.Get)
+                {
+                    string gives = PythonOf(m.Result, false),
+                        takes = other == null ? null : PythonOf(other.Arguments[0].Shape, true);
+                    if (gives == takes)
+                    {
+                        Line("    " + name + ": " + gives);
+                        Doc("    ", Said(m.Symbol));
+                        continue;
+                    }
+                    Line("    @" + Py("property"));
+                    Def("def " + name + "(self) -> " + gives, Said(m.Symbol), null);
+                    if (takes != null)
+                    {
+                        Line("    @" + name + ".setter");
+                        Def("def " + name + "(self, value: " + takes + ") -> None", new string[0], null);
+                    }
+                    continue;
+                }
+                if (m.Use == Use.Set)
+                {
+                    Line("    " + name + ": " + PythonOf(m.Arguments[0].Shape, true));
+                    Doc("    ", Said(m.Symbol));
+                    continue;
+                }
+                string arguments = string.Join(
+                    "",
+                    m.Arguments.Select(
+                        (a, i) =>
+                            ", "
+                            + (a.Name == "self" ? "self_" : PythonName(a.Name))
+                            + ": "
+                            + PythonOf(a.Shape, true)
+                            + (CanLeaveOut(m, i) ? " = ..." : "")
+                    )
+                );
+                Def(
+                    (m.IsLater ? "async " : "")
+                        + "def "
+                        + name
+                        + "(self"
+                        + arguments
+                        + ", /) -> "
+                        + (m.Result == null ? "None" : PythonOf(m.Result, false)),
+                    Said(m.Symbol),
+                    m.CanFail ? "Raises GameError with the reason when it does not work." : null
+                );
+            }
+        }
+
+        void Def(string head, string[] said, string more)
+        {
+            bool isSaid = said.Length > 0 || more != null;
+            Line("    " + head + (isSaid ? ":" : ": ..."));
+            Doc("        ", said, more);
+        }
+
+        string PythonOf(Shape s, bool isArgument)
+        {
+            switch (s.Kind)
+            {
+                case Kind.Bool:
+                    return Py("bool");
+                case Kind.F32:
+                case Kind.F64:
+                    return Py("float");
+                case Kind.Text:
+                    return Py("str");
+                case Kind.Bytes:
+                    return isArgument ? Py("bytes") + " | " + Py("bytearray") : Py("bytes");
+                case Kind.List:
+                    return Py(isArgument ? "Sequence" : "list") + "[" + PythonOf(s.Of, isArgument) + "]";
+                case Kind.Option:
+                    return PythonOf(s.Of, isArgument) + " | None";
+                case Kind.Record:
+                    return isArgument ? PythonType(s) + " | " + DictOf(s) : PythonType(s);
+                case Kind.Enum:
+                case Kind.Object:
+                    return PythonType(s);
+                default:
+                    return Py("int");
             }
         }
     }

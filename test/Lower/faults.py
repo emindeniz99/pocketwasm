@@ -69,6 +69,15 @@ def one(fault):
             return name, "does not compile: " + problem if problem else noticed(good, folder, folder / "programs")
         shutil.copytree(project / "tools/lower", folder / "tool", ignore=shutil.ignore_patterns("target"))
         plant(folder / "tool" / (file if file == "build.rs" else "src/" + file), old, new)
+        if file == "lib.rs":  # what only the module of the tool has
+            r = run(folder / "tool/build.sh", folder / "out", env={**os.environ, "TESTS": folder})
+            if r.returncode:
+                return name, "does not compile: " + r.stderr[-700:]
+            for module in ("objects.wasm", "large.wasm"):
+                run(good, work / module, folder / "want.wasm")
+                if run("node", folder / "out/lower.mjs", work / module, folder / "made.wasm").returncode or (folder / "want.wasm").read_bytes() != (folder / "made.wasm").read_bytes():
+                    return name, "module"
+            return name, None
         r = build(folder / "tool", worker)
         if r.returncode:
             return name, "does not compile: " + r.stderr[-700:]
@@ -103,6 +112,7 @@ for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.j
 assert run("wasm-tools", "parse", here / "objects.wat", "-o", work / "objects.wasm").returncode == 0
 assert run("wasm-tools", "parse", here / "values.wat", "-o", work / "values.wasm").returncode == 0
 assert run("wasm-tools", "parse", "-", "-o", work / "threads.wasm", input="(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))").returncode == 0
+assert run("wasm-tools", "parse", "-", "-o", work / "large.wasm", input='(module (memory 16) (tag $t) (func (throw $t)) (data (i32.const 0) "%s"))' % ("x" * 900000)).returncode == 0
 assert build(project / "tools/lower", work / "target0").returncode == 0
 good = work / "lower"
 shutil.copy(work / "target0/release/lower", good)

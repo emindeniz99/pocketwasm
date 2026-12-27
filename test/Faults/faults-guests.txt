@@ -37,8 +37,8 @@ src/WasmCore.Guests/GuestHost.cs
 
 a task that is told twice
 src/WasmCore.Guests/GuestHost.cs
-- waiting.RemoveAt(i); n--; one.End(one.Task);
-+ i++; one.End(one.Task);
+- Remove(one); bool isFirst
++ bool isFirst
 
 an answer that comes later has no value
 src/WasmCore.Guests/GuestMemory.cs
@@ -370,6 +370,66 @@ src/WasmCore.Guests/Generator/Writer.cs
 - Line("unchecked");
 + Line("");
 
+Python lets go of an object more often than it got it
+plugins/guests/python/python.c
+- guest_drop(o->number, o->times);
++ guest_drop(o->number, 1000);
+
+Python does not count an object that comes again
+plugins/guests/python/python.c
+- live[number]->times++;
++ live[number]->times;
+
+Python takes an object from before a saved state for a new one
+plugins/guests/python/python.c
+-     turn++;
++     
+
+Python lets go of its answer before C# has it
+plugins/guests/python/python.c
+- Py_XSETREF(given, r);
++ Py_XDECREF(r);
+
+Python does not look whose member it is
+plugins/guests/python/python.c
+- if (!o || o->type != g_members[m].type)
++ if (!o)
+
+tasks of Python inside of each other
+plugins/guests/python/python.c
+-     if (is_going) return;
++     
+
+Python gives the last value of the script before
+plugins/guests/python/python.c
+- PyDict_Pop(scripts, last, NULL) < 0 ||
++ 
+
+Python says an error twice
+plugins/guests/python/python.c
+-  && !a->is_seen
++ 
+
+Python makes a whole number shorter
+plugins/guests/python/python.c
+- if (large) return
++ if (0) return
+
+a script of Python changes the class of all
+plugins/guests/python/python.c
+- return PyType_Freeze(classes[type]) == 0;
++ return 1;
+
+Python waits for whatever a script gives
+plugins/guests/python/python.c
+- Py_TYPE(r) == answer_type && !a->value && a->people
++ 1
+
+chance is the same for all players
+plugins/guests/python/python.c
+- return python_begin() && seed();
++ return python_begin();
+
 a guest is called while it makes room
 src/WasmCore.Guests/GuestMemory.cs
 - if (makesRoom) throw Trap("a guest cannot be called while it makes room for a value");
@@ -377,7 +437,7 @@ src/WasmCore.Guests/GuestMemory.cs
 
 an answer comes in the middle of a call
 src/WasmCore.Guests/GuestHost.cs
-- if (!one.Task.IsCompleted || !one.Store.IsOpen)
+- if (!one.Task.IsCompleted || !store.IsOpen)
 + if (!one.Task.IsCompleted)
 
 a guest never gets its room back
@@ -489,3 +549,78 @@ a Map is an empty list
 plugins/guests/quickjs.c
 - if (JS_IsMap(v) || JS_IsSet(v)) {
 + if (0) {
+
+one Update gives answers without end
+src/WasmCore.Guests/GuestHost.cs
+- >= store.MostSteps) return;
++ < 0) return;
+
+an array of texts is the list of arguments
+src/WasmCore.Guests/ScriptHost.cs
+- if (arguments != null && arguments.GetType() != typeof(object[]))
++ if (false)
+
+the name of an enum ends in the next one
+src/WasmCore.Guests/Packed.cs
+- size = (to < 0 ? names.Length : to) - from;
++ size = names.Length - from;
+
+QuickJS gives an answer to the next question
+plugins/guests/quickjs.c
+- if (waiting[half].id < id) from
++ if (waiting[half].id <= id) from
+
+a struct of another assembly is always lent
+src/WasmCore.Guests/Generator/Writer.cs
+- s.HasObject && (owns || IsGiven(s)) ? ".GuestOwn" : ".Guest"
++ ".Guest"
+
+what the generator wrote is a member of the game
+src/WasmCore.Guests/Generator/Members.cs
+- && (m.Name == "AddTo" || Array.IndexOf(Writer.Own, m.Name) >= 0)
++ && m.Name == "AddTo"
+
+all types are walked through for each enum
+src/WasmCore.Guests/Generator/GuestGenerator.cs
+- if (from.TryGetValue(c.Code, out List<Shape> r)) return r; r =
++ List<Shape> r =
+
+Python takes compiled code of a script
+plugins/guests/python/python.c
+- if (!is_ready || is_ours ||
++ if (is_ready || is_ours ||
+
+Python shows the answers that wait to the module gc
+plugins/guests/python/python.c
+- PyObject_GC_UnTrack(waiting);
++ 
+
+Python takes what a script put into the list of an answer
+plugins/guests/python/python.c
+- if (!PyCoro_CheckExact(run) || (task != Py_None && Py_TYPE(task) != answer_type)) continue;
++ 
+
+a member with a word of Python keeps its name
+plugins/guests/python/python.c
+- return length > 0;
++ return 0;
+
+a field with a word of Python keeps its _
+plugins/guests/python/python.c
+- if (!is_dict && length
++ if (length < 0 && length
+
+Python sends a class made of set as an empty list
+plugins/guests/python/python.c
+- if (PyAnySet_Check(x)) return "a set cannot go to the game: make a list of it";
++ 
+
+Python takes no question as a task
+plugins/guests/python/python.c
+- if (Py_TYPE(run) == answer_type) return Py_NewRef(run);
++ 
+
+the file for Python forgets that an answer comes later
+src/WasmCore.Guests/Generator/Files.cs
+- m.IsLater ? "async "
++ m.IsLater ? ""

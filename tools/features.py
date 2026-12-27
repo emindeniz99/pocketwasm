@@ -21,7 +21,7 @@ JIT = "92ca4e20bd8d3c8cc36b5d84af3a638e5451453f"
 FEATURES = [
     ("Core: numbers, control, tables, bulk memory, references", "", "CORE", "", "always there"),
     ("Validator", "WASM_NO_VALIDATOR", "WASM_NO_VALIDATOR", None, "8 of the 9 ms that QuickJS takes to read"),
-    ("SIMD", "WASM_NO_SIMD", "WASM_NO_SIMD", "simd_", "for modules that need it, not for speed: loops with it take about as long as without. No use of it, no cost: registers keep 64 bits"),
+    ("SIMD", "WASM_NO_SIMD", "WASM_NO_SIMD", "simd_", "for modules that need it, not for speed: a loop built with it took 1 to 2.1 times as long as the same loop without. No use of it, no cost: registers keep 64 bits"),
     ("Relaxed SIMD", "WASM_NO_RELAXED_SIMD", "WASM_NO_RELAXED_SIMD", "relaxed-simd_", ""),
     ("Exceptions", "WASM_NO_EXCEPTIONS", "WASM_NO_EXCEPTIONS", "exceptions_", ""),
     ("Tail calls", "WASM_NO_TAIL_CALLS", "WASM_NO_TAIL_CALLS", "return_call", ""),
@@ -151,7 +151,7 @@ text = """# Features
 `tools/features.py` writes this page; change it there. Phases are those of the [list of proposals](https://github.com/WebAssembly/proposals/tree/%s) of 2026-11-20. The core follows the text of the revision that stands beside each feature, without additions of its own.
 
 KB is what a game saves without the part, or pays for a define that adds: ARM64, `-Os`, zipped, at Unity's stripping levels Minimal and High ([sizes.md](sizes.md)). Objects are in the line of the typed references too, because they go with them. A define that begins with `WASM_NO_` takes a part out of a build that has it; `WASM_PROPOSALS` adds the three that can still change, `WASM_ATOMICS` the atomic instructions, `WASM_SWITCHING` those for stack switching.
-The tests are the official ones, without those about the text format.
+The tests are the official ones, without those about the text format. For 50 of those of 3.0 the core refuses the wrong module with other words than the test expects; they count as passed.
 
 | Feature | State | Revision | Define | KB, Minimal | KB, High | Tests that pass | |
 |---|---|---|---|---:|---:|---:|---|
