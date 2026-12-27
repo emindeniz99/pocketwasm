@@ -56,3 +56,5 @@ A file takes 4 KB of the disk at least, and each note has two.
 - **A plugin of tomorrow that keeps files does not run in a game with *Tiny*.** [The page of settings](../../unity/settings.md) says so before somebody chooses.
 - **Not off in Tiny: the rest of Services,** 7.3 KB with *Minimal* and 7.1 with *High*. Plugins that print or read the clock need it.
 - **Not tried:** a phone, WebGL, and Windows, where a virus scanner can hold a file.
+
+`tools/sizes.py` gave Tiny 120.7 and 111.9 KB on the day's last core, and 127.6 and 119.6 before.
