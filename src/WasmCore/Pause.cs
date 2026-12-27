@@ -153,9 +153,13 @@ namespace WasmCore
             for (int i = 0; i < results.Length; i++)
                 if (!Bits.Fits(results[i], Type.Results[i]))
                     Fail.Argument("result " + i + " is more than 32 bits: " + results[i]);
-            if (Results != null)
-                Fail.State("the results are there already");
-            Results = results;
+            // Two threads may come at once, and one of them has to hear that it was late.
+            lock (this)
+            {
+                if (Results != null)
+                    Fail.State("the results are there already");
+                Results = results;
+            }
         }
     }
 
