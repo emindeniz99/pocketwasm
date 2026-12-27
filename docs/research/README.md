@@ -4,6 +4,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 ## 2026-12-27
 
+- [As 32-bit code](2026-12-27-32-bit.md)
 - [A full disk: APFS and a phone](2026-12-27-a-full-phone.md)
 - [A hostile reader: what the pages claimed too much](2026-12-27-a-hostile-reader.md)
 - [A module may not end the page](2026-12-27-a-module-may-not-end-the-page.md)
@@ -11,6 +12,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A new version of the core](2026-12-27-a-new-version-of-the-core.md)
 - [A second switch in the main loop, written by a script](2026-12-27-a-second-switch-from-csharp.md)
 - [The bindings, a third look: by accident](2026-12-27-bindings-by-accident.md)
+- [Guests, scripts and the new cells: 2 KB less, and what they cost](2026-12-27-bytes-of-guests-and-scripts.md)
 - [Bytes that buy nothing: 6.6 KB less in Tiny](2026-12-27-bytes-that-buy-nothing.md)
 - [The fast form, growing registers and the per-thread count, as a stranger](2026-12-27-fast-form-attack.md)
 - [Attacking the fast form: the register window without a per-cell check](2026-12-27-fast-form-cells-attack.md)
