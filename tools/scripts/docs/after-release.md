@@ -30,7 +30,7 @@ Then put `live/all.json` and `live/weekend.json` on the server. This also brings
 - **The module on the phone does no harm.** No game begins it without an order.
 - **Do not take the line out of `all.json` by hand.** Who starts the game is rid of the event, and who plays keeps it.
 - **What players got stays with them.** Only your server can take it back.
-- **A script or a plugin of your own, without `UnityEvents`, has no such switch.** The component runs the file that it kept and does not ask the server. Read a word such as `events: off` from your own configuration, at the start and every few minutes, and destroy the object with the component.
+- **A plugin of your own, without `UnityEvents`,** does not hear of this. The component runs the file that it kept and does not ask the server. [A kit to copy](../../../docs/live-game.md) gives plugins such a switch, and a share of the players for a new version.
 
 ## "My reward is gone"
 
