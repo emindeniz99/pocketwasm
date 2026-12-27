@@ -10,7 +10,7 @@ int code = Services.Run(program);
 services.Close();
 ```
 
-`./build.sh wasi.wasm` makes the module with clang and lld. Your own program in Rust is made with `rustc -O --target wasm32-wasip1 scores.rs`, after `rustup target add wasm32-wasip1`. The folder has to be there before the program starts, and `services.Start(.., limits: new Limits { .. })` limits it as any other. [samples/files](../../samples/files) runs a Rust program that keeps high scores in a file.
+`./build.sh wasi.wasm` makes the module with clang and lld. Your own program in Rust is made with `rustc -O -C strip=symbols --target wasm32-wasip1 scores.rs`, after `rustup target add wasm32-wasip1`. Without `strip=symbols` the file is 2.2 MB in place of 80 KB. The folder has to be there before the program starts, and `services.Start(.., limits: new Limits { .. })` limits it as any other. [samples/files](../../samples/files) runs a Rust program that keeps high scores in a file.
 
 ## What a program can reach
 
@@ -49,6 +49,6 @@ A saved state does not hold open files. Save between two runs, or when the progr
 | `Wasi`: arguments, time, random numbers, streams | 8 KB | 7 KB |
 | `Services`: the same and files, for this plugin | 26 KB | 27 KB |
 
-A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`; stripping level High does it for you when nothing uses it.
+A program that needs no files runs with `Wasi` and without the plugin: [an example](../../docs/net.md#a-program-with-a-main). Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`; stripping level High does it for you when nothing uses it.
 
 Another interface can stand on `Services` in the same way. Its functions and what they take are described in [Services.cs](../../src/WasmCore/Services.cs).
