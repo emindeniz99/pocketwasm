@@ -63,6 +63,7 @@ namespace OneClass
 
     //@ docs/guests.md: [Guest("game")] // what guests begin with
     //@ docs/guests.md: [Guest("events")]
+    //@ plugins/files/README.md: [Guest("saves")]
     //@ docs/compiled-plugins.md: [GuestExports("market")]
     static class Offered
     {
@@ -424,6 +425,18 @@ static class Pages
         Is("a program with files", code + " " + said.Contains("Ada"), "0 True");
         Saved(folder, filesFile);
         Levels(folder, filesFile);
+        Own(Path.GetFullPath("own"), new Module(scoresFile), new Module(wasiFile));
+    }
+
+    static void Own(string path, Module program, Module wasi)
+    {
+        Directory.CreateDirectory(path);
+        //@ plugins/files/README.md: var folder = new RealFolder(path)
+        Is("a program with a real folder", code + " " + Directory.GetFiles(path).Length, "0 1");
+        var saves = new OneClass.Saves();
+        Directory.CreateDirectory(Application.persistentDataPath);
+        saves.Save(7, "{}");
+        Is("saves of a guest", saves.Load(7) + saves.Load(8), "{}");
     }
 
     static void Saved(string folder, byte[] filesFile)

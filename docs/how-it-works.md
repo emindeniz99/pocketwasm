@@ -195,7 +195,7 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_GC` | `Heap.cs` and `Objects.cs` go. Exceptions stand in a list of their own, and a reference of C# is any number |
 | `WASM_NO_PIECES` | memory is one `int[]` that grows by copying |
 | `WASM_NO_MEMORIES` | one memory, 32 bits, pages of 64 KB: `Memories.cs` goes |
-| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_STACKS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
+| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_FILES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_STACKS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
 | `WASM_BROWSER` | in a browser modules can run in its own engine: `Browser.cs`, `Counter.cs`, `Glue.cs`, and a few lines in `Memory.cs`. [How](browser.md) |
 | `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_SWITCHING`, `WASM_LOWERED`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Switching.cs`, `Lowered.cs` with `LoweredHeap.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
@@ -207,21 +207,21 @@ The hours are an estimate: 400 lines an hour, which is slow reading with this pa
 <!-- made by tools/how-it-works.py -->
 | | Files | Lines | Hours | Look for |
 |---:|---|---:|---:|---|
-| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,136 | 1.7 | the words that all others use: `Ins`, `Function`, `Call` |
+| 1 | `Limits`, `WasmTrap`, `Operations`, `Externs`, `Imports`, `Checks`, `Frame` | 1,140 | 1.7 | the words that all others use: `Ins`, `Function`, `Call` |
 | 2 | `Reader`, `Module` | 1,354 | 2.0 | nothing is read beyond the end, no list is longer than the file |
 | 3 | `Validator`, `References`, `Objects` | 2,192 | 3.2 | against the standard, rule by rule. Each has a part of the validator, of the compiler and of the types |
 | 4 | `Compiler`, `Cells` | 1,477 | 2.2 | the second table above. Take your time with `last`, `target`, `copies` and `clean`, and with who writes which bits of a cell |
-| 5 | `Interpreter`, `Store`, `Visit`, `Numerics`, `Trace` | 2,716 | 4.0 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
-| 6 | `Memory`, `Memories` | 739 | 1.1 | sizes near 2^31 and 2^32, values across two pieces |
+| 5 | `Interpreter`, `Store`, `Visit`, `Numerics`, `Trace` | 2,730 | 4.0 | `Fuel` with `pc`, `Words` after a call, what `finally` puts back, and that nothing can trap without `Store.At` before it |
+| 6 | `Memory`, `Memories` | 744 | 1.1 | sizes near 2^31 and 2^32, values across two pieces |
 | 7 | `Instance` | 390 | 0.6 | the order of what is made, and what a failure in the middle leaves |
 | 8 | `Heap`, `Exceptions`, `Lowered`, `LoweredHeap`, `Garbage` | 1,676 | 2.5 | what the collector sees, and when |
-| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,392 | 3.5 | what waits while something else runs or goes |
+| 9 | `Pause`, `Stacks`, `Switching`, `Atomics`, `Joiner`, `NewCode` | 2,391 | 3.5 | what waits while something else runs or goes |
 | 10 | `Snapshot`, `SavedStart`, `TwoPlaces`, `KeptFile`, `Loader`, `Signature` | 1,224 | 1.8 | files that somebody changed. The curve in `Signature` needs an expert |
-| 11 | `Services`, `Wasi` | 795 | 1.2 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
-| 12 | `Browser`, `Glue`, `Counter` | 1,755 | 2.6 | only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted |
+| 11 | `Services`, `ServicesFiles`, `Wasi` | 969 | 1.4 | names and sizes that a program chooses. Then plugins/files/files.c, where the file system is |
+| 12 | `Browser`, `Glue`, `Counter` | 1,756 | 2.6 | only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted |
 | 13 | `Simd` | 993 | 1.5 | much, and simple: one operation after the other |
 | 14 | `Compiled`, `Profile`, `Writer` | 2,078 | 3.1 | only when the game brings compiled modules |
-| | all | 20,917 | 31 | |
+| | all | 21,114 | 31 | |
 <!-- end -->
 
 Then `test/Attack/known.txt` for what is still open, [the repairs after the attack](research/2026-12-26-repairs-after-the-attack.md) for where it broke, and `test/Faults/faults.txt`, which has a planted fault for most promises above.

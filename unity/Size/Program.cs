@@ -127,12 +127,16 @@ static class Program
 #if !WASM_NO_SERVICES
         var services = new Services
         {
+#if !WASM_NO_FILES
             Files = module,
             Folder = Application.persistentDataPath,
+#endif
             Write = (stream, bytes) => Debug.Log(bytes.Length),
         };
         services.AddTo(imports);
+#if !WASM_NO_FILES
         services.WriteFile("a", services.ReadFile("b"));
+#endif
 #endif
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         new SavedStart("a", 3).Start(module, imports, () => new Store(), x => x.Call("start"));

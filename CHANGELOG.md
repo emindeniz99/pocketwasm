@@ -9,7 +9,9 @@ There is no release yet. The first one will have:
 - WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
 - Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
-- `Services`: files, time and streams for programs. Its file system is a module, `files.wasm`, that you give to `Services.Files`. `Flush` puts on the disk what a program wrote and did not close; call it when the game goes to the background. One `Services` for a folder and one thread at a time: a second one gets an exception. `Services.End` says that a program with `Begin` ended. Folders from before 2026-12-26 are not read.
+- `Services`: files, time and streams for programs. Its file system is a module, `files.wasm`, that you give to `Services.Files`. `Flush` puts on the disk what a program wrote and did not close; call it when the game goes to the background. One `Services` for a folder and one thread at a time: a second one gets an exception. `Services.End` says that a program with `Begin` ended. A program without files needs no `files.wasm`, and the tick *Files for programs* takes the files out.
+- `plugins/files/RealFolder.cs` gives your own programs a real folder.
+- Folders from before 2026-12-26 are not read.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
 - *Started* of the Unity component also comes to who listens too late, in a `Start` of the game. An exception in the function for the end of a call holds up nothing else.
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
@@ -34,6 +36,9 @@ There is no release yet. The first one will have:
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.
 - Each template asks who gets the event: level, days since the first start, bought before or not, countries. The treasure is there once.
 - A reward has the same name on each phone of a player, and each account has files of its own. [What your server has to do](tools/scripts/docs/your-server.md) is a page.
+- A new version of the package checks each kept module again when its validator is another one or a part was taken out. Before, such a module could end in the middle of the game. An engine for scripts of another version says so at its start.
+- `SavedStart.VersionOf(text)`: another library is another start, without a number to raise.
+- An event that names a function which the game does not have does not begin, also when its script never calls it.
 - One class that runs all events of a server at a time, with one window for the player and one set of limits. `{"stop":true}` in the place of `all.json` ends them all. Modules of events that are over go from the phone.
 - Each event notes its last 20 givings with their time, for who answers players. `gather.mjs FOLDER ADDRESS` says before an upload what somebody else published meanwhile. [When your game is with players](tools/scripts/docs/after-release.md) is a page for the night, for support and for two who publish.
 - Tools beside the core: modules as C#, files for the languages that need something of their host, plugins of Extism.

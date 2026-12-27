@@ -1,0 +1,58 @@
+# A new version of the core
+
+For ourselves. A game that updates this package meets files of the version before: on phones, on its server, and in its project. Each has to be read rightly, or be known as foreign and made anew. **What may never happen is that a file is taken for something that it is not,** and least of all in silence.
+
+There is no release yet, so until the first one each form here may still change.
+
+## What you may change without a thought
+
+Operations and their numbers, cells, the layout of registers, `Limits`, a tick on or off, how anything is made or called inside. Nothing of it is written anywhere. `test/Versions` tries each of these.
+
+## What is outside, and what says its form
+
+| What | Who has it | What says the form | Who raises it |
+|---|---|---|---|
+| a state of `Save`, and in it a saved start | phones, servers | `WCS2` at the front, and a sum of the module | **you,** in `Snapshot.cs`. Forget it, and `test/Versions` fails |
+| what a saved start used: classes with `[Guest]` | phones | the sum in the engine, which `scripts.Use` compares | nobody |
+| what a saved start used: a library | phones | `SavedStart.VersionOf(text)` | nobody. Somebody, when the game gives a number of its own |
+| a kept file: a module or a saved start | phones | `WCK1`, its length and a sum | **you,** in `KeptFile.cs`. The test fails |
+| that a kept module was checked | phones | a sum of the validator's code, and the ticks | `tools/forms.py` writes it. `test/check.sh` fails until it did |
+| that a module of the project was checked | the Library folder of Unity | the number that the compiler gives the code of the package | nobody |
+| the files of `Services` | phones | `WFS1` in `files.c`. A later form is an error, and the files stay | **you.** Also the code that reads the form before |
+| the bridge between `ScriptHost` and an engine | engines on servers and in projects | the name of the module that the engine asks for: `guest` | **you,** as `guest-2` |
+| modules that `tools/lower` translated | servers | the same: `lower` | **you,** as `lower-2` |
+| events and scripts that JZ made | servers | the same: `host` | **you,** as `host-2` |
+| stacks of plugins | servers | the same: `stacks-1` | **you** |
+| the words of an exception in a Kotlin plugin | servers | the import `guest.again`, which `guest.kt` has. A game of before does not start such a plugin, and the error names it | **you,** as `guest.again-2` |
+| C# that `to-csharp` wrote | projects | `Compiled.Form1`. An old file does not compile, and its line says why | **you,** as `Form2` |
+| a profile for `to-csharp` | projects | a sum of the module in its first line | nobody |
+| orders of events | servers | a word in `functions`, such as `order-2`. A game that has no such function does not begin the event | **you,** when a new field is a limit or a condition |
+| what events note, `NAME/given` and others | phones | nothing. It is JSON: a field that is missing has the value that the class gives it, and one that is not known is passed over | nobody. Never give a field another meaning: give it another name |
+| plugins compiled against a `[Guest]` class | servers | the types of its functions, and no names of fields | [the game's team](new-version.md#a-new-version-of-the-app). A struct whose fields change places is still read wrongly |
+
+**A name is the best number.** An engine that asks for `guest-2` ends at its start in a game that has only `guest`, and the error names it. That costs no byte and no code, and also a game of before does it right.
+
+## How you notice
+
+- **`tools/forms.py -check`**, a part of `test/check.sh`, has a sum of each piece of code whose other half somebody has already. It fails when one changed, and says what to look at. When the meaning is the same, or its name is raised, `tools/forms.py -agreed bridge` writes that down.
+- **`test/Versions/run.sh`** reads `test/Versions/before/1`: files that the core of 2026-12-27 left, a translated module and an event. All of it has to be right. It also makes thirteen next versions of the core out of copies and lets each meet the files of the other.
+
+## When you raise one
+
+1. Change the form and its name together, in one commit.
+2. `tools/forms.py -agreed NAME`.
+3. `test/Versions/remake.sh 2` makes the next folder of files. **The folder before it stays:** players have those files, and the test goes on to look that they are read or known as foreign.
+4. Say in `CHANGELOG.md` what players lose. A saved start or a kept module is made anew, and nobody notices. **Files of `Services` are what a player made:** the new version has to read the form before.
+
+## The way back
+
+A team takes its app back to the version before, or a player installs an old one.
+
+- States, saved starts, kept modules and engines: known as foreign, and made anew.
+- **Files of `Services` in a later form: the old app cannot read them,** and `ReadFile` throws an `IOException`. They stay as they are for the day when the new app comes back. So change that form only when it has to be, and never together with something that a team may want to take back.
+
+## A module that has to live long
+
+What a game's team sends to phones for years keeps to what the standard has, or to a name with a number: `stacks-1`. Everything else in the table is ours to change.
+
+[What was tried, and what was found](research/2026-12-27-a-new-version-of-the-core.md).
