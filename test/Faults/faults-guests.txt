@@ -25,6 +25,11 @@ src/WasmCore.Guests/GuestHost.cs
 - return (uint)number < (uint)used ? objects[number] : null;
 + return number < used ? objects[number] : null;
 
+a script with a BOM
+src/WasmCore.Guests/ScriptHost.cs
+- if (code.Length > 0 && code[0] == '\uFEFF')
++ if (code.Length < 0)
+
 a dropped object stays
 src/WasmCore.Guests/GuestHost.cs
 - objects[number] = null;

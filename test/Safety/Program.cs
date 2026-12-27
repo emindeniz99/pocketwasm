@@ -855,6 +855,11 @@ static class Program
         Says("a type that is not there", "no type is called s. Take i, l, f or d", () =>
             new Imports().Add("game", "say", "s:", none)
         );
+        Says(
+            "a memory that is too large says how much it wants",
+            "memory too large: it begins with 2 MB, above Limits.Bytes or what the core can hold",
+            () => new Memory(new Store(new Limits { Bytes = 1 << 20 }), 17)
+        );
         Instance good = With(new Imports().Add("game", "say", "ii:", none));
         Says("a wrong name of an export", "the module exports no function lop. See Module.ExportNames", () =>
             good.Call("lop")
@@ -2158,6 +2163,58 @@ static class Program
         a.Call("ask", 0);
         Check(end == "returned" && left > all - 1000, "a call on another thread: " + end + " " + left);
         limits[a].Nesting = 30;
+
+        // The last store of this thread runs on another one now. A call here has nothing to do with it.
+        now = c => 0;
+        a.Call("ask", 0);
+        using (var begun = new System.Threading.ManualResetEventSlim())
+        using (var goes = new System.Threading.ManualResetEventSlim())
+        {
+            now = c =>
+            {
+                a.Store.Fuel = 1000;
+                begun.Set();
+                goes.Wait();
+                return 0;
+            };
+            var other = new System.Threading.Thread(() => End(() => a.Call("ask", 0)));
+            other.Start();
+            begun.Wait();
+            b.Call("work", 1);
+            left = b.Store.Fuel;
+            goes.Set();
+            other.Join();
+        }
+        Check(left > all - 1000, "a call beside the last store of the thread: " + left);
+
+        // Behind a call of B, C# goes on for A: what asks B again still counts for A.
+        now = c =>
+        {
+            b.Call("work", 1000);
+            b.Call("work", 10000);
+            return 0;
+        };
+        a.Call("ask", 0);
+        Check(all - a.Store.Fuel > 11000, "two calls of another store: " + (all - a.Store.Fuel));
+
+        // A thread keeps no store alive.
+        WeakReference gone = null;
+        Action runs = () =>
+        {
+            var last = new Instance(module, new Imports().Add("e", "h", "i:i", c => 0), new Store());
+            last.Call("work", 1);
+            gone = new WeakReference(last.Store);
+        };
+        runs();
+#if !ENABLE_IL2CPP
+        // The collector of IL2CPP looks at the stack as it is, and may find an old address there.
+        for (int i = 0; i < 5 && gone.IsAlive; i++)
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+        }
+        Check(!gone.IsAlive, "a store that ran last on this thread stays in memory");
+#endif
 #endif
 #if !WASM_NO_PAUSE
 
@@ -3989,6 +4046,9 @@ static class Program
                 var code = (long[])whole.Clone();
                 for (int i = random.Next(3); i >= 0; i--)
                     code[random.Next(code.Length - 1)] ^= 1L << random.Next(64);
+                // GoOn, which the compiler never writes: it lets the call at the top go on, and that is this one, for ever.
+                if (Array.Exists(code, cell => (byte)cell == 0xE4))
+                    continue;
                 if (run(made(), k % 2 == 1, code) != "returned")
                     other++;
             }

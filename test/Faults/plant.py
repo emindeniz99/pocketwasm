@@ -20,6 +20,9 @@ import subprocess
 import sys
 import tempfile
 
+if sys.argv[1:2] in (["-h"], ["-help"], ["--help"]):
+    sys.exit(__doc__)
+
 here = Path(__file__).resolve().parent
 project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
@@ -86,7 +89,7 @@ def programs():
     """The test programs, made once. Only the core beside them changes with a fault."""
     folder = Path(tempfile.mkdtemp(prefix="programs.", dir=cache))
     assert core(folder) is None
-    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Wasi/Device.cs", "Wasi/Raw.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"), ("files", *("AttackFiles/" + x.name for x in sorted((project / "test/AttackFiles").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs", "../samples/sqlite/Sqlite.cs", "../samples/ready/Emscripten.cs")):
+    for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Wasi/Real.cs", "../plugins/files/RealFolder.cs", "Wasi/Device.cs", "Wasi/Raw.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"), ("files", *("AttackFiles/" + x.name for x in sorted((project / "test/AttackFiles").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs", "../samples/sqlite/Sqlite.cs", "../samples/ready/Emscripten.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
         problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-r:%s" % (folder / "WasmCore.dll"))
@@ -158,7 +161,7 @@ def judged(folder, name, file, old, new, place=None):
     # These take longer, and some of them measure time.
     if not noticed and not SWITCHING and not all(run(folder / "attack.dll", *command, project / "test/Attack/known.txt", system=system) for command in ((("new",),) if file in C else (("repairs",), ("lines", texts), ("new",)))):
         noticed.add("attack")
-    if not noticed and file in ("files.c", "Services.cs", "Instance.cs"):
+    if not noticed and file in ("files.c", "Services.cs", "ServicesFiles.cs", "Instance.cs"):
         (folder / "attacked").mkdir()
         if not run(folder / "files.dll", system, "tests", folder / "attacked", project / "test/AttackFiles/known.txt", folder):
             noticed.add("files")

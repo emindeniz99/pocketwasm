@@ -19,7 +19,7 @@ ORDER = [
     ("Heap Exceptions Lowered LoweredHeap Garbage", "what the collector sees, and when"),
     ("Pause Stacks Switching Atomics Joiner NewCode", "what waits while something else runs or goes"),
     ("Snapshot SavedStart TwoPlaces KeptFile Loader Signature", "files that somebody changed. The curve in `Signature` needs an expert"),
-    ("Services Wasi", "names and sizes that a program chooses. Then plugins/files/files.c, where the file system is"),
+    ("Services ServicesFiles Wasi", "names and sizes that a program chooses. Then plugins/files/files.c, where the file system is"),
     ("Browser Glue Counter", "only with `WASM_BROWSER`. What the browser's engine may do that this core does not, and that each step is counted"),
     ("Simd", "much, and simple: one operation after the other"),
     ("Compiled Profile ../../tools/to-csharp/src/Writer", "only when the game brings compiled modules"),

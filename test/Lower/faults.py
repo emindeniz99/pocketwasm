@@ -9,6 +9,9 @@ import subprocess
 import sys
 import tempfile
 
+if sys.argv[1:2] in (["-h"], ["-help"], ["--help"]):
+    sys.exit(__doc__)
+
 here = Path(__file__).resolve().parent
 project = here.parent.parent
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))

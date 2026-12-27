@@ -1,6 +1,6 @@
 # The engine that a phone has already
 
-Every iPhone and nearly every Android phone can run WebAssembly: its browser does. So why bring an engine? As read and measured on 2026-12-27. **No phone was tried yet**; the table at the end waits for that.
+Every iPhone and nearly every Android phone can run WebAssembly: its browser does. So why bring an engine? As read and measured on 2026-12-27, [on an iPad and an Android phone too](#on-devices).
 
 **Take the phone's engine** when the module and all that it touches can live in a web page: a mini game, a page of an event, a tool with its own screen. It makes machine code there and is many times as fast. **In a WebGL build** it is the browser's too, and [`Browser.Use`](browser.md) gives it your modules.
 
@@ -51,17 +51,20 @@ JavaScriptCore of WebKitGTK 2.52.6 with its JIT off, as in an app, against this 
 - **A call through its C API:** 420 ns into the module and 470 out of it. This core needs some 50 ns for a call out. C# and your plugin come on top there.
 - **Its memory:** `JSObjectGetArrayBufferBytesPtr` refuses the memory of a module. A pointer comes only by way of a `Uint8Array`, and you need a new one when the memory has grown.
 
-The interpreter is Apple's, but the processor and the compiler were not. An iPhone can give another picture.
+The interpreter is Apple's, but the processor and the compiler were not. On an iPad it is slower still, against this core.
 
 ## On devices
 
-| | iPad | Moto G Play 2024 |
+| | iPad Pro with an M5 | Moto G Play 2024 |
 |---|---|---|
-| `typeof WebAssembly` in a `JSContext` | not measured yet | there is none |
-| the 20 programs in it, against this core | not measured yet | there is none |
-| a call from C# to a module and back: `JSContext` | not measured yet | there is none |
-| the same through a web view | not measured yet | not measured yet |
-| the same through `androidx.javascriptengine` | there is none | not measured yet |
-| the same in this core | not measured yet | not measured yet |
+| `typeof WebAssembly` in a `JSContext` | `object` | there is none |
+| the 20 programs in it | **this core is faster in all 20**: it takes 0.6 of the time for C, 0.5 for scripts in QuickJS | there is none |
+| the same in a web view | 13 times as fast as this core for C, 26 for scripts | 18 and 20 times, also in `androidx.javascriptengine` |
+| a call into a module and back: this core | 0.035 µs | 0.14 µs |
+| `JSContext` | 0.6 µs | there is none |
+| a web view | 29 µs | 320 to 650 µs |
+| `androidx.javascriptengine` | there is none | 550 to 2,950 µs |
+
+A frame has 16,700 µs. Ten calls through a web view in each frame take 3 to 8 ms of it on the Moto. [All numbers, and what was not tried](research/2026-12-27-the-phones-own-engines.md).
 
 To repeat: [`loads.js`](../bench/programs/loads.js) has the 20 programs for any such engine, and [`jsc-border.c`](../bench/programs/jsc-border.c) the calls.

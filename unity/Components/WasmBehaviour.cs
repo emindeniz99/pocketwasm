@@ -108,8 +108,18 @@ namespace WasmCore
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.Continue</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
 
-        /// <summary>Comes when the module has started. Once, but for a module of a server whose first frame fails: then the version before starts in its place, and it comes again.</summary>
-        public event Action<WasmBehaviour> Started;
+        /// <summary>Comes when the module has started, and at once for who listens later: a module of the project starts in Start, which can be before a Start of yours. Once, but for a module of a server whose first frame fails: then the version before starts in its place, and it comes again.</summary>
+        public event Action<WasmBehaviour> Started
+        {
+            add
+            {
+                started += value;
+                if (Instance != null)
+                    value?.Invoke(this);
+            }
+            remove { started -= value; }
+        }
+        Action<WasmBehaviour> started;
 
         /// <summary>The module that runs, or null: not loaded yet, or an error. Its limits are those of this component.</summary>
         public Instance Instance { get; private set; }
@@ -189,7 +199,7 @@ namespace WasmCore
             bool isHeld = running != null && running.Steps == 0;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
             // Most often the coroutine of a window that has closed.
-            held = isHeld && !begun.Exists(x => x.Call.Steps > 0) ? held + Time.unscaledDeltaTime : 0;
+            held = isHeld && !begun.Exists(x => x.Call.Steps > 0) ? held + Math.Min(Time.unscaledDeltaTime, 0.3f) : 0; // the first frame after an hour asleep has all of it
             if (held > 5)
             {
                 held = float.MinValue;
@@ -238,7 +248,15 @@ namespace WasmCore
                 if (!begun.Remove(one))
                     return;
                 i--;
-                one.Done?.Invoke(call, error);
+                try
+                {
+                    one.Done?.Invoke(call, error);
+                }
+                catch (Exception e)
+                {
+                    // Often a window that is gone. The other calls and the end of this component do not hang on it.
+                    Debug.LogException(e, this);
+                }
             }
         }
 
@@ -331,7 +349,8 @@ namespace WasmCore
             }
             catch (Exception e)
             {
-                Fail("load it", e);
+                // The module runs then, and the mistake is in what the game does with it, such as in a script.
+                Fail(Instance != null ? "end what the game does in Started" : "load it", e);
             }
         }
 
@@ -559,6 +578,16 @@ namespace WasmCore
                     Module kept = Kept().Find(KeptName(), LowestVersion, Highest);
                     if (kept != null)
                     {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                        Debug.Log(
+                            "WebAssembly: "
+                                + ModuleName
+                                + ": takes version "
+                                + found
+                                + ", which this device kept, and does not ask the server. A higher Lowest Version makes it ask",
+                            this
+                        );
+#endif
                         Try(kept, found);
                         return;
                     }
@@ -628,7 +657,7 @@ namespace WasmCore
                     }
                     catch (Exception e)
                     {
-                        Fail("load it", e);
+                        Fail("load it from " + Place, e);
                         return;
                     }
 #if !WASM_NO_LOADER
@@ -717,7 +746,7 @@ namespace WasmCore
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                 else if (
                     Make == null
-                    && Started == null
+                    && started == null
                     && FrameFunction != "_start"
                     && made.Export("_start") is Function
                 )
@@ -739,20 +768,42 @@ namespace WasmCore
                     frame = f;
                 }
                 Instance = made;
+#if UNITY_EDITOR
+                called = FrameFunction;
+#endif
             }
             catch (Exception e)
             {
                 Fail(doing, e);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                if (e is WasmTrap && e.Message.Contains("ExportNames"))
+                {
+                    string names = string.Join(", ", module.ExportNames);
+                    Warn("it exports " + (names.Length > 500 ? names.Substring(0, 500) + " ..." : names));
+                }
+#endif
 #if !WASM_NO_URL && !WASM_NO_LOADER
                 EndTrial(false);
 #endif
                 return;
             }
-            Started?.Invoke(this);
+            started?.Invoke(this);
         }
+
+#if UNITY_EDITOR
+        string called; // the Frame Function that this module began with
+#endif
 
         void Update()
         {
+#if UNITY_EDITOR
+            // Once, and not for each letter that somebody writes there.
+            if (called != null && Instance != null && called != FrameFunction)
+            {
+                called = null;
+                Warn("Frame Function has changed and counts from the next Load(), or press Play again");
+            }
+#endif
 #if !WASM_NO_WASI
             EndFrame();
 #endif
@@ -854,6 +905,10 @@ namespace WasmCore
                             + trap.Message
                             + (trap.Kind == TrapKind.Exit ? " with " + trap.Code : Hint(trap.Message))
                             + Calls(trap)
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+                    // The calls in the script say more than those in C#.
+                    : e is ScriptError script ? script.Message + "\n" + script.Calls.TrimEnd('\n')
+#endif
                     : e is IOException || e is InvalidOperationException || e is NotSupportedException ? e.Message
                     : e.ToString()
             );
@@ -898,13 +953,21 @@ namespace WasmCore
 #endif
             if (isOut)
                 return ". Project Settings > WebAssembly has a tick for each part";
+            if (message.StartsWith("unknown import: guest:", StringComparison.Ordinal))
+#if WASM_GUESTS
+                return ". Call AddTo in Awake: the module starts in Start";
+#else
+                return ". It wants a class of the game: Project Settings > WebAssembly has the tick \"One class for all guests\"";
+#endif
             if (message.StartsWith("unknown import: ", StringComparison.Ordinal))
-                return ", in Awake: the module starts in Start";
+                return ", in Awake: the module starts in Start. Or is the module for a newer version of the game?";
+            if (message.StartsWith("incompatible import", StringComparison.Ordinal))
+                return ". Is the module for another version of the game?";
             if (message.Contains("ComponentFile"))
 #if WASM_COMPONENTS
                 return ". This field takes modules: start a component in C#, with new ComponentFile(file.Bytes)";
 #else
-                return ". Project Settings > WebAssembly has the tick \"Component Model\"";
+                return ". Project Settings > WebAssembly has the tick \"Component Model\", or make a module of it when you publish it: docs/publish-component.md";
 #endif
             if (message.Contains("Limits.Fuel"))
                 return " Limits.Fuel is Million Steps of the component";
