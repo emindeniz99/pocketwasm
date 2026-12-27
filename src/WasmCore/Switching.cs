@@ -301,10 +301,11 @@ namespace WasmCore
             long bytes = 200 + c.Values.Length * 16L;
             if (crowded || !Has(bytes))
                 Collect(used);
+            int r = Outside(c);
             Take(bytes, "a continuation");
             Drops(bytes);
             c.Bytes += bytes;
-            return Outside(c);
+            return r;
         }
 
         // cont.new and cont.bind. A: the function, or the values, B of them, and the continuation behind them.

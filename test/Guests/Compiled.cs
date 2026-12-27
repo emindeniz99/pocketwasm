@@ -22,7 +22,7 @@ namespace Tests
             var module = new Module(file);
             // Kotlin asks for the start of its hashes, and has a main.
             Imports imports = new Wasi().AddTo(kinds.AddTo(new Imports(), host), module);
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);
 #endif
             var guest = new Instance(module, imports, new Store(limits));

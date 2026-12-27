@@ -114,13 +114,15 @@ static class Program
                     good && ended == call.Result && (few < 3000 || ended > few / 40),
                     "tasks " + seed + " in slices of " + slice
                 );
+#if !WASM_NO_SNAPSHOTS
                 Check(
                     End(() => one.Save()) == "InvalidOperationException: a module of the store has stacks",
                     "no state is saved while stacks stand"
                 );
+#endif
                 stacks.Stop();
                 long left = one.Store.BytesUsed - free;
-                Check(left < 8 << 20 && End(() => one.Save().Length > 0) == "True", "nothing is left open: " + left);
+                Check(left < 8 << 20 && IsSaved(one), "nothing is left open: " + left);
                 one.Memory.Write(0, new byte[512]);
                 Check(end(one, stacks, "tasks", 9, 100).StartsWith("0"), "the same object once more");
             }
@@ -134,7 +136,7 @@ static class Program
 #if WASM_ATOMICS
         Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         var store = new Store();
         var roots = new Instance(
             new Module(File.ReadAllBytes(Path.Combine(folder, "roots.wasm"))),
@@ -348,7 +350,7 @@ static class Program
                     good && (call.Result > 0 || slice < long.MaxValue / 4 || how == 3),
                     "answers in any order, way " + how + ", slices of " + slice
                 );
-                Check(asked.Count == 0 && one.Save().Length > 0, "nothing is left");
+                Check(asked.Count == 0 && IsSaved(one), "nothing is left");
 
                 string ends(string name, params long[] x)
                 {
@@ -382,6 +384,15 @@ static class Program
                 Check(store.BytesUsed == used, "what stays of them");
                 foreach (var late in asked)
                     late.Later.Done(1);
+                asked.Clear();
+                // Another call may do what this one waits for, so it looks again after each turn that a stack got, and only then.
+                Execution first = one.Begin("until");
+                while (!first.IsWaiting)
+                    first.Run(slice);
+                Check(ends("go on", 1) == "2" && first.IsWaiting, "a question that has no answer yet is no turn");
+                Check(ends("one", 1) == "0" && !first.IsWaiting, "a turn in another call");
+                while (!first.Run(slice)) { }
+                stacks.Stop();
                 asked.Clear();
                 Execution both = one.Begin("waits too");
                 while (!both.IsWaiting)
@@ -441,6 +452,16 @@ static class Program
 #endif
                 how = -1 - how;
             }
+    }
+
+    // A state is only saved when nothing stands.
+    static bool IsSaved(Instance one)
+    {
+#if WASM_NO_SNAPSHOTS
+        return true;
+#else
+        return End(() => one.Save().Length > 0) == "True";
+#endif
     }
 
     static void Mistakes(Module module)

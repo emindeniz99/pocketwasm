@@ -22,8 +22,8 @@ typedef struct { u32 memory, realloc, encoding, inst; } Side;
 // The rest is for tasks.c: how both sides call, which type the result is, and the functions that call the function itself with registers from memory, and its callback.
 enum { FROM_ASYNC = 1, TO_ASYNC = 2, ASYNC_TYPE = 4, FROM_GAME = 8, TO_GAME = 16, TO_SERVICE = 32 };
 typedef struct { const Type *params, *result; Side from, to; u32 after, flags, id, run, callback; } Call;
-// memory: the number of its own one. The rest are functions of tasks.c and game.c by their place in the table, all of them 0 for a game that knows the types itself. direct: only when no function is async. Then the call that began last goes on first too. game: for a resource of the game which of its functions hears of the end, from 1 on, or 0.
-typedef struct { u32 insts, resources, memory, room, takes, says, asks, acts, came, dropped, direct; struct { u32 home, drop, game; } of[]; } World;
+// memory: the number of its own one. worker: the function that a stack begins with, when there are tasks. The rest are functions of tasks.c and game.c by their place in the table, all of them 0 for a game that knows the functions itself. direct: only when no function is async. Then the call that began last goes on first too. game: for a resource of the game which of its functions hears of the end, from 1 on, or 0.
+typedef struct { u32 insts, resources, memory, worker, room, takes, says, asks, acts, came, dropped, tells, direct; struct { u32 home, drop, game; } of[]; } World;
 
 // ---- memory of its own: blocks of powers of two, from 16 bytes on, with a list of free ones for each size
 

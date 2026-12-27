@@ -103,7 +103,7 @@ Console.WriteLine($"lower: {shop.Call("raise", -5)}");
 `Ticks` builds the core without garbage collection, typed references, exceptions and SIMD, as a small app has it:
 
 ```sh run
-dotnet run --project game "-p:Ticks=WASM_LOWERED%3BWASM_NO_GC%3BWASM_NO_FUNCTION_REFERENCES%3BWASM_NO_EXCEPTIONS%3BWASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD"
+dotnet run --project game "-p:Ticks=WASM_NO_GC%3BWASM_NO_FUNCTION_REFERENCES%3BWASM_NO_EXCEPTIONS%3BWASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD"
 ```
 
 ```text
@@ -112,7 +112,7 @@ raised: 3, best: 22
 lower: -1
 ```
 
-**In Unity** put the new `shop.wasm` below `Assets`, or on your server. In *Project Settings > WebAssembly* choose *Tiny*, then *Custom* with *Translated modules* and, for the random bytes and `println`, *WASI*. The component does the rest, and you call it:
+**In Unity** put the new `shop.wasm` below `Assets`, or on your server. In *Project Settings > WebAssembly* *Tiny* has all that it needs but WASI, for the random bytes and `println`: take that tick, or put WASI into the plugin with [`alone.mjs`](../../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before you translate it. The component does the rest, and you call it:
 
 ```csharp
 plugin.Imports.Add("game", "coins", ":i", c => coins);      // in Awake
@@ -150,7 +150,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It needs the define `WASM_LOWERED`, 5 KB of a download (ARM64, `-Os`, stripping High and Minimal), and memory in pieces, which `WASM_NO_PIECES` takes out:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It is 3 to 4 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());

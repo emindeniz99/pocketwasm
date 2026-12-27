@@ -1,0 +1,85 @@
+# Ask somebody from outside for a review
+
+For the maintainer. The text below is for a reviewer who did not write this engine: another AI, such as Codex, or a person. Paste it as it is, with this repository open. It says what must never happen and how to report, and not where we think that the faults are.
+
+Give it a day of its own, before a release. Let the reviewer finish before you show them our own reports: whoever reads first where others looked, looks there too.
+
+## The text
+
+```text
+You review an engine for WebAssembly, written in C#. Games ship it inside
+their app and send it plugins from a server later. An app stays on phones
+for years and most people never update it, so a fault in the engine cannot
+be repaired after the release. You did not write it, and nobody from
+outside has looked at it yet. Find what is wrong.
+
+WHAT MUST NEVER HAPPEN, whatever file somebody sends:
+1. A module reads, writes or calls something that the game did not give
+   it: another module's memory, a C# object it never got, a file outside
+   of its folder, a server that is not on the game's list.
+2. The process ends, or an exception comes out that is neither a WasmTrap
+   nor one that the game's own function threw.
+3. A module runs on after its fuel, or holds much more memory than Limits
+   allows. docs/security-check.md lists three things that come on top.
+4. A module leaves the engine or another module in a state that harms what
+   runs later. That includes a call that was paused, stopped or that
+   trapped in the middle, and a state that was saved and restored.
+5. A valid module gives another result than the standard says.
+6. A player loses what was saved, or gets a reward twice, because the app
+   or the battery ended at a bad moment (Loader, plugins/files, and
+   samples/scripts/host/EventHost.cs with a host such as DemoGame).
+7. A file that this version accepts and keeps on the disk makes the app
+   fail at every later start.
+
+READ FIRST: SECURITY.md, then docs/how-it-works.md. Its part "What nobody
+checks again" lists every promise that one part relies on without looking.
+Its last table gives the order of reading and the lines of each file.
+
+WHERE TO SPEND THE TIME, most first:
+a. src/WasmCore: Validator, Objects, References, Compiler, Cells,
+   Interpreter, Store, Memory. LoopTwice.cs is made from Interpreter.cs by
+   tools/twice.py: check that it says the same, and read only one of them.
+b. What waits while something else runs: Pause (with the class Pending),
+   Stacks, Joiner, Snapshot, and
+   plugins/components/host/ConvertedComponent.cs.
+c. What reads a file that somebody could have changed: Reader, Module,
+   Loader, KeptFile, SavedStart, Services, ServicesFiles, plugins/files.
+d. What lies between C# and a plugin: src/WasmCore.Guests, and the code
+   that its generator writes.
+e. unity/Components and unity/Editor: what a game gets by default, and
+   whether a default is unsafe.
+
+HOW TO WORK
+- Try to break each promise yourself before you believe it. Take one, ask
+  who makes it, and follow every way on which it could be false.
+- Prove each finding with a program that fails. Without Unity you need the
+  .NET 10 SDK and wasm-tools only: samples/try is the shortest start,
+  and test/Attack shows how a module as text becomes a test.
+- Unity builds the same C# with il2cpp. Where a check of an array would be
+  missing there, say so: src/WasmCore/Checks.cs.
+- The define symbols change what is compiled. Look at the build of a small
+  game too (the list "tiny" in unity/check.sh), not only at the full one.
+- Do not weaken a test, and do not repair anything. Report.
+- After you have your own list, read docs/research, test/Attack/known.txt
+  and proof/README.md, and strike out what is known. Then say which of
+  their claims you do not believe, and why.
+
+THE REPORT, one file, the worst first. For each finding:
+- what an attacker or a bad moment does, in one sentence
+- which of the seven points it breaks
+- the file and line, and the promise that is false
+- the module or program that shows it, and what it printed
+- in which build: .NET, IL2CPP, with which defines
+- how sure you are: shown, or only read
+Then three lists: what you looked at and found right, what you did not look
+at, and which part you would rewrite because nobody can be sure of it.
+Say it plainly when you found nothing in a part. Style, names and speed are
+not of interest.
+```
+
+## When the report is there
+
+1. Run each program that it gives. A finding that nobody can show stays in the list as *not shown*.
+2. Repair the cause, and plant the fault in `test/Faults`, so that a test notices it from then on.
+3. Ask where else the same mistake could stand, and look there.
+4. Put the report into `docs/research`, with what became of each finding. Then correct [security-check.md](security-check.md), which says today that nobody from outside has looked.

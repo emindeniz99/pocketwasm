@@ -1254,6 +1254,79 @@ static class Script
                     "try { new RegExp('('.repeat(50000) + ')'.repeat(50000)).test('a'); 'good' } catch (e) { 'caught' }"
                 ),
                 ("a list in lists", "let d = []; for (let i = 0; i < 100000; i++) d = [d]; d = null; 'good'"),
+                (
+                    "lists of a script",
+                    "try { eval('['.repeat(100000) + '1' + ']'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "objects of a script",
+                    "try { eval('({a:'.repeat(100000) + '1' + '})'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "indexes",
+                    "try { eval('a['.repeat(100000) + '1' + ']'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "calls",
+                    "try { eval('f('.repeat(100000) + '1' + ')'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                ("signs", "try { eval('- '.repeat(100000) + '1' + ''.repeat(100000)); 'good' } catch (e) { 'caught' }"),
+                (
+                    "typeof",
+                    "try { eval('typeof '.repeat(100000) + '1' + ''.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "assignments",
+                    "try { eval('a = '.repeat(100000) + '1' + ''.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "choices",
+                    "try { eval('1 ? '.repeat(100000) + '1' + ': 2'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "powers",
+                    "try { eval('2 ** '.repeat(100000) + '1' + ''.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "functions in functions",
+                    "try { eval('(function () { return '.repeat(100000) + '1' + '})'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "async functions",
+                    "try { eval('(async () => '.repeat(100000) + '1' + '())'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "texts in texts",
+                    "try { eval('`${'.repeat(100000) + '1' + '}`'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "classes",
+                    "try { eval('(class { a = '.repeat(100000) + '1' + '})'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "values of arguments",
+                    "try { eval('(a = '.repeat(100000) + '1' + ' => 1)'.repeat(100000)); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "values into JSON",
+                    "let d = []; for (let i = 0; i < 100000; i++) d = [d]; try { JSON.stringify(d) } catch (e) { 'caught' }"
+                ),
+                (
+                    "a flat list of lists",
+                    "let d = []; for (let i = 0; i < 100000; i++) d = [d]; try { d.flat(Infinity); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "has of a proxy",
+                    "let p = {}; for (let i = 0; i < 100000; i++) p = new Proxy(p, {}); try { 'a' in p; 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "keys of a proxy",
+                    "let p = {}; for (let i = 0; i < 100000; i++) p = new Proxy(p, {}); try { Object.keys(p); 'good' } catch (e) { 'caught' }"
+                ),
+                (
+                    "prototype of a proxy",
+                    "let p = {}; for (let i = 0; i < 100000; i++) p = new Proxy(p, {}); try { Object.getPrototypeOf(p); 'good' } catch (e) { 'caught' }"
+                ),
             }
         )
         {
@@ -1264,5 +1337,79 @@ static class Script
             tests.Same("after that, " + what, Get(() => t.Run("[3, 1, 2].sort().join('') + game.low(1)")), "1231");
         }
         tests.Same("errors that nobody waited for", string.Join("|", failed), "");
+
+        // quickjs.patch has short ways for what games do most. Each must end where the long one ends.
+        foreach (
+            (string what, string code, string want) in new[]
+            {
+                (
+                    "a list that changes while it is given",
+                    "let w; const make = () => { const l = [{ valueOf() { w.deref().length = 0; return 1 } }, { valueOf() { return 3 } }, { valueOf() { return 4 } }]; w = new WeakRef(l); return l }; Math.max.apply(null, make()) + ' ' + Reflect.apply(Math.max, null, make())",
+                    "4 4"
+                ),
+                (
+                    "lists with another iterator",
+                    "[...[0]]; const p = Array.prototype, was = p[Symbol.iterator]; p[Symbol.iterator] = function* () { yield 7 }; const r = [...[1, 2]] + ' ' + Math.max(...[1, 2]); p[Symbol.iterator] = was; r + ' ' + [...[1, 2]]",
+                    "7 7 1,2"
+                ),
+                (
+                    "lists with another next",
+                    "const p = Object.getPrototypeOf([][Symbol.iterator]()), was = p.next; p.next = () => ({ done: true }); let n = 0; for (const x of [1, 2]) n++; const r = [...[1, 2]].length + ' ' + n; p.next = was; r",
+                    "0 0"
+                ),
+                (
+                    "a list that grows and shrinks in its loop",
+                    "const l = [1, 2, 3]; let n = 0; for (const x of l) { n += x; if (x == 2) l.push(9); if (x == 9) l.length = 1 } let m = 0; for (const x of [1, , 3]) m += x ?? 100; n + ' ' + m",
+                    "15 104"
+                ),
+                (
+                    "a list with holes, from its prototype",
+                    "Array.prototype[1] = 5; const r = [...[1, , 3]] + ' ' + Math.max(...[1, , 3]); delete Array.prototype[1]; const l = [1, 2]; l.length = 4; r + ' ' + [...[1, , 3]] + ' ' + [...l].length",
+                    "1,5,3 5 1,,3 4"
+                ),
+                (
+                    "fields that go and come",
+                    "const o = {}; for (let i = 0; i < 3000; i++) o['p' + i % 1500] = i; for (let i = 0; i < 1500; i += 2) delete o['p' + i]; o.p0 = 'new'; Object.keys(o).length + ' ' + o.p1 + ' ' + o.p2 + ' ' + Object.keys(o).pop()",
+                    "751 1501 undefined p0"
+                ),
+                (
+                    "names of symbols, and texts",
+                    "const t = 'he' + 'ro', a = Symbol('hero'), b = Symbol('hero'); [a.description === t, a.description === b.description, a === b, 'a' + 1 === 'a1', 'a1' === 'a2']",
+                    "[True, True, False, True, False]"
+                ),
+                (
+                    "numbers side by side",
+                    "[0.5 < 1, 1 <= 0.5, NaN < 1, NaN >= NaN, NaN != NaN, -0 === 0, 2 ** 31 > 2147483647, 1.5 == 1.5, 1 == 1.5]",
+                    "[True, False, False, False, True, True, True, True, False]"
+                ),
+                (
+                    "let counts",
+                    "let i = 2147483646, r = []; for (let k = 0; k < 3; k++) { i++; r.push(i) } let t = '5'; t++; let u = 1n; u++; try { v++; let v = 1 } catch (e) { r.push(e.name) } const c = 1; try { c++ } catch (e) { r.push(e.name) } r.push(t, String(u)); r.join()",
+                    "2147483647,2147483648,2147483649,ReferenceError,TypeError,6,2"
+                ),
+                (
+                    "literals",
+                    "const o = { a: 1, a: 2, ['b']: 3, get c() { return 4 }, c: 5, __proto__: { d: 6 } }; Object.freeze(o); [o.a, o.b, o.c, o.d, Object.keys(o).join('')].join()",
+                    "2,3,5,6,abc"
+                ),
+                (
+                    "classes that go",
+                    "let n = 0; for (let r = 0; r < 300; r++) { class A { constructor() { this.x = r; this.y = 1 } } const a = new A, b = new A; delete a.x; b.z = 1; n += Object.keys(a).length + Object.keys(b).length + (b instanceof A) } n + ''",
+                    "1500"
+                ),
+            }
+        )
+        {
+            ScriptHost t = New(new Game());
+            t.Failed += e => { };
+            tests.Same("short ways, " + what, Show(Get(() => t.Run("{ " + code + " }"))), want);
+        }
+    }
+
+    static string Show(object v)
+    {
+        return v is System.Collections.IEnumerable all && !(v is string)
+            ? "[" + string.Join(", ", all.Cast<object>()) + "]"
+            : v + "";
     }
 }

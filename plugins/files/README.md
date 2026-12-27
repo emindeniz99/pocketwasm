@@ -4,13 +4,13 @@ A program needs it only when it opens files. The time, random numbers, arguments
 
 | Whose program | Take | What it adds to the app, zipped |
 |---|---|---:|
-| anybody's: players, partners, or one that you changed yesterday | `files.wasm`, this page | 10 to 11 KB, and 10 for the module, in the app or from your server |
+| anybody's: players, partners, or one that you changed yesterday | `files.wasm`, this page | 8 to 9 KB, and 10 for the module, in the app or from your server |
 | your own, and it wants real files with real names | [`RealFolder.cs`](#a-real-folder-for-your-own-programs) | 22 KB, or 102 when it also lists folders |
 | your own, and it wants to save and load | [a class with `Save` and `Load`](#the-shortest-way) | 1 KB beside other classes with `[Guest]` |
 
 **The simple way is not the small one.** What lists a real folder in .NET weighs more than this whole file system, module included.
 
-**The first row needs the tick *Files for programs* in Unity,** which *Full* has and *Tiny* has not. The define `WASM_NO_FILES` takes it out. A program that opens or makes a file gets `No such file or directory` then, and C# that uses `Folder` does not compile. [A whole script for Unity](../../unity/settings.md#files-of-a-program).
+**The first row needs the tick *Files for programs* in Unity,** which *Full* and *Tiny* have. The define `WASM_NO_FILES` takes it out. A program that opens or makes a file gets `No such file or directory` then, and C# that uses `Folder` does not compile. [A whole script for Unity](../../unity/settings.md#files-of-a-program).
 
 **What a program wrote and neither closed nor flushed is gone when the system ends the app.** Closed is what the program closes, what `WriteFile` wrote, and each file of a program that ended: `Services.Run` and `RunProgram` close what it left open. Flushed is `fd_sync`, and `services.Flush()`. Call that when the game goes to the background:
 

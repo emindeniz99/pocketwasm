@@ -285,9 +285,18 @@ namespace UnityEngine
         public T AddComponent<T>()
             where T : Component, new()
         {
+            return AddComponent<T>(null);
+        }
+
+        // Not in Unity: fields, as the Inspector fills them before Awake.
+        public T AddComponent<T>(Action<T> fields)
+            where T : Component, new()
+        {
             var c = new T { home = this };
+            fields?.Invoke(c);
             Scene.All.Add(c);
             Scene.Send(c, "Awake");
+            Scene.Send(c, "OnEnable");
             return c;
         }
 
@@ -1084,6 +1093,12 @@ namespace UnityEditor
     public static class AssetDatabase
     {
         public static readonly Dictionary<string, string> Known = new Dictionary<string, string>();
+
+        public static T LoadAssetAtPath<T>(string path)
+            where T : UnityEngine.Object
+        {
+            return File.Exists(path) ? (T)UnityEngine.Scene.Import(path) : null;
+        }
 
         public static void RegisterCustomDependency(string dependency, UnityEngine.Hash128 hashOfValue)
         {

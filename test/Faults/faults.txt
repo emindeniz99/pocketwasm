@@ -292,7 +292,7 @@ Validator.cs
 
 the validator mixes up the types of select
 Validator.cs
-< || x != y && x != Any && y != Any) Mismatch();
+< || x != y && y != Any) Mismatch();
 > ) Mismatch();
 
 the validator forgets that an if without else has to leave what it took
@@ -362,7 +362,7 @@ Visit.cs
 
 a store that calls itself through another one pays twice
 Visit.cs
-< Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
+< Fuel = was.Fuel;
 > Fuel = was.Fuel - used;
 
 a thread keeps the store that ran last on it
@@ -457,7 +457,7 @@ Snapshot.cs
 
 a new instance from a state starts again
 Instance.cs
-< Function start = begin && module.Start >= 0 ?
+< Function start = (!With.Snapshots || begin) && module.Start >= 0 ?
 > Function start = module.Start >= 0 ?
 
 a program of WASI writes for nothing
@@ -572,12 +572,12 @@ Loader.cs
 
 the version before goes when a new one is kept
 TwoPlaces.cs
-< if (!keepsOlder || good < 0 || there >= version)
+< if (With.SavedStarts && !keepsOlder || good < 0 || there >= version)
 > 
 
 a file of the same or a higher number stays beside a new one
 TwoPlaces.cs
-< if (!keepsOlder || good < 0 || there >= version)
+< if (With.SavedStarts && !keepsOlder || good < 0 || there >= version)
 > if (!keepsOlder)
 
 two files of one name stay
@@ -1407,8 +1407,8 @@ Compiler.cs
 
 a paused call stays where another one runs
 Pause.cs
-< if (y != null && y != x && !y.Runs)
-> if (y != null && y != x && y.Runs)
+< if (y != null && y != x)
+> if (y != null && y != x && nesting > 0)
 
 the registers of a paused call do not come back
 Pause.cs
@@ -1462,13 +1462,13 @@ Interpreter.cs
 
 after a call that is handed over another function goes on
 Interpreter.cs
-< if (pc > 0) Stay(f, pc, fp);
-> if (pc > 0) { }
+< #endif\n                        Stay(f, pc, fp);
+> #endif\n                        { }
 
 a tail call that is handed over returns to its own function
 Interpreter.cs
-< else if (depth == bottom) return; else depth--;
-> else if (depth == bottom) return;
+< if (depth == bottom) return; depth--;
+> if (depth == bottom) return;
 
 a function that goes on has the first waiting function of another
 Interpreter.cs
@@ -1498,6 +1498,11 @@ Stacks.cs
 a stack counts nothing when it is made
 Stacks.cs
 < store.Take(Bytes, "a stack");
+> ;
+
+a call that waits does not hear of the turns in another one
+Stacks.cs
+< group.Turns++;
 > ;
 
 a turn costs nothing
@@ -2279,8 +2284,8 @@ Stacks.cs
 
 a stack that waits says that it suspended itself
 Stacks.cs
-< Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
-> Stands(d, depth == d ? fp + 1 : fp + f.Frame, 4).Waits = p;
+< Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+> Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 4).Waits = p;
 
 a wait of a stack holds up the whole call
 Stacks.cs
@@ -2509,12 +2514,12 @@ Store.cs
 
 a function that waits for C# far down is lost
 Interpreter.cs
-< if (pc > 0) Pause(f, pc, fp);\n\t\t\t\t\t\treturn;
+< if (!With.TailCalls || pc > 0) Pause(f, pc, fp);\n\t\t\t\t\t\treturn;
 > return;
 
 the main loop goes on with the old registers after a function of C#
 Store.cs
-< if (had == Stack || pc == 0)
+< if (had == Stack || With.TailCalls && pc == 0)
 > if (true)
 
 registers that grew do not count
@@ -2634,8 +2639,8 @@ Snapshot.cs
 
 a call takes a copy that a jump goes around
 Compiler.cs
-< if (op == Op.Call && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
-> if (op == Op.Call && copyAt == cn - 1 && !far && c < 1 << 20)
+< if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
+> if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && !far && c < 1 << 20)
 
 the next copy goes into the call that took one
 Compiler.cs

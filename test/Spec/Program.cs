@@ -226,7 +226,7 @@ static class Program
 
         void Give()
         {
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);
 #endif
             HostFunction nothing = call => 0;

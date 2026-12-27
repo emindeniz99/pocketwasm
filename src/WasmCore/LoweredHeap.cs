@@ -1,12 +1,10 @@
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
 using System;
 using System.Runtime.CompilerServices;
-#if WASM_NO_PIECES
-#error WASM_LOWERED needs memory in pieces: take WASM_NO_PIECES away. A translated module has 32 MB between its own memory and its objects, which take no room there.
-#endif
 
 namespace WasmCore
 {
+    // It needs memory in pieces: a translated module has 32 MB between its own memory and its objects, which take no room there.
     // The collector for modules of tools/lower. It marks and sweeps a heap that stands in the memory of a module and does what the module's own code did at first: C# takes a tenth of the time, so a frame of a game does not stop for long.
     // tools/lower/src/runtime.wat says how the heap looks. Another module may call this with anything in its memory: a place that does not exist is a trap, and each step costs fuel.
     partial class Store
@@ -177,8 +175,8 @@ namespace WasmCore
                 missed |= !Has(followed * 4L);
                 if (missed)
                     return;
-                Take(followed * 4L);
                 Array.Resize(ref toFollow, followed * 2);
+                Take(followed * 4L);
             }
             toFollow[followed++] = (int)a;
         }
