@@ -177,13 +177,13 @@ enum { BOOL, S8, U8, S16, U16, S32, U32, S64, U64, F32, F64, CHAR, STRING, ERROR
 
 struct Scope; struct Inst; struct Ref;
 typedef struct Resource { struct Inst *home; struct Ref *drop; u32 number; int isGames; Name interface, name; struct Inst *user; int isShared; u32 door; } Resource;
-typedef struct { List names, things; u32 *index, slots, indexed; } Bag;
+typedef struct { List names, things; u32 *index, slots, indexed; R told; } Bag; // told: of an instance, its declarations in the file
 typedef struct Type {
 	u8 kind, isAsync, hasPlace, flats; // flats: how many registers, one more than FLAT for any number above it
 	List of; Name *names; u32 count; // fields, cases, parameters
 	struct Type *result; u32 length; Resource *resource;
 	u32 size, align, valueAt, selector; char flat[FLAT + 2];
-	Bag *exports; const u8 *from; struct Scope *in; // of an instance: where it is told, so that each instance gets resources of its own
+	Bag *exports; const u8 *from, *to; struct Scope *in; // of an instance: where it is told, so that each instance gets resources of its own
 	u32 described, hasHandle, hasBorrow, deep, isUsed, owns, hasStream, id; struct Inst *seen;
 } Type;
 
@@ -377,7 +377,7 @@ static Type *readType(Scope *s, R *r) {
 		if (most(r, 1, "a result")) most(r, 0, "a result"); else t->result = value(s, r);
 		if (t->result && t->result->hasBorrow) fail("a function gives what is only lent");
 		return t;
-	case 0x41: case 0x42: t->kind = form == 0x42 ? INSTANCE : OTHER; t->from = r->p; t->in = s; t->exports = declared(s, r, form == 0x42); return t;
+	case 0x41: case 0x42: t->kind = form == 0x42 ? INSTANCE : OTHER; t->from = r->p; t->in = s; t->exports = declared(s, r, form == 0x42); t->to = r->p; return t;
 	case 0x3F: {
 		if (B(r) != 0x7F) fail("a resource that is no i32");
 		Ref *drop = most(r, 1, "a destructor") ? next(s, r, FUNC) : 0;
@@ -425,7 +425,9 @@ static Thing *described(Scope *s, R *r) {
 		Type *t = next(s, r, TYPES);
 		if (t->kind != INSTANCE) fail("an instance has the type of something else");
 		R again = {t->from, r->end};
-		return thing(INSTANCES, declared(t->in, &again, 1));
+		Bag *all = declared(t->in, &again, 1);
+		all->told = (R){t->from, t->to};
+		return thing(INSTANCES, all);
 	}
 	default: fail("unknown byte for an import or export");
 	}
@@ -698,6 +700,16 @@ static File *startFile(File *f) {
 	return f;
 }
 
+// The interfaces of the game, as sections "component-type" of the module. wit-bindgen makes the same for a plugin that is no component, and a class with [Guest] sees there whether its structs have changed since.
+static Out shapes;
+static void keepShapes(Name interface, R told) {
+	Out type = {0}, one = {0};
+	put(&type, "\x41\2\1\x42", 4); put(&type, told.p, told.end - told.p);
+	put(&type, "\3\0", 2); text(&type, interface); put(&type, "\5\0", 2);
+	text(&one, name("component-type")); put(&one, "\0asm\x0d\0\1", 8); section(&one, 7, 1, &type);
+	byte(&shapes, 0); sized(&shapes, &one);
+}
+
 // What the game gives: functions by their interface and name, and resources.
 static Thing *ofGame(Name interface, Name n, Thing *want) {
 	// The game believes that only the end of a handle calls this.
@@ -717,6 +729,7 @@ static Thing *ofGame(Name interface, Name n, Thing *want) {
 	// Of modules and components nobody asks more than their names, until one is started.
 	if (want->sort != INSTANCES) return want;
 	Bag *b = NEW(Bag), *all = want->is;
+	if (!talks && !interface.n && all->told.p && begins(n, "guest:")) keepShapes(n, all->told);
 	for (u32 i = 0; i < all->names.n; i++) { Name one = *(Name *)all->names.at[i]; name_(b, one, ofGame(n, one, all->things.at[i])); }
 	return thing(INSTANCES, b);
 }
@@ -1549,7 +1562,7 @@ static Out *finish(void) {
 	if (start) { Out n = {0}; num(&n, start->number); byte(o, 8); sized(o, &n); }
 	section(o, 9, element, &elementsOut);
 	if (data) { Out n = {0}; num(&n, data); byte(o, 12); sized(o, &n); }
-	section(o, 10, bodies, &code); section(o, 11, data, &dataOut);
+	section(o, 10, bodies, &code); section(o, 11, data, &dataOut); put(o, shapes.p, shapes.n);
 	return o;
 }
 

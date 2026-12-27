@@ -35,8 +35,8 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | One class for all guests | 50.3 | 39.9 |
 | Plugins for them | 15.7 | 9.6 |
 | Scripts for them | 29.6 | 27.4 |
-| Component Model | 99.5 | 93.7 |
-| Async in components | 21.6 | 20.2 |
+| Component Model | 99.6 | 93.6 |
+| Async in components | 21.3 | 20.2 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.

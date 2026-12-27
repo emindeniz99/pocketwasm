@@ -60,7 +60,7 @@ same(k.many("a", 1 << 40, thing(), true, "e", 0.5), "a1099511627776lamp2Truee0.5
 same(k.sixteen("a", "b", "c", "d", "e", "f", "g", "h"), "abcdefgh", "sixteen"); same(k.seventeen("a", "b", "c", "d", "e", "f", "g", "h", true), "abcdefghTrue", "seventeen"); same(k.sided("right"), "Right 7", "sided")
 for _, n in ipairs { 0, 200, 300, 5000, 300000, 100 } do same(k.letters(n), ("x"):rep(n), "letters") end
 fails(function() k.many("a", 1, thing(), true) end, "argument 6 is missing, it should be a number")
-same(k.optional("a"), "a5-Rare1.5", "optional"); same(k.optional("a", 1, "c", "common", 2), "a1cCommon2", "all of them"); same(k.optional("a", nil, nil, "common"), "a5-Common1.5", "some of them")
+same(k.optional("a"), "a5noneRare1.5", "optional"); same(k.optional("a", 1, "c", "common", 2), "a1cCommon2", "all of them"); same(k.optional("a", nil, nil, "common"), "a5-Common1.5", "some of them")
 
 fails(function() k.text() end, "text: argument 1 is missing"); fails(function() k.text(nil) end, "should be a text and is null"); fails(function() k.bool(1) end, "true or false"); fails(function() k.f64("1") end, "should be a number and is a text")
 fails(function() k.text(print) end, "a function cannot"); fails(function() k.text(coroutine.create(print)) end, "a coroutine cannot"); fails(function() k.point { x = 1, y = 2, [true] = 3 } end, "a key that is no text")

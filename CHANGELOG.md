@@ -19,7 +19,7 @@ There is no release yet. The first one will have:
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
 - [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript or Lua, without a compiler.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
-- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin.
+- QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game three to nine times as fast.
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
 - A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
@@ -30,6 +30,8 @@ There is no release yet. The first one will have:
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and five samples.
 - One class of the game for plugins in Rust, C, C++, Go and Kotlin and for scripts in JavaScript, Lua and Python, with types for editors, behind a define. The same generator writes the calls of what a plugin offers to the game.
 - A plugin that asks for the same object of the game again and again holds it once, whoever forgets to let go of it. Unity's Console names the class and the member when a plugin holds a tenth of what it may. An exception that a plugin in Kotlin does not catch arrives in C# with its words.
+- A compiled plugin that was made before a struct or an enum of the game changed does not start any more, and the error names what changed. Before, it took the price for the count.
+- A hero that Unity has destroyed is null for scripts and plugins, as in C#, and a guest that still has it hears that the game has destroyed it.
 - A saved state of a script engine knows the classes of the game: after an update of the app with other members, `SavedStart` starts anew by itself. A whole number of a Lua or Python script is a `long` in C#.
 - A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs, for plugins in Kotlin, Java, Dart, OCaml and MoonBit too, with a tick in the Unity package.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, Recast, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.

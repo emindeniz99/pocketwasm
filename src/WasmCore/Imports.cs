@@ -128,6 +128,11 @@ namespace WasmCore
 
         public Imports() { }
 
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+        // What a class with [Guest] looks at in a module that takes its functions.
+        internal Action<Module> Looks;
+#endif
+
 #if !WASM_NO_JOIN
 
         // What another one has.
@@ -138,6 +143,9 @@ namespace WasmCore
             foreach (var one in other.items)
                 items.Add(one.Key, one.Value);
             MissingFunctionsTrap = other.MissingFunctionsTrap;
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+            Looks = other.Looks;
+#endif
         }
 #endif
 

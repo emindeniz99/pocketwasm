@@ -492,7 +492,7 @@ namespace WasmCore.Generated
         internal void Discard()
         {
             while (objects > 0)
-                scripts.LetGo(sent[--objects], 1);
+                scripts.Drop(sent[--objects], 1);
             Clear();
         }
 
@@ -602,7 +602,7 @@ namespace WasmCore.Generated
                 return;
             }
             int type = scripts.NumberOf(x.Type),
-                number = scripts.Keep(x);
+                number = scripts.Send(x);
             if (objects == sent.Length)
                 Array.Resize(ref sent, objects * 2);
             sent[objects++] = number;
@@ -651,8 +651,8 @@ namespace WasmCore.Generated
             else if (x is IList list && !(x is Array a && a.Rank > 1))
             {
                 GiveList(list.Count);
-                foreach (object one in list)
-                    GiveAny(one, deep + 1);
+                for (int k = 0; k < list.Count; k++)
+                    GiveAny(list[k], deep + 1);
             }
             else if (x is Dictionary<string, object> fields)
             {

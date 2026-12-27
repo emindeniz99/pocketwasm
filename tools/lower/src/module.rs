@@ -954,8 +954,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     Some(Lowered { wasm, places })
 }
 
-/// Notes of a compiler that its part of the game reads, so they stay. Others may name places in the code, which are elsewhere now.
-const NOTES: [&str; 1] = ["teavm."];
+/// Notes of a compiler that its part of the game reads, so they stay: of TeaVM, and what a plugin was made with, for a class with [Guest]. Others may name places in the code, which are elsewhere now.
+const NOTES: [&str; 2] = ["teavm.", "component-type"];
 
 fn plan_imports(m: &Made) -> u32 { m.plan.imported + own_imports(&m.plan) }
 /// The functions that the collector wants from the game.

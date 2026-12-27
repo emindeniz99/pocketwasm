@@ -35,7 +35,7 @@ fun thing(name: String) = Thing(255u, name, Long.MIN_VALUE, Rarity.VeryRare, Poi
     +(kinds.many("a", 1L shl 40, thing("b"), true, "e", 0.5) == "a1099511627776b3Truee0.5")
     +(kinds.sixteen("a", "b", "c", "d", "e", "f", "g", "h") == "abcdefgh"); +(kinds.seventeen("a", "b", "c", "d", "e", "f", "g", "h", true) == "abcdefghTrue")
     +(kinds.sided(Side.Right) == "Right 7"); +(kinds.letters(100_000).let { it.length == 100_000 && it.all { c -> c == 'x' } })
-    +(kinds.optional("a", 1, null, Rarity.Common, 0.5f) == "a1-Common0.5"); +(kinds.optional("a") == "a5-Rare1.5"); +(kinds.optional("a", c = "ü") == "a5üRare1.5")
+    +(kinds.optional("a", 1, null, Rarity.Common, 0.5f) == "a1-Common0.5"); +(kinds.optional("a") == "a5noneRare1.5"); +(kinds.optional("a", c = "ü") == "a5üRare1.5")
 }
 
 @WasmExport fun members(): Int = check {

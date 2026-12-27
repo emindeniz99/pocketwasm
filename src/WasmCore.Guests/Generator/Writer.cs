@@ -23,6 +23,8 @@ namespace WasmCore.Guests.Generator
         {
             "GuestType",
             "GuestAdd",
+            "GuestAlive",
+            "GuestCheck",
             "GuestMembers",
             "GuestObject",
             "GuestFlat",
@@ -149,15 +151,6 @@ namespace WasmCore.Guests.Generator
             return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
         }
 
-        // FNV-1a. A saved state has it, so that the next version of the game knows whether its members still have the same numbers.
-        static int SumOf(string s)
-        {
-            uint r = 2166136261;
-            foreach (char c in s)
-                r = unchecked((r ^ c) * 16777619);
-            return unchecked((int)r);
-        }
-
         void TypeText(string root, string lines, string above, IEnumerable<string> uses, bool hides)
         {
             Line(
@@ -172,8 +165,6 @@ namespace WasmCore.Guests.Generator
                     + (root == null ? "null" : Quote(root))
                     + ", "
                     + Quote(lines)
-                    + ", "
-                    + SumOf(root + "\n" + lines)
                     + ", "
                     + (above ?? "null")
                     + ", () => new "
@@ -303,6 +294,33 @@ namespace WasmCore.Guests.Generator
             {
                 INamedTypeSymbol above = Shapes.Above(c.Symbol);
                 bool hides = above != null;
+                if (Shapes.CanBeGone(c.Symbol))
+                {
+                    string isNull = " == (" + c.Code + ")null";
+                    Line("/// <summary>The object, or null for one that the game destroyed.</summary>");
+                    Line(
+                        Hide
+                            + "public "
+                            + (hides && Shapes.CanBeGone(above) ? "new " : "")
+                            + "static "
+                            + c.Code
+                            + " GuestAlive("
+                            + c.Code
+                            + " x)"
+                    );
+                    Line("{");
+                    Line("return x" + isNull + " ? null : x;");
+                    Line("}");
+                    Line("void GuestCheck()");
+                    Line("{");
+                    Line("if (this" + isNull + ")");
+                    Line(
+                        "    throw new global::System.InvalidOperationException("
+                            + Quote("the game has destroyed this " + c.Symbol.Name)
+                            + ");"
+                    );
+                    Line("}");
+                }
                 Half(Scripts, () =>
                 {
                     string letters = "gsm";
@@ -323,6 +341,8 @@ namespace WasmCore.Guests.Generator
                     Line("}");
                     Line("void " + G + "IGuest.Call(int member, " + G + "Packed p)");
                     Line("{");
+                    if (Shapes.CanBeGone(c.Symbol))
+                        Line("GuestCheck();");
                     Line("switch (member)");
                     Line("{");
                     for (int i = 0; i < c.Members.Count; i++)
@@ -387,6 +407,8 @@ namespace WasmCore.Guests.Generator
                     "#if UNITY_EDITOR || DEVELOPMENT_BUILD\nm.Warns(text => global::UnityEngine.Debug.LogWarning(text));\n#endif"
                 );
             Line("m.Add(imports, at, null, " + Quote(ListOf(c, false)) + ", GuestMembers);");
+            if (Types(c) is string types)
+                Line(G + "GuestMemory.Know(imports, at, " + Quote(types) + ");");
             foreach ((string code, string name) one in Objects(c))
                 Line(one.code + ".GuestAdd(imports, at, " + Quote(one.name) + ", m);");
             Line("return imports;");
@@ -399,6 +421,9 @@ namespace WasmCore.Guests.Generator
 
         /// <summary>Whether the assembly of the class can write to Unity's Console.</summary>
         public bool IsUnity;
+
+        /// <summary>The structs and enums that a class shows to compiled guests, a line for each as GuestShapes reads it, or null when there are none.</summary>
+        public Func<Class, string> Types;
 
         /// <summary>Whether a guest can get an object of this class.</summary>
         public Func<Class, bool> IsObject;
@@ -456,7 +481,7 @@ namespace WasmCore.Guests.Generator
                 {
                     Line("case " + i + ":");
                     Line("{");
-                    Compiled(c.Members[i], self, "GuestEnd" + (self != null ? "Object" : "") + i);
+                    Compiled(c, c.Members[i], self, "GuestEnd" + (self != null ? "Object" : "") + i);
                     Line("}");
                 }
                 // -1: the guest lets go of an object.
@@ -478,7 +503,7 @@ namespace WasmCore.Guests.Generator
         // Functions for what a task gives, which stand behind the one that begins it.
         readonly List<string> ends = new List<string>();
 
-        void Compiled(Member m, Class self, string end)
+        void Compiled(Class c, Member m, Class self, string end)
         {
             bool packs = Packs(FlatOf(m, self != null)),
                 isPlaced = IsPlaced(m);
@@ -526,6 +551,8 @@ namespace WasmCore.Guests.Generator
                 Line("try");
                 Line("{");
             }
+            if (Shapes.CanBeGone(c.Symbol))
+                Line(on + ".GuestCheck();");
             string call = CallOf(m, on, names);
             if (m.IsLater)
             {
@@ -677,6 +704,12 @@ namespace WasmCore.Guests.Generator
                 : G + "GuestEnum.Place(" + ValuesOf(s) + ", (int)" + v + ")";
         }
 
+        // The object v, and null for one that the game destroyed. C# compares an interface by its reference alone.
+        static string Alive(Shape s, string v)
+        {
+            return Shapes.CanBeGone(s.Symbol) ? s.Code + ".GuestAlive(" + v + ")" : v;
+        }
+
         // One result in a register.
         string Register(Shape s, string v)
         {
@@ -692,7 +725,7 @@ namespace WasmCore.Guests.Generator
                 case Kind.Enum:
                     return Number(s, v);
                 case Kind.Object:
-                    return "m.Keep(" + v + ", " + Quote("a " + s.Symbol.Name) + ")";
+                    return "m.Keep(" + Alive(s, v) + ", " + Quote("a " + s.Symbol.Name) + ")";
                 case Kind.Record:
                     return Register(s.Fields[0].Shape, v + "." + Shapes.Id(s.Fields[0].Symbol.Name));
                 default:
@@ -950,6 +983,8 @@ namespace WasmCore.Guests.Generator
                             + Quote(c.Interface)
                             + ", "
                             + Quote(string.Join("\n", c.Members.Select(OfferOf)))
+                            + ", "
+                            + (c.Root != null && Types(c) is string types ? Quote(types) : "null")
                             + ", canLack);"
                     );
                     Line("}");
@@ -1270,7 +1305,7 @@ namespace WasmCore.Guests.Generator
                     Line(v + ".GuestGive(" + p + ");");
                     break;
                 case Kind.Object:
-                    Line(p + ".Give((" + G + "IGuest)" + v + ");");
+                    Line(p + ".Give((" + G + "IGuest)" + Alive(s, v) + ");");
                     break;
                 default:
                     Line(p + ".Give((long)" + v + ");");

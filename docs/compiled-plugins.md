@@ -35,7 +35,7 @@ plugin.Call("sword");
 | Rust | `wit_bindgen::generate!({ path: "game.wit", world: "guest" });` |
 | C | `wit-bindgen c game.wit`, then compile the files with wasi-sdk |
 | C++ | `wit-bindgen cpp game.wit`, C++23 |
-| Go | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
+| Go | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`, and `wasm-tools component embed game.wit go.wasm -o shop.wasm`. Without the last one the game cannot say when a struct has changed. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
 | C#, D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
@@ -74,7 +74,7 @@ fun shop() {
 fun main() {}
 ```
 
-- **Compile all the files together** with Kotlin 2.5 for `wasm-wasi`: `plugins/guests/kotlin.sh shop.wasm game.kt guest.kt shop.kt` does it. Take Binaryen behind it, as that script does. Without it the plugin is twice as large and takes twice as long.
+- **Compile all the files together** with Kotlin 2.5 for `wasm-wasi`: `plugins/guests/kotlin.sh shop.wasm game.kt guest.kt shop.kt` does it. Take Binaryen behind it, as that script does. Without it the plugin is twice as large and takes twice as long. Leave `game.wit` beside `game.kt`: the script puts it into the plugin, so that the game can say [when a struct has changed](new-version.md#a-new-version-of-the-app).
 - **Close each object of the game**, best with `use { }`: see [who lets go of an object](#who-lets-go-of-an-object). A list of heroes is a list of objects to close, and a hero that you give away in a struct is closed for you. A property that gives an object is a function here, `game.boss()`, so that the line shows it.
 - **An exception that nobody catches arrives with its words:** `uncaught exception: guest.GuestFailed: not enough gold: 15`, in the `Message` of the `WasmTrap` and in its `Report()`. Those of its cause stand behind it. You write nothing for that.
 - **`[GuestCanFail]` throws a `GuestFailed`.** Arguments with a default can be left out.

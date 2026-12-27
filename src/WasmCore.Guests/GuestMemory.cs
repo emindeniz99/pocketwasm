@@ -1,5 +1,6 @@
 #if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
 using System;
+using System.Collections.Generic;
 using System.Text;
 // The Component Model has a class Task of its own in this namespace.
 using AnyTask = System.Threading.Tasks.Task;
@@ -31,6 +32,17 @@ namespace WasmCore.Generated
         readonly long[] four = new long[4],
             one = new long[1];
         byte[] letters = new byte[256];
+
+        // The objects that the guest holds, each at the place that the end of its number says, and these numbers. More than half of the places are free.
+        object[] objects = new object[16];
+        int[] numbers = new int[16];
+        int count;
+
+        // Which number an object has, so that the guest gets the same one again. A boss that a plugin reads in each frame is one object then, whoever forgets to let go of it.
+        readonly Dictionary<object, int> places = new Dictionary<object, int>(new GuestHost.Same());
+
+        // How often the guest got the object at each place and has not let go of it.
+        int[] times = new int[16];
 
         public GuestMemory(GuestHost host)
         {
@@ -74,6 +86,12 @@ namespace WasmCore.Generated
             }
             if (type != null)
                 imports.Add(at, "[resource-drop]" + type, "i:", c => code(-1, c, this));
+        }
+
+        /// <summary>Says what the structs and enums of an interface are, so that a plugin with others does not start: GuestShapes.</summary>
+        public static void Know(Imports imports, string at, string types)
+        {
+            imports.Looks += module => GuestShapes.Check(module, at, types, false);
         }
 
         /// <summary>A guest called: from now on this is about its memory.</summary>
@@ -177,10 +195,40 @@ namespace WasmCore.Generated
             return v;
         }
 
+        internal int Objects
+        {
+            get { return count; }
+        }
+
+        // The place of the object with this number, or -1. No number comes a second time, so one from before means nobody and never another object.
+        int Place(int number)
+        {
+            int at = number & objects.Length - 1;
+            return numbers[at] == number && objects[at] != null ? at : -1;
+        }
+
+        // The guest lets go of an object once. When it got it no other time, the object is no longer the guest's.
+        object Release(int number)
+        {
+            int at = Place(number);
+            if (at < 0)
+                return null;
+            object o = objects[at];
+            if (times[at] == int.MaxValue || --times[at] > 0)
+                return o;
+            places.Remove(o);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+            from.Remove(number);
+#endif
+            objects[at] = null;
+            count--;
+            return o;
+        }
+
         /// <summary>The guest lets go of an object. isOne: whether it is of the type that the guest says.</summary>
         public long Drop(int number, bool isOne)
         {
-            if (!isOne || !host.Drop(number))
+            if (!isOne || Release(number) == null)
                 throw Wrong("object");
             return 0;
         }
@@ -188,15 +236,14 @@ namespace WasmCore.Generated
         /// <summary>The object with this number. Generated code looks at its type.</summary>
         public object Object(int number)
         {
-            return host.Find(number);
+            int at = Place(number);
+            return at < 0 ? null : objects[at];
         }
 
         /// <summary>The object with this number, which the guest gives away in a record: the number is free then.</summary>
         public object Taken(int number)
         {
-            object o = host.Find(number);
-            host.Drop(number);
-            return o;
+            return Release(number);
         }
 
         /// <summary>Whether this is a trap of the guest itself, which ends it. One of another module that the game used, in the same store too, is an error like others.</summary>
@@ -337,9 +384,33 @@ namespace WasmCore.Generated
         /// <summary>A number for the object, which the guest holds until it drops it as often as it got it.</summary>
         public int Keep(object o, string what)
         {
-            int number = host.Keep(NotNull(o, what));
+            NotNull(o, what);
+            if (places.TryGetValue(o, out int number))
+            {
+                int at = number & objects.Length - 1;
+                // So many that it stays for ever.
+                if (times[at] != int.MaxValue)
+                    times[at]++;
+            }
+            else
+            {
+                if (count >= host.MostObjects)
+                    throw new WasmTrap(
+                        TrapKind.Limit,
+                        "the guest holds " + host.MostObjects + " objects and lets none go"
+                    );
+                if (++count * 2 > objects.Length)
+                    Grow();
+                // Behind the last one that this guest got, also before it was saved. The places in use are fewer than the free ones, so this looks at two for each object, all in all.
+                do number = caller.Given = caller.Given == int.MaxValue ? 1 : caller.Given + 1;
+                while (objects[number & objects.Length - 1] != null);
+                objects[number & objects.Length - 1] = o;
+                numbers[number & objects.Length - 1] = number;
+                times[number & objects.Length - 1] = 1;
+                places.Add(o, number);
+            }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
-            host.Note(number, runs);
+            Note(number);
 #endif
             return number;
         }
@@ -349,6 +420,74 @@ namespace WasmCore.Generated
         {
             host.Warned = host.Warned ?? console;
         }
+
+        void Grow()
+        {
+            object[] were = objects;
+            int[] had = numbers,
+                often = times;
+            objects = new object[were.Length * 2];
+            numbers = new int[were.Length * 2];
+            times = new int[were.Length * 2];
+            for (int i = 0; i < were.Length; i++)
+            {
+                int at = had[i] & objects.Length - 1;
+                if (were[i] == null)
+                    continue;
+                objects[at] = were[i];
+                numbers[at] = had[i];
+                times[at] = often[i];
+            }
+        }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER
+        // Which member gave the object of each number.
+        readonly Dictionary<int, string> from = new Dictionary<int, string>();
+        bool isWarned;
+
+        void Note(int number)
+        {
+            if (isWarned)
+                return;
+            from[number] = runs;
+            if (count < Math.Max(100, host.MostObjects / 10))
+                return;
+            isWarned = true;
+            var counts = new Dictionary<string, int>();
+            string most = runs,
+                kind = "";
+            for (int i = 0; i < objects.Length; i++)
+                if (objects[i] != null)
+                {
+                    string member = from[numbers[i]];
+                    counts.TryGetValue(member, out int n);
+                    counts[member] = n + 1;
+                    if (n >= (counts.TryGetValue(most, out int best) ? best : 0))
+                        most = member;
+                }
+            for (int i = 0; i < objects.Length; i++)
+                if (objects[i] != null && from[numbers[i]] == most)
+                    kind = objects[i].GetType().Name;
+            from.Clear();
+            string text =
+                "WasmCore: a plugin holds "
+                + count
+                + " objects of the game, and "
+                + counts[most]
+                + " of them are "
+                + kind
+                + " out of "
+                + most
+                + ". Close each one that it does not need any more, or the plugin ends at "
+                + host.MostObjects;
+            if (host.Warned != null)
+                host.Warned(text);
+#if !UNITY_5_3_OR_NEWER
+            else
+                Console.Error.WriteLine(text);
+#endif
+        }
+#endif
 
         /// <summary>Writes a message where a result has its error. offset: from the result to its value.</summary>
         public long Failed(int at, int offset, Exception e)

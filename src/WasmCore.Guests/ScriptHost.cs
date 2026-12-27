@@ -36,6 +36,17 @@ namespace WasmCore
         // The number of a type for the engine is its place here.
         readonly List<GuestType> types = new List<GuestType>();
 
+        // The number of an object for the engine is its place here. 0 is nobody. Free places serve again, for the engine has a row of these numbers too.
+        object[] objects = new object[16];
+        int[] free = new int[16];
+        int used = 1,
+            freeCount;
+
+        // Which number an object has, so that a script gets the same one again.
+        readonly Dictionary<object, int> places = new Dictionary<object, int>(new Same());
+
+        // How often the engine got the object of each number and has not let go of it.
+        int[] times = new int[16];
         readonly Packed packed;
         Instance engine;
         Function room,
@@ -63,7 +74,11 @@ namespace WasmCore
         Packed answering;
 #if !WASM_NO_SNAPSHOTS
         byte[] state;
-        Action objects;
+        object[] objectsThen;
+        int[] timesThen,
+            freeThen;
+        int usedThen,
+            freeCountThen;
         object waitingThen;
 #endif
 
@@ -95,8 +110,35 @@ namespace WasmCore
             roots.Add(guest);
             Know(guest.Type);
             // The first numbers belong to these, so they are the same after a saved start.
-            Keep(guest);
+            places.Add(guest, Keep(guest));
             return this;
+        }
+
+        /// <inheritdoc/>
+        public override int Objects
+        {
+            get { return used - 1 - freeCount; }
+        }
+
+        int Keep(object o)
+        {
+            int at;
+            if (freeCount > 0)
+                at = free[--freeCount];
+            else
+            {
+                if (used == objects.Length)
+                    Array.Resize(ref objects, used * 2);
+                at = used++;
+            }
+            objects[at] = o;
+            return at;
+        }
+
+        // The object, or null when the engine does not hold one of this number.
+        internal object Find(int number)
+        {
+            return (uint)number < (uint)used ? objects[number] : null;
         }
 
         void Know(GuestType type)
@@ -122,20 +164,48 @@ namespace WasmCore
             );
         }
 
-        // The engine lets go of an object that it got so many times. What the scripts began with stays.
-        internal void LetGo(int number, int count)
+        // The number of an object that goes to the engine now.
+        internal int Send(IGuest o)
         {
-            if (count > 0 && number > roots.Count)
-                Drop(number, count);
+            if (!places.TryGetValue(o, out int number))
+            {
+                // A function of the collector can run then, and get this very object.
+                if (Objects >= Places)
+                    Full();
+                if (!places.TryGetValue(o, out number))
+                    places.Add(o, number = Keep(o));
+            }
+            if (number >= times.Length)
+                Array.Resize(ref times, number * 2);
+            // So many that it stays for ever.
+            if (times[number] != int.MaxValue)
+                times[number]++;
+            return number;
+        }
+
+        // The engine lets go of an object that it got so many times. One that is on its way to it stays.
+        internal void Drop(int number, int count)
+        {
+            if (count <= 0 || number <= roots.Count || !(Find(number) is object o))
+                return;
+            if (times[number] != int.MaxValue && (times[number] -= count) <= 0)
+            {
+                places.Remove(o);
+                times[number] = 0;
+                objects[number] = null;
+                if (freeCount == free.Length)
+                    Array.Resize(ref free, freeCount * 2);
+                free[freeCount++] = number;
+            }
         }
 
         // Some that scripts forgot may stand beside the most that they hold. Otherwise each few new ones would cost a look through the whole engine.
-        internal override int Places
+        int Places
         {
             get { return MostObjects + MostObjects / 4; }
         }
 
-        internal override void Full()
+        void Full()
         {
             // The engine may not know yet that scripts forgot some.
             if (collect != null && !collects)
@@ -179,7 +249,7 @@ namespace WasmCore
                 })
                 .Add(Bridge, "drop", "ii:", c =>
                 {
-                    LetGo(c.Int(0), c.Int(1));
+                    Drop(c.Int(0), c.Int(1));
                     return 0;
                 })
                 // A script gave up a question.
@@ -190,20 +260,14 @@ namespace WasmCore
                 })
                 .Add(Bridge, "failed", "ii:", c =>
                 {
-                    ScriptError e = Error(c.Text(0));
-                    if (Failed == null)
-                        late = late ?? e;
-                    else
-                        Tell(() => Failed(e));
+                    Tell(null, Error(c.Text(0)));
                     return 0;
                 })
                 // Where Lua's random numbers begin.
                 .Add(Bridge, "seed", ":i", c => (int)(System.Diagnostics.Stopwatch.GetTimestamp() >> 4))
                 .Add(Bridge, "print", "ii:", c =>
                 {
-                    string line = c.Text(0);
-                    if (Printed != null)
-                        Tell(() => Printed(line));
+                    Tell(c.Text(0), null);
                     return 0;
                 });
         }
@@ -222,12 +286,17 @@ namespace WasmCore
             return broken = new WasmTrap(TrapKind.Trap, message);
         }
 
-        // An exception must not go through the engine, which would stay in the middle of its work.
-        void Tell(Action act)
+        // A line or an error, for who listens. An exception must not go through the engine, which would stay in the middle of its work.
+        void Tell(string line, ScriptError error)
         {
             try
             {
-                act();
+                if (error == null)
+                    Printed?.Invoke(line);
+                else if (Failed == null)
+                    throw error;
+                else
+                    Failed(error);
             }
             catch (Exception e)
             {
@@ -298,7 +367,10 @@ namespace WasmCore
             foreach (IGuest root in roots)
                 text.Append("o ").Append(root.Type.Root).Append(' ').Append(types.IndexOf(root.Type)).Append('\n');
             byte[] bytes = Encoding.UTF8.GetBytes(text.ToString());
-            int sum = Sum();
+            // FNV-1a. A saved state has it, so that the next version of the game knows whether its members still have the same numbers.
+            uint sum = 2166136261;
+            for (int i = 4; i < bytes.Length; i++)
+                sum = unchecked((sum ^ bytes[i]) * 16777619);
             for (int i = 0; i < 4; i++)
                 bytes[i] = (byte)(sum >> i * 8);
             return bytes;
@@ -314,7 +386,7 @@ namespace WasmCore
             {
                 three[0] = Put(bytes, bytes.Length) + 4;
                 three[1] = bytes.Length - 4;
-                three[2] = Sum();
+                three[2] = BitConverter.ToInt32(bytes, 0);
                 if (instance.Function("guest_start").Call(three) == 0)
                     throw new WasmTrap(TrapKind.Limit, "the script engine has too little memory to start");
             }
@@ -329,23 +401,12 @@ namespace WasmCore
         public void Use(Instance instance)
         {
             Free();
-            if ((int)instance.Function("guest_forget").Call() != Sum())
+            if ((int)instance.Function("guest_forget").Call() != BitConverter.ToInt32(Beginning(), 0))
                 throw new WasmTrap(
                     TrapKind.Unlinkable,
                     "the state is from another version of the game, in which a class with [Guest] had other members; start the engine anew with First"
                 );
             Take(instance);
-        }
-
-        // Of all types and members, in the order of their numbers. The engine keeps it beside them.
-        int Sum()
-        {
-            int r = roots.Count;
-            foreach (GuestType type in types)
-                r = unchecked(r * 31 + type.Sum);
-            foreach (IGuest root in roots)
-                r = unchecked(r * 31 + types.IndexOf(root.Type));
-            return r;
         }
 
         void Free()
@@ -371,8 +432,12 @@ namespace WasmCore
         {
             Ready();
             state = engine.Save();
-            objects = Copied();
+            objectsThen = (object[])objects.Clone();
+            freeThen = (int[])free.Clone();
+            usedThen = used;
+            freeCountThen = freeCount;
             waitingThen = Tasks;
+            timesThen = (int[])times.Clone();
         }
 #endif
 
@@ -562,8 +627,16 @@ namespace WasmCore
             if (!isStopped || state == null || !engine.Store.IsIdle)
                 return;
             engine.Restore(state);
-            objects();
+            objects = (object[])objectsThen.Clone();
+            free = (int[])freeThen.Clone();
+            used = usedThen;
+            freeCount = freeCountThen;
             Tasks = waitingThen;
+            times = (int[])timesThen.Clone();
+            places.Clear();
+            for (int i = 1; i < used; i++)
+                if (objects[i] != null)
+                    places.Add(objects[i], i);
             isStopped = false;
         }
 #endif
