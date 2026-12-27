@@ -119,6 +119,7 @@ static class Program
                 NewVersions,
 #endif
                 Prints,
+                Alone,
                 Parts,
                 Translated,
                 Continues,
@@ -917,13 +918,29 @@ static class Program
                 )
         );
 #elif UNITY_EDITOR || DEVELOPMENT_BUILD
-		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. Project Settings > WebAssembly has a tick for each part");
+		Is("without WASI", Lines(), "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services. plugins/languages/alone of the repository puts it into the program, or Project Settings > WebAssembly has the tick \"WASI\"");
 #else
         Is(
             "without WASI",
             Lines(),
             "Error: WebAssembly: wasi: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.fd_write. This is WASI: take the class Wasi or Services"
         );
+#endif
+    }
+
+    // A program that asks for nothing but what the component has by itself, as alone.mjs makes them: it prints, and a stack of its own goes on in the middle.
+    static void Alone()
+    {
+#if !WASM_NO_SERVICES && !WASM_NO_STACKS
+        Make("alone", "", "_start");
+        Frames(1);
+        Is("a program that a server brings", Lines(), "alone: one | alone: two");
+        // The game's own function goes before that of the component.
+        WasmBehaviour b = Make("alone", "", "_start");
+        string own = "";
+        b.Imports.Add("app", "move", "iiiil:i", c => (own += c.Text(1)).Length);
+        Frames(1);
+        Is("with a function of the game", own + Lines(), "one\ntwo\n");
 #endif
     }
 
@@ -998,14 +1015,14 @@ static class Program
         WasmBehaviour b = WasmBehaviour.Create(new GameObject(), Asset("translated"));
         string said = Lines();
         Frames(1);
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         b.Call("churn", 100);
         Is("translated, with its tick", said + Lines() + b.Call("keep", 10) + " " + b.Call("sum"), "110 110");
 #elif UNITY_EDITOR
         Is(
             "translated, without its tick, at the import",
             said,
-            "Import error: Assets/translated.wasm: Unlinkable: the module was translated by tools/lower and needs WASM_LOWERED. It is the tick \"Translated modules\" in Project Settings > WebAssembly"
+            "Import error: Assets/translated.wasm: Unlinkable: the module was translated by tools/lower, and WASM_NO_LOWERED took what it needs out of this build. It is the tick \"Translated modules\" in Project Settings > WebAssembly"
         );
         Is(
             "and in the game",
@@ -1472,6 +1489,25 @@ static class Program
 
     static void Page()
     {
+        const string tiny =
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_URL";
+        // The line that makes Tiny the choice of a new project, turned and not turned. One that has chosen keeps it, also when that was Full.
+        Directory.CreateDirectory("ProjectSettings");
+        Func<bool, string> begins = isTiny =>
+        {
+            WasmSettings.Begin(isTiny);
+            return PlayerSettings.Defines.TryGetValue("Android", out string[] all) ? string.Join(" ", all) : "-";
+        };
+        Is("a new project with Full", begins(false) + File.Exists("ProjectSettings/WebAssembly.txt"), "-False");
+        Is("with Tiny", begins(true), tiny);
+        PlayerSettings.Defines.Clear();
+        Is("Full, by choice", begins(true), "-");
+        File.Delete("ProjectSettings/WebAssembly.txt");
+        PlayerSettings.Defines["Android"] = new[] { "WASM_NO_WASI", "MINE" };
+        PlayerSettings.Defines["iPhone"] = new[] { "WASM_NO_WASI" };
+        begins(true);
+        Is("one that has some of the symbols", begins(true).Contains("WASM_NO_SIMD"), false);
+        PlayerSettings.Defines.Clear();
         SettingsProvider page = WasmSettings.Page();
         PlayerSettings.Defines["Android"] = new[] { "MINE" };
         Action look = () =>
@@ -1502,11 +1538,9 @@ static class Program
             page.guiHandler("");
             look();
         };
-        const string tiny =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_FILES WASM_NO_TRACES WASM_NO_URL";
         look();
         Is(
-            "a new project has all but the seven extras",
+            "a new project has all but the six extras",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")
@@ -1521,12 +1555,10 @@ static class Program
                 + " "
                 + shows("[ ] The browser's engine (")
                 + " "
-                + shows("[ ] Translated modules (")
-                + " "
                 + shows("[ ] Modules as C# (")
                 + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True True True True True 7"
+            "True False True True True True True True 6"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");
@@ -1616,13 +1648,17 @@ static class Program
         choose(1);
         choose(2);
         tick("Memory in pieces");
+        apply();
+        all = on("Android");
+        string some = all.Contains("WASM_NO_LOWERED") + " " + all.Contains("WASM_NO_PIECES");
         tick("Translated modules");
         apply();
         all = on("Android");
-        string some = all.Contains("WASM_LOWERED") + " " + all.Contains("WASM_NO_PIECES");
-        tick("Memory in pieces");
-        apply();
-        Is("translated modules", some + " " + on("Android").Contains("LOWERED"), "True False False");
+        Is(
+            "translated modules",
+            some + " " + all.Contains("WASM_NO_LOWERED") + " " + all.Contains("WASM_NO_PIECES"),
+            "True True False False"
+        );
         choose(0);
         tick("Signed modules");
         apply();

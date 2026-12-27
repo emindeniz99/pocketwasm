@@ -3,8 +3,8 @@
 # These are the bytes of the DLL, which takes seconds. bench/size.sh measures what a phone downloads; it is about a third of that for the core alone. write: puts today's numbers into the file. Say in the commit why they grew.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; list="$here/grows.txt"; out="$(mktemp -d "${TMPDIR:-/tmp}/grows.XXXX")"; code=0; said=""
-none="$(sed -n 's/^none="\(.*\)"$/\1/p' "$here/../bench/size.sh")"; tiny="$none"
-for part in VALIDATOR SERVICES PAUSE STACKS LOADER PIECES; do tiny="$(sed "s/WASM_NO_$part\(;\|\$\)//" <<< "$tiny")"; done; tiny+=";WASM_NO_FILES"
+none="$(sed -n 's/^none="\(.*\)"$/\1/p' "$here/../bench/size.sh")"
+tiny="$(python3 "$here/../unity/parts.py" tiny)"
 while read -r name was; do
   case $name in core) ticks="$none" ;; tiny) ticks="$tiny" ;; full) ticks="" ;; *) echo "WRONG line of grows.txt: $name"; exit 1 ;; esac
   dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${ticks%;}\"" -p:DebugType=none -o "$out/$name" > "$out/log" || { grep -m 3 error "$out/log"; exit 1; }

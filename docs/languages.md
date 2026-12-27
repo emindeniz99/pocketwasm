@@ -99,7 +99,7 @@ The same small plugin in five languages with garbage collection. It exports `dam
 | OCaml | 25 | 33 | WASI |
 | MoonBit | 3 | 5 | `MoonBit.cs` |
 
-The C# files are in [plugins/languages](../plugins/languages/README.md).
+The C# files are in [plugins/languages](../plugins/languages/README.md). **A plugin that comes after the release needs none of them:** [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts the same functions into it, and WASI too. The files are 1 to 15 KB larger then.
 
 A plugin in Kotlin can also take [a class of your game](compiled-plugins.md) with texts, lists, structs and objects. A generated file makes the functions, and you write none of the lines below for them.
 
@@ -151,7 +151,7 @@ node lower.mjs plugin.wasm small.wasm
 
 ### 3. Call it
 
-`Lowered.AddTo` is for the translated file and needs the define `WASM_LOWERED`; leave it out for the other one. Kotlin:
+`Lowered.AddTo` is for the translated file; leave it out for the other one. Kotlin:
 
 ```csharp
 var store = new Store(new Limits { Fuel = 50000000, Bytes = 64 << 20 });
@@ -190,7 +190,7 @@ MoonBit.AddTo(imports, line => Debug.Log(line));
 
 ## Components
 
-A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 100 KB to a game's download, zipped, 78 without async and 68 without the check too. The same program there, measured in the same way:
+A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 101 KB to a game's download, zipped, 78 without async and 67 without the check too. The same program there, measured in the same way:
 
 | | File, KB | Zipped, KB | Time, ms | Memory, MB |
 |---|---:|---:|---:|---:|

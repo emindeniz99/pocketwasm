@@ -306,7 +306,7 @@ static class Program
     // A module of objects.js. h.c collects, h.e gives a reference to C# back.
     static Instance[] Objects(string module)
     {
-#if !WASM_NO_GC || WASM_LOWERED
+#if !WASM_NO_GC || !WASM_NO_LOWERED && !WASM_NO_PIECES
         try
         {
             var store = new Store(new Limits { Registers = 1 << 18, Fuel = 1000000000 });
@@ -316,7 +316,7 @@ static class Program
             var imports = new Imports()
                 .Add("h", "c", ":", c =>
                 {
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
                     if (c.Caller.Export("lower.collect") is Function collect)
                         collect.Call();
 #endif
@@ -330,7 +330,7 @@ static class Program
                 })
                 .Add("h", "e", "e:e", c => c.Long(0) == 0 ? 5 : c.Long(0));
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);
 #endif
             return new[] { new Instance(new Module(Convert.FromBase64String(module)), imports, store) };
@@ -346,7 +346,7 @@ static class Program
     static Imports Hosts()
     {
         var imports = new Imports();
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         Lowered.AddTo(imports);
 #endif
         imports.Add("h", "i", "i:i", c =>

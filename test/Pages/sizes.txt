@@ -13,6 +13,5 @@ plugins/components/join/README.md | This class adds 20 KB to the download | benc
 plugins/extism/README.md | `Extism.cs` adds 8 KB | bench/glue.sh
 plugins/files/README.md | In a game that does not use `System.IO` at all it adds 10 KB more | bench/own-files.sh
 tools/to-csharp/README.md | All of QuickJS adds more than 1 MB | the page says how
-unity/settings.md | C# that reads any value comes on top, 20 KB in the app | bench/converter.sh
 unity/settings.md | which adds 24 KB to a WebGL build | docs/research/2026-12-27-the-size-in-webgl.md
 unity/first-script.md | It runs the scripts and adds 276 KB to the game | gzip -9 of plugins/guests/engines/quickjs.wasm

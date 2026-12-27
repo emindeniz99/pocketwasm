@@ -1,4 +1,4 @@
-// The game of bench/converter.sh. NONE: it runs a module with WASI in slices, waits for a function of its own, has stacks, and uses texts, lists and tables as every game does. KNOWN: also a component whose types it knows. VALUES: also one with values of any type.
+// The game of bench/converter.sh. NONE: it runs a module with WASI in slices, waits for a function of its own, has stacks, and uses texts, lists and tables as every game does. VALUES: also a component with values of any type.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -53,16 +53,7 @@ static class Convert_
         sum += run.Steps;
         run.Stop();
         stacks.Stop();
-#if KNOWN
-        var tasks = new ComponentTasks(imports, store);
-        tasks.Instance = new Instance(new Module(file), imports, store);
-        TaskCall call = tasks.Begin("buy", 1, 2);
-        while (!call.Run(20000))
-            if (call.IsWaiting)
-                waits.Done(1);
-        sum += call.Result;
-        call.Stop();
-#elif !NONE
+#if !NONE
         ComponentImports host = new ComponentImports().Add("game:shop/host@1.0.0", "price", c => ((string)c[0]).Length);
         var one = new ComponentInstance(new ComponentModule(file), host, imports, store);
         sum += (uint)one.Call("game:shop/shop@1.0.0#buy", "sword", 30u);

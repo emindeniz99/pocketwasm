@@ -1500,6 +1500,11 @@ Stacks.cs
 < store.Take(Bytes, "a stack");
 > ;
 
+a call that waits does not hear of the turns in another one
+Stacks.cs
+< group.Turns++;
+> ;
+
 a turn costs nothing
 Stacks.cs
 < Spend(20); if (op == Op.StackResume)

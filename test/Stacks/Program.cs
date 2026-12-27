@@ -134,7 +134,7 @@ static class Program
 #if WASM_ATOMICS
         Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
 #endif
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         var store = new Store();
         var roots = new Instance(
             new Module(File.ReadAllBytes(Path.Combine(folder, "roots.wasm"))),
@@ -382,6 +382,15 @@ static class Program
                 Check(store.BytesUsed == used, "what stays of them");
                 foreach (var late in asked)
                     late.Later.Done(1);
+                asked.Clear();
+                // Another call may do what this one waits for, so it looks again after each turn that a stack got, and only then.
+                Execution first = one.Begin("until");
+                while (!first.IsWaiting)
+                    first.Run(slice);
+                Check(ends("go on", 1) == "2" && first.IsWaiting, "a question that has no answer yet is no turn");
+                Check(ends("one", 1) == "0" && !first.IsWaiting, "a turn in another call");
+                while (!first.Run(slice)) { }
+                stacks.Stop();
                 asked.Clear();
                 Execution both = one.Begin("waits too");
                 while (!both.IsWaiting)

@@ -492,7 +492,7 @@ namespace WasmCore
 #if !WASM_NO_FUNCTION_REFERENCES
                 if (n < arguments.Length && Type.IsReference(parameters[i]))
                     Admit(arguments[n], parameters[i]);
-#elif WASM_LOWERED
+#elif !WASM_NO_LOWERED && !WASM_NO_PIECES
                 // C# got it from a module, which may have named a number as this type: Bridge.cs in plugins/languages.
                 if (n < arguments.Length && parameters[i] == Type.Func && (ulong)arguments[n] >= (ulong)functionCount)
                     Fail.Trap("not a reference to a function");
@@ -527,7 +527,7 @@ namespace WasmCore
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)
                 Collect(at + n);
-#elif WASM_LOWERED
+#elif !WASM_NO_LOWERED && !WASM_NO_PIECES
             if (untilSweep < 0 && nesting == 0)
                 Sweep(at + n);
 #endif
@@ -567,7 +567,7 @@ namespace WasmCore
 #if !WASM_NO_GC
             if (crowded)
                 Collect(end);
-#elif WASM_LOWERED
+#elif !WASM_NO_LOWERED && !WASM_NO_PIECES
             if (untilSweep < 0)
                 Sweep(end);
 #endif

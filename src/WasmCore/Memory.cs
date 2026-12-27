@@ -580,7 +580,7 @@ namespace WasmCore
         }
     }
 
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
     partial class Store
     {
         /// <summary>A new memory as large as the first one that a module imports, or null when it imports none. A program for threads never brings its own, and some of tools/lower are larger than their language says: give it this one, under the names that <see cref="Module.ImportNames"/> has.</summary>
