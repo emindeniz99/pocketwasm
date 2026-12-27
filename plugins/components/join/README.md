@@ -4,7 +4,7 @@
 
 ## Use it
 
-`./build.sh join.wasm` makes the converter with clang and lld. `../build.sh wasi2 wasi2.wasm` makes the plugin for WASI 0.2. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs), [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) and [host/ComponentTasks.cs](../host/ComponentTasks.cs) into the game, in Unity with [Checks.cs](../../../src/WasmCore/Checks.cs).
+The converter lies in [made/join.wasm](../made), and the plugin for WASI 0.2 in `made/wasi2.wasm`. After a change of their sources `node ../made/made.mjs` makes them anew with clang, lld and wasm-tools. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs), [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) and [host/ComponentTasks.cs](../host/ComponentTasks.cs) into the game, in Unity with [Checks.cs](../../../src/WasmCore/Checks.cs).
 
 ```csharp
 using WasmCore;
@@ -145,7 +145,7 @@ C# never goes into the module by itself, for a slice can end inside of a compone
 
 `test/ComponentConverter/run.sh`, some 90 seconds, on .NET or with `il2cpp`:
 
-- 123 checks of the side of C#: every type, texts in three encodings, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, two components with a memory each, and 15,000 calls of modules whose description of types is damaged;
+- 137 checks of the side of C#: every type, texts in three encodings, resources of both sides, loans of the game's objects between two components, results that come later, mistakes, two components with a memory each, and 15,000 calls of modules whose description of types is damaged;
 - a shop beside the same game with the loader, with the same output;
 - 62 of 73 programs for WASI 0.2, and one each in Go and C. The loader fails with the same 11;
 - 1,500 damaged components: a reason, or a module that is checked like any other.
@@ -158,6 +158,6 @@ C# never goes into the module by itself, for a slice can end inside of a compone
 - `wasi:http` 0.2 and 0.3, with the rules and a server;
 - functions that take threads, tasks or streams without end, and 3,000 damaged components and modules.
 
-`test/Faults/converter.py` plants 23 faults in `join.c` and `runtime.c`, one by one, and these tests notice each. With `random 250` it changes 250 small things. `test/Published/run.sh` runs [components that others published](../../../docs/ready-components.md).
+`test/Faults/converter.py` plants 33 faults in `join.c`, `runtime.c` and `game.c`, one by one, and these tests notice each. With `random 250` it changes 250 small things. `test/Published/run.sh` runs [components that others published](../../../docs/ready-components.md).
 
 [test/AttackJoin](../../../test/AttackJoin/README.md) attacks it with odd, large and damaged components, and asks wasmtime who is right. [test/AttackTasks](../../../test/AttackTasks/README.md) attacks the side of C#: answers in any order, slices of any size, many calls, streams and components at a time, with the loader as judge.

@@ -584,7 +584,7 @@ index 5ad04286a..c3dbb8497 100644
  scene the Frame Function after the object of a coroutine was switched off | the same | large: the plugin stands still without a word
  scene the coroutine after its object is on again | the same | large
 diff --git a/projects/csharp-wasm-core/test/Faults/faults.txt b/projects/csharp-wasm-core/test/Faults/faults.txt
-index 7e27f3be2..a59c6a3bc 100644
+index 66742a4e7..ce0fd472f 100644
 --- a/projects/csharp-wasm-core/test/Faults/faults.txt
 +++ b/projects/csharp-wasm-core/test/Faults/faults.txt
 @@ -331,9 +331,69 @@ Store.cs
@@ -756,7 +756,7 @@ index fd7ebcb8f..fe6dc4073 100644
 +__attribute__((export_name("answer"))) int answer(int x) { return x == 0 ? 1 : ask(x % 2, x - 1) + 10; }
 +#endif
 diff --git a/projects/csharp-wasm-core/test/Safety/Program.cs b/projects/csharp-wasm-core/test/Safety/Program.cs
-index ae9a3620a..c84fb9761 100644
+index 8f7b58035..7d332be98 100644
 --- a/projects/csharp-wasm-core/test/Safety/Program.cs
 +++ b/projects/csharp-wasm-core/test/Safety/Program.cs
 @@ -1313,6 +1313,7 @@ static class Program
@@ -767,7 +767,7 @@ index ae9a3620a..c84fb9761 100644
  #if !WASM_NO_JOIN
          Joins();
  #endif
-@@ -1975,6 +1976,228 @@ static class Program
+@@ -2005,6 +2006,228 @@ static class Program
      }
  #endif
  
@@ -996,7 +996,7 @@ index ae9a3620a..c84fb9761 100644
  #if !WASM_NO_JOIN
      // A module whose function at place slot of the table adds n to its argument with the function add of the caller. start: a function to call first.
      static byte[] Adds(int n, int slot, string from = "add", bool starts = false)
-@@ -3523,6 +3746,91 @@ static class Program
+@@ -3553,6 +3776,91 @@ static class Program
          }
          Check(stops > 1000, "runs that stop: " + stops);
      }
@@ -1088,7 +1088,7 @@ index ae9a3620a..c84fb9761 100644
  #endif
  
      // IL2CPP reads the next cell of the register code without a look at the length of its array. So the main loop must look before, whatever the compiler does wrong: here a test does it wrong for it.
-@@ -4350,10 +4658,13 @@ static class Program
+@@ -4380,10 +4688,13 @@ static class Program
          calls.Call("thin");
          Check(calls.Store.BytesUsed - used > 256 * 12, "400 calls count: " + (calls.Store.BytesUsed - used));
          var small = new Instance(module, imports, new Store(new Limits { Bytes = 100000 }));
@@ -1102,7 +1102,7 @@ index ae9a3620a..c84fb9761 100644
          Check(small.Call("deep", 100) == 5050, "and it goes on");
          var limits = new Limits { Depth = 100 };
          small = new Instance(module, imports, new Store(limits));
-@@ -4959,6 +5270,8 @@ static class Program
+@@ -4989,6 +5300,8 @@ static class Program
          Damaged();
  #if !WASM_NO_PAUSE
          Whole();

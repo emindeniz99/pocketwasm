@@ -28,6 +28,8 @@ fi
 node "$scripts/check.mjs" "$samples/offer.ts" || code=1
 node "$scripts/check.mjs" "$samples/gift.ts" || code=1
 for t in "$samples"/templates/*.ts; do node "$scripts/check.mjs" "$t" || code=1; done
+# Who gets an event: each template is one file for an author, so each has the same lines.
+[ "$(for t in "$samples"/templates/*.ts; do sed -n '/^\/\/ ---- Who gets the event/,$p' "$t" | sha256sum; done | sort | uniq -c | awk '{ print $1 }')" = "$(ls "$samples"/templates/*.ts | wc -l)" ] || { echo "WRONG the templates do not ask in the same way who gets an event"; code=1; }
 node "$scripts/mcp/test.mjs" || code=1
 # The examples of the pages, as somebody copies them.
 mkdir "$out/examples"; node "$scripts/../../test/AttackAround/scripts/examples.mjs" "$scripts/../../test/AttackAround/known.txt" "$scripts/../.." "$out/examples" || code=1

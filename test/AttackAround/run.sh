@@ -19,7 +19,8 @@ for part in $parts; do case $part in
   panel) if [ -f "$core/tools/scripts/panel/build.mjs" ]; then
       made="$bin/panel-$(find "$core/src" "$core/samples/scripts" "$core/tools/scripts" -type f -not -path '*/node_modules/*' -not -path '*/bin/*' -not -path '*/obj/*' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-10)"
       [ -d "$core/tools/scripts/panel/node_modules" ] || npm ci --prefix "$core/tools/scripts/panel" --ignore-scripts --no-audit --no-fund >&2
-      [ -f "$made/tools.js" ] || NODE_NO_WARNINGS=1 node "$core/tools/scripts/panel/build.mjs" -o "$made" > /dev/null
+      # Made elsewhere and then moved, so a run that is killed leaves no half panel for the next one.
+      [ -f "$made/tools.js" ] || { half="$(mktemp -d "$bin/half.XXXX")"; NODE_NO_WARNINGS=1 node "$core/tools/scripts/panel/build.mjs" -o "$half/panel" > /dev/null && mv -T "$half/panel" "$made"; rm -r "$half"; }
       start panel timeout 200 node "$here/scripts/panel.mjs" "$here/known.txt" "$made"; fi ;;
   unity) [ ! -f "$bin/unity/bin/unity.dll" ] || { mkdir "$out/unity"; start unity env -C "$out/unity" timeout 100 dotnet "$bin/unity/bin/unity.dll" "$here/known.txt" "$bin/package" "$bin/unity-modules" "$bin/modules"; } ;;
 esac; done

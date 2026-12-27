@@ -45,7 +45,7 @@ Beside the content that is up to 72 KB with few names, whatever `MostBytes` says
 - **A game always starts.** When both lists are damaged, the program has no files, and the damaged ones stay beside under their other names until the next damage. They can take as much room again. Nothing reads them; send them home if you want to know what happened.
 - **`files.0` from another day than the lists counts as damaged** too, such as one out of a backup. Else a save could have the bytes of another file.
 - **A list that a later `files.wasm` wrote is an `IOException`,** and nothing is touched. So a player who gets an older version of your game keeps the files for the newer one.
-- **On a full disk a program can still delete files.** So it was on ext4 and XFS here, and before the lists had their form of today on APFS and on the f2fs of a cheap phone ([measured](../../docs/research/2026-12-27-a-full-phone.md)). Only btrfs, which writes each change to a new place, says that there is no room.
+- **On a full disk a program can still delete files.** So it was on ext4, on XFS, on APFS and on the f2fs of a cheap phone ([measured](../../docs/research/2026-12-27-a-full-phone.md)). Only btrfs, which writes each change to a new place, says that there is no room.
 - **A file that becomes empty and is written anew keeps its old content on the disk** until it is closed, unless the room is needed or something else changes.
 - **The content of a file has no sum,** as in any file system: a bit that turns over on the disk, or that a player turns, reaches the program. The lists have one.
 - Holes take no room. All files together end at 4 GB, and the lists at 16 MB: some 200,000 short names, or 20,000 of 255 letters.

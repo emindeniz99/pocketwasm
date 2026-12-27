@@ -37,7 +37,9 @@ public class Download : MonoBehaviour
 }
 ```
 
-A download ends in an error after *Timeout Seconds*, 60 at first, or above *Most Megabytes*, 16 at first.
+A download ends in an error after *Timeout Seconds*, 60 at first, or above *Most Megabytes*, 16 at first. It ends without a word when its object goes, such as with the scene.
+
+**To ask again,** call `Load()` of the component, such as from a button *Try again*. It starts from the front, also after an error, and what runs then ends. After a download that failed, the component also asks once each time when the app comes back to the front.
 
 **Sign what comes from outside.** The first command makes a key, once, and prints its public half: the text behind `base64:` is for *Public Key*. The second signs a module for a name and a version.
 
@@ -51,6 +53,23 @@ node $SIGN ../secret/key.pem coins 2 Assets/coins.wasm ../server/coins.wasm
 Without a key, `node $SIGN about coins 2 IN.wasm OUT.wasm` writes only the name and the version.
 
 Keep the key out of the project and out of the repository. With a public key the component takes only modules that this key signed for *Signed Name*, of *Lowest Version* or a newer one. Needs the tick *Signed modules*; without it a public key is an error, and nothing runs. If you trust your server and use HTTPS, you do not need it for the way of the file. But only a key tells when a player puts another module into the place of the kept one on their own device.
+
+## A version that does not start
+
+The component keeps a new version only when its start and its first frame ended without an error. The version before stays on the device. So when version 3 is bad:
+
+| What happens | What the player has |
+|---|---|
+| Version 3 ends in its start or in its first frame | version 1 at once, without a network. `Error` says what was wrong with 3, so send it home |
+| Version 3 ends the game itself, such as with too much memory on an old phone | version 1 at the next start. The start after that tries 3 again |
+| Version 3 starts, and is wrong in what it does | version 3, until you take it back |
+
+**To take a version back,** put version 1 on the server and write 1 into *Lowest Version* and *Highest Version*, from your configuration. Who still has version 1 on the device needs no download. Before the next version, put *Highest Version* back to 0.
+
+- One start of the game tries two versions at most. When both end, nothing runs, and the Console says why.
+- *Started* comes a second time when the first frame of version 3 fails and version 1 takes its place. Take `Instance` from the component each time.
+- Version 1 runs then though it is below *Lowest Version*. If an old version must never run again, such as after a hole in it, change *Signed Name*.
+- Without a *Signed Name* nothing stays on the device, and so there is no version before.
 
 ## Events for a live game
 

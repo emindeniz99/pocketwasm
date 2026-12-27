@@ -1,12 +1,12 @@
 {
-  "game": {"remote": null, "giveReward": true},
+  "game": {"level": 12, "bought": [], "facts": {"language": "en", "country": "US", "platform": "ios", "app": "1.0.0", "days": 40}, "has": true, "saved": null, "remote": null, "giveReward": true},
   "tests": [
     {
       "name": "opens it",
       "steps": [
         {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true}], "game": [["loadPicture", "chest"]]},
         {"answer": true, "game": [["showWindow", {"title": "A treasure!", "text": "You found an old chest. Open it?", "picture": "chest", "buttons": ["Open"]}]]},
-        {"answer": 0, "game": [["giveReward", "treasure-1", [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}]], ["playSound", "coins"], ["playEffect", "sparkle"], ["request", "/events/taken", "{\"id\":\"treasure-1\",\"double\":false}"]]},
+        {"answer": 0, "game": [["giveReward", "treasure-1", [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}]], ["save", "treasure-1"], ["playSound", "coins"], ["playEffect", "sparkle"], ["request", "/events/taken", "{\"id\":\"treasure-1\",\"double\":false}"]]},
         {"answer": {"status": 200, "text": ""}}
       ]
     },
@@ -16,7 +16,7 @@
       "steps": [
         {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true}]},
         {"answer": false, "game": [["showWindow", {"title": "A treasure!", "text": "You found an old chest. Open it?", "picture": null, "buttons": ["Open"]}]]},
-        {"answer": 0, "game": [["giveReward", "treasure-1", [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}]], ["giveReward", "treasure-1-double", [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}]], ["request", "/events/taken", "{\"id\":\"treasure-1\",\"double\":true}"]]},
+        {"answer": 0, "game": [["giveReward", "treasure-1", [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}]], ["save", "treasure-1"], ["giveReward", "treasure-1-double", [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}]], ["request", "/events/taken", "{\"id\":\"treasure-1\",\"double\":true}"]]},
         {"answer": {"status": 0, "text": ""}}
       ]
     },
@@ -33,6 +33,83 @@
       "steps": [
         {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": false}]},
         {"answer": 0, "game": [["giveReward"]]}
+      ]
+    },
+    {
+      "name": "from the wanted level on",
+      "game": {"level": 5},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}], "game": [["loadPicture", "chest"]]}
+      ]
+    },
+    {
+      "name": "a level too low",
+      "game": {"level": 4},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 5, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
+      ]
+    },
+    {
+      "name": "bought before, and is wanted",
+      "game": {"bought": ["chest"]},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 0, "buyers": "buyers", "countries": []}], "game": [["loadPicture", "chest"]]}
+      ]
+    },
+    {
+      "name": "never bought anything, and buyers are wanted",
+      "game": {},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 0, "buyers": "buyers", "countries": []}]}
+      ]
+    },
+    {
+      "name": "bought before, and the others are wanted",
+      "game": {"bought": ["chest"]},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 0, "buyers": "others", "countries": []}]}
+      ]
+    },
+    {
+      "name": "enough days, in a wanted country",
+      "game": {"facts": {"language": "en", "country": "TR", "platform": "ios", "app": "1.0.0", "days": 7}},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 7, "buyers": "everybody", "countries": ["DE", "TR"]}], "game": [["loadPicture", "chest"]]}
+      ]
+    },
+    {
+      "name": "a day too early",
+      "game": {"facts": {"language": "en", "country": "US", "platform": "ios", "app": "1.0.0", "days": 6}},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 7, "buyers": "everybody", "countries": []}]}
+      ]
+    },
+    {
+      "name": "another country",
+      "game": {},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 0, "buyers": "everybody", "countries": ["DE", "TR"]}]}
+      ]
+    },
+    {
+      "name": "a country that the game does not know",
+      "game": {"facts": {"language": "en", "country": "", "platform": "ios", "app": "1.0.0", "days": 40}},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 0, "buyers": "everybody", "countries": ["DE", "TR"]}]}
+      ]
+    },
+    {
+      "name": "a game of version 1 knows no countries",
+      "game": {"has": false},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 0, "buyers": "everybody", "countries": ["US"]}]}
+      ]
+    },
+    {
+      "name": "has opened it",
+      "game": {"saved": "treasure-1"},
+      "steps": [
+        {"call": "start", "with": [{"id": "treasure-1", "title": "A treasure!", "text": "You found an old chest. Open it?", "take": "Open", "picture": "chest", "sound": "coins", "effect": "sparkle", "items": [{"kind": "gold", "count": 100}, {"kind": "gem", "count": 10}], "doubleWhen": "double-weekend", "tellServer": true, "minimumLevel": 0, "minimumDays": 0, "buyers": "everybody", "countries": []}]}
       ]
     }
   ]

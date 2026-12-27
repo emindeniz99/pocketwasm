@@ -36,7 +36,7 @@ namespace WasmCore
     [AttributeUsage(AttributeTargets.Class)]
     public sealed class GuestExportsAttribute : Attribute
     {
-        /// <param name="name">Such as "shop" for the interface guest:shop/shop, or the whole name of an interface that somebody else wrote: "aprv:verifier/verify@0.2.0".</param>
+        /// <param name="name">Such as "shop" for the interface guest:shop/shop, or the whole name of an interface that somebody else wrote: "aprv:verifier/verify@0.2.0". Empty for functions that stand in the world itself and in no interface.</param>
         public GuestExportsAttribute(string name) { }
     }
 
@@ -94,13 +94,17 @@ namespace WasmCore.Generated
         /// <summary>The class above it that guests know too, or null.</summary>
         public readonly GuestType Base;
 
+        /// <summary>A sum of the name and the text, made by the generator.</summary>
+        public readonly int Sum;
+
         // The types that its members use, and the classes below it. A function, because two types can use each other.
         readonly Func<GuestType[]> uses;
 
-        public GuestType(string root, string text, GuestType above, Func<GuestType[]> uses)
+        public GuestType(string root, string text, int sum, GuestType above, Func<GuestType[]> uses)
         {
             Root = root;
             Text = text;
+            Sum = sum;
             Base = above;
             this.uses = uses;
         }

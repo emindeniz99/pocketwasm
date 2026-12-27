@@ -6,6 +6,8 @@ The tests are the part `partners` of [test/AttackGuests2](../../test/AttackGuest
 
 **In short: give each partner a store of its own.** A frame takes as long, and memory costs little. In one store the fault of one partner reaches the others in six ways. Today only a comment in `Lowered.cs` says "modules of strangers get a store each, as always". No page does.
 
+**Repaired on the same day: 3 and 4.** An engine that cannot go back yet refuses to run, says why, and tries again in each `Update` and before the next script. The trap of a partner is an error like others for `[GuestCanFail]`, in one store too.
+
 ## One store or many
 
 | | One store | A store each |

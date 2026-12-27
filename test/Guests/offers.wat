@@ -25,6 +25,10 @@
     (i32.const 200))
   (func (export "cabi_post_guest:echo/echo#text") (param i32)
     (if (i32.eq (global.get $how) (i32.const 6)) (then unreachable)))
+  ;; in the world, and in no interface
+  (func (export "shout-it") (param i32 i32) (result i32) (i32.const 200))
+  (func (export "cabi_post_shout-it") (param i32) (global.set $how (i32.const 9)))
+  (func (export "how-now") (result i32) (global.get $how))
   (func (export "guest:echo/echo#u8") (param i32) (result i32)
     (if (i32.eq (global.get $how) (i32.const 8)) (then (drop (call $again (i32.const 2))) (return (i32.const 9))))
     (local.get 0))
