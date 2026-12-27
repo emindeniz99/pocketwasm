@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # long.sh minutes|hours [SEED]: random programs beside a dictionary (Model.cs) and SQLite (Bank.cs), new ones each time. minutes: 3 minutes, for each repair and for test/check.sh. hours: 4 hours, for the night. TIME: another number of seconds. SEED: where it begins; without it the time chooses, and it is printed.
-# A failure prints its seed and the command that plays only that one. The first one of each kind is enough: the others go on. Ends with 1 when one was wrong. Faults that known.txt names are in it: before the repairs "khar", "kheor" and "restarts" go wrong now and then.
+# A failure prints its seed and the command that plays only that one. The first one of each kind is enough: the others go on. Ends with 1 when one was wrong.
 set -euo pipefail
 case "${1:-}" in minutes) time="${TIME:-180}" ;; hours) time="${TIME:-14400}" ;; *) sed -n '2,3s/^# //p' "$0"; exit 2 ;; esac
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; seed="${2:-$(($(date +%s) % 1000000 * 1000))}"; [[ "$seed" =~ ^[0-9]+$ ]] || { echo "SEED is a number" >&2; exit 2; }
 out="$(ONLY=build "$here/run.sh")"; app=(dotnet "$out/program/files.dll" "$core/plugins/files/files.wasm"); p="$out/programs"; until=$(($(date +%s) + time)); declare -A wrong all; bad=0
 echo "from seed $seed, for $time seconds"
-kinds=(khat khar kheor ft s n); [ -f "$p/bank.wasm" ] && kinds+=(bank restarts) || echo "NOT TRIED: SQLite, which needs wasi-sdk"
+kinds=(khat khar kheor khafelstor flor ft s n); [ -f "$p/bank.wasm" ] && kinds+=(bank restarts) || echo "NOT TRIED: SQLite, which needs wasi-sdk"
 for one in "${kinds[@]}"; do wrong[$one]=0; all[$one]=0; done
 # Each kind in its turn, some seconds of it, on four threads. Short parts, so that all kinds have been there when the time ends.
 rounds=100; [ "$1" = minutes ] || rounds=1000

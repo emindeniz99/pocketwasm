@@ -70,4 +70,8 @@ That is .NET on a server's processor and disk; a phone has not run it yet. Among
 
 ## Tests
 
-`test/Wasi/run.sh` runs it with the official programs, and `Device.cs` there plays the device: random changes, each ended at each write, with the last writes there, lost or half there, and two accidents in a row. `CUT="SEED ROUNDS" test/Wasi/run.sh` does more of them. [test/AttackFiles](../../test/AttackFiles/README.md) is an attack by somebody who did not write it, with SQLite, Python and real disks ([report](../../docs/research/2026-12-26-files-attack.md)). `test/AttackAround/cut.sh` ends real programs instead. `test/Faults` plants faults in `files.c`.
+`test/Wasi/run.sh` runs it with the official programs, and `Device.cs` there plays the device: random changes, each ended at each write, with the last writes there, lost or half there, and two accidents in a row. `CUT="SEED ROUNDS" test/Wasi/run.sh` does more of them.
+
+The last long run, on 2026-12-27: 5,000 random programs with refusals, full disks, kills and dead batteries in any order, 40,000 ends of the app, and after them 725,000 starts, each with a state that this page allows. SQLite lost no transaction in 24,000 ends that cut it, with each of its four journals.
+
+[test/AttackFiles](../../test/AttackFiles/README.md) is an attack by somebody who did not write it, with SQLite, Python and real disks ([report](../../docs/research/2026-12-26-files-attack.md)). `test/AttackAround/cut.sh` ends real programs instead. `test/Faults` plants faults in `files.c`.

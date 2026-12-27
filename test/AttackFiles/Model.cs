@@ -104,6 +104,9 @@ sealed class Model
             + ">";
     }
 
+    // What files had before the app ended, on a disk that refuses and forgets: the next app sees the new bytes that a program wrote over them, and nobody can tell it that the disk never got them.
+    readonly List<(long Id, byte[] Data)> forgotten = new List<(long, byte[])>();
+
     // Null when what was found is one of the moments, with bytes of a file that were in this file since the last one that is sure.
     string Match(SortedDictionary<string, byte[]> found, out Moment which)
     {
@@ -134,6 +137,7 @@ sealed class Model
                     .Distinct()
                     .ToList();
                 int least = forms.Min(x => x.Length);
+                forms.AddRange(forgotten.Where(x => x.Id == one.Value.Id).Select(x => x.Data));
                 for (int i = 0; i < b.Length && bad == null; i++)
                     if (!(b[i] == 0 && i >= least) && !forms.Any(x => i < x.Length && x[i] == b[i]))
                         bad =
@@ -697,7 +701,17 @@ sealed class Model
                 return;
             Adopt(found, which);
             if (dies)
+            {
                 may.Clear();
+                forgotten.Clear();
+            }
+            else if (kinds.Contains('l'))
+                forgotten.AddRange(
+                    may.SelectMany(x => x.All.Values)
+                        .Where(x => !x.IsFolder)
+                        .Select(x => ((long)x.Id, x.Data))
+                        .Distinct()
+                );
             may.Add(Now("found by the start"));
         }
     }
