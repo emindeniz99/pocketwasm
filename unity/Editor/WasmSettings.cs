@@ -171,7 +171,6 @@ namespace WasmCore.Editor
                     "one folder for a program, and the files in it for the game too: Folder, ReadFile and WriteFile of Services. It needs Files/files.wasm of the package, in the game or from your server",
                 Without =
                     "a program that opens a file is told that there is none, and C# that uses Folder does not compile",
-                InTiny = true,
             },
             new Part
             {

@@ -40,8 +40,10 @@ for one in lies liar offers partner words gone; do "$WASM_TOOLS" parse "$here/$o
 for one in quickjs lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || { echo "WRONG plugins/guests/engines/$one.wasm is older than its source: cp $out/$one.wasm plugins/guests/engines/"; exit 1; }; done
 # And their profiles name functions of these files: what the old one takes has nearly all the steps of a new one.
 [ -n "${FILL:-}" ] || for one in quickjs lua; do
-  "$here/../../plugins/guests/profile.sh" "$out/$one.wasm" "$out/$one.profile"; share="$(awk '/^module/ { next } NR == FNR { now[$1] = $2; all += $2; next } { f[++n] = $1; was[n] = $2; total += $2 } END { for (i = 1; i <= n && got < total * 0.99; i++) { got += was[i]; sum += now[f[i]] } printf "%d", sum * 100 / all }' "$out/$one.profile" "$here/../../plugins/guests/engines/$one.profile")"
-  [ "$share" -ge 97 ] && [ "$(head -1 "$out/$one.profile")" = "$(head -1 "$here/../../plugins/guests/engines/$one.profile")" ] || { echo "WRONG plugins/guests/engines/$one.profile is of another engine, $share percent: cp $out/$one.profile plugins/guests/engines/"; exit 1; }
+  "$here/../../plugins/guests/profile.sh" "$out/$one.wasm" "$out/$one.profile"; share="$(awk '$1 == "module" { next } NR == FNR { now[$1] = $2; all += $2; next } { f[++n] = $1; was[n] = $2; total += $2 } END { for (i = 1; i <= n && got < total * 0.99; i++) { got += was[i]; sum += now[f[i]] } printf "%d", sum * 100 / all }' "$out/$one.profile" "$here/../../plugins/guests/engines/$one.profile")"
+  [ "$share" -ge 97 ] || { echo "WRONG plugins/guests/engines/$one.profile is of another engine, $share percent: cp $out/$one.profile plugins/guests/engines/"; exit 1; }
+  # to-csharp takes a profile only with the sum of its engine in the first line.
+  ! cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || [ "$(head -1 "$out/$one.profile")" = "$(head -1 "$here/../../plugins/guests/engines/$one.profile")" ] || { echo "WRONG plugins/guests/engines/$one.profile does not begin with $(head -1 "$out/$one.profile")"; exit 1; }
 done
 "$here/python.sh" "$out"; cp "$here"/script.* "$out/"; sed -n '/^```lua/,/^```/{/^```/!p}' "$here/../../docs/lua.md" > "$out/older.lua"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }

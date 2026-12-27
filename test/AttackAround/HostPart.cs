@@ -242,13 +242,103 @@ static class HostPart
         }
     }
 
+    // What UnityGame promises about its files, whatever keeps them.
+    static void Kept()
+    {
+        var phone = new Phone();
+        string folder = Path.Combine(Application.persistentDataPath, "events");
+        void Again()
+        {
+            typeof(UnityGame).GetMethod("Forget", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        }
+        string[] keys = { "a/b", "a-2fb", "a_b", "A/b", "ab", "con", "nul/saved", "Ay\u015fe", "..", "../up", "", " " };
+        foreach (string key in keys)
+            phone.Save(key, "of " + key);
+        Again();
+        t.Same("every key has a file of its own", string.Join("|", keys.Where(k => phone.Load(k) != "of " + k)), "");
+        t.Check(
+            "and none is outside of the folder",
+            !File.Exists(Path.Combine(Application.persistentDataPath, "up.0"))
+                && Directory.GetFiles(folder).All(one => one.All(c => c < 127)),
+            ""
+        );
+        foreach (string text in new[] { "", "\0", "\ud83d\ude00 \u015f", new string('x', 3000000) })
+        {
+            phone.Save("text", text);
+            Again();
+            t.Check("a text of " + text.Length + " letters comes back", phone.Load("text") == text);
+        }
+
+        // One save after the other, and then the newest is damaged.
+        for (int i = 1; i <= 5; i++)
+            phone.Save("five", i + "");
+        Again();
+        t.Same("the last of five saves", phone.Load("five"), "5");
+        string[] both = Directory.GetFiles(folder, "key-five.*");
+        t.Same("two files for a key", both.Length, 2);
+        string newest = both.First(one => System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(one)).Contains("t5"));
+        byte[] whole = File.ReadAllBytes(newest);
+        File.WriteAllBytes(newest, whole.Take(whole.Length - 3).ToArray());
+        Again();
+        t.Same("the newest file is damaged: the one before", phone.Load("five"), "4");
+        phone.Save("five", "6");
+        Again();
+        t.Same("and the next save counts", phone.Load("five"), "6");
+
+        // Another program has the file open: that is no player who has nothing yet.
+        Again();
+        foreach (string one in Directory.GetFiles(folder, "key-five.*"))
+            using (new FileStream(one, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Again();
+                t.Check(
+                    "a file that cannot be read now is an IOException",
+                    Tests.End(() => phone.Load("five")).StartsWith("IOException")
+                        && Tests.End(() => phone.Save("five", "7")).StartsWith("IOException"),
+                    Tests.End(() => phone.Load("five"))
+                );
+            }
+        t.Same("and is there after that", phone.Load("five"), "6");
+
+        // A second game on a computer.
+        Again();
+        using (new FileStream(Path.Combine(folder, "in-use"), FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            t.Check(
+                "a second game in one folder",
+                Tests.End(() => phone.Save("five", "8")).StartsWith("IOException"),
+                Tests.End(() => phone.Save("five", "8"))
+            );
+        t.Same("wrote nothing", phone.Load("five"), "6");
+
+        // A player writes the highest version there is into a file, with a right sum, and a module that is no text.
+        byte[] note(string text)
+        {
+            return (byte[])
+                typeof(UnityGame)
+                    .GetMethod("Dressed", BindingFlags.Static | BindingFlags.NonPublic)
+                    .Invoke(null, new object[] { text });
+        }
+        new Loader(folder, null) { Validate = false }.Keep("key-five", int.MaxValue, note("rich"));
+        Again();
+        phone.Load("five");
+        phone.Save("five", "poor");
+        Again();
+        t.Same("a save after the highest version counts", phone.Load("five"), "poor");
+        new Loader(folder, null) { Validate = false }.Keep(
+            "key-none",
+            1,
+            new byte[] { 0, 0x61, 0x73, 0x6D, 1, 0, 0, 0 }
+        );
+        t.Same("a module that is no text is no save", phone.Load("none") ?? "nothing", "nothing");
+        Again();
+    }
+
     static void Rewards()
     {
-        // The first reward: the game ended while the first index of the files was written, half of it. cut.sh ends real programs at each call.
+        // The first reward: the game ended while it was noted, half of it. cut.sh ends real programs at each call.
         string folder = Path.Combine(Application.persistentDataPath, "events");
         Directory.CreateDirectory(folder);
-        File.WriteAllBytes(Path.Combine(folder, "index.0"), new byte[7]);
-        File.WriteAllText(Path.Combine(folder, "1"), "");
+        File.WriteAllBytes(Path.Combine(folder, "key-weekend-2fgiven.0"), new byte[7]);
         var phone = new Phone();
         new Event("greedy", phone).Call("reward", "chest");
         new Event("greedy", phone).Call("reward", "chest");
@@ -786,6 +876,7 @@ static class HostPart
         modules = a[1];
         Application.persistentDataPath = a[2];
         Rewards();
+        Kept();
         Frames();
         Pictures();
         Demo();
