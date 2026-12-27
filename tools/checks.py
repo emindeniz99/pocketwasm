@@ -9,6 +9,7 @@
 - The main loop for phones is made from the one that people write: twice.py.
 - Nothing in the package hooks into a build of Unity or gives il2cpp, clang or the linker anything: HOOKS, and docs/decisions.md says why.
 - A catch with a filter does not take what the catch before it throws on: rethrown() says why.
+- No text is searched for a text without StringComparison.Ordinal, but in the generator, which runs beside the compiler.
 What il2cpp then writes is looked at by bench/unchecked.py, which test/il2cpp.sh calls with CHECKS=off.
 """
 from pathlib import Path
@@ -160,6 +161,10 @@ for pattern in PACKAGE:
 for f in sorted({f for pattern in PACKAGE for f in files(pattern)} | set(copied)):
     for line, kind, before in rethrown(f.read_text(encoding="utf-8")):
         print("%s:%d: the filter of catch (%s) has to say !(e is %s): Unity 2022.3 gives it what the catch before throws on" % (f.relative_to(ROOT), line, kind, before))
+        bad = 1
+    # CA1310 of the analyzers of .NET, the one rule of theirs that found something: proof/tools.md.
+    for m in () if "Generator" in f.parts else re.finditer(r'\.(?:IndexOf|LastIndexOf|StartsWith|EndsWith)\((?:"(?:[^"\\]|\\.)*"|\w+Text)((?:, \w+)*)\)', f.read_text(encoding="utf-8")):
+        print("%s:%d: %s searches as the language of the phone does, slowly, and finds letters that nobody sees: StringComparison.Ordinal" % (f.relative_to(ROOT), f.read_text(encoding="utf-8")[:m.start()].count("\n") + 1, m[0]))
         bad = 1
 if not bad:
     print("%d files that a game copies and %d assembly ask for the checks" % (len(copied), len(ASSEMBLIES)))
