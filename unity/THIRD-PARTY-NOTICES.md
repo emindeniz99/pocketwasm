@@ -1,6 +1,10 @@
 # Third-party notices
 
-The package has no code of others in its C#. The modules `Samples~/Offer/Resources/offer.wasm` and `Samples~/Event/Resources/event.wasm` hold code that [JZ](https://github.com/dy/jz) 1.0.3 adds to what it compiles, under this licence:
+**In the C#:** the arithmetic of Ed25519 in `Runtime/Signature.cs` was written after [TweetNaCl](https://tweetnacl.cr.yp.to) by Daniel J. Bernstein and others, which is in the public domain. It is only in a game with the define `WASM_SIGNATURES`.
+
+**In modules of the samples:** `Samples~/Event/Resources/event.wasm` holds [Ryū](https://github.com/ulfjack/ryu), copyright 2018 Ulf Adams, by way of JZ. Its Boost Software License 1.0 asks for no notice beside a compiled program.
+
+`Samples~/Offer/Resources/offer.wasm`, `Samples~/Event/Resources/event.wasm` and **each script that you compile with JZ yourself** hold code that [JZ](https://github.com/dy/jz) 1.0.3 adds to what it compiles, under this licence. A game that ships or downloads such a module puts it into its credits:
 
 > MIT License
 > 

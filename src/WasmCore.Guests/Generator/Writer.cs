@@ -430,7 +430,12 @@ namespace WasmCore.Guests.Generator
                     Compiled(c.Members[i], self, "GuestEnd" + (self != null ? "Object" : "") + i);
                     Line("}");
                 }
-                Line("default: return 0;");
+                // -1: the guest lets go of an object.
+                Line(
+                    "default: return "
+                        + (self == null ? "0" : "m.Drop(c.Int(0), m.Object(c.Int(0)) is " + self.Code + ")")
+                        + ";"
+                );
                 Line("}");
             });
             Line("}");
@@ -1104,7 +1109,12 @@ namespace WasmCore.Guests.Generator
                         + (
                             a.Default == null
                                 ? Take(a.Shape, "p")
-                                : "p.IsNull() ? " + a.Default + " : " + Take(a.Shape, "p")
+                                // null is a value of its own where the type has one.
+                                : (a.Shape.Kind == Kind.Option ? "p.IsMissing()" : "p.IsNull()")
+                                    + " ? "
+                                    + a.Default
+                                    + " : "
+                                    + Take(a.Shape, "p")
                         )
                         + ";"
                 );

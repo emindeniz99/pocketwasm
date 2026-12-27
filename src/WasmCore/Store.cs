@@ -362,9 +362,14 @@ namespace WasmCore
                 if (inside && Fuel > 0)
                     Keep(slice, all);
 #endif
+                if (!ended)
+                    AtRest();
             }
             return Results(f, at, results);
         }
+
+        // A call ended without its last instruction. src/WasmCore.Guests has a body for it; without that no call of it is compiled.
+        partial void AtRest();
 
         // Puts the arguments into the registers from at on.
         void Arguments(Function f, long[] arguments, int at)

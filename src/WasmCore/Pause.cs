@@ -479,6 +479,7 @@ namespace WasmCore
                 if (y.Before == x)
                     y.Before = x.Before;
             x.Before = null;
+            AtRest();
         }
 
         internal void Stop(Execution x)
