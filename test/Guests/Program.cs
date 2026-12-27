@@ -21,6 +21,8 @@ static class Program
         Compiled.Good("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
         Compiled.Lies(file("lies.wasm"));
+        Offered.Good(file("rust.wasm"));
+        Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);
         foreach (string name in new[] { "JavaScript", "Lua" })
         {

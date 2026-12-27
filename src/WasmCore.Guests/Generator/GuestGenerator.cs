@@ -37,8 +37,9 @@ namespace WasmCore.Guests.Generator
             if (compilation.GetTypeByMetadataName("WasmCore.GuestAttribute") == null)
                 return;
             var found = new List<INamedTypeSymbol>();
-            Find(compilation.Assembly.GlobalNamespace, found);
-            if (found.Count == 0)
+            var offers = new List<INamedTypeSymbol>();
+            Find(compilation.Assembly.GlobalNamespace, found, offers);
+            if (found.Count == 0 && offers.Count == 0)
                 return;
             void Error(ISymbol t, string reason)
             {
@@ -109,7 +110,35 @@ namespace WasmCore.Guests.Generator
                             )
                         );
             }
-            foreach (IGrouping<string, Class> twice in classes.Where(c => c.Root != null).GroupBy(c => c.Root))
+            var offered = new List<Class>();
+            foreach (INamedTypeSymbol t in offers.OrderBy(t => t.ToDisplayString(), System.StringComparer.Ordinal))
+            {
+                string name =
+                    Shapes.Mark(t, "GuestExportsAttribute").ConstructorArguments.FirstOrDefault().Value as string;
+                string reason =
+                    name == null || !name.Contains(":") && !Shapes.IsName(name)
+                        ? "a guest cannot write the name of its interface"
+                    : Shapes.Mark(t) != null
+                        ? "it cannot have [Guest] too: one is for what the game gives, the other for what a guest offers"
+                    : t.IsGenericType || t.IsStatic || t.IsAbstract ? "it is generic, static or abstract"
+                    : t.ContainingType != null ? "it stands inside of another type; put it outside"
+                    : !t.DeclaringSyntaxReferences.All(IsPartial)
+                        ? "it has to be partial, because its other part is generated"
+                    : t.InstanceConstructors.Any(c => !c.IsImplicitlyDeclared) ? "the generator writes its constructor"
+                    : t.GetMembers().Any(m => m.Name == "Has" || m.Name == "guestCalls")
+                        ? "the generator writes members Has and guestCalls; give yours other names"
+                    : null;
+                if (reason != null)
+                    Error(t, reason);
+                else
+                    offered.Add(WasmCore.Guests.Generator.Class.Offered(t, name, shapes, Error));
+            }
+            foreach (
+                IGrouping<string, Class> twice in classes
+                    .Concat(offered)
+                    .Where(c => c.Root != null)
+                    .GroupBy(c => c.Root)
+            )
                 if (twice.Count() > 1)
                     foreach (Class c in twice)
                         Error(c.Symbol, "two classes have the name " + c.Root + " for guests");
@@ -129,11 +158,13 @@ namespace WasmCore.Guests.Generator
                 writer.Record(s);
             foreach (Class c in classes)
                 writer.Class(c);
+            foreach (Class c in offered)
+                writer.Offered(c);
             writer.End();
             context.AddSource("Guests.g.cs", SourceText.From(writer.ToString(), Encoding.UTF8));
             context.AddSource(
                 "GuestFiles.g.cs",
-                SourceText.From(new Files(reach).Write(classes.Where(c => c.Root != null)), Encoding.UTF8)
+                SourceText.From(new Files(reach).Write(classes.Where(c => c.Root != null), offered), Encoding.UTF8)
             );
         }
 
@@ -171,21 +202,23 @@ namespace WasmCore.Guests.Generator
             return one.GetSyntax() is TypeDeclarationSyntax type && type.Modifiers.Any(m => m.Text == "partial");
         }
 
-        static void Find(INamespaceSymbol where, List<INamedTypeSymbol> found)
+        static void Find(INamespaceSymbol where, List<INamedTypeSymbol> found, List<INamedTypeSymbol> offers)
         {
             foreach (INamespaceOrTypeSymbol s in where.GetMembers())
                 if (s is INamespaceSymbol inner)
-                    Find(inner, found);
+                    Find(inner, found, offers);
                 else
-                    Find((INamedTypeSymbol)s, found);
+                    Find((INamedTypeSymbol)s, found, offers);
         }
 
-        static void Find(INamedTypeSymbol t, List<INamedTypeSymbol> found)
+        static void Find(INamedTypeSymbol t, List<INamedTypeSymbol> found, List<INamedTypeSymbol> offers)
         {
             if (Shapes.Mark(t) != null)
                 found.Add(t);
+            if (Shapes.Mark(t, "GuestExportsAttribute") != null)
+                offers.Add(t);
             foreach (INamedTypeSymbol inner in t.GetTypeMembers())
-                Find(inner, found);
+                Find(inner, found, offers);
         }
 
         static Location Place(ISymbol s)

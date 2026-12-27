@@ -62,6 +62,7 @@ public sealed partial class Hero
 | `[Guest]` on a class or struct | guests get it from members of others |
 | `[Guest("name")]` on a member | another name. Without it `HpMax` is `hpMax` in scripts and `hp-max` in the `.wit` file |
 | `[GuestHidden]` on a member, or on `get` or `set` alone | no guest sees it. Members that are not public are hidden anyway |
+| `[GuestExports("shop")]` on a class | [the functions that a plugin offers](#call-what-a-plugin-offers) to the game |
 | `[GuestCanFail]` on a method | an exception is an answer for compiled guests: `Result` in Rust. Scripts always get an error |
 
 A type with `[Guest]` is `partial`, stands in no other type and is not generic. When a member cannot be given, the compiler warns with `GUEST002` and says why, and the other members work. `GUEST001` is an error, and its text says what to change.
@@ -125,6 +126,36 @@ When the task fails and the method has no `[GuestCanFail]`, `Update` throws its 
 The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md) makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
 
 In C the names are long, such as `guest_game_game_pay`. A `#define` for each function that you use is friendlier than one more generator.
+
+## Call what a plugin offers
+
+A class with `[GuestExports]` is the other direction: you write the methods without a body, and the generator writes them.
+
+```csharp
+[GuestExports("shop")]
+public sealed partial class Shop
+{
+    public partial Offer[] Offers(int level);
+
+    [GuestCanFail]
+    public partial string Buy(string name);
+}
+```
+
+```csharp
+var shop = new Shop(plugin); // an Instance
+Offer[] offers = shop.Offers(3);
+string thanks = shop.Buy(offers[0].Name);
+```
+
+- **For who writes the plugin** there is `shop.wit`, written with the other files. It has `export shop;` where `game.wit` has `import game;`. In Rust, `wit_bindgen::generate!` makes a trait of it.
+- **For a module that exists already**, give the whole name of its interface: `[GuestExports("aprv:verifier/verify@0.2.0")]`. Then there is no file to write. `test/Verifier` calls a program of 3 MB this way that nobody made for this engine.
+- **With `[GuestCanFail]`** the plugin gives a `result`, and its error is a `GuestFailed` in C#. The plugin goes on after it. A `WasmTrap` ends a plugin, as everywhere.
+- **The constructor looks for each function**, and a missing one is an error there. `new Shop(plugin, canLack: true)` is for plugins that are older than the game: ask `shop.Has(nameof(shop.Buy))` first.
+- **The types** are those of the table above, without objects of the game and without `Task`. A plugin that waits for an answer inside of such a call ends in a trap; begin its function with `plugin.Begin` instead.
+- **What the plugin gives is checked** like what it gives to a class with `[Guest]`. The limit `MostBytes` is that of the `GuestHost` that you can pass to the constructor.
+
+Scripts do not need this: `scripts.Call("onHit", hero, 5)` in the next part calls any function of theirs.
 
 ## Give it to scripts
 
@@ -193,6 +224,8 @@ public sealed partial class Events
 ```
 
 - **Do not put `[Guest]` on the class that implements `IEventViews`.** Its `ShowView` takes a delegate, which no guest can give, and it trusts what it gets: the limits stand in the host before it. Put those checks into your class for guests.
+- **Never change a struct that players have.** A compiled plugin counts bytes, so a new field in `Offer` moves everything behind it, and an old plugin reads the wrong places without an error. Add a method with a new struct, `OffersWithPictures()`. For things that will grow for sure, give a list of a struct with two texts, name and value. Scripts read a struct by its names, so a new field does not disturb them.
+- **`plugins/guests/grown.sh OLD.wit NEW.wit` finds this mistake** before your players do. Keep the `game.wit` of each version that you publish, and let your build compare them. It asks `wasm-tools` whether a plugin for the old file runs on the new one.
 - **A list of parts is an array of a struct** with `[Guest]`, and the part says in which other one it stands. A struct cannot contain itself.
 - **All members are always there, and `Has` says which of them work.** A compiled plugin does not start when the game lacks a function that it imports, whether it asks or not. Give it `new Imports { MissingFunctionsTrap = true }`: it starts, and only a call of a missing function ends in a trap. A script starts in any case.
 - `EventHost` of the sample does not use `[Guest]` yet. It gives its functions to scripts by name.
@@ -251,4 +284,4 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 
 ## Tests
 
-`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript and Lua, with modules that lie and 50,000 damaged values. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.
+`test/Guests/run.sh` sends each type both ways through Rust, C, JavaScript and Lua, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust offers. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.
