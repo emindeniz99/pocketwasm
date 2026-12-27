@@ -1,11 +1,10 @@
-// One script, one list of C# functions, two engines: the JavaScript engine in C#, and QuickJS as a module on this core. run.sh starts it: key.txt quickjs.wasm shop.js CACHE
+// One script, one game, two engines: the JavaScript engine in C#, and QuickJS as a module on this core. run.sh starts it: key.txt quickjs.wasm shop.js CACHE
 // Ends with 1 when the two do not do the same.
 using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using WasmCore;
-using WasmCore.Samples;
 
 static class Sample
 {
@@ -16,49 +15,43 @@ static class Sample
         return w.Elapsed.TotalMilliseconds;
     }
 
-    static string Play(string name, Func<IScripts> start, string script)
+    static string Play(string name, Func<Game, Func<string, object>> start, string script)
     {
-        IScripts engine = null;
+        Func<string, object> run = null;
         var game = new Game();
         string result = null,
             error = null,
             late = null;
-        double first = Milliseconds(() =>
-            {
-                engine = start();
-                game.GiveTo(engine);
-            }),
-            run = Milliseconds(() => result = (string)engine.Run(script));
+        double first = Milliseconds(() => run = start(game)),
+            all = Milliseconds(() => result = (string)run(script));
         try
         {
-            engine.Run("log('last words'); nothing.at.all");
+            run("game.log('last words'); nothing.at.all");
         }
         catch (ScriptError e)
         {
             error = e.Message;
         }
-        double calls = Milliseconds(() => engine.Run("var n = 0; for (let i = 0; i < 20000; i++) n += random(3); n"));
-        double work = Milliseconds(() =>
-            engine.Run("(function fib(n) { return n < 2 ? n : fib(n - 1) + fib(n - 2) })(22)")
-        );
+        double calls = Milliseconds(() => run("var n = 0; for (let i = 0; i < 20000; i++) n += game.random(3); n"));
+        double work = Milliseconds(() => run("(function fib(n) { return n < 2 ? n : fib(n - 1) + fib(n - 2) })(22)"));
         double stop = Milliseconds(() =>
         {
             try
             {
-                engine.Run("for (;;);");
+                run("for (;;);");
             }
             catch (ScriptError e)
             {
-                late = e.Message;
+                late = e.Message.Split(':')[0];
             }
         });
-        string after = engine.Run("gold() + 1") + "";
+        string after = run("game.gold + 1") + "";
         Console.WriteLine(
             name
                 + ": ready in "
                 + first.ToString("F1")
                 + " ms, script "
-                + run.ToString("F1")
+                + all.ToString("F1")
                 + " ms, 20,000 calls of C# "
                 + calls.ToString("F1")
                 + " ms, fib(22) "
@@ -67,13 +60,13 @@ static class Sample
                 + stop.ToString("F0")
                 + " ms"
         );
-        return string.Join("\n", game.Log) + "\n" + result + "\n" + error + "\n" + late + "\n" + after;
+        return string.Join("\n", game.Said) + "\n" + result + "\n" + error + "\n" + late + "\n" + after;
     }
 
     // Without a state it starts QuickJS and gives its state, for the next one.
-    static QuickJs QuickJs(Module module, ref byte[] state)
+    static Func<string, object> QuickJs(Game game, Module module, ref byte[] state)
     {
-        var scripts = new QuickJs();
+        ScriptHost scripts = new ScriptHost().Give(game);
         Imports imports = scripts.AddTo(new Imports());
         new Wasi().AddTo(imports, module);
         // Fuel: some tenths of a second. It is the same on each device, a time in milliseconds is not.
@@ -81,13 +74,16 @@ static class Sample
         if (state != null)
         {
             scripts.Use(Instance.Continue(state, module, imports, store));
-            return scripts;
+            // Where a script that never ends takes the engine back to.
+            scripts.Remember();
+            return code => scripts.Run(code);
         }
         var instance = new Instance(module, imports, store);
         instance.Call("_initialize");
         scripts.First(instance);
         state = instance.Save();
-        return scripts;
+        scripts.Remember();
+        return code => scripts.Run(code);
     }
 
     static int Main(string[] a)
@@ -100,9 +96,9 @@ static class Sample
         Module quickjs = loader.Find("quickjs", 1) ?? loader.Keep("quickjs", 1, File.ReadAllBytes(a[1]));
         byte[] state = null;
 
-        string own = Play("JavaScript engine in C#    ", () => new OwnEngine(), script);
-        string module = Play("QuickJS on WasmCore        ", () => QuickJs(quickjs, ref state), script);
-        string again = Play("QuickJS from a saved state ", () => QuickJs(quickjs, ref state), script);
+        string own = Play("JavaScript engine in C#    ", game => new OwnEngine(game).Run, script);
+        string module = Play("QuickJS on WasmCore        ", game => QuickJs(game, quickjs, ref state), script);
+        string again = Play("QuickJS from a saved state ", game => QuickJs(game, quickjs, ref state), script);
         Console.WriteLine("\n" + own);
         if (own == module && own == again)
             return 0;

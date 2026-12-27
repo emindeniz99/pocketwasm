@@ -362,7 +362,7 @@ namespace UnityEngine
             Lines.Add("Warning: " + message);
         }
 
-        public static void LogError(object message, Object context)
+        public static void LogError(object message, Object context = null)
         {
             Lines.Add("Error: " + message);
         }

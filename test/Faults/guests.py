@@ -48,6 +48,12 @@ def notice(fault, folder, filled):
         path.write_text(code[:places[0][0]] + new + code[places[0][1]:], encoding="utf-8")
     modules = copy / "modules"
     shutil.copytree(filled, modules)
+    # A fault in what stands in the repository for Kotlin: only what the plugin does then can tell.
+    is_kotlin = file.endswith(".kt")
+    if is_kotlin:
+        made = subprocess.run([project / "plugins/guests/kotlin.sh", modules / "kotlin.wasm", *sorted((copy / "test/Guests/expected").glob("*.kt")), *sorted((copy / "test/Guests/kotlin").glob("*.kt"))], capture_output=True, text=True)
+        if made.returncode:
+            return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
     engines = {"quickjs.c": ["quickjs"], "lua.c": ["lua"], "python.c": ["python"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
     for engine in engines:
         made = subprocess.run([copy / "plugins/guests/build.sh", engine, *([published] if engine == "quickjs" else []), modules / (engine + ".wasm")], capture_output=True, text=True)
@@ -63,14 +69,19 @@ def notice(fault, folder, filled):
     files.mkdir()
     subprocess.run(["dotnet", program / "guests.dll", "files", files], check=True)
     _, other, missing = filecmp.cmpfiles(files, copy / "test/Guests/expected", os.listdir(files), shallow=False)
-    if other or missing:
+    if (other or missing) and not is_kotlin:
         return "the files for guests: " + ", ".join(other + missing)
     try:
         run = subprocess.run(["dotnet", program / "guests.dll", modules], capture_output=True, text=True, timeout=240)
     except subprocess.TimeoutExpired:
         return "it does not end"
     if run.returncode == 0:
-        return attack(copy, modules, program, file)
+        if is_kotlin:
+            return None
+        try:
+            return attack(copy, modules, program, file)
+        except subprocess.TimeoutExpired as e:
+            return "it does not end: " + Path(e.cmd[1]).name
     lines = (run.stdout + run.stderr).split("\n")
     return next((line for line in lines if line.startswith("WRONG") or "Unhandled" in line), lines[0])[:160]
 

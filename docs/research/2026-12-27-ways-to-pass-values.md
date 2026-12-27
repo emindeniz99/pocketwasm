@@ -98,7 +98,7 @@ public sealed partial class Shop
 Offer[] offers = new Shop(plugin).Offers(3);
 ```
 
-[docs/guests.md](../guests.md#call-what-a-plugin-offers) has the rest. Proof that the layout is the standard's: `test/Verifier` declares four methods for a finished program of 3 MB that verifies purchases, and all 764 answers are those of V8. Its calls were written by hand before.
+[docs/guests.md](../compiled-plugins.md#call-what-a-plugin-offers) has the rest. Proof that the layout is the standard's: `test/Verifier` declares four methods for a finished program of 3 MB that verifies purchases, and all 764 answers are those of V8. Its calls were written by hand before.
 
 **What it adds:** 3.4 KB to a game that already gives a class to plugins, or 1.5 at the stripping level Minimal, for the first class with four functions, and 0.6 KB for each further one. `bench/guest-size.sh`, ARM64, `-Os`, zipped.
 

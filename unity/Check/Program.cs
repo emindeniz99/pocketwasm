@@ -1237,6 +1237,28 @@ static class Program
         string file = Directory.GetFiles("cache", "wasm-test.first.*").Single();
         File.WriteAllBytes(file, File.ReadAllBytes(file).SkipLast(9).ToArray());
         Is("a file that is cut off", start(2, "") + "," + start(2, ""), first + "," + on);
+        // What looks at a state can refuse it, as ScriptHost.Use does after an update of the app.
+        foreach (bool isRight in new[] { true, false, true })
+        {
+            WasmBehaviour b = Make("test", "frame");
+            var s = b.gameObject.AddComponent<WasmSavedStart>();
+            s.FileName = "looked";
+            s.First = x => x.Call("frame");
+            int looks = 0;
+            s.Again = x =>
+            {
+                looks++;
+                if (!isRight)
+                    throw new WasmTrap(TrapKind.Unlinkable, "of another game");
+            };
+            bool there = Directory.GetFiles("cache", "wasm-looked.first.*").Length > 0;
+            Frames(1);
+            Is(
+                "a state that somebody looks at, " + isRight,
+                s.WasSaved + " " + looks + Lines(),
+                (there && isRight) + " " + (there ? 1 : 0)
+            );
+        }
         Is(
             "a folder that is not there",
             start(1, "none/test")
@@ -1502,7 +1524,7 @@ static class Program
         Is(
             "files for guests",
             string.Join(" ", Directory.GetFiles("persistent", "shop.*").Select(Path.GetFileName).OrderBy(x => x)),
-            "shop.d.lua shop.d.ts shop.pyi shop.wit"
+            "shop.d.lua shop.d.ts shop.kt shop.pyi shop.wit"
         );
 #endif
 #endif
@@ -1583,20 +1605,23 @@ static class Program
         {
             Scene.Clear();
             var sample = new GameObject().AddComponent<JavaScriptSample>();
-            UnityWebRequest.Server[sample.Address] = File.ReadAllBytes(Path.Combine(modules, "quickjs.wasm"));
             if (script != null)
                 sample.Script = script;
             Frames(3);
             return Lines();
         };
-#if !WASM_NO_URL && !WASM_NO_WASI
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS && !WASM_NO_WASI
         const string rest =
             " | Ada, level 1 joins you for 60 gold | Alan, level 2 joins you for 90 gold | Grace, level 3 stays at home: you have 0 gold | A die: 6";
         Is("JavaScript", play(null), "QuickJS starts for the first time" + rest);
 #if !WASM_NO_SNAPSHOTS
         Is("JavaScript again", play(null), "QuickJS goes on from the device" + rest);
 #endif
-        Is("an endless script", play("for (;;);").EndsWith(" | Error: The script: too much time"), true);
+        Is(
+            "an endless script",
+            play("for (;;);").Contains(" | Error: The script: the script was stopped: out of fuel"),
+            true
+        );
         File.AppendAllText(Path.Combine("Assets", "heroes.txt"), "heroes.length = 1;");
         Is(
             "another library",
@@ -1606,7 +1631,7 @@ static class Program
 #else
         Is(
             "JavaScript says which tick is missing",
-            play(null).Contains("Project Settings > WebAssembly, tick \"Modules from a server\""),
+            play(null).Contains("Project Settings > WebAssembly, tick \"One class for all guests\""),
             true
         );
 #endif

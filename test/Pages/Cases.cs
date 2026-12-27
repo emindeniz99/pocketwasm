@@ -63,12 +63,12 @@ namespace OneClass
 
     //@ docs/guests.md: [Guest("game")] // what guests begin with
     //@ docs/guests.md: [Guest("events")]
-    //@ docs/guests.md: [GuestExports("market")]
+    //@ docs/compiled-plugins.md: [GuestExports("market")]
     static class Offered
     {
         public static string Play(Instance plugin)
         {
-            //@ docs/guests.md: var market = new Market(plugin);
+            //@ docs/compiled-plugins.md: var market = new Market(plugin);
             return offers.Length + thanks;
         }
     }
@@ -119,6 +119,11 @@ class Library
     public void Run(string text)
     {
         Done += " " + text;
+    }
+
+    public void Use(Instance instance)
+    {
+        Done += " again";
     }
 }
 
@@ -356,10 +361,10 @@ static class Pages
         File.WriteAllText("shop.lua", "function onHit(hero, points) return hero:heal(points) + #game:offers() end");
         {
             var module = new Module(Bytes("guest.wasm"));
-            //@ docs/guests.md: var host = new GuestHost();
+            //@ docs/compiled-plugins.md: var host = new GuestHost();
             Is("a plugin with the class", game.Gold, 70);
             game.Window.SetResult(0);
-            //@ docs/guests.md: Execution call = plugin.Begin("shop");
+            //@ docs/compiled-plugins.md: Execution call = plugin.Begin("shop");
             for (; call != null; Frame())
                 yield return null;
             Is("a plugin that waits", game.Gold, 40);
@@ -373,7 +378,7 @@ static class Pages
         }
         {
             var module = new Module(Bytes("lua.wasm"));
-            //@ docs/guests.md: var scripts = new ScriptHost()
+            //@ docs/script-host.md: var scripts = new ScriptHost()
             Is("a script with the class", answer, 46L);
             string starts = "",
                 path = Path.GetFullPath("scripts.state"),
@@ -399,7 +404,7 @@ static class Pages
     {
         ScriptHost scripts = new ScriptHost().Give(game);
         Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module);
-        //@ docs/guests.md: Instance engine = new SavedStart(
+        //@ docs/script-host.md: Instance engine = new SavedStart(
         return scripts.Call("twice", 21);
     }
 
@@ -526,6 +531,32 @@ static class Pages
             );
             Directory.Delete("persistent", true);
             Directory.CreateDirectory("persistent");
+        }
+        // The first script, with the engine that the sample brings and with the one of the repository.
+        foreach (string language in new[] { "js", "lua" })
+        {
+            Scene.Clear();
+            var made = new GameObject();
+            var engine = made.AddComponent<WasmBehaviour>();
+            string sample = "Packages/com.emindeniz99.csharp-wasm-core/Samples~/JavaScript/Resources/quickjs.wasm";
+            engine.Asset = Asset(
+                language == "js"
+                    ? Path.Combine(walk, sample)
+                    : Path.Combine(Environment.GetEnvironmentVariable("WASM"), "plugins/guests/engines/lua.wasm")
+            );
+            string name = "shop." + language;
+            made.AddComponent<ShopScripts>().Script = new TextAsset
+            {
+                name = name,
+                text = File.ReadAllText(Path.Combine(walk, "Assets", name + ".txt")),
+            };
+            for (int i = 0; i < 3; i++)
+                Scene.Frame();
+            Is(
+                "the first script, " + language,
+                string.Join("|", Debug.Lines),
+                "the shop is open, you have 100 gold|one sword, 70 gold left|no castle: not enough gold"
+            );
         }
         // A saved state, and a call over frames.
         Scene.Clear();

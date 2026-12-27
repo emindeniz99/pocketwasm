@@ -124,7 +124,7 @@ namespace Tests
         public static void Good(byte[] file)
         {
             var kinds = new Kinds();
-            var plugin = new Instance(new Module(file), kinds.AddTo(new Imports()));
+            Instance plugin = Compiled.Start(file, kinds);
             Exception? e = Fails(() => new LaterEcho(plugin));
             Is(
                 e is WasmTrap trap && trap.Kind == TrapKind.Unlinkable && e.Message.Contains("guest:echo/echo#later"),

@@ -1,4 +1,4 @@
-// around loader|states|scripts|quick|files KNOWN MODULES [TRACE | SEED COUNT]; around keep FOLDER: what strace looks at. around nest MODULES KB: script and game call each other too deep, on a thread with so much stack; the process ends when that is too little. See README.md.
+// around loader|states|scripts|files KNOWN MODULES [TRACE | SEED COUNT]; around keep FOLDER: what strace looks at. around nest MODULES KB: script and game call each other too deep, on a thread with so much stack; the process ends when that is too little. See README.md.
 using System;
 
 static class Around
@@ -38,8 +38,6 @@ static class Around
         else if (a[0] == "files")
             FilesPart.All(tests, a[2], a.Length > 3 ? a[3] : null);
 #endif
-        else if (a[0] == "quick")
-            QuickPart.All(tests, a[2]);
         return tests.Done();
     }
 }

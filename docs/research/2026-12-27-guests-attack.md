@@ -152,7 +152,7 @@ By who wrote the bindings.
 | | |
 |---|---|
 | 1 | `GuestHost.Update` keeps an answer while a call of the store stands in the middle of its work |
-| 2 | C# puts `__stack_pointer` back when no call is open, for plugins that export it. [The page](../guests.md#give-it-to-a-compiled-plugin) has the flags. Without the export the instance is used up, and the page says so. Nothing in a module says which of its numbers is the stack, and a wrong guess would destroy its memory |
+| 2 | C# puts `__stack_pointer` back when no call is open, for plugins that export it. [The page](../compiled-plugins.md) has the flags. Without the export the instance is used up, and the page says so. Nothing in a module says which of its numbers is the stack, and a wrong guess would destroy its memory |
 | 3 | scripts may wait for 10,000 answers, `MostQuestions`, and Lua tells C# when a script gives a question up |
 | 4 | Lua looks whether it can wait before it calls C#. So a method with a `Task` is an error in a comparison also when its answer is there already |
 | 5 | `load` takes text only |

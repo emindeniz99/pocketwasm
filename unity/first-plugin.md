@@ -1,5 +1,7 @@
 # Your first plugin in Unity
 
+**A script in JavaScript or Lua needs no compiler:** [Your first script](first-script.md). This page is for a plugin in C or Rust, which runs many times as fast.
+
 You need the package in your project: [Install](README.md#install).
 
 It counts coins and calls the game. You write one file in C or Rust, make a `.wasm` file of it, and write one script in C#. All commands run in the folder of your Unity project, the one with `Assets` in it.
@@ -93,7 +95,7 @@ void Greet(WasmBehaviour plugin, string name)
 
 ## One class for plugins and scripts
 
-With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("wallet")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
+With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("wallet")]`, and its public members are there for plugins in Rust, C, C++, Go and Kotlin, and for scripts in JavaScript and Lua:
 
 ```csharp Assets/Wallet.cs
 using UnityEngine;
@@ -113,7 +115,7 @@ In `Awake`, before the module starts:
 new Wallet().AddTo(plugin.Imports);
 ```
 
-*Tools > WebAssembly > Write Files For Guests* writes `wallet.wit`, `wallet.d.ts`, `wallet.d.lua` and `wallet.pyi` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts. The engines for them lie in `plugins/guests/engines` there, `quickjs.wasm` and `lua.wasm`.
+**For a script** go on in [Your first script](first-script.md). **For a plugin,** *Tools > WebAssembly > Write Files For Guests* writes `wallet.wit` for Rust, C, C++ and Go and `wallet.kt` for Kotlin. `docs/compiled-plugins.md` of the repository says what to do with them, and `docs/guests.md` which types a class may have.
 
 ## When something is wrong
 

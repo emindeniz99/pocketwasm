@@ -1,8 +1,8 @@
 # One store or many
 
-A game has a shop from one team, a quiz from another and scripts of players. This page says which of them may share a `Store`.
+A `Store` has the memory and the limits of what runs in it. Your game has a shop, a quiz and some scripts: do they share one?
 
-**Give each partner, each team and each plugin of a stranger a store of its own.** Modules that belong to one plugin share one, such as a program and its libraries. With one store for all, the fault of one reaches the others:
+**Give each plugin a store of its own.** It costs 55 KB and no time, and a mistake in the quiz does not stop the shop. Only the parts of one plugin share a store, such as a program and its libraries. In Unity each component *WebAssembly* has one of its own already.
 
 | | One store for all | A store each |
 |---|---|---|
@@ -14,8 +14,6 @@ A game has a shop from one team, a quiz from another and scripts of players. Thi
 | The game lets go of one | It stays until the store goes | Its memory is free |
 
 A frame takes as long either way: 1.35 ms with a store each and 1.32 in one, for five partners in C, Rust, JavaScript, Lua and Kotlin, as an IL2CPP program on a server's processor.
-
-In Unity each component *WebAssembly* has a store of its own already.
 
 ## Make one for each
 
@@ -44,4 +42,4 @@ Two stores share nothing, so partners meet in the game:
 - **A ring of partners** that ask each other without end is an error for the last one. `Limits.Nesting` counts for all stores on the thread together, and the smallest one holds.
 - **When you let go of a partner,** end the tasks that others still wait for with an exception. They do not end by themselves.
 
-[What was measured, and how](research/2026-12-27-many-plugins.md). For plugins of strangers, read [what is shown about safety](security-check.md) too.
+[What was measured, and how](research/2026-12-27-many-plugins.md). **Plugins of others** need more than a store of their own: [Plugins of others](plugins-of-others.md).

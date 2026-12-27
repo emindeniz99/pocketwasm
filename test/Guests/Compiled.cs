@@ -17,9 +17,18 @@ namespace Tests
             return kinds;
         }
 
-        static Instance Start(byte[] file, Kinds kinds, GuestHost host = null, Limits limits = null)
+        public static Instance Start(byte[] file, Kinds kinds, GuestHost host = null, Limits limits = null)
         {
-            return new Instance(new Module(file), kinds.AddTo(new Imports(), host), new Store(limits));
+            var module = new Module(file);
+            // Kotlin asks for the start of its hashes, and has a main.
+            Imports imports = new Wasi().AddTo(kinds.AddTo(new Imports(), host), module);
+#if WASM_LOWERED
+            Lowered.AddTo(imports);
+#endif
+            var guest = new Instance(module, imports, new Store(limits));
+            if (guest.Export("_start") != null)
+                guest.Call("_start");
+            return guest;
         }
 
         public static void Good(string name, byte[] file)
@@ -134,6 +143,35 @@ namespace Tests
             Same(string.Join("|", kinds.Log), "Buy?: yes/no|Sure?: ", name + ", what it asked");
             Exception e = Fails(() => guest.Begin("wait_bad").Run(1000000));
             Is(e is InvalidOperationException && e.Message == "no such page", name + ", a task that failed: " + e);
+        }
+
+        // The best of 40 rounds with 5,000 calls each.
+        public static void Time(string name, byte[] file)
+        {
+            const int calls = 5000;
+            Instance guest = Start(file, New(), null, new Limits { Fuel = 1L << 40 });
+            foreach (string what in new[] { "numbers", "texts", "things" })
+            {
+                double best = double.MaxValue;
+                for (int i = 0; i < 40; i++)
+                {
+                    var clock = System.Diagnostics.Stopwatch.StartNew();
+                    guest.Call(what, calls);
+                    best = Math.Min(best, clock.Elapsed.TotalMilliseconds);
+                }
+                Console.WriteLine(
+                    name
+                        + ", "
+                        + what
+                        + ": "
+                        + (best * 1000 / calls).ToString("F2")
+                        + " us and "
+                        + ((1L << 40) - guest.Store.Fuel) / calls
+                        + " steps a call, "
+                        + file.Length
+                        + " bytes"
+                );
+            }
         }
 
         // An exception of the game passes the plugin, which cannot take its stack back. C# does it.
