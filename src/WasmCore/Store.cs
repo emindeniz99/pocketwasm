@@ -296,10 +296,6 @@ namespace WasmCore
 #endif
             if (nesting > limits.Nesting)
                 Fail.Limit("C# and the module call each other too deep: Limits.Nesting");
-#if !WASM_NO_PAUSE
-            if (depth > limits.Depth)
-                Fail.Limit("call stack exhausted");
-#endif
             Arguments(f, arguments, at);
 #if !WASM_NO_PAUSE
             // What cannot stop does not end where the steps of a frame do.

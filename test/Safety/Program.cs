@@ -3316,6 +3316,48 @@ static class Program
         return 1000000 - store.Fuel;
     }
 
+#if !WASM_NO_GC && !WASM_NO_PAUSE
+    // Eight calls that go on in any order, each with an object that only its own registers know, while the collector runs and others make objects.
+    static void Mixed()
+    {
+        byte[] file = new Build()
+            .Add(1, 0x5F, 1, I32, 1)
+            .Type("i", "i")
+            .Function(
+                1,
+                Join(2, 1, 0x63, 0, 1, I32),
+                Join(0x20, 0, 0xFB, 0, 0, 0x21, 1, 0x41, S(60), 0x21, 2),
+                Join(0x03, 0x40, 0x41, 0, 0xFB, 0, 0, 0x1A, 0x20, 2, 0x41, 1, 0x6B, 0x22, 2, 0x0D, 0, 0x0B),
+                Join(0x20, 1, 0xFB, 2, 0, 0)
+            )
+            .Export("f", 0, 0)
+            .Bytes();
+        var one = new Instance(new Module(file), null, new Store { AnyOrder = true });
+        var calls = new Execution[8];
+        var wants = new int[calls.Length];
+        var random = new Random(12);
+        int ends = 0,
+            next = 0;
+        for (int i = 0; i < 6000; i++)
+        {
+            int k = random.Next(calls.Length);
+            if (calls[k] == null)
+                calls[k] = one.Begin("f", wants[k] = ++next);
+            if (calls[k].Run(random.Next(1, 120)))
+            {
+                Check(calls[k].Result == wants[k], "one of eight calls gives " + calls[k].Result + " for " + wants[k]);
+                calls[k] = null;
+                ends++;
+            }
+            if (i % 5 == 0)
+                one.Store.Collect();
+            if (i % 7 == 0)
+                Check(one.Call("f", -i) == -i, "a call beside eight paused ones");
+        }
+        Check(ends > 300, "eight calls by turns: " + ends);
+    }
+#endif
+
     // IL2CPP reads the next cell of the register code without a look at the length of its array. So the main loop must look before, whatever the compiler does wrong: here a test does it wrong for it.
     static void Damaged()
     {
@@ -4541,6 +4583,9 @@ static class Program
 
         Borders();
         Damaged();
+#if !WASM_NO_GC && !WASM_NO_PAUSE
+        Mixed();
+#endif
 
         // Wrong modules.
         Check(Start(One(none, 0x23, 0, 0x1A).Bytes()) == "Invalid", "a global that does not exist");

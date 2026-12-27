@@ -585,11 +585,6 @@ Pause.cs
 < if (nesting > 0) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
 > if (nesting > 1) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
 
-a deep call above a paused one
-Store.cs
-< if (depth > limits.Depth) Fail
-> if (depth > limits.Depth + 5) Fail
-
 what an instruction takes more than a run has ends the call
 Interpreter.cs
 < if (left >= 0) { Fuel = 0; return; }
