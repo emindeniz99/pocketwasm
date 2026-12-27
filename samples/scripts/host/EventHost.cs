@@ -1287,7 +1287,9 @@ namespace EventSample
         {
             // Also no price below zero, which would give coins, and none that is no number.
             if (!(price >= 0 && price <= 1000000000 && price == Math.Floor(price)))
-                throw new ArgumentException("no price: " + price);
+                throw new ArgumentException(
+                    "no price: " + price.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                );
             if (coins && price > game.Coins)
                 throw new InvalidOperationException(few);
             return (int)price;

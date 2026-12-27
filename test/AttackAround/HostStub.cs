@@ -274,6 +274,23 @@ namespace UnityEngine
         public TooltipAttribute(string text) { }
     }
 
+    public enum RuntimeInitializeLoadType
+    {
+        AfterSceneLoad,
+        BeforeSceneLoad,
+        AfterAssembliesLoaded,
+        BeforeSplashScreen,
+        SubsystemRegistration,
+    }
+
+    [AttributeUsage(AttributeTargets.Method)]
+    public class RuntimeInitializeOnLoadMethodAttribute : Attribute
+    {
+        public RuntimeInitializeOnLoadMethodAttribute(
+            RuntimeInitializeLoadType type = RuntimeInitializeLoadType.AfterSceneLoad
+        ) { }
+    }
+
     public class SerializeField : Attribute { }
 
     public class HideInInspector : Attribute { }
