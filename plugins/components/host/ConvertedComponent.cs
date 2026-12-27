@@ -445,7 +445,7 @@ namespace WasmCore.Converted
             {
                 code = e.Code;
             }
-            Services.End(store);
+            Services.End(Store);
             return code;
         }
 

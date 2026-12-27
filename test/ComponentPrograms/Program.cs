@@ -215,7 +215,7 @@ static class Program
         var services = new Services { Files = FileSystem(), Folder = folder };
         int code = ComponentInstance.Start(services, new ComponentFile(File.ReadAllBytes(file)), between).RunProgram();
         foreach (string one in Directory.GetFiles(folder))
-            File.Copy(one, Path.Combine(copy, Path.GetFileName(one)), true);
+            File.WriteAllBytes(Path.Combine(copy, Path.GetFileName(one)), Raw.Read(one));
         services.Close();
         var next = new Services { Files = FileSystem(), Folder = copy };
         byte[] kept = next.ReadFile("kept.txt");
