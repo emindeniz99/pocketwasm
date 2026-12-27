@@ -465,7 +465,7 @@ static class Pages
         Is("a call over frames", Debug.Lines.Last(), "84");
         {
             WasmBehaviour plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
-            //@ unity/first-plugin.md: new Shop().AddTo(plugin.Imports);
+            //@ unity/first-plugin.md: new Wallet().AddTo(plugin.Imports);
         }
         // A saved start.
         Scene.Clear();

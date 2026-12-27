@@ -919,7 +919,7 @@ static class Program
                 + shows("[ ] The browser's engine (")
                 + " "
                 + EditorGUILayout.Shown.Count(l => l.StartsWith("[")),
-            "True False True True True True 6"
+            "True False True True True True True 6"
         );
         choose(1);
         Is("nothing before Apply", on("Android") + on("iPhone"), "MINE-");

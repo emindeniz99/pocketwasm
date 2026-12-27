@@ -93,14 +93,14 @@ void Greet(WasmBehaviour plugin, string name)
 
 ## One class for plugins and scripts
 
-With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("shop")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
+With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("wallet")]`, and its public members are there for plugins in Rust, C, C++ and Go, and for scripts in JavaScript and Lua:
 
-```csharp Assets/Shop.cs
+```csharp Assets/Wallet.cs
 using UnityEngine;
 using WasmCore;
 
-[Guest("shop")]
-public sealed partial class Shop
+[Guest("wallet")]
+public sealed partial class Wallet
 {
 	public int Gold { get; private set; } = 100;
 	public void Log(string text) { Debug.Log(text); }
@@ -110,10 +110,10 @@ public sealed partial class Shop
 In `Awake`, before the module starts:
 
 ```csharp
-new Shop().AddTo(plugin.Imports);
+new Wallet().AddTo(plugin.Imports);
 ```
 
-*Tools > WebAssembly > Write Files For Guests* writes `shop.wit`, `shop.d.ts` and `shop.d.lua` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts.
+*Tools > WebAssembly > Write Files For Guests* writes `wallet.wit`, `wallet.d.ts` and `wallet.d.lua` for who makes them. `docs/guests.md` of the repository has the types, the limits, and how to run scripts.
 
 ## When something is wrong
 
