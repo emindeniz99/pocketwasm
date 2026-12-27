@@ -1,6 +1,6 @@
 # Cells of 8 bytes in the core
 
-**The new form is in the core on this branch: 31 % less time on a Moto, 27 % less on a PC, and less than half the memory for translated code.** A game's download grows by up to 3 KB: Tiny from 130 to 133, Full from 200 to 202 ([sizes](../sizes.md)). The wish was that the core does not grow; that did not work out.
+**The new form is in the core on this branch: 31 % less time on a Moto, 27 % less on a PC, and less than half the memory for translated code.** A game's download grows by 1 to 4 KB: Tiny from 131 to 135, Full from 201 to 204 ([sizes](../sizes.md)). The wish was that the core does not grow; that did not work out.
 
 It puts two trials of 2026-12-26 together: [the cells](2026-12-26-is-our-fast-form-right.md) and the shorter main loop of another session (its report is `2026-12-26-faster-loop.md`).
 
