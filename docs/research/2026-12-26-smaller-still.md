@@ -35,7 +35,7 @@ The price is a stack trace of .NET that nobody can read without a table. I would
 
 ## Reading and starting are larger than running: little to win
 
-The lead saw that reading and starting a module takes more code than running it. Two things there were waste, and they are gone: saved states and files on the disk stayed in builds that have neither (some 11 KB of machine code).
+Reading and starting a module takes more code than running it. Two things there were waste, and they are gone: saved states and files on the disk stayed in builds that have neither (some 11 KB of machine code).
 
 The rest is spread over many small methods. I rewrote the largest one, the constructor of `Instance` (4.3 KB), without its double array accesses, and won 12 bytes: clang shares such code already.
 

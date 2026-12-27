@@ -54,11 +54,20 @@ namespace WasmCore
             // To read and check a byte takes as long as some instructions.
             ReadOnlySpan<byte> bytes = c.Bytes(0);
             c.Spend(1000 + bytes.Length * 10L);
+            while (next < all.Length && all[next] != null)
+                next++;
+            if (next == all.Length)
+            {
+                store.Take(next * 16L, "a joined module");
+                Array.Resize(ref all, next * 2);
+            }
 #if !WASM_NO_GC
             store.Tidy();
 #endif
             var one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };
             store.Take(one.Bytes, "a joined module");
+            int id = next;
+            all[id] = one;
             try
             {
                 // The fuel above pays for some work of the validator with each byte, and not for the many types that a file of some KB can make it compare.
@@ -81,26 +90,18 @@ namespace WasmCore
                     lastCaller = caller;
                 }
                 store.Join(module, known, one);
-                while (next < all.Length && all[next] != null)
-                    next++;
-                if (next == all.Length)
-                {
-                    store.Take(next * 16L, "a joined module");
-                    Array.Resize(ref all, next * 2);
-                }
-                all[next] = one;
-                return next + 1;
+                return id + 1;
             }
             catch (WasmTrap e)
                 when (e.Kind == TrapKind.Malformed || e.Kind == TrapKind.Invalid || e.Kind == TrapKind.Unlinkable)
             {
                 error = e.Message;
-                store.Part(one);
+                Go(id, store, caller);
                 return 0;
             }
             catch
             {
-                store.Part(one);
+                Go(id, store, caller);
                 throw;
             }
         }
@@ -116,6 +117,24 @@ namespace WasmCore
             return 0;
         }
 
+        // Lets go of one that failed. Its start function may have made a stack that waits: then it goes as after "leave".
+        void Go(int id, Store store, Instance caller)
+        {
+            if (!all[id].Leaves)
+                leaving++;
+            all[id].Leaves = true;
+            if (!store.Runs(all[id], caller))
+                Part(id, store);
+        }
+
+        void Part(int id, Store store)
+        {
+            store.Part(all[id]);
+            all[id] = null;
+            leaving--;
+            next = Math.Min(next, id);
+        }
+
         // Lets go of those whose functions do not run. A joiner can have callers in several stores: those of another one wait for a call from there, because only it knows their numbers and what runs.
         void Settle(Call c)
         {
@@ -124,13 +143,8 @@ namespace WasmCore
             Store store = c.Caller.Store;
             c.Spend(all.Length);
             for (int i = 0; i < all.Length; i++)
-                if (all[i] != null && all[i].Leaves && all[i].Caller.Store == store && !store.Runs(all[i]))
-                {
-                    store.Part(all[i]);
-                    all[i] = null;
-                    leaving--;
-                    next = Math.Min(next, i);
-                }
+                if (all[i] != null && all[i].Leaves && all[i].Caller.Store == store && !store.Runs(all[i], c.Caller))
+                    Part(i, store);
         }
     }
 
@@ -187,8 +201,13 @@ namespace WasmCore
         }
 
         // Whether a function of it runs or waits. Between C# functions that call each other nobody knows, so the answer is yes there.
-        internal bool Runs(Joined one)
+        // The frames are of those that wait. The one that runs is of the instance that calls the joiner. When its code went, another function got its number, and it went on in the code of that one.
+        internal bool Runs(Joined one, Instance caller)
         {
+            if (one.Made == null)
+                return false;
+            if (one.Made == caller)
+                return true;
 #if WASM_COMPILED
             if (compiled > 0)
                 return true;

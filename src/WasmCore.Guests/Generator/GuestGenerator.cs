@@ -56,11 +56,12 @@ namespace WasmCore.Guests.Generator
                 string reason = null,
                     root = Shapes.Given(t);
                 if (t.IsGenericType)
-                    reason = "it is generic";
+                    reason = "it is generic; mark a class that extends it and is not";
                 else if (t.ContainingType != null)
                     reason = "it stands inside of another type; put it outside";
                 else if (t.IsStatic || t.IsAbstract && t.TypeKind == TypeKind.Interface)
-                    reason = "guests need an object of it";
+                    reason =
+                        "guests need an object of it; make a class that is not static, and has methods that use this one";
                 else if (!t.DeclaringSyntaxReferences.All(IsPartial))
                     reason = "it has to be partial, because its other part is generated";
                 else if (!Shapes.IsName(t.Name) || root != null && !Shapes.IsName(root))
@@ -253,11 +254,15 @@ namespace WasmCore.Guests.Generator
             return c;
         }
 
+        readonly Dictionary<string, List<Shape>> from = new Dictionary<string, List<Shape>>();
+
         public List<Shape> From(Class c)
         {
-            var r = new List<Shape>();
-            Add(c, r);
-            return r;
+            if (from.TryGetValue(c.Code, out List<Shape> r))
+                return r;
+            r = new List<Shape>();
+            Add(c, r, new HashSet<string>());
+            return from[c.Code] = r;
         }
 
         // Records that some member gives, by their code.
@@ -266,12 +271,14 @@ namespace WasmCore.Guests.Generator
         /// <summary>Whether a guest gets this record from some member. An object in it is the guest's own then, also when the guest gives the record back. In a record that guests only give, an object is lent.</summary>
         public bool IsGiven(Shape record)
         {
-            if (!record.Symbol.Locations.Any(l => l.IsInSource))
-                return !(
-                    record.Symbol.ContainingType == null
-                    && ((INamedTypeSymbol)record.Symbol).GetMembers("GuestOwns").FirstOrDefault()
-                        is IFieldSymbol { ConstantValue: false }
-                );
+            // In another assembly that gives it, its members take it so.
+            if (
+                ((INamedTypeSymbol)record.Symbol).GetMembers("GuestOwns").FirstOrDefault() is IFieldSymbol
+                {
+                    ConstantValue: true
+                }
+            )
+                return true;
             if (given == null)
             {
                 given = new HashSet<string>();
@@ -291,10 +298,21 @@ namespace WasmCore.Guests.Generator
                     Give(f.Shape);
         }
 
+        // In how many of these files each type stands.
+        Dictionary<string, int> roots;
+
         /// <summary>Whether the files of two classes that guests begin with both have the type.</summary>
         public bool IsShared(Shape s)
         {
-            return classes.Values.ToArray().Count(c => c.Root != null && From(c).Any(o => o.Code == s.Code)) > 1;
+            if (roots == null)
+            {
+                roots = new Dictionary<string, int>();
+                foreach (Class c in classes.Values.ToArray())
+                    if (c.Root != null)
+                        foreach (Shape one in From(c))
+                            roots[one.Code] = roots.TryGetValue(one.Code, out int n) ? n + 1 : 1;
+            }
+            return roots.TryGetValue(s.Code, out int count) && count > 1;
         }
 
         readonly Dictionary<string, Dictionary<string, (string Wit, string Script)>> names =
@@ -335,32 +353,34 @@ namespace WasmCore.Guests.Generator
             return r;
         }
 
-        void Add(Class c, List<Shape> to)
+        void Add(Class c, List<Shape> to, HashSet<string> seen)
         {
             foreach (Member m in c.Members)
             {
                 foreach (Argument a in m.Arguments)
-                    Add(a.Shape, to);
-                Add(m.Result, to);
+                    Add(a.Shape, to, seen);
+                Add(m.Result, to, seen);
             }
         }
 
-        void Add(Shape s, List<Shape> to)
+        void Add(Shape s, List<Shape> to, HashSet<string> seen)
         {
             for (; s != null && (s.Kind == Kind.List || s.Kind == Kind.Option); )
                 s = s.Of;
             if (
                 s == null
                 || s.Kind != Kind.Record && s.Kind != Kind.Object && s.Kind != Kind.Enum
-                || to.Any(u => u.Code == s.Code)
+                || seen.Contains(s.Code)
             )
                 return;
             if (s.Fields != null)
                 foreach (Field f in s.Fields)
-                    Add(f.Shape, to);
-            to.Add(s);
+                    Add(f.Shape, to, seen);
+            // An object in it can have led here again.
+            if (seen.Add(s.Code))
+                to.Add(s);
             if (s.Kind == Kind.Object)
-                Add(ClassOf(s), to);
+                Add(ClassOf(s), to, seen);
         }
     }
 }
