@@ -99,6 +99,12 @@ pub extern "C" fn wait() -> i32 {
     check! { a == Some(1); b.is_none(); k::load("later") == "a page"; k::get("good") == Ok("file good".into()); k::get("bad") == Err("no such file".into()); k::soon(7) == 7; }
 }
 
+// A text that comes later. Other calls run between its coming and the look at it.
+#[no_mangle]
+pub extern "C" fn later() -> i32 {
+    check! { k::load("later") == "a page, and nobody writes over it"; }
+}
+
 // One question, for many calls by turns.
 #[no_mangle]
 pub extern "C" fn ask() -> i32 {

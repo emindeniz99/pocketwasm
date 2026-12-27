@@ -751,6 +751,7 @@ namespace WasmCore.Guests.Generator
 package guest
 
 import kotlin.wasm.ExperimentalWasmInterop
+import kotlin.wasm.WasmExport
 import kotlin.wasm.unsafe.*
 
 /** The game says why something does not work. For a function that the plugin offers: throw it, and the game gets the message. */
@@ -799,15 +800,39 @@ internal fun ready_0(top: Int) { top_0 = if (top in begin..end) top else begin }
 /** Room for a result: C# writes it at the end, and the plugin reads it at once. */
 internal fun place_0(size: Int): Int { val top = top_0; val at = room_0(size); ready_0(top); return at }
 
-// ---- room that stays: C# takes it by cabi_realloc for a result, and an answer that comes later has its place here
+// ---- room for results, which C# asks for: all pieces of one result, and then the plugin reads them all. So 4 KB serve again and again. Kotlin's own way costs 1,400 steps for each piece
+
+private const val SMALL = 4096
+private var small = 0
+private var got = 0
+
+// Calls that wait. Their answers can stand there while others run, so all room comes from Kotlin then.
+private var waiting = 0
+
+/** C# takes this before cabi_realloc, which Kotlin's library has. */
+@WasmExport(""guest_realloc"")
+internal fun realloc_0(old: Int, size: Int, align: Int, new: Int): Int {
+    if (small == 0) { small = take_0(SMALL); got = small }
+    val at = (got + 7) and -8
+    if (waiting > 0 || old != 0 || new > small + SMALL - at) return componentModelRealloc(old, size, new)
+    got = at + new
+    return at
+}
 
 internal fun take_0(size: Int): Int = componentModelRealloc(0, 0, size)
-internal fun free_0(at: Int, size: Int) { if (size > 0) componentModelRealloc(at, size, 0) }
+
+internal fun free_0(at: Int, size: Int) {
+    if (size == 0) return
+    if (small == 0 || at < small || at >= small + SMALL) componentModelRealloc(at, size, 0)
+    else got = small
+}
 
 internal inline fun <T> later_0(size: Int, use: (Int) -> T): T {
     val at = take_0(size)
-    try { return use(at) } finally { free_0(at, size) }
+    waits_0(1)
+    try { return use(at) } finally { waits_0(-1); free_0(at, size) }
 }
+internal fun waits_0(more: Int) { waiting += more }
 
 internal fun check_0(at: Int, offset: Int) { if (getByte_0(at) != 0) throw GuestFailed(getText_0(at + offset)) }
 

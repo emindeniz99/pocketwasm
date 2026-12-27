@@ -677,8 +677,8 @@ src/WasmCore.Guests/Generator/Files.cs
 
 Kotlin: the plugin keeps the room of what it gets
 test/Guests/expected/guest.kt
-- { if (size > 0) componentModelRealloc(at, size, 0) }
-+ { if (size > 9999999) componentModelRealloc(at, size, 0) }
+- at >= small + SMALL) componentModelRealloc(at, size, 0)
++ at >= small + SMALL) Unit
 
 Kotlin: an answer that comes later has its place among the arguments
 test/Guests/expected/guest.kt
@@ -739,3 +739,23 @@ Kotlin: the text of an error stands in another place
 test/Guests/expected/echo.kt
 - catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 8
 + catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 4
+
+Kotlin: an answer that comes later lies where other calls write
+test/Guests/expected/guest.kt
+- if (waiting > 0 || old != 0
++ if (old != 0
+
+Kotlin: more pieces than the small room has
+test/Guests/expected/guest.kt
+- new > small + SMALL - at)
++ new > small + 999999 - at)
+
+Kotlin: the small room does not begin anew
+test/Guests/expected/guest.kt
+- else got = small
++ else got += 0
+
+C# takes only the room of Kotlin's library
+src/WasmCore.Guests/GuestMemory.cs
+- (caller.Export("guest_realloc") ?? caller.Export("cabi_realloc")) as Function;
++ caller.Export("cabi_realloc") as Function;

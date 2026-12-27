@@ -145,6 +145,27 @@ namespace Tests
             Is(e is InvalidOperationException && e.Message == "no such page", name + ", a task that failed: " + e);
         }
 
+        // The answer of one call lies in the plugin, and others take room there before the first one goes on.
+        public static void Kept(string name, byte[] file)
+        {
+            Kinds kinds = New();
+            var host = new GuestHost();
+            Instance guest = Start(file, kinds, host);
+            guest.Call("texts", 2);
+            Execution first = guest.Begin("later");
+            Is(!first.Run(1000000) && first.IsWaiting, name + ", a text that comes later");
+            guest.Call("texts", 2);
+            kinds.Text2.SetResult("a page, and nobody writes over it");
+            host.Update();
+            guest.Call("texts", 3);
+            guest.Call("things", 3);
+            Is(first.Run(1000000) && first.Result == 0, name + ", an answer that waited while others ran");
+            // Room from Kotlin's own library makes it more than twice as dear.
+            guest.Call("texts", 1000);
+            long steps = (new Limits().Fuel - guest.Store.Fuel) / 1000;
+            Is(steps < 1400, name + ", a text both ways takes " + steps + " steps");
+        }
+
         // The best of 40 rounds with 5,000 calls each.
         public static void Time(string name, byte[] file)
         {

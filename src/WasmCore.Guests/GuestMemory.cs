@@ -215,7 +215,8 @@ namespace WasmCore.Generated
                 return align;
             if (realloc == null)
             {
-                realloc = caller.Export("cabi_realloc") as Function;
+                // A plugin may have a quicker one for a game that reads its room at once, as guest.kt has.
+                realloc = (caller.Export("guest_realloc") ?? caller.Export("cabi_realloc")) as Function;
                 if (realloc == null || realloc.Signature != "iiii:i")
                 {
                     realloc = null;

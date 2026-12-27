@@ -34,7 +34,7 @@ fun thing(name: String) = Thing(255u, name, Long.MIN_VALUE, Rarity.VeryRare, Poi
     +(kinds.rarities(listOf(Rarity.Common, Rarity.VeryRare)) == listOf(Rarity.Common, Rarity.VeryRare)); +(kinds.sides(listOf(Side.Right, Side.Left)) == listOf(Side.Right, Side.Left))
     +(kinds.many("a", 1L shl 40, thing("b"), true, "e", 0.5) == "a1099511627776b3Truee0.5")
     +(kinds.sixteen("a", "b", "c", "d", "e", "f", "g", "h") == "abcdefgh"); +(kinds.seventeen("a", "b", "c", "d", "e", "f", "g", "h", true) == "abcdefghTrue")
-    +(kinds.sided(Side.Right) == "Right 7"); +(kinds.letters(100_000).length == 100_000)
+    +(kinds.sided(Side.Right) == "Right 7"); +(kinds.letters(100_000).let { it.length == 100_000 && it.all { c -> c == 'x' } })
     +(kinds.optional("a", 1, null, Rarity.Common, 0.5f) == "a1-Common0.5"); +(kinds.optional("a") == "a5-Rare1.5"); +(kinds.optional("a", c = "ü") == "a5üRare1.5")
 }
 
@@ -80,6 +80,13 @@ fun thing(name: String) = Thing(255u, name, Long.MIN_VALUE, Rarity.VeryRare, Poi
     val a = kinds.ask("Buy?", listOf("yes", "no"))
     val b = kinds.ask("Sure?", listOf())
     +(a == 1); +(b == null); +(kinds.load("later") == "a page"); +(kinds.get("good") == "file good"); +(why { kinds.get("bad") } == "no such file"); +(kinds.soon(7) == 7)
+}
+
+// A text that comes later. Other calls run between its coming and the look at it.
+@WasmExport fun later(): Int = check {
+    // First more room for arguments, which stands behind the small room for results, and then a result that is longer than that.
+    kinds.say("x".repeat(2000)); +kinds.letters(5000).all { it == 'x' }
+    +(kinds.load("later") == "a page, and nobody writes over it")
 }
 
 // One question, for many calls by turns.

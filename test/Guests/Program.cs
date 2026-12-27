@@ -27,6 +27,7 @@ static class Program
         Compiled.Good("Rust", file("rust.wasm"));
         Compiled.Waits("Rust", file("rust.wasm"));
         Compiled.Turns(file("rust.wasm"));
+        Compiled.Kept("Rust", file("rust.wasm"));
         Compiled.Good("C", file("c.wasm"));
         Compiled.Waits("C", file("c.wasm"));
         Compiled.Second(file("c.wasm"));
@@ -51,6 +52,7 @@ static class Program
             Compiled.Good("Kotlin", file(name + ".wasm"));
             Compiled.Waits("Kotlin", file(name + ".wasm"));
             Compiled.Turns(file(name + ".wasm"));
+            Compiled.Kept(name, file(name + ".wasm"));
             Offered.Good(file(name + ".wasm"));
         }
         Compiled.Lies(file("lies.wasm"));
