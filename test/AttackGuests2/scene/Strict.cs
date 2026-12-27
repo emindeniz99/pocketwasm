@@ -400,10 +400,13 @@ namespace UnityEngine
 
         /// <summary>One frame. passed: what the clock says.</summary>
         // The app goes to the back, and comes to the front again.
-        internal static void Sleep(double seconds)
+        // answers: what ended meanwhile is told before the app hears that it is back, and not in the frame after that. Which of the two Unity does is not known.
+        internal static void Sleep(double seconds, bool answers = false)
         {
             foreach (bool isPaused in new[] { true, false })
             {
+                if (answers && !isPaused)
+                    Answers();
                 foreach (MonoBehaviour b in Objects.SelectMany(o => o.All).OfType<MonoBehaviour>().ToArray())
                     b.GetType()
                         .GetMethod("OnApplicationPause", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -413,17 +416,22 @@ namespace UnityEngine
             Frame();
         }
 
-        internal static void Frame(double passed = 0.02)
+        static void Answers()
         {
-            Time.Clock += passed;
-            Time.unscaledDeltaTime = (float)passed;
-            Time.deltaTime = (float)Math.Min(passed, Time.maximumDeltaTime) * Time.timeScale;
             foreach (AsyncOperation one in Open.ToArray())
                 if (!(one is Networking.UnityWebRequestAsyncOperation web) || web.webRequest.Next())
                 {
                     Open.Remove(one);
                     one.End();
                 }
+        }
+
+        internal static void Frame(double passed = 0.02)
+        {
+            Time.Clock += passed;
+            Time.unscaledDeltaTime = (float)passed;
+            Time.deltaTime = (float)Math.Min(passed, Time.maximumDeltaTime) * Time.timeScale;
+            Answers();
             MonoBehaviour[] all() => Objects.SelectMany(o => o.All).OfType<MonoBehaviour>().ToArray();
             foreach (MonoBehaviour b in all())
                 if (b.Shown && !b.Started && !b.IsGone)
