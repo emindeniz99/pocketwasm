@@ -70,6 +70,12 @@ weekend:
 
 Take a new name for each event, such as `weekend-2027-01`. The name of an old one is noted, and its reward is not given again.
 
+## You update the app or the package
+
+- **A new app needs no new events.** An event names the functions that it needs. A game without one of them does not begin it, so an event for the new app does no harm in the old one. [New building blocks, and older games](building-blocks.md)
+- **A new package:** events that are on the server go on, and the phone keeps its notes, so nobody gets a reward twice. Copy the C# files of step 3 of [the way to a phone](idea-to-phone.md#once-with-a-programmer-1-to-5) anew from the same version. [All that a team has to do](../../../docs/new-version.md#you-update-this-package).
+- **Events made with new tools** can need a function that the old app has not. It does not begin them. When players of the old app shall have them too, make them with the tools of the old package.
+
 ## Two people publish
 
 **In one folder** nothing is lost: each order has its own number, and the higher one stays.

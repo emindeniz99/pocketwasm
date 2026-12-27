@@ -1,6 +1,8 @@
 # A new version of the core
 
-For ourselves. A game that updates this package meets files of the version before: on phones, on its server, and in its project. Each has to be read rightly, or be known as foreign and made anew. **What may never happen is that a file is taken for something that it is not,** and least of all in silence.
+**You have a game and update this package?** Read [You update this package](new-version.md#you-update-this-package). This page is for who works on the engine.
+
+A game that updates this package meets files of the version before: on phones, on its server, and in its project. Each has to be read rightly, or be known as foreign and made anew. **What may never happen is that a file is taken for something that it is not,** and least of all in silence.
 
 There is no release yet, so until the first one each form here may still change.
 

@@ -1,6 +1,6 @@
 # How to use it
 
-For somebody who writes C#, in Unity or in .NET. Begin with [Try it](../README.md#try-it): this page takes up each word of that program again and goes on from there. In Unity a component does the first steps for you, and [its pages](../unity/README.md) say how.
+For somebody who writes C#, in Unity or in .NET. Begin with [a plugin that is ready](net.md#a-plugin-that-is-ready): this page takes up each word of that program again and goes on from there. In Unity a component does the first steps for you, and [its pages](../unity/README.md) say how.
 
 | You look for | |
 |---|---|
@@ -128,7 +128,7 @@ For the third, `node tools/sign.mjs new-key key.pem` makes the key and prints it
 
 ## Programs with files
 
-`new Services { Files = new Module(filesFile), Folder = folder }` gives a program one folder, with a limit for what it may fill. The [file system](../plugins/files/README.md) is a module of 23 KB, `files.wasm`. A [plugin of 4 KB](../plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect. The game can download both.
+`new Services { Files = new Module(filesFile), Folder = folder }` gives a program one folder, with a limit for what it may fill. The [file system](../plugins/files/README.md) is a module of 23 KB, `files.wasm`. A [plugin of 4 KB](../plugins/wasi/README.md) makes the interface WASI of it, which programs in Rust, C and Go expect. The game can download both. What it cannot download is the C# for them: a Unity app with *Tiny* needs [the tick *Files for programs*](../unity/settings.md#files-of-a-program).
 
 What a program wrote and neither closed nor flushed is gone when the system ends the app, so call `services.Flush()` when the game goes to the background. A program without files needs neither `Files` nor `Folder`. One `Services` for a folder, and one thread at a time ([the rules](../plugins/files/README.md#four-rules-for-the-game)). [samples/files](../samples/files) keeps high scores that way.
 

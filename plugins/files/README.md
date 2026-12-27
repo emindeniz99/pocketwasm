@@ -10,7 +10,7 @@ A program needs it only when it opens files. The time, random numbers, arguments
 
 **The simple way is not the small one.** What lists a real folder in .NET weighs more than this whole file system, module included.
 
-The tick *Files for programs* (`WASM_NO_FILES`) takes the first row out of a game. A program that opens a file is told then that there is none, and C# that uses `Folder` does not compile.
+**The first row needs the tick *Files for programs* in Unity,** which *Full* has and *Tiny* has not. The define `WASM_NO_FILES` takes it out. A program that opens or makes a file gets `No such file or directory` then, and C# that uses `Folder` does not compile. [A whole script for Unity](../../unity/settings.md#files-of-a-program).
 
 **What a program wrote and neither closed nor flushed is gone when the system ends the app.** Closed is what the program closes, what `WriteFile` wrote, and each file of a program that ended: `Services.Run` and `RunProgram` close what it left open. Flushed is `fd_sync`, and `services.Flush()`. Call that when the game goes to the background:
 

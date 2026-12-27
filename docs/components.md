@@ -151,7 +151,7 @@ Do not do it in a coroutine of a window. Unity ends that with the window, and th
 
 ## Programs that need WASI
 
-Two plugins of this repository make WASI out of the class `Services`, so your game needs no code for it and can download them: [plugins/components](../plugins/components/README.md).
+Two plugins of this repository make WASI out of the class `Services`, so your game needs no code for it and can download them: [plugins/components](../plugins/components/README.md). A program that opens files needs [the tick *Files for programs*](../unity/settings.md#files-of-a-program) in a Unity app.
 
 ```csharp
 var services = new Services { Files = new Module(filesFile), Arguments = new[] { "report", "2026" }, Folder = folder, Write = (stream, bytes) => Show(bytes) };
