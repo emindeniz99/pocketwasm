@@ -28,6 +28,11 @@ namespace WasmCore.Generated
             one = new long[1];
         byte[] letters = new byte[256];
 
+        // The objects that the guest holds, each at the place that the end of its number says, and these numbers. More than half of the places are free.
+        object[] objects = new object[16];
+        int[] numbers = new int[16];
+        int count;
+
         public GuestMemory(GuestHost host)
         {
             this.host = host;
@@ -167,10 +172,34 @@ namespace WasmCore.Generated
             return v;
         }
 
+        internal int Objects
+        {
+            get { return count; }
+        }
+
+        // The place of the object with this number, or -1. No number comes a second time, so one from before means nobody and never another object.
+        int Place(int number)
+        {
+            int at = number & objects.Length - 1;
+            return numbers[at] == number && objects[at] != null ? at : -1;
+        }
+
+        // The object is no longer the guest's.
+        object Release(int number)
+        {
+            int at = Place(number);
+            if (at < 0)
+                return null;
+            object o = objects[at];
+            objects[at] = null;
+            count--;
+            return o;
+        }
+
         /// <summary>The guest lets go of an object. isOne: whether it is of the type that the guest says.</summary>
         public long Drop(int number, bool isOne)
         {
-            if (!isOne || !host.Drop(number))
+            if (!isOne || Release(number) == null)
                 throw Wrong("object");
             return 0;
         }
@@ -178,15 +207,14 @@ namespace WasmCore.Generated
         /// <summary>The object with this number. Generated code looks at its type.</summary>
         public object Object(int number)
         {
-            return host.Find(number);
+            int at = Place(number);
+            return at < 0 ? null : objects[at];
         }
 
         /// <summary>The object with this number, which the guest gives away in a record: the number is free then.</summary>
         public object Taken(int number)
         {
-            object o = host.Find(number);
-            host.Drop(number);
-            return o;
+            return Release(number);
         }
 
         /// <summary>Whether this is a trap of the guest itself, which ends it. One of another module that the game used, in the same store too, is an error like others.</summary>
@@ -326,7 +354,34 @@ namespace WasmCore.Generated
         /// <summary>A number for the object, which the guest holds until it drops it.</summary>
         public int Keep(object o, string what)
         {
-            return host.Keep(NotNull(o, what));
+            NotNull(o, what);
+            if (count >= host.MostObjects)
+                throw new WasmTrap(TrapKind.Limit, "the guest holds " + host.MostObjects + " objects and lets none go");
+            if (++count * 2 > objects.Length)
+                Grow();
+            // Behind the last one that this guest got, also before it was saved. The places in use are fewer than the free ones, so this looks at two for each object, all in all.
+            int number;
+            do number = caller.Given = caller.Given == int.MaxValue ? 1 : caller.Given + 1;
+            while (objects[number & objects.Length - 1] != null);
+            objects[number & objects.Length - 1] = o;
+            numbers[number & objects.Length - 1] = number;
+            return number;
+        }
+
+        void Grow()
+        {
+            object[] were = objects;
+            int[] had = numbers;
+            objects = new object[were.Length * 2];
+            numbers = new int[were.Length * 2];
+            for (int i = 0; i < were.Length; i++)
+            {
+                int at = had[i] & objects.Length - 1;
+                if (were[i] == null)
+                    continue;
+                objects[at] = were[i];
+                numbers[at] = had[i];
+            }
         }
 
         /// <summary>Writes a message where a result has its error. offset: from the result to its value.</summary>

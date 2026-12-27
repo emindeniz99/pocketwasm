@@ -66,7 +66,7 @@ Instance engine = new SavedStart(path, 1).Start(module, imports, () => new Store
 }, scripts.Use);
 ```
 
-A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.Use` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.Use(Instance.Continue(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held, which mean nothing later, so save it while `host.Objects` is 0.
+A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.Use` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.Use(Instance.Continue(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held. Later they mean nobody: each use is a trap, for the next game goes on counting where the state ended. So save it while `host.Objects` is 0.
 
 ## The three engines
 

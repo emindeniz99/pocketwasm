@@ -1,0 +1,29 @@
+// Made from Scene in C#. Change it there.
+package guest:scene;
+
+interface scene {
+    resource foe {
+        hp: func() -> s32;
+        set-hp: func(value: s32);
+        hit: func(by: s32) -> s32;
+        bite: func() -> result<s32, string>;
+    }
+
+    record blow {
+        who: foe,
+        points: s32,
+    }
+
+    nearest: func() -> foe;
+    find: func() -> foe;
+    seek: func() -> option<foe>;
+    all: func() -> list<foe>;
+    last: func() -> blow;
+    /// The answer can take a while, and the caller waits.
+    wait: func() -> foe;
+    take: func(foe: borrow<foe>);
+}
+
+world guest {
+    import scene;
+}

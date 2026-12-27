@@ -18,6 +18,9 @@ namespace WasmCore
         // Lets functions that wait go on.
         internal Function On;
 
+        // The last number that the game gave a guest for an object. It stands in a saved state, so no later one takes a number that the state means another object by.
+        internal int Given;
+
         // Segments for memory.init and table.init. Length 0 after they were dropped.
         internal readonly int[] DataLengths;
         internal readonly int[][] Elements;

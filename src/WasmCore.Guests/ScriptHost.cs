@@ -37,6 +37,12 @@ namespace WasmCore
         // The number of a type for the engine is its place here.
         readonly List<GuestType> types = new List<GuestType>();
 
+        // The number of an object for the engine is its place here. 0 is nobody. Free places serve again, for the engine has a row of these numbers too.
+        object[] objects = new object[16];
+        int[] free = new int[16];
+        int used = 1,
+            freeCount;
+
         // Which number an object has, so that a script gets the same one again.
         readonly Dictionary<object, int> places = new Dictionary<object, int>(new Same());
 
@@ -69,8 +75,11 @@ namespace WasmCore
         Packed answering;
 #if !WASM_NO_SNAPSHOTS
         byte[] state;
-        Action objects;
-        int[] timesThen;
+        object[] objectsThen;
+        int[] timesThen,
+            freeThen;
+        int usedThen,
+            freeCountThen;
         object waitingThen;
 #endif
 
@@ -117,6 +126,33 @@ namespace WasmCore
             // The first numbers belong to these, so they are the same after a saved start.
             places.Add(guest, Keep(guest));
             return this;
+        }
+
+        /// <inheritdoc/>
+        public override int Objects
+        {
+            get { return used - 1 - freeCount; }
+        }
+
+        int Keep(object o)
+        {
+            int at;
+            if (freeCount > 0)
+                at = free[--freeCount];
+            else
+            {
+                if (used == objects.Length)
+                    Array.Resize(ref objects, used * 2);
+                at = used++;
+            }
+            objects[at] = o;
+            return at;
+        }
+
+        // The object, or null when the engine does not hold one of this number.
+        internal object Find(int number)
+        {
+            return (uint)number < (uint)used ? objects[number] : null;
         }
 
         void Know(GuestType type)
@@ -170,17 +206,20 @@ namespace WasmCore
             {
                 places.Remove(o);
                 times[number] = 0;
-                Drop(number);
+                objects[number] = null;
+                if (freeCount == free.Length)
+                    Array.Resize(ref free, freeCount * 2);
+                free[freeCount++] = number;
             }
         }
 
         // Some that scripts forgot may stand beside the most that they hold. Otherwise each few new ones would cost a look through the whole engine.
-        internal override int Places
+        int Places
         {
             get { return MostObjects + MostObjects / 4; }
         }
 
-        internal override void Full()
+        void Full()
         {
             // The engine may not know yet that scripts forgot some.
             if (collect != null && !collects)
@@ -404,7 +443,10 @@ namespace WasmCore
         {
             Ready();
             state = engine.Save();
-            objects = Copied();
+            objectsThen = (object[])objects.Clone();
+            freeThen = (int[])free.Clone();
+            usedThen = used;
+            freeCountThen = freeCount;
             waitingThen = Tasks;
             timesThen = (int[])times.Clone();
         }
@@ -579,13 +621,16 @@ namespace WasmCore
             if (!isStopped || state == null || !engine.Store.IsIdle)
                 return;
             engine.Restore(state);
-            objects();
+            objects = (object[])objectsThen.Clone();
+            free = (int[])freeThen.Clone();
+            used = usedThen;
+            freeCount = freeCountThen;
             Tasks = waitingThen;
             times = (int[])timesThen.Clone();
             places.Clear();
-            for (int i = 1; i <= Highest; i++)
-                if (Find(i) is object o)
-                    places.Add(o, i);
+            for (int i = 1; i < used; i++)
+                if (objects[i] != null)
+                    places.Add(objects[i], i);
             isStopped = false;
         }
 #endif

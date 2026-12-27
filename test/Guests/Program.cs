@@ -54,6 +54,7 @@ static class Program
             Offered.Good(file(name + ".wasm"));
         }
         Compiled.Lies(file("lies.wasm"));
+        Gone.Plugins(file("gone.wasm"));
         Offered.Good(file("rust.wasm"));
         Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);

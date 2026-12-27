@@ -21,17 +21,22 @@ src/WasmCore.Guests/GuestMemory.cs
 + if (v >= count) throw Trap
 
 an object below zero
-src/WasmCore.Guests/GuestHost.cs
+src/WasmCore.Guests/ScriptHost.cs
 - return (uint)number < (uint)used ? objects[number] : null;
 + return number < used ? objects[number] : null;
 
 a dropped object stays
-src/WasmCore.Guests/GuestHost.cs
+src/WasmCore.Guests/ScriptHost.cs
 - objects[number] = null;
 + 
 
 objects without end
-src/WasmCore.Guests/GuestHost.cs
+src/WasmCore.Guests/GuestMemory.cs
+- if (count >= host.MostObjects)
++ if (count < 0)
+
+objects without end for an engine
+src/WasmCore.Guests/ScriptHost.cs
 - if (Objects >= Places) Full();
 + if (Objects < 0) Full();
 
@@ -112,13 +117,13 @@ src/WasmCore.Guests/ScriptHost.cs
 
 objects after going back
 src/WasmCore.Guests/ScriptHost.cs
-- objects();
+- objects = (object[])objectsThen.Clone();
 + 
 
 numbers after going back
 src/WasmCore.Guests/ScriptHost.cs
-- places.Add(o, i);
-+ places.Add(o, i + 1);
+- places.Add(objects[i], i);
++ places.Add(objects[i], i + 1);
 
 nobody asks the engine to collect
 src/WasmCore.Guests/ScriptHost.cs
@@ -332,8 +337,8 @@ src/WasmCore.Guests/GuestMemory.cs
 
 an object in a record stays
 src/WasmCore.Guests/GuestMemory.cs
-- host.Drop(number); return o;
-+ return o;
+- return Release(number);
++ return Object(number);
 
 the trap of another plugin ends this one
 src/WasmCore.Guests/GuestMemory.cs
@@ -482,8 +487,8 @@ src/WasmCore/Store.cs
 
 a guest lets go of an object as one of another class
 src/WasmCore.Guests/GuestMemory.cs
-- if (!isOne || !host.Drop(number))
-+ if (!host.Drop(number))
+- if (!isOne || Release(number) == null)
++ if (Release(number) == null)
 
 the question of a stopped call stays
 src/WasmCore.Guests/GuestHost.cs
@@ -749,3 +754,53 @@ Kotlin: the text of an error stands in another place
 test/Guests/expected/echo.kt
 - catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 8
 + catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 4
+
+a destroyed object is there for guests
+src/WasmCore.Guests/Generator/Writer.cs
+- return Shapes.CanBeGone(s.Symbol) ? s.Code + ".GuestAlive(" + v + ")" : v;
++ return v;
+
+each class pays for a look whether its objects are destroyed
+src/WasmCore.Guests/Generator/Shapes.cs
+- if (!t.GetMembers("op_Equality").IsEmpty) return true; return false;
++ if (!t.GetMembers("op_Equality").IsEmpty) return true; return true;
+
+a script uses a destroyed object
+src/WasmCore.Guests/Generator/Writer.cs
+- if (Shapes.CanBeGone(c.Symbol)) Line("GuestCheck();");
++ if (c.Root == "-") Line("GuestCheck();");
+
+a plugin uses a destroyed object
+src/WasmCore.Guests/Generator/Writer.cs
+- if (Shapes.CanBeGone(c.Symbol)) Line(on + ".GuestCheck();");
++ if (c.Root == "-") Line(on + ".GuestCheck();");
+
+a number of an earlier object finds the one at its place
+src/WasmCore.Guests/GuestMemory.cs
+- return numbers[at] == number && objects[at] != null ? at : -1;
++ return objects[at] != null ? at : -1;
+
+a new game gives the numbers of a saved state again
+src/WasmCore/Snapshot.cs
+- Given = Math.Max(Given, (int)r.Fixed(4));
++ r.Fixed(4);
+
+a state that comes back brings its numbers back
+src/WasmCore/Snapshot.cs
+- Given = Math.Max(Given, (int)r.Fixed(4));
++ Given = (int)r.Fixed(4);
+
+a place in use is given again
+src/WasmCore.Guests/GuestMemory.cs
+- while (objects[number & objects.Length - 1] != null);
++ while (number < 0);
+
+the numbers end
+src/WasmCore.Guests/GuestMemory.cs
+- caller.Given == int.MaxValue ? 1 : caller.Given + 1;
++ caller.Given + 1;
+
+more objects lose their numbers
+src/WasmCore.Guests/GuestMemory.cs
+- numbers[at] = had[i];
++ numbers[at] = i;

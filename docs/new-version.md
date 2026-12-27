@@ -169,6 +169,10 @@ The loader leaves the version before on the device. When version 2 does not star
 
 ## A new version of the app
 
-A saved start has the numbers of the members of your classes in it. After an update of the app with one more method these numbers mean other methods. So raise the version of each `SavedStart`, or *Version* of `WasmSavedStart`, with each app that changes a class with `[Guest]`. States that you saved yourself with `instance.Save()` need the same care: save what `save()` gives, and not the memory of the engine.
+**Scripts.** A saved start has the numbers of the members of your classes in it, and a sum of all these members. When an update of the app changes a class with `[Guest]`, `scripts.Use` refuses the old state and the start runs anew. Give it to the start as its last argument, or as `Again` of `WasmSavedStart`: [Save the start](script-host.md#save-the-start). You raise the version of a `SavedStart` only for a new library.
+
+**Compiled plugins** find the functions of the game by their names, so their state goes on in the next app. Objects of the game that the plugin held are gone: each use of an old one is a trap, and never another object.
+
+**A state that you keep yourself** with `instance.Save()` is refused in the same way: `scripts.Use(Instance.Continue(state, module, imports))` ends in a `WasmTrap`. What players must not lose is better in what `save()` gives than in the memory of an engine.
 
 [The tests behind this page](research/2026-12-27-update-while-in-use.md).

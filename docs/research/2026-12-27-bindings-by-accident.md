@@ -103,6 +103,24 @@ What still surprises, and is no fault of ours:
 
 Good to know: `game.find() == game.find()` is false in Kotlin, for each is an object of its own. In scripts it is the same one.
 
+## What became of 1 and 4
+
+Both are repaired, the same day.
+
+**A destroyed hero** is null for guests: alone, in a list, in a struct, from a property that is read once, and as the answer of a task. A guest that has it from before hears `the game has destroyed this Hero`, and the method does not run. A method with `[GuestCanFail]` gives a plugin these words as its error. The generator writes the look for that only for classes with an `==` of their own.
+
+**A number means the object that it was given for, or nobody.** C# counts on for a compiled plugin and gives no number twice. A saved state holds the last number, 4 bytes, and the next game goes on from there. That covers three cases: a number after its object was dropped, two states of one instance that come back by turns, and a chain of games that each go on from the one before. After two thousand million numbers the count begins again and leaves out those that somebody has.
+
+| ARM64, `-Os`, Minimal, raw bytes of code and of metadata | before | after |
+|---|---:|---:|
+| a game without guests, with saved states | 3,869,212 and 1,280,748 | 100 and 12 more |
+| with a class for scripts alone | 3,908,872 and 1,297,980 | 696 and 476 less |
+| with guests for plugins alone | 3,886,144 and 1,290,640 | 504 and 488 less |
+
+The two halves got smaller because each has the one table that it needs. A call of a plugin that reads a property takes 36 ns as before: `bench/guests.sh`, IL2CPP on x64, both by turns.
+
+`test/Guests/Gone.cs` has the checks, which run as IL2CPP code too, and ten planted faults go with them. A class with an `==` stands for `UnityEngine.Object` there as well: nobody has tried this in Unity itself.
+
 ## Not tried
 
 - IL2CPP, Mono, and a real Unity: the class with its own `==` stands for `UnityEngine.Object`.

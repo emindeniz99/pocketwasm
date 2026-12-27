@@ -11,7 +11,7 @@ Your game runs plugins and scripts that somebody else wrote: a partner, a team t
 
 It can call the public members of [your class](guests.md) and nothing else, and it reaches its own memory only.
 
-- **An object of the game is a number.** C# keeps a table for each guest and compares the type at each use. A number that the guest does not hold ends in a trap or, for scripts, in an error.
+- **An object of the game is a number.** C# keeps a table for each guest and compares the type at each use. A number that the guest does not hold ends in a trap or, for scripts, in an error. A compiled plugin gets each number once, also after a saved state, so an old one never means another object.
 - **A script that forgets an object lets it go:** the engine's collector tells C#. C# counts how often it sent an object, so one that comes back at that moment stays. `MostObjects` is 10,000. When there are a quarter more, C# asks the engine to collect. If more than 10,000 stay, the call fails.
 - **Scripts may wait for 10,000 answers at a time,** `MostQuestions`. One more is an error, and your method is not called.
 - **What the arguments of a call take in C# is limited** by `MostBytes`, 16 MB. Lengths and places are checked before C# makes anything, and copies cost fuel.

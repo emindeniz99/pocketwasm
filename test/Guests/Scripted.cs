@@ -104,6 +104,7 @@ namespace Tests
             GivenUp(l);
             Versions(l);
             Cut(l);
+            Gone.Scripts(l);
         }
 
         static void Values(Language l)
@@ -489,6 +490,14 @@ namespace Tests
                 )
             );
             Is(s.Objects <= 100, l.Name + ", objects that were arguments: " + s.Objects);
+            // Lua's collector comes when it wants, and Mono and IL2CPP look at the stack without knowing its types.
+            if (l.Name != "Lua" && Environment.Version.Major >= 5)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+                GC.Collect();
+                Is(!play.Kinds.Made.IsAlive, l.Name + ", C# still holds an object that the script forgot");
+            }
             // In a circle, which counting does not find.
             s.Run(
                 l.Of(
@@ -661,6 +670,12 @@ namespace Tests
                         "x = 4 local h = kinds.make('x') while true do end",
                         "x = 4\nh = kinds.make('x')\nwhile True: pass",
                         "stopped with an object in its hands"
+                    ),
+                    (
+                        "ada = null; { const a = []; for (let i = 0; i < 5; i++) a.push(kinds.make('other')); for (;;); }",
+                        "ada = nil collectgarbage() collectgarbage() local a = {} for i = 1, 5 do a[i] = kinds.make('other') end while true do end",
+                        "ada = None\na = [kinds.make('other') for i in range(5)]\nwhile True: pass",
+                        "others in the places of those that it had"
                     ),
                 }
             )

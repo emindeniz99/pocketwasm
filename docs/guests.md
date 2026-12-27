@@ -109,6 +109,8 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 
 **Defaults.** `Level(int? level = 5)` is 5 for a script that leaves the argument out, and null for one that writes `null` or `nil`. Where the type has no null, both give the default.
 
+**An object that Unity destroyed** is null for guests, as `hero == null` says in C#: a method that gives it gives null, also in a list or a struct. A guest that has it from before gets the error `the game has destroyed this Hero` with each use, and your method does not run. This holds for each class that has an `==` of its own, as `MonoBehaviour` and `ScriptableObject` have. A compiled plugin has no null: write `Hero?` where the hero can be gone, in a file with `#nullable enable`. Otherwise its call ends with an exception that says so.
+
 **A method called `Then`** needs another name for guests, `[Guest("next")]`: `await` in JavaScript asks each object for `then` and calls it.
 
 **Not there:** delegates and events, dictionaries, `Span`, static members, generics, `ref` and `out`, indexers, and enums with `[Flags]`. For an event, give guests a method that asks, or call a function of the script from C#.
