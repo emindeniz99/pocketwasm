@@ -177,8 +177,8 @@ static class Program
 #if WASM_BROWSER
                 foreach (Instance one in all)
                     one.Dispose();
-#endif
                 all.Clear();
+#endif
                 pair = null;
                 try
                 {
