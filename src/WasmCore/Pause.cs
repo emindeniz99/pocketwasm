@@ -345,7 +345,6 @@ namespace WasmCore
             if (x.Runs)
                 throw new InvalidOperationException("the call runs already");
             OnThread thread = Here();
-            Store from = thread.Runs;
             Function f = x.Function;
             bool stays = false,
                 begins = x.At < 0;
@@ -373,7 +372,7 @@ namespace WasmCore
             room = Room();
 #endif
             var visit = new Visit();
-            Come(thread, from, ref visit, true);
+            Store from = Come(thread, ref visit, true);
             // Moving takes about as long as a step for some registers.
             x.Given = Fuel + reserve + (moved >> 3);
             try
