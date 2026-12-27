@@ -164,6 +164,8 @@ namespace WasmCore.Guests.Generator
             writer.Objects = c =>
                 reach.From(c).Where(s => s.Kind == Kind.Object).Select(s => (s.Code, reach.NamesOf(c)[s.Code].Wit));
             writer.IsGiven = reach.IsGiven;
+            var files = new Files(reach);
+            writer.Types = files.Types;
             writer.IsObject = c => classes.Any(d => d.Root != null && reach.From(d).Any(s => s.Code == c.Code));
             // A member that gives a Hero can give a Boss.
             writer.Below = c =>
@@ -181,7 +183,7 @@ namespace WasmCore.Guests.Generator
             context.AddSource("Guests.g.cs", SourceText.From(writer.ToString(), Encoding.UTF8));
             context.AddSource(
                 "GuestFiles.g.cs",
-                SourceText.From(new Files(reach).Write(classes.Where(c => c.Root != null), offered), Encoding.UTF8)
+                SourceText.From(files.Write(classes.Where(c => c.Root != null), offered), Encoding.UTF8)
             );
         }
 

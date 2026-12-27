@@ -80,6 +80,9 @@ namespace WasmCore
                     if (made)
                         mine[i] = found.Address;
                 }
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+                imports?.Looks?.Invoke(module);
+#endif
                 var r = new Reader(module.Bytes, 0, module.Bytes.Length);
 #if !WASM_NO_FUNCTION_REFERENCES
                 r.Known = store.List;

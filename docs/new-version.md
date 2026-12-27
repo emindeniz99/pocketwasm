@@ -178,8 +178,12 @@ Version 2 of your app has a class with one more method. Players update for month
 | the name of a method, or you take it away | an error when it calls it | does not start, and says which function |
 | the arguments of a method | an error when it calls it | does not start, when the types are others |
 | the places of two arguments of the same type | **runs, and takes the price for the count** | **the same** |
-| the places of two fields of a struct | runs, for it writes their names | **runs, and takes the price for the count** |
-| one field more in a struct | an error when it gives one to the game, for the new field is not there | does not start; **in a list of them it runs, and reads wrong numbers** |
+| the places of two fields of a struct | runs, for it writes their names | does not start, and names the struct |
+| one field more in a struct | an error when it gives one to the game, for the new field is not there | does not start, and names the struct |
+| one case more at the end of an enum | runs | runs. Give the new case to no plugin that does not know it |
+| the names or the order of the cases of an enum | an error when it writes a name that is gone | does not start, and names the enum |
+
+**A plugin that never calls a method with the struct starts all the same.** The game knows the structs from a note that `wit-bindgen` and `kotlin.sh` put into the plugin, also into one that you made long ago. Go needs [one command more](compiled-plugins.md#in-the-plugin) for it. A plugin without the note, because a tool took it out, starts as before: then the price is the count. A [component](compiled-plugins.md#in-the-plugin) keeps the note for what it calls, and loses it for what it offers.
 
 So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the old one until no player has the old app.
 

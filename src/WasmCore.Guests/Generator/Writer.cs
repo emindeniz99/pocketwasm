@@ -403,6 +403,8 @@ namespace WasmCore.Guests.Generator
             Line("const string at = " + Quote("guest:" + name + "/" + name) + ";");
             Line("var m = (host ?? new " + W + "GuestHost()).Memory;");
             Line("m.Add(imports, at, null, " + Quote(ListOf(c, false)) + ", GuestMembers);");
+            if (Types(c) is string types)
+                Line(G + "GuestMemory.Know(imports, at, " + Quote(types) + ");");
             foreach ((string code, string name) one in Objects(c))
                 Line(one.code + ".GuestAdd(imports, at, " + Quote(one.name) + ", m);");
             Line("return imports;");
@@ -412,6 +414,9 @@ namespace WasmCore.Guests.Generator
 
         /// <summary>The classes that a guest can reach from this one, as resources of its interface.</summary>
         public Func<Class, IEnumerable<(string code, string name)>> Objects;
+
+        /// <summary>The structs and enums that a class shows to compiled guests, a line for each as GuestShapes reads it, or null when there are none.</summary>
+        public Func<Class, string> Types;
 
         /// <summary>Whether a guest can get an object of this class.</summary>
         public Func<Class, bool> IsObject;
@@ -971,6 +976,8 @@ namespace WasmCore.Guests.Generator
                             + Quote(c.Interface)
                             + ", "
                             + Quote(string.Join("\n", c.Members.Select(OfferOf)))
+                            + ", "
+                            + (c.Root != null && Types(c) is string types ? Quote(types) : "null")
                             + ", canLack);"
                     );
                     Line("}");

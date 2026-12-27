@@ -71,6 +71,12 @@ namespace WasmCore.Generated
                 imports.Add(at, "[resource-drop]" + type, "i:", c => code(-1, c, this));
         }
 
+        /// <summary>Says what the structs and enums of an interface are, so that a plugin with others does not start: GuestShapes.</summary>
+        public static void Know(Imports imports, string at, string types)
+        {
+            imports.Looks += module => GuestShapes.Check(module, at, types, false);
+        }
+
         /// <summary>A guest called: from now on this is about its memory.</summary>
         void Enter(Call c)
         {

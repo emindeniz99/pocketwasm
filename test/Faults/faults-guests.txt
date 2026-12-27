@@ -809,3 +809,58 @@ more objects lose their numbers
 src/WasmCore.Guests/GuestMemory.cs
 - numbers[at] = had[i];
 + numbers[at] = i;
+
+a plugin starts whose structs have changed
+src/WasmCore.Guests/GuestShapes.cs
+- if (one.said != null)
++ if (one.said == "")
+
+nobody asks a class what its structs are
+src/WasmCore.Guests/Generator/Writer.cs
+- if (Types(c) is string types) Line(
++ if (Types(c) is string types && types == "") Line(
+
+a struct that a plugin offers can be another one
+src/WasmCore.Guests/GuestCalls.cs
+- if (types != null) GuestShapes.Check(guest.Module, at, types, true);
++ if (types == "") GuestShapes.Check(guest.Module, at, types, true);
+
+a struct counts that the plugin does not use
+src/WasmCore.Guests/GuestShapes.cs
+- else if (sort == 1 && used.ContainsKey(at + "#" + word))
++ else if (sort == 1)
+
+a struct inside of a struct can be another one
+src/WasmCore.Guests/GuestShapes.cs
+- wrong = Compare(word, its) ?? wrong;
++ wrong = Compare(word, its);
+
+an enum with a case more is another one
+src/WasmCore.Guests/GuestShapes.cs
+- here == there || isEnum && here.StartsWith(there + " ", StringComparison.Ordinal)
++ here == there
+
+a type with a longer name is another one
+src/WasmCore.Guests/GuestShapes.cs
+- isThere |= its == there;
++ isThere |= line == there;
+
+components inside of components end the process
+src/WasmCore.Guests/GuestShapes.cs
+- if (deep > 4) Unknown();
++ if (deep < 0) Unknown();
+
+a damaged section keeps a plugin from its start with another error
+src/WasmCore.Guests/GuestShapes.cs
+- catch (WasmTrap) { }
++ catch (WasmTrap e) { throw new InvalidOperationException("", e); }
+
+a small section takes much memory
+src/WasmCore.Guests/GuestShapes.cs
+- if ((left -= s.Length) < 0) Unknown();
++ if ((left -= s.Length) == 7) Unknown();
+
+a type names one that is not there
+src/WasmCore.Guests/GuestShapes.cs
+- if ((uint)type >= (uint)s.Count) Unknown();
++ if (type < 0) Unknown();
