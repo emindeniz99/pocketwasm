@@ -22,15 +22,19 @@ static class Guests
 {
     public static void Run(Action<string, string> say)
     {
-        for (int n = 1; ; n++)
-        {
-            string wrong = Inside.Numbers(n, x => Gate.Left = x, out bool over);
-            Gate.Left = 0;
-            if (wrong != null)
-                say("the numbers of a component", "array " + n + ": " + wrong);
-            if (over)
-                break;
-        }
+        foreach (bool converted in new[] { false, true })
+            for (int n = 1; ; n++)
+            {
+                string wrong = Inside.Numbers(converted, n, x => Gate.Left = x, out bool over);
+                Gate.Left = 0;
+                if (wrong != null)
+                    say(
+                        "the numbers of " + (converted ? "a converted component" : "a component"),
+                        "array " + n + ": " + wrong
+                    );
+                if (over)
+                    break;
+            }
         var names = new List<string>();
         byte[] file = Inside.Forwards(new Smith().AddTo(new Imports(), new GuestHost()), names);
         int get = names.FindIndex(x => x.Contains("get i:i")),

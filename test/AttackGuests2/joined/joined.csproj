@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- What was made apart and meets in one game: events, a compiled plugin, a kept module and a saved state. App: 1, or 2 for the next version of the game. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <App Condition="'$(App)' == ''">1</App>
+    <IntermediateOutputPath>obj/app$(App)/</IntermediateOutputPath>
+    <AssemblyName>joined</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS;WASM_SIGNATURES;UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;UNITY_EDITOR;GUEST_FILES;APP$(App)</DefineConstants>
+    <NoWarn>$(NoWarn);0649;0067;0169;0414;0618;GUEST002</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../../AttackAround/Tests.cs;../../AttackAround/HostStub.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs;../../../tools/scripts/csharp/*.cs;../../../samples/scripts/host/Event*.cs;../../../samples/scripts/host/UnityGame.cs;../../../samples/scripts/host/UnityEvents.cs;../../../samples/scripts/host/DemoGame.cs;../../../samples/scripts/host/TestGame.cs;../../../unity/Components/WasmFile.cs" />
+    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

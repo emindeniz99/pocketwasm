@@ -583,7 +583,7 @@ TwoPlaces.cs
 two files of one name stay
 TwoPlaces.cs
 < File.Delete(path + "." + (1 - place));
-> 
+> ;
 
 the state of an old version
 SavedStart.cs

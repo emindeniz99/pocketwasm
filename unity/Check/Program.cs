@@ -755,9 +755,9 @@ static class Program
         dies(new[] { 5, 1 });
         three = go(5, 0);
         Is(
-            "it ended in the one before too: once with nothing",
-            runs(three) + three.Error.Contains("version 1 ended"),
-            "nothing, asked 0True"
+            "it ended in the one before too: the server gives 5 again, which is not started: once with nothing",
+            runs(three) + three.Error.Contains("version 5 ended the last time"),
+            "nothing, asked 1True"
         );
         Is("then again, too", all("trial-*").Length + runs(go(5, 0)), "05, asked 0");
         UnityWebRequest.Server[url] = file(6);

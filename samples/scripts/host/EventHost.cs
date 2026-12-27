@@ -1182,9 +1182,20 @@ namespace EventSample
         Given Kept()
         {
             string text = game.Load(name + "/given");
-            Given kept = text == null ? new Given() : game.Read<Given>(text);
-            // From a file, which can say anything.
+            Given kept = null;
+            // From a file, which can say anything. One that ends in the middle is as good as none: else the event would never start again.
+            if (text != null)
+                try
+                {
+                    kept = game.Read<Given>(text);
+                }
+                catch (Exception) { }
+            kept = kept ?? new Given();
             kept.inDay = Math.Max(0, kept.inDay);
+            kept.giving = kept.giving ?? "";
+            kept.ids = kept.ids ?? new string[0];
+            if (kept.open == null || Array.IndexOf(kept.open, null) >= 0)
+                kept.open = new Item[0];
             return kept;
         }
 

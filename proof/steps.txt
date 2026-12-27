@@ -24,7 +24,7 @@ Saving Write | src/WasmCore/KeptFile.cs | to.Write(bytes, 0, bytes.Length);
 Saving Flush | src/WasmCore/KeptFile.cs | to.Flush(true);
 Saving Undo | src/WasmCore/KeptFile.cs | catch (Exception e) { Delete(path);
 Saving Undo | samples/scripts/host/DemoGame.cs | owned.given = given; owned.bag = bag; owned.coins = coins; throw;
-Saving Drop | src/WasmCore/TwoPlaces.cs | if (!keepsOlder || good < 0 || there >= version) File.Delete(path + "." + (1 - place));
+Saving Drop | src/WasmCore/TwoPlaces.cs | if (With.SavedStarts && !keepsOlder || good < 0 || there >= version) File.Delete(path + "." + (1 - place));
 Saving Saved | samples/scripts/host/UnityGame.cs | versions[key] = next; texts[key] = text;
 Saving Killed_ | - | the system ends the app
 Saving Dark | - | the battery dies
@@ -43,7 +43,7 @@ Loader Create | src/WasmCore/TwoPlaces.cs | int place = good == 0 ? 1 : 0; KeptF
 Loader Write | src/WasmCore/KeptFile.cs | to.Write(bytes, 0, bytes.Length);
 Loader Flush | src/WasmCore/KeptFile.cs | to.Flush(true);
 Loader Undo | src/WasmCore/KeptFile.cs | catch (Exception e) { Delete(path);
-Loader Drop | src/WasmCore/TwoPlaces.cs | if (!keepsOlder || good < 0 || there >= version) File.Delete(path + "." + (1 - place));
+Loader Drop | src/WasmCore/TwoPlaces.cs | if (With.SavedStarts && !keepsOlder || good < 0 || there >= version) File.Delete(path + "." + (1 - place));
 Loader Kill | - | the system ends the app
 Loader Dark | - | the battery dies
 
@@ -58,7 +58,7 @@ Waiting Hold | src/WasmCore/Pause.cs | if (x.IsWaiting) { Hold(x); return false;
 Waiting Slice | src/WasmCore/Pause.cs | if (depth > x.Bottom) { Hold(x); return false; }
 Waiting Asks | src/WasmCore/Store.cs | long r = f.Host(new Call(this, caller, f.Type, at));
 Waiting AsksLater | src/WasmCore/Pause.cs | return running.Waits = running.Waits ?? new Pending(type, at - running.At);
-Waiting StopsOther | src/WasmCore/Pause.cs | if (nesting > 0 || x.Runs) Fail.State("a module of the store is running");
+Waiting StopsOther | src/WasmCore/Pause.cs | Fail.State("a module of the store is running"); Leave(x);
 Waiting Trap | src/WasmCore/Pause.cs | if (!stays) Leave(x);
 Waiting End | src/WasmCore/Pause.cs | Results(f, x.At, results); x.results = results; return true;
 Waiting Stop | src/WasmCore/Pause.cs | Together(x); } Forget(x);
@@ -72,7 +72,7 @@ Stacks Resume | src/WasmCore/Stacks.cs | if (one.IsOpen) Fail.Trap("the stack ru
 Stacks Resume | src/WasmCore/Stacks.cs | if (p != null && !p.IsHere(this)) { frames[d * 3 + 1] = 9; return true; }
 Stacks Resume | src/WasmCore/Stacks.cs | if (p != null) Give(p, fp + 1);
 Stacks Suspend | src/WasmCore/Stacks.cs | Stands(d, fp + f.Frame, 4);
-Stacks Asks | src/WasmCore/Stacks.cs | Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+Stacks Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
 Stacks Ends | src/WasmCore/Stacks.cs | internal void Remove(One one)
 Stacks GivesUp | src/WasmCore/Stacks.cs | if (one.IsOpen) Fail.Trap("the stack runs"); c.Spend(20); Remove(one);
 Stacks WaitsForAny | src/WasmCore/Stacks.cs | if (came == 0) Fail.Trap("no stack waits for the game"); if (came == 1) c.Wait().Group = this;

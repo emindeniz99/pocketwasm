@@ -136,9 +136,9 @@ namespace WasmCore
 #if !WASM_NO_SIMD
             made.Wide = wide;
 #endif
+            store.Take(bytes);
             if (home.Kept != null && !alone)
                 Volatile.Write(ref home.Kept.All[f.Number], made);
-            store.Take(bytes);
             f.Take(made);
         }
 

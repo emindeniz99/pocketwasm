@@ -161,3 +161,9 @@ mix
 src/WasmCore.Components/Streams.cs
 < Abi.IsForHost = other.Abi == null;
 > ;
+
+a call of the loader that runs is moved away when another one begins
+mix
+src/WasmCore/Pause.cs
+< && !y.Runs
+> 

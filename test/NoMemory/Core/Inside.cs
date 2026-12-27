@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using WasmCore;
+using WasmCore.Converted;
 
 /// <summary>For test/NoMemory alone.</summary>
 public static class Inside
@@ -45,11 +46,27 @@ public static class Inside
         return b.Add(5, 0, 1).Export("memory", 2, 0).Bytes();
     }
 
-    /// <summary>The list of things by their number that components have: gives numbers, takes some back, gives more, while the n-th array fails. arm: lets it fail; 0: no more. Null, or what is wrong.</summary>
-    public static string Numbers(int n, Action<int> arm, out bool over)
+    /// <summary>The two lists of things by their number that components have: gives numbers, takes some back, gives more, while the n-th array fails. arm: lets it fail; 0: no more. Null, or what is wrong.</summary>
+    public static string Numbers(bool converted, int n, Action<int> arm, out bool over)
     {
         var store = new Store();
-        var slots = new Slots(store);
+        Func<object, int> add;
+        Func<int, object> get;
+        Action<int> free;
+        if (converted)
+        {
+            var tasks = new ComponentTasks(new Imports(), store);
+            add = tasks.Keep;
+            get = tasks.Look;
+            free = tasks.Free;
+        }
+        else
+        {
+            var slots = new Slots(store);
+            add = slots.Add;
+            get = slots.Get;
+            free = i => slots.Remove(i);
+        }
         var there = new Dictionary<int, object>();
         over = true;
         arm(n);
@@ -58,7 +75,7 @@ public static class Inside
             var one = new object();
             try
             {
-                int number = slots.Add(one);
+                int number = add(one);
                 if (there.ContainsKey(number))
                     return "the number " + number + " for two things";
                 there.Add(number, one);
@@ -76,18 +93,18 @@ public static class Inside
             if (i % 7 == 6)
             {
                 int gone = there.Keys.First();
-                slots.Remove(gone);
+                free(gone);
                 there.Remove(gone);
             }
         }
         arm(0);
         foreach (var one in there)
-            if (slots.Get(one.Key) != one.Value)
+            if (get(one.Key) != one.Value)
                 return "the number " + one.Key + " means something else";
         try
         {
             foreach (int one in there.Keys)
-                slots.Remove(one);
+                free(one);
         }
         catch (Exception e)
         {
