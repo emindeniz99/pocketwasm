@@ -104,12 +104,16 @@ A function that answers later needs `Begin` in place of `Call`, and `host.Update
 
 ```csharp
 Execution call = plugin.Begin("shop");
-while (!call.RunFor(2))
+
+void Frame()    // in each frame, such as from Update of the object that has the plugin
 {
     host.Update();
-    yield return null;
+    if (call != null && call.RunFor(2))
+        call = null;
 }
 ```
+
+In Unity, with the component: `b.Begin("shop", null)`, and `host.Update()` in an `Update` of yours. [Why no coroutine](../unity/README.md#saved-states-and-pausing).
 
 **Several calls at a time.** While one call stands in the middle of its work, at the end of a `RunFor`, no other one of the same store may come in: it can stand in its `malloc`. `host.Update()` keeps answers back until then, a plain `Call` is an error, and a call that began earlier goes on when the newest has ended. A call that waits for an answer lets others begin.
 

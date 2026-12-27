@@ -106,6 +106,10 @@ static class Program
                 Parts,
                 Translated,
                 Continues,
+                Anew,
+#if !WASM_NO_PAUSE
+                Begins,
+#endif
                 InBrowser,
                 SavedStarts,
                 Imports,
@@ -904,6 +908,210 @@ static class Program
         Is("goes on from a saved state", b.Call("begun") + " " + b.Call("frames"), "101 7");
 #endif
     }
+
+    // A game loads a module again.
+    static void Anew()
+    {
+        Scene.Clear();
+        Lines();
+        int started = 0;
+        WasmBehaviour b = Make("test", "frame", "start");
+        b.Started += x => started++;
+        Frames(3);
+        b.Load();
+        Frames(1);
+        Is("again from the front", b.Call("frames") + " " + started + Lines(), "1 2");
+        b = Make("test", "none");
+        Frames(1);
+        bool failed = b.Error != null;
+        b.FrameFunction = "frame";
+        b.Load();
+        Frames(1);
+        Is("after an error", failed + " " + b.Error + b.Call("frames"), "True 1");
+        b = Make("test", "frame");
+        b.Load();
+        started = 0;
+        b.Started += x => started++;
+        Frames(2);
+        Is("before its Start", b.Call("frames") + " " + started, "2 0");
+#if !WASM_NO_WASI
+        Lines();
+        b = Make("wasi", "", "_start");
+        Frames(1);
+        string once = Lines();
+        b.Load();
+        Is("a program again", Lines(), once);
+#endif
+#if !WASM_NO_URL
+        const string url = "https://example.com/late.wasm";
+        b = From(WasmSource.Url, url);
+        Frames(3);
+        UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(modules, "test.wasm"));
+        Scene.Return();
+        Frames(3);
+        Is("a download that failed, when the app comes back", b.Call("frames") + b.Error, "3");
+        UnityWebRequest.Asked = 0;
+        Scene.Return();
+        b.Load();
+        b.Load();
+        Frames(3);
+        Is("two at a time: only the last counts", UnityWebRequest.Asked + " " + b.Call("frames") + b.Error, "2 3");
+#endif
+#if !WASM_NO_PAUSE
+        b = Make("calls", "frame");
+        int calls = 0;
+        b.Imports.Add("game", "ask", ":i", c =>
+        {
+            if (++calls == 1)
+                b.Load();
+            return 1;
+        });
+        b.FrameFunction = "again";
+        b.MillionStepsPerFrame = 1;
+        Frames(2);
+        // The rest of the call of before is gone with its instance.
+        Is("from its own call for a frame", calls + " " + b.Error, "2 ");
+#endif
+        Lines();
+    }
+
+#if !WASM_NO_PAUSE
+    // A window begins a call that takes many frames, and goes.
+    static void Begins()
+    {
+        Func<string, WasmBehaviour> calls = frame =>
+        {
+            Scene.Clear();
+            Lines();
+            WasmBehaviour b = Make("calls", frame);
+            b.Imports.Add("game", "ask", ":i", c =>
+            {
+                asked = c.Wait();
+                return 0;
+            });
+            b.MillisecondsPerFrame = 1000;
+            return b;
+        };
+        string said = "";
+        Action<Execution, Exception> say = (call, error) => said += call.Result + " " + error?.Message + "; ";
+        Func<Action, string> end = act =>
+        {
+            try
+            {
+                act();
+                return "";
+            }
+            catch (Exception e)
+            {
+                return e.Message;
+            }
+        };
+        Func<int> done = () =>
+        {
+            int frames = 0;
+            for (; said == "" && frames < 5000; frames++)
+                Frames(1);
+            return frames;
+        };
+        const int large = 3000000;
+
+        WasmBehaviour one = calls("frame");
+        Is("before the start", end(() => one.Begin("solve", say, 5)), "calls is not loaded yet: use Started");
+        Frames(1);
+        Is("a function that is not there", end(() => one.Begin("none", say)).Length > 0, "True");
+        one.Begin("solve", say, 5);
+        one.Begin("solve", null, 5);
+        Is("nothing runs before the next frame", said, "");
+        Frames(1);
+        Is("a short one", said + Lines(), "5 ; ");
+
+        said = "";
+        one.Begin("solve", say, large);
+        one.MillisecondsPerFrame = 0.2f;
+        Frames(1);
+        Is(
+            "nobody else enters while it stands in the middle",
+            end(() => one.Call("count")).Contains("a paused call stands in the middle of its work"),
+            "True"
+        );
+        Is("it takes many frames, and not more than its time in each", done() > 3, "True");
+        Is("its result", said, large + " ; ");
+        said = "";
+        long count = one.Call("count") + 1; // the first of these frames
+        one.Begin("solve", null, large);
+        Frames(2);
+        one.MillisecondsPerFrame = 1000;
+        one.Begin("solve", (call, error) => said = call.Result + one.Call("count") - count + "", 7);
+        Frames(1);
+        // The function for a frame waited, so it is called before the next one begins.
+        Is("the next one does not go in front", said, "");
+        Frames(1);
+        Is("and comes behind", said + Lines(), "8");
+
+        said = "";
+        one.Begin("fail", say);
+        one.Begin("solve", say, 2);
+        Frames(1);
+        Is(
+            "one that fails, and the next",
+            said + Lines().Split('\n')[0],
+            "0 unreachable; 2 ; Error: WebAssembly: calls: could not call fail: Trap: unreachable"
+        );
+        said = "";
+        one.MillionSteps = 1;
+        one.MillisecondsPerFrame = 0.2f;
+        one.Begin("solve", say, large);
+        Is("Million Steps are for all of its frames", done() > 0, "True");
+        Is(
+            "and an error",
+            said.Contains("one call took more than Million Steps") && Lines().Contains("call solve"),
+            "True"
+        );
+        Is("the others go on", end(() => one.Call("count")), "");
+
+        // One that waits for the game lets the others in.
+        said = "";
+        one.MillionSteps = 500;
+        one.MillisecondsPerFrame = 1000;
+        one.Begin("ask", say);
+        Frames(1);
+        one.Begin("solve", say, 3);
+        count = one.Call("count");
+        Frames(1);
+        Is("while one waits", said + (one.Call("count") - count), "3 ; 1");
+        asked.Done(8);
+        Frames(1);
+        Is("the answer", said, "3 ; 8 ; ");
+
+        said = "";
+        one.MillisecondsPerFrame = 0.2f;
+        one.Begin("solve", say, large);
+        one.Begin("solve", say, 1);
+        Frames(1);
+        UnityEngine.Object.Destroy(one.gameObject);
+        Is("its component goes", said + end(() => one.Call("count")) + Lines(), "0 calls is gone; 0 calls is gone; ");
+
+        // As a coroutine whose window has closed.
+        one = calls("frame");
+        Frames(1);
+        one.Instance.Begin("solve", large).RunFor(0.1);
+        Frames(30);
+        Is(
+            "a call that nobody runs any more",
+            Lines(),
+            "Warning: WebAssembly: calls: frame is not called, because a call that another script began stands in the middle of its work for 5 seconds. Use Begin of this component, which goes on when the object of the script ends"
+        );
+        one = calls("frame");
+        Frames(1);
+        one.MillisecondsPerFrame = 0.01f;
+        one.Begin("solve", say, large);
+        Frames(30);
+        Is("no word when it is its own", Lines(), "");
+        Scene.Clear();
+    }
+
+    static Pending asked;
+#endif
 
     // The example of unity/settings.md, which says there how to give a module to a browser. Here is none, so it has to change nothing.
     static void InBrowser()

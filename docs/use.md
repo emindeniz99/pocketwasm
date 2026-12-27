@@ -58,9 +58,17 @@ A damaged file, or one of another module or version, is not used. [What a file c
 
 ```csharp
 Execution call = instance.Begin("eval", script);
-while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame; Run(100000) counts steps instead
-long result = call.Result;
+
+void Update()    // two milliseconds in each frame; Run(100000) counts steps instead
+{
+    if (call == null || !call.RunFor(2))
+        return;
+    Show(call.Result);
+    call = null;
+}
 ```
+
+**Let the object that owns the instance call `RunFor`,** and no coroutine of a window: Unity ends that with the window, and the call stands in the middle for good. [The component for Unity](../unity/README.md#saved-states-and-pausing) has `b.Begin` for it, which gives the result to a function of yours.
 
 **`Limits.Fuel` does not end a call in slices**, because each slice has its own steps. For code that you do not trust, look at `call.Steps` after each and call `call.Stop()`, as [the server](net.md#a-server-with-plugins-of-customers) does.
 

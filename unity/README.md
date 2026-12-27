@@ -80,17 +80,19 @@ b.Make = (module, imports, store) => Instance.Continue(state, module, imports, s
 ```
 
 A call of *Frame Function* that needs more than *Million Steps Per Frame* goes on in the next frame, and the function is called again after its end, with the seconds since the last call. The game draws and plays meanwhile. `Call` of the
-component still ends in an error at its limit. For a call of your own that takes several frames, ask the engine:
+component still ends in an error at its limit. For a call of your own that takes several frames, use `Begin` of the component:
 
 ```csharp
-Execution call = b.Instance.Begin("solve", 42);
-while (!call.RunFor(2)) yield return null; // two milliseconds in each frame
-Debug.Log(call.Result);
+b.Begin("solve", (call, error) => { if (error == null) Debug.Log(call.Result); }, 42);
 ```
+
+The component runs it in each frame for *Milliseconds Per Frame*, 2 at first, up to *Million Steps* in all. The function gets the result once, or the error, which the Console has too. When a window has begun the call and closes, the call goes on; look in your function whether the window is still there. When the component itself goes, the function gets an error.
+
+Do not run a call in a coroutine: Unity ends the coroutine with its object, and then the call stands in the middle of the module for good, so nothing else gets in. After five seconds of that the Console says so, in the editor and in development builds.
 
 Calls of one component wait for each other, because a frame can end in the middle of the module's `malloc`:
 
-- While `solve` runs, the *Frame Function* is not called. Run `solve` in a second component when both have to go on.
+- While `solve` runs, the *Frame Function* is not called, and it comes before the next `Begin`. Run `solve` in a second component when both have to go on.
 - `b.Call` ends a *Frame Function* first that needs more than one frame, up to *Million Steps*, all in this frame. While `solve` runs, `b.Call` is an error.
 - A call that waits for a C# function lets others in, and goes on when they have ended.
 

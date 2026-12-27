@@ -312,6 +312,10 @@ namespace UnityEngine
         {
             get { return 0.25f; }
         }
+        public static float unscaledDeltaTime
+        {
+            get { return 0.25f; }
+        }
         public static double realtimeSinceStartupAsDouble
         {
             get { return Scene.Clock; }
@@ -361,6 +365,11 @@ namespace UnityEngine
         public static void LogError(object message, Object context)
         {
             Lines.Add("Error: " + message);
+        }
+
+        public static void LogException(Exception e, Object context)
+        {
+            Lines.Add("Exception: " + e.Message);
         }
     }
 
@@ -583,6 +592,15 @@ namespace UnityEngine
                 Routines.Add(routine);
         }
 
+        // The app comes back to the front.
+        public static void Return()
+        {
+            foreach (WasmCore.WasmBehaviour b in All.OfType<WasmCore.WasmBehaviour>().ToArray())
+                b.GetType()
+                    .GetMethod("OnApplicationPause", BindingFlags.Instance | BindingFlags.NonPublic)
+                    ?.Invoke(b, new object[] { false });
+        }
+
         public static void Frame()
         {
             Clock += Time.deltaTime;
@@ -640,9 +658,41 @@ namespace UnityEngine.Networking
         internal UnityWebRequest Of;
     }
 
+    public class DownloadHandlerScript : DownloadHandler
+    {
+        protected virtual bool ReceiveData(byte[] data, int length)
+        {
+            return true;
+        }
+
+        internal override bool Take(byte[] all, int at, int length)
+        {
+            byte[] part = new byte[length];
+            Array.Copy(all, at, part, 0, Math.Min(length, all.Length - at));
+            return ReceiveData(part, length);
+        }
+    }
+
     public class DownloadHandler
     {
-        public byte[] data { get; internal set; }
+        byte[] whole;
+        public byte[] data
+        {
+            get { return GetData(); }
+            internal set { whole = value; }
+        }
+
+        protected virtual byte[] GetData()
+        {
+            return whole;
+        }
+
+        internal virtual bool Take(byte[] all, int at, int length)
+        {
+            whole = all;
+            return true;
+        }
+
         public string text
         {
             get { return System.Text.Encoding.UTF8.GetString(data); }
@@ -717,15 +767,29 @@ namespace UnityEngine.Networking
                 result = Result.Success;
                 return true;
             } // an empty answer
-            downloadedBytes = Slow ? Math.Min(downloadedBytes + 1000000, (ulong)rest.Length) : (ulong)rest.Length;
+            int more = Math.Min(Slow ? 1000000 : int.MaxValue, rest.Length - (int)downloadedBytes);
+            if (!downloadHandler.Take(rest, (int)downloadedBytes, more))
+            {
+                result = Result.DataProcessingError;
+                error = "the handler took no more";
+                return true;
+            }
+            downloadedBytes += (ulong)more;
             if (downloadedBytes < (ulong)rest.Length)
                 return false;
             result = Result.Success;
-            downloadHandler.data = rest;
             return true;
         }
 
-        public DownloadHandler downloadHandler { get; } = new DownloadHandler();
+        public DownloadHandler downloadHandler { get; private set; } = new DownloadHandler();
+
+        public UnityWebRequest() { }
+
+        public UnityWebRequest(string url, string method, DownloadHandler downloadHandler, object uploadHandler)
+        {
+            this.url = url;
+            this.downloadHandler = downloadHandler;
+        }
 
         public static UnityWebRequest Get(string uri)
         {

@@ -37,7 +37,9 @@ public class Download : MonoBehaviour
 }
 ```
 
-A download ends in an error after *Timeout Seconds*, 60 at first, or above *Most Megabytes*, 16 at first.
+A download ends in an error after *Timeout Seconds*, 60 at first, or above *Most Megabytes*, 16 at first. It ends without a word when its object goes, such as with the scene.
+
+**To ask again,** call `Load()` of the component, such as from a button *Try again*. It starts from the front, also after an error, and what runs then ends. After a download that failed, the component also asks once each time when the app comes back to the front.
 
 **Sign what comes from outside.** The first command makes a key, once, and prints its public half: the text behind `base64:` is for *Public Key*. The second signs a module for a name and a version.
 

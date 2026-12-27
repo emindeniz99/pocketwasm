@@ -182,9 +182,17 @@ imports.Add("game:shop/downloads@1.0.0", "load", c => { StartDownload((string)c[
 
 ```csharp
 ComponentCall call = plugin.Begin("game:shop/news@1.0.0#headlines", new object[] { addresses });
-while (!call.RunFor(2)) yield return null;   // two milliseconds in each frame
-Show((object[])call.Result);
+
+void Update()    // two milliseconds in each frame
+{
+    if (call == null || !call.RunFor(2))
+        return;
+    Show((object[])call.Result);
+    call = null;
+}
 ```
+
+Do not do it in a coroutine of a window. Unity ends that with the window, and the call stands in the middle of the plugin for good.
 
 - `Limits.Fuel` counts for each slice and not for the whole call. Count the slices of a component that you do not trust, and call `call.Stop()`. A call that did not begin yet is just gone then. After any other one the component is over, as after an error, because nobody knows in the middle of what it stands.
 - `call.IsWaiting` says that nothing can go on before a `Done` comes, or before the game writes or reads a stream that it has.
@@ -233,8 +241,7 @@ Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJ
 ```csharp
 UnityHttp net = UnityHttp.Make(gameObject, new HttpRules { Hosts = new[] { "api.example.com" } });
 ComponentInstance program = net.Http.Start(services, new ComponentFile(file), new[] { new ComponentFile(wasi2http) });
-ComponentCall run = program.Begin(program.RunName);
-while (!run.RunFor(2)) yield return null;
+ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in each Update, until it says true
 ```
 
 - **`Hosts` is a list of whole names**, `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows a server without TLS. No name stands for others, and without a list nothing goes out. `Refused` gets a sentence for your log when a rule stops something.

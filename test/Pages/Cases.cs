@@ -217,8 +217,15 @@ static class Pages
     static IEnumerator Slices()
     {
         Instance instance = Plugin();
-        long script = 1000000;
+        long script = 1000000,
+            result = 0;
+        void Show(long value)
+        {
+            result = value;
+        }
         //@ docs/use.md: Execution call = instance.Begin("eval", script);
+        for (; call != null; Update())
+            yield return null;
         Is("README, slices", result, script);
     }
 
@@ -342,6 +349,8 @@ static class Pages
             Is("a plugin with the class", game.Gold, 70);
             game.Window.SetResult(0);
             //@ docs/guests.md: Execution call = plugin.Begin("shop");
+            for (; call != null; Frame())
+                yield return null;
             Is("a plugin that waits", game.Gold, 40);
             Is("what a plugin offers", OneClass.Offered.Play(plugin), "1you have a sword");
         }
@@ -497,11 +506,9 @@ static class Pages
         //@ unity/README.md: b.Make = (module, imports, store)
         Scene.Frame();
         Is("goes on from a state", b.Call("count"), 8L);
-        IEnumerator Solve()
-        {
-            //@ unity/README.md: Execution call = b.Instance.Begin("solve", 42);
-        }
-        Runs(Solve());
+        //@ unity/README.md: b.Begin("solve", (call, error)
+        for (int i = 0; i < 1000 && Debug.Lines.Count == 0; i++)
+            Scene.Frame();
         Is("a call over frames", Debug.Lines.Last(), "84");
         {
             WasmBehaviour plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "plugin.wasm")));
@@ -616,6 +623,8 @@ static class Pages
         {
             object[] addresses = null;
             //@ docs/components.md: ComponentCall call = plugin.Begin(
+            for (; plugin != null; Update())
+                yield return null;
         }
         string folder = "";
         byte[] wasi2 = file;
