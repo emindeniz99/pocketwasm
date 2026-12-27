@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""guests.py [-name TEXT]: plants the faults of faults-guests.txt in copies of src/WasmCore.Guests and plugins/guests and looks whether test/Guests or test/AttackGuests notices them on .NET. Ends with 1 when one gets through.
+"""guests.py [-name TEXT]: plants the faults of faults-guests.txt in copies of src/WasmCore.Guests and plugins/guests and looks whether test/Guests, test/AttackGuests or test/AttackGuests2 notices them on .NET. Ends with 1 when one gets through.
 
-About ten minutes, three at a time. plant.py does the same for the core.
+About half an hour, three at a time. plant.py does the same for the core.
 """
 from concurrent.futures import ThreadPoolExecutor
 import filecmp
@@ -31,7 +31,7 @@ def notice(fault, folder, filled):
     """None when the tests see nothing wrong, else what they said."""
     name, file, old, new = fault
     copy = Path(tempfile.mkdtemp(dir=folder))
-    for one in ["src", "plugins/guests", "test/Guests", "test/AttackGuests"]:
+    for one in ["src", "plugins/guests", "test/Guests", "test/AttackGuests", "test/AttackGuests2"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "target"))
     (copy / "test/AttackAround").mkdir()
     shutil.copy(project / "test/AttackAround/Tests.cs", copy / "test/AttackAround")
@@ -87,6 +87,20 @@ def attack(copy, modules, program):
         said = [line for line in (run.stdout + run.stderr).split("\n") if line.startswith("WRONG") or "Unhandled" in line]
         if said or run.returncode:
             return (said or [run.stdout[-160:]])[0][:160]
+    return attack2(copy, modules)
+
+
+def attack2(copy, modules):
+    """The second attack, which names no known fault. Its way of telling is that of the first."""
+    here = copy / "test/AttackGuests2"
+    made = subprocess.run(["dotnet", "build", here / "run", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", copy / "run2"], capture_output=True, text=True)
+    if made.returncode:
+        return "the build of the second attack: " + next(line for line in made.stdout.split("\n") if "error" in line)[-200:]
+    for command in [["names/names.dll", here / "names/cases.txt", copy / "cases2", here / "known.txt"]] + [["run2/attack2.dll", modules, here / "known.txt", part] for part in ["plug", "js", "lua"]]:
+        run = subprocess.run(["dotnet", copy / command[0], *command[1:]], capture_output=True, text=True, timeout=400, env={**os.environ, **TOOLS})
+        said = [line for line in (run.stdout + run.stderr).split("\n") if line.startswith("WRONG") or "Unhandled" in line]
+        if said or run.returncode:
+            return (said or [run.stdout[-160:]])[0][:160]
     return None
 
 
@@ -94,18 +108,18 @@ def main():
     only = sys.argv[2] if len(sys.argv) > 2 else ""
     filled = subprocess.run([project / "test/Guests/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.strip().split("\n")[-1]
     subprocess.run([TOOLS["WASM_TOOLS"], "parse", project / "test/AttackGuests/run/plug.wat", "-o", Path(filled) / "plug.wasm"], check=True)
+    subprocess.run([project / "test/AttackGuests2/run.sh"], env={**os.environ, "ONLY": "plug"}, capture_output=True, check=True)
+    shutil.copy(cache / "attack-guests2/modules/plugin.wasm", filled)
     with tempfile.TemporaryDirectory(dir=cache) as folder:
         if not only and (said := notice(("", "", "", ""), folder, filled)):
             sys.exit("without a fault the tests say: " + said)
         chosen = [f for f in faults() if only in f[0]]
+        missed = 0
         with ThreadPoolExecutor(3) as pool:
-            results = list(pool.map(lambda f: print(".", end="", flush=True) or notice(f, folder, filled), chosen))
-    print()
-    missed = 0
-    for (name, *_), said in zip(chosen, results):
-        bad = said is None or said.startswith("MISPLACED")
-        missed += bad
-        print("%s %s: %s" % ("MISSED " if bad else "noticed", name, said or "the tests see nothing"))
+            for (name, *_), said in zip(chosen, pool.map(lambda f: notice(f, folder, filled), chosen)):
+                bad = said is None or said.startswith("MISPLACED")
+                missed += bad
+                print("%s %s: %s" % ("MISSED " if bad else "noticed", name, said or "the tests see nothing"), flush=True)
     print("%d faults, %d missed" % (len(chosen), missed))
     sys.exit(1 if missed else 0)
 

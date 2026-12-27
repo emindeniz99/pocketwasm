@@ -1,10 +1,12 @@
 # A second attack on the bindings for guests
 
-2026-12-27, against `feat/csharp-wasm-bindings` at `0a424019`, by somebody who had not written them. The code is in [test/AttackGuests2](../../test/AttackGuests2/README.md), and each fault has a line in [known.txt](../../test/AttackGuests2/known.txt) with its place. I changed nothing in `src` or `plugins`. [The first attack](2026-12-26-attacks-on-the-guests.md) ran before mine and is still clean.
+2026-12-27, against the bindings at `0a424019`, by somebody who had not written them. The code is in [test/AttackGuests2](../../test/AttackGuests2/README.md), and each fault has a line in [known.txt](../../test/AttackGuests2/known.txt) with its place. I changed nothing in `src` or `plugins`. [The first attack](2026-12-26-attacks-on-the-guests.md) ran before mine and is still clean.
 
 **My advice: repair 1 to 3 before the branch goes into main.** The first two lose answers or end a plugin in games that do what the page says. The third lets a script take memory without a limit. The rest can follow.
 
 `test/AttackGuests2/run.sh` makes 471 checks, and 49 of them fail. They have 17 causes.
+
+**Repaired on the same day, all 17 causes and the five smaller ones.** `test/AttackGuests2/run.sh` now makes 491 checks, and none fails. A list of the ways is [at the end](#how-each-was-repaired).
 
 ## What broke, worst first
 
@@ -110,3 +112,25 @@ The script reaches only what `Hero` offers anyway, under a wrong name. The check
 The parts of `run.sh`: `names`, `ways`, `files`, `plug`, `js`, `lua` and `crowd`. All with .NET 10.
 
 **Not yet:** IL2CPP and Mono, two assemblies with `[Guest]`, plugins in Rust.
+
+## How each was repaired
+
+By who wrote the bindings.
+
+| | |
+|---|---|
+| 1 | `GuestHost.Update` keeps an answer while a call of the store stands in the middle of its work |
+| 2 | C# puts `__stack_pointer` back when no call is open, for plugins that export it. The page has the flags. Without the export the instance is used up, and the page says so. Nothing in a module says which of its numbers is the stack, and a wrong guess would destroy its memory |
+| 3 | scripts may wait for 10,000 answers, `MostQuestions`, and Lua tells C# when a script gives a question up |
+| 4 | Lua looks whether it can wait before it calls C#. So a method with a `Task` is an error in a comparison also when its answer is there already |
+| 5 | `load` takes text only |
+| 6 | a type of the game has a letter of its own in the names of the generated functions |
+| 7 | null is a value where the type has one; elsewhere it still gives the default |
+| 8 | the bridge keeps the class beside the number of an object, and asks no prototype |
+| 9 | the generator refuses `then` as the name of a method |
+| 10 | a `Map` or a `Set` is an error that says to write `[...it]` |
+| 11 | a text with a blank is no name |
+| 12 | each line says what to take. An interface and a generic base class have lines of their own |
+| Smaller | an exception costs 5,000 steps. The table takes a quarter more before the engine collects. A coroutine that a script has asked for by `coroutine.running` does not serve again. Questions of stopped calls go. A plugin names the class of what it drops, and C# compares it |
+
+16 faults in `test/Faults/faults-guests.txt` take one repair each out again, and the tests notice all of them.

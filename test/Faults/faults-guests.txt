@@ -32,13 +32,13 @@ src/WasmCore.Guests/GuestHost.cs
 
 objects without end
 src/WasmCore.Guests/GuestHost.cs
-- if (Objects >= MostObjects) Full();
+- if (Objects >= Places) Full();
 + if (Objects < 0) Full();
 
 a task that is told twice
 src/WasmCore.Guests/GuestHost.cs
-- waiting.RemoveAt(i); n--;
-+ i++;
+- waiting.RemoveAt(i); n--; one.End(one.Task);
++ i++; one.End(one.Task);
 
 an answer that comes later has no value
 src/WasmCore.Guests/GuestMemory.cs
@@ -175,11 +175,6 @@ plugins/guests/quickjs.c
 -     guest_drop(object, times[object]);
 +     (void)object;
 
-QuickJS takes a method for any class
-plugins/guests/quickjs.c
-- if (!is) return JS_ThrowTypeError
-+ if (0) return JS_ThrowTypeError
-
 QuickJS keeps objects from before
 plugins/guests/quickjs.c
 - JS_SetOpaque(live[i], NULL); 
@@ -240,14 +235,9 @@ plugins/guests/lua.c
 - if (lua_gettop(S) >= 3 && lua_touserdata(S, -3) == &k_answer)
 + if (lua_gettop(S) >= 3)
 
-Lua waits where nothing can
-plugins/guests/lua.c
-- if (!lua_isyieldable(S))
-+ if (0)
-
 Lua uses a coroutine again that waits
 plugins/guests/lua.c
-- if (idle || lua_status(S) != LUA_OK) return;
+- if (idle || S == known || lua_status(S) != LUA_OK) return;
 + if (idle) return;
 
 a call uses the bytes of the one around it
@@ -419,3 +409,83 @@ the arguments of a guest's function in memory lie close
 src/WasmCore.Guests/Generator/Writer.cs
 - size = Shape.Up(size, a.Shape.Align); at.Add(size);
 + at.Add(size);
+
+the stack of a call that was stopped stays
+src/WasmCore/Pause.cs
+- x.Before = null; AtRest();
++ x.Before = null;
+
+the stack of a call that an exception ended stays
+src/WasmCore/Store.cs
+- if (!ended) AtRest();
++ 
+
+a guest lets go of an object as one of another class
+src/WasmCore.Guests/GuestMemory.cs
+- if (!isOne || !host.Drop(number))
++ if (!host.Drop(number))
+
+the question of a stopped call stays
+src/WasmCore.Guests/GuestHost.cs
+- get { return Run != null && Run.IsDone; }
++ get { return false; }
+
+questions without end
+src/WasmCore.Guests/ScriptHost.cs
+- if (Questions >= MostQuestions &&
++ if (Questions < 0 &&
+
+a question that a script gave up stays
+src/WasmCore.Guests/ScriptHost.cs
+- c.Spend(Leave(c.Int(0)));
++ 
+
+a full table is looked through for each object
+src/WasmCore.Guests/ScriptHost.cs
+- return MostObjects + MostObjects / 4;
++ return MostObjects;
+
+a name that is two names
+src/WasmCore.Guests/Packed.cs
+- if (names[start + j] == ' ') return -1;
++ if (names[start + j] == 'X') return -1;
+
+null is the default
+src/WasmCore.Guests/Generator/Writer.cs
+- a.Shape.Kind == Kind.Option ? "p.IsMissing()" : "p.IsNull()"
++ "p.IsNull()"
+
+a type with the word of another one
+src/WasmCore.Guests/Generator/Shapes.cs
+- return "T_" + t.ToDisplayString()
++ return t.ToDisplayString()
+
+a method that a promise calls
+src/WasmCore.Guests/Generator/Members.cs
+- one.Name == "then" && one.Use == Use.Call
++ one.Name == "" && one.Use == Use.Call
+
+compiled scripts by load
+plugins/guests/lua.c
+- lua_pushliteral(S, "t"); lua_replace(S, 3);
++ 
+
+a question where nothing can wait
+plugins/guests/lua.c
+- if (g_members[m].kind == 'a' && !lua_isyieldable(S)) return
++ if (0) return
+
+a coroutine that a script knows serves again
+plugins/guests/lua.c
+- if (idle || S == known ||
++ if (idle ||
+
+a script says of which class an object is
+plugins/guests/quickjs.c
+- if (is_ours && types[object] != member->type) return
++ if (0) return
+
+a Map is an empty list
+plugins/guests/quickjs.c
+- if (JS_IsMap(v) || JS_IsSet(v)) {
++ if (0) {

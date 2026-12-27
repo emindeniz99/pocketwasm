@@ -23,7 +23,7 @@ if want plug || want js || want lua || want crowd; then
   { [ -f "$out/modules/lua.wasm" ] && [ -f "$out/modules/quickjs.wasm" ] && [ -z "$(find "$core/plugins/guests" -newer "$out/modules/lua.wasm" -type f)" ]; } || { "$core/plugins/guests/build.sh" quickjs "$("$core/bench/modules.sh")/quickjs.wasm" "$out/modules/quickjs.wasm" >&2 && "$core/plugins/guests/build.sh" lua "$out/modules/lua.wasm" >&2 || exit 1; }
   build run; wit="$(mktemp -d "$out/wit.XXXX")"; dotnet "$out/run/attack2.dll" files "$wit"
   "$WIT_BINDGEN" c "$wit/game.wit" -w guest --out-dir "$wit" > "$out/wit.txt" 2>&1 || { cat "$out/wit.txt" >&2; exit 1; }
-  "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -I "$wit" "$here/run/plugin.c" "$wit/guest.c" "$wit/guest_component_type.o" -o "$out/modules/plugin.wasm" || exit 1
+  "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$wit" "$here/run/plugin.c" "$wit/guest.c" "$wit/guest_component_type.o" -o "$out/modules/plugin.wasm" || exit 1
   for part in plug js lua crowd; do ! want $part || dotnet "$out/run/attack2.dll" "$out/modules" "$here/known.txt" $part > "$said/$part" 2>&1 & done; wait
 fi
 # Each part ends in a line "N tests, W wrong, K known faults"; the last line has their sum. A part that did not come to its end is wrong.

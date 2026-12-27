@@ -143,7 +143,7 @@ namespace Tests
             );
             Is(most < 3 << 20, "C# made " + most + " bytes for one call");
             // Members that wait stay in the list; nobody answers them.
-            Is(scripts.Objects <= scripts.MostObjects, "objects");
+            Is(scripts.Objects <= scripts.MostObjects * 5 / 4, "objects");
 
             // A text whose length is below zero, for a member that takes one.
             string[] lines = ((IGuest)kinds).Type.Text.Split('\n');

@@ -593,6 +593,7 @@ static class Script
         // Questions without end. The game answers them all at once.
         game = new Game();
         s = New(game, new Limits { Fuel = 100000000000, Bytes = 256 << 20 });
+        s.MostQuestions = 20000;
         s.Run(Of("for (let i = 0; i < 20000; i++) game.ask()", "for i = 1, 20000 do coroutine.wrap(game.ask)() end"));
         foreach (TaskCompletionSource<Hero> one in game.Asked)
             one.SetResult(null);
@@ -717,7 +718,8 @@ static class Script
         // The table is full. Lua collects, and a function for that asks for the very object that C# is about to give.
         var game = new Game();
         ScriptHost s = New(game);
-        s.MostObjects = 50;
+        // 50 with the quarter for those that nobody holds any more.
+        s.MostObjects = 40;
         object got = Get(() =>
             s.Run(
                 "collectgarbage('stop') setmetatable({}, {__gc = function() other = game.find() end}) for i = 1, 49 do game.make() end local good, e = pcall(function() one = game.find() end) return good and tostring(other == one) or e"

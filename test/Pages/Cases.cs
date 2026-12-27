@@ -63,12 +63,12 @@ namespace OneClass
 
     //@ docs/guests.md: [Guest("game")] // what guests begin with
     //@ docs/guests.md: [Guest("events")]
-    //@ docs/guests.md: [GuestExports("shop")]
+    //@ docs/guests.md: [GuestExports("market")]
     static class Offered
     {
         public static string Play(Instance plugin)
         {
-            //@ docs/guests.md: var shop = new Shop(plugin);
+            //@ docs/guests.md: var market = new Market(plugin);
             return offers.Length + thanks;
         }
     }
