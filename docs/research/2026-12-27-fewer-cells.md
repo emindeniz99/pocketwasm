@@ -13,7 +13,7 @@
 | Time in .NET 10 / Mono, the editor, the same programs | 100 | **95 / 93** |
 | Bytes on ARM64 `-Os`, stripping High: machine code / zipped | 85,392 / 63,709 | +2,384 / +1,632 |
 
-**What is not known:** the time on a phone. `players.sh OUT before=FOLDER after=.` of [the report on copies](2026-12-27-a-second-switch-from-csharp.md) makes the project for it.
+**On devices,** measured afterwards: scripts in QuickJS take 0.91 of the time on a Moto G, 0.88 on an iPad with an M5 and 0.86 on an M2 Pro, programs in C 0.99, 0.95 and 0.89, events 0.99, 0.99 and 0.96. [The last round](2026-12-27-the-last-round.md) has all numbers, also with the second `switch` on top.
 
 **What gets slower:** the program `loop` in C takes 4 % more instructions and 38 % more taken jumps on ARM64 with `-O3`, though it runs none of the new cells. `fib` takes 2 % and 8 % more. Clang lays the whole loop out anew when a case is added. On x64 `fib` takes 3 % longer, and JZ's `fib` 4 to 5 %.
 
