@@ -19,7 +19,8 @@ namespace WasmCore
         /// <param name="check">Says which files the game takes, each time that one is read. <c>Signature.Of(key)</c> is one. Null: every file, for modules that come over HTTPS from a server that you trust.</param>
         public Loader(string folder, FileCheck check)
         {
-            this.folder = folder ?? throw new ArgumentNullException(nameof(folder));
+            Fail.IfNull(folder, nameof(folder));
+            this.folder = folder;
             this.check = check;
         }
 
@@ -27,7 +28,7 @@ namespace WasmCore
         {
             foreach (char c in name)
                 if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-'))
-                    throw new ArgumentException("a name has small letters, digits and -");
+                    Fail.Argument("a name has small letters, digits and -");
             // Windows takes con.0 for the keyboard, whatever the folder is.
             if (
                 " con prn aux nul ".Contains(" " + name + " ")
@@ -38,7 +39,7 @@ namespace WasmCore
                     )
                     && char.IsDigit(name[3])
             )
-                throw new ArgumentException("Windows keeps this name for a device");
+                Fail.Argument("Windows keeps this name for a device");
             return folder + "/" + name;
         }
 

@@ -295,7 +295,7 @@ namespace WasmCore
 
         // Stands for one that is gone.
         internal Function(Function gone)
-            : base(gone.Store)
+            : base(gone.Store, ExternKind.Function)
         {
             Type = gone.Type;
             TypeId = gone.TypeId;

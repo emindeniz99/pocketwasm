@@ -137,8 +137,8 @@ Interpreter.cs
 
 memory.grow says the new size
 Memory.cs
-< Size = size;\n\t\t\treturn was;
-> Size = size;\n\t\t\treturn Pages;
+< this.size = size;\n\t\t\treturn was;
+> this.size = size;\n\t\t\treturn Pages;
 
 a dropped data segment can still be read
 Interpreter.cs
@@ -412,8 +412,8 @@ Visit.cs
 
 an instance is saved while it runs
 Store.cs
-< if (nesting > 0) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_STACKS
-> if (nesting > 1) throw new InvalidOperationException("a module of the store is running");\n#if !WASM_NO_STACKS
+< if (nesting > 0) Fail.State("a module of the store is running");\n#if !WASM_NO_STACKS
+> if (nesting > 1) Fail.State("a module of the store is running");\n#if !WASM_NO_STACKS
 
 a call of C# leaves the stack higher
 Store.cs
@@ -432,8 +432,8 @@ Snapshot.cs
 
 a state keeps what was in the memory
 Memory.cs
-< Words = NoWords.List; Size = 0;
-> Size = 0;
+< Words = NoWords.List; this.size = 0;
+> this.size = 0;
 
 a state keeps functions by their number in the store
 Snapshot.cs
@@ -452,8 +452,8 @@ Snapshot.cs
 
 a new instance from a state starts again
 Instance.cs
-< if (begin && module.Start >= 0)
-> if (module.Start >= 0)
+< Function start = begin && module.Start >= 0 ?
+> Function start = module.Start >= 0 ?
 
 a program of WASI writes for nothing
 Wasi.cs
@@ -667,8 +667,8 @@ Pause.cs
 
 a run inside of a C# function
 Pause.cs
-< if (nesting > 0) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
-> if (nesting > 1) throw new InvalidOperationException("a C# function that a module called cannot go on with another call");
+< if (nesting > 0) Fail.State("a C# function that a module called cannot go on with another call");
+> if (nesting > 1) Fail.State("a C# function that a module called cannot go on with another call");
 
 a deep call above a paused one
 Store.cs
@@ -1467,7 +1467,7 @@ Interpreter.cs
 
 the rare operations do not say their place
 Interpreter.cs
-< long[] s = Stack; At(f, pc++);
+< long[] s = Stack; At(f, pc); pc++;
 > long[] s = Stack; pc++;
 
 an empty place in a table says the last place
@@ -1957,7 +1957,7 @@ Stacks.cs
 
 C# makes a memory larger for a module and nobody pays
 Memory.cs
-< return Grow(pages, Store.IsRunning);
+< return Grow(pages, Store.IsBusy);
 > return Grow(pages, false);
 
 an older download goes over a newer file

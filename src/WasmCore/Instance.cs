@@ -34,7 +34,8 @@ namespace WasmCore
         Instance(Module module, Imports imports, Store store, bool begin)
         {
             Function start = null;
-            Module = module ?? throw new ArgumentNullException(nameof(module));
+            Fail.IfNull(module, nameof(module));
+            Module = module;
             Store = store = store ?? new Store();
             store.Refuel();
 #if !WASM_NO_JOIN

@@ -115,7 +115,8 @@ namespace WasmCore
         /// <summary>One object for each module that uses stacks, or for several that give them to each other.</summary>
         public Stacks(Store store)
         {
-            this.store = store ?? throw new ArgumentNullException(nameof(store));
+            Fail.IfNull(store, nameof(store));
+            this.store = store;
             var module = new Module(File);
 #if !WASM_NO_TRACES
             module.Name = Name;
@@ -244,10 +245,9 @@ namespace WasmCore
         /// <summary>What <c>new</c> does, for C#: a stack of a function that takes an i32 and gives nothing. Gives its number.</summary>
         public int New(Function f, int argument)
         {
-            if (f == null)
-                throw new ArgumentNullException(nameof(f));
+            Fail.IfNull(f, nameof(f));
             if (f.Store != store)
-                throw new ArgumentException("the function belongs to another store");
+                Fail.Argument("the function belongs to another store");
             if (f.Type.Params.Length != 1 || f.Type.Params[0] != Type.I32 || f.Type.Results.Length != 0)
                 Fail.Trap("indirect call type mismatch");
             if (f.Host != null)

@@ -11,11 +11,6 @@ namespace WasmCore
     /// </summary>
     public sealed partial class Memory : Extern
     {
-        public override ExternKind Kind
-        {
-            get { return ExternKind.Memory; }
-        }
-
         // Whole words, because an access to one is a single check for .NET. The bytes stand as WebAssembly wants them, the lowest first, on each processor that Unity supports.
         // The main loop has the list in a register, and calls the static functions with it. Their check of the list is the check of the standard: a memory whose size no piece ends at has another check before.
 #if !WASM_NO_PIECES
@@ -172,13 +167,13 @@ namespace WasmCore
 
 #if !WASM_NO_MEMORIES
         internal Memory(Store store, long min, long max, bool wide = false, int pageLog = 16)
-            : base(store)
+            : base(store, ExternKind.Memory)
         {
             Wide = wide;
             PageLog = pageLog;
 #else
         internal Memory(Store store, long min, long max)
-            : base(store)
+            : base(store, ExternKind.Memory)
         {
 #endif
             Max = max;
@@ -218,7 +213,11 @@ namespace WasmCore
         partial void Stays();
 
         /// <summary>How many bytes it has.</summary>
-        public long Size { get; private set; }
+        public long Size
+        {
+            get { return size; }
+        }
+        long size;
 
         /// <summary>The size in pages of 65,536 bytes, or in those that the module chose for it.</summary>
         public long Pages
@@ -259,7 +258,7 @@ namespace WasmCore
         /// <summary>Makes it larger by so many pages, as <c>memory.grow</c> does, and gives the size before, in pages. -1 when <see cref="Limits.Bytes"/> or its own greatest size does not allow it, and then nothing changed. In a function that a module called it costs fuel.</summary>
         public long Grow(long pages)
         {
-            return Grow(pages, Store.IsRunning);
+            return Grow(pages, Store.IsBusy);
         }
 
         // The size before in pages, or -1. pay: a module asks, so its fuel pays for the work.
@@ -307,7 +306,7 @@ namespace WasmCore
             }
 #endif
             Store.Take(more);
-            Size = size;
+            this.size = size;
             return was;
         }
 
@@ -317,7 +316,7 @@ namespace WasmCore
         {
             Store.Take(-Counted(Size));
             Words = NoWords.List;
-            Size = 0;
+            this.size = 0;
             if ((size & (1L << PageLog) - 1) != 0)
                 Fail.Malformed("the state is damaged");
             if (Grow(size >> PageLog) < 0)

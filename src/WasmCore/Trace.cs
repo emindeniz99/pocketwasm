@@ -7,14 +7,10 @@ namespace WasmCore
     // Each border to C# (Store.Call, Go, Enter) takes the calls above it apart and gives them to the trap on its way out. What costs time, offsets and names, is made when somebody asks.
     partial class Store
     {
-#if WASM_NO_TRACES
-        static void At(Function f, int pc) { }
+        // Without traces it has no body, and the compiler leaves out all calls of it, with what stands in their brackets.
+        partial void At(Function f, int pc);
 
-        static bool Note(WasmTrap e, int bottom, bool isLast)
-        {
-            return false;
-        }
-#else
+#if !WASM_NO_TRACES
         // The function of the last place, 0 for none, and the instruction behind it, or 0 at the start of the function.
         int where,
             place;
@@ -22,7 +18,7 @@ namespace WasmCore
         [System.Runtime.CompilerServices.MethodImpl(
             System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining
         )]
-        void At(Function f, int pc)
+        partial void At(Function f, int pc)
         {
             where = f.Address;
             place = pc;

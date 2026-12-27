@@ -93,7 +93,7 @@ namespace WasmCore
         partial void Here(string what)
         {
             if (Guest != null)
-                throw new InvalidOperationException("an instance in the browser cannot be " + what);
+                Fail.State("an instance in the browser cannot be " + what);
         }
 
         /// <summary>Gives back what the browser keeps for the instance, when it is there: at once, and not when the collector of C# finds it. It cannot run after this. An instance that is interpreted needs no such call, and it changes nothing.</summary>

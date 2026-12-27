@@ -24,7 +24,8 @@ namespace WasmCore
         /// <param name="version">Another number starts from the beginning. Raise it when the functions of C# or anything else that the start uses changes; a changed module needs no other number.</param>
         public SavedStart(string path, int version)
         {
-            this.path = path ?? throw new ArgumentNullException(nameof(path));
+            Fail.IfNull(path, nameof(path));
+            this.path = path;
             this.version = version;
         }
 

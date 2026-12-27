@@ -48,7 +48,6 @@ namespace WasmCore
         }
 
         // Asks before anything changes, for then nothing has to go back.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         OnThread Here()
         {
             OnThread thread = here ?? NewThread();
@@ -58,7 +57,6 @@ namespace WasmCore
         }
 
         // Gives the other store that calls, or null. Nothing in here throws: the try that puts it back begins behind it. slices: whether the call can stop, so that it has the steps of a slice and those of the next ones in reserve.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         Store Come(OnThread thread, ref Visit was, bool slices)
         {
             int above = thread.Level;
@@ -107,7 +105,6 @@ namespace WasmCore
         }
 
         // After nesting is what it was.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void GoBack(OnThread thread, Store from, ref Visit was)
         {
             thread.Level--;

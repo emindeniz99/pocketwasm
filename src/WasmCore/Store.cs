@@ -255,23 +255,17 @@ namespace WasmCore
             return bytes;
         }
 
-        // Whether a module runs now, also when it waits for C#.
-        internal bool IsRunning
-        {
-            get { return nesting > 0; }
-        }
-
         internal void Idle()
         {
             if (nesting > 0)
-                throw new InvalidOperationException("a module of the store is running");
+                Fail.State("a module of the store is running");
 #if !WASM_NO_STACKS
             if (stackCount > 0)
-                throw new InvalidOperationException("a module of the store has stacks");
+                Fail.State("a module of the store has stacks");
 #endif
 #if !WASM_NO_PAUSE
             if (paused != null || apartCount > 0)
-                throw new InvalidOperationException("a call into the store is paused");
+                Fail.State("a call into the store is paused");
 #endif
         }
 
@@ -341,7 +335,7 @@ namespace WasmCore
         {
 #if !WASM_NO_PAUSE
             if (nesting == 0 && !IsTurnOf(null))
-                throw new InvalidOperationException(
+                Fail.State(
                     "a paused call stands in the middle of its work: run it to its end, or call an instance of another store (Store.AnyOrder)"
                 );
             Aside();
@@ -404,7 +398,9 @@ namespace WasmCore
             catch (Exception e) when (!inHost && !(e is WasmTrap))
             {
                 WasmTrap trap = Converted(e, true);
+#if !WASM_NO_TRACES
                 Note(trap, was, isLast);
+#endif
                 throw trap;
             }
             finally
@@ -467,11 +463,13 @@ namespace WasmCore
                 {
                     if (!Bits.Fits(arguments[n], parameters[i]))
                     {
-                        string why = "argument " + n + " is " + arguments[n] + ", and the function takes 32 bits there";
+                        // In two steps: from five pieces on C# makes an array for them, which is 150 bytes of a game.
+                        string why = "argument " + n + " is " + arguments[n];
+                        why += ", and the function takes 32 bits there";
                         // In a C# function that a module called, the number can be one of the module.
                         if (nesting > 0)
                             Fail.Trap(why);
-                        throw new ArgumentException(why);
+                        Fail.Argument(why);
                     }
                     Stack[at + i] = arguments[n];
                 }
@@ -486,7 +484,7 @@ namespace WasmCore
 #endif
             }
             if (n != arguments.Length)
-                throw new ArgumentException("the function takes " + n + " arguments and got " + arguments.Length);
+                Fail.Argument("the function takes " + n + " arguments and got " + arguments.Length);
 #if !WASM_NO_GC
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)

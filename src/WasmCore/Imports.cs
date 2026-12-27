@@ -151,10 +151,11 @@ namespace WasmCore
         /// <param name="signature">Parameters and results, such as "id:l": i, l, f and d for 32 and 64 bits, float and double; r and e for references to functions and numbers that C# gives out, where 0 is null. Null: whatever the module says; as a reference it can then give only 0 and what <c>Store.Reference</c> gave.</param>
         public Imports Add(string module, string name, string signature, HostFunction function)
         {
+            Fail.IfNull(function, nameof(function));
             items[Key(module, name)] = new Host
             {
                 Type = signature == null ? null : Letters.Parse(signature),
-                Function = function ?? throw new ArgumentNullException(nameof(function)),
+                Function = function,
             };
             return this;
         }
@@ -162,7 +163,8 @@ namespace WasmCore
         /// <summary>Gives an export of another instance, or something made in C#.</summary>
         public Imports Add(string module, string name, Extern item)
         {
-            items[Key(module, name)] = item ?? throw new ArgumentNullException(nameof(item));
+            Fail.IfNull(item, nameof(item));
+            items[Key(module, name)] = item;
             return this;
         }
 

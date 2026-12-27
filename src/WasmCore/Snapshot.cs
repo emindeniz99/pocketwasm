@@ -236,7 +236,7 @@ namespace WasmCore
                 // The longest array of C#.
                 const int most = 0x7FFFFFC7;
                 if (n + (long)more > most)
-                    throw new InvalidOperationException("the state is larger than an array of C# can be");
+                    Fail.State("the state is larger than an array of C# can be");
                 Array.Resize(ref b, (int)Ints.Min(Ints.Max(b.Length * 2L, n + more), most));
             }
 
