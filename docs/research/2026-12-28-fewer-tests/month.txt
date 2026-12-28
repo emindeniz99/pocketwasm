@@ -1,0 +1,33 @@
+# How many tests of test/Month are wrong for each fault: one phone, two with the bag on the server, two with all.
+0 0 0	a save that is not on the disk yet
+0 0 0	a save over the only good file
+0 0 0	a file is taken without its sum
+26 19 27	what is on its way is not noted
+0 0 0	an order that is one older counts
+0 0 0	two orders with one number
+1 1 1	an event that was taken back goes on
+0 0 0	nobody hears the stop
+0 0 0	a full disk ends the game
+0 0 0	the offer of an event that is over stays
+17 9 16	two windows at a time
+0 0 0	an old answer says what time it is
+0 0 0	one bad order keeps the others away
+0 0 0	an event begins after its end
+52 29 54	samples/scripts/host/UnityEvents.cs:236: Try(one, () => one.Host.Advance(milliseconds)); -> ; in: Try(one, () => one.Hos
+7 1 6	samples/scripts/host/EventHost.cs:603: game.Save(key, now); -> ; in: game.Save(key, now);
+0 0 0	samples/scripts/host/EventHost.cs:277: 20 -> 21 in: StageChangesInFrame = 20;
+0 0 0	samples/scripts/host/EventViews.cs:296:  -  ->  +  in: text = text.Substring(0, char.IsHighSurrogate(text[most - 1]) ? m
+1 0 0	samples/scripts/host/EventHost.cs:845: waits.Add(wait); -> ; in: waits.Add(wait);
+0 0 0	samples/scripts/host/EventStage.cs:82: stage.Move(There(a[0]), (string)a[1], Math.Min(Seconds((double)a[2]), 60)); -> ; 
+0 0 0	samples/scripts/host/EventViews.cs:277: == -> != in: if (one.kind == "button")
+0 0 0	samples/scripts/host/EventBlocks.cs:200: d ^= next; -> ; in: d ^= next;
+0 0 1	samples/scripts/host/EventOutside.cs:185: SaveAs(key, kept); -> ; in: SaveAs(key, kept);
+0 0 0	samples/scripts/host/UnityGame.cs:124:  -  ->  +  in: days = (int)Math.Max(0, today - first),
+0 0 0	samples/scripts/host/EventHost.cs:929:  &&  ->  ||  in: if (price == agreed && passed <= agreedUntil)
+0 0 0	samples/scripts/host/UnityGame.cs:525: 16 -> 17 in: || Side(file, 16) > picturePixels
+0 0 0	samples/scripts/host/EventHost.cs:1281: Later(a[1], true); -> ; in: Later(a[1], true);
+0 0 0	samples/scripts/host/UnityGame.cs:165: Forget(); -> ; in: Forget();
+128 41 128	samples/scripts/host/EventHost.cs:1065: 1 -> 2 in: kept.ids[kept.ids.Length - 1] = id;
+0 0 0	samples/scripts/host/EventOutside.cs:158: 3 -> 4 in: for (int i = 0; i + 2 < old.Length; i += 3)
+0 0 0	samples/scripts/host/EventBlocks.cs:219: d = (d << 21 | d >> 43) ^ a; -> ; in: d = (d << 21 | d >> 43) ^ a;
+0 0 0	samples/scripts/host/DemoGame.cs:418: isRead = true; -> ; in: isRead = true;

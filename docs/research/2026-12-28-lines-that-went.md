@@ -28,7 +28,7 @@ The third one was in Tiny and in the core for two hours. The random programs of 
 | `op == Op.MemoryDiscard`, also in `Store.Range` and the reader | without several memories the reader refuses it | tried |
 | `op > Op.I32Eqz` for `compares` | `Binary` gets operations of two operands, and the smallest is `i32.eq` | tried |
 | the order of the questions in `Invoke` and `CopyRange` | the same cells for each of the six calls and three copies | tried, `cells.txt` |
-| `op == Op.Call` in `Row` | without tail calls no other one comes there | tried |
+| `op == Op.Call` in `Row` | without tail calls no other one comes there. **Wrong, and back again the same day:** `throw` does. In a build without tail calls and with exceptions a `throw` became a call. `test/pairs.sh` found it: no build here had just these two | tried |
 | `op > 255` in `Leap`, `leaped` | only casts have such a jump, and they need objects | tried |
 | `far` in `In`, `To` and `Fixed` | a register behind the edge comes from a push that begins the function again, and nothing of the first attempt stays | `cells.txt`, `Shifted.cs` |
 | `room = 0` when there are many registers | `Kept` returns before it looks at `room`, and `L` does not use it | read; `cells.txt` |

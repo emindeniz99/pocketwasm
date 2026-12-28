@@ -9,6 +9,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A night on a phone](2026-12-28-a-night-on-a-phone.md)
 - [A start without a stutter](2026-12-28-design-no-stutter.md)
 - [Eighteen ideas for speed, sorted](2026-12-28-eighteen-ideas-for-speed.md)
+- [Fewer tests, and which ones are needed](2026-12-28-fewer-tests.md)
 - [Fourteen points of an audit, held against the tests](2026-12-28-fourteen-points-of-an-audit.md)
 - [Ideas from xLua-NG, MoonSharp and sqlitehost](2026-12-28-ideas-from-three-projects.md)
 - [What the 69 KB of the bare core are](2026-12-28-inside-the-core.md)

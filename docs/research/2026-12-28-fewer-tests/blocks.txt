@@ -1,0 +1,911 @@
+# The first 1076 of 1,546 small changes of EventBlocks.cs, EventViews.cs and EventHost.cs: who notices each one. every_change.py
+nobody	EventBlocks.cs:0:0  -> 
+nobody	EventBlocks.cs:9:759 true -> false
+nobody	EventBlocks.cs:8:639 true -> false
+nobody	EventBlocks.cs:43:1396 0 -> 1
+both	EventBlocks.cs:81:2887  &&  ->  || 
+both	EventBlocks.cs:81:2852 !string.IsNullOrEmpty(facts.Player) && !IsSecret(facts.Secret) -> true
+host	EventBlocks.cs:81:2852 !string.IsNullOrEmpty(facts.Player) && !IsSecret(facts.Secret) -> false
+nobody	EventBlocks.cs:82:2990 16 -> 17
+both	EventBlocks.cs:83:3051 all["facts"] = a => game.Write(facts.Facts); -> ;
+host	EventBlocks.cs:82:2936 throw new ArgumentException("IEventFacts.Secret needs 16 letters or mo -> ;
+both	EventBlocks.cs:85:3122 all["group"] = a => Group((string)a[0], (int)(double)a[1]); -> ;
+both	EventBlocks.cs:85:3158 0 -> 1
+both	EventBlocks.cs:85:3177 1 -> 2
+host	EventBlocks.cs:89:3312 passed >= player.Minute -> false
+host	EventBlocks.cs:89:3319 >= -> >
+both	EventBlocks.cs:89:3312 passed >= player.Minute -> true
+both	EventBlocks.cs:91:3405  +  ->  - 
+nobody	EventBlocks.cs:91:3408 60000 -> 60001
+host	EventBlocks.cs:92:3456 0 -> 1
+both	EventBlocks.cs:91:3383 player.Minute = passed + 60000; -> ;
+host	EventBlocks.cs:92:3439 player.Screens = 0; -> ;
+host	EventBlocks.cs:95:3562  <  ->  <= 
+both	EventBlocks.cs:95:3542  &&  ->  || 
+both	EventBlocks.cs:95:3560 ++ -> --
+both	EventBlocks.cs:96:3610  &&  ->  || 
+both	EventBlocks.cs:96:3657 1 -> 2
+both	EventBlocks.cs:96:3643 0 -> 1
+both	EventBlocks.cs:96:3611 && screens.OpenScreen((string)a[0], (string)a[1]); -> ;
+both	EventBlocks.cs:101:3839 1 -> 2
+both	EventBlocks.cs:102:3878 == -> !=
+nobody	EventBlocks.cs:102:3900  >  ->  >= 
+nobody	EventBlocks.cs:102:3885  ||  ->  && 
+nobody	EventBlocks.cs:102:3873 list == null || list.Length > rules.FactsAtOnce -> false
+both	EventBlocks.cs:102:3873 list == null || list.Length > rules.FactsAtOnce -> true
+both	EventBlocks.cs:108:4255 !string.IsNullOrEmpty(one.text) -> true
+nobody	EventBlocks.cs:103:3946 throw new ArgumentException(rules.FactsAtOnce + " facts at most"); -> ;
+both	EventBlocks.cs:106:4106 Name(one?.name); -> ;
+both	EventBlocks.cs:108:4255 !string.IsNullOrEmpty(one.text) -> false
+both	EventBlocks.cs:109:4316 Name(one.text); -> ;
+host	EventBlocks.cs:111:4387  <  ->  <= 
+both	EventBlocks.cs:111:4410  &&  ->  || 
+host	EventBlocks.cs:111:4385 ++ -> --
+nobody	EventBlocks.cs:111:4459 10 -> 11
+host	EventBlocks.cs:111:4378 tracked++ < rules.TracksInMinute && IsCounted(player.Tracked, rules.Tr -> false
+both	EventBlocks.cs:111:4378 tracked++ < rules.TracksInMinute && IsCounted(player.Tracked, rules.Tr -> true
+host	EventBlocks.cs:112:4530 0 -> 1
+both	EventBlocks.cs:119:4783 >= -> >
+both	EventBlocks.cs:119:4786 0 -> 1
+both	EventBlocks.cs:119:4691 isThere = game is IEventHappenings happenings && Array.IndexOf(happeni -> ;
+host	EventBlocks.cs:112:4488 statistics.Track(name, Version, (string)a[0], list); -> ;
+both	EventBlocks.cs:125:5188  <  ->  <= 
+both	EventBlocks.cs:125:5191 0 -> 1
+nobody	EventBlocks.cs:123:5057 0 -> 1
+both	EventBlocks.cs:125:5104 !(game is IEventHappenings happenings) || Array.IndexOf(happenings.Hap -> true
+host	EventBlocks.cs:125:5104 !(game is IEventHappenings happenings) || Array.IndexOf(happenings.Hap -> false
+host	EventBlocks.cs:126:5210 throw new ArgumentException("Happenings has no " + name + ", so no eve -> ;
+host	EventBlocks.cs:127:5344 >= -> >
+both	EventBlocks.cs:127:5331  ||  ->  && 
+both	EventBlocks.cs:127:5324 == -> !=
+both	EventBlocks.cs:127:5317 script == null || tellings >= rules.HappeningsWaiting -> false
+host	EventBlocks.cs:127:5317 script == null || tellings >= rules.HappeningsWaiting -> true
+host	EventBlocks.cs:153:6190 == -> !=
+host	EventBlocks.cs:153:6183 player == null -> false
+both	EventBlocks.cs:153:6183 player == null -> true
+host	EventBlocks.cs:155:6229 player = IsSecret(facts?.Secret) ? facts.Player : null; -> ;
+both	EventBlocks.cs:156:6305 string.IsNullOrEmpty(player) -> false
+host	EventBlocks.cs:156:6305 string.IsNullOrEmpty(player) -> true
+both	EventBlocks.cs:158:6410 game.Save(key, player); -> ;
+both	EventBlocks.cs:157:6355 player = Guid.NewGuid().ToString("N"); -> ;
+nobody	EventBlocks.cs:165:6618 >= -> >
+nobody	EventBlocks.cs:165:6621 16 -> 17
+nobody	EventBlocks.cs:171:6883 14695981039346656037 -> 14695981039346656038
+nobody	EventBlocks.cs:172:6926 7809847782465536322 -> 7809847782465536323
+nobody	EventBlocks.cs:175:7042 1099511628211 -> 1099511628212
+nobody	EventBlocks.cs:175:7016 k0 = unchecked((k0 ^ c) * 1099511628211); -> ;
+nobody	EventBlocks.cs:176:7100 1099511628211 -> 1099511628212
+nobody	EventBlocks.cs:176:7074 k1 = unchecked((k1 ^ c) * 1099511628211); -> ;
+both	EventBlocks.cs:189:7644  <  ->  <= 
+both	EventBlocks.cs:189:7661 ++ -> --
+host	EventBlocks.cs:188:7612 0 -> 1
+both	EventBlocks.cs:189:7640 0 -> 1
+both	EventBlocks.cs:191:7725 4 -> 5
+host	EventBlocks.cs:191:7729 16 -> 17
+both	EventBlocks.cs:191:7695 next |= (ulong)text[i] << i % 4 * 16; -> ;
+host	EventBlocks.cs:192:7759 != -> ==
+blocks	EventBlocks.cs:192:7757 4 -> 5
+both	EventBlocks.cs:192:7762 3 -> 4
+host	EventBlocks.cs:192:7753 i % 4 != 3 -> false
+both	EventBlocks.cs:192:7753 i % 4 != 3 -> true
+host	EventBlocks.cs:193:7785 continue; -> ;
+host	EventBlocks.cs:194:7811 d ^= next; -> ;
+host	EventBlocks.cs:195:7843 2 -> 3
+both	EventBlocks.cs:195:7838 Turn(2, ref a, ref b, ref c, ref d); -> ;
+host	EventBlocks.cs:196:7891 a ^= next; -> ;
+both	EventBlocks.cs:197:7925 0 -> 1
+both	EventBlocks.cs:197:7918 next = 0; -> ;
+host	EventBlocks.cs:199:7984 2 -> 3
+host	EventBlocks.cs:199:7990 56 -> 57
+host	EventBlocks.cs:199:7954 next |= (ulong)(text.Length * 2) << 56; -> ;
+host	EventBlocks.cs:200:8006 d ^= next; -> ;
+host	EventBlocks.cs:201:8034 2 -> 3
+host	EventBlocks.cs:201:8029 Turn(2, ref a, ref b, ref c, ref d); -> ;
+host	EventBlocks.cs:202:8078 a ^= next; -> ;
+host	EventBlocks.cs:203:8106 255 -> 256
+host	EventBlocks.cs:203:8101 c ^= 255; -> ;
+host	EventBlocks.cs:204:8128 4 -> 5
+both	EventBlocks.cs:204:8123 Turn(4, ref a, ref b, ref c, ref d); -> ;
+host	EventBlocks.cs:210:8329  >  ->  >= 
+host	EventBlocks.cs:210:8332 0 -> 1
+host	EventBlocks.cs:213:8399 a += b; -> ;
+host	EventBlocks.cs:214:8437 13 -> 14
+host	EventBlocks.cs:214:8447 51 -> 52
+host	EventBlocks.cs:214:8427 b = (b << 13 | b >> 51) ^ a; -> ;
+host	EventBlocks.cs:215:8485 32 -> 33
+host	EventBlocks.cs:215:8495 32 -> 33
+host	EventBlocks.cs:215:8476 a = a << 32 | a >> 32; -> ;
+host	EventBlocks.cs:216:8519 c += d; -> ;
+host	EventBlocks.cs:217:8557 16 -> 17
+host	EventBlocks.cs:217:8567 48 -> 49
+host	EventBlocks.cs:217:8547 d = (d << 16 | d >> 48) ^ c; -> ;
+host	EventBlocks.cs:218:8596 a += d; -> ;
+host	EventBlocks.cs:219:8634 21 -> 22
+host	EventBlocks.cs:219:8644 43 -> 44
+host	EventBlocks.cs:219:8624 d = (d << 21 | d >> 43) ^ a; -> ;
+host	EventBlocks.cs:220:8673 c += b; -> ;
+host	EventBlocks.cs:221:8711 17 -> 18
+host	EventBlocks.cs:221:8721 47 -> 48
+host	EventBlocks.cs:221:8701 b = (b << 17 | b >> 47) ^ c; -> ;
+host	EventBlocks.cs:222:8759 32 -> 33
+host	EventBlocks.cs:222:8769 32 -> 33
+host	EventBlocks.cs:222:8750 c = c << 32 | c >> 32; -> ;
+nobody	EventViews.cs:8:512 true -> false
+nobody	EventViews.cs:9:632 true -> false
+both	EventViews.cs:74:2934 !(game is IEventViews) -> true
+nobody	EventViews.cs:46:1601 0 -> 1
+both	EventViews.cs:76:2994 holds = rules.Holds.Split(' '); -> ;
+host	EventViews.cs:74:2934 !(game is IEventViews) -> false
+both	EventViews.cs:77:3038 shows = rules.Shows.Split(' '); -> ;
+both	EventViews.cs:78:3147 0 -> 1
+both	EventViews.cs:78:3082 all["showView"] = a => Change(new List<Part>(), Read<PartList>(a[0]).l -> ;
+host	EventViews.cs:78:3157 false -> true
+both	EventViews.cs:82:3358 0 -> 1
+both	EventViews.cs:83:3388 true -> false
+nobody	EventViews.cs:87:3491 != -> ==
+nobody	EventViews.cs:87:3477 isNew |= view != null; -> ;
+both	EventViews.cs:88:3516 view = null; -> ;
+nobody	EventViews.cs:89:3552 ++ -> --
+nobody	EventViews.cs:89:3545 edition++; -> ;
+both	EventViews.cs:96:3726 == -> !=
+both	EventViews.cs:96:3709 != -> ==
+both	EventViews.cs:96:3716  &&  ->  || 
+both	EventViews.cs:96:3735  ||  ->  && 
+both	EventViews.cs:96:3693 isThere = holds != null && (kind == "gone" || IsKind(kind)); -> ;
+both	EventViews.cs:101:3854 >= -> >
+both	EventViews.cs:101:3889 >= -> >
+both	EventViews.cs:101:3858  ||  ->  && 
+both	EventViews.cs:101:3892 0 -> 1
+both	EventViews.cs:101:3857 0 -> 1
+both	EventViews.cs:107:4076 == -> !=
+host	EventViews.cs:107:4097 >= -> >
+host	EventViews.cs:107:4083  ||  ->  && 
+host	EventViews.cs:107:4094 ++ -> --
+both	EventViews.cs:107:4070 parts == null || changes++ >= rules.ViewChangesInFrame -> true
+host	EventViews.cs:107:4070 parts == null || changes++ >= rules.ViewChangesInFrame -> false
+both	EventViews.cs:115:4469 == -> !=
+both	EventViews.cs:115:4465 one == null -> true
+host	EventViews.cs:115:4465 one == null -> false
+host	EventViews.cs:116:4498 throw new ArgumentException("a part is null"); -> ;
+both	EventViews.cs:117:4574 != -> ==
+both	EventViews.cs:117:4565 one.kind != "gone" -> false
+both	EventViews.cs:117:4565 one.kind != "gone" -> true
+both	EventViews.cs:119:4623 Look(one); -> ;
+both	EventViews.cs:120:4687  &&  ->  || 
+both	EventViews.cs:120:4658 !string.IsNullOrEmpty(one.id) && said.Contains(one.id) -> true
+both	EventViews.cs:120:4658 !string.IsNullOrEmpty(one.id) && said.Contains(one.id) -> false
+both	EventViews.cs:121:4738 throw new ArgumentException(Taken(one.id)); -> ;
+both	EventViews.cs:122:4802 said.Add(one.id); -> ;
+nobody	EventViews.cs:124:4854 one.SetAt = passed; -> ;
+both	EventViews.cs:127:4991 == -> !=
+host	EventViews.cs:125:4890 one.First = one.value; -> ;
+both	EventViews.cs:127:4982 one.kind == "gone" -> false
+both	EventViews.cs:127:4982 one.kind == "gone" -> true
+host	EventViews.cs:129:5044 !isChange -> false
+both	EventViews.cs:129:5044 !isChange -> true
+host	EventViews.cs:130:5079 throw new ArgumentException("this game has no part of the kind gone"); -> ;
+nobody	EventViews.cs:131:5180 >= -> >
+nobody	EventViews.cs:131:5183 0 -> 1
+host	EventViews.cs:131:5174 place >= 0 -> false
+blocks	EventViews.cs:131:5174 place >= 0 -> true
+host	EventViews.cs:132:5210 Remove(next, one.id); -> ;
+nobody	EventViews.cs:134:5280  <  ->  <= 
+both	EventViews.cs:134:5275 place < 0 -> false
+nobody	EventViews.cs:134:5283 0 -> 1
+host	EventViews.cs:134:5275 place < 0 -> true
+both	EventViews.cs:135:5306 next.Add(one); -> ;
+host	EventViews.cs:138:5384 string.IsNullOrEmpty(one.@in) -> false
+blocks	EventViews.cs:138:5384 string.IsNullOrEmpty(one.@in) -> true
+host	EventViews.cs:139:5439 one.@in = next[place].@in; -> ;
+blocks	EventViews.cs:143:5644  >  ->  >= 
+both	EventViews.cs:140:5486 next[place] = one; -> ;
+host	EventViews.cs:143:5634 next.Count > rules.ViewParts -> false
+both	EventViews.cs:143:5634 next.Count > rules.ViewParts -> true
+both	EventViews.cs:147:5816 view = next; -> ;
+both	EventViews.cs:148:5849 true -> false
+both	EventViews.cs:146:5791 Check(next); -> ;
+host	EventViews.cs:144:5684 throw new ArgumentException("a view has " + rules.ViewParts + " parts  -> ;
+both	EventViews.cs:148:5841 isNew = true; -> ;
+both	EventViews.cs:155:6037  -  ->  + 
+nobody	EventViews.cs:149:5867 edition++; -> ;
+nobody	EventViews.cs:149:5874 ++ -> --
+nobody	EventViews.cs:155:6024 1 -> 2
+both	EventViews.cs:156:6064 >= -> >
+both	EventViews.cs:155:6040 1 -> 2
+both	EventViews.cs:156:6082 != -> ==
+both	EventViews.cs:156:6068  &&  ->  || 
+both	EventViews.cs:156:6067 0 -> 1
+host	EventViews.cs:166:6441  <  ->  <= 
+host	EventViews.cs:166:6456 ++ -> --
+nobody	EventViews.cs:166:6437 0 -> 1
+host	EventViews.cs:169:6557  &&  ->  || 
+host	EventViews.cs:169:6529 !gone.Contains(one.id ?? "") && !gone.Contains(one.@in ?? "") -> false
+host	EventViews.cs:169:6529 !gone.Contains(one.id ?? "") && !gone.Contains(one.@in ?? "") -> true
+host	EventViews.cs:170:6612 continue; -> ;
+host	EventViews.cs:171:6642 !string.IsNullOrEmpty(one.id) -> false
+nobody	EventViews.cs:171:6642 !string.IsNullOrEmpty(one.id) -> true
+host	EventViews.cs:172:6693 gone.Add(one.id); -> ;
+host	EventViews.cs:173:6727 all.RemoveAt(i--); -> ;
+both	EventViews.cs:180:6873 !IsKind(one.kind) -> false
+both	EventViews.cs:180:6873 !IsKind(one.kind) -> true
+both	EventViews.cs:182:7002 string.IsNullOrEmpty(one.id) -> false
+both	EventViews.cs:182:7002 string.IsNullOrEmpty(one.id) -> true
+both	EventViews.cs:181:6908 throw new ArgumentException("this game has no part of the kind " + one -> ;
+both	EventViews.cs:184:7075 == -> !=
+both	EventViews.cs:184:7099 == -> !=
+both	EventViews.cs:184:7086  ||  ->  && 
+both	EventViews.cs:184:7066 one.kind == "button" || one.kind == "field" -> true
+both	EventViews.cs:184:7066 one.kind == "button" || one.kind == "field" -> false
+both	EventViews.cs:187:7242 == -> !=
+both	EventViews.cs:185:7131 throw new ArgumentException("a " + one.kind + " needs an id"); -> ;
+both	EventViews.cs:187:7229 Name(one.id) == "close" -> false
+both	EventViews.cs:187:7229 Name(one.id) == "close" -> true
+host	EventViews.cs:188:7270 throw new ArgumentException(Taken(one.id)); -> ;
+host	EventViews.cs:189:7326 Text(one.text); -> ;
+both	EventViews.cs:157:6105 i--; -> ;
+nobody	EventViews.cs:190:7397  >  ->  >= 
+both	EventViews.cs:190:7377  &&  ->  || 
+both	EventViews.cs:190:7367 == -> !=
+both	EventViews.cs:190:7358 one.kind == "field" && one.text?.Length > rules.LettersInField -> true
+host	EventViews.cs:190:7358 one.kind == "field" && one.text?.Length > rules.LettersInField -> false
+both	EventViews.cs:192:7566  >  ->  >= 
+both	EventViews.cs:192:7583 != -> ==
+host	EventViews.cs:191:7438 throw new ArgumentException("a field has " + rules.LettersInField + "  -> ;
+both	EventViews.cs:192:7570  &&  ->  || 
+nobody	EventViews.cs:192:7560 false -> true
+both	EventViews.cs:192:7543 Price(one.price, false) > 0 && one.kind != "button" -> true
+nobody	EventViews.cs:192:7569 0 -> 1
+both	EventViews.cs:192:7543 Price(one.price, false) > 0 && one.kind != "button" -> false
+both	EventViews.cs:194:7720  &&  ->  || 
+both	EventViews.cs:194:7686 !string.IsNullOrEmpty(one.picture) && !Has(one.picture) -> true
+both	EventViews.cs:193:7612 throw new ArgumentException("only a button has a price"); -> ;
+host	EventViews.cs:194:7686 !string.IsNullOrEmpty(one.picture) && !Has(one.picture) -> false
+both	EventViews.cs:206:8145  &&  ->  || 
+host	EventViews.cs:195:7759 throw new ArgumentException("load the picture first: " + one.picture); -> ;
+both	EventViews.cs:206:8115 !string.IsNullOrEmpty(one.@in) && !known.TryGetValue(one.@in, out home -> false
+nobody	EventViews.cs:202:8006 0 -> 1
+both	EventViews.cs:206:8115 !string.IsNullOrEmpty(one.@in) && !known.TryGetValue(one.@in, out home -> true
+both	EventViews.cs:208:8311 != -> ==
+both	EventViews.cs:207:8208 throw new ArgumentException("no part before this one has the id " + on -> ;
+both	EventViews.cs:208:8318  &&  ->  || 
+host	EventViews.cs:208:8353  <  ->  <= 
+both	EventViews.cs:208:8306 home != null && Array.IndexOf(holds, home.kind) < 0 -> true
+host	EventViews.cs:208:8356 0 -> 1
+both	EventViews.cs:208:8306 home != null && Array.IndexOf(holds, home.kind) < 0 -> false
+both	EventViews.cs:209:8379 throw new ArgumentException("nothing can stand in a " + home.kind); -> ;
+both	EventViews.cs:210:8480 == -> !=
+host	EventViews.cs:210:8504  +  ->  - 
+nobody	EventViews.cs:210:8490 1 -> 2
+host	EventViews.cs:210:8463 one.Depth = home == null ? 1 : home.Depth + 1; -> ;
+nobody	EventViews.cs:210:8507 1 -> 2
+nobody	EventViews.cs:211:8539  >  ->  >= 
+host	EventViews.cs:211:8530 one.Depth > rules.ViewDepth -> false
+both	EventViews.cs:211:8530 one.Depth > rules.ViewDepth -> true
+both	EventViews.cs:213:8686 !string.IsNullOrEmpty(one.id) -> false
+both	EventViews.cs:214:8737 known[one.id] = one; -> ;
+host	EventViews.cs:212:8579 throw new ArgumentException("the parts stand more than " + rules.ViewD -> ;
+nobody	EventViews.cs:213:8686 !string.IsNullOrEmpty(one.id) -> true
+host	EventViews.cs:215:8774 size += (one.text ?? "").Length; -> ;
+both	EventViews.cs:217:8837 size > rules.LettersInView -> true
+nobody	EventViews.cs:217:8841  >  ->  >= 
+host	EventViews.cs:217:8837 size > rules.LettersInView -> false
+both	EventViews.cs:224:9114  &&  ->  || 
+both	EventViews.cs:224:9136 == -> !=
+host	EventViews.cs:218:8881 throw new ArgumentException("a view has " + rules.LettersInView + " le -> ;
+both	EventViews.cs:224:9127  ||  ->  && 
+both	EventViews.cs:224:9107 isDrawn && (isClosed || view == null) -> true
+both	EventViews.cs:224:9107 isDrawn && (isClosed || view == null) -> false
+both	EventViews.cs:226:9186 false -> true
+host	EventViews.cs:227:9209 player.View = null; -> ;
+both	EventViews.cs:226:9176 isDrawn = false; -> ;
+both	EventViews.cs:228:9245 ((IEventViews)game).ShowView(name, null, null); -> ;
+both	EventViews.cs:230:9330 false -> true
+both	EventViews.cs:231:9358 == -> !=
+both	EventViews.cs:231:9353 view == null -> true
+both	EventViews.cs:231:9353 view == null -> false
+host	EventViews.cs:230:9319 isClosed = false; -> ;
+both	EventViews.cs:232:9391 false -> true
+both	EventViews.cs:234:9523  ||  ->  && 
+both	EventViews.cs:234:9535  &&  ->  || 
+both	EventViews.cs:232:9383 isNew = false; -> ;
+both	EventViews.cs:234:9517 !isNew || !isDrawn && (IsResting || IsBusy) -> false
+both	EventViews.cs:234:9549  ||  ->  && 
+both	EventViews.cs:234:9517 !isNew || !isDrawn && (IsResting || IsBusy) -> true
+both	EventViews.cs:236:9606 false -> true
+both	EventViews.cs:236:9598 isNew = false; -> ;
+both	EventViews.cs:237:9635 true -> false
+both	EventViews.cs:237:9625 isDrawn = true; -> ;
+both	EventViews.cs:243:9877 one.Parts = new List<Part>(); -> ;
+nobody	EventViews.cs:238:9653 player.View = this; -> ;
+both	EventViews.cs:244:9927 !string.IsNullOrEmpty(one.id) -> false
+nobody	EventViews.cs:244:9927 !string.IsNullOrEmpty(one.id) -> true
+both	EventViews.cs:245:9978 homes[one.id] = one; -> ;
+both	EventViews.cs:246:10028 == -> !=
+host	EventViews.cs:246:10019 one.kind == "clock" -> false
+both	EventViews.cs:246:10019 one.kind == "clock" -> true
+host	EventViews.cs:247:10089  -  ->  + 
+nobody	EventViews.cs:247:10099  -  ->  + 
+host	EventViews.cs:247:10115 1000 -> 1001
+host	EventViews.cs:247:10060 one.value = Seconds(one.First - (passed - one.SetAt) / 1000); -> ;
+blocks	EventViews.cs:248:10156 == -> !=
+nobody	EventViews.cs:248:10147 one.kind == "bar" -> false
+blocks	EventViews.cs:248:10147 one.kind == "bar" -> true
+nobody	EventViews.cs:249:10207  >  ->  >= 
+host	EventViews.cs:249:10210 0 -> 1
+nobody	EventViews.cs:249:10234 1 -> 2
+both	EventViews.cs:249:10239 0 -> 1
+nobody	EventViews.cs:249:10186 one.value = one.value > 0 ? Math.Min(one.value, 1) : 0; -> ;
+nobody	EventViews.cs:250:10279  >  ->  >= 
+nobody	EventViews.cs:250:10282 0 -> 1
+nobody	EventViews.cs:250:10306 100 -> 101
+nobody	EventViews.cs:250:10313 1 -> 2
+nobody	EventViews.cs:250:10258 one.share = one.share > 0 ? Math.Min(one.share, 100) : 1; -> ;
+both	EventViews.cs:254:10462 ((IEventViews)game).ShowView(name, root, (id, text) => Used(seen, id,  -> ;
+both	EventViews.cs:251:10332 (string.IsNullOrEmpty(one.@in) ? root : homes[one.@in]).Parts.Add(one) -> ;
+both	EventViews.cs:259:10634 == -> !=
+both	EventViews.cs:259:10652 == -> !=
+nobody	EventViews.cs:259:10641  ||  ->  && 
+nobody	EventViews.cs:259:10659  ||  ->  && 
+host	EventViews.cs:259:10629 view == null || script == null || !isDrawn || isClosed -> false
+nobody	EventViews.cs:259:10671  ||  ->  && 
+both	EventViews.cs:259:10629 view == null || script == null || !isDrawn || isClosed -> true
+host	EventViews.cs:261:10721 text = text ?? ""; -> ;
+both	EventViews.cs:263:10842 == -> !=
+both	EventViews.cs:263:10839 id == "close" -> true
+both	EventViews.cs:263:10839 id == "close" -> false
+host	EventViews.cs:265:10884 view = null; -> ;
+blocks	EventViews.cs:266:10924 true -> false
+blocks	EventViews.cs:266:10913 isClosed = true; -> ;
+nobody	EventViews.cs:267:10953 ++ -> --
+nobody	EventViews.cs:267:10946 edition++; -> ;
+both	EventViews.cs:268:10973 Rest(); -> ;
+both	EventViews.cs:274:11185  <  ->  <= 
+both	EventViews.cs:274:11188 0 -> 1
+host	EventViews.cs:274:11183 at < 0 -> false
+both	EventViews.cs:277:11285 == -> !=
+both	EventViews.cs:274:11183 at < 0 -> true
+both	EventViews.cs:277:11276 one.kind == "button" -> false
+host	EventViews.cs:277:11276 one.kind == "button" -> true
+both	EventViews.cs:280:11519 != -> ==
+nobody	EventViews.cs:280:11510  ||  ->  && 
+nobody	EventViews.cs:280:11501 isPressed || seen != edition -> false
+both	EventViews.cs:282:11583 answer.Price = (int)one.price; -> ;
+both	EventViews.cs:280:11501 isPressed || seen != edition -> true
+host	EventViews.cs:285:11700 touches--; -> ;
+both	EventViews.cs:286:11747 false -> true
+both	EventViews.cs:286:11735 isPressed = false; -> ;
+both	EventViews.cs:288:11823 == -> !=
+nobody	EventViews.cs:288:11797 answer.Still = () => seen == edition; -> ;
+nobody	EventViews.cs:291:11947 >= -> >
+nobody	EventViews.cs:291:11927  &&  ->  || 
+host	EventViews.cs:291:11920 != -> ==
+nobody	EventViews.cs:291:11950 0 -> 1
+nobody	EventViews.cs:291:11894 answer.Still = () => view != null && Place(view, id) >= 0; -> ;
+both	EventViews.cs:292:11973 one.kind == "field" -> false
+both	EventViews.cs:292:11982 == -> !=
+host	EventViews.cs:292:11973 one.kind == "field" -> true
+nobody	EventViews.cs:295:12100  >  ->  >= 
+both	EventViews.cs:295:12089 text.Length > most -> true
+both	EventViews.cs:295:12089 text.Length > most -> false
+blocks	EventViews.cs:296:12188  -  ->  + 
+blocks	EventViews.cs:296:12201  -  ->  + 
+blocks	EventViews.cs:296:12155 0 -> 1
+blocks	EventViews.cs:296:12191 1 -> 2
+nobody	EventViews.cs:296:12204 1 -> 2
+both	EventViews.cs:296:12133 text = text.Substring(0, char.IsHighSurrogate(text[most - 1]) ? most - -> ;
+both	EventViews.cs:298:12326 == -> !=
+blocks	EventViews.cs:298:12321 text == (one.text ?? "") -> false
+host	EventViews.cs:298:12321 text == (one.text ?? "") -> true
+host	EventViews.cs:300:12399 one.text = text; -> ;
+host	EventViews.cs:302:12463 == -> !=
+host	EventViews.cs:304:12549 one.value = place; -> ;
+nobody	EventViews.cs:305:12596 true -> false
+nobody	EventViews.cs:305:12588 isNew = true; -> ;
+host	EventViews.cs:307:12636 Touch(); -> ;
+host	EventViews.cs:310:12795 >= -> >
+host	EventViews.cs:310:12773 != -> ==
+both	EventViews.cs:310:12783  &&  ->  || 
+host	EventViews.cs:310:12770 id != "close" && touches >= rules.TouchesWaiting -> false
+both	EventViews.cs:310:12770 id != "close" && touches >= rules.TouchesWaiting -> true
+both	EventViews.cs:313:12914 Call(answer, ref touches) -> false
+both	EventViews.cs:313:12914 Call(answer, ref touches) -> true
+nobody	EventViews.cs:314:12983 >= -> >
+nobody	EventViews.cs:314:12986 0 -> 1
+both	EventViews.cs:320:13135 isDrawn -> false
+nobody	EventViews.cs:314:12957 isPressed |= answer.Price >= 0; -> ;
+both	EventViews.cs:320:13135 isDrawn -> true
+nobody	EventViews.cs:322:13174 player.View = null; -> ;
+nobody	EventViews.cs:325:13284 view = null; -> ;
+both	EventViews.cs:323:13210 ((IEventViews)game).ShowView(name, null, null); -> ;
+nobody	EventViews.cs:326:13327 false -> true
+nobody	EventViews.cs:326:13309 isNew = isDrawn = false; -> ;
+nobody	EventHost.cs:10:584 true -> false
+nobody	EventHost.cs:11:704 true -> false
+nobody	EventHost.cs:33:1204 0 -> 1
+nobody	EventHost.cs:42:1406 0 -> 1
+nobody	EventHost.cs:67:1969 0 -> 1
+nobody	EventHost.cs:73:2077 0 -> 1
+blocks	EventHost.cs:79:2190 0 -> 1
+blocks	EventHost.cs:95:2671 0 -> 1
+nobody	EventHost.cs:112:3156 0 -> 1
+nobody	EventHost.cs:102:2808 0 -> 1
+nobody	EventHost.cs:113:3198 0 -> 1
+nobody	EventHost.cs:116:3389 0 -> 1
+both	EventHost.cs:190:7772 100 -> 101
+host	EventHost.cs:191:7800 1000 -> 1001
+both	EventHost.cs:192:7829 1 -> 2
+both	EventHost.cs:194:7877 10 -> 11
+host	EventHost.cs:197:8202 0 -> 1
+host	EventHost.cs:200:8489 0 -> 1
+host	EventHost.cs:201:8519 30 -> 31
+host	EventHost.cs:204:8731 5 -> 6
+both	EventHost.cs:205:8768 4000 -> 4001
+host	EventHost.cs:208:8951 20 -> 21
+host	EventHost.cs:209:8989 20000 -> 20001
+host	EventHost.cs:212:9139 20000000 -> 20000001
+host	EventHost.cs:213:9173 16 -> 17
+both	EventHost.cs:214:9212 1000 -> 1001
+both	EventHost.cs:215:9240 4 -> 5
+host	EventHost.cs:219:9378 2 -> 3
+host	EventHost.cs:220:9412 10 -> 11
+both	EventHost.cs:221:9442 4000 -> 4001
+host	EventHost.cs:222:9476 100000 -> 100001
+host	EventHost.cs:223:9515 10 -> 11
+host	EventHost.cs:224:9541 12 -> 13
+host	EventHost.cs:227:9763 600 -> 601
+host	EventHost.cs:228:9801 30 -> 31
+host	EventHost.cs:231:9911 1000 -> 1001
+host	EventHost.cs:232:9947 8 -> 9
+host	EventHost.cs:235:10120 5 -> 6
+host	EventHost.cs:236:10153 5 -> 6
+host	EventHost.cs:239:10326 60 -> 61
+host	EventHost.cs:240:10354 8 -> 9
+host	EventHost.cs:241:10385 10000 -> 10001
+both	EventHost.cs:242:10421 200 -> 201
+host	EventHost.cs:243:10459 20 -> 21
+host	EventHost.cs:246:10575 20 -> 21
+host	EventHost.cs:247:10611 100 -> 101
+host	EventHost.cs:250:10794 30 -> 31
+host	EventHost.cs:251:10824 300 -> 301
+host	EventHost.cs:252:10855 10 -> 11
+host	EventHost.cs:258:11172 3 -> 4
+host	EventHost.cs:255:10992 10 -> 11
+host	EventHost.cs:259:11207 6 -> 7
+both	EventHost.cs:260:11239 30 -> 31
+both	EventHost.cs:261:11275 120 -> 121
+host	EventHost.cs:264:11459 10 -> 11
+host	EventHost.cs:265:11489 10 -> 11
+host	EventHost.cs:266:11520 600 -> 601
+host	EventHost.cs:270:11801 3 -> 4
+host	EventHost.cs:269:11767 60 -> 61
+host	EventHost.cs:273:11993 2 -> 3
+host	EventHost.cs:276:12137 10 -> 11
+host	EventHost.cs:277:12175 20 -> 21
+host	EventHost.cs:298:13266 1 -> 2
+nobody	EventHost.cs:329:14509 1 -> 2
+nobody	EventHost.cs:359:15489 1 -> 2
+nobody	EventHost.cs:387:16518 0 -> 1
+nobody	EventHost.cs:387:16554 4 -> 5
+nobody	EventHost.cs:387:16560 32 -> 33
+both	EventHost.cs:395:16881 this.rules = rules = rules ?? new EventRules(); -> ;
+both	EventHost.cs:394:16851 this.game = game; -> ;
+both	EventHost.cs:396:16941 player = players.GetValue(game, one => new Player()); -> ;
+host	EventHost.cs:393:16815 this.name = Name(name); -> ;
+both	EventHost.cs:404:17384 0 -> 1
+both	EventHost.cs:407:17491 0 -> 1
+nobody	EventHost.cs:397:17007 passed = player.Passed; -> ;
+blocks	EventHost.cs:408:17521 Check(items); -> ;
+host	EventHost.cs:411:17654 0 -> 1
+both	EventHost.cs:411:17674 1 -> 2
+host	EventHost.cs:412:17740 0 -> 1
+both	EventHost.cs:412:17758 1 -> 2
+both	EventHost.cs:415:17881 0 -> 1
+both	EventHost.cs:415:17896 1 -> 2
+both	EventHost.cs:415:17844 ShowOffer(game.Read<Offer>((string)a[0]), (double)a[1]); -> ;
+both	EventHost.cs:420:18050 0 -> 1
+host	EventHost.cs:421:18078 offer?.id == id -> false
+host	EventHost.cs:421:18088 == -> !=
+host	EventHost.cs:421:18078 offer?.id == id -> true
+host	EventHost.cs:423:18141 offer = null; -> ;
+host	EventHost.cs:430:18370 true -> false
+host	EventHost.cs:424:18179 game.HideOffer(this.name, id); -> ;
+host	EventHost.cs:430:18359 hasBadge = true; -> ;
+both	EventHost.cs:431:18441 == -> !=
+both	EventHost.cs:431:18438 1 -> 2
+both	EventHost.cs:431:18432 0 -> 1
+both	EventHost.cs:431:18474 1 -> 2
+host	EventHost.cs:431:18452 1 -> 2
+nobody	EventHost.cs:436:18618 false -> true
+host	EventHost.cs:431:18396 game.ShowBadge(this.name, (string)a[0], a[1] == null ? -1 : Seconds((d -> ;
+nobody	EventHost.cs:436:18607 hasBadge = false; -> ;
+host	EventHost.cs:437:18645 game.HideBadge(this.name); -> ;
+nobody	EventHost.cs:444:18862 Free(); -> ;
+host	EventHost.cs:446:18982 0 -> 1
+host	EventHost.cs:446:19006 1 -> 2
+both	EventHost.cs:451:19196 0 -> 1
+both	EventHost.cs:451:19204 1 -> 2
+both	EventHost.cs:451:19146 Window(Content(game.Read<WindowContent>((string)a[0])), a[1]); -> ;
+both	EventHost.cs:457:19412 0 -> 1
+both	EventHost.cs:457:19422  >  ->  >= 
+both	EventHost.cs:457:19401 ((string)a[0]).Length > rules.LettersSaved -> true
+both	EventHost.cs:457:19401 ((string)a[0]).Length > rules.LettersSaved -> false
+both	EventHost.cs:459:19604 0 -> 1
+both	EventHost.cs:458:19469 throw new ArgumentException("an event keeps " + rules.LettersSaved + " -> ;
+host	EventHost.cs:459:19579 Save("/saved", (string)a[0]); -> ;
+both	EventHost.cs:462:19718 0 -> 1
+host	EventHost.cs:467:19896  <  ->  <= 
+host	EventHost.cs:467:19894 ++ -> --
+host	EventHost.cs:467:19888 sounds++ < rules.SoundsInSecond -> false
+host	EventHost.cs:467:19888 sounds++ < rules.SoundsInSecond -> true
+both	EventHost.cs:468:19970 0 -> 1
+host	EventHost.cs:468:19945 game.PlaySound((string)a[0]); -> ;
+host	EventHost.cs:473:20116  <  ->  <= 
+host	EventHost.cs:473:20114 ++ -> --
+host	EventHost.cs:473:20107 effects++ < rules.EffectsInSecond -> false
+host	EventHost.cs:473:20107 effects++ < rules.EffectsInSecond -> true
+both	EventHost.cs:474:20192 0 -> 1
+host	EventHost.cs:474:20166 game.PlayEffect((string)a[0]); -> ;
+both	EventHost.cs:479:20344 0 -> 1
+host	EventHost.cs:480:20381 >= -> >
+host	EventHost.cs:480:20378 ++ -> --
+host	EventHost.cs:480:20373 found++ >= rules.ProductsInMinute -> false
+both	EventHost.cs:480:20373 found++ >= rules.ProductsInMinute -> true
+both	EventHost.cs:492:20992 != -> ==
+both	EventHost.cs:485:20730 1 -> 2
+host	EventHost.cs:485:20781 0 -> 1
+both	EventHost.cs:492:20995 0 -> 1
+host	EventHost.cs:487:20831 game.FindProducts(ids, got); -> ;
+both	EventHost.cs:492:20974 rules.ServerClock != 0 -> false
+both	EventHost.cs:495:21105 0 -> 1
+host	EventHost.cs:492:20974 rules.ServerClock != 0 -> true
+both	EventHost.cs:496:21135 Check(items); -> ;
+both	EventHost.cs:501:21416 0 -> 1
+both	EventHost.cs:501:21379 all["has"] = a => Has(all, (string)a[0]); -> ;
+both	EventHost.cs:498:21254 Give(Kept(), "once/" + Guid.NewGuid().ToString("N"), items); -> ;
+both	EventHost.cs:503:21477 AddViews(all); -> ;
+both	EventHost.cs:504:21504 AddBlocks(all); -> ;
+both	EventHost.cs:505:21532 AddOutside(all); -> ;
+host	EventHost.cs:502:21433 all["hostVersion"] = a => Host; -> ;
+both	EventHost.cs:507:21588 Functions = new Dictionary<string, Func<object[], object>>(); -> ;
+both	EventHost.cs:506:21561 AddStage(all); -> ;
+both	EventHost.cs:508:21676 == -> !=
+both	EventHost.cs:508:21666 rules.May == null -> false
+both	EventHost.cs:510:21787 Functions[one.Key] = Checked(one.Key, one.Value); -> ;
+host	EventHost.cs:508:21666 rules.May == null -> true
+host	EventHost.cs:514:21985 Functions[one] = Checked(one, f); -> ;
+host	EventHost.cs:515:22109 >= -> >
+host	EventHost.cs:515:22063 != -> ==
+host	EventHost.cs:515:22070  &&  ->  || 
+host	EventHost.cs:515:22112 0 -> 1
+host	EventHost.cs:515:22048 rules.Optional != null && Array.IndexOf(rules.Optional, one) >= 0 -> false
+host	EventHost.cs:515:22048 rules.Optional != null && Array.IndexOf(rules.Optional, one) >= 0 -> true
+both	EventHost.cs:526:22908 0 -> 1
+both	EventHost.cs:529:22970 isOver -> true
+both	EventHost.cs:520:22475 throw new InvalidOperationException("this game has no " + one + ", and -> ;
+blocks	EventHost.cs:529:22970 isOver -> false
+both	EventHost.cs:539:23373 == -> !=
+blocks	EventHost.cs:530:22998 throw new InvalidOperationException("the event is over"); -> ;
+both	EventHost.cs:531:23072 Look(takes, a); -> ;
+both	EventHost.cs:539:23356  &&  ->  || 
+host	EventHost.cs:539:23352 != -> ==
+both	EventHost.cs:539:23334 rules.ServerClock != 0 && script.Clock == null -> true
+host	EventHost.cs:539:23355 0 -> 1
+host	EventHost.cs:539:23334 rules.ServerClock != 0 && script.Clock == null -> false
+both	EventHost.cs:543:23575 this.script = script; -> ;
+nobody	EventHost.cs:544:23609 passed = Math.Max(passed, player.Passed); -> ;
+host	EventHost.cs:546:23787 == -> !=
+host	EventHost.cs:546:23767 player.Window?.name == name -> false
+nobody	EventHost.cs:546:23767 player.Window?.name == name -> true
+host	EventHost.cs:547:23812 player.Window = null; -> ;
+host	EventHost.cs:548:23868 == -> !=
+nobody	EventHost.cs:548:23850 player.View?.name == name -> true
+host	EventHost.cs:548:23850 player.View?.name == name -> false
+both	EventHost.cs:550:23942 true -> false
+both	EventHost.cs:550:23925 script.MayWait = true; -> ;
+host	EventHost.cs:549:23893 player.View = null; -> ;
+both	EventHost.cs:552:24016 GoOn(Kept()); -> ;
+host	EventHost.cs:558:24330 == -> !=
+nobody	EventHost.cs:558:24337  ||  ->  && 
+nobody	EventHost.cs:558:24323 script == null || !script.Has("touched") -> false
+host	EventHost.cs:558:24323 script == null || !script.Has("touched") -> true
+host	EventHost.cs:560:24401 Touch(); -> ;
+nobody	EventHost.cs:561:24422 script.Call("touched"); -> ;
+host	EventHost.cs:567:24552 player.RestUntil = passed; -> ;
+host	EventHost.cs:568:24612  +  ->  - 
+both	EventHost.cs:569:24665 false -> true
+host	EventHost.cs:568:24591 touchedUntil = passed + rules.SecondsToPay * 1000.0; -> ;
+host	EventHost.cs:569:24656 saidNo = false; -> ;
+both	EventHost.cs:581:25008 != -> ==
+both	EventHost.cs:575:24806  +  ->  - 
+both	EventHost.cs:581:25041 != -> ==
+both	EventHost.cs:575:24781 player.RestUntil = passed + rules.SecondsAfterClose * 1000.0; -> ;
+host	EventHost.cs:581:25015  ||  ->  && 
+both	EventHost.cs:586:25127  <  ->  <= 
+host	EventHost.cs:594:25759 == -> !=
+host	EventHost.cs:594:25824 == -> !=
+nobody	EventHost.cs:594:25766  ||  ->  && 
+host	EventHost.cs:594:25792  ||  ->  && 
+host	EventHost.cs:594:25810  ||  ->  && 
+host	EventHost.cs:594:25752 script == null || !(e is ScriptException || e is WasmTrap) || e.Messag -> false
+host	EventHost.cs:594:25752 script == null || !(e is ScriptException || e is WasmTrap) || e.Messag -> true
+host	EventHost.cs:601:26066 game.Load(key) == now -> false
+host	EventHost.cs:601:26081 == -> !=
+host	EventHost.cs:601:26066 game.Load(key) == now -> true
+host	EventHost.cs:603:26133 game.Save(key, now); -> ;
+nobody	EventHost.cs:617:26610 86400000 -> 86400001
+both	EventHost.cs:622:26705 != -> ==
+nobody	EventHost.cs:624:26796 1970 -> 1971
+nobody	EventHost.cs:624:26802 1 -> 2
+nobody	EventHost.cs:624:26805 1 -> 2
+host	EventHost.cs:628:26996 3 -> 4
+nobody	EventHost.cs:639:27253 1 -> 2
+both	EventHost.cs:698:29484 point < 0 -> false
+nobody	EventHost.cs:664:28133 1 -> 2
+nobody	EventHost.cs:698:29489  <  ->  <= 
+nobody	EventHost.cs:698:29492 0 -> 1
+both	EventHost.cs:698:29484 point < 0 -> true
+both	EventHost.cs:700:29580 0 -> 1
+both	EventHost.cs:701:29636 1 -> 2
+both	EventHost.cs:701:29633  +  ->  - 
+both	EventHost.cs:703:29693 == -> !=
+both	EventHost.cs:703:29690 of == "showView" -> true
+both	EventHost.cs:702:29667 false -> true
+both	EventHost.cs:703:29690 of == "showView" -> false
+both	EventHost.cs:705:29775 == -> !=
+both	EventHost.cs:705:29772 of == "happened" -> false
+both	EventHost.cs:704:29724 HasPart(one, ref isThere); -> ;
+both	EventHost.cs:706:29806 HasHappening(one, ref isThere); -> ;
+nobody	EventHost.cs:705:29772 of == "happened" -> true
+host	EventHost.cs:714:30085 != -> ==
+host	EventHost.cs:714:30077 one.Day != day -> false
+host	EventHost.cs:714:30077 one.Day != day -> true
+host	EventHost.cs:716:30123 one.Day = day; -> ;
+nobody	EventHost.cs:718:30265  >  ->  >= 
+host	EventHost.cs:718:30240 == -> !=
+both	EventHost.cs:718:30237 0 -> 1
+nobody	EventHost.cs:718:30268 1 -> 2
+nobody	EventHost.cs:718:30290 1 -> 2
+nobody	EventHost.cs:718:30316 0 -> 1
+host	EventHost.cs:718:30324 0 -> 1
+host	EventHost.cs:718:30224 one.Of = old[0] == day + "" && old.Length > 1 && int.TryParse(old[1],  -> ;
+host	EventHost.cs:720:30364 >= -> >
+both	EventHost.cs:720:30357 one.Of >= most -> false
+host	EventHost.cs:720:30357 one.Of >= most -> true
+both	EventHost.cs:721:30396 false -> true
+host	EventHost.cs:722:30436 == -> !=
+both	EventHost.cs:722:30425 ++ -> --
+host	EventHost.cs:722:30439 0 -> 1
+both	EventHost.cs:722:30419 one.Of++ % ahead == 0 -> false
+both	EventHost.cs:722:30419 one.Of++ % ahead == 0 -> true
+host	EventHost.cs:723:30496  +  ->  - 
+host	EventHost.cs:723:30504  -  ->  + 
+host	EventHost.cs:723:30507 1 -> 2
+host	EventHost.cs:723:30458 game.Save(one.Key, day + " " + (one.Of + ahead - 1)); -> ;
+host	EventHost.cs:724:30531 true -> false
+both	EventHost.cs:734:30749 !script.Has(one.Function) -> true
+nobody	EventHost.cs:734:30749 !script.Has(one.Function) -> false
+nobody	EventHost.cs:735:30799 false -> true
+host	EventHost.cs:736:30823 ++ -> --
+both	EventHost.cs:744:31080 == -> !=
+host	EventHost.cs:736:30818 count++; -> ;
+both	EventHost.cs:737:30839 answers.Enqueue(one); -> ;
+host	EventHost.cs:738:30880 true -> false
+both	EventHost.cs:744:31073 script == null -> true
+both	EventHost.cs:744:31073 script == null -> false
+host	EventHost.cs:746:31154 >= -> >
+host	EventHost.cs:746:31157 1000 -> 1001
+host	EventHost.cs:746:31129 (second += milliseconds) >= 1000 -> false
+nobody	EventHost.cs:746:31129 (second += milliseconds) >= 1000 -> true
+nobody	EventHost.cs:748:31202 0 -> 1
+nobody	EventHost.cs:748:31193 second = 0; -> ;
+nobody	EventHost.cs:749:31240 0 -> 1
+host	EventHost.cs:749:31221 sounds = effects = 0; -> ;
+host	EventHost.cs:751:31298 >= -> >
+host	EventHost.cs:751:31301 60000 -> 60001
+host	EventHost.cs:751:31273 (minute += milliseconds) >= 60000 -> false
+nobody	EventHost.cs:751:31273 (minute += milliseconds) >= 60000 -> true
+nobody	EventHost.cs:753:31347 0 -> 1
+nobody	EventHost.cs:753:31338 minute = 0; -> ;
+nobody	EventHost.cs:754:31392 0 -> 1
+both	EventHost.cs:756:31445  -  ->  + 
+host	EventHost.cs:754:31366 asked = found = tracked = 0; -> ;
+host	EventHost.cs:756:31453 >= -> >
+host	EventHost.cs:756:31448 1 -> 2
+host	EventHost.cs:756:31456 0 -> 1
+host	EventHost.cs:757:31516 <= -> <
+nobody	EventHost.cs:757:31519 0 -> 1
+host	EventHost.cs:757:31484 (waits[i].Left -= milliseconds) <= 0 -> false
+host	EventHost.cs:757:31484 (waits[i].Left -= milliseconds) <= 0 -> true
+host	EventHost.cs:758:31542 waits[i].End(); -> ;
+host	EventHost.cs:759:31607 0 -> 1
+both	EventHost.cs:762:31729 != -> ==
+both	EventHost.cs:759:31570 saves = letters = changes = staged = 0; -> ;
+host	EventHost.cs:760:31622 passed += milliseconds; -> ;
+host	EventHost.cs:761:31658 player.Passed = Math.Max(player.Passed, passed); -> ;
+both	EventHost.cs:762:31736  &&  ->  || 
+both	EventHost.cs:762:31750  &&  ->  || 
+both	EventHost.cs:762:31723 later != null && !IsResting && !IsBusy -> true
+host	EventHost.cs:762:31723 later != null && !IsResting && !IsBusy -> false
+host	EventHost.cs:765:31830 later = null; -> ;
+host	EventHost.cs:766:31860 open(); -> ;
+both	EventHost.cs:770:32145  >  ->  >= 
+nobody	EventHost.cs:770:32191  <  ->  <= 
+both	EventHost.cs:770:32149  &&  ->  || 
+both	EventHost.cs:770:32160 != -> ==
+both	EventHost.cs:770:32167  &&  ->  || 
+nobody	EventHost.cs:770:32183  -  ->  + 
+both	EventHost.cs:770:32148 0 -> 1
+both	EventHost.cs:774:32345 != -> ==
+both	EventHost.cs:774:32352  &&  ->  || 
+both	EventHost.cs:774:32335 one.Still != null && !one.Still() -> true
+both	EventHost.cs:773:32295 one.Then?.Invoke(); -> ;
+host	EventHost.cs:774:32335 one.Still != null && !one.Still() -> false
+host	EventHost.cs:775:32390 continue; -> ;
+both	EventHost.cs:776:32420 one.Price >= 0 -> false
+host	EventHost.cs:776:32430 >= -> >
+host	EventHost.cs:776:32433 0 -> 1
+nobody	EventHost.cs:776:32420 one.Price >= 0 -> true
+nobody	EventHost.cs:778:32495 0 -> 1
+nobody	EventHost.cs:778:32492  >  ->  >= 
+nobody	EventHost.cs:778:32512 1 -> 2
+both	EventHost.cs:778:32474 agreed = one.Price > 0 ? one.Price : -1; -> ;
+blocks	EventHost.cs:779:32535 agreedUntil = passed + rules.SecondsToPay * 1000.0; -> ;
+both	EventHost.cs:779:32555  +  ->  - 
+both	EventHost.cs:782:32681 != -> ==
+both	EventHost.cs:782:32677 why != null -> true
+both	EventHost.cs:784:32776 == -> !=
+host	EventHost.cs:782:32677 why != null -> false
+host	EventHost.cs:783:32710 script.Refuse(one.Id, why); -> ;
+both	EventHost.cs:784:32763 one.Function == null -> false
+both	EventHost.cs:784:32763 one.Function == null -> true
+both	EventHost.cs:785:32805 script.Answer(one.Id, one.Value); -> ;
+both	EventHost.cs:790:33029 Array.Resize(ref a, Math.Min(a.Length, script.Takes(one.Function))); -> ;
+both	EventHost.cs:791:33118 script.Call(one.Function, a); -> ;
+nobody	EventHost.cs:794:33234  -  ->  + 
+host	EventHost.cs:794:33192 script?.Advance(milliseconds, script.Steps - begin); -> ;
+both	EventHost.cs:795:33257 Redraw(); -> ;
+host	EventHost.cs:801:33416 isOver -> false
+both	EventHost.cs:801:33416 isOver -> true
+both	EventHost.cs:803:33469 true -> false
+both	EventHost.cs:803:33460 isOver = true; -> ;
+host	EventHost.cs:804:33487 script = null; -> ;
+host	EventHost.cs:805:33518 hasBadge -> false
+both	EventHost.cs:805:33518 hasBadge -> true
+host	EventHost.cs:806:33544 game.HideBadge(name); -> ;
+both	EventHost.cs:807:33588 != -> ==
+both	EventHost.cs:807:33582 offer != null -> true
+nobody	EventHost.cs:807:33582 offer != null -> false
+nobody	EventHost.cs:808:33613 game.HideOffer(name, offer.id); -> ;
+nobody	EventHost.cs:809:33657 offer = null; -> ;
+both	EventHost.cs:810:33701 == -> !=
+host	EventHost.cs:810:33687 player.Window == this -> false
+both	EventHost.cs:810:33687 player.Window == this -> true
+nobody	EventHost.cs:812:33740 player.Window = null; -> ;
+host	EventHost.cs:813:33778 game.ShowWindow(name, null, null); -> ;
+both	EventHost.cs:815:33839 ClearView(); -> ;
+nobody	EventHost.cs:816:33864 later = null; -> ;
+host	EventHost.cs:817:33890 ClearStage(); -> ;
+nobody	EventHost.cs:818:33916 answers.Clear(); -> ;
+nobody	EventHost.cs:819:33945 waits.Clear(); -> ;
+host	EventHost.cs:821:34063 == -> !=
+host	EventHost.cs:821:34053 one.Value == null -> false
+host	EventHost.cs:821:34053 one.Value == null -> true
+host	EventHost.cs:822:34092 game.DropPicture(one.Key); -> ;
+nobody	EventHost.cs:823:34131 pictures.Clear(); -> ;
+host	EventHost.cs:841:34655 waits.Remove(wait) -> false
+host	EventHost.cs:841:34655 waits.Remove(wait) -> true
+host	EventHost.cs:842:34695 answer(value); -> ;
+host	EventHost.cs:844:34737 wait.End = () => got(null); -> ;
+host	EventHost.cs:845:34777 waits.Add(wait); -> ;
+both	EventHost.cs:852:35014 != -> ==
+both	EventHost.cs:852:35007 script != null -> false
+nobody	EventHost.cs:850:34978 1 -> 2
+nobody	EventHost.cs:852:35007 script != null -> true
+nobody	EventHost.cs:865:35369 0 -> 1
+blocks	EventHost.cs:865:35393 1 -> 2
+blocks	EventHost.cs:865:35402 2 -> 3
+both	EventHost.cs:871:35489 window -> true
+both	EventHost.cs:871:35489 window -> false
+both	EventHost.cs:872:35513 throw new InvalidOperationException("a window of this event is open al -> ;
+host	EventHost.cs:879:35791  <  ->  <= 
+host	EventHost.cs:879:35826 == -> !=
+host	EventHost.cs:879:35794 0 -> 1
+host	EventHost.cs:879:35829 0 -> 1
+nobody	EventHost.cs:879:35854 0 -> 1
+both	EventHost.cs:885:35967 Free(); -> ;
+both	EventHost.cs:886:35996 true -> false
+both	EventHost.cs:886:35987 window = true; -> ;
+both	EventHost.cs:887:36026 true -> false
+host	EventHost.cs:891:36197 player.Window = this; -> ;
+host	EventHost.cs:897:36435  ||  ->  && 
+both	EventHost.cs:897:36430 !open || isOver -> true
+host	EventHost.cs:897:36430 !open || isOver -> false
+both	EventHost.cs:899:36523 false -> true
+both	EventHost.cs:899:36507 open = window = false; -> ;
+host	EventHost.cs:900:36554 player.Window = null; -> ;
+both	EventHost.cs:901:36609  <  ->  <= 
+both	EventHost.cs:901:36612 0 -> 1
+host	EventHost.cs:901:36604 place < 0 -> false
+both	EventHost.cs:901:36604 place < 0 -> true
+host	EventHost.cs:902:36643 Rest(); -> ;
+host	EventHost.cs:904:36708 Touch(); -> ;
+both	EventHost.cs:905:36741 then(place); -> ;
+nobody	EventHost.cs:910:36860 open -> false
+nobody	EventHost.cs:910:36860 open -> true
+nobody	EventHost.cs:912:36928 false -> true
+nobody	EventHost.cs:912:36912 open = window = false; -> ;
+nobody	EventHost.cs:913:36959 player.Window = null; -> ;
+nobody	EventHost.cs:915:37023 throw; -> ;
+host	EventHost.cs:918:37088  ||  ->  && 
+both	EventHost.cs:918:37079 IsResting || IsBusy -> true
+host	EventHost.cs:918:37079 IsResting || IsBusy -> false
+both	EventHost.cs:921:37162 now(); -> ;
+host	EventHost.cs:919:37116 later = now; -> ;
+both	EventHost.cs:929:37426 == -> !=
+nobody	EventHost.cs:929:37446 <= -> <
+both	EventHost.cs:929:37435  &&  ->  || 
+both	EventHost.cs:929:37420 price == agreed && passed <= agreedUntil -> false
+both	EventHost.cs:929:37420 price == agreed && passed <= agreedUntil -> true
+nobody	EventHost.cs:930:37488 1 -> 2
+both	EventHost.cs:930:37478 agreed = -1; -> ;
+host	EventHost.cs:931:37517  >  ->  >= 
+host	EventHost.cs:931:37544  -  ->  + 
+both	EventHost.cs:931:37512 price > rules.CoinsWithoutAsking - taken -> false
+both	EventHost.cs:931:37512 price > rules.CoinsWithoutAsking - taken -> true
+host	EventHost.cs:934:37627 taken += price; -> ;
+both	EventHost.cs:935:37655 Take(price); -> ;
+both	EventHost.cs:942:37851 saidNo -> true
+both	EventHost.cs:942:37851 saidNo -> false
+both	EventHost.cs:943:37875 throw new InvalidOperationException(no); -> ;
+nobody	EventHost.cs:944:37928 Free(); -> ;
+host	EventHost.cs:947:38061 0 -> 1
+nobody	EventHost.cs:947:38066 1 -> 2
+blocks	EventHost.cs:950:38148  <  ->  <= 
+blocks	EventHost.cs:950:38151 0 -> 1
+both	EventHost.cs:950:38134 saidNo = place < 0; -> ;
+both	EventHost.cs:951:38185 != -> ==
+both	EventHost.cs:951:38178 script != null -> false
+nobody	EventHost.cs:951:38178 script != null -> true
+both	EventHost.cs:952:38291 == -> !=
+host	EventHost.cs:952:38294 0 -> 1
+both	EventHost.cs:961:38497  ||  ->  && 
+nobody	EventHost.cs:961:38506  >  ->  >= 
+both	EventHost.cs:961:38493 !yes || price > game.Coins -> false
+host	EventHost.cs:961:38493 !yes || price > game.Coins -> true
+both	EventHost.cs:970:38743  -  ->  + 
+host	EventHost.cs:963:38572 Take(price); -> ;
+both	EventHost.cs:970:38751 >= -> >
+both	EventHost.cs:970:38746 1 -> 2
+both	EventHost.cs:970:38754 0 -> 1
+nobody	EventHost.cs:971:38797  <  ->  <= 
+nobody	EventHost.cs:971:38782 stores[i].Until < now -> false
+both	EventHost.cs:971:38782 stores[i].Until < now -> true
+nobody	EventHost.cs:972:38825 stores.RemoveAt(i); -> ;
+both	EventHost.cs:973:38885 == -> !=
+both	EventHost.cs:973:38870 stores[i].Game == game -> false
+nobody	EventHost.cs:973:38870 stores[i].Game == game -> true
+host	EventHost.cs:976:39088  ||  ->  && 
+both	EventHost.cs:974:38914 throw new InvalidOperationException("the store is open already"); -> ;
+both	EventHost.cs:976:39082 saidNo || IsResting -> true
+both	EventHost.cs:976:39082 saidNo || IsResting -> false
+blocks	EventHost.cs:978:39141 1 -> 2
+nobody	EventHost.cs:978:39133 Later(a[1], "cancelled"); -> ;
+both	EventHost.cs:982:39310 stores.Add(store); -> ;
+host	EventHost.cs:987:39473 stores.Remove(store); -> ;
+both	EventHost.cs:988:39521 == -> !=
+both	EventHost.cs:988:39519 r == "cancelled" -> false
+host	EventHost.cs:988:39519 r == "cancelled" -> true
+host	EventHost.cs:990:39592 true -> false
+host	EventHost.cs:990:39583 saidNo = true; -> ;
+nobody	EventHost.cs:991:39622 Rest(); -> ;
+host	EventHost.cs:993:39686 == -> !=
+host	EventHost.cs:993:39703 == -> !=
+both	EventHost.cs:993:39680 1 -> 2
+host	EventHost.cs:993:39697  ||  ->  && 
+both	EventHost.cs:995:39790 0 -> 1
+host	EventHost.cs:993:39672 Later(a[1], r == "bought" || r == "cancelled" ? r : "failed"); -> ;
+nobody	EventHost.cs:997:39837 stores.Remove(store); -> ;
+host	EventHost.cs:998:39879 got(r); -> ;
+nobody	EventHost.cs:1003:39969 stores.Remove(store); -> ;
+nobody	EventHost.cs:1004:40007 throw; -> ;
+blocks	EventHost.cs:1011:40133 Text(w.title); -> ;

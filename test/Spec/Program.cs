@@ -303,6 +303,16 @@ static class Program
             return r.ToString();
         }
 
+        // A module that needs a part which is not in this build says the name of the part, and nothing else happens.
+        void Lacks(string name)
+        {
+            try
+            {
+                new Module(File.ReadAllBytes(Path.Combine(folder, file, name)));
+            }
+            catch (WasmTrap e) when (e.Message.IndexOf("WASM_", StringComparison.Ordinal) >= 0) { }
+        }
+
         Module Read(string name)
         {
             var m = new Module(File.ReadAllBytes(Path.Combine(folder, file, name)));
@@ -364,6 +374,7 @@ static class Program
                         absent[""] = absent[name] = missing;
                         if (missing != "")
                         {
+                            Lacks(f[2]);
                             LeaveOut(missing);
                             return;
                         }
@@ -472,6 +483,21 @@ static class Program
 
         void Refuse(string[] f)
         {
+#if WASM_NO_VALIDATOR
+            if (f[3] == "invalid" || f[3] == "malformed")
+            {
+                known.Remove(file + ":" + line);
+                LeaveOut("the validator");
+                return;
+            }
+#endif
+#if WASM_SWITCHING
+            if (f[4] == "non-empty tag result type")
+            {
+                LeaveOut("a tag may have results with WASM_SWITCHING");
+                return;
+            }
+#endif
             try
             {
                 Module m = Read(f[2]);

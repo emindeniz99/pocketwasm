@@ -190,6 +190,7 @@ namespace Tests
             );
         }
 
+#if !WASM_NO_GUEST_PLUGINS
         static Instance Start(Module module, Scene scene, byte[]? state = null)
         {
             Imports imports = scene.AddTo(new Imports(), new GuestHost { MostObjects = 300 });
@@ -387,6 +388,7 @@ namespace Tests
                 Same(guest.Call("hp", one.Key), (long)one.Value, "a foe that stayed");
             Is(held.Count > 100, "foes that stayed: " + held.Count);
         }
+#endif
 #endif
     }
 }

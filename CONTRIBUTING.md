@@ -18,8 +18,9 @@ You need Linux, or macOS with bash 4 or newer, and:
 On a Mac: `brew install bash coreutils ninja`, and `$(brew --prefix)/opt/coreutils/libexec/gnubin` first on the `PATH`. Apple's clang has no WebAssembly, so take clang and lld of [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) 24 or of `brew install llvm lld`, and put them before Apple's.
 
 ```sh
-test/check.sh                  # everything on .NET, ten minutes with 4 cores; the first time also 1.5 GB of downloads
+test/check.sh                  # everything on .NET, 20 minutes with 4 cores; the first time also 1.5 GB of downloads
 test/check.sh core spec        # parts of it: test/check.sh -help
+LONG=1 test/check.sh           # before a release: random tests with all their seeds
 tools/format.sh                # gives the C# its form; the check looks whether it did
 ```
 
@@ -36,6 +37,7 @@ The part `languages` takes up to 10 GB below `~/.cache/csharp-wasm-core-tests`; 
 | `proof` | proofs about Tiny with Z3, for all inputs: [what is proven and what is not](proof/numbers.md). After a change of the compiler, the main loop, the numbers, the memory or the validator |
 | `test/Sanitizers/run.sh`, `test/Fuzz/run.sh TARGET`, `test/Faults/memory.py` | clang's sanitizers over the machine code of Unity, an hour of fuzzing for one target, faults on a device without memory: [proof/tools.md](proof/tools.md) |
 | `test/Faults/plant.py`, `hosts.py`, `components.py`, `browser.py` | do the tests notice faults? The first takes an hour, the second needs go. Nothing beside them, for a slow test looks like one that noticed something |
+| `test/Faults/table.py` | which tests notice which fault, all of them: before you join or drop a test. Hours. [What it said](docs/research/2026-12-28-fewer-tests.md) |
 | `tools/scripts/test/run.sh` | events in TypeScript and the panel; after `npm ci --ignore-scripts` in `tools/scripts`, and in its `panel` with [Playwright](https://playwright.dev) |
 | `tools/sizes.py` | measures what each part adds to a game and writes all tables that show it, ten minutes. `tools/sizes.py check` fails when they are of another core |
 | `bench/size.sh`, `bench/speed.sh` | two states of the core side by side: what they add, and how fast they are |
