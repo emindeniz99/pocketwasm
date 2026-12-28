@@ -63,8 +63,8 @@ namespace WasmCore
             r.Append(Kind).Append(": ").Append(Message).Append('\n');
             if (Way != null)
             {
-                Module module = Way.Outermost?.Module;
-                if (module != null && module.Name != null)
+                Module module = Way.Outermost.Module;
+                if (module.Name != null)
                     r.Append("module: ").Append(module.Name).Append('\n');
                 if (Way.Steps >= 0)
                     r.Append("steps: ").Append(Way.Steps).Append('\n');

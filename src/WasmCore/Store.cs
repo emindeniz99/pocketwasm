@@ -651,7 +651,7 @@ namespace WasmCore
         {
 #if !WASM_NO_TRACES
             // A tail call has no place: its function is over.
-            where = pc == 0 ? 0 : f.Address;
+            where = With.TailCalls && pc == 0 ? 0 : f.Address;
             place = pc;
 #endif
             Fuel -= pc;

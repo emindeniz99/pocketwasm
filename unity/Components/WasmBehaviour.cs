@@ -1068,9 +1068,9 @@ namespace WasmCore
             {
                 lines += 1 + line.Length / 200;
                 if (stream == 2)
-                    Debug.LogWarning(ModuleName + ": " + line, this);
+                    Debug.LogWarning(ModuleName + ": " + line.ToString(), this);
                 else
-                    Debug.Log(ModuleName + ": " + line, this);
+                    Debug.Log(ModuleName + ": " + line.ToString(), this);
             }
             line.Length = 0;
         }
