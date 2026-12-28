@@ -35,6 +35,22 @@ Before the release, each with a short design and its cost in KB:
 
 After the release, all four: a debugger for scripts, a saved script that goes on in the running game of the editor, the slow functions of a script, and a player's failure played again on a computer. The last one may need something in the app that records, so this is looked at now.
 
+## Those who send new code to phones each day
+
+The same evening we looked at [Expo's updates](https://docs.expo.dev/eas-update/rollouts/), [Shorebird](https://docs.shorebird.dev/code-push/rollback/), [Shopify Functions](https://shopify.dev/docs/apps/build/functions/test-debug-functions) and [Firebase Remote Config](https://firebase.google.com/docs/remote-config/rollouts), from their pages and without trying them. **Nothing among it has to be in the app that is not there or decided above.**
+
+| What they have | Here |
+|---|---|
+| some players first, the version before for the others, a way back, also to what came with the app | [the kit](../live-game.md) has it, `ComesWith` for the last |
+| an update only for apps that fit it | the skip above. Expo compares a version, Shorebird a release; here the file itself says what it needs |
+| testers get it before the players | a second folder on the server, for a game that knows its testers: a sentence on the page |
+| the failure of a player played again on a computer | Shopify has it for its WebAssembly, and shows what a run was given only to who may see that data. So the report here needs a rule for private values |
+| a rollout that stops when too many phones report | later, a script on the server that reads the reports |
+| only the difference between two versions is sent | no: a plugin has some KB, and an engine changes seldom |
+| players of one country or language | no: the plugin asks the game and ends |
+
+**Our own JavaScript engine in C#** (`projects/csharp-js-engine`) has the tools that this page puts after the release: breakpoints in VS Code, a line typed into the running game, a profiler and a count of objects, in the editor and in development builds. Take their form from there, and do not think of a new one.
+
 ## Not here, and why
 
 - **Delegates, events, `ref`, `out`, operators, dictionaries in a class with `[Guest]`:** a method in front of them does the same, and the types then stay the same in all languages.
