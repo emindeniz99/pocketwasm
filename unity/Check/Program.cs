@@ -2178,7 +2178,8 @@ static class Program
             int frames = 1;
             for (Frames(1); b.Instance == null && b.Error == null && frames < 20000; frames++)
             {
-                System.Threading.Thread.Sleep(b.Source == WasmSource.Asset ? 0 : 1);
+                // The other thread may wait for a processor.
+                System.Threading.Thread.Sleep(frames % 5 == 0 ? 1 : 0);
                 Frames(1);
             }
             return frames;

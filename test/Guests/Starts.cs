@@ -74,7 +74,7 @@ namespace Tests
                         Is(Fails(() => s.Run("")) is InvalidOperationException, l.Name + ", a script in the middle");
                         Is(Fails(s.Remember) is InvalidOperationException, l.Name + ", Remember in the middle");
                     });
-                    Is(frames > 20, l.Name + ", a start in " + frames + " frames");
+                    Is(frames > 5, l.Name + ", a start in " + frames + " frames");
                 }
                 else
                 {
