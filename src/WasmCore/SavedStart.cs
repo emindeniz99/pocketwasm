@@ -48,8 +48,49 @@ namespace WasmCore
             Action<Instance> again = null
         )
         {
+            Instance instance = Continue(module, imports, store, again);
+            if (instance != null)
+                return instance;
+            instance = new Instance(module, imports, store());
+            first(instance);
+            Keep(instance);
+            return instance;
+        }
+
+        // What Prepare has made, and what it took from the game.
+        Instance ready;
+        Instance.State had;
+
+        /// <summary>Does ahead what <see cref="Start"/> and <see cref="Continue"/> do with the file, which then have next to nothing to do. It can run on another thread, for no function of the module or of the game runs in it. Until it is done nobody else may use this object, the module, the imports and the store.</summary>
+        public void Prepare(Module module, Imports imports, Func<Store> store)
+        {
+            ready = null;
+            Find(module, imports, store, null);
+        }
+
+        /// <summary>The first half of <see cref="Start"/>: an instance that goes on from the file, or null when there is none of use. Then start one yourself, also over many frames, and call <see cref="Keep"/> when it is done.</summary>
+        public Instance Continue(Module module, Imports imports, Func<Store> store, Action<Instance> again = null)
+        {
             WasSaved = false;
             NotSaved = null;
+            Instance instance = ready;
+            ready = null;
+            if (instance == null)
+            {
+                Find(module, imports, store, again);
+                instance = ready;
+                ready = null;
+            }
+            // One of Prepare that again refuses is not read a second time.
+            else if (!Goes(instance, again))
+                instance = null;
+            had = null;
+            WasSaved = instance != null;
+            return instance;
+        }
+
+        void Find(Module module, Imports imports, Func<Store> store, Action<Instance> again)
+        {
             Instance instance = null;
             try
             {
@@ -57,7 +98,7 @@ namespace WasmCore
                 {
                     if (found != version)
                         return false;
-                    Instance.State had;
+                    instance = null;
                     try
                     {
                         instance = Instance.Continue(state, module, imports, store(), out had);
@@ -67,25 +108,38 @@ namespace WasmCore
                     {
                         return false;
                     }
-                    try
+                    if (!Goes(instance, again))
                     {
-                        again?.Invoke(instance);
-                        return true;
-                    }
-                    catch (WasmTrap)
-                    {
-                        instance.Leave(had);
                         instance = null;
                         return false;
                     }
+                    ready = instance;
+                    return true;
                 });
             }
             // The device has no memory to read the file. While again runs there is an instance, and an exception of the game passes to it.
             catch (OutOfMemoryException) when (instance == null) { }
-            if (WasSaved = instance != null)
-                return instance;
-            instance = new Instance(module, imports, store());
-            first(instance);
+        }
+
+        bool Goes(Instance instance, Action<Instance> again)
+        {
+            try
+            {
+                again?.Invoke(instance);
+                return true;
+            }
+            catch (WasmTrap)
+            {
+                instance.Leave(had);
+                return false;
+            }
+        }
+
+        /// <summary>The second half of <see cref="Start"/>: saves the state of an instance that has started, for the next start. <see cref="NotSaved"/> says when it could not.</summary>
+        public void Keep(Instance instance)
+        {
+            Fail.IfNull(instance, nameof(instance));
+            NotSaved = null;
             // None of the files there is of use, so whichever goes is no loss.
             try
             {
@@ -96,7 +150,6 @@ namespace WasmCore
             {
                 NotSaved = e;
             }
-            return instance;
         }
     }
 }

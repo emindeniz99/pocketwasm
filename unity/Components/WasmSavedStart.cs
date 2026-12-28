@@ -29,6 +29,11 @@ namespace WasmCore
         /// <summary>What else to do at the first start, such as to load a library. Set it before the first frame of this component. What belongs to every start, such as the time or random numbers, comes in <see cref="WasmBehaviour.Started"/>.</summary>
         public Action<Instance> First;
 
+        [Tooltip(
+            "The first start does not save by itself: a script calls Keep() when all is done. For a start that takes many frames"
+        )]
+        public bool KeepLater;
+
         /// <summary>What looks at a module that goes on from the file, before anybody else has it. For scripts: ScriptHost.Use. A <see cref="WasmTrap"/> of it says that the state is of no use, and the module starts from its beginning.</summary>
         public Action<Instance> Again;
 
@@ -46,6 +51,9 @@ namespace WasmCore
         {
             var behaviour = GetComponent<WasmBehaviour>();
             behaviour.Make = Make;
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            behaviour.Ahead = Ahead;
+#endif
 #if (WASM_NO_SNAPSHOTS || WASM_NO_SAVED_START) && (UNITY_EDITOR || DEVELOPMENT_BUILD)
             Debug.LogWarning(
                 "WebAssembly: "
@@ -56,12 +64,32 @@ namespace WasmCore
 #endif
         }
 
-        Instance Make(Module module, Imports imports, Store store)
-        {
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        SavedStart saved;
+
+        // Set from Ahead to Make: a store that a file of no use has filled goes to nobody else.
+        Func<Store> stores;
+
+        // What can be done on another thread, as an action that asks Unity for nothing.
+        Action Ahead(Module module, Imports imports, Store store)
+        {
+            Open(store);
+            SavedStart one = saved;
+            Func<Store> its = stores;
+            return () => one.Prepare(module, imports, its);
+        }
+
+        void Open(Store store)
+        {
             var behaviour = GetComponent<WasmBehaviour>();
+            stores = () =>
+            {
+                Store s = store ?? behaviour.NewStore();
+                store = null;
+                return s;
+            };
             // The device may delete what is there when it needs room, and no backup has it. No folder of its own: the code of .NET that makes one weighs 4 KB.
-            var saved = new SavedStart(
+            saved = new SavedStart(
                 Application.temporaryCachePath
                     + "/wasm-"
                     + (FileName.Length > 0 ? FileName : behaviour.ModuleName)
@@ -69,27 +97,50 @@ namespace WasmCore
                     + (First != null ? ".first" : ".state"),
                 Version
             );
-            Instance instance = saved.Start(
-                module,
-                imports,
-                () =>
-                {
-                    Store s = store ?? behaviour.NewStore();
-                    store = null;
-                    return s;
-                },
-                Begin,
-                Again
-            );
-            WasSaved = saved.WasSaved;
+        }
+#endif
+
+        /// <summary>With <see cref="KeepLater"/>: saves the state now, for the next start. Call it when the first start is done, also what it did over many frames, and before scripts do what belongs to this day.</summary>
+        public void Keep()
+        {
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            var behaviour = GetComponent<WasmBehaviour>();
+            if (saved == null || behaviour.Instance == null)
+                throw new InvalidOperationException(behaviour.ModuleName + " has not started yet: use Started");
+            Save(behaviour.Instance);
+#endif
+        }
+
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        void Save(Instance instance)
+        {
+            saved.Keep(instance);
             if (saved.NotSaved != null)
                 Debug.LogWarning(
                     "WebAssembly: "
-                        + behaviour.ModuleName
+                        + GetComponent<WasmBehaviour>().ModuleName
                         + ": could not save its start, so the next one takes as long: "
                         + saved.NotSaved.Message,
                     this
                 );
+        }
+#endif
+
+        Instance Make(Module module, Imports imports, Store store)
+        {
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            if (stores == null)
+                Open(store);
+            Func<Store> its = stores;
+            stores = null;
+            Instance instance = saved.Continue(module, imports, its, Again);
+            WasSaved = instance != null;
+            if (WasSaved)
+                return instance;
+            instance = new Instance(module, imports, its());
+            Begin(instance);
+            if (!KeepLater)
+                Save(instance);
 #else
             var instance = new Instance(module, imports, store);
             Begin(instance);

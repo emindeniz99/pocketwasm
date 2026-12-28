@@ -1269,7 +1269,7 @@ src/WasmCore.Guests/ScriptHost.cs
 frames, an answer to a script that was begun holds its frame
 src/WasmCore.Guests/ScriptHost.cs
 - if (inSteps && depth == 0)
-+ if (false)
++ if (inSteps && depth < 0)
 
 frames, what an error did is not remembered before the next answer
 src/WasmCore.Guests/ScriptRun.cs
@@ -1304,9 +1304,9 @@ src/WasmCore.Guests/ScriptRun.cs
 frames, a fault of the game ends nothing
 src/WasmCore.Guests/ScriptRun.cs
 - error = e as ScriptError ?? new ScriptError(e.Message, "", e); packed.Clear();
-+ error = null; packed.Clear();
++ error = e == null ? error : null; packed.Clear();
 
 fast frames, C# that stands in for a function holds the frame
 src/WasmCore.Guests/ScriptRun.cs
 - one.Call.InSteps = true;
-+ ;
++ one.Call.InSteps = false;

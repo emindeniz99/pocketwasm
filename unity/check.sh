@@ -23,6 +23,7 @@ play() { # as the editor or not, ticks
   echo "editor: $1, symbols: ${2:-none}"; (cd "$out/run" && timeout 60 dotnet "$out/bin/check.dll" "$package" "$work/modules")
 }
 for editor in true false; do for ticks in "${sets[@]}"; do play $editor "$ticks" || bad=1; done; done
+play false "$tiny;UNITY_WEBGL" || bad=1
 
 data="${UNITY_DATA:-}"; bench="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}/unity"; [ -n "$data" ] || [ ! -d "$bench/Managed/UnityEngine" ] || data="$bench"
 for one in $data; do for ticks in "${sets[@]}"; do TICKS="$ticks" "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done; TICKS=UNITY_ANDROID KINDS=player ONLY=package "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; TICKS="WASM_NO_BEHAVIOUR;WASM_NO_URL" ONLY=package "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done

@@ -136,6 +136,9 @@ namespace WasmCore
 
         internal override void Further(long until)
         {
+            // Without garbage in most frames.
+            if (row.Count == 0)
+                return;
             var watch = Stopwatch.StartNew();
             while (Holds && depth == 0)
             {

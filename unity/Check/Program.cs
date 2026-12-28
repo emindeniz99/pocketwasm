@@ -63,7 +63,37 @@ static class Program
     static void Frames(int n)
     {
         for (int i = 0; i < n; i++)
+            if (spread > 0)
+                Spread();
+            else
+                Scene.Frame();
+    }
+
+    // Above 0 the starts take many frames, and all frames of a start count as one: so most tests hold for both ways.
+    static float spread;
+    static int spreadFrames;
+
+    static void Spread()
+    {
+        FieldInfo starting = typeof(WasmBehaviour).GetField("starting", BindingFlags.Instance | BindingFlags.NonPublic),
+            away = typeof(WasmBehaviour).GetField("away", BindingFlags.Instance | BindingFlags.NonPublic);
+        Func<bool> isOnTheWay = () =>
+            Scene.All.OfType<WasmBehaviour>().Any(b => starting.GetValue(b) != null || away.GetValue(b) != null);
+        foreach (WasmBehaviour b in Scene.All.OfType<WasmBehaviour>())
+            b.StartMilliseconds = spread;
+        Scene.Frame();
+        for (int i = 0; i < 20000 && isOnTheWay(); i++)
+        {
+            System.Threading.Thread.Sleep(away.GetValue(Scene.All.OfType<WasmBehaviour>().Last()) != null ? 1 : 0);
             Scene.Frame();
+            spreadFrames++;
+        }
+    }
+
+    // One that is there plays on while another one starts over many frames.
+    static long AtLeast(long wanted, long frames)
+    {
+        return spread > 0 && frames > wanted ? wanted : frames;
     }
 
     static UnityEngine.Object Import(string path)
@@ -89,23 +119,8 @@ static class Program
         return b;
     }
 
-    static int Main(string[] a)
+    static void Tests()
     {
-        string package = Path.GetFullPath(a[0]);
-        modules = Path.GetFullPath(a[1]);
-        // The package as a project has it.
-        string inProject = "Packages/com.emindeniz99.csharp-wasm-core/Engines";
-        Directory.CreateDirectory(inProject);
-        foreach (string file in Directory.GetFiles(Path.Combine(package, "Engines"), "*.wasm"))
-            File.Copy(file, Path.Combine(inProject, Path.GetFileName(file)), true);
-        foreach (string folder in new[] { "Assets", "persistent", "cache" })
-        {
-            if (Directory.Exists(folder))
-                Directory.Delete(folder, true);
-            Directory.CreateDirectory(folder);
-        }
-        typeof(WasmImporter).GetMethod("TellTicks", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null); // Unity does it: InitializeOnLoadMethod
-        Scene.Import = Import;
         foreach (
             Action test in new Action[]
             {
@@ -144,6 +159,9 @@ static class Program
             }
         )
         {
+            // They look at the settings of a new project.
+            if (spread > 0 && (test.Method.Name == nameof(Parts) || test.Method.Name == nameof(Page)))
+                continue;
             Scene.Clear();
             try
             {
@@ -151,8 +169,46 @@ static class Program
             }
             catch (Exception e)
             {
-                Is(test.Method.Name, e, "no exception");
+                Is(test.Method.Name + (spread > 0 ? ", over many frames" : ""), e, "no exception");
             }
+        }
+    }
+
+    static int Main(string[] a)
+    {
+        string package = Path.GetFullPath(a[0]);
+        modules = Path.GetFullPath(a[1]);
+        // The package as a project has it.
+        string inProject = "Packages/com.emindeniz99.csharp-wasm-core/Engines";
+        Directory.CreateDirectory(inProject);
+        foreach (string file in Directory.GetFiles(Path.Combine(package, "Engines"), "*.wasm"))
+            File.Copy(file, Path.Combine(inProject, Path.GetFileName(file)), true);
+        foreach (string folder in new[] { "Assets", "persistent", "cache" })
+        {
+            if (Directory.Exists(folder))
+                Directory.Delete(folder, true);
+            Directory.CreateDirectory(folder);
+        }
+        typeof(WasmImporter).GetMethod("TellTicks", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null); // Unity does it: InitializeOnLoadMethod
+        Scene.Import = Import;
+        Tests();
+        // Once more, with starts that take many frames.
+        spread = 0.05f;
+        foreach (string folder in new[] { "persistent", "cache" })
+        {
+            Directory.Delete(folder, true);
+            Directory.CreateDirectory(folder);
+        }
+        Tests();
+        spread = 0;
+        Is("starts took many frames", spreadFrames > 50, "True");
+        try
+        {
+            Slowly();
+        }
+        catch (Exception e)
+        {
+            Is("Slowly", e, "no exception");
         }
         foreach (string file in Directory.GetFiles(Path.Combine(package, "Samples~"), "*", SearchOption.AllDirectories))
             File.Copy(file, Path.Combine("Assets", Path.GetFileName(file)), true);
@@ -265,8 +321,10 @@ static class Program
         Is(
             "a start function without an end",
             Lines().Split('\n')[0],
-            "Error: WebAssembly: test: could not call forever: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?"
-                + Field(" Limits.Fuel is Million Steps of the component")
+            spread > 0
+                ? "Error: WebAssembly: test: could not call forever: Limit: out of fuel: one call took more than Million Steps. An endless loop?"
+                : "Error: WebAssembly: test: could not call forever: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?"
+                    + Field(" Limits.Fuel is Million Steps of the component")
         );
         WasmBehaviour.Create(new GameObject(), Asset("test"));
         Frames(1);
@@ -469,7 +527,13 @@ static class Program
         Frames(2);
         Is(
             "a file by its name and by its path",
-            b.Call("frames") + " " + whole.Call("frames") + " " + b.ModuleName + " " + whole.ModuleName,
+            AtLeast(2, b.Call("frames"))
+                + " "
+                + AtLeast(2, whole.Call("frames"))
+                + " "
+                + b.ModuleName
+                + " "
+                + whole.ModuleName,
             "2 2 here.wasm test.wasm"
         );
         From(WasmSource.File, "missing.wasm");
@@ -1507,7 +1571,7 @@ static class Program
         UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(modules, "test.wasm"));
         Scene.Return();
         Frames(3);
-        Is("a download that failed, when the app comes back", b.Call("frames") + b.Error, "3");
+        Is("a download that failed, when the app comes back", AtLeast(3, b.Call("frames")) + b.Error, "3");
         UnityWebRequest.Asked = 0;
         Scene.Return();
         b.Load();
@@ -2089,6 +2153,214 @@ static class Program
     static Pending asked;
 #endif
 
+    // A start that takes many frames.
+    static void Slowly()
+    {
+        Func<string, float, WasmBehaviour> slow = (start, milliseconds) =>
+        {
+            Scene.Clear();
+            Lines();
+            WasmBehaviour b = Make("slow", "frame", start);
+            b.StartMilliseconds = milliseconds;
+            b.Imports.Add("game", "ask", ":i", c => 0);
+            return b;
+        };
+        Func<WasmBehaviour, int> goes = b =>
+        {
+            int frames = 1;
+            for (Frames(1); b.Instance == null && b.Error == null && frames < 20000; frames++)
+            {
+                System.Threading.Thread.Sleep(b.Source == WasmSource.Asset ? 0 : 1);
+                Frames(1);
+            }
+            return frames;
+        };
+        int started = 0;
+#if !WASM_NO_PAUSE
+        WasmBehaviour one = slow("start", 0.2f);
+        one.Started += b => started++;
+        Frames(1);
+        Is("after one frame it is on its way", (one.Instance == null) + one.Error + started, "True0");
+        Is("a call that comes too early", Message(() => one.Call("count")), "slow is not loaded yet: use Started");
+        int frames = goes(one);
+        Is("a start in " + frames + " frames", frames > 5, "True");
+        Is(
+            "all of it was done once, and the first frame came behind it",
+            one.Call("count") + " " + started + Lines(),
+            "1101 1"
+        );
+        Frames(2);
+        Is("and then it plays", one.Call("count"), 1103);
+        one = slow("start", 0);
+        Frames(1);
+        Is("without the field one frame is enough", one.Call("count"), 1101);
+
+        // All frames of a start have the steps of one call together.
+        one = slow("start", 0.2f);
+        one.MillionSteps = 1;
+        goes(one);
+        Is(
+            "more than Million Steps",
+            one.Error.Split('.')[0],
+            "WebAssembly: slow: could not start it: Limit: out of fuel: one call took more than Million Steps"
+        );
+        one = slow("breaks", 0.2f);
+        goes(one);
+        Is(
+            "one that fails late",
+            one.Error.Split('\n')[0],
+            "WebAssembly: slow: could not call breaks: Trap: unreachable"
+        );
+
+        // It waits for the game, as a call with Begin can.
+        one = slow("start", 0.2f);
+        Pending asks = null;
+        one.Imports.Add("game", "ask", ":i", c =>
+        {
+            asks = c.Wait();
+            return 0;
+        });
+        for (int i = 0; i < 20000 && asks == null; i++)
+            Frames(1);
+        Frames(20);
+        Is("a start that waits", (one.Instance == null) + one.Error, "True");
+        asks.Done(5);
+        goes(one);
+        Is("and goes on", one.Call("count"), 1106);
+
+        // Its end, and another beginning, in the middle.
+        one = slow("start", 0.2f);
+        one.Started += b => started++;
+        Frames(2);
+        started = 0;
+        one.Load();
+        goes(one);
+        Is("loaded anew in the middle", one.Call("count") + " " + started + Lines(), "1101 1");
+        one = slow("start", 0.2f);
+        one.Started += b => started++;
+        Frames(2);
+        UnityEngine.Object.Destroy(one.gameObject);
+        Frames(50);
+        Is("gone in the middle", started + " " + (one.Instance == null) + Lines(), "1 True");
+#endif
+        // Its own function of the game asks for that.
+        foreach (float milliseconds in new[] { 0, 0.2f })
+        foreach (bool fails in new[] { false, true })
+        {
+            WasmBehaviour b = slow("start", milliseconds);
+            int asked = 0;
+            started = 0;
+            b.Started += x => started++;
+            b.Imports.Add("game", "ask", ":i", c =>
+            {
+                if (asked++ > 0)
+                    return asked;
+                b.Load();
+                if (fails)
+                    throw new InvalidCastException("mine");
+                return 0;
+            });
+            goes(b);
+            Is(
+                "loaded anew by itself, " + milliseconds + " " + fails,
+                b.Call("count") + " " + started + b.Error + Lines(),
+                "1103 1"
+            );
+        }
+
+        // On another thread, also what is wrong there.
+        File.Copy(Path.Combine(modules, "slow.wasm"), Path.Combine("persistent", "slow.wasm"), true);
+        foreach (string file in new[] { "slow.wasm", "none.wasm", "text.wasm" })
+        {
+            WasmBehaviour b = slow("start", 1000);
+            (b.Source, b.Place) = (WasmSource.File, file == "text.wasm" ? Path.Combine(modules, file) : file);
+            b.Load();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            Is("a page has no other thread", b.Instance != null || b.Error != null, "True");
+#else
+            Is("nothing is there at once", (b.Instance == null) + b.Error, "True");
+#endif
+            goes(b);
+            Is(
+                "read on another thread, " + file,
+                b.Error == null ? b.Call("count") + Lines() : Lines().Split(": ")[3] + b.Instance,
+                file == "slow.wasm" ? "1101" : "could not load it"
+            );
+        }
+#if !UNITY_WEBGL || UNITY_EDITOR
+        WasmBehaviour gone = slow("start", 1000);
+        (gone.Source, gone.Place) = (WasmSource.File, "slow.wasm");
+        started = 0;
+        gone.Started += x => started++;
+        Frames(1);
+        UnityEngine.Object.Destroy(gone.gameObject);
+        for (int i = 0; i < 50; i++)
+        {
+            System.Threading.Thread.Sleep(1);
+            Frames(1);
+        }
+        Is("gone while another thread reads", started + Lines(), "0");
+        // The game takes another module in the meantime.
+        gone = slow("start", 1000);
+        (gone.Source, gone.Place) = (WasmSource.File, "slow.wasm");
+        started = 0;
+        gone.Started += x => started++;
+        gone.Load();
+        gone.Source = WasmSource.Asset;
+        gone.Load();
+        System.Threading.Thread.Sleep(50);
+        Frames(3);
+        Is("another one while a thread reads", started + " " + gone.Call("count") + Lines(), "1 1103");
+#if !WASM_NO_URL
+        gone = slow("start", 0.2f);
+        started = 0;
+        gone.Started += x => started++;
+        Frames(2);
+        (gone.Source, gone.Place) = (WasmSource.Url, "https://example.com/never.wasm");
+        gone.Load();
+        Frames(50);
+        Is("another one while a start stands", started + " " + gone.Error?.Split(": ")[3], "0 HTTP/1.1 404 Not Found");
+#endif
+#endif
+
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        // The first start is saved when the game says so, for a part of it can take many frames after Started.
+        for (int i = 0; i < 2; i++)
+        {
+            WasmBehaviour b = slow("", 0.2f);
+            var s = b.gameObject.AddComponent<WasmSavedStart>();
+            s.KeepLater = true;
+            Is("too early to keep", Message(s.Keep), "slow has not started yet: use Started");
+            goes(b);
+            Is(
+                "a start that is kept later",
+                s.WasSaved + " " + Directory.GetFiles("cache", "wasm-slow.*").Length,
+                i == 0 ? "False 0" : "True 1"
+            );
+            if (i == 0)
+            {
+                b.Call("start");
+                s.Keep();
+            }
+            Is("what it had done", b.Call("count") + Lines(), 1101 + i);
+        }
+#endif
+        Scene.Clear();
+    }
+
+    static string Message(Action act)
+    {
+        try
+        {
+            act();
+            return "";
+        }
+        catch (Exception e)
+        {
+            return e.Message;
+        }
+    }
+
     // The example of unity/settings.md, which says there how to give a module to a browser. Here is none, so it has to change nothing.
     static void InBrowser()
     {
@@ -2521,6 +2793,7 @@ static class Program
             string.Join(" ", Directory.GetFiles("persistent", "shop.*").Select(Path.GetFileName).OrderBy(x => x)),
             "shop.d.lua shop.d.ts shop.kt shop.pyi shop.wit"
         );
+        EditorUtility.Folder = null;
 #endif
 #endif
     }
