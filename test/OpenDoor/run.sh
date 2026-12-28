@@ -10,4 +10,4 @@ cp "$here"/rust/* "$out/files/door.wit" "$out/rust/"
 SAMPLE="$core/unity/Samples/OpenDoor" CARGO_TARGET_DIR="$cache/open-door-rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$out/rust/Cargo.toml" >&2
 cp "$cache/open-door-rust/wasm32-unknown-unknown/release/later.wasm" "$core"/plugins/guests/engines/{quickjs,lua}.wasm "$core"/unity/Samples/OpenDoor/*.txt "$here/known.txt" "$out/files/"
 [ -z "${FILL:-}" ] || { echo "$out/files"; exit 0; }
-dotnet "$out/program/Assembly-CSharp.dll" "$out/files"
+dotnet "$out/program/Assembly-CSharp.dll" ${SPEED:+speed} "$out/files"

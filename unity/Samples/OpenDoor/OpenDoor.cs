@@ -496,6 +496,7 @@ namespace WasmCore.Samples
                         return -1;
                     try
                     {
+                        // Not a cast in checked: il2cpp makes 4294967295 of -1 there.
                         value = Convert.ChangeType(whole.Value, t);
                     }
                     catch (OverflowException)
@@ -523,21 +524,30 @@ namespace WasmCore.Samples
                 case char _:
                 case Enum _:
                     return new Value { Text = o.ToString() };
-                case float _:
-                case double _:
-                case decimal _:
-                    return new Value { Number = Convert.ToDouble(o) };
-                case ulong large when large > long.MaxValue:
-                    return new Value { Number = large };
-                case sbyte _:
-                case byte _:
-                case short _:
-                case ushort _:
-                case int _:
-                case uint _:
-                case long _:
-                case ulong _:
-                    return new Value { Whole = Convert.ToInt64(o) };
+                case float n:
+                    return new Value { Number = n };
+                case double n:
+                    return new Value { Number = n };
+                case decimal n:
+                    return new Value { Number = (double)n };
+                case ulong n when n > long.MaxValue:
+                    return new Value { Number = n };
+                case ulong n:
+                    return new Value { Whole = (long)n };
+                case long n:
+                    return new Value { Whole = n };
+                case int n:
+                    return new Value { Whole = n };
+                case uint n:
+                    return new Value { Whole = n };
+                case short n:
+                    return new Value { Whole = n };
+                case ushort n:
+                    return new Value { Whole = n };
+                case sbyte n:
+                    return new Value { Whole = n };
+                case byte n:
+                    return new Value { Whole = n };
                 default:
                     return new Value { Object = Of(o) };
             }

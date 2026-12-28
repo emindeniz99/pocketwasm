@@ -233,6 +233,21 @@ public sealed class Player : Person
     }
 }
 
+public class Numbers
+{
+    public sbyte SByte;
+    public byte Byte;
+    public short Short;
+    public ushort UShort;
+    public int Int;
+    public uint UInt;
+    public long Long;
+    public ulong ULong;
+    public decimal Decimal;
+    public float Float;
+    public char Char;
+}
+
 public ref struct OnlyOnStack
 {
     public int A;

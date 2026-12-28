@@ -3,7 +3,7 @@
   <!-- Your game. One line for each assembly definition of yours that the door opens. -->
   <assembly fullname="Assembly-CSharp" preserve="all" ignoreIfMissing="1"/>
 
-  <!-- What an event wants of Unity: objects, places, time, texts, pictures, sound. A plugin can also use whatever your game uses itself. More types here cost some KB each; preserve="all" in place of the list costs far more. -->
+  <!-- What nearly every event wants of Unity, some 80 KB zipped in the app. A plugin can also use whatever your game uses itself. Think of what else an event may want, and add a line in the same way: UnityEngine.Application, Screen, Camera, Renderer, SpriteRenderer, Sprite, Texture2D, Material, Resources, Random, Rect; Animator in UnityEngine.AnimationModule; AudioSource in UnityEngine.AudioModule. All 13 of them together are another 340 KB, and preserve="all" for the whole UnityEngine.CoreModule 2,000. -->
   <assembly fullname="UnityEngine.CoreModule">
     <type fullname="UnityEngine.Object" preserve="all"/>
     <type fullname="UnityEngine.GameObject" preserve="all"/>
@@ -12,22 +12,11 @@
     <type fullname="UnityEngine.MonoBehaviour" preserve="all"/>
     <type fullname="UnityEngine.Transform" preserve="all"/>
     <type fullname="UnityEngine.RectTransform" preserve="all"/>
-    <type fullname="UnityEngine.Application" preserve="all"/>
     <type fullname="UnityEngine.Time" preserve="all"/>
-    <type fullname="UnityEngine.Screen" preserve="all"/>
-    <type fullname="UnityEngine.Random" preserve="all"/>
     <type fullname="UnityEngine.PlayerPrefs" preserve="all"/>
-    <type fullname="UnityEngine.Resources" preserve="all"/>
-    <type fullname="UnityEngine.Camera" preserve="all"/>
-    <type fullname="UnityEngine.Renderer" preserve="all"/>
-    <type fullname="UnityEngine.SpriteRenderer" preserve="all"/>
-    <type fullname="UnityEngine.Sprite" preserve="all"/>
-    <type fullname="UnityEngine.Texture2D" preserve="all"/>
-    <type fullname="UnityEngine.Material" preserve="all"/>
     <type fullname="UnityEngine.Vector2" preserve="all"/>
     <type fullname="UnityEngine.Vector3" preserve="all"/>
     <type fullname="UnityEngine.Quaternion" preserve="all"/>
-    <type fullname="UnityEngine.Rect" preserve="all"/>
     <type fullname="UnityEngine.Color" preserve="all"/>
     <type fullname="UnityEngine.Events.UnityEventBase" preserve="all"/>
     <type fullname="UnityEngine.Events.UnityEvent" preserve="all"/>
@@ -38,22 +27,32 @@
     <type fullname="UnityEngine.Canvas" preserve="all"/>
     <type fullname="UnityEngine.CanvasGroup" preserve="all"/>
   </assembly>
-  <assembly fullname="UnityEngine.AnimationModule" ignoreIfUnreferenced="1">
-    <type fullname="UnityEngine.Animator" preserve="all"/>
-  </assembly>
-  <assembly fullname="UnityEngine.AudioModule" ignoreIfUnreferenced="1">
-    <type fullname="UnityEngine.AudioSource" preserve="all"/>
-  </assembly>
 
   <!-- Packages. Their code is like yours: with Minimal and Low it stays anyway. -->
   <assembly fullname="UnityEngine.UI" preserve="all" ignoreIfMissing="1" ignoreIfUnreferenced="1"/>
   <assembly fullname="Unity.TextMeshPro" preserve="all" ignoreIfMissing="1" ignoreIfUnreferenced="1"/>
   <assembly fullname="Unity.ugui" preserve="all" ignoreIfMissing="1" ignoreIfUnreferenced="1"/>
 
-  <!-- Lists and dictionaries of the game. -->
+  <!-- Lists and dictionaries of the game. By name, for all of Dictionary would come once more for each kind that the game has. -->
   <assembly fullname="mscorlib">
-    <type fullname="System.Collections.Generic.List`1" preserve="all"/>
-    <type fullname="System.Collections.Generic.Dictionary`2" preserve="all"/>
-    <type fullname="System.Collections.Generic.KeyValuePair`2" preserve="all"/>
+    <type fullname="System.Collections.Generic.List`1">
+      <method name="Add"/>
+      <method name="Remove"/>
+      <method name="RemoveAt"/>
+      <method name="Insert"/>
+      <method name="Clear"/>
+      <method name="Contains"/>
+      <method name="IndexOf"/>
+      <property name="Item"/>
+      <property name="Count"/>
+    </type>
+    <type fullname="System.Collections.Generic.Dictionary`2">
+      <method name="Add"/>
+      <method name="Remove"/>
+      <method name="Clear"/>
+      <method name="ContainsKey"/>
+      <property name="Item"/>
+      <property name="Count"/>
+    </type>
   </assembly>
 </linker>

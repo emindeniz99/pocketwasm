@@ -201,6 +201,37 @@ static class Program
             }),
             "~10.5~255.5~-1"
         );
+        Thing numbers = door.Make("Numbers", new Argument[0]);
+        foreach (
+            var (field, least, most) in new[]
+            {
+                ("SByte", -128L, 127L),
+                ("Byte", 0, 255),
+                ("Short", -32768, 32767),
+                ("UShort", 0, 65535),
+                ("Int", int.MinValue, int.MaxValue),
+                ("UInt", 0, uint.MaxValue),
+            }
+        )
+        {
+            t.Same(
+                "the least and the most of " + field,
+                Set(numbers, field, least) + " " + Set(numbers, field, most),
+                least + " " + most
+            );
+            No("below " + field, Set(numbers, field, least - 1));
+            No("above " + field, Set(numbers, field, most + 1));
+        }
+        t.Same(
+            "Long",
+            Set(numbers, "Long", long.MinValue) + " " + Set(numbers, "Long", long.MaxValue),
+            long.MinValue + " " + long.MaxValue
+        );
+        No("below ULong", Set(numbers, "ULong", -1));
+        t.Same("ULong", Set(numbers, "ULong", long.MaxValue), long.MaxValue + "");
+        t.Same("Decimal", Set(numbers, "Decimal", 2.5), "~2.5");
+        t.Same("Float", Set(numbers, "Float", 0.5), "~0.5");
+        t.Same("Char", Set(numbers, "Char", "ü"), "'ü'");
         t.Same("params is an array", Call(player, "Sum", door.MakeArray("int", All(new object[] { 1, 2, 3 }))), "6");
         t.Same("a large number", Call(player, "Large"), "~1.8446744073709552E+19");
 
@@ -457,7 +488,7 @@ static class Program
         No("a function of the game's as an object", Call(player.Get("Moved").Object ?? player, "DynamicInvoke"));
         No("an open address", Call(door.TypeOf("UnityEngine.Application"), "OpenURL", "https://a.b"));
         t.Check("nothing was opened", Application.Opened == null);
-        t.Same("beside it", Get(door.TypeOf("UnityEngine.Application"), "version"), "'3.0'");
+        t.Same("beside it", Get(door.TypeOf("UnityEngine.Application"), "version"), "'" + Application.version + "'");
         No("not public in Unity", Get(player.Get("Me").Object == null ? player : player, "secret"));
         No("not public below a class of the game", Get(door.Make("Label", new Argument[0]), "secret"));
 
@@ -641,9 +672,9 @@ static class Program
         return File.ReadAllBytes(Path.Combine(folder, name));
     }
 
-    static ScriptHost Scripts(OpenDoor door, bool lua)
+    static ScriptHost Scripts(OpenDoor door, bool lua, ForSpeed fast = null)
     {
-        var s = new ScriptHost().Give(door);
+        ScriptHost s = new ScriptHost().Give(door).Give(fast ?? new ForSpeed());
         var engine = new Module(Bytes(lua ? "lua.wasm" : "quickjs.wasm"));
         var i = new Instance(
             engine,
@@ -845,6 +876,89 @@ static class Program
         t.Same("a task and an event, Rust", wait.IsDone ? said(wait.Result) : "waits", "Some(5) Some(8) Some(9)");
     }
 
+    // ---- What a call takes: the door against a class with [Guest], from C# and from guests
+
+    static void Time(string name, int count, Action work)
+    {
+        work();
+        GC.Collect();
+        // Few calls, so that no collection comes in between.
+        long before = GC.GetTotalMemory(false);
+        for (int i = 0; i < 1000; i++)
+            work();
+        long bytes = GC.GetTotalMemory(false) - before;
+        double best = double.MaxValue;
+        for (int round = 0; round < 5; round++)
+        {
+            var clock = Stopwatch.StartNew();
+            for (int i = 0; i < count; i++)
+                work();
+            best = Math.Min(best, clock.Elapsed.TotalMilliseconds * 1e6 / count);
+        }
+        Console.WriteLine(
+            name + ": " + best.ToString("0") + " ns, " + (bytes < 0 ? "?" : bytes / 1000 + "") + " bytes"
+        );
+    }
+
+    static void Speed()
+    {
+        Scene();
+        var clock = Stopwatch.StartNew();
+        var door = new OpenDoor();
+        Thing player = door.TypeOf("Player").Get("Me").Object,
+            bag = door.TypeOf("Inventory");
+        Call(player, "Rise");
+        Call(bag, "Count", "key");
+        Console.WriteLine("the first use: " + clock.Elapsed.TotalMilliseconds.ToString("0.0") + " ms");
+        Argument[] none = new Argument[0],
+            key = All(new object[] { "key", 1 });
+        var method = typeof(Inventory).GetMethod("Add");
+        var given = new object[] { "key", 1 };
+        const int N = 50000;
+        Time("C#, Inventory.Add itself", N * 20, () => Inventory.Add("key", 1));
+        Time("C#, a kept MethodInfo", N, () => method.Invoke(null, given));
+        Time("C#, a MethodInfo looked for each time", N, () => typeof(Inventory).GetMethod("Add").Invoke(null, given));
+        Time("C#, the door", N, () => bag.Call("Add", key));
+        Time("C#, the door reads a field", N, () => player.Get("Level"));
+        Time("C#, the door sets a property", N, () => player.Set("Title", key[0]));
+        Time("C#, a class by its name", N, () => door.TypeOf("Inventory"));
+        var fast = new ForSpeed();
+        foreach (bool lua in new[] { false, true })
+        {
+            string of = lua ? "Lua, " : "JavaScript, ";
+            ScriptHost s = Scripts(door, lua, fast);
+            Action<string, string, string> loop = (name, js, l) =>
+            {
+                s.Run(
+                    lua
+                        ? "function work() for i = 1, 100 do " + l + " end end"
+                        : "function work() { for (let i = 0; i < 100; i++) " + js + "; }"
+                );
+                double best = double.MaxValue;
+                for (int i = 0; i < 40; i++)
+                {
+                    clock.Restart();
+                    s.Call("work");
+                    best = Math.Min(best, clock.Elapsed.TotalMilliseconds * 10);
+                }
+                Console.WriteLine(of + name + ": " + best.ToString("0.0") + " µs");
+            };
+            s.Run(
+                lua
+                    ? "bag = app.class('Inventory') P = app.class('Player').Me raw = door.typeOf('Inventory')"
+                    : "var bag = app.class('Inventory'), P = app.class('Player').Me, raw = door.typeOf('Inventory')"
+            );
+            loop("a class with [Guest]", "fast.add('key', 1)", "fast.add('key', 1)");
+            loop("bag.Add(..)", "bag.Add('key', 1)", "bag.Add('key', 1)");
+            loop(
+                "the door itself",
+                "raw.call('Add', [{ text: 'key' }, { whole: 1 }])",
+                "raw:call('Add', {{ text = 'key' }, { whole = 1 }})"
+            );
+            loop("P.Level", "P.Level", "local x = P.Level");
+        }
+    }
+
     static int Main(string[] a)
     {
         if (a[0] == "files")
@@ -855,6 +969,11 @@ static class Program
             return 0;
         }
         folder = a[a.Length - 1];
+        if (a[0] == "speed")
+        {
+            Speed();
+            return 0;
+        }
         t = new Tests(Path.Combine(folder, "known.txt"), "door");
         Works();
         Unity();
@@ -866,5 +985,14 @@ static class Program
         Languages(true);
         Plugin();
         return t.Done();
+    }
+}
+
+[Guest("fast")]
+public sealed partial class ForSpeed
+{
+    public void Add(string item, int count)
+    {
+        Inventory.Add(item, count);
     }
 }
