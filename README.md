@@ -100,10 +100,10 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 |---|---:|---:|
 | The core alone, as sources | 69 | 61 |
 | The same with the validator | 74 | 67 |
-| Tiny: the package for modules from a server | 172 | 168 |
+| Tiny: the package for modules from a server | 172 | 167 |
 | Full: the package with all of WebAssembly 3.0 | 231 | 224 |
 
-The largest parts that a game can leave out: Services (37 KB), Pausing (33 KB), Unity components (31 KB), Modules from a server (29 KB), Typed references (25 KB), Requests of modules (25 KB).
+The largest parts that a game can leave out: Services (37 KB), Pausing (33 KB), Unity components (31 KB), Modules from a server (29 KB), Typed references (25 KB), Requests of modules (24 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 A game that asks no server at all saves another 550 to 620 KB without the tick *Modules from a server*: that is Unity's own code for the network.
 SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.

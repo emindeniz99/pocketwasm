@@ -25,6 +25,7 @@ Tested, on a core without `WASM_ATOMICS`:
 - the official tests of the proposal: all 687 that run a module, those with waiting threads too. The other 227 of the 914 that the core passes say what a validator refuses, and the validator of the tool says it before.
 - three kinds of random modules with atomic instructions against V8, 0 calls differ
 - the waiting tests of `test/Safety/Atomics.cs`, the same file as for the core: who is woken first, a time that ends meanwhile, a call without `Begin`
+- each line and branch of the collector, of the waiting and of the owned stacks in *Tiny*: `test/coverage.sh`
 - a program in Rust with mutexes, channels and four threads, whose host runs the threads by turns (`test/Threads`)
 - the files of npm: `SMALL=1 docs/research/scripts/threads/run.sh`
 
@@ -36,7 +37,9 @@ One half of that was missing in the app, and no later tool could have added it. 
 
 All 241 checks of the proposal's tests, its examples and our own cases pass, whole and in slices of 7 steps and of 1. Several of them hand continuations from module to module; `wasm-merge` makes one of those before.
 
-The component of the Unity package never gave a module the functions of `Stacks`. So a plugin with tasks from a server would not have started in a game that is out, although *Tiny* has the code. It gives them now to a module that imports them. A program for threads imports its memory, which the component does not make either; there the tool helps, with `-memory`.
+The component of the Unity package never gave a module the functions of `Stacks`. So a plugin with tasks from a server would not have started in a game that is out, although *Tiny* has the code. It gives them now to a module that imports them. A program for threads imports its memory, which the component does not make either; there the tool helps. With `-memory` the module brings its memory, and `wasi.thread-spawn` gives -1 without the class `Wasi`, which *Tiny* does not have.
+
+`test/Later` builds the game first and gives it the plugins after that. It has a plugin with a lock and a wait, a program in Rust with mutexes and a `Condvar`, and a generator with stack switching now.
 
 ## Faults that were there before
 
@@ -59,22 +62,29 @@ New besides: `memory.discard`, elements that are expressions or stand at a sum i
 
 ## Size
 
-What the part for translated modules (`WASM_NO_LOWERED` takes it out) adds to *Tiny*, in bytes of a download (`tools/sizes.py`: IL2CPP, ARM64, `-Os`, program and metadata zipped):
+What *Tiny* adds to a game, in bytes of a download (`tools/sizes.py`: IL2CPP, ARM64, `-Os`, program and metadata zipped):
 
 | | Minimal | High |
 |---|---:|---:|
-| before | 4,887 | 4,935 |
-| now | 7,100 | 5,942 |
+| *Tiny* before this work, the newest core of 2026-12-28 | 139,421 | 129,591 |
+| *Tiny* with it, on that same core | 142,864 | 132,403 |
+| | **+3,443** | **+2,812** |
 
-Waiting is most of these 1.0 to 2.2 KB, and the owners of stacks are the rest. (The linker makes numbers of a few hundred bytes jump: *Tiny* itself is 0.3 to 1 KB larger in the same run, where the component got three lines.) An app without the define grows by nothing, and the main loop is the same code. The define `WASM_ATOMICS` would have been 3.6 and 2.3 KB on top.
+So waiting, the owners of stacks and three lines in the component are **3 KB** for every game with *Tiny* or *Full*. The compiled core alone grew by 2 KB as a DLL. That is not the "nothing" that this work set out for: the instructions cost nothing, and what a module cannot do itself has a price. The define `WASM_ATOMICS` would have been 2.3 to 3.6 KB for the threads alone. The main loop is the same code.
 
-A game that wants the old size can leave the waiting out only together with all pausing, `WASM_NO_PAUSE`. A tick of its own for 1.5 KB seemed one choice too many.
+A game that wants the old size can take the whole part out with `WASM_NO_LOWERED`. A tick for waiting alone seemed one choice too many.
 
 The tool itself is 339 KB zipped as a module, 46 more than before.
+
+## Speed
+
+IL2CPP for x64, `-O3`, one processor of a cloud machine, the best of 5 and of 12 runs, three times by turns:
+
+- A lock, an addition, a store and a load, three million times ([atomics.wat](scripts/threads/atomics.wat)): 252 ms with `WASM_ATOMICS`, **78 ms translated**. The addresses stand in the code there, so the tool leaves the check of the alignment out. With computed ones it costs one more comparison each.
+- The word counters in Kotlin, OCaml, Dart, Java and MoonBit, translated, before and after the work on their collector: the same within 2%, which is what this machine wobbles.
 
 ## Open
 
 - No phone has run a translated program for threads. The instructions are the ordinary ones, but the waiting has only run in .NET, Mono and IL2CPP on x64.
-- Nobody measured how fast translated atomic instructions are against those of `WASM_ATOMICS`.
 - With `AnyOrder` two calls of one translated module by turns were tried with exceptions only, not at length.
 - No compiler makes the instructions for stack switching, so only tests have used that way.
