@@ -1,5 +1,6 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
 docs/ask-for-a-review.md | You review an engine | a text to paste, for a reviewer from outside
+docs/ask-for-a-review.md | Read src/WasmCore of this engine again | the second text to paste, for simpler code
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
 docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.sh takes it from the page and plays it with both engines
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
