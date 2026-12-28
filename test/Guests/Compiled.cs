@@ -24,6 +24,9 @@ namespace Tests
             Imports imports = kinds.AddTo(new Imports(), host);
 #if !WASM_NO_WASI
             new Wasi().AddTo(imports, module);
+#else
+            // plugins/languages/alone has put WASI into the plugin, and that asks this class.
+            new Services().AddTo(imports);
 #endif
 #if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);

@@ -145,7 +145,7 @@ A record costs as much as four to eleven calls with numbers, for each field cros
 | **99 %** | 201 | 4.5 | 2.8 | 176 | 4.9 | 3.4 |
 | 100 % | 482 | 4.4 | 2.7 | 336 | 4.9 | 3.5 |
 
-Times as fast, IL2CPP on a PC, and KB of the download. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md#with-the-faster-quickjs).
+Times as fast, IL2CPP on a PC, and KB of the download. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md#with-the-faster-quickjs). The Lua of 2026-12-28 needs no exceptions, and its row of 99 % is [171 KB and as fast](research/2026-12-28-a-new-project-with-scripts.md#speed); nobody measured its other rows again.
 
 **Your own scripts may keep other functions busy.** Then build with `WASM_PROFILE`, play, write `instance.Profile()` into a file, and give it to [tools/to-csharp](../tools/to-csharp/README.md) with the engine. Attach your class before the instance is made, and the tick's one stays away. Scripts have to call your class in that time: a profile without calls leaves the way to C# interpreted.
 

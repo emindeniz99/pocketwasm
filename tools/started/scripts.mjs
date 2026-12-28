@@ -6,7 +6,7 @@ import path from 'node:path'
 export const imports = () => ({
   guest: {
     call: () => { throw new Error('the library uses the game while it loads, and there is no game yet') },
-    answer: () => {}, drop: () => {}, leave: () => {}, seed: () => 0, time: () => BigInt(Date.now()) * 1000000n,
+    answer: () => {}, drop: () => {}, leave: () => {}, seed: () => 0, time: () => 0n,
     print: (at, length) => console.log(text(at, length)), failed: (at, length) => { throw new Error(text(at, length)) },
   },
 })

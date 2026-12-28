@@ -22,11 +22,12 @@
       (i32.add (i32.mul (global.get $n) (i32.const 100000)) (i32.mul (table.size $t) (i32.const 10000)))
       (i32.add (i32.mul (memory.size) (i32.const 100)) (call_indirect $t (type $f) (i32.const 0)))))
     (global.set $n (i32.add (global.get $n) (i32.const 1)))
+    ;; before the table grows, for that gives it another place
+    (if (i32.gt_u (local.get $length) (i32.const 100)) (then (table.set $t (i32.const 0) (ref.func $big))))
     (drop (table.grow $t (ref.func $big) (i32.const 1)))
     (drop (memory.grow (i32.const 4)))
     (i32.store8 (i32.const 4096) (i32.add (i32.load8_u (i32.const 4096)) (i32.const 1)))
     (if (i32.gt_u (local.get $length) (i32.const 100)) (then
-      (table.set $t (i32.const 0) (ref.func $big))
       (data.drop $d) (elem.drop $e)
       (loop $on (br $on))))
     (i32.const 512))

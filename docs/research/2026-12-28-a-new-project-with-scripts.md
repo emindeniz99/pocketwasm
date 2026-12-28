@@ -18,7 +18,7 @@ A program that is a new project, `test/Pages/project.py`, played the pages with 
 
 The second line is new: the app on the devices had its own C#, without `Remember`. An endless script would have ended all scripts there.
 
-The page of the package about saved starts and saved states did not say that they have ticks which a new project lacks. It does now. The other first pages and samples were right.
+The page of the package about saved starts and saved states did not say that they have ticks which a new project lacks. It does now. So did [the page about compiled plugins](../compiled-plugins.md#in-the-plugin): those in Go, Kotlin and most in C++ want WASI, and those in Kotlin objects and exceptions. Two tools take that out of the file, and a plugin in Kotlin with a class of the game runs that way with *Tiny*, 434 checks. The other first pages and samples were right.
 
 **Why no test saw it:** each test had a list of defines of its own. The test of the sample JavaScript even said "not without WASI", and so left out the case that everybody has.
 
@@ -57,6 +57,10 @@ The C# of *Fast Lua* is 170.9 KB in the download and was 177.2. QuickJS runs the
 `python3 test/Pages/pages.py unity` makes new projects on the stand-in for Unity. The real page of settings gives the defines: what a new project has, or *Full*, and then the ticks that the text of the page names, and no others. Then the C# and the modules of the page play, as in the editor and as in a build. The five samples are played the same way, and each file of the package is imported once with nothing ticked. A script that never ends is stopped twice, and the next one has to run.
 
 `test/Pages/faults.py` plants eight faults, and the test sees each: an engine that asks WASI for the time, no `Remember` without *Saved states*, a stop that is for good, three pages that forget their tick, a new project without *Files for programs*, and a sample whose module has exceptions.
+
+## What is still there
+
+A list of a million items from the game filled the 128 MB of a store, and the Lua of before had no memory for the next script either. With the new file the limit stops that script, and the engine goes back, so the attack does not see the fault any more. Only the place of the limit moved, by some KB: a script with another list can still find Lua full of what it has not collected yet. `Remember()` helps when the script is stopped, and not when Lua says *not enough memory* by itself.
 
 ## Not tried
 

@@ -263,6 +263,8 @@ namespace Tests
             for (int i = 0; i < 50; i++)
             {
                 Same(run(new string('x', 200)), "the script was stopped", "an engine that changes, stop " + i);
+                // Once more at once: the first one has not changed what the engine goes back to.
+                run(new string('x', 200));
                 Same(store.BytesUsed, used, "the room of an engine that changes, stop " + i);
                 Same(run(""), "130501", "an engine that changes, back after stop " + i);
                 Same(run(""), "240902", "an engine that changes, on after stop " + i);
