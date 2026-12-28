@@ -224,8 +224,9 @@ namespace WasmCore
                     answering = packed;
                 }
             }
+            // Also in a call of the game, which gives one more: it is the scripts that keep them.
             if (Objects >= MostObjects)
-                Fail.State("scripts hold " + MostObjects + " objects of the game and let none go");
+                throw new ScriptError("scripts hold " + MostObjects + " objects of the game and let none go");
         }
 
         // The name says the form of the bridge. When a byte of it means something else, this becomes guest-2, and an engine of before is refused at its start: tools/forms.py.
@@ -274,8 +275,8 @@ namespace WasmCore
         // The game has the busy functions of an engine as C#: FastQuickJs.cs and FastLua.cs, which plugins/guests/fast.sh makes. They are for that very file. A server can send a newer engine, and it is interpreted.
         static void Faster(Module module)
         {
-            // The game attached C# of its own.
-            if (module.Native != null)
+            // The game attached C# of its own, or an instance before this one asked already, where such C# cannot run.
+            if (module.Native != null || module.IsKnown)
                 return;
 #if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
             if (module.Made != null)
@@ -416,15 +417,19 @@ namespace WasmCore
         public void First(Instance instance)
         {
             Take(instance);
+            Function start = Of(instance, "guest_start", "iii:i");
             byte[] bytes = Beginning();
+            // Until it has started: an engine that was stopped in its start runs no script.
+            isStopped = true;
             Begin();
             try
             {
                 three[0] = Put(bytes, bytes.Length) + 4;
                 three[1] = bytes.Length - 4;
                 three[2] = BitConverter.ToInt32(bytes, 0);
-                if (instance.Function("guest_start").Call(three) == 0)
+                if (start.Call(three) == 0)
                     Fail.Limit("the script engine has too little memory to start");
+                isStopped = false;
             }
             finally
             {
@@ -436,33 +441,58 @@ namespace WasmCore
         /// <exception cref="WasmTrap">A class with [Guest] has other members than the one of the state. Its scripts would call the wrong ones, for they know each by its number.</exception>
         public void Use(Instance instance)
         {
-            Free();
-            if ((int)instance.Function("guest_forget").Call() != BitConverter.ToInt32(Beginning(), 0))
+            Take(instance);
+            bool isSame = false;
+            // It can call the game: a script can have a function that runs when something of it is forgotten.
+            Begin();
+            try
+            {
+                isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);
+            }
+            finally
+            {
+                End();
+                // SavedStart takes this object for a new engine then.
+                if (!isSame)
+                {
+                    engine = null;
+                    broken = null;
+                    ForgetTasks();
+                    for (int i = used; --i > roots.Count; )
+                        Drop(i, int.MaxValue);
+                }
+            }
+            if (!isSame)
                 Fail.Unlinkable(
                     "the state is from another version of the game, in which a class with [Guest] had other members; start the engine anew with First"
                 );
-            Take(instance);
-        }
-
-        void Free()
-        {
-            if (engine != null)
-                Fail.State("these scripts have an engine; make a new object for another one");
         }
 
         void Take(Instance instance)
         {
-            Free();
-            room = instance.Function("guest_room");
-            run = instance.Function("guest_run");
-            call = instance.Function("guest_call");
-            done = instance.Function("guest_done");
-            collect = instance.Function("guest_collect");
+            if (engine != null)
+                Fail.State("these scripts have an engine; make a new object for another one");
+            room = Of(instance, "guest_room", "i:i");
+            run = Of(instance, "guest_run", "ii:i");
+            call = Of(instance, "guest_call", "ii:i");
+            done = Of(instance, "guest_done", "iii:");
+            collect = Of(instance, "guest_collect", ":");
+            if (instance.Memory == null)
+                Fail.Unlinkable("the script engine has no memory");
             engine = instance;
         }
 
+        // An engine can come from a server. A function of another shape than that in guest.h is no mistake of the game.
+        static Function Of(Instance instance, string name, string shape)
+        {
+            Function f = instance.Function(name);
+            if (f.Type.Key != Letters.Parse(shape).Key)
+                Fail.Unlinkable("the script engine has another function " + name + " than plugins/guests/guest.h");
+            return f;
+        }
+
 #if !WASM_NO_SNAPSHOTS
-        /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, everything goes back to this moment, and the next script can run. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
+        /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, the engine goes back to this moment, and the next script can run. Who waited then still gets an answer that nobody had. An answer that a script had since does not come again. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
         public void Remember()
         {
             Ready();
@@ -482,7 +512,7 @@ namespace WasmCore
                 Fail.State("the engine has not started: call First or Use");
             Back();
             if (isStopped || broken != null)
-                Fail.State(
+                throw new ScriptError(
                     CanGoBack
                         ? "a script was stopped, and the engine goes back to what it remembered when no other call of its store is open; give scripts a store of their own"
                         : "a script was stopped before, and Remember was never called"

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""run.py [MODEL...]: TLC goes through all states of the models of this folder, four minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks, Shared.
+"""run.py [MODEL...]: TLC goes through all states of the models of this folder, four minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks, Shared, Scripts.
 Before that it looks whether each step of a model still has its line of C#, in steps.txt.
-Each model has to hold as the code is, and to break in the way that is written here for each fault that is planted, and for each assumption that is taken away. TRACE=1 prints how it breaks.
+Each model has to hold as the code is, and the rule that is written here has to break for each fault that is planted, and for each assumption that is taken away. TRACE=1 prints how it breaks.
 It needs Java 11 or newer, and downloads TLC (tla2tools.jar, 2.3 MB) by its hash into ~/.cache."""
 
 import hashlib
@@ -43,6 +43,10 @@ def stacks(tasks=3, numbers=2, questions=1, broken=""):
 
 def shared(calls=3, questions=1, yields=1, order="FALSE", broken=""):
     return {"Calls": calls, "Questions": questions, "Yields": yields, "AnyOrder": order, "Broken": broken}
+
+
+def scripts(questions=3, things=1, places=1, starts=2, broken=""):
+    return {"Questions": questions, "Things": range(1, things + 1), "Places": range(1, places + 1), "MaxStarts": starts, "Broken": broken}
 
 
 # Of each model: what has to hold, then (the numbers, what breaks or None, the least number of states: a model that stands still proves nothing).
@@ -137,6 +141,22 @@ MODELS = {
             (shared(broken="waits for nobody"), "NeverStuck", 0),
         ],
     ),
+    "Scripts": (
+        ["OnlyOnce", "RightAnswer", "NoneLost", "RightObject"],
+        [],
+        [
+            (scripts(), None, 100000),
+            (scripts(questions=1, things=2, places=2), None, 10000),
+            # the fault that was in the code
+            (scripts(broken="given again"), "OnlyOnce", 0),
+            # faults that were planted
+            (scripts(broken="over at the end"), "OnlyOnce", 0),
+            (scripts(broken="none forgotten"), "NoneLost", 0),
+            (scripts(things=2, places=2, broken="objects stay"), "RightObject", 0),
+            (scripts(broken="numbers begin anew"), "RightAnswer", 0),
+            (scripts(broken="forgets nothing"), "NoneLost", 0),
+        ],
+    ),
 }
 
 
@@ -174,7 +194,7 @@ def steps():
         text = open(os.path.join(here, model + ".tla")).read()
         # What Next names, by way of Work too.
         parts = [re.search(r"\n%s ==(.*?)\n(?:\n|\w+ ==)" % name, text + "\n\n", re.S) for name in (r"Next", r"Work\(a\)")]
-        names = set(re.findall(r"\b([A-Z]\w*)\b", " ".join(re.sub(r"\\in \w+|\\\w+", "", p[1]) for p in parts if p))) - {"Work", "BOOLEAN", "Numbers", "Tasks", "Q", "C"}
+        names = set(re.findall(r"\b([A-Z]\w*)\b", " ".join(re.sub(r"\\in \w+|\\\w+", "", p[1]) for p in parts if p))) - {"Work", "BOOLEAN", "Numbers", "Tasks", "Questions", "Q", "C"}
         for name in sorted(names ^ known[model]):
             print("WRONG steps.txt: %s %s is not in both, the table and the model" % (model, name))
             wrong += 1
@@ -196,7 +216,7 @@ def main():
             broken = numbers["Broken"]
             # With one worker a fault breaks the same thing each time.
             lines = ["SPECIFICATION " + ("Fair" if live else "Spec")]
-            lines += ["PROPERTY NoneLost"] if live else ["INVARIANTS " + " ".join(invariants)] + ["PROPERTY " + p for p in properties]
+            lines += ["PROPERTY NoneLost"] if live else ["INVARIANTS " + (breaks if breaks in invariants else " ".join(invariants))] + ["PROPERTY " + p for p in properties]
             lines += ["CONSTANTS"] + ["    %s %s" % (k, text(v)) for k, v in {**numbers, "Broken": [broken] if broken else []}.items()]
             cfg = os.path.join(out, "%s-%d.cfg" % (model, i))
             with open(cfg, "w") as f:

@@ -1,4 +1,4 @@
-// Limits, traps and changes between interpreted and compiled functions: limits limits.wasm plain.wasm late.wasm linked.wasm. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
+// Limits, traps and changes between interpreted and compiled functions: limits limits.wasm plain.wasm late.wasm linked.wasm forged.wasm. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
 using System;
 using System.IO;
 using System.Threading;
@@ -323,6 +323,10 @@ static class Program
                 Console.WriteLine(way + ": " + e);
             }
         }
+        way = "another file";
+        byte[] forged = File.ReadAllBytes(a[4]);
+        Is("its length", forged.Length, file.Length);
+        Is("with the same sum, made to pass for the right one", Whole.Attach(new Module(forged)), false);
         way = "linked late";
         var late = new Module(File.ReadAllBytes(a[2]));
         Is("attached", Late.Attach(late), true);
