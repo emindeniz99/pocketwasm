@@ -1,15 +1,16 @@
-//! lower [-hide] [-room MB] [-map MAP] [IN.wasm OUT.wasm]: from its input to its output without files. The program for tests; README.md shows the one that needs only Node.
+//! lower [-hide] [-memory] [-room MB] [-map MAP] [IN.wasm OUT.wasm]: from its input to its output without files. The program for tests; README.md shows the one that needs only Node.
 use lower::{Options, fail, lower, source_map};
 use std::io::{Read, Write};
 
 fn main() {
-    let mut options = Options { room: 0, hide: false };
+    let mut options = Options { room: 0, hide: false, memory: false };
     let mut files = vec![];
     let mut map = None;
     let mut a = std::env::args().skip(1);
     while let Some(x) = a.next() {
         match x.as_str() {
             "-hide" => options.hide = true,
+            "-memory" => options.memory = true,
             "-map" => map = a.next(),
             "-room" => options.room = a.next().and_then(|n| n.parse::<u64>().ok()).filter(|&n| n <= 2048).unwrap_or_else(|| fail("-room wants megabytes, up to 2048")) * 16,
             _ => files.push(x),
@@ -28,6 +29,6 @@ fn main() {
             std::fs::write(to, &made.wasm).unwrap_or_else(|e| fail(&format!("{to}: {e}")));
             if let Some(map) = map.filter(|_| !made.places.is_empty()) { std::fs::write(&map, source_map(from, &made.places)).unwrap_or_else(|e| fail(&format!("{map}: {e}"))) }
         }
-        _ => fail("lower [-hide] [-room MB] [-map MAP] [IN.wasm OUT.wasm]"),
+        _ => fail("lower [-hide] [-memory] [-room MB] [-map MAP] [IN.wasm OUT.wasm]"),
     }
 }

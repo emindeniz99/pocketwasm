@@ -133,12 +133,12 @@ Your server can also know which app asks: `Module.Parts` says [what it has](../d
 | Validator, Memory in pieces, Faster on phones | 13 | yes | a wrong module is found late, a module takes more memory, phones are slower |
 | Pausing, Stacks, Services, Kept modules, Unity components | 50 | yes | a plugin cannot wait, have tasks, print or read the clock, and is asked for at each start |
 | **Files for programs** | 8 to 10 | yes | no program can keep a file, ever |
-| **Translated modules** | 4 to 7 | yes | no plugin in Kotlin, Java, Dart, OCaml or MoonBit, ever |
+| **Translated modules** | 4 to 7 | yes | no plugin in Kotlin, Java, Dart, OCaml or MoonBit, and no program for threads, ever |
 | **Calls of a trap** | 5 | yes | an error of a player's phone does not say where it was |
 | SIMD, Relaxed SIMD, Exceptions, Tail calls, Objects with Typed references, Other memories | 43 | no | `lower.mjs` takes them out of a module before you publish it. It runs 1.1 to 1.4 times as long |
 | WASI | 4 | no | `alone.mjs` or `wasi.wasm` brings it |
 | Component Model | 100 | no | the converter makes modules of components |
-| Programs for threads | 2 | no | modules with atomic instructions do not run. `lower.mjs` does not translate them yet, so take the tick when you plan one |
+| Programs for threads | 2 | no | `lower.mjs -memory` makes them ordinary modules. One that is not translated does not run |
 | Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
 | Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
 | One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
@@ -167,7 +167,7 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 |---|---:|---|
 | Modules from a server, with Requests of modules | 5 and 24, and 550 to 620 | the source *Url*, and plugins that ask a server |
 | Files for programs | 8 to 10 | programs that keep files. A module can still give its state to your C# |
-| Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit |
+| Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit, and programs for threads |
 | Calls of a trap | 5 | the place of an error |
 | Stacks | 7 | async functions of components, WASI 0.3, plugins with tasks |
 | Services | 7 | programs with a `main`, script engines, and all above that needs them |
@@ -230,7 +230,7 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 
 **One class for all guests** and **Component Model** have ticks of their own and are in neither: a game needs them only when its code uses them.
 
-**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
+**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)). A game with *Tiny* does not need it: `tools/lower` translates such a module, and it wants *Translated modules* only.
 
 **The browser's engine** has a tick of its own: [WebGL](#webgl).
 
@@ -246,7 +246,7 @@ for all platforms, and Unity compiles once. A build script can set them too: `WA
 
 **Modules as C#** is the place for such C#. The two ticks above bring it along. For a module of your own `tools/to-csharp` of the repository writes the file, and it belongs into a folder with an Assembly Definition Reference to `WasmCore`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 
-**Translated modules** is for plugins in Kotlin, Java, Dart, OCaml or MoonBit. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
+**Translated modules** is for plugins in Kotlin, Java, Dart, OCaml or MoonBit, and for programs that were built for threads. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 

@@ -46,6 +46,8 @@ There is no release yet. The first one will have:
 - A hero that Unity has destroyed is null for scripts and plugins, as in C#, and a guest that still has it hears that the game has destroyed it.
 - A saved state of a script engine knows the classes of the game: after an update of the app with other members, `SavedStart` starts anew by itself. A whole number of a Lua or Python script is a `long` in C#.
 - A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs, for plugins in Kotlin, Java, Dart, OCaml and MoonBit too, with a tick in the Unity package.
+- The same tool takes programs that were built for threads, modules with stack switching, and `memory.discard`. A small app runs them on one thread, waits included, without the define `WASM_ATOMICS`.
+- The Unity component gives a plugin the functions of `Stacks` when it imports them, so one that brings tasks needs no code in the game.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, Recast, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.
 - Each template asks who gets the event: level, days since the first start, bought before or not, countries. The treasure is there once.

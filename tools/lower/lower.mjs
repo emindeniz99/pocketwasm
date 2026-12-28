@@ -1,15 +1,16 @@
 #!/usr/bin/env node
-// node lower.mjs [-for PARTS] [-hide] [-room MB] [-map] IN.wasm OUT.wasm: a module that needs only what the smallest build of the core has, from one that needs more. Needs lower.wasm beside it, Node 18 or newer, and nothing else.
+// node lower.mjs [-for PARTS] [-hide] [-memory] [-room MB] [-map] IN.wasm OUT.wasm: a module that needs only what the smallest build of the core has, from one that needs more. Needs lower.wasm beside it, Node 18 or newer, and nothing else.
 // -for: for one app, whose Module.Parts is PARTS, as "0.1.0 stacks-1 app": a file that such an app runs as it is stays the same, and what the app has not is an error here and not on the phone.
-// -map also writes OUT.wasm.map, with which tools/where.mjs finds the place of a trap in IN.wasm. README.md says when you want -hide and -room.
+// -map also writes OUT.wasm.map, with which tools/where.mjs finds the place of a trap in IN.wasm. README.md says when you want -hide, -memory and -room.
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 
-const use = "node lower.mjs [-for PARTS] [-hide] [-room MB] [-map] IN.wasm OUT.wasm", files = [];
-let hide = false, map = false, room = 0, parts = null;
+const use = "node lower.mjs [-for PARTS] [-hide] [-memory] [-room MB] [-map] IN.wasm OUT.wasm", files = [];
+let hide = false, memory = false, map = false, room = 0, parts = null;
 for (let i = 2; i < process.argv.length; i++) {
 	const a = process.argv[i];
 	if (a === "-hide") hide = true;
+	else if (a === "-memory") memory = true;
 	else if (a === "-map") map = true;
 	else if (a === "-for") parts = String(process.argv[++i]).split(" ");
 	else if (a === "-room") room = Number(process.argv[++i]);
@@ -27,7 +28,9 @@ try {
 	const at = e.room(file.length + name.length);
 	new Uint8Array(e.memory.buffer).set(file, at);
 	new Uint8Array(e.memory.buffer).set(name, at + file.length);
-	const made = e.lower(file.length, room * 16, hide, name.length);
+	const made = e.lower(file.length, room * 16, hide | memory << 1, name.length);
+	// It would only be refused on the phone.
+	if (!WebAssembly.validate(read(made, 0))) throw new Error("a fault of tools/lower: what it made is no valid module");
 	// What an app gives by itself, under the names of its parts.
 	for (const one of parts ? new Set(WebAssembly.Module.imports(new WebAssembly.Module(read(made, 0))).map(one => one.module)) : [])
 		if (parts.includes(one)) continue;

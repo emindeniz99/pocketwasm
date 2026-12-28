@@ -108,7 +108,9 @@ impl<'a> Made<'a> {
     pub fn vector_at(&self, at: u64) -> Option<u32> {
         let b = &self.wasm[at as usize..];
         if b[0] != 0xFD { return None }
-        Some(if b[1] < 128 { b[1] as u32 } else { (b[1] & 127) as u32 | (b[2] as u32) << 7 })
+        // A number may have more bytes than it needs.
+        let n = b[1..].iter().position(|x| *x < 128).unwrap();
+        Some(b[1..n + 2].iter().rev().fold(0, |a, x| a << 7 | (x & 127) as u32))
     }
 
     /// Adds a function of build.rs, and those that it calls.
@@ -259,8 +261,8 @@ fn counted(e: &wasmparser::ConstExpr) -> Option<u64> {
     s.pop().map(|x| x.0)
 }
 
-/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. 0: 64 in front of objects, 512 in front of another memory, and none when no function of the module makes it larger. hide: the game sees only the first of the memories that it could see.
-pub struct Options { pub room: u64, pub hide: bool }
+/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. 0: 64 in front of objects, 512 in front of another memory, and none when no function of the module makes it larger. hide: the game sees only the first of the memories that it could see. memory: the module brings the memory that it would import.
+pub struct Options { pub room: u64, pub hide: bool, pub memory: bool }
 
 /// The new module, and for places in its file those in the old one: the second is where each new instruction comes from.
 pub struct Lowered { pub wasm: Vec<u8>, pub places: Vec<(u64, u64)> }
@@ -268,16 +270,77 @@ pub struct Lowered { pub wasm: Vec<u8>, pub places: Vec<(u64, u64)> }
 /// A module that needs nothing comes back as it is, and then there are no places.
 pub fn lower(wasm: &[u8], options: &Options) -> Lowered {
     let least = WasmFeatures::LIME1 | WasmFeatures::REFERENCE_TYPES | WasmFeatures::BULK_MEMORY;
-    if Validator::new_with_features(least).validate_all(wasm).is_ok() { return Lowered { wasm: wasm.to_vec(), places: vec![] } }
+    let imports = || Parser::new(0).parse_all(wasm).any(|p| matches!(p, Ok(Payload::ImportSection(r)) if r.clone().into_imports().any(|i| matches!(i, Ok(i) if matches!(i.ty, TypeRef::Memory(_))))));
+    if Validator::new_with_features(least).validate_all(wasm).is_ok() && !(options.memory && imports()) { return Lowered { wasm: wasm.to_vec(), places: vec![] } }
+    if options.memory && imports() { if let Some((alone, from)) = no_threads(wasm) { return after(from, lower(&alone, options)) } }
     make(wasm, options, false).or_else(|| make(wasm, options, true)).unwrap()
+}
+
+/// A module that brings its memory shares it with nobody, so no thread can begin: the import wasi.thread-spawn becomes a function that gives -1, as the core does. None without that import.
+fn no_threads(wasm: &[u8]) -> Option<(Vec<u8>, Vec<(u64, u64)>)> {
+    struct Alone { spawn: u32, imported: u32, ty: u32 }
+    impl Reencode for Alone {
+        type Error = std::convert::Infallible;
+        // It becomes the first function behind the imports.
+        fn function_index(&mut self, f: u32) -> Result<u32, wasm_encoder::reencode::Error<Self::Error>> { Ok(if f == self.spawn { self.imported - 1 } else if f > self.spawn && f < self.imported { f - 1 } else { f }) }
+        fn parse_import_section(&mut self, to: &mut ImportSection, from: wasmparser::ImportSectionReader<'_>) -> Result<(), wasm_encoder::reencode::Error<Self::Error>> {
+            let mut functions = 0;
+            for i in from.into_imports() {
+                let i = i?;
+                if matches!(i.ty, TypeRef::Func(_)) { functions += 1; if functions == self.spawn + 1 { continue } }
+                to.import(i.module, i.name, self.entity_type(i.ty)?);
+            }
+            Ok(())
+        }
+        fn parse_function_section(&mut self, to: &mut FunctionSection, from: wasmparser::FunctionSectionReader<'_>) -> Result<(), wasm_encoder::reencode::Error<Self::Error>> {
+            to.function(self.ty);
+            wasm_encoder::reencode::utils::parse_function_section(self, to, from)
+        }
+        fn parse_code_section(&mut self, to: &mut CodeSection, from: wasmparser::CodeSectionReader<'_>) -> Result<(), wasm_encoder::reencode::Error<Self::Error>> {
+            to.function(&plain(&[], vec![I::I32Const(-1)]));
+            wasm_encoder::reencode::utils::parse_code_section(self, to, from)
+        }
+    }
+    let types = Validator::new_with_features(features() | WasmFeatures::STACK_SWITCHING).validate_all(wasm).ok()?;
+    let types = types.as_ref();
+    let mut all = Alone { spawn: u32::MAX, imported: 0, ty: 0 };
+    let bodies = |wasm: &[u8]| -> Vec<Vec<u64>> { Parser::new(0).parse_all(wasm).filter_map(|p| if let Ok(Payload::CodeSectionEntry(b)) = p { Some(b.get_operators_reader().unwrap().into_iter_with_offsets().map(|o| o.unwrap().1 as u64).collect()) } else { None }).collect() };
+    for p in Parser::new(0).parse_all(wasm) {
+        if let Ok(Payload::ImportSection(r)) = p { for i in r.into_imports() { let i = i.unwrap(); if let TypeRef::Func(t) = i.ty {
+            let f = types[types.core_type_at_in_module(t)].unwrap_func();
+            if (i.module, i.name) == ("wasi", "thread-spawn") && (f.params(), f.results()) == (&[ValType::I32], &[ValType::I32]) { all.spawn = all.imported; all.ty = t }
+            all.imported += 1;
+        } } }
+    }
+    let old = bodies(wasm);
+    if all.spawn == u32::MAX || old.is_empty() { return None }
+    let mut made = Module::new();
+    all.parse_core_module(&mut made, Parser::new(0), wasm).unwrap_or_else(|e| fail(&e.to_string()));
+    let made = made.finish();
+    let mut places = vec![];
+    for (k, new) in bodies(&made).into_iter().enumerate() { if k == 0 { places.push((new[0], 0)) } else { places.extend(new.into_iter().zip(old[k - 1].iter().copied())) } }
+    Some((made, places))
+}
+
+/// The places of a module that was changed before it came here: from gives those between.
+fn after(from: Vec<(u64, u64)>, mut made: Lowered) -> Lowered {
+    // What stands before an instruction or is one of several that it became belongs to it. What has the place 0 comes from nowhere.
+    made.places.retain_mut(|x| { let k = from.partition_point(|f| f.0 <= x.1); if k > 0 { x.1 = from[k - 1].1 } k > 0 && x.1 > 0 });
+    made
+}
+
+fn features() -> WasmFeatures { WasmFeatures::default() | WasmFeatures::LEGACY_EXCEPTIONS | WasmFeatures::CUSTOM_PAGE_SIZES | WasmFeatures::WIDE_ARITHMETIC | WasmFeatures::COMPACT_IMPORTS | WasmFeatures::THREADS | WasmFeatures::MEMORY_CONTROL }
+
+/// A module that is not valid, or one with stack switching: that becomes calls first.
+fn switching(wasm: &[u8], options: &Options) -> Lowered {
+    if let Err(e) = Validator::new_with_features(features() | WasmFeatures::STACK_SWITCHING).validate_all(wasm) { fail(&e.to_string()) }
+    let (calls, from) = crate::switching::calls(wasm, false);
+    after(from, lower(&calls, options))
 }
 
 /// None when it turns out that functions need their types while the module runs, for which there has to be a heap: objects.
 fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered> {
-    let mut features = WasmFeatures::default();
-    features.insert(WasmFeatures::LEGACY_EXCEPTIONS | WasmFeatures::CUSTOM_PAGE_SIZES | WasmFeatures::WIDE_ARITHMETIC | WasmFeatures::COMPACT_IMPORTS);
-    features.remove(WasmFeatures::THREADS); // they would come out as they are, and need more than this promises
-    let mut validator = Validator::new_with_features(features);
+    let mut validator = Validator::new_with_features(features());
     let mut bodies: Vec<(FuncToValidate<ValidatorResources>, FunctionBody)> = vec![];
     let (mut imports, mut defined, mut tables, mut memories, mut globals, mut exports, mut start, mut elements, mut data) = (vec![], vec![], vec![], vec![], vec![], vec![], None, vec![], vec![]);
     let mut tags: Vec<u32> = vec![];
@@ -287,12 +350,14 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let mut end = None;
     for p in Parser::new(0).parse_all(wasm) {
         let p = p.unwrap_or_else(|e| fail(&e.to_string()));
-        match validator.payload(&p).unwrap_or_else(|e| fail(&e.to_string())) {
+        if let Payload::Version { encoding: wasmparser::Encoding::Component, .. } = p { fail("a component: plugins/components/publish.mjs makes one module of it, see docs/publish-component.md") }
+        let Ok(valid) = validator.payload(&p) else { return Some(switching(wasm, options)) };
+        match valid {
             // All of it is checked before anything is made of it, so that no other place has to think of damaged modules.
             ValidPayload::Func(f, b) => {
                 let again = FuncToValidate { resources: f.resources.clone(), index: f.index, ty: f.ty, features: f.features };
                 let mut v = again.into_validator(std::mem::take(&mut allocations));
-                v.validate(&b).unwrap_or_else(|e| fail(&e.to_string()));
+                if v.validate(&b).is_err() { return Some(switching(wasm, options)) }
                 allocations = v.into_allocations();
                 bodies.push((f, b))
             }
@@ -314,6 +379,13 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             _ => {}
         }
     }
+    if options.memory {
+        // Imported ones have the first numbers, and keep them.
+        let mut own: Vec<wasmparser::MemoryType> = imports.iter().filter_map(|i| if let TypeRef::Memory(t) = i.ty { Some(t) } else { None }).collect();
+        imports.retain(|i| !matches!(i.ty, TypeRef::Memory(_)));
+        own.append(&mut memories);
+        memories = own;
+    }
     let end = end.unwrap();
     let types = end.as_ref();
     let count = types.core_type_count_in_module();
@@ -323,6 +395,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     // What it uses.
     let mut wants_segments: HashSet<u32> = HashSet::new();
     let mut touched_tables: HashSet<u32> = HashSet::new();
+    let mut filled_tables: HashSet<u32> = HashSet::new();
+    let mut copies: Vec<(u32, u32)> = vec![];
     let mut funcs: Vec<u32> = vec![]; // that something refers to
     for i in 0..count {
         match &types[types.core_type_at_in_module(i)].composite_type.inner { CompositeInnerType::Func(_) => {} _ => plan.objects = true }
@@ -346,6 +420,9 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let mut circle: HashSet<u32> = HashSet::new();
     let mut raw: Vec<(Vec<u32>, Vec<u32>, bool, Vec<u32>, Vec<u32>, bool)> = vec![];
     let mut grows = false;
+    // Whether calls of the module can wait, or wake those that others of its store left waiting.
+    let seen = imports.iter().any(|i| matches!(i.ty, TypeRef::Memory(_))) || exports.iter().any(|e| e.kind == ExternalKind::Memory);
+    let shared: Vec<bool> = imports.iter().filter_map(|i| if let TypeRef::Memory(t) = i.ty { Some(t) } else { None }).chain(memories.iter().copied()).map(|t| t.shared).collect();
     for (_, b) in &bodies {
         let mut x = (vec![], vec![], false, vec![], vec![], false);
         for op in b.get_operators_reader().unwrap() {
@@ -353,6 +430,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             look(&op, &mut plan);
             match op {
                 O::MemoryGrow { .. } => grows = true,
+                O::MemoryAtomicWait32 { memarg } | O::MemoryAtomicWait64 { memarg } => plan.waits |= shared[crate::body::target(&memarg) as usize],
+                O::MemoryAtomicNotify { memarg } => plan.waits |= seen && shared[crate::body::target(&memarg) as usize],
                 O::Call { function_index } => x.0.push(function_index),
                 O::CallIndirect { type_index, table_index } => { x.1.push(type_index); called.insert((type_index, table_index)); }
                 O::CallRef { type_index } => x.1.push(type_index),
@@ -362,6 +441,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
                 O::ReturnCallIndirect { type_index, table_index } => { x.4.push(type_index); called.insert((type_index, table_index)); circle.insert(table_index); }
                 O::ReturnCallRef { type_index } => x.4.push(type_index),
                 O::TableGet { table } | O::TableSet { table } | O::TableGrow { table } | O::TableFill { table } => { touched_tables.insert(table); }
+                O::TableInit { table, .. } => { filled_tables.insert(table); }
+                O::TableCopy { dst_table, src_table } => { filled_tables.insert(dst_table); copies.push((dst_table, src_table)); }
                 _ => {}
             }
         }
@@ -380,7 +461,12 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     for i in 0..count { if let CompositeInnerType::Func(f) = &types[types.core_type_at_in_module(i)].composite_type.inner { f.params().iter().chain(f.results()).for_each(&mut say) } }
     for (_, b) in &bodies { for l in b.get_locals_reader().unwrap() { say(&l.unwrap().1) } }
     for g in &globals { say(&g.ty.content_type) }
-    for t in &tables { say(&ValType::Ref(t.ty.element_type)) }
+    for t in &tables {
+        say(&ValType::Ref(t.ty.element_type));
+        // A table of them is an array, also when the module has none.
+        use wasmparser::AbstractHeapType as H;
+        if let HeapType::Abstract { ty: H::Any | H::Eq | H::I31 | H::Struct | H::Array | H::None, .. } = t.ty.element_type.heap_type() { plan.objects = true }
+    }
     for i in &imports { match i.ty { TypeRef::Global(g) => say(&g.content_type), TypeRef::Table(t) => say(&ValType::Ref(t.element_type)), _ => {} } }
     plan.functions |= plan.objects;
 
@@ -395,11 +481,12 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         plan.tags = imports.iter().filter_map(|i| if let TypeRef::Tag(t) = i.ty { Some(t.func_type_idx) } else { None }).chain(tags).collect();
                 for t in plan.tags.clone() {
             let CompositeInnerType::Func(f) = &types[types.core_type_at_in_module(t)].composite_type.inner else { unreachable!() };
-            let low = plan.low_all(f.params());
+            if f.params().iter().any(|t| matches!(t, ValType::Ref(r) if plan.kind(r.heap_type()) == Kind::Exception)) { fail("an exception that carries another one is not known here") }
+            let low: Vec<(V, bool)> = f.params().iter().flat_map(|&t| { let refs = plan.references(StorageType::Val(t)); plan.low(t).into_iter().enumerate().map(|(k, v)| (v, refs.contains(&k))).collect::<Vec<_>>() }).collect();
             let mut used = vec![false; plan.payload.len()];
             let mut slots = vec![];
-            for t in low {
-                let s = match (0..plan.payload.len()).find(|&s| !used[s] && plan.payload[s] == t) { Some(s) => s, None => { plan.payload.push(t); used.push(false); plan.payload.len() - 1 } };
+            for (t, reference) in low {
+                let s = match (0..plan.payload.len()).find(|&s| !used[s] && plan.payload[s] == t && plan.payload_references[s] == reference) { Some(s) => s, None => { plan.payload.push(t); plan.payload_references.push(reference); used.push(false); plan.payload.len() - 1 } };
                 used[s] = true;
                 slots.push(s);
             }
@@ -427,11 +514,25 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         }
     }
     plan.number(&types, count);
+    let exception = |t: ValType| matches!(t, ValType::Ref(r) if plan.kind(r.heap_type()) == Kind::Exception);
+    plan.keeps = globals.iter().any(|g| exception(g.ty.content_type)) || plan.list.iter().any(|t| match &t.shape { Shape::Struct(f, _) => f.iter().any(|f| matches!(f.storage, StorageType::Val(t) if exception(t))), _ => false });
 
     let mut import_functions = vec![];
     for i in &imports { if let TypeRef::Func(_) = i.ty { plan.signatures.push(import_type(&i.ty)); import_functions.push(i) } }
     plan.imported = plan.signatures.len() as u32;
     plan.signatures.extend(&defined);
+    if options.hide {
+        // What only another module could use, before wasm-merge made one of both.
+        let kind = |t: &ValType| if let ValType::Ref(r) = t { Some(plan.kind(r.heap_type())) } else { None };
+        let given: Vec<ValType> = imports.iter().filter_map(|i| if let TypeRef::Global(g) = i.ty { Some(g.content_type) } else { None }).chain(globals.iter().map(|g| g.ty.content_type)).collect();
+        let lists: Vec<wasmparser::RefType> = imports.iter().filter_map(|i| if let TypeRef::Table(t) = i.ty { Some(t.element_type) } else { None }).chain(tables.iter().map(|t| t.ty.element_type)).collect();
+        exports.retain(|e| match e.kind {
+            ExternalKind::Func => { let f = types[types.core_type_at_in_module(plan.signatures[e.index as usize])].composite_type.unwrap_func(); !f.params().iter().chain(f.results()).any(|t| kind(t) == Some(Kind::Exception)) }
+            ExternalKind::Global => kind(&given[e.index as usize]) != Some(Kind::Exception),
+            ExternalKind::Table => matches!(plan.kind(lists[e.index as usize].heap_type()), Kind::Function | Kind::Extern),
+            _ => true,
+        });
+    }
     // guest.again throws the last exception that nobody caught once more, and guest_words catches it and gives the place of its words. The core does that where it knows exceptions. Here the module does it alone, and the import takes the place of the words.
     let is = |t: u32, gives: bool| matches!(&types[types.core_type_at_in_module(t)].composite_type.inner, CompositeInnerType::Func(f) if f.params().is_empty() && f.results().iter().eq(gives.then_some(&ValType::I32)));
     let again = import_functions.iter().position(|i| i.module == "guest" && i.name == "again").filter(|&f| is(plan.signatures[f], false))
@@ -484,6 +585,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let table_imports = m.plan.tables.len() as u32;
     if objects { let t = m.plan.add_type(vec![V::I32; 3], vec![V::I32]); section.push(("lower", "clean", EntityType::Function(t))); let t = m.plan.add_type(vec![V::I32; 2], vec![V::I32]); section.push(("lower", "whole", EntityType::Function(t))); }
     if m.plan.boxes { let (a, b) = (m.plan.add_type(vec![V::I32], vec![V::Ref(Ref::EXTERNREF)]), m.plan.add_type(vec![V::Ref(Ref::EXTERNREF)], vec![V::I32])); section.push(("lower", "box", EntityType::Function(a))); section.push(("lower", "unbox", EntityType::Function(b))); }
+    if m.plan.waits { let t = m.plan.add_type(vec![V::I32, V::I64, V::I32, V::I32], vec![V::I32]); section.push(("lower", "wait", EntityType::Function(t))); let f = m.plan.imported + own_imports(&m.plan) - 1; m.names.insert("wait".to_string(), f); }
 
     // One memory for all. The one that the game sees comes first, so that its places stay as they are. Behind each is room for what it may grow to, and at the end stand the objects. Without them the last memory grows as before.
     m.first_global = import_globals.len() as u32;
@@ -512,55 +614,82 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     if objects { m.plan.base = u32::try_from(next + (64 << 20)).map_or_else(|_| fail("no room is left for objects"), |_| next as u32) }
 
     // Tables: those that only calls read stay tables of functions.
-    let own_first = tables.len();
+    // Tables that the game can change, and those that the module copies from or to them. "new" of stacks-1 looks into the first table.
+    let mut outer_tables: HashSet<u32> = exports.iter().filter(|e| e.kind == ExternalKind::Table).map(|e| e.index).chain(0..table_imports).collect();
+    if import_functions.iter().any(|i| i.module == "stacks-1") { outer_tables.insert(0); }
+    loop {
+        let before = outer_tables.len();
+        for &(a, b) in &copies { if outer_tables.contains(&a) || outer_tables.contains(&b) { outer_tables.extend([a, b]) } }
+        if outer_tables.len() == before { break }
+    }
     let mut new_tables = vec![];
     for (k, t) in tables.iter().enumerate() {
         let old = table_imports + k as u32;
         let kind = m.plan.kind(t.ty.element_type.heap_type());
         let mistaken = kind == Kind::Function && objects && called.iter().any(|&(x, t)| t == old && m.plan.mistaken(x, m.plan.list[x as usize].low));
-        let exported = exports.iter().any(|e| e.kind == ExternalKind::Table && e.index == old);
+        // "new" of stacks-1 looks into the first table.
+        let exported = outer_tables.contains(&old);
         let plain = kind == Kind::Function && (exported || !touched_tables.contains(&old)) && !mistaken || kind == Kind::Extern && (exported || !objects) || !m.plan.functions;
         if kind == Kind::Exception { fail("a table of exceptions is not known here yet") }
         if plain { m.plan.tables.push(Table { ty: t.ty, to: Some(table_imports + new_tables.len() as u32), array: None }); new_tables.push(t) }
         else if !objects { m.plan.tables.push(Table { ty: t.ty, to: Some(table_imports + new_tables.len() as u32), array: None }); new_tables.push(t) }
         else { let g = m.global(V::I32, true, I::I32Const(-1)); m.plan.tables.push(Table { ty: t.ty, to: None, array: Some(g) }) }
     }
-    let _ = own_first;
     m.first_table = table_imports + new_tables.len() as u32;
     let filled: Vec<(u32, &wasmparser::Table)> = new_tables.iter().enumerate().filter(|x| matches!(x.1.init, TableInit::Expr(_))).map(|(k, &t)| (table_imports + k as u32, t)).collect();
     m.element_shift = filled.len() as u32;
-    if m.plan.escapes.contains(&true) { for t in circle { if let (Some(n), false) = (m.plan.tables[t as usize].to, touched_tables.contains(&t) || t < table_imports || exports.iter().any(|e| e.kind == ExternalKind::Table && e.index == t)) { m.tables.push(Ref::FUNCREF); m.twins.insert(n, m.first_table + m.tables.len() as u32 - 1); } } }
+    let easy = |e: &wasmparser::ConstExpr| counted(e).is_some() || { let mut r = e.get_operators_reader().into_iter().map(|o| o.unwrap()); matches!(r.next(), Some(O::GlobalGet { global_index }) if (global_index as usize) < import_globals.len() && import_globals[global_index as usize].1 == V::I32) && matches!(r.next(), Some(O::End)) };
+    // Tail calls that may go in a circle have tables of their own, with the inner parts of the functions. Not where the module writes while it runs.
+    for e in &elements { if let ElementKind::Active { table_index, offset_expr } = &e.kind {
+        // Or where a function of the game stands.
+        let given = matches!(&e.items, ElementItems::Expressions(_, r) if r.clone().into_iter().any(|x| matches!(known(x.unwrap().get_operators_reader().into_iter().map(|o| o.unwrap()).collect(), &globals, import_globals.len())[0], O::GlobalGet { .. })));
+        if given || !easy(offset_expr) { filled_tables.insert(table_index.unwrap_or(0)); }
+    } }
+    for (k, t) in tables.iter().enumerate() { if let TableInit::Expr(e) = &t.init { if !matches!(e.get_operators_reader().into_iter().next(), Some(Ok(O::RefNull { .. }))) { filled_tables.insert(table_imports + k as u32); } } }
+    if m.plan.escapes.contains(&true) { for t in circle { if let (Some(n), false) = (m.plan.tables[t as usize].to, touched_tables.contains(&t) || filled_tables.contains(&t) || t < table_imports || outer_tables.contains(&t)) { m.tables.push(Ref::FUNCREF); m.twins.insert(n, m.first_table + m.tables.len() as u32 - 1); } } }
 
     // Globals: a first value that is one number stays, and the rest is counted at the start.
     for (k, (g, host)) in import_globals.iter().enumerate() {
         let low = m.plan.low(g.content_type);
-        let to = if low == [*host] { vec![k as u32] } else {
-            if g.mutable { fail("an imported global that changes and has a reference is not known here yet") }
+        let outer = g.mutable && low != [*host];
+        let to = if low == [*host] || outer { vec![k as u32] } else {
             let t = m.global(low[0], true, I::I32Const(-1));
             vec![t]
         };
-        m.plan.globals.push(Global { ty: g.content_type, to, imported: true });
+        m.plan.globals.push(Global { ty: g.content_type, to, imported: true, outer });
     }
     let mut init = vec![];
     let mut late_functions = vec![];
     for g in &globals {
         let low = m.plan.low(g.ty.content_type);
+        let me = m.plan.globals.len();
+        if g.ty.mutable && matches!(g.ty.content_type, ValType::Ref(_)) && exports.iter().any(|e| e.kind == ExternalKind::Global && e.index as usize == me) {
+            let host = m.plan.host(g.ty.content_type)[0];
+            if low != [host] {
+                let to = vec![m.global(host, true, zero(host))];
+                init.push((me, g.init_expr.clone()));
+                m.plan.globals.push(Global { ty: g.ty.content_type, to, imported: false, outer: true });
+                continue
+            }
+        }
         let ops: Vec<O> = g.init_expr.get_operators_reader().into_iter().map(|o| o.unwrap()).collect();
         let simple = ops.len() == 2 && low.len() == 1 && match ops[0] { O::GlobalGet { global_index } => (global_index as usize) < import_globals.len() && m.plan.globals[global_index as usize].to[0] < m.first_global, O::RefFunc { .. } | O::RefNull { .. } => true, O::I32Const { .. } | O::I64Const { .. } | O::F32Const { .. } | O::F64Const { .. } => true, _ => false };
-        let vector = if let O::V128Const { value } = ops[0] { Some(*value.bytes()) } else { None };
+        let vector = if let (O::V128Const { value }, 2) = (&ops[0], ops.len()) { Some(*value.bytes()) } else { None };
         let simple = simple || vector.is_some();
+        // No object is -1, for 0 is a function or a place. No exception is 0.
+        let none = |t: V| if t == V::I32 && matches!(g.ty.content_type, ValType::Ref(r) if m.plan.kind(r.heap_type()) != Kind::Exception) { I::I32Const(-1) } else { zero(t) };
         let first = if vector.is_some() { I::I64Const(0) } else if simple {
-            match ops[0] { O::RefFunc { function_index } => if low[0] == V::I32 { I::I32Const(m.plan.slots[&function_index] as i32) } else { late_functions.push((m.globals.len(), function_index)); I::RefFunc(m.functions[function_index as usize]) }, O::RefNull { .. } => if low[0] == V::I32 { I::I32Const(-1) } else { zero(low[0]) }, O::GlobalGet { global_index } => I::GlobalGet(global_index), O::I32Const { value } => I::I32Const(value), O::I64Const { value } => I::I64Const(value), O::F32Const { value } => I::F32Const(value.into()), O::F64Const { value } => I::F64Const(value.into()), _ => unreachable!() }
-        } else if low[0] == V::I32 && matches!(g.ty.content_type, ValType::Ref(_)) && low.len() == 1 { I::I32Const(-1) } else { zero(low[0]) };
+            match ops[0] { O::RefFunc { function_index } => if low[0] == V::I32 { I::I32Const(m.plan.slots[&function_index] as i32) } else { late_functions.push((m.globals.len(), function_index)); I::RefFunc(m.functions[function_index as usize]) }, O::RefNull { .. } => none(low[0]), O::GlobalGet { global_index } => I::GlobalGet(global_index), O::I32Const { value } => I::I32Const(value), O::I64Const { value } => I::I64Const(value), O::F32Const { value } => I::F32Const(value.into()), O::F64Const { value } => I::F64Const(value.into()), _ => unreachable!() }
+        } else { none(low[0]) };
         let mut to = vec![];
         for (j, &t) in low.iter().enumerate() { let f = if let Some(b) = vector { I::I64Const(i64::from_le_bytes(b[8 * j..8 * j + 8].try_into().unwrap())) } else if j == 0 { first.clone() } else { zero(t) }; to.push(m.global(t, g.ty.mutable || !simple, f)) }
         if !simple { init.push((m.plan.globals.len(), g.init_expr.clone())) }
-        m.plan.globals.push(Global { ty: g.ty.content_type, to, imported: false });
+        m.plan.globals.push(Global { ty: g.ty.content_type, to, imported: false, outer: false });
     }
     for e in &exports {
         if e.kind != ExternalKind::Global { continue }
         let g = &m.plan.globals[e.index as usize];
-        if !matches!(g.ty, ValType::Ref(_)) { continue }
+        if g.outer || !matches!(g.ty, ValType::Ref(_)) { continue }
         let host = m.plan.host(g.ty)[0];
         if m.plan.low(g.ty) != [host] { let to = m.global(host, true, zero(host)); m.plan.shown.insert(e.index, to); }
     }
@@ -582,7 +711,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
             let Some(&(n, _)) = m.plan.ranges.get(&t.id) else { continue };
             match &t.shape {
                 Shape::Struct(f, _) => {
-                    let refs: Vec<u32> = f.iter().filter(|f| m.plan.is_reference(f.storage)).map(|f| f.at).collect();
+                    let refs: Vec<u32> = f.iter().flat_map(|f| m.plan.references(f.storage).into_iter().map(|k| f.at + f.slots[..k].iter().map(|&t| bytes(t)).sum::<u32>())).collect();
                     if refs.is_empty() || block[2 * n as usize + 1] != 0 { continue }
                     block[2 * n as usize + 1] = types_at + 4 * block.len() as u32;
                     block.push(refs.len() as u32);
@@ -632,11 +761,23 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         let (hp, hr, _) = signature(&mut m, t);
         let l = m.plan.list[t as usize].low;
         let (p, r) = m.plan.types[l as usize].clone();
+        let of_stacks = |name: &str| objects && import_functions[f as usize].module == "stacks-1" && import_functions[f as usize].name == name;
+        if of_stacks("new") && l == signature(&mut m, t).2 {
+            // 32 stacks count as a page of objects. Otherwise those that nobody has any more would wait long for a collection.
+            let made = m.global(V::I32, true, I::I32Const(0));
+            let taken = |offset| crate::body::mem(offset, 2);
+            let base = m.plan.base as i32;
+            m.functions[f as usize] = m.small(&p, &r, &[], vec![I::GlobalGet(made), I::I32Const(1), I::I32Add, I::GlobalSet(made), I::I32Const(base), I::I32Const(base), I::I32Load(taken(132)), I::GlobalGet(made), I::I32Const(31), I::I32And, I::I32Eqz, I::I32Add, I::I32Store(taken(132)), I::LocalGet(0), I::LocalGet(1), I::Call(f)]);
+            continue
+        }
         if p == hp && r == hr { continue }
         let w = m.reserve(l);
         let mut code = vec![];
         let op = flat(&m, old.params());
-        for k in 0..p.len() { code.push(I::LocalGet(k as u32)); convert(&mut m, &mut code, p[k], hp[k], op[k], true) }
+        for k in 0..p.len() {
+            code.push(I::LocalGet(k as u32));
+            if of_stacks("own") && k == 1 && hp[1] != p[1] { let o = m.runtime("owner"); code.push(I::Call(o)) } else { convert(&mut m, &mut code, p[k], hp[k], op[k], true) }
+        }
         code.push(I::Call(f));
         let mut locals = vec![];
         let or = flat(&m, old.results());
@@ -752,7 +893,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     let mut first = vec![];
     for (k, (g, host)) in import_globals.iter().enumerate() {
         let low = m.plan.low(g.content_type);
-        if low == [*host] { continue }
+        if low == [*host] || m.plan.globals[k].outer { continue }
         first.push(I::GlobalGet(k as u32));
         convert(&mut m, &mut first, low[0], *host, g.content_type, false);
         first.push(I::GlobalSet(m.plan.globals[k].to[0]));
@@ -789,7 +930,6 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         }
     }
     // Segments whose place only the start knows, or that would write into what stands behind their memory.
-    let easy = |e: &wasmparser::ConstExpr| counted(e).is_some() || { let mut r = e.get_operators_reader().into_iter().map(|o| o.unwrap()); matches!(r.next(), Some(O::GlobalGet { global_index }) if (global_index as usize) < import_globals.len() && import_globals[global_index as usize].1 == V::I32) && matches!(r.next(), Some(O::End)) };
     let mut late_elements: HashSet<usize> = HashSet::new();
     for (k, e) in elements.iter().enumerate() {
         let ElementKind::Active { table_index, offset_expr } = &e.kind else { continue };
@@ -823,7 +963,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     if let Some(f) = marks {
         let mut c = vec![];
         let mut list: Vec<u32> = vec![];
-        for g in &m.plan.globals { if matches!(g.ty, ValType::Ref(r) if matches!(m.plan.kind(r.heap_type()), Kind::Object | Kind::Extern)) { list.extend(&g.to) } }
+        for g in &m.plan.globals { if !g.outer { list.extend(m.plan.references(StorageType::Val(g.ty)).into_iter().map(|k| g.to[k])) } }
         list.extend(m.plan.tables.iter().filter_map(|t| t.array));
         list.extend(m.plan.segments.values());
         list.sort();
@@ -893,9 +1033,15 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         let ElementKind::Active { table_index, offset_expr } = &e.kind else { continue };
         if m.plan.segments.contains_key(&(k as u32)) { continue }
         let Some(&t) = m.twins.get(&m.plan.tables[table_index.unwrap_or(0) as usize].to.unwrap()) else { continue };
-        if late_elements.contains(&k) { fail("a tail call through a table that is filled by a sum is not known here yet") }
-        let list: Vec<u32> = match &e.items { ElementItems::Functions(r) => r.clone().into_iter().map(|f| inner[f.unwrap() as usize]).collect(), _ => fail("a tail call through a table of this kind is not known here yet") };
-        s.active(Some(t), &constant(&m, offset_expr), Elements::Functions(list.into()));
+        let part = |f: u32| inner[f as usize];
+        let list = match &e.items {
+            ElementItems::Functions(r) => Elements::Functions(r.clone().into_iter().map(|f| part(f.unwrap())).collect()),
+            ElementItems::Expressions(_, r) => Elements::Expressions(Ref::FUNCREF, r.clone().into_iter().map(|x| {
+                let ops = known(x.unwrap().get_operators_reader().into_iter().map(|o| o.unwrap()).collect(), &globals, import_globals.len());
+                if let O::RefFunc { function_index } = ops[0] { ConstExpr::ref_func(part(function_index)) } else { ConstExpr::ref_null(wasm_encoder::HeapType::FUNC) }
+            }).collect()),
+        };
+        s.active(Some(t), &constant(&m, offset_expr), list);
     }
     if !m.plan.functions && !m.plan.slot_list.is_empty() { s.declared(Elements::Functions(m.plan.slot_list.iter().map(|&f| m.in_tables.get(&f).copied().unwrap_or(direct[f as usize])).collect())); }
     if let Some(&t) = m.table_names.get("functions") { s.active(Some(t), &ConstExpr::i32_const(0), Elements::Functions(m.plan.slot_list.iter().map(|&f| direct[f as usize]).collect())); }
@@ -959,7 +1105,7 @@ const NOTES: [&str; 2] = ["teavm.", "component-type"];
 
 fn plan_imports(m: &Made) -> u32 { m.plan.imported + own_imports(&m.plan) }
 /// The functions that the collector wants from the game.
-fn own_imports(p: &Plan) -> u32 { 2 * p.objects as u32 + 2 * p.boxes as u32 }
+fn own_imports(p: &Plan) -> u32 { 2 * p.objects as u32 + 2 * p.boxes as u32 + p.waits as u32 }
 
 fn table_type(plan: &Plan, t: wasmparser::TableType) -> wasm_encoder::TableType {
     let [V::Ref(element_type)] = plan.host(ValType::Ref(t.element_type))[..] else { fail("a table of objects that the game has is not known here") };

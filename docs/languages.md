@@ -229,7 +229,7 @@ Binaryen translated eight published files, among them MuPDF, Pyodide and DuckDB,
 We looked at the 213 `.wasm` files of 83 packages on npm. The core reads 166 of them as they are.
 
 - 13 have old exceptions: translate them.
-- 25 want threads. Most of these packages have a second file for one thread; take that. With the define `WASM_ATOMICS` the core loads these 25 as well: [atomics.md](atomics.md).
-- 9 have both. Translated, they load with `WASM_ATOMICS`.
+- 25 want threads. Most of these packages have a second file for one thread; take that. With the define `WASM_ATOMICS` the core loads these 25 as well, and in a small app those that `tools/lower` translated: [atomics.md](atomics.md).
+- 9 have both. Translate them.
 
 A file that the core can read may still want functions of its JavaScript. `new Module(file).ImportNames` lists them.
