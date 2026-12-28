@@ -80,7 +80,7 @@ The tool itself is 339 KB zipped as a module, 46 more than before.
 
 IL2CPP for x64, `-O3`, one processor of a cloud machine, the best of 5 and of 12 runs, three times by turns:
 
-- A lock, an addition, a store and a load, three million times ([atomics.wat](scripts/threads/atomics.wat)): 252 ms with `WASM_ATOMICS`, **78 ms translated**. The addresses stand in the code there, so the tool leaves the check of the alignment out. With computed ones it costs one more comparison each.
+- A lock, an addition, a store and a load, three million times ([atomics.wat](scripts/threads/atomics.wat)): 254 ms with `WASM_ATOMICS`, **80 ms translated**, with the check of each address. The core sends its atomic instructions out of the main loop to a function, and the ordinary ones stand in it.
 - The word counters in Kotlin, OCaml, Dart, Java and MoonBit, translated, before and after the work on their collector: the same within 2%, which is what this machine wobbles.
 
 ## Open
