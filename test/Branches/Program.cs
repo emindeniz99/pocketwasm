@@ -78,6 +78,7 @@ static class Program
                 {
                     SameCells,
                     Distant,
+                    Moved,
                     ManyGlobals,
                     Edges,
                     TooMany,
@@ -258,6 +259,26 @@ static class Program
             .Add(6, I32, 1, 0x41, 0, 0x0B)
             .Export("f", 0, 0)
             .Bytes();
+    }
+
+    static void Moved()
+    {
+        int ran = 0;
+        for (int seed = 0; seed < 1000; seed++)
+        {
+            string few = Shifted.Run(seed, 0);
+            // A step more for many variables can be one too much.
+            if (few.StartsWith("Limit", StringComparison.Ordinal))
+                continue;
+            ran++;
+            foreach (int by in new[] { 4080, 4084, 4086, 4090 })
+            {
+                string many = Shifted.Run(seed, by);
+                if (many != few && !many.StartsWith("Limit", StringComparison.Ordinal))
+                    Same(many, few, "the program " + seed + " behind " + by + " variables");
+            }
+        }
+        Same(ran > 700, true, "programs that ran: " + ran);
     }
 
     // A jump over more than 32,767 cells has another form, for those with a constant have 16 bits for the length.
