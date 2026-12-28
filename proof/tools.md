@@ -85,5 +85,4 @@ The analyzers of .NET 10 at `latest-all`, SonarAnalyzer.CSharp 10.38 and Meziant
 - **AddressSanitizer for the attacks, the callbacks and WASI,** see above.
 - **No memory** while a file of a component is read, in a build with `WASM_SWITCHING`, and for memory that il2cpp or .NET takes without an array of ours.
 - **Unity's side:** no analyzer could compile the generator, `UnityGame.cs` and `UnityEvents.cs` without the editor.
-- **Three older faults of `faults.txt` without a place:** *WASI in the place of what the game gave*, *a file that cannot be read now* and *two threads that write* name code that changed elsewhere, and `plant.py` stops until somebody adapts them.
 - **Weeks.** An hour is little for a fuzzer.

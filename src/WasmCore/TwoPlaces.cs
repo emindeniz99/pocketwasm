@@ -10,7 +10,7 @@ namespace WasmCore
         // One thread of a game at a time. For another process of the same game see Write.
         static readonly object turn = new object();
 
-        // Null when there is no whole file, or none that this game may read just now, because a virus scanner or a backup has it, or because there is no memory for it. For Write the second is an error: it would take the place of the newest file for free.
+        // Null when there is no whole file, or none that this game may read just now, because a virus scanner or a backup has it. For Write the second is an error: it would take the place of the newest file for free.
         static byte[] Read(string path, int place, bool writes, out int version, out int mark)
         {
             version = mark = 0;
@@ -18,8 +18,7 @@ namespace WasmCore
             {
                 return KeptFile.Read(path + "." + place, out version, out mark);
             }
-            // Or when the device has no memory for it: a start goes on without the file.
-            catch (Exception e) when (!writes && (KeptFile.IsOfFiles(e) || e is OutOfMemoryException))
+            catch (Exception e) when (!writes && KeptFile.IsOfFiles(e))
             {
                 return null;
             }
