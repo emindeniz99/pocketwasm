@@ -186,6 +186,11 @@ static class Blocks
         e.Game.Pays(true);
         e.Frame();
         e.Game.Look();
+        e.Calls("pay", "[900]");
+        tests.Same("a yes is no no: the next question comes", e.Game.Look(), "asks to pay 900");
+        e.Game.Pays(true);
+        e.Frame();
+        e.Game.Look();
         e.Game.Used("b", "");
         e.Frame();
         e.Calls("pay", "[100]");

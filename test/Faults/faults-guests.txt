@@ -797,13 +797,13 @@ src/WasmCore.Guests/GuestMemory.cs
 
 a new game gives the numbers of a saved state again
 src/WasmCore/Snapshot.cs
-- Given = Ints.Max(Given, (int)r.Fixed(4));
-+ r.Fixed(4);
+- Given = Ints.Max(Given, with.Given);
++ ;
 
 a state that comes back brings its numbers back
 src/WasmCore/Snapshot.cs
-- Given = Ints.Max(Given, (int)r.Fixed(4));
-+ Given = (int)r.Fixed(4);
+- Given = Ints.Max(Given, with.Given);
++ Given = with.Given;
 
 a place in use is given again
 src/WasmCore.Guests/GuestMemory.cs
@@ -1063,18 +1063,43 @@ src/WasmCore/Compiled.cs
 
 again, an answer that a script had comes once more after a stop
 src/WasmCore.Guests/GuestHost.cs
-- one.IsOver = true;
-+ one.IsOver = false;
+- isError = one.Given++ > 0;
++ one.Given++;
 
 again, an answer counts as given only when its script came to its end
 src/WasmCore.Guests/GuestHost.cs
-- one.IsOver = true; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(one.Task);
-+ bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(one.Task); one.IsOver = true;
+- isError = one.Given++ > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(isError ? null : one.Task);
++ isError = one.Given > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(isError ? null : one.Task); one.Given++;
 
 again, who waited since before a stop is not asked for any more
 src/WasmCore.Guests/GuestHost.cs
-- if (!one.IsOver)
-+ if (one.IsOver)
+- if (one.Given == given)
++ if (one.Given == 1 && given == 1)
+
+again, who had the answer waits for ever after a stop
+src/WasmCore.Guests/GuestHost.cs
+- for (int given = 2; --given >= 0; )
++ for (int given = 1; --given >= 0; )
+
+again, the error for an answer comes after each stop
+src/WasmCore.Guests/GuestHost.cs
+- for (int given = 2; --given >= 0; )
++ for (int given = 3; --given >= 0; )
+
+again, the engine goes back in front of the errors
+src/WasmCore.Guests/ScriptHost.cs
+- isOutdated = true;
++ isOutdated = false;
+
+again, answers come in the same Update as the errors
+src/WasmCore.Guests/GuestHost.cs
+- if (isError && one.Given == 0) return;
++ ;
+
+again, a question that comes back keeps its old neighbour
+src/WasmCore.Guests/GuestHost.cs
+- one.Next = null;
++ ;
 
 again, a question that was open at Remember counts as gone after a second stop
 src/WasmCore.Guests/GuestHost.cs
@@ -1113,12 +1138,12 @@ src/WasmCore.Guests/ScriptHost.cs
 
 an engine that was not taken leaves its trap behind
 src/WasmCore.Guests/ScriptHost.cs
-- engine = null; broken = null;
-+ engine = null;
+- engine = null; broken = null; isStopped = false;
++ engine = null; isStopped = false;
 
 an engine that was not taken leaves its objects behind
 src/WasmCore.Guests/ScriptHost.cs
-- Drop(i, int.MaxValue);
+- used = roots.Count + 1; freeCount = 0;
 + ;
 
 an engine that ended in its start runs scripts
@@ -1135,3 +1160,13 @@ a script after a stop is a mistake of the game
 src/WasmCore.Guests/ScriptHost.cs
 - if (isStopped || broken != null) throw new ScriptError(
 + if (isStopped || broken != null) throw new InvalidOperationException(
+
+scripts keep the engine of a state that was of no use
+src/WasmCore.Guests/ScriptHost.cs
+- if (engine != null && engine.IsGone)
++ if (engine != null && engine.Store == null)
+
+an engine that begins anew is stopped as the one before
+src/WasmCore.Guests/ScriptHost.cs
+- engine = null; broken = null; isStopped = false;
++ engine = null; broken = null;

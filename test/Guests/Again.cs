@@ -18,17 +18,20 @@ namespace Tests
         {
             return l.Of(
                 "var held = [null, null, null];"
-                    + "async function quest(i) { var x = await kinds.ask('' + i, []); console.log('got ' + i + ' ' + x); while (x > 1e6); }"
+                    + "async function quest(i) { try { var x = await kinds.ask('' + i, []) } catch (e) { console.log('lost ' + i); while (i % 10 == 9); return } console.log('got ' + i + ' ' + x); while (x > 1e6); }"
+                    + "async function plain(i) { await kinds.ask('' + i, []); console.log('plain ' + i) }"
                     + "function hold(slot, name) { held[slot] = name == null ? null : kinds.make(name) }"
                     + "function name(slot) { return held[slot] && held[slot].name }"
                     + "function spin() { hold(0, 'lost'); quest(-1); for (;;); }",
                 "held = {}"
-                    + " function quest(i) local x = kinds.ask(i .. '', {}) print('got ' .. i .. ' ' .. x) while x > 1000000 do end end"
+                    + " function quest(i) local ok, x = pcall(kinds.ask, i .. '', {}) if not ok then print('lost ' .. i) while i % 10 == 9 do end return end print('got ' .. i .. ' ' .. x) while x > 1000000 do end end"
+                    + " function plain(i) kinds.ask(i .. '', {}) print('plain ' .. i) end"
                     + " function hold(slot, name) held[slot] = name and kinds.make(name) end"
                     + " function name(slot) return held[slot] and held[slot].name end"
                     + " function spin() hold(0, 'lost') coroutine.resume(coroutine.create(quest), -1) while true do end end",
                 "held = [None, None, None]\n"
-                    + "async def quest(i):\n  x = await kinds.ask(str(i), [])\n  print('got', i, x)\n  while x > 1000000: pass\n"
+                    + "async def quest(i):\n  try: x = await kinds.ask(str(i), [])\n  except GameError:\n    print('lost', i)\n    while i % 10 == 9: pass\n    return\n  print('got', i, x)\n  while x > 1000000: pass\n"
+                    + "async def plain(i):\n  await kinds.ask(str(i), [])\n  print('plain', i)\n"
                     + "def hold(slot, name): held[slot] = name and kinds.make(name)\n"
                     + "def name(slot): return held[slot] and held[slot].name\n"
                     + "def spin():\n  hold(0, 'lost')\n  create_task(quest(-1))\n  while True: pass"
@@ -52,7 +55,7 @@ namespace Tests
         public static void All(Language l)
         {
             Simple(l);
-            Walk(l, 1, 1500);
+            Walk(l, 1, 2500);
         }
 
         // The case of the second review, and what stands beside it.
@@ -61,41 +64,53 @@ namespace Tests
             var play = new Play(l, 20000000);
             ScriptHost s = play.Scripts;
             List<TaskCompletionSource<int?>> asked = play.Kinds.Asked;
+            string said()
+            {
+                string r = string.Join("|", play.Printed);
+                play.Printed.Clear();
+                return r;
+            }
             s.Run(Library(l));
             for (int i = 0; i < 4; i++)
-                s.Call("quest", i);
+                s.Call(i == 3 ? "plain" : "quest", i);
             s.Remember();
             asked[0].SetResult(0);
             s.Update();
-            Same(string.Join("|", play.Printed), "got 0 0", l.Name + ", an answer after Remember");
+            Same(said(), "got 0 0", l.Name + ", an answer after Remember");
             // Question 4 came after Remember, so nobody knows it when the engine went back.
             s.Call("quest", 4);
-            for (int round = 0; round < 2; round++)
-            {
-                Is(Fails(() => s.Call("spin")) is ScriptError, l.Name + ", stopped");
-                s.Update();
-                Same(play.Printed.Count, 1, l.Name + ", an answer that a script had comes again after a stop");
-            }
+            asked[1].SetResult(1);
+            Is(Fails(() => s.Call("spin")) is ScriptError, l.Name + ", stopped");
             asked[4].SetResult(4);
-            // Ended before the engine went back, and given after it: 2 is given for the first time.
-            asked[2].SetResult(2);
             s.Update();
-            Same(string.Join("|", play.Printed), "got 0 0|got 2 2", l.Name + ", an answer for who waited since before");
+            Same(said(), "lost 0", l.Name + ", an error for who had the answer, and the others wait one Update");
+            s.Update();
+            Same(said(), "got 1 1", l.Name + ", an answer for who waited since before");
+            // The engine was remembered behind the error, and before the answer to 1.
+            Is(Fails(() => s.Call("spin")) is ScriptError, l.Name + ", stopped again");
+            for (int i = 0; i < 3; i++)
+                s.Update();
+            Same(said(), "lost 1", l.Name + ", an error comes once");
             // The script had this answer, and was stopped behind it.
-            asked[1].SetResult(Endless + 1);
+            asked[2].SetResult(Endless + 2);
             Is(Fails(s.Update) is ScriptError, l.Name + ", stopped behind an answer");
             for (int i = 0; i < 3; i++)
                 s.Update();
-            Same(
-                string.Join("|", play.Printed),
-                "got 0 0|got 2 2|got 1 1000001",
-                l.Name + ", an answer behind which the script was stopped"
-            );
+            Same(said(), "got 2 1000002|lost 2", l.Name + ", an answer behind which the script was stopped");
             Is(s.IsWaiting, l.Name + ", one still waits");
             asked[3].SetResult(3);
             s.Update();
-            Same(play.Printed.Last(), "got 3 3", l.Name + ", the last one gets its answer after three stops");
+            Same(said(), "plain 3", l.Name + ", the last one gets its answer after three stops");
             Is(!s.IsWaiting, l.Name + ", nobody waits");
+            // One that does not catch the error: the game hears of it.
+            Is(play.Failed.Count == 0, l.Name + ", nothing to tell the game");
+            Is(Fails(() => s.Call("spin")) is ScriptError, l.Name + ", stopped for the last time");
+            s.Update();
+            Is(
+                said() == "" && play.Failed.Count == 1 && play.Failed[0].Message.Contains("does not come again"),
+                l.Name + ", the game hears of a script that was left behind"
+            );
+            Is(!s.IsWaiting, l.Name + ", nobody was left behind");
             if (l.Name != "Lua")
                 return;
             // One script resumes another one that waits. That is no answer, and after a stop it gets the one that it never had.
@@ -116,13 +131,15 @@ namespace Tests
             play.Scripts.Run(Library(l));
             // Which question each number of the game is: scripts that are gone asked too.
             var tasks = new List<TaskCompletionSource<int?>>();
-            var over = new HashSet<int>();
+            var given = new List<int>();
             var ended = new Dictionary<int, int>();
             Has now = new Has(),
                 kept = null,
                 disk = null;
             byte[] state = null;
-            bool isStopped = false;
+            bool isStopped = false,
+                isOutdated = false;
+            int errors = 0;
             Pending holds = null;
             Execution partner = null;
             int names = 0;
@@ -139,13 +156,24 @@ namespace Tests
                 if (!isStopped || partner != null)
                     return;
                 now = kept.Copy();
-                now.Waits.RemoveAll(over.Contains);
-                isStopped = false;
+                // First those that had their answer, for an error. Who had that too waits for ever.
+                now.Waits = kept.Waits.Where(i => given[i] == 1).Concat(kept.Waits.Where(i => given[i] == 0)).ToList();
+                isStopped = isOutdated = false;
             }
             void Remember()
             {
                 play.Scripts.Remember();
                 kept = now.Copy();
+                isOutdated = false;
+            }
+            // Each script and each Update remember first what the errors did.
+            void Settle()
+            {
+                if (isOutdated && !isStopped && partner == null)
+                {
+                    kept = now.Copy();
+                    isOutdated = false;
+                }
             }
 
             Remember();
@@ -154,6 +182,8 @@ namespace Tests
                 int what = random.Next(100),
                     slot = random.Next(1, 3);
                 did = "seed " + seed + ", step " + step + ", kind " + what;
+                if (what < 40)
+                    Settle();
                 // The next script or the next Update takes the engine back.
                 if (isStopped && partner == null && (what < 65 || what >= 85))
                 {
@@ -174,6 +204,7 @@ namespace Tests
                     play.Scripts.Call("quest", tasks.Count);
                     now.Waits.Add(tasks.Count);
                     tasks.Add(play.Kinds.Asked.Last());
+                    given.Add(0);
                 }
                 else if (what < 30)
                 {
@@ -199,17 +230,23 @@ namespace Tests
                 else if (what < 85)
                 {
                     Back();
+                    Settle();
                     var gets = new List<string>();
-                    bool stops = false;
+                    bool stops = false,
+                        isError = false;
                     if (!isStopped)
                         foreach (int i in now.Waits.ToArray())
                         {
-                            if (!ended.TryGetValue(i, out int x) || stops)
+                            if (!ended.TryGetValue(i, out int x))
                                 continue;
-                            gets.Add("got " + i + " " + x);
+                            if (stops || isError && given[i] == 0)
+                                break;
                             now.Waits.Remove(i);
-                            over.Add(i);
-                            stops = x > Endless;
+                            isError = given[i]++ > 0;
+                            isOutdated |= isError;
+                            errors += isError ? 1 : 0;
+                            gets.Add(isError ? "lost " + i : "got " + i + " " + x);
+                            stops = isError ? i % 10 == 9 : x > Endless;
                         }
                     play.Printed.Clear();
                     if (stops)
@@ -266,6 +303,7 @@ namespace Tests
                 }
                 if (isStopped)
                     continue;
+                Settle();
                 Same(play.Scripts.IsWaiting, now.Waits.Count > 0, l.Name + ", at random, whether one waits: " + did);
                 for (int i = 1; i < 3; i++)
                 {
@@ -280,7 +318,10 @@ namespace Tests
                     );
                 }
             }
-            Is(over.Count > 50, l.Name + ", at random, " + over.Count + " answers only");
+            Is(
+                given.Count(x => x > 0) > 50 && errors > 20,
+                l.Name + ", at random, " + given.Count(x => x > 0) + " answers and " + errors + " errors only"
+            );
         }
     }
 }

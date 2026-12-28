@@ -119,3 +119,7 @@ WasmBehaviour.cs WasmBehaviour.<Kept>b__67_0: value 1/1 false
 WasmBehaviour.cs WasmBehaviour.Kept: branch 1/1 jumps
     return SignedName.Length == 0 ? null : new Loader(Application.persistentDataPath, (name, version, file) =>
     Whoever calls it has looked for a name before.
+
+TwoPlaces.cs TwoPlaces.Read: value 1/1 false
+    catch (Exception e) when (!writes && (KeptFile.IsOfFiles(e) || e is OutOfMemoryException))
+    To read a file throws nothing else. A mistake in KeptFile.Read would, and it comes to the game.

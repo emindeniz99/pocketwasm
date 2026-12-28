@@ -43,12 +43,15 @@ scripts.Update(); // in each frame: answers that came
 
 The engine goes back to `Remember()`, and your game does not. So this holds, for any number of stops:
 
-- **Each answer reaches a script once.** A script that got its answer after `Remember()` never gets it again, so it gives no reward twice. That is also so when the script was stopped behind its `await`: what stood there after the stop is lost, and the answer with it. The engine takes such a script for one that still waits, and it waits for ever.
 - **Who waited at `Remember()` and had no answer yet still gets it,** also when it came while the engine was stopped.
-- **What scripts did since then is gone:** their variables, and the questions that they asked. The player may still see such a question, and the answer reaches nobody.
+- **Each answer reaches a script once.** So no reward behind an `await` comes twice. A script that had its answer after `Remember()` stands at that `await` again, and gets an error there: *the answer to this question came before that and does not come again*. That is also so when the script was stopped right behind its answer.
+- **That error comes once,** in the next `Update()` and before all answers. A script that catches it can go on, such as by asking your class how far the player is. One that does not catch it ends, and `Failed` tells you which one it was. Give nothing in such a `catch`: the script may have given its reward already.
+- **What scripts did since then is gone:** their variables, and the questions that they asked. The player may still see such a question, and the answer reaches nobody. Those scripts say nothing, for the engine does not know them any more. A `ScriptError` whose `InnerException` is a `WasmTrap` is the sign for it: start your event again.
 - **A number means the same object as before.** Scripts have the objects that they held at `Remember()`, and those that came later are free.
 
-What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#, and call `Remember()` again after each important step; it takes about a millisecond. After `Use` with a saved state nobody waits: the questions of the last start are gone.
+Behind such errors `ScriptHost` calls `Remember()` by itself, so the next stop does not take the engine back in front of them. One case is left in which a script waits for ever, with the objects in its variables: it was stopped once more in the middle of that error, or while a call of another plugin in the same store waited.
+
+What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. The later your last `Remember()`, the less is lost: it takes about a millisecond for JavaScript and Lua. After `Use` with a saved state nobody waits: the questions of the last start are gone.
 
 [A model of this](../proof/README.md) was checked in every order of steps, and a test goes such ways at random in all three languages.
 

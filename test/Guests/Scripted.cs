@@ -831,11 +831,68 @@ namespace Tests
                     () => later.Use(Instance.Continue(state, l.Module, imports)),
                     l.Name + ", a state with other members"
                 );
+                Anew(l, isRenamed);
                 // The same object can start an engine anew, as SavedStart does it then.
                 var engine = new Instance(l.Module, imports);
                 Play.Begin(engine);
                 Is(Fails(() => later.First(engine)) == null, l.Name + ", a new start after that");
             }
+        }
+
+        // What a game does behind Use can say that the state is of no use, also after a script ran. The start begins from the front with the same ScriptHost, and does not end the game at each start.
+        static void Anew(Language l, bool stops)
+        {
+#if !WASM_NO_SAVED_START
+            string folder = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(),
+                "anew-" + Guid.NewGuid().ToString("N")
+            );
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    ScriptHost scripts = new ScriptHost().Give(new Kinds());
+                    int time = i;
+                    var saved = new SavedStart(folder + "/engine", 1);
+                    Exception e = Fails(() =>
+                        saved.Start(
+                            l.Module,
+                            Play.Imports(l, scripts),
+                            () => new Store(new Limits { Fuel = 20000000 }),
+                            engine =>
+                            {
+                                Play.Begin(engine);
+                                scripts.First(engine);
+                            },
+                            engine =>
+                            {
+                                scripts.Use(engine);
+                                scripts.Run(l.Of("var x = 1", "x = 1", "x = 1"));
+                                if (time == 1 && stops)
+                                    Fails(() =>
+                                        scripts.Run(l.Of("while (true) {}", "while true do end", "while True: pass"))
+                                    );
+                                if (time == 1)
+                                    throw new WasmTrap(TrapKind.Unlinkable, "of another day");
+                            }
+                        )
+                    );
+                    Is(
+                        e == null && saved.WasSaved == (i == 2),
+                        l.Name + ", a state that the game refuses behind Use, " + i + ": " + e
+                    );
+                    Is(
+                        Fails(() => scripts.Run(l.Of("var y = 2", "y = 2", "y = 2"))) == null,
+                        l.Name + ", a script after it, " + i
+                    );
+                }
+            }
+            finally
+            {
+                System.IO.Directory.Delete(folder, true);
+            }
+#endif
         }
 
         // The engine cannot go back while a partner in its store waits for the game.

@@ -37,8 +37,8 @@ Loader Keep | src/WasmCore/Loader.cs | Module module = Read(name, version, file)
 Loader Keep | src/WasmCore/Loader.cs | if (Validate) checkedNow = Checked;
 Loader Lock | src/WasmCore/TwoPlaces.cs | held.Lock(0, 1);
 Loader Look | src/WasmCore/TwoPlaces.cs | Find(path, takes, true, out int good, out int there);
-Loader Look | src/WasmCore/TwoPlaces.cs | catch (Exception e) when (!writes && KeptFile.IsOfFiles(e))
-Loader Certain | src/WasmCore/TwoPlaces.cs | KeptFile.Flush(path + "." + good); if (good >= 0 && there > version && there <= last) return;
+Loader Look | src/WasmCore/TwoPlaces.cs | catch (Exception e) when (!writes && (KeptFile.IsOfFiles(e) || e is OutOfMemoryException))
+Loader Certain | src/WasmCore/TwoPlaces.cs | KeptFile.Flush(path + "." + good); if (good >= 0 && (there > version && there <= last || there == version && keepsOlder && IsSame(old, file))) return;
 Loader Create | src/WasmCore/TwoPlaces.cs | int place = good == 0 ? 1 : 0; KeptFile.Write(path + "." + place, version, mark, file);
 Loader Write | src/WasmCore/KeptFile.cs | to.Write(bytes, 0, bytes.Length);
 Loader Flush | src/WasmCore/KeptFile.cs | to.Flush(true);
@@ -108,11 +108,12 @@ Scripts GivesUp | src/WasmCore.Guests/GuestHost.cs | for (; one != null && one.N
 Scripts Hands | src/WasmCore.Guests/ScriptHost.cs | places.Add(o, number = Keep(o));
 Scripts Drops | src/WasmCore.Guests/ScriptHost.cs | places.Remove(o); times[number] = 0; objects[number] = null;
 Scripts Ends | - | the game sets the result of its task
-Scripts Update | src/WasmCore.Guests/GuestHost.cs | if (!one.Task.IsCompleted || !store.IsOpen) continue; Remove(one);
+Scripts Update | src/WasmCore.Guests/GuestHost.cs | if (!one.Task.IsCompleted || !store.IsOpen) continue; if (isError && one.Given == 0) return; Remove(one); isError = one.Given++ > 0;
 Scripts Gives | src/WasmCore.Guests/ScriptHost.cs | three[0] = number; done.Call(three);
 Scripts Stop | src/WasmCore.Guests/ScriptHost.cs | ForgetTasks();
-Scripts Back | src/WasmCore.Guests/ScriptHost.cs | if (!isStopped || state == null || !engine.Store.IsIdle) return; engine.Restore(state); objects = (object[])objectsThen.Clone();
+Scripts Back | src/WasmCore.Guests/ScriptHost.cs | engine.Restore(state); objects = (object[])objectsThen.Clone();
+Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | if (isOutdated) { isOutdated = false; Remember(); }
 Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | state = engine.Save(); objectsThen = (object[])objects.Clone();
 Scripts Other | - | a call of another plugin in the store begins to wait, or ends
 Scripts Save | - | the game or SavedStart writes the state of the engine
-Scripts Use | src/WasmCore.Guests/ScriptHost.cs | instance.Function("guest_forget").Call()
+Scripts Use | src/WasmCore.Guests/ScriptHost.cs | isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);

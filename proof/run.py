@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run.py [MODEL...]: TLC goes through all states of the models of this folder, four minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks, Shared, Scripts.
+"""run.py [MODEL...]: TLC goes through all states of the models of this folder, five minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks, Shared, Scripts.
 Before that it looks whether each step of a model still has its line of C#, in steps.txt.
 Each model has to hold as the code is, and the rule that is written here has to break for each fault that is planted, and for each assumption that is taken away. TRACE=1 prints how it breaks.
 It needs Java 11 or newer, and downloads TLC (tla2tools.jar, 2.3 MB) by its hash into ~/.cache."""
@@ -45,7 +45,7 @@ def shared(calls=3, questions=1, yields=1, order="FALSE", broken=""):
     return {"Calls": calls, "Questions": questions, "Yields": yields, "AnyOrder": order, "Broken": broken}
 
 
-def scripts(questions=3, things=1, places=1, starts=2, broken=""):
+def scripts(questions=2, things=1, places=1, starts=2, broken=""):
     return {"Questions": questions, "Things": range(1, things + 1), "Places": range(1, places + 1), "MaxStarts": starts, "Broken": broken}
 
 
@@ -81,8 +81,8 @@ MODELS = {
         ["OnlyGood", "KeptStays"],
         ["TwoStay"],
         [
-            (loader(keeps=4, fails=2), None, 400000),
-            (loader(apps=2), None, 400000),
+            (loader(keeps=5, fails=2), None, 400000),
+            (loader(apps=2, keeps=4), None, 400000),
             (loader(broken="uncertain"), "KeptStays", 0),
             (loader(broken="blind"), "KeptStays", 0),
             (loader(apps=2, broken="no lock"), "KeptStays", 0),
@@ -91,6 +91,7 @@ MODELS = {
             (loader(broken="takes all"), "KeptStays", 0),
             (loader(broken="no flush"), "KeptStays", 0),
             (loader(broken="one only"), "TwoStay", 0),
+            (loader(broken="once more"), "TwoStay", 0),
             (loader(names="FALSE"), "KeptStays", 0),
         ],
     ),
@@ -142,15 +143,19 @@ MODELS = {
         ],
     ),
     "Scripts": (
-        ["OnlyOnce", "RightAnswer", "NoneLost", "RightObject"],
+        ["OnlyOnce", "ErrorOnce", "RightAnswer", "NoneLost", "NoneHangs", "RightObject"],
         [],
         [
             (scripts(), None, 100000),
+            (scripts(questions=3, things=0, places=0, starts=1), None, 100000),
             (scripts(questions=1, things=2, places=2), None, 10000),
             # the fault that was in the code
             (scripts(broken="given again"), "OnlyOnce", 0),
             # faults that were planted
             (scripts(broken="over at the end"), "OnlyOnce", 0),
+            (scripts(broken="left behind"), "NoneLost", 0),
+            (scripts(broken="an error each time"), "ErrorOnce", 0),
+            (scripts(broken="never remembers"), "NoneHangs", 0),
             (scripts(broken="none forgotten"), "NoneLost", 0),
             (scripts(things=2, places=2, broken="objects stay"), "RightObject", 0),
             (scripts(broken="numbers begin anew"), "RightAnswer", 0),
