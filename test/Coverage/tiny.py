@@ -196,7 +196,7 @@ def go(run, folder, out, limit=900, where=None, files=None, **environment):
         where = where or arguments[0] / "run"
     with open(out, "w") as to:
         # In a group of its own: what a test started goes with it.
-        p = subprocess.Popen([str(x) for x in command], stdout=to, stderr=subprocess.STDOUT, cwd=where, start_new_session=True, env={**os.environ, "DOTNET_GCHeapHardLimit": "0x60000000", **more, **environment})
+        p = subprocess.Popen([str(x) for x in command], stdout=to, stderr=subprocess.STDOUT, cwd=where, start_new_session=True, env={**os.environ, "DOTNET_GCHeapHardLimit": "0x60000000", "COVERAGE": "1", **more, **environment})
         end = time.monotonic() + limit
         while True:
             try:
