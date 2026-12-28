@@ -20,6 +20,7 @@ export function tries(text: string): string {
     else if (name === "remind") { const [id, seconds, ...words] = rest.split(" "); return String(remind(id!, words.join(" "), Number(seconds))) }
     else if (name === "ad") showAd(rest).then(told).catch(no)
     else if (name === "share") share(rest, null).then(told).catch(no)
+    else if (name === "shows") share("Look", rest).then(told).catch(no)
     else if (name === "rate") askForRating()
     else if (name === "vibrate") vibrate(rest as "light")
     else if (name === "put") { const [id, asset, place] = rest.split(" "); put(id!, asset!, place!).then(told).catch(no) }
