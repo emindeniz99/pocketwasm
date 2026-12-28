@@ -71,7 +71,7 @@ Lua and Python do the same. In a compiled plugin the function is one of a class 
 
 `if (fixes.Has("Price")) repairs.Add("fixes", "Shop.Price", a => fixes.Price((Item)a[0], (int)a[1]));`
 
-Values are those of [`[Guest]`](guests.md#the-types). Give an enum as `(int)kind`.
+Arguments are those of [`[Guest]`](guests.md#the-types). Give an enum as `(int)kind`. A repair gives back a text, yes or no, an object or a struct of the game, or a number as `int`, `long`, `float` or `double`; for another kind of number the code of the app runs.
 
 ## When it goes wrong
 
@@ -88,7 +88,8 @@ As IL2CPP code on a PC, one argument there and one back:
 |---|---|
 | A call that nobody repairs | 2 ns more, and 4 in all when 1,000 marked functions take turns. No garbage |
 | A repaired call in JavaScript | 3 µs, and 11 with an object and the code of the app |
-| Each marked function | 0.1 KB in the app, zipped |
+| The first marked function, in a game that has scripts | 10 KB in the app, zipped |
+| Each one more | 0.1 KB |
 | A game without the file | nothing |
 
 ## Left out

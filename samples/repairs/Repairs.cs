@@ -1,7 +1,5 @@
 // A function of a finished game that a script or a plugin can answer for: docs/repairs.md. Copy this file into the game.
 using System;
-using System.Collections.Generic;
-using System.Globalization;
 using WasmCore;
 
 namespace LiveGame
@@ -78,17 +76,25 @@ namespace LiveGame
             }
         }
 
-        // Scripts give each number as a long or a double.
+        // Scripts give each number as a long or a double. Convert.ChangeType would do it too, and bring the dates and calendars of .NET into the app, up to 80 KB.
         static R To<R>(object o)
         {
-            if (o is R || typeof(R) == typeof(object))
+            Type type = typeof(R);
+            if (o is R || type == typeof(object))
                 return (R)o;
-            if (!(o is long || o is double) || !typeof(R).IsPrimitive)
-                throw new InvalidCastException("a repair gave " + (o ?? "nothing") + " for a " + typeof(R).Name);
-            var r = (R)Convert.ChangeType(o, typeof(R), CultureInfo.InvariantCulture);
-            if (!(r is float) && Convert.ToDouble(r) != Convert.ToDouble(o))
-                throw new InvalidCastException("a repair gave " + o + " for a " + typeof(R).Name);
-            return r;
+            if (o is long || o is double)
+            {
+                double d = o is long l ? l : (double)o;
+                if (type == typeof(int) && d == (int)d)
+                    return (R)(object)(int)d;
+                if (type == typeof(long) && d == (long)d)
+                    return (R)(object)(long)d;
+                if (type == typeof(double))
+                    return (R)(object)d;
+                if (type == typeof(float))
+                    return (R)(object)(float)d;
+            }
+            throw new InvalidCastException("a repair gave " + (o ?? "nothing") + " for a " + type.Name);
         }
     }
 
@@ -97,15 +103,18 @@ namespace LiveGame
     public sealed partial class Repairs
     {
         internal readonly int Thread = Environment.CurrentManagedThreadId;
-        readonly Dictionary<string, Repair> all = new Dictionary<string, Repair>();
+        readonly Repair[] all;
         ScriptHost scripts;
         string from;
 
         public Repairs(params Repair[] marks)
         {
+            all = marks;
             foreach (Repair one in marks)
             {
-                all.Add(one.Name, one);
+                foreach (Repair other in marks)
+                    if (other != one && other.Name == one.Name)
+                        throw new ArgumentException("two marks are called " + one.Name);
                 one.All = this;
             }
         }
@@ -127,12 +136,16 @@ namespace LiveGame
         [GuestHidden]
         public void Add(string by, string name, Func<object[], object> answer)
         {
-            if (!all.TryGetValue(name, out Repair one))
-                throw new ArgumentException("this app has no mark " + name);
-            if (one.Answer != null)
-                throw new InvalidOperationException(one.By + " repairs " + name + " already");
-            one.By = by;
-            one.Answer = answer;
+            foreach (Repair one in all)
+                if (one.Name == name)
+                {
+                    if (one.Answer != null)
+                        throw new InvalidOperationException(one.By + " repairs " + name + " already");
+                    one.By = by;
+                    one.Answer = answer;
+                    return;
+                }
+            throw new ArgumentException("this app has no mark " + name);
         }
 
         /// <summary>Runs a script that calls repairs.add, in an engine for it alone. With an error nothing of it counts.</summary>
@@ -158,7 +171,7 @@ namespace LiveGame
         [GuestHidden]
         public void TakeOut(string by)
         {
-            foreach (Repair one in all.Values)
+            foreach (Repair one in all)
                 if (one.By == by)
                 {
                     one.By = null;

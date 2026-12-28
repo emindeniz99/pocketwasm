@@ -169,7 +169,7 @@ static class Program
         Wrong("no answer", "", "gave nothing");
         Wrong("a text", "return '5'", "gave 5 for a Int32");
         Wrong("half a number", "return 1.5", "gave 1.5");
-        Wrong("too large", "return 1e12", "OverflowException");
+        Wrong("too large", "return 1e12", "gave 1000000000000 for a Int32");
         Wrong("all memory", "const a = []; for (;;) a.push(new Uint8Array(1e6))", "ScriptError");
 
         Js("function f(x) { repairs.add('Rules.Half', 'f') } repairs.add('Rules.Tax', 'f')");
