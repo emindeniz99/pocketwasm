@@ -259,12 +259,19 @@ namespace WasmTrial
             converter.Keep(folder, "late");
             // As at the next start.
             Converted.ComponentModule kept = Converted.ComponentConverter.Find(folder, "late", tool, file);
+            // Questions without an answer. IsWaiting says less: the time of a frame can end between the question and the wait.
+            int open = 0;
             var one = new Converted.ComponentInstance(
                 kept,
                 new Converted.ComponentImports().Add("app:shop/host@1.0.0", "ask", c =>
                 {
                     Converted.HostCall later = c.Later();
-                    net.Send(Get((string)c[0]), x => later.Done(x.Status + " " + Encoding.UTF8.GetString(x.Body)));
+                    open++;
+                    net.Send(Get((string)c[0]), x =>
+                    {
+                        open--;
+                        later.Done(x.Status + " " + Encoding.UTF8.GetString(x.Body));
+                    });
                     return null;
                 })
             );
@@ -272,7 +279,7 @@ namespace WasmTrial
             int waits = 0;
             for (float stop = Time.realtimeSinceStartup + 20; !call.RunFor(1) && Time.realtimeSinceStartup < stop; )
             {
-                waits += call.IsWaiting ? 1 : 0;
+                waits += open > 0 ? 1 : 0;
                 yield return null;
             }
             Same(
