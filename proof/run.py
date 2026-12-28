@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run.py [MODEL...]: TLC goes through all states of the models of this folder, four minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks, Shared, Scripts.
+"""run.py [MODEL...]: TLC goes through all states of the models of this folder, five minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks, Shared, Scripts.
 Before that it looks whether each step of a model still has its line of C#, in steps.txt.
 Each model has to hold as the code is, and the rule that is written here has to break for each fault that is planted, and for each assumption that is taken away. TRACE=1 prints how it breaks.
 It needs Java 11 or newer, and downloads TLC (tla2tools.jar, 2.3 MB) by its hash into ~/.cache."""

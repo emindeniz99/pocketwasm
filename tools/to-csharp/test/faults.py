@@ -31,7 +31,7 @@ FAULTS = [
     ("minus one divides without a look at overflow", C, "if (x == int.MinValue) Overflow(); return -x;", "return -x;"),
     ("no look at the type in a call through a table", C, 'if (f.TypeId != type && !TypeList.Is(f.Type, List.All[type])) Fail.Trap("indirect call type mismatch");', ""),
     ("the stack that is left is not brought back", C, "compiled--; room = was;", "compiled--;"),
-    ("the first free register is not brought back", C, "Run(f, at);\n\t\t\ttop = at;", "Run(f, at);\n\t\t\ttop = at + 1;"),
+    ("the first free register is not brought back", C, "Turns(f, at); top = at;", "Turns(f, at); top = at + 1;"),
     ("a change between the kinds costs no stack", C, "const int Change = 1024;", "const int Change = 0;"),
     ("a call from compiled code can pause", C, "top = end; compiled++;", "top = end;"),
     ("compiled code keeps the fuel of a whole call", C, "if (inside && Fuel > 0) Keep(slice, all);", ""),

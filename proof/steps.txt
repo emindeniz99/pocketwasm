@@ -115,4 +115,4 @@ Scripts Back | src/WasmCore.Guests/ScriptHost.cs | if (!isStopped || state == nu
 Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | state = engine.Save(); objectsThen = (object[])objects.Clone();
 Scripts Other | - | a call of another plugin in the store begins to wait, or ends
 Scripts Save | - | the game or SavedStart writes the state of the engine
-Scripts Use | src/WasmCore.Guests/ScriptHost.cs | instance.Function("guest_forget").Call()
+Scripts Use | src/WasmCore.Guests/ScriptHost.cs | isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);
