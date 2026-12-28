@@ -57,7 +57,8 @@ SWAPS = [("<=", "<"), (">=", ">"), (" < ", " <= "), (" > ", " >= "), ("==", "!="
 
 def chosen(count, seed):
     places = []
-    for file in sorted(x for one in sources for x in project.glob(one)):
+    # FastLua.cs and FastQuickJs.cs are made by a tool, and a test compares them.
+    for file in sorted(x for one in sources for x in project.glob(one) if not x.name.startswith("Fast")):
         text, name = file.read_text(encoding="utf-8"), str(file.relative_to(project))
         for line in re.finditer(r"[^\n]*\n", text):
             code = line[0].split("//")[0]
@@ -140,10 +141,15 @@ def copied(number):
     return folder
 
 
+LIMIT = 900
+# A build server lives on after its test, and the folder for temporary files goes.
+NO_SERVERS = {"MSBUILDDISABLENODEREUSE": "1", "UseSharedCompilation": "false"}
+
+
 def go(folder, command):
     out = folder / "said.txt"
     with open(out, "w") as to:
-        p = subprocess.Popen(["bash", "-c", command], cwd=folder / "project", stdout=to, stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, "TESTS": str(folder / "tests"), "TMPDIR": str(folder / "tmp"), "WASM_OBJ": str(folder / "obj"), "DOTNET_GCHeapHardLimit": "0x80000000"})
+        p = subprocess.Popen(["bash", "-c", command], cwd=folder / "project", stdout=to, stderr=subprocess.STDOUT, start_new_session=True, env={**os.environ, "TESTS": str(folder / "tests"), "TMPDIR": str(folder / "tmp"), "WASM_OBJ": str(folder / "obj"), "DOTNET_GCHeapHardLimit": "0x80000000", **NO_SERVERS})
         try:
             code = p.wait(LIMIT)
         except subprocess.TimeoutExpired:
@@ -164,7 +170,6 @@ def go(folder, command):
     return wrong
 
 
-LIMIT = 900
 if "-show" in sys.argv:
     show()
     sys.exit()
@@ -205,7 +210,8 @@ def test(fault):
         print("%s: %s" % (part if wrong else "NOBODY", name or "nothing planted"), flush=True)
     finally:
         if file:
-            shutil.copy2(project / file, folder / "project" / file)
+            # With the time of now: MSBuild takes a file that is older than the last build for one that did not change, and what has the fault would stay.
+            shutil.copy(project / file, folder / "project" / file)
         for one in (folder / "tmp").iterdir():
             shutil.rmtree(one, ignore_errors=True)
         workers.put(folder)
