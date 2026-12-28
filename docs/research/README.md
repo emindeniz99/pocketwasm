@@ -5,6 +5,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 ## 2026-12-28
 
 - [Which lines went, and what they decided in other builds](2026-12-28-lines-that-went.md)
+- [A second independent review](2026-12-28-second-review.md)
 
 ## 2026-12-27
 

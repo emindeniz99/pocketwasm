@@ -1,0 +1,60 @@
+== out mild 1 seed 11
+2639	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+3306	WasmTrap Trap: no heap of tools/lower
+55	returns
+worst ms 23.3806 n=0 WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop? top=22 fuel=50000000; bad 0
+== out mild 1 seed 12
+2632	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+3313	WasmTrap Trap: no heap of tools/lower
+55	returns
+worst ms 20.1904 n=1 WasmTrap Trap: no heap of tools/lower top=82 fuel=50000000; bad 0
+== out mild 30 seed 11
+2785	returns
+2971	WasmTrap Trap: no heap of tools/lower
+244	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+worst ms 21.0759 n=1 WasmTrap Trap: no heap of tools/lower top=110 fuel=50000000; bad 0
+== out mild 30 seed 12
+2826	returns
+2931	WasmTrap Trap: no heap of tools/lower
+243	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+worst ms 23.5239 n=1 WasmTrap Trap: no heap of tools/lower top=82 fuel=50000000; bad 0
+== out mild 300 seed 11
+5292	returns
+666	WasmTrap Trap: no heap of tools/lower
+42	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+worst ms 20.2711 n=15 WasmTrap Trap: no heap of tools/lower top=29 fuel=50000000; bad 0
+== out mild 300 seed 12
+5254	returns
+702	WasmTrap Trap: no heap of tools/lower
+44	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+worst ms 20.1128 n=9 WasmTrap Trap: no heap of tools/lower top=10 fuel=50000000; bad 0
+== out-tiny mild 1 seed 11
+2639	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+3306	WasmTrap Trap: no heap of tools/lower
+55	returns
+worst ms 18.7721 n=3 WasmTrap Trap: no heap of tools/lower top=47 fuel=50000000; bad 0
+== out-tiny mild 1 seed 12
+2632	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+3313	WasmTrap Trap: no heap of tools/lower
+55	returns
+worst ms 19.5355 n=1 WasmTrap Trap: no heap of tools/lower top=82 fuel=50000000; bad 0
+== out-tiny mild 30 seed 11
+2785	returns
+2971	WasmTrap Trap: no heap of tools/lower
+244	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+worst ms 21.2907 n=1 WasmTrap Trap: no heap of tools/lower top=110 fuel=50000000; bad 0
+== out-tiny mild 30 seed 12
+2826	returns
+2931	WasmTrap Trap: no heap of tools/lower
+243	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+worst ms 23.8422 n=1 WasmTrap Trap: no heap of tools/lower top=82 fuel=50000000; bad 0
+== out-tiny mild 300 seed 11
+5292	returns
+666	WasmTrap Trap: no heap of tools/lower
+42	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+worst ms 20.5276 n=15 WasmTrap Trap: no heap of tools/lower top=29 fuel=50000000; bad 0
+== out-tiny mild 300 seed 12
+5254	returns
+702	WasmTrap Trap: no heap of tools/lower
+44	WasmTrap Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+worst ms 20.8759 n=9 WasmTrap Trap: no heap of tools/lower top=10 fuel=50000000; bad 0

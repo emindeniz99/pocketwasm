@@ -1,0 +1,26 @@
+(module
+  (import "game" "make" (func $make (param i32) (result externref)))
+  (import "game" "value" (func $value (param externref) (result i32)))
+  (type $node (struct (field externref) (field (ref null $node))))
+  (global $list (mut (ref null $node)) (ref.null $node))
+  (global $one (mut externref) (ref.null extern))
+  (table $t 4 externref)
+  ;; Asks the game for n values and keeps every third: in a list, one in a variable, one in a table.
+  (func (export "take") (param $n i32) (local $x externref)
+    (block $d (loop $next
+      (br_if $d (i32.eqz (local.get $n)))
+      (local.set $x (call $make (local.get $n)))
+      (if (i32.eqz (i32.rem_u (local.get $n) (i32.const 3))) (then (global.set $list (struct.new $node (local.get $x) (global.get $list)))))
+      (if (i32.eq (local.get $n) (i32.const 77)) (then (global.set $one (local.get $x)) (table.set $t (i32.const 2) (call $make (i32.const 1000077)))))
+      (local.set $n (i32.sub (local.get $n) (i32.const 1)))
+      (br $next))))
+  (func (export "sum") (result i32) (local $l (ref null $node)) (local $s i32)
+    (local.set $l (global.get $list))
+    (block $d (loop $next
+      (br_if $d (ref.is_null (local.get $l)))
+      (local.set $s (i32.add (i32.mul (local.get $s) (i32.const 3)) (call $value (struct.get $node 0 (local.get $l)))))
+      (local.set $l (struct.get $node 1 (local.get $l)))
+      (br $next)))
+    (i32.add (local.get $s) (i32.add (call $value (global.get $one)) (call $value (table.get $t (i32.const 2))))))
+  (func (export "forget") (global.set $list (ref.null $node)))
+)

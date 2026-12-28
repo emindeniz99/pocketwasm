@@ -1,0 +1,11 @@
+(module
+ (global (export "g") i32 (i32.const 7))
+ (memory (export "mem") 1 10)
+ (table (export "tab") 2 20 funcref)
+ (func (export "getg") (result i32) global.get 0)
+ (func (export "grow") (param i32) (result i32) local.get 0 memory.grow)
+ (func (export "poke") (param i32 i32) local.get 0 local.get 1 i32.store)
+ (func (export "peek") (param i32) (result i32) local.get 0 i32.load)
+ (func (export "size") (result i32) memory.size)
+ (func (export "tgrow") (param i32) (result i32) ref.null func local.get 0 table.grow 0)
+ (func (export "tsize") (result i32) table.size 0))
