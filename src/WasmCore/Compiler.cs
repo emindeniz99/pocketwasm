@@ -165,6 +165,9 @@ namespace WasmCore
 #if !WASM_NO_SIMD
                 wide |= t == Type.V128;
 #endif
+                // Before the next group, which can be wrong when nobody asked the validator.
+                if (all > 50000)
+                    break;
             }
             if (all > 50000)
                 Fail.Limit("more than 50,000 variables");

@@ -299,6 +299,11 @@ static class Program
             return End(() => new Instance(one, null, new Store(new Limits { Registers = 500 })).Call("f", 1));
         }
         Same(runs(Join(1, U(50000), I32), 0x20, 0), "Limit: more than 50,000 variables", "50,001 variables");
+        Same(
+            runs(Join(2, U(50001), I32, 1, 0x41), 0x20, 0),
+            "Limit: more than 50,000 variables",
+            "50,001 variables before one of no type"
+        );
         Same(runs(Join(2, U(49998), I32, 1, I32), 0x20, 0), "Limit: call stack exhausted", "50,000 variables");
         foreach (int op in new[] { 0x20, 0x21, 0x22 })
             Same(
@@ -588,9 +593,10 @@ static class Program
         );
         foreach (int form in new[] { 0x40, 0x4C, 0x61 })
             says("malformed type", "the type " + form, new Build().Add(1, form, 0, 0).Bytes());
-        foreach (int flag in new[] { 0x12, 0x14, 0x10 })
+        foreach (int flag in new[] { 0x14, 0x10 })
             says("malformed limits flags", "a memory with " + flag, new Build().Add(5, flag, 0).Bytes());
 #if !WASM_ATOMICS
+        says("malformed limits flags", "a memory with 18", new Build().Add(5, 0x12, 0).Bytes());
         const string shared = "malformed limits flags: a shared memory needs a build with WASM_ATOMICS";
         says(shared, "a shared memory", new Build().Add(5, 3, 0, 1).Bytes());
 #endif
@@ -629,7 +635,10 @@ static class Program
             "malformed heap type";
 #endif
         byte[] type(int one) => new Build().Add(1, 0x60, 1, one, 0).Bytes();
-        foreach (int one in new[] { 0x68, 0x78, 0x79, 0x7A, 0x40 })
+#if !WASM_SWITCHING
+        says(noType, "a value of the type 104", type(0x68));
+#endif
+        foreach (int one in new[] { 0x78, 0x79, 0x7A, 0x40 })
             says(noType, "a value of the type " + one, type(one));
 #if WASM_NO_FUNCTION_REFERENCES
         foreach (int one in new[] { 0x6A, 0x6E, 0x77 })
@@ -783,7 +792,12 @@ static class Program
             .Function(0, null, 0xFC, 16, 0)
             .Export("f", 0, 0)
             .Bytes();
-        foreach (int op in new[] { 0x107, 0x113 })
+#if WASM_PROPOSALS
+        const int above = 0x117;
+#else
+        const int above = 0x113;
+#endif
+        foreach (int op in new[] { 0x107, above })
         {
             var one = new Instance(new Module(sizes));
             Function f = one.Function("f");
@@ -893,6 +907,12 @@ static class Program
         var fixed_ = new Global(store, 'i', 7);
         Same(End(() => fixed_.Value = 8), "InvalidOperationException: the global cannot be changed", "a constant");
         Same(fixed_.Value, 7, "and it stays");
+        Same(
+            new Global(store, 'v', 1L << 40).Value,
+            1L << 40,
+            "the lower half of a vector, also where no module can have one"
+        );
+        Same(new Global(store, 'i', uint.MaxValue).Value, -1, "a number of 32 bits");
         // A second result that is too large.
         byte[] asks = new Build()
             .Type("", "ii")
