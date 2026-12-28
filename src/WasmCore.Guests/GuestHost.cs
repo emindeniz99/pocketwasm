@@ -109,8 +109,14 @@ namespace WasmCore
         {
             Back();
             // What an answer sets going gets its turn in the next call.
-            long until = orders,
-                spent = 0;
+            long until = orders;
+            Answers(until);
+            Further(until);
+        }
+
+        internal void Answers(long until)
+        {
+            long spent = 0;
             // One that goes out keeps its Next, so the way on is there whatever an answer does.
             bool isError = false;
             for (Waiting one = first; one != null && one.Order <= until; one = one.Next)
@@ -137,6 +143,9 @@ namespace WasmCore
                 if (isFirst)
                     store.Fuel = store.MostSteps;
                 one.End(isError ? null : one.Task);
+                // It goes on over many frames, and Further begins it at once.
+                if (Holds)
+                    return;
                 if (isFirst && (spent += Ints.Max(0, store.MostSteps - store.Fuel)) >= store.MostSteps)
                     return;
             }
@@ -144,6 +153,14 @@ namespace WasmCore
 
         // An engine that was stopped goes back to what it remembered, when it could not do so at once.
         internal virtual void Back() { }
+
+        // Whether an answer that takes many frames has its turn.
+        internal virtual bool Holds
+        {
+            get { return false; }
+        }
+
+        internal virtual void Further(long until) { }
 
         void Add(Waiting one)
         {

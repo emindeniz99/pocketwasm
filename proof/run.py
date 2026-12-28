@@ -143,7 +143,7 @@ MODELS = {
         ],
     ),
     "Scripts": (
-        ["OnlyOnce", "ErrorOnce", "RightAnswer", "NoneLost", "NoneHangs", "RightObject"],
+        ["OnlyOnce", "ErrorOnce", "RightAnswer", "NoneLost", "NoneHangs", "RightObject", "AtRest"],
         [],
         [
             (scripts(), None, 100000),
@@ -159,6 +159,7 @@ MODELS = {
             (scripts(broken="none forgotten"), "NoneLost", 0),
             (scripts(things=2, places=2, broken="objects stay"), "RightObject", 0),
             (scripts(broken="numbers begin anew"), "RightAnswer", 0),
+            (scripts(broken="in the middle"), "AtRest", 0),
             (scripts(broken="forgets nothing"), "NoneLost", 0),
         ],
     ),

@@ -32,13 +32,13 @@ plugins/guests/lua.c
 
 a script that costs C# some milliseconds
 src/WasmCore.Guests/ScriptHost.cs
-- if (code.Length > 0 && code[0] == '\uFEFF')
-+ System.Threading.Thread.SpinWait(300000); if (code.Length > 0 && code[0] == '\uFEFF')
+- Fail.IfNull(code, nameof(code));
++ Fail.IfNull(code, nameof(code)); System.Threading.Thread.SpinWait(300000);
 
 a script with a BOM
 src/WasmCore.Guests/ScriptHost.cs
-- if (code.Length > 0 && code[0] == '\uFEFF')
-+ if (code.Length < 0)
+- return code.Length > 0 && code[0] == '\uFEFF' ? code.Substring(1) : code;
++ return code;
 
 a dropped object stays
 src/WasmCore.Guests/ScriptHost.cs
@@ -602,8 +602,8 @@ src/WasmCore.Guests/GuestHost.cs
 
 an array of texts is the list of arguments
 src/WasmCore.Guests/ScriptHost.cs
-- if (arguments != null && arguments.GetType() != typeof(object[]))
-+ if (arguments != null && arguments.Length < 0)
+- return arguments == null || arguments.GetType() == typeof(object[]) ? arguments : new object[] { arguments };
++ return arguments;
 
 the name of an enum ends in the next one
 src/WasmCore.Guests/Packed.cs
@@ -1224,4 +1224,89 @@ src/WasmCore.Guests/Moment.cs
 tiny the room of a table does not come back
 src/WasmCore.Guests/Moment.cs
 - Store.Count((one.Tables[i].Length - t.Items.Length) * 4L);
++ ;
+
+frames, an answer comes in while another module has the store
+src/WasmCore.Guests/ScriptRun.cs
+- if (!store.IsOpen) return false;
++ ;
+
+frames, a call ends nothing of the row
+src/WasmCore.Guests/ScriptHost.cs
+- if (depth == 0) EndRow();
++ ;
+
+frames, what is left of an answer goes with the frame
+src/WasmCore.Guests/ScriptRun.cs
+- depth = 0; return;
++ End(); return;
+
+frames, each frame has the steps of a whole call
+src/WasmCore.Guests/ScriptRun.cs
+- if (one.Call.Steps >= store.MostSteps)
++ if (one.Call.Steps < 0)
+
+frames, a script that was given up stands on
+src/WasmCore.Guests/ScriptRun.cs
+- one.Call.Stop(); depth = 1;
++ depth = 1;
+
+frames, the engine does not go back after one that was given up
+src/WasmCore.Guests/ScriptRun.cs
+- error = (ScriptError)Stopped(new WasmTrap(TrapKind.Limit, "the game gave it up"));
++ error = new ScriptError("the script was stopped: ");
+
+frames, an answer stands behind what was begun
+src/WasmCore.Guests/ScriptRun.cs
+- row.Insert(0, new ScriptRun(this, done, () => Given(number, task, end)));
++ row.Add(new ScriptRun(this, done, () => Given(number, task, end)));
+
+frames, an answer in a method that a script called waits in the row
+src/WasmCore.Guests/ScriptHost.cs
+- if (inSteps && depth == 0)
++ if (inSteps)
+
+frames, an answer to a script that was begun holds its frame
+src/WasmCore.Guests/ScriptHost.cs
+- if (inSteps && depth == 0)
++ if (false)
+
+frames, what an error did is not remembered before the next answer
+src/WasmCore.Guests/ScriptRun.cs
+- Back(); Answers(until);
++ Answers(until);
+
+frames, a script that asks and asks has the whole frame
+src/WasmCore.Guests/ScriptRun.cs
+- Back(); Answers(until);
++ Back(); Answers(long.MaxValue);
+
+frames, short scripts take no heed of the time
+src/WasmCore.Guests/ScriptRun.cs
+- Over(one, error, true); if (watch.Elapsed.TotalMilliseconds >= milliseconds) return;
++ Over(one, error, true);
+
+frames, scripts run in an engine that has not started
+src/WasmCore.Guests/ScriptRun.cs
+- isStopped = true; return Add(
++ return Add(
+
+frames, an error of a script that was begun is told to nobody
+src/WasmCore.Guests/ScriptRun.cs
+- if (error != null && tells)
++ if (error != null && !tells)
+
+frames, an exception of a listener is lost
+src/WasmCore.Guests/ScriptRun.cs
+- Exception e = late; late = null; one.End();
++ Exception e = null; late = null; one.End();
+
+frames, a fault of the game ends nothing
+src/WasmCore.Guests/ScriptRun.cs
+- error = e as ScriptError ?? new ScriptError(e.Message, "", e); packed.Clear();
++ error = null; packed.Clear();
+
+fast frames, C# that stands in for a function holds the frame
+src/WasmCore.Guests/ScriptRun.cs
+- one.Call.InSteps = true;
 + ;

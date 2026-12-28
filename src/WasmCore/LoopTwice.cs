@@ -413,7 +413,7 @@ namespace WasmCore
                         at = fp + (int)((uint)i >> 8);
                         to = Functions[(int)(i >> 32)];
                         Call:
-                        if (to.Host != null)
+                        if (IsOutside(to))
                         {
                             if (level > Near)
                             {

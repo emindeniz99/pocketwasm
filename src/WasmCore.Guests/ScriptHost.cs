@@ -27,7 +27,7 @@ namespace WasmCore
     /// Scripts in an engine that comes as WebAssembly: QuickJS, Lua, or another one that has the functions of plugins/guests/guest.h. C# is the same for all.
     /// <para><see cref="Give"/> what scripts may use, make the instance with the imports of <see cref="AddTo"/>, then <see cref="First"/>. In each frame call <see cref="GuestHost.Update"/>.</para>
     /// </summary>
-    public sealed class ScriptHost : GuestHost
+    public sealed partial class ScriptHost : GuestHost
     {
         readonly List<IGuest> roots = new List<IGuest>();
 
@@ -73,11 +73,7 @@ namespace WasmCore
 
         // The values that "answer" gives: packed, except while the engine collects.
         Packed answering;
-#if !WASM_NO_SNAPSHOTS
-        byte[] state;
-#else
         Instance.Moment state;
-#endif
         object[] objectsThen;
         int[] timesThen,
             freeThen;
@@ -429,23 +425,31 @@ namespace WasmCore
         {
             Take(instance);
             Function start = Of(instance, "guest_start", "iii:i");
-            byte[] bytes = Beginning();
             // Until it has started: an engine that was stopped in its start runs no script.
             isStopped = true;
             Begin();
             try
             {
-                three[0] = Put(bytes, bytes.Length) + 4;
-                three[1] = bytes.Length - 4;
-                three[2] = BitConverter.ToInt32(bytes, 0);
-                if (start.Call(three) == 0)
-                    Fail.Limit("the script engine has too little memory to start");
-                isStopped = false;
+                Began(start.Call(Beginnings()));
             }
             finally
             {
                 End();
             }
+        }
+
+        // The arguments of guest_start.
+        long[] Beginnings()
+        {
+            byte[] bytes = Beginning();
+            return new[] { Put(bytes, bytes.Length) + 4, bytes.Length - 4, BitConverter.ToInt32(bytes, 0) };
+        }
+
+        void Began(long result)
+        {
+            if (result == 0)
+                Fail.Limit("the script engine has too little memory to start");
+            isStopped = false;
         }
 
         /// <summary>Takes an instance that goes on from a saved state, in which the same things were given in the same order. Objects of the game that scripts held then are gone. As the last argument of SavedStart.Start it is called for each state that was saved.</summary>
@@ -490,6 +494,9 @@ namespace WasmCore
             }
             used = roots.Count + 1;
             freeCount = 0;
+#if !WASM_NO_PAUSE
+            row.Clear();
+#endif
         }
 
         void Take(Instance instance)
@@ -524,7 +531,12 @@ namespace WasmCore
         public void Remember()
         {
             Ready();
-            state = engine.Save();
+            Remembers();
+        }
+
+        void Remembers()
+        {
+            state = engine.Copy();
             objectsThen = (object[])objects.Clone();
             freeThen = (int[])free.Clone();
             usedThen = used;
@@ -534,11 +546,26 @@ namespace WasmCore
             isOutdated = false;
         }
 
-        void Ready()
+        void Started()
         {
             if (engine == null)
                 Fail.State("the engine has not started: call First or Use");
+        }
+
+        void Ready()
+        {
+            Started();
+#if !WASM_NO_PAUSE
+            if (depth == 0)
+                EndRow();
+#endif
             Back();
+            Right();
+        }
+
+        // Whether the engine can run a script.
+        void Right()
+        {
             if (isStopped || broken != null)
                 throw new ScriptError(
                     CanGoBack
@@ -583,11 +610,14 @@ namespace WasmCore
         /// <exception cref="ScriptError"/>
         public object Run(string code, string name = "script")
         {
+            return Ask(run, name, Plain(code), null);
+        }
+
+        static string Plain(string code)
+        {
             Fail.IfNull(code, nameof(code));
             // Editors of Windows put this in front of a file, and Lua takes it for a part of the script.
-            if (code.Length > 0 && code[0] == '\uFEFF')
-                code = code.Substring(1);
-            return Ask(run, name, code, null);
+            return code.Length > 0 && code[0] == '\uFEFF' ? code.Substring(1) : code;
         }
 
         /// <summary>Calls a global function of the scripts. Arguments: null, bool, numbers, string, byte[], arrays, Dictionary&lt;string, object&gt;, and types with [Guest]. An array whose type is not object[] is one argument.</summary>
@@ -595,10 +625,15 @@ namespace WasmCore
         public object Call(string function, params object[] arguments)
         {
             Fail.IfNull(function, nameof(function));
-            // C# takes each array of a class for the list itself. One of texts or heroes is meant as one argument.
-            if (arguments != null && arguments.GetType() != typeof(object[]))
-                arguments = new object[] { arguments };
-            return Ask(call, function, null, arguments);
+            return Ask(call, function, null, List(arguments));
+        }
+
+        // C# takes each array of a class for the list itself. One of texts or heroes is meant as one argument.
+        static object[] List(object[] arguments)
+        {
+            return arguments == null || arguments.GetType() == typeof(object[])
+                ? arguments
+                : new object[] { arguments };
         }
 
         object Ask(Function f, string name, string code, object[] arguments)
@@ -625,6 +660,14 @@ namespace WasmCore
         // What Ask does. Not inside of its try, where clang makes more code of it.
         object Asks(Function f, string name, string code, object[] arguments)
         {
+            object r = Answer((int)f.Call(Questioned(name, code, arguments)));
+            Rested();
+            return r;
+        }
+
+        // The arguments of guest_run and guest_call.
+        long[] Questioned(string name, string code, object[] arguments)
+        {
             packed.Give(name ?? "script");
             if (code != null)
                 packed.Give(code);
@@ -632,9 +675,7 @@ namespace WasmCore
                 foreach (object x in arguments)
                     packed.GiveAny(x);
             two[0] = Send(out two[1]);
-            object r = Answer((int)f.Call(two));
-            Rested();
-            return r;
+            return two;
         }
 
         // Gives the engine what is packed.
@@ -728,11 +769,11 @@ namespace WasmCore
                 if (isOutdated)
                 {
                     isOutdated = false;
-                    Remember();
+                    Remembers();
                 }
                 return;
             }
-            engine.Restore(state);
+            engine.GoBack(state);
             objects = (object[])objectsThen.Clone();
             free = (int[])freeThen.Clone();
             used = usedThen;
@@ -751,8 +792,19 @@ namespace WasmCore
         internal int Await(AnyTask task, Action<Packed, AnyTask> end)
         {
             int number = ++nextTask;
+#if !WASM_NO_PAUSE
+            bool inSteps = Stands;
+#endif
             Wait(engine.Store, number, task, t =>
             {
+#if !WASM_NO_PAUSE
+                // Within a method that a script called it cannot stop in the middle.
+                if (inSteps && depth == 0)
+                {
+                    Comes(number, t, end);
+                    return;
+                }
+#endif
                 Begin();
                 try
                 {
@@ -773,6 +825,13 @@ namespace WasmCore
         // An answer goes to the engine.
         void Came(int number, AnyTask task, Action<Packed, AnyTask> end)
         {
+            done.Call(Given(number, task, end));
+            Rested();
+        }
+
+        // The arguments of guest_done.
+        long[] Given(int number, AnyTask task, Action<Packed, AnyTask> end)
+        {
             try
             {
                 if (task == null)
@@ -791,8 +850,7 @@ namespace WasmCore
             }
             three[1] = Send(out three[2]);
             three[0] = number;
-            done.Call(three);
-            Rested();
+            return three;
         }
     }
 }
