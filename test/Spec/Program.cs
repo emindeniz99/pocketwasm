@@ -306,6 +306,9 @@ static class Program
         // A module that needs a part which is not in this build says the name of the part, and nothing else happens.
         void Lacks(string name)
         {
+            // What tools/lower refused has no file.
+            if (lowered)
+                return;
             try
             {
                 new Module(File.ReadAllBytes(Path.Combine(folder, file, name)));
