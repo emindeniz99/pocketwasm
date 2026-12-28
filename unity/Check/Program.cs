@@ -1188,6 +1188,23 @@ static class Program
             Lines(),
             "Warning: Unity does not send a request of a plugin, for the header x-a: Header value contains invalid characters"
         );
+        // An address that the rules take and Unity does not: an exception here would come out of the call of the module.
+        HttpError odd = HttpError.None;
+        net.Send(
+            new HttpRequest
+            {
+                Method = "GET",
+                Url = "https://[:::]/",
+                Headers = new string[0],
+                Seconds = 1,
+            },
+            x => odd = x.Error
+        );
+        Is(
+            "an address that Unity refuses",
+            odd + " " + Lines().Split(':')[1],
+            "ProtocolError  Unity does not send a request of a plugin, for the address"
+        );
         net.Http.Refused("this");
         Is("what the rules refuse", Lines(), "Warning: a plugin may not send this: this");
         Scene.Clear();

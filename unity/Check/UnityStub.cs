@@ -897,7 +897,8 @@ namespace UnityEngine.Networking
 
         public UnityWebRequest(string url, string method)
         {
-            this.url = url;
+            // Unity's C# reads it here, and throws for what .NET takes for no address.
+            this.url = new Uri(url).OriginalString;
         }
 
         public UnityWebRequest(string url, string method, DownloadHandler downloadHandler, object uploadHandler)

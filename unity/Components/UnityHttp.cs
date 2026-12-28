@@ -39,29 +39,51 @@ namespace WasmCore
         /// <summary>Sends one request of the game in the same way, without the rules: with <see cref="Before"/>, without cookies and without following a redirect. <paramref name="answer"/> gets what came, some frames later, or at once when Unity refuses the request.</summary>
         public void Send(HttpRequest q, Action<HttpAnswer> answer)
         {
-            var ask = new UnityWebRequest(q.Url, q.Method);
+            UnityWebRequest ask = null;
+            UnityWebRequestAsyncOperation sent = null;
             var got = new WasmBehaviour.Receiver { Most = q.MostBytes };
-            ask.downloadHandler = got;
-            ask.timeout = Math.Max(1, (int)Math.Ceiling(q.Seconds));
-            // The program sees that it has to go elsewhere, and asks again. Then the rules look at the new server.
-            ask.redirectLimit = 0;
-            if (q.Body != null)
-                ask.uploadHandler = new UploadHandlerRaw(q.Body);
-            Forget(q);
-            UnityWebRequestAsyncOperation sent = Send(q, ask);
-            if (sent != null)
+            // Unity refuses more than the standard does, such as a header with a parenthesis that does not close. That may not come out of the call of a module.
+            string at = "the address";
+            try
             {
-                sent.completed += done =>
+                ask = new UnityWebRequest(q.Url, q.Method);
+                ask.downloadHandler = got;
+                ask.timeout = Math.Max(1, (int)Math.Ceiling(q.Seconds));
+                // The program sees that it has to go elsewhere, and asks again. Then the rules look at the new server.
+                ask.redirectLimit = 0;
+                if (q.Body != null)
+                    ask.uploadHandler = new UploadHandlerRaw(q.Body);
+                Forget(q);
+                for (int i = 0; i < q.Headers.Length; i += 2)
                 {
-                    Forget(q);
-                    HttpAnswer a = Came(ask, got);
-                    ask.Dispose();
-                    answer(a);
-                };
+                    // An iPad sends a header without a value and Android does not. So nobody does.
+                    if (q.Headers[i + 1].Length == 0)
+                        continue;
+                    at = "the header " + q.Headers[i];
+                    ask.SetRequestHeader(q.Headers[i], q.Headers[i + 1]);
+                }
+                at = "Before";
+                Before?.Invoke(q, ask);
+                at = "the request";
+                sent = ask.SendWebRequest();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Unity does not send a request of a plugin, for " + at + ": " + e.Message);
+            }
+            if (sent == null)
+            {
+                ask?.Dispose();
+                answer(new HttpAnswer { Error = HttpError.ProtocolError });
                 return;
             }
-            ask.Dispose();
-            answer(new HttpAnswer { Error = HttpError.ProtocolError });
+            sent.completed += done =>
+            {
+                Forget(q);
+                HttpAnswer a = Came(ask, got);
+                ask.Dispose();
+                answer(a);
+            };
         }
 
         static HttpAnswer Came(UnityWebRequest ask, WasmBehaviour.Receiver got)
@@ -98,32 +120,6 @@ namespace WasmCore
         {
             if (!KeepsCookies)
                 UnityWebRequest.ClearCookieCache(new Uri(q.Url));
-        }
-
-        // Null when Unity refuses it. It throws for headers that the standard allows, such as a parenthesis that does not close.
-        UnityWebRequestAsyncOperation Send(HttpRequest q, UnityWebRequest ask)
-        {
-            string at = "";
-            try
-            {
-                for (int i = 0; i < q.Headers.Length; i += 2)
-                {
-                    // An iPad sends a header without a value and Android does not. So nobody does.
-                    if (q.Headers[i + 1].Length == 0)
-                        continue;
-                    at = "the header " + q.Headers[i];
-                    ask.SetRequestHeader(q.Headers[i], q.Headers[i + 1]);
-                }
-                at = "Before";
-                Before?.Invoke(q, ask);
-                at = "the request";
-                return ask.SendWebRequest();
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning("Unity does not send a request of a plugin, for " + at + ": " + e.Message);
-                return null;
-            }
         }
 
         static bool IsPlain(string s)

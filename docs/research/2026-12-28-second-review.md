@@ -283,7 +283,7 @@ one slice of 20,000,000 steps (Million Steps Per Frame = 20): done False, steps 
 
 ### 13. An empty line in the list of servers lets a module name any server
 
-**Repaired:** one function, `HttpRules.Server`, reads the lines of the list and what a module names. It takes a name, or an address in its one usual form, and a port, and nothing else. An empty line allows nothing, and the editor names it. The address that goes out begins with what that function gave, not with the text of the module. `test/WasiHttp/addresses.sh` asks .NET, the C# of `UnityWebRequest` out of Unity's own DLL, curl 8.5, the parser of browsers and Java for the server of thousands of odd addresses: each reads the one of the list, or refuses. What Unity's C++ and iOS read is not tested here.
+**Repaired:** one function, `HttpRules.Server`, reads the lines of the list and what a module names. It takes a name, or an address in its one usual form, and a port, and nothing else. An empty line allows nothing, and the editor names it. The address that goes out begins with what that function gave, not with the text of the module. `test/WasiHttp/addresses.sh` asks .NET, the C# of `UnityWebRequest` out of Unity's own DLL, curl 8.5, the parser of browsers and Java for the server of thousands of odd addresses: each reads the one of the list, or refuses. What Unity's C++ and iOS read is not tested here. An address that Unity refuses is an error of the request now, and no exception of the module's call: all that Unity can refuse stands in one `try` of `UnityHttp.Send`.
 
 **What goes wrong.** With `""` or `"http://"` in `HttpRules.Hosts`, `Check` takes an empty host and hands `http:///127.0.0.1:18765/secret` on. curl and the parsers of browsers read the first part of the path as the server.
 

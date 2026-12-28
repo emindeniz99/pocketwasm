@@ -219,3 +219,13 @@ log: a minute has no limit
 components/host/WasiLogging.cs
 < inMinute++ < LinesInMinute
 > inMinute < LinesInMinute
+
+unity: an address that Unity refuses throws in the call of a module
+unity/Components/UnityHttp.cs
+< UnityWebRequest ask = null;
+> UnityWebRequest ask = new UnityWebRequest(q.Url, q.Method);
+
+unity: nobody says that a line of Servers is no server
+unity/Components/WasmBehaviour.cs
+< !HttpRules.IsServer(one)
+> one == null
