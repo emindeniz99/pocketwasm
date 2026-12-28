@@ -65,7 +65,7 @@ if [ -f "$out/kotlin.wasm" ]; then
 fi
 dotnet "$out/program/guests.dll" "$out"
 # The scripts as a new project of Unity has them, without WASI, exceptions and saved states: an engine goes back in another way then.
-mv "$out/program" "$out/full"; TICKS="$(python3 "$here/../../unity/parts.py" tiny)" build; for one in changes JavaScript Lua Python; do dotnet "$out/program/guests.dll" "$out" $one; done
+mv "$out/program" "$out/full"; TICKS="$(python3 "$here/../../unity/parts.py" tiny)" build; for one in changes JavaScript Lua $([ ! -f "$out/python.wasm" ] || echo Python); do dotnet "$out/program/guests.dll" "$out" $one; done
 [ ! -d "$out/new" ] || dotnet "$out/program/guests.dll" "$out/new" kotlin-lowered
 # All of it once more with JavaScript and Lua as C#, as the ticks Fast JavaScript and Fast Lua have them.
 "$here/../../plugins/guests/fast.sh" -check || exit 1

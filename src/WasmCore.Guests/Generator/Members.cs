@@ -17,6 +17,7 @@ namespace WasmCore.Guests.Generator
         public string Name;
         public Shape Shape;
         public string Default; // as C# writes it, or null
+        public bool IsRest; // params object[]: all that a script still gives
     }
 
     /// <summary>One function for guests. A property is one or two.</summary>
@@ -34,6 +35,12 @@ namespace WasmCore.Guests.Generator
         // A class below has another member of this name, so the call says of which class it is.
         public bool IsCovered;
 
+        /// <summary>Whether compiled guests cannot have it, for there is an object in it.</summary>
+        public bool IsForScripts
+        {
+            get { return Result?.IsForScripts == true || Arguments.Any(a => a.Shape.IsForScripts); }
+        }
+
         // The name in the interface file.
         public string Kebab
         {
@@ -49,6 +56,12 @@ namespace WasmCore.Guests.Generator
         public string Code;
         public string Interface; // of a class with [GuestExports]: the whole name
         public List<Member> Members = new List<Member>();
+
+        /// <summary>Those that compiled guests have.</summary>
+        public Member[] Compiled
+        {
+            get { return Members.Where(m => !m.IsForScripts).ToArray(); }
+        }
 
         // Types with [Guest] that its members name.
         public List<Shape> Uses = new List<Shape>();
@@ -189,7 +202,12 @@ namespace WasmCore.Guests.Generator
                         ? "it has to be public and partial, and nothing else"
                         : r.Read(m, shapes, r.Members);
                 Member made = r.Members.LastOrDefault();
-                if (reason == null && !Shapes.IsName(made.Name))
+                if (reason == null && made.IsForScripts)
+                {
+                    reason = "a compiled guest has no type for object; take a type of your own with [Guest]";
+                    r.Members.Remove(made);
+                }
+                else if (reason == null && !Shapes.IsName(made.Name))
                     reason = "guests cannot write its name; give another one with [Guest(\"...\")]";
                 else if (reason == null && !names.Add(made.Kebab))
                     reason = "there is a function " + made.Name + " already; give another name with [Guest(\"...\")]";
@@ -304,6 +322,7 @@ namespace WasmCore.Guests.Generator
                         Name = a.Name,
                         Shape = shape,
                         Default = a.HasExplicitDefaultValue ? Default(a) : null,
+                        IsRest = a.IsParams && shape.IsForScripts,
                     }
                 );
             }

@@ -1225,3 +1225,13 @@ tiny the room of a table does not come back
 src/WasmCore.Guests/Moment.cs
 - Store.Count((one.Tables[i].Length - t.Items.Length) * 4L);
 + ;
+
+object: what a script gives at the end is lost
+src/WasmCore.Guests/Packed.cs
+- all.Add(Any());
++ Any();
+
+object: all that is left is one list
+src/WasmCore.Guests/Generator/Members.cs
+- a.IsParams && shape.IsForScripts
++ false

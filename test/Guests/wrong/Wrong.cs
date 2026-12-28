@@ -30,6 +30,14 @@ public partial struct WrongField
     public DateTime When;
 }
 
+// Compiled guests would have to know it.
+[Guest]
+public partial struct AnyField
+{
+    public int A;
+    public object[] More;
+}
+
 [Guest("same")]
 public sealed partial class One { }
 
@@ -82,6 +90,8 @@ public sealed partial class Offers
     public partial Good Object();
 
     public partial DateTime When();
+
+    public partial object Anything();
 
     private partial int Closed();
 

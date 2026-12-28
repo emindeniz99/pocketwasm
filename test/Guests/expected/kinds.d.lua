@@ -275,3 +275,19 @@ function kinds.later() end
 ---@param e? number
 ---@return string
 function kinds.optional(a, b, c, d, e) end
+
+---Whatever a script has. Compiled guests do not see it.
+---@param x? any
+---@return any?
+function kinds.any(x) end
+
+---@param first string
+---@param ... any
+---@return any[]
+function kinds.rest(first, ...) end
+
+---A list, for once not of all arguments.
+---@param list any[]
+---@param other? any
+---@return integer
+function kinds.size(list, other) end

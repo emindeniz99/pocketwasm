@@ -53,6 +53,9 @@ same(k.many("a", 1 << 40, thing(), True, "e", 0.5), "a1099511627776lamp2Truee0.5
 same(k.sixteen(*"abcdefgh"), "abcdefgh", "sixteen"); same(k.seventeen(*"abcdefgh", True), "abcdefghTrue", "seventeen"); same(k.sided("right"), "Right 7", "sided")
 for n in (0, 200, 300, 5000, 300000, 100): same(k.letters(n), "x" * n, "letters")
 fails(lambda: k.many("a", 1, thing(), True), "argument 6 is missing, it should be a number")
+for x in [None, True, 5, 0.5, 2 ** 60, "ü", b"\1\0", [1, [2], "a"], {"a": 1, "b": {"c": [None]}}]: same(k.any(x), x, "any")
+same(k.any(k.find("Ada")) == k.find("Ada"), True, "any object of the game")
+same(k.rest("n"), ["n0"], "rest of none"); same(k.rest("n", 1, None, [2], {"a": "b"}, False), ["n5", 1, None, [2], {"a": "b"}, False], "rest"); same(k.size([1, None]), 2, "size")
 same(k.optional("a"), "a5noneRare1.5", "optional"); same(k.optional("a", 1, "c", "common", 2), "a1cCommon2", "all of them"); same(k.optional("a", None, None, "common"), "a5-Common1.5", "some of them")
 
 fails(lambda: k.text(), "text: argument 1 is missing"); fails(lambda: k.text(None), "should be a text and is null"); fails(lambda: k.bool(1), "true or false"); fails(lambda: k.f64("1"), "should be a number and is a text")

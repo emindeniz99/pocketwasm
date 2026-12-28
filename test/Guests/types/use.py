@@ -7,6 +7,7 @@ for one in kinds.things([]):
     print(len(one.name) + one.tiny, one.path[0].x)
 kinds.best = "veryRare"
 kinds.gold += 1
+print(kinds.any({"a": 1}), kinds.rest("a")[0].x, kinds.any(None), kinds.rest("a"), kinds.rest("a", 1, None, "b"), kinds.size([1, "a"]))
 print(kinds.s64(5) + 1, kinds.maybe(), kinds.maybe(None), kinds.optional("a"), kinds.optional("a", 1, None, "common"))
 print(kinds.strength([kinds.make("Ada")]), len(kinds.bytes(b"abc")))
 
@@ -41,6 +42,7 @@ async def both():
 
 create_task(both())
 kinds.u8("1")  # wrong
+kinds.rest(1)  # wrong
 kinds.rarity("Rare")  # wrong
 kinds.thing({"tiny": 1})  # wrong
 kinds.find("Ada").hit(5)  # wrong

@@ -406,7 +406,7 @@ namespace WasmCore.Generated
         }
 
         /// <summary>Any value, for who calls scripts by hand: null, bool, long for a whole number of Lua or Python and for a BigInt, double for any other number, string, byte[], object[], a dictionary, or an object of the game.</summary>
-        internal object Any(int deep = 0)
+        public object Any(int deep = 0)
         {
             if (deep > 100)
                 throw new WrongValue("a value is nested more than 100 deep");
@@ -448,6 +448,18 @@ namespace WasmCore.Generated
                 default:
                     throw Broken();
             }
+        }
+
+        /// <summary>All arguments that are still there.</summary>
+        public object[] Rest()
+        {
+            var all = new List<object>();
+            for (Next(); !IsMissing(); Next())
+            {
+                Take(16);
+                all.Add(Any());
+            }
+            return all.ToArray();
         }
 
         // The first byte of an answer.
@@ -616,7 +628,8 @@ namespace WasmCore.Generated
             Length += size;
         }
 
-        internal void GiveAny(object x, int deep = 0)
+        /// <summary>Any value: what <see cref="Any"/> gives, a number of another type, and a list or a dictionary of these.</summary>
+        public void GiveAny(object x, int deep = 0)
         {
             if (deep > 100)
                 WasmCore.Fail.Argument("a value for a script is nested more than 100 deep");

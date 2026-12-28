@@ -19,6 +19,7 @@ In JavaScript that is `game.pay(30)` and `game.gold`, in Rust `game::pay(30)` an
 | the same in a .NET program | [Scripts as text](scripts.md#classes-of-the-game-in-javascript-and-lua) |
 | all about scripts: numbers, errors, answers that come later, an editor that knows your class, Python | [Scripts in full](script-host.md) |
 | your class in Rust, C, C++, Go or Kotlin, and functions of the plugin in C# | [Your class in a compiled plugin](compiled-plugins.md) |
+| **the game's database** for plugins and scripts | [SQL](sql.md) |
 | **plugins of others:** partners, or players who write their own | [Plugins of others](plugins-of-others.md) |
 
 This page is about the class itself. [samples/one-game](../samples/one-game) has one with seven guests, which all print the same lines, and [the research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.
@@ -103,9 +104,12 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 | an enum | `enum` | its name: `"veryRare"` | its name | its name |
 | a struct with `[Guest]` | `record` | object, a copy | table, a copy | an object with fields, a copy. For C# a dict or a dataclass does too |
 | a class with `[Guest]` | `resource` | object of the game | userdata of the game | object of the game |
+| `object` | not there | whatever the script has | the same | the same |
 | `Task<T>`, `ValueTask<T>` | the plain `T`, and the plugin waits | promise | the line waits | `await` |
 
 **In a WebGL build `Task.Delay` and `Task.Run` never end,** for a page has no second thread, and the guest waits for ever. Answer with a `TaskCompletionSource` from a frame, as `Window` above.
+
+**Whatever a script has.** `object` as an argument is null, a `bool`, a `double`, a `long` (from Lua and Python, and for a bigint), a `string`, a `byte[]`, an `object[]`, a `Dictionary<string, object>` or an object of the game. A result may be any of these, and a list of dictionaries is a list of objects in JavaScript. With `params object[] values` as the last parameter a script gives as many values as it likes: `db.rows("... id = ? AND level > ?", 5, 10)`. Compiled guests do not get such a member, for they want to know the type, and a struct cannot have an `object` in it. Take it where the script decides what there is, as in [SQL](sql.md), and a type of your own everywhere else: an editor knows nothing of an `object`.
 
 **An object in a struct.** `Hit { Hero Who; int Points; }` works. When only guests give the struct, they lend the hero, `borrow<hero>` in the `.wit` file. When C# gives it too, the hero in it belongs to the guest, and a guest that gives such a struct back gives its hero away. Scripts notice nothing of this.
 

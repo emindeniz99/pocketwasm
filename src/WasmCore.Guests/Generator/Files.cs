@@ -215,13 +215,13 @@ namespace WasmCore.Guests.Generator
                 else
                 {
                     Line("    resource " + type + " {");
-                    foreach (Member m in reach.ClassOf(s).Members)
+                    foreach (Member m in reach.ClassOf(s).Compiled)
                         Function(m, "        ");
                 }
                 Line("    }");
                 Line("");
             }
-            foreach (Member m in c.Members)
+            foreach (Member m in c.Compiled)
                 Function(m, "    ");
             Line("}");
             Line("");
@@ -401,7 +401,8 @@ namespace WasmCore.Guests.Generator
 
         string Parameter(Argument a, bool isOptional)
         {
-            return (ScriptWords.Contains(a.Name) ? a.Name + "_" : a.Name)
+            return (a.IsRest ? "..." : "")
+                + (ScriptWords.Contains(a.Name) ? a.Name + "_" : a.Name)
                 + (isOptional ? "?" : "")
                 + ": "
                 + ScriptOf(a.Shape);
@@ -417,11 +418,13 @@ namespace WasmCore.Guests.Generator
                     return "string";
                 case Kind.Bytes:
                     return "Uint8Array";
+                case Kind.Any:
+                    return "any";
                 case Kind.List:
                     string one = ScriptOf(s.Of);
                     return (one.Contains(" ") ? "(" + one + ")" : one) + "[]";
                 case Kind.Option:
-                    return ScriptOf(s.Of) + " | null";
+                    return s.IsForScripts ? "any" : ScriptOf(s.Of) + " | null";
                 case Kind.Enum:
                 case Kind.Record:
                 case Kind.Object:
@@ -511,15 +514,15 @@ namespace WasmCore.Guests.Generator
                     bool maybe = a.Shape.Kind == Kind.Option;
                     Line(
                         "---@param "
-                            + LuaName(a.Name)
+                            + (a.IsRest ? "..." : LuaName(a.Name))
                             + (CanLeaveOut(m, i) ? "?" : "")
                             + " "
-                            + LuaOf(maybe && CanLeaveOut(m, i) ? a.Shape.Of : a.Shape)
+                            + LuaOf(maybe && CanLeaveOut(m, i) || a.IsRest ? a.Shape.Of : a.Shape)
                     );
                 }
                 if (m.Result != null)
                     Line("---@return " + LuaOf(m.Result));
-                string arguments = string.Join(", ", m.Arguments.Select(a => LuaName(a.Name)));
+                string arguments = string.Join(", ", m.Arguments.Select(a => a.IsRest ? "..." : LuaName(a.Name)));
                 // A word of Lua cannot stand behind a dot.
                 Line(
                     LuaWords.Contains(m.Name)
@@ -552,6 +555,8 @@ namespace WasmCore.Guests.Generator
                 case Kind.Text:
                 case Kind.Bytes:
                     return "string";
+                case Kind.Any:
+                    return "any";
                 case Kind.List:
                     string one = LuaOf(s.Of);
                     return (one.EndsWith("?") || one.Contains(" ") ? "(" + one + ")" : one) + "[]";
@@ -791,10 +796,11 @@ namespace WasmCore.Guests.Generator
                     "",
                     m.Arguments.Select(
                         (a, i) =>
-                            ", "
+                            // The slash ends what has no name in a call.
+                            (a.IsRest ? ", /, *" : ", ")
                             + (a.Name == "self" ? "self_" : PythonName(a.Name))
                             + ": "
-                            + PythonOf(a.Shape, true)
+                            + PythonOf(a.IsRest ? a.Shape.Of : a.Shape, true)
                             + (CanLeaveOut(m, i) ? " = ..." : "")
                     )
                 );
@@ -804,7 +810,7 @@ namespace WasmCore.Guests.Generator
                         + name
                         + "(self"
                         + arguments
-                        + ", /) -> "
+                        + (m.Arguments.Any(a => a.IsRest) ? ") -> " : ", /) -> ")
                         + (m.Result == null ? "None" : PythonOf(m.Result, false)),
                     Said(m.Symbol),
                     m.CanFail ? "Raises GameError with the reason when it does not work." : null
@@ -830,6 +836,8 @@ namespace WasmCore.Guests.Generator
                     return Py("float");
                 case Kind.Text:
                     return Py("str");
+                case Kind.Any:
+                    return Py("Any");
                 case Kind.Bytes:
                     return isArgument ? Py("bytes") + " | " + Py("bytearray") : Py("bytes");
                 case Kind.List:

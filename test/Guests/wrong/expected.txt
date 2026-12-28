@@ -1,3 +1,4 @@
+GUEST001: 'AnyField' cannot be given to guests: in the struct AnyField is More of the type object, which only a member of a class can have
 GUEST001: 'Both' cannot be given to guests: it cannot have [Guest] too: one is for what the game gives, the other for what a guest offers
 GUEST001: 'Generic<T>' cannot be given to guests: it is generic; mark a class that extends it and is not
 GUEST001: 'Good' cannot be given to guests: two classes have the name good for guests
@@ -8,6 +9,7 @@ GUEST001: 'NoFunctions' cannot be given to guests: it has no method such as publ
 GUEST001: 'NoName' cannot be given to guests: a guest cannot write the name of its interface
 GUEST001: 'NotPartial' cannot be given to guests: it has to be partial, because its other part is generated
 GUEST001: 'Offers.Again(int)' cannot be given to guests: there is a function twice already; give another name with [Guest("...")]
+GUEST001: 'Offers.Anything()' cannot be given to guests: a compiled guest has no type for object; take a type of your own with [Guest]
 GUEST001: 'Offers.Closed()' cannot be given to guests: it has to be public and partial, and nothing else
 GUEST001: 'Offers.Later()' cannot be given to guests: a guest gives its result at once, so it cannot be a Task
 GUEST001: 'Offers.Object()' cannot be given to guests: an object of the game cannot go this way yet; give the guest a number or a text

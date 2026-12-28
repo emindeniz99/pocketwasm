@@ -97,4 +97,9 @@ declare const kinds: {
 	soon(x: number): Promise<number>;
 	later(): Promise<void>;
 	optional(a: string, b?: number, c?: string | null, d?: Rarity, e?: number): string;
+	/** Whatever a script has. Compiled guests do not see it. */
+	any(x?: any): any;
+	rest(first: string, ...more: any[]): any[];
+	/** A list, for once not of all arguments. */
+	size(list: any[], other?: any): number;
 };

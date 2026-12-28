@@ -333,5 +333,19 @@ namespace Tests
 
         public string Optional(string a, int b = 5, string? c = "none", Rarity d = Tests.Rarity.Rare, float e = 1.5f) =>
             a + b + (c ?? "-") + d + e.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        /// <summary>Whatever a script has. Compiled guests do not see it.</summary>
+        public object? Any(object? x) => x;
+
+        // How many there were, and then themselves.
+        public object[] Rest(string first, params object[] more)
+        {
+            var all = new List<object> { first + more.Length };
+            all.AddRange(more);
+            return all.ToArray();
+        }
+
+        /// <summary>A list, for once not of all arguments.</summary>
+        public int Size(object[] list, object? other = null) => list.Length + (other == null ? 0 : 100);
     }
 }
