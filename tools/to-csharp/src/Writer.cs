@@ -42,12 +42,16 @@ sealed class Writer
         for (int i = 0; i < typeOf.Length; i++)
             typeOf[i] = types[functions[i].Function.Id];
 
+        // Its references are plain numbers, in any variable, and the collector of the core looks for them in the registers of the interpreter only.
+        bool translated = m.Imports.Any(x => x.Module == "lower" && x.Name == "clean");
         var scans = new Scan?[functions.Length];
         for (int i = imported; i < functions.Length; i++)
         {
-            if (only != null && !only.Contains(i))
+            if (translated || only != null && !only.Contains(i))
             {
-                Left[i] = "not chosen";
+                Left[i] = translated
+                    ? "tools/lower translated its objects, and the collector does not see them in C#"
+                    : "not chosen";
                 continue;
             }
             var scan = scans[i] = new Scan(m, i);
@@ -202,6 +206,9 @@ sealed class Writer
 
     int TypeNumber(FuncType f) => types[f.Id];
 
+    /// <summary>What Compiled.Mark gives for a file, as a text of C#.</summary>
+    public static string Mark(byte[] file) => string.Concat(Compiled.Mark(file).Select(c => $"\\u{(int)c:X4}"));
+
     /// <summary>The whole file.</summary>
     /// <param name="when">Symbols of C#: the file is empty without them. Null: it asks for WASM_COMPILED.</param>
     public string Write(string space, string? when = null)
@@ -280,10 +287,10 @@ sealed class Writer
             $"\t\t/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: {m.Bytes.Length} bytes. Otherwise they are interpreted, and this returns false.</summary>\n"
         );
         all.Append(
-            $"\t\tpublic static bool Attach(Module module) {{ return Use(module, {m.Bytes.Length}, 0x{Compiled.Sum(m.Bytes):X}, i => new {name}(i)); }}\n\n"
+            $"\t\tpublic static bool Attach(Module module) {{ return Use(module, {m.Bytes.Length}, \"{Mark(m.Bytes)}\", i => new {name}(i)); }}\n\n"
         );
         all.Append(
-            "\t\tconst int form = Form1; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.\n"
+            "\t\tconst int form = Form2; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.\n"
         );
         foreach (int i in usedImports)
             all.Append($"\t\tinternal readonly int i{i};\n");

@@ -43,6 +43,9 @@ namespace WasmCore
             // Who came later has a higher one.
             public long Order;
             public bool IsOut;
+
+            // Update took its answer. A guest that goes back to a moment before never gets it again.
+            public bool IsOver;
             public AnyTask Task;
             public Action<AnyTask> End;
             public Store Store;
@@ -124,6 +127,7 @@ namespace WasmCore
                 if (!one.Task.IsCompleted || !store.IsOpen)
                     continue;
                 Remove(one);
+                one.IsOver = true;
                 // Within a call its fuel is that of all.
                 bool isFirst = !store.IsBusy;
                 if (isFirst)
@@ -208,7 +212,7 @@ namespace WasmCore
             return looked;
         }
 
-        // The questions that wait, for a guest that goes back to this moment. Their answers can have come since.
+        // The questions that wait, for a guest that goes back to this moment. Who got the answer since may have a reward already, and the game does not go back.
         internal object Tasks
         {
             get
@@ -222,7 +226,11 @@ namespace WasmCore
             set
             {
                 foreach (Waiting one in (Waiting[])value)
-                    Wait(one.Store, one.Number, one.Task, one.End);
+                    if (!one.IsOver)
+                    {
+                        one.IsOut = false;
+                        Add(one);
+                    }
             }
         }
 

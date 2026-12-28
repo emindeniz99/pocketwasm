@@ -100,3 +100,19 @@ Shared Slice | src/WasmCore/Pause.cs | if (depth > x.Bottom) { Hold(x); return f
 Shared Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
 Shared Suspends | src/WasmCore/Stacks.cs | Stands(d, fp + f.Frame, 4);
 Shared IsOver | plugins/components/join/tasks.c | static int resolved(Task *t) { return t->seen >= RETURNED; }
+
+Scripts Run | src/WasmCore.Guests/ScriptHost.cs | object r = Answer((int)f.Call(two));
+Scripts Rests | src/WasmCore.Guests/ScriptHost.cs | depth--; packed.Discard();
+Scripts Asks | src/WasmCore.Guests/ScriptHost.cs | int number = ++nextTask; Wait(engine.Store, number, task, t =>
+Scripts GivesUp | src/WasmCore.Guests/GuestHost.cs | for (; one != null && one.Number != number; one = one.Before) looked++;
+Scripts Hands | src/WasmCore.Guests/ScriptHost.cs | places.Add(o, number = Keep(o));
+Scripts Drops | src/WasmCore.Guests/ScriptHost.cs | places.Remove(o); times[number] = 0; objects[number] = null;
+Scripts Ends | - | the game sets the result of its task
+Scripts Update | src/WasmCore.Guests/GuestHost.cs | if (!one.Task.IsCompleted || !store.IsOpen) continue; Remove(one);
+Scripts Gives | src/WasmCore.Guests/ScriptHost.cs | three[0] = number; done.Call(three);
+Scripts Stop | src/WasmCore.Guests/ScriptHost.cs | ForgetTasks();
+Scripts Back | src/WasmCore.Guests/ScriptHost.cs | if (!isStopped || state == null || !engine.Store.IsIdle) return; engine.Restore(state); objects = (object[])objectsThen.Clone();
+Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | state = engine.Save(); objectsThen = (object[])objects.Clone();
+Scripts Other | - | a call of another plugin in the store begins to wait, or ends
+Scripts Save | - | the game or SavedStart writes the state of the engine
+Scripts Use | src/WasmCore.Guests/ScriptHost.cs | instance.Function("guest_forget").Call()

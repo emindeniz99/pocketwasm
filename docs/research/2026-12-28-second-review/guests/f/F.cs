@@ -13,7 +13,7 @@ static class P {
     Console.WriteLine("FastLua.Attach on the file as it is: "+make(module));
     var ctor=typeof(FastLua).GetConstructor(System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance,null,new[]{typeof(Instance)},null);
     // A file that forge.py gave the length and the sum of lua.wasm needs no help. Any other one gets it here, to show what follows.
-    if(module.Native==null) Console.WriteLine("Compiled.Use with its own length and sum: "+Compiled.Use(module, module.Bytes.Length, Compiled.Sum(module.Bytes), i=>(Compiled)ctor.Invoke(new object[]{i})));
+    if(module.Native==null) Console.WriteLine("Compiled.Use with its own length and sum: "+Compiled.Use(module, module.Bytes.Length, Compiled.Mark(module.Bytes), i=>(Compiled)ctor.Invoke(new object[]{i})));
     Instance bad=null;
     var imports=new Imports();
     foreach(string one in "seed :i,failed ii:,print ii:,drop ii:,call iiiii:i,answer i:,leave i:".Split(',')) imports.Add("guest", one.Split(' ')[0], one.Split(' ')[1], c=>0);
