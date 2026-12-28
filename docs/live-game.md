@@ -217,6 +217,7 @@ A plugin of a later day can use what your game gives today. Go through this list
 - [ ] **Your server:** a request over the connection that the game has, with the player's session. If you have a connection that stays open, `send` and `received` too.
 - [ ] **Numbers for you:** send a name and some values to your analytics.
 - [ ] **The phone:** language, battery, network, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these six for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
+- [ ] **The game's database:** `db.rows("SELECT ...")` answers questions that nobody thought of on this day. [SQL for plugins and scripts](sql.md) is one file, and says what it lets them see.
 - [ ] **One function with a name and a text,** such as `ask(name, json)`, which today answers "unknown". An app that you update later can put something behind it, and plugins can ask for it without a new type.
 
 [The host for events](../tools/scripts/docs/building-blocks.md) has most of them as interfaces, and `has(name)` tells an event what this app can do.

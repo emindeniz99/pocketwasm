@@ -88,6 +88,8 @@ fi
 if part guests; then
   # One class for every guest: compiled plugins, scripts, and what editors say of the generated types.
   start guests "$here/Guests/run.sh"; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"
+  # The database of the game for all of them: docs/sql.md.
+  start sql "$here/Sql/run.sh"
   # The same guests as components that plugins/components/join makes plain again.
   start guests-converted "$here/ComponentConverter/guests.sh"
   start guests-attack "$here/AttackGuests/run.sh"; start guests-attack2 "$here/AttackGuests2/run.sh"

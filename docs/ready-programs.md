@@ -2,6 +2,8 @@
 
 npm has hundreds of finished WebAssembly files. Many run on this engine as they are, and the game downloads them like any other module. A file for a browser comes with JavaScript, and what counts is how much of that JavaScript your C# has to replace.
 
+**Your game has a SQLite already?** Scripts and plugins can [search in that one](sql.md), at the speed of C.
+
 ## These run
 
 [samples/sqlite](../samples/sqlite) and [samples/ready](../samples/ready) have the C# for each. The tests compare what they give with what the same file gives in Node with its own JavaScript.
