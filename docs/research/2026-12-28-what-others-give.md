@@ -6,14 +6,15 @@
 
 1. **Nothing of WebAssembly 3.0 is missing.** What we lack is outside of it: threads that run at the same time in one module, sockets, and a few drafts.
 2. **What only C# can reach has to be in the app.** A module gets the phone through functions of the game, and no server can bring those later.
-3. **A small file with functions of the phone is worth it, a camera is not.** The list is below.
+3. **A sample with functions of the phone is worth it, a camera is not.** No tick and no part of the engine: a game that does not copy the file has 0 KB of it.
 4. **No real threads.** Two plugins already run on two cores, each in a store of its own.
 
 ## The phone
 
 | | For an event or an offer | Proposal of WASI | Our answer |
 |---|---|---|---|
-| vibration, open a link, copy a text, language, battery, kind of network, tilt | yes | none | a file of C# with a tick. Open |
+| language, battery, kind of network, open a link, copy a text, vibrate | yes | none | [Phone.cs](../../unity/Samples/JavaScript/Phone.cs), a file to copy. Unity has them in C# |
+| a window to share, reminders, a rating, ads, a finer vibration | yes | none | interfaces of the host for events; the game puts its own packages behind them. On an iPhone they need code in Objective-C, and we write none |
 | pictures, sounds, effects, windows, purchases, saves, requests | yes | `wasi:http` for the last | there: `UnityGame.cs` and `WasiHttp.cs` |
 | a connection that stays open (WebSocket) | a live table of players | Sockets, phase 3 | the game hands on the one that it has, some ten lines. [Why no sockets](2026-12-26-wasi-beyond-files.md#sockets) |
 | the graphics chip | no: the game draws | WebGPU, phase 2 | no |

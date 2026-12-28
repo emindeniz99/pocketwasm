@@ -175,4 +175,19 @@ An app that is out keeps these until its player updates it:
 - **the ticks that are off;**
 - **what the game does without a plugin.**
 
+### Functions to give before the release
+
+A plugin of a later day can use what your game gives today. Go through this list with the people who will make the events:
+
+- [ ] **Goods:** give, take, ask how much the player has, for each thing that you sell or give away. By name, so that a new thing needs no new function.
+- [ ] **Windows:** show a window, a badge, a picture from your server, and close it again. Open a screen of the game by its name.
+- [ ] **Shop:** the price in the player's money, and buying.
+- [ ] **What the player did:** level, days played, last purchase, and a way to hear of an event of the game by its name.
+- [ ] **Your server:** a request over the connection that the game has, with the player's session. If you have a connection that stays open, `send` and `received` too.
+- [ ] **Numbers for you:** send a name and some values to your analytics.
+- [ ] **The phone:** language, battery, network, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these six for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
+- [ ] **One function with a name and a text,** such as `ask(name, json)`, which today answers "unknown". An app that you update later can put something behind it, and plugins can ask for it without a new type.
+
+[The host for events](../tools/scripts/docs/building-blocks.md) has most of them as interfaces, and `has(name)` tells an event what this app can do.
+
 What the engine itself writes on phones, and what says its form, is in [versions.md](versions.md).

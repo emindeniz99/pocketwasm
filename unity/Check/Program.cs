@@ -2571,6 +2571,20 @@ static class Program
             play("for (;;);").Contains(" | Error: The script: the script was stopped: out of fuel"),
             true
         );
+        string phone = play(
+            "game.log([phone.language, phone.battery, phone.network].join()); phone.copy('a code'); phone.open('https://example.com');"
+                + "for (const other of ['tel:1', 'http://example.com', ' https://example.com', null]) try { phone.open(other); } catch { game.log('no ' + other); }"
+        );
+        // The script has no other way out of the game than the addresses that Phone lets through.
+        Is(
+            "the phone",
+            phone.Substring(phone.IndexOf(" | ") + 3) + " | " + GUIUtility.systemCopyBuffer,
+            "Turkish,0.5,mobile | opens https://example.com | no tel:1 | no http://example.com | no  https://example.com | no null | a code"
+        );
+        UnityEngine.Application.internetReachability = NetworkReachability.NotReachable;
+        Is("no network", play("game.log(phone.network)").EndsWith(" | none"), true);
+        UnityEngine.Application.internetReachability = NetworkReachability.ReachableViaLocalAreaNetwork;
+        Is("another network", play("game.log(phone.network)").EndsWith(" | wifi"), true);
         File.AppendAllText(Path.Combine("Assets", "heroes.txt"), "heroes.length = 1;");
         Is(
             "another library",
