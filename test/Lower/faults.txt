@@ -724,3 +724,13 @@ Snapshot.cs
 <                 return 0;
 >             if (number == 0 || type == Type.Extern)
 >                 return number;
+
+a number behind all objects is looked up
+Lowered.cs
+< i < boxes && boxedBy[i] == of
+> boxedBy[i] == of
+
+an even number means the object beside it
+Lowered.cs
+< return r < 0 && (r & 1) != 0 && i < boxes
+> return r < 0 && i < boxes

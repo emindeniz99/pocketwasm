@@ -31,12 +31,12 @@ The tail calls have two repairs that hide each other. So the test shows the core
 
 ## What it costs
 
-Measured on 2026-12-28 with `tools/sizes.py try FULL TINY`, against the core before it:
+Measured on 2026-12-28 with `tools/sizes.py try FULL TINY`, against the core `0c551427e` without it:
 
 | | Minimal | High |
 |---|---:|---:|
-| Tiny | +2,084 | +1,612 |
-| Full | +1,577 | +2,414 |
+| Tiny | +1,733 | +1,329 |
+| Full | +3,711 | +2,834 |
 
 These are bytes of a download, machine code and metadata, each zipped, for ARM64 with `-Os`. Zip makes each line uncertain by about 3 KB.
 

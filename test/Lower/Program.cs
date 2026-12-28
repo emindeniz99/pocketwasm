@@ -884,6 +884,12 @@ static class Program
         Is("the object is still there", store.Object(key) is string ? 1 : 0, 1);
         // Where the module's own numbers are, and not one that the game gave.
         Is("a number of the game", x.Call("unbox", 12345) + x.Call("unbox", 0) + x.Call("unbox", key), 0);
+#if WASM_NO_GC
+        // One that looks like an object of a module, and that nobody gave out.
+        Is("a number behind all objects", x.Call("unbox", -1), 0);
+        // The number beside that of an object is one of the game.
+        Is("an even number", x.Call("unbox", x.Call("box", -7) - 1), 0);
+#endif
         // What a global has is there after a collection.
         x.Memory.WriteInt(128, 1);
         x.Memory.WriteInt(164, 0);
