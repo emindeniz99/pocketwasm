@@ -605,6 +605,14 @@ static class Program
             if (said != "9")
                 Same(said, 9, "the variable " + x + " first, of " + (x + behind + 1));
         }
+        // Registers that grow are memory of the store: a call that needs all 100,000 leaves some 800,000 bytes.
+        byte[] deep = new Build().Type().Function(0, Join(1, U(3000), I32), 0x10, 0).Export("f", 0, 0).Bytes();
+        var grown = new Store(new Limits { Registers = 100000 });
+        var grows = new Instance(new Module(deep), null, grown);
+        long bytes = grown.BytesUsed;
+        Begins(End(() => grows.Call("f")), "Limit: ", "a call without an end");
+        bytes = grown.BytesUsed - bytes;
+        Same(bytes > 700000 && bytes < 900000, true, "the bytes of registers that grew: " + bytes);
         // A number of 64 bits from a place that is a sum: in one piece of the memory, and across the edge of two.
         byte[] sum = new Build()
             .Type("i", "l")
@@ -1454,7 +1462,7 @@ static class Program
             return Join(0, U(all.Length), all);
         }
         // $f ends, $g calls it, and the game's function calls $f. The names are those of a stranger.
-        byte[] names = Join(3, 0, "h", 1, "a\u2028b\u2029c\nd", 2, "g"),
+        byte[] names = Join(4, 0, "h", 1, "a\u2028b\u2029c\nd", 2, "g", 3, ""),
             plain = new Build()
                 .Type()
                 .Add(2, "h", "f", 0, 0)
@@ -1466,8 +1474,15 @@ static class Program
                 .Export("asks", 0, 3)
                 .Function(0, Join(1, U(3000), I32), 0x10, 4)
                 .Export("deep", 0, 4)
+                .Export("game", 0, 0)
                 .Bytes(),
             named = Join(plain, section("about", 1, 2, 3), section("name", 1, U(names.Length), names));
+        // One that ends a call after so many of itself.
+        byte[] turns = new Build()
+            .Type("i")
+            .Function(0, null, 0x20, 0, 0x45, 0x04, 0x40, 0x00, 0x0B, 0x20, 0, 0x41, 1, 0x6B, 0x10, 0)
+            .Export("f", 0, 0)
+            .Bytes();
         WasmTrap ends(Action f)
         {
             try
@@ -1519,12 +1534,35 @@ static class Program
         trap = ends(() => new Module(new byte[4]));
         Same(trap.Calls, "", "no calls");
         Same(trap.Report(), trap.Kind + ": " + trap.Message + "\n", "a report without calls");
-        Same(trap.ToString().Contains(" at wasm"), false, "a text without calls");
+        Same(trap.ToString().Contains(" at wasm") || trap.ToString().EndsWith("\n"), false, "a text without calls");
+        // A function of the game that no module called: none ran, so there is nothing to tell but the error.
+        one = new Instance(
+            new Module(plain),
+            new Imports().Add("h", "f", ":", c => throw new WasmTrap(TrapKind.Trap, "mine"))
+        );
+        Same(ends(() => one.Call("game")).Report(), "Trap: mine\n", "a report of a function of the game");
+        // Both ends of a long way, and all of a short one. The place is that of the call, not of the start.
+        one = new Instance(new Module(turns), null, new Store(new Limits { Depth = 500 }));
+        foreach (int n in new[] { 30, 39, 40, 50, 63, 64, 100, 400 })
+        {
+            string[] lines = ends(() => one.Call("f", n)).Calls.Split('\n');
+            Same(lines.Length - 1, n < 64 ? n + 1 : 65, "the lines of " + (n + 1) + " calls");
+            Same(
+                Array.Exists(lines, x => x == "    ... " + (n - 63) + " more calls"),
+                n >= 64,
+                "what is cut of " + (n + 1)
+            );
+            Same(lines[1] != lines[0] && lines[1] == lines[2], true, "the places of " + (n + 1) + " calls");
+        }
+        trap = ends(() => one.Call("f", 1000));
+        Begins(trap.Calls, "    at wasm:wasm-function[0]:0x", "calls that are too deep");
+        one = new Instance(new Module(named), imports, new Store(new Limits { Registers = 100000 }));
         // The start of a function that finds no registers, and many calls.
         trap = ends(() => one.Call("deep"));
         string calls = trap.Calls;
         Begins(calls, "    at wasm:wasm-function[4]:0x", "a function that did not begin");
         Same(calls.Split('\n').Length > 25 && calls.Length < 5000, true, "a recursion");
+        Begins(calls.Split('\n')[1], "    at wasm:wasm-function[4]:0x", "the one that called it");
         // A function that cannot be translated has no cells.
         byte[] wrong_ = new Build().Type("", "i").Function(0, null, 0x6A).Export("f", 0, 0).Bytes();
         trap = ends(() => new Instance(new Module(wrong_, false)).Call("f"));
@@ -1585,16 +1623,38 @@ static class Program
             {
                 // So many that a look for those that nobody needs is due. Inside of a call it waits.
                 object[] all = new object[5000];
+                var references = new long[all.Length];
                 for (int i = 0; i < all.Length; i++)
-                    one.Store.Reference(all[i] = new object());
+                    references[i] = one.Store.Reference(all[i] = new object());
                 given = (int)one.Call("nine");
+                for (int i = 0; i < all.Length; i++)
+                    if (one.Store.Object(references[i]) != all[i])
+                        given = -i;
                 return 0;
             }));
         Same(one.Call("f", one.Function("nine").Address), 9, "a function that C# passes on");
         foreach (long bad in new[] { 99999, -1 })
             Same(End(() => one.Call("f", bad)), "Trap: not a reference to a function", "a number that is none: " + bad);
+        Begins(End(() => one.Call("f")), "ArgumentException: the function takes 1 arguments and got 0", "no reference");
         one.Call("asks");
         Same(given, 9, "a call from the middle of one that gave out many things");
+        // Those in a table stay, and the others go when the next function begins.
+        byte[] holds = new Build()
+            .Type("e")
+            .Add(4, 0x6F, 0, 1)
+            .Function(0, null, 0x41, 0, 0x20, 0, 0x26, 0)
+            .Export("put", 0, 0)
+            .Bytes();
+        one = new Instance(new Module(holds));
+        object stays = new object();
+        long kept = one.Store.Reference(stays),
+            gone = 0;
+        one.Call("put", kept);
+        for (int i = 0; i < 3000; i++)
+            gone = one.Store.Reference(new object());
+        one.Call("put", kept);
+        Same(one.Store.Object(kept) == stays, true, "an object in a table");
+        Same(one.Store.Object(gone) == null, true, "one that nobody has");
 #endif
     }
 #endif

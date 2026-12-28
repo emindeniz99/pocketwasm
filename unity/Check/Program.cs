@@ -967,6 +967,13 @@ static class Program
                     " | Warning: WebAssembly: ends: did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
                 )
         );
+        // A trap has nothing to do with a file, and a game with a Make knows what it gives.
+        Make("ends", "", "breaks");
+        Frames(1);
+        Is("a trap", Lines().Contains("did it want a file"), false);
+        Make("ends", "", "file").Make = (module, imports, store) => new Instance(module, imports, store);
+        Frames(1);
+        Is("a program with a Make", Lines().Contains("did it want a file"), false);
         // One that only ends, and one that asks for a file with functions of the game.
         Make("leaves", "", "_start");
         Frames(1);
