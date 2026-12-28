@@ -134,3 +134,8 @@ bytes that come one by one are copied anew each time
 Streams.cs
 < Math.Min(Count, (Done + n) * 2L)
 > Math.Min(Count, Done + n)
+
+C# can let go of a resource that it gave away
+Values.cs
+< one.IsGone = true;
+> one.IsGone = false;

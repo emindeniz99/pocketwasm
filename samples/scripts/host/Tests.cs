@@ -158,7 +158,11 @@ static class Tests
         first(500, "again");
         e.Host.Advance(0);
         Same("an answer counts once", e.Script.Call("said"), "200 x");
-        Same("then another one", e.Try("request /events/d"), "ok");
+        Same(
+            "then another one, with each letter that an address may have at the ends",
+            e.Try("request /events/azAZ09-_.?=&"),
+            "ok"
+        );
         Same("but one", e.Try("request /events/e").StartsWith("too many"), true);
         e = new Event("wants");
         for (int i = 0; i < 10; i++)

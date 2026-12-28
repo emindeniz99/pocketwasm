@@ -252,6 +252,7 @@ static class Host
         box = (ComponentResource)one.Call("[constructor]box", 5u);
         one.Call("[static]box.eat", box);
         Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");
+        Same(Error(() => one.Drop(box)).Split(':')[0], "InvalidOperationException", "it is no more ours");
     }
 
     static void Mistakes(ComponentFile component)
