@@ -2,7 +2,7 @@
 
 A reading of the core on 2026-12-28 by a reviewer who wrote none of it, at the commit `685ad67c`. It reads what came after [the first review](2026-12-26-review.md), most of all, against the seven things that [must never happen](../ask-for-a-review.md). The page is written while the review goes on: a part that is not in the lists at the end was not read yet.
 
-The programs are in [2026-12-28-second-review](2026-12-28-second-review): `./run.sh NAME` builds them against the core of this checkout and runs one, and `disk/run.sh` and `guests/run.sh` do the same for the programs about saved files and about `WasmCore.Guests`. They need the SDK of .NET 10 and wasm-tools. All of them ran on .NET 10.0, x64, Release, with no define unless a finding says so.
+The programs are in [2026-12-28-second-review](2026-12-28-second-review): `./run.sh NAME` builds them against the core of this checkout and runs one, and each helper's folder has a `run.sh` of its own for its part — `disk/run.sh` for saved files, `http/run.sh` for HTTP and the shared `Module`, `guests/run.sh` for `WasmCore.Guests`, `lowered/run.sh` for the collector of translated modules (which also needs `cargo`, to build `tools/lower` once). They need the SDK of .NET 10 and wasm-tools. All of them ran on .NET 10.0, x64, Release, with no define unless a finding says so.
 
 Four parts were read by helpers that the reviewer started, each alone and without the earlier reports: saved files, HTTP with the Unity components, `WasmCore.Guests`, and the collector for translated modules. The reviewer ran each of their programs again before a finding came into this page.
 
