@@ -14,7 +14,7 @@ The idea is that of [sqlitehost](https://github.com/emindeniz99/sqlitehost), whi
 ## Build it in
 
 1. In Unity tick *One class for all guests* in *Project Settings > WebAssembly*. In .NET do what [Turn it on](guests.md#turn-it-on) says.
-2. Copy [`Sql.cs`](../unity/Samples/JavaScript/Sql.cs). In Unity it comes with the sample *JavaScript*, whose files you can take one by one.
+2. Copy [`Sql.cs`](../unity/Samples/JavaScript/Sql.cs). In Unity it comes with the sample *JavaScript*, whose files you can take one by one. In .NET take out its first and its last line, which ask for Unity's tick.
 3. Connect it to your SQLite: a class with the two methods of `ISqlite`. [Below](#connect-your-own) is one that you can copy.
 4. Give it to scripts and plugins, under the name `db`:
 

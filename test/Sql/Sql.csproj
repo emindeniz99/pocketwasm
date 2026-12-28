@@ -6,7 +6,7 @@
     <AssemblyName>sql</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);GUEST_FILES;$(Ticks)</DefineConstants>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS;GUEST_FILES;$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <!-- Page: a folder with the classes of docs/sql.md. -->

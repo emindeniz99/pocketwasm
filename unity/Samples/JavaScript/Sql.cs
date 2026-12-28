@@ -1,4 +1,4 @@
-#if WASM_GUESTS || !UNITY_5_3_OR_NEWER
+#if WASM_GUESTS
 using System;
 using System.Collections.Generic;
 

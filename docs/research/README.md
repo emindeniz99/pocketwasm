@@ -9,6 +9,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [What the 69 KB of the bare core are](2026-12-28-inside-the-core.md)
 - [Which lines went, and what they decided in other builds](2026-12-28-lines-that-went.md)
 - [A second independent review](2026-12-28-second-review.md)
+- [SQL for plugins and scripts, over the SQLite that a game has](2026-12-28-sql-for-guests.md)
 - [The first second of an event, and what stays in memory](2026-12-28-the-first-second.md)
 - [The last run on two devices](2026-12-28-the-last-run-on-two-devices.md)
 - [What other platforms give a module, and what we leave out](2026-12-28-what-others-give.md)
