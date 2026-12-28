@@ -18,6 +18,9 @@ There is no release yet. The first one will have:
 - **Fast JavaScript** and **Fast Lua**, two ticks in *Project Settings > WebAssembly*: scripts run 4 to 5 times as fast in builds with IL2CPP, for 204 and 175 KB. The engines are in the package now, `Engines/quickjs.wasm` and `Engines/lua.wasm`, and the sample JavaScript has none of its own any more: pull that one onto *Engine* in a scene from before.
 - C# that `tools/to-csharp` writes counts two instructions as one step, as the interpreter does. In Unity's editor and on Mono its `Attach` gives false: an endless recursion ended the editor there.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
+- Scripts and their engine start without a long frame: `scripts.Begin(engine)`, `scripts.Begin(code)` and `scripts.BeginCall("solve", 42)` go on for `MillisecondsPerFrame` in each `Update` and give a `ScriptRun`. [Over many frames](docs/script-host.md#over-many-frames).
+- *Start Milliseconds* of the Unity component spreads the start over frames and reads a file on another thread. `SavedStart` has `Prepare`, `Continue` and `Keep` for the same, and *Keep Later* of the component for saved starts.
+- A *Start Function* that calls `Load()` no longer takes the place of the module that this starts.
 - *Started* of the Unity component also comes to who listens too late, in a `Start` of the game. An exception in the function for the end of a call holds up nothing else.
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
 - The message of a `ScriptError` begins with the place in the script, in JavaScript too: `shop:2:8: TypeError: not a function`. Code that compares the whole message has to look for its end.

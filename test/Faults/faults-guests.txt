@@ -1310,3 +1310,23 @@ fast frames, C# that stands in for a function holds the frame
 src/WasmCore.Guests/ScriptRun.cs
 - one.Call.InSteps = true;
 + one.Call.InSteps = false;
+
+frames, what an end does waits for all of the row
+src/WasmCore.Guests/ScriptRun.cs
+- if (ends > 0 && !Stands) return;
++ ;
+
+frames, what an end does enters the next one
+src/WasmCore.Guests/ScriptRun.cs
+- if (ends > 0 && !Stands) return;
++ if (ends > 0) return;
+
+frames, a state that was refused is read and asked once more
+src/WasmCore/SavedStart.cs
+- else if (!Goes(instance, again)) instance = null;
++ else if (!Goes(instance, again)) { Find(module, imports, store, again); instance = ready; ready = null; }
+
+frames, a state that was refused runs all the same
+src/WasmCore/SavedStart.cs
+- instance.Leave(had); return false;
++ instance.Leave(had); return true;

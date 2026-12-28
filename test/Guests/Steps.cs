@@ -36,6 +36,7 @@ namespace Tests
             Wrong(l);
             Partner(l);
             Frames(l);
+            Kept(l);
             Walk(l, 1, 3000, false);
             Walk(l, 2, 3000, true);
         }
@@ -181,6 +182,30 @@ namespace Tests
             for (int i = 0; i < 10; i++)
                 s.Update();
             Same(said, "1 next", l.Name + ", out of an end");
+
+            // It comes right behind that one, and the rest of the row takes its time as before.
+            play.Printed.Clear();
+            s.Begin(log("a")).Ended += x =>
+            {
+                s.Run(log("b"));
+                s.Remember();
+            };
+            ScriptRun rest = s.Begin(longer + log("c"));
+            for (int i = 0; i < 10000 && play.Printed.Count < 2; i++)
+                rest.Run(1000);
+            Same(string.Join("|", play.Printed) + rest.IsDone, "a|bFalse", l.Name + ", between two of the row");
+            rest.Run(1000);
+            rest.Stop();
+            Same(s.Run(l.Of("y", "return y", "y")) + "", "1", l.Name + ", back to what was remembered there");
+            s.Begin(longer).Ended += x => said = "" + s.Run(log("e"));
+            s.Begin(log("f")).Ended += x => rest = s.Begin(longer);
+            s.Run(log("g"));
+            Same(
+                string.Join("|", play.Printed),
+                "a|b|e|f|g",
+                l.Name + ", and a call at once ends all, also what an end began"
+            );
+            Is(rest.IsDone, l.Name + ", what an end began");
         }
 
         // A method of the game that a script in the middle of its work called uses scripts itself.
@@ -216,6 +241,44 @@ namespace Tests
             Is(
                 !later.IsDone && later.RunFor(100) && Equals(later.Result + "", "100"),
                 l.Name + ", one that a method began"
+            );
+
+            // It asks for an answer over many frames, and gets it in there at once: a script that stands in a method cannot stop. Then the outer one never ends, and the engine goes back. JavaScript would go on behind the outer one, so nobody sees its answer.
+            play = new Play(l, 3000000);
+            s = play.Scripts;
+            s.Run(
+                l.Of(
+                    "async function asks() { try { console.log('got ' + await kinds.ask('?', [])) } catch (e) { console.log('lost') } }",
+                    "function asks() local ok, x = pcall(kinds.ask, '?', {}) print(ok and 'got ' .. x or 'lost') end",
+                    "async def asks():\n  try: print('got', await kinds.ask('?', []))\n  except GameError: print('lost')"
+                )
+            );
+            Go(s.BeginCall("asks"), 20000);
+            s.Remember();
+            play.Kinds.Asked[0].SetResult(5);
+            play.Kinds.Back = n =>
+            {
+                s.Update();
+                return string.Join("|", play.Printed);
+            };
+            Is(
+                Error(() =>
+                    s.Run(
+                        l.Of(
+                            "console.log(kinds.back2(1, [])); for (;;);",
+                            "print(kinds.back2(1, {})) while true do end",
+                            "print(kinds.back2(1, []))\nwhile True: pass"
+                        )
+                    )
+                ) != null,
+                l.Name + ", stopped behind an answer in a method"
+            );
+            for (int i = 0; i < 5; i++)
+                s.Update();
+            Same(
+                string.Join("|", play.Printed),
+                l.Of("|lost", "got 5|got 5|lost", "got 5|got 5|lost"),
+                l.Name + ", an answer in a method"
             );
         }
 
@@ -353,6 +416,15 @@ namespace Tests
             Go(run, 20000);
             Same(run.Result + "", "5", l.Name + ", a script beside a partner");
             Is(waits.Run(1000), l.Name + ", the partner goes on behind it");
+            // It stands in the middle, so nothing can begin.
+            waits = partner.Begin("long");
+            Is(!waits.Run(1000), l.Name + ", a partner stands");
+            run = s.Begin(longer);
+            Is(!run.RunFor(5) && run.Error == null, l.Name + ", a script behind a partner");
+            Is(Fails(() => s.Run("")) is InvalidOperationException, l.Name + ", one at once behind a partner");
+            Is(waits.Run(10000000), l.Name + ", the partner is done");
+            Go(run, 20000);
+            Same(run.Result + "", "5", l.Name + ", and the script goes on");
         }
 
         // What one Update does.
@@ -399,17 +471,79 @@ namespace Tests
                 s.Update();
             Same(Convert.ToInt32(s.Run(n)) - before, 10, l.Name + ", one answer for each in a frame");
 
-            // A start that the game gave up leaves nothing to run in.
-            s = new ScriptHost().Give(new Kinds());
-            var engine = new Instance(l.Module, s.AddTo(new Imports()));
-            Play.Begin(engine);
-            ScriptRun start = s.Begin(engine),
-                next = s.Begin("");
-            Is(!start.Run(100), l.Name + ", a start stands");
-            s.Failed += e => { };
-            start.Stop();
-            Is(next.Run(100000) && next.Error != null, l.Name + ", a script in an engine that has not started");
-            Is(Error(() => s.Run("")) != null, l.Name + ", another one");
+            // A start that the game gave up, in the middle or before its turn, leaves nothing to run in.
+            foreach (bool stands in new[] { true, false })
+            {
+                s = new ScriptHost().Give(new Kinds());
+                s.Failed += e => { };
+                var engine = new Instance(l.Module, s.AddTo(new Imports()));
+                Play.Begin(engine);
+                ScriptRun start = s.Begin(engine),
+                    next = s.Begin("");
+                Is(!stands || !start.Run(100), l.Name + ", a start stands");
+                start.Stop();
+                Is(
+                    next.Run(100000) && next.Error != null,
+                    l.Name + ", a script in an engine that has not started, " + stands
+                );
+                Is(Error(() => s.Run("")) != null, l.Name + ", another one, " + stands);
+            }
+        }
+
+        // A saved start in halves: another thread reads the file, and the first start goes on over many frames until it is saved.
+        static void Kept(Language l)
+        {
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            string folder = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(),
+                "kept-" + Guid.NewGuid().ToString("N")
+            );
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                foreach (string what in new[] { "first", "again", "again, not prepared", "refused", "again" })
+                {
+                    string name = l.Name + ", a start in halves, " + what;
+                    ScriptHost s = new ScriptHost().Give(new Kinds());
+                    Imports imports = Play.Imports(l, s);
+                    var saved = new SavedStart(folder + "/engine", 1);
+                    Func<Store> store = () => new Store(new Limits { Fuel = 2000000000 });
+                    if (!what.Contains("not prepared"))
+                        Task.Run(() => saved.Prepare(l.Module, imports, store)).Wait();
+                    int looks = 0;
+                    Instance engine = saved.Continue(l.Module, imports, store, x =>
+                    {
+                        looks++;
+                        s.Use(x);
+                        if (what == "refused")
+                            throw new WasmTrap(TrapKind.Unlinkable, "of another day");
+                    });
+                    Is(
+                        engine != null == what.StartsWith("again") && saved.WasSaved == (engine != null),
+                        name + ": " + (engine != null)
+                    );
+                    Same(looks, what == "first" ? 0 : 1, name + ", who looked at it");
+                    if (engine == null)
+                    {
+                        engine = new Instance(l.Module, imports, store());
+                        Play.Begin(engine);
+                        s.Begin(engine);
+                        ScriptRun library = s.Begin(l.Of("var gold = 7", "gold = 7", "gold = 7"));
+                        library.Run(1000);
+                        saved.Keep(engine);
+                        Is(saved.NotSaved is InvalidOperationException, name + ", a state in the middle of the start");
+                        Go(library, 20000);
+                        saved.Keep(engine);
+                        Is(saved.NotSaved == null, name + ", saved: " + saved.NotSaved);
+                    }
+                    Same(s.Run(l.Of("gold", "return gold", "gold")) + "", "7", name + ", the library");
+                }
+            }
+            finally
+            {
+                System.IO.Directory.Delete(folder, true);
+            }
+#endif
         }
 
         // ---- everything at random, by the rules of proof/Scripts.tla. The scripts keep books in the engine, which go back with it: what ran, whose answer is open, and which object they hold.
@@ -502,6 +636,21 @@ namespace Tests
                     if (id < 0)
                         return;
                     ran.Add(id);
+                    // Right behind it, in front of the others.
+                    if (random.Next(4) == 0 && partner == null)
+                    {
+                        int mine = next++;
+                        s.Call("step", mine, 5, 1, "m" + mine);
+                        ran.Add(mine);
+                        if (random.Next(2) == 0)
+                            begun.FirstOrDefault()?.Run(100);
+                        if (random.Next(4) == 0)
+                        {
+                            mine = next++;
+                            s.Call("step", mine, 5, 1, null);
+                            ran.Add(mine);
+                        }
+                    }
                     Holds(Convert.ToInt32(run.Result) == id * 2, "the result of another call");
                 };
             }

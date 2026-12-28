@@ -50,7 +50,7 @@ namespace WasmCore
             }
         }
 
-        /// <summary>Comes once, when it is done, also with an error. Scripts can run then.</summary>
+        /// <summary>Comes once, when it is done, also with an error. What you <see cref="ScriptHost.Run"/>, <see cref="ScriptHost.Call"/> or <see cref="ScriptHost.Remember"/> in it comes right behind this one, before the next of the row.</summary>
         public event Action<ScriptRun> Ended;
 
         internal void End()
@@ -158,9 +158,14 @@ namespace WasmCore
             row.Insert(0, new ScriptRun(this, done, () => Given(number, task, end)));
         }
 
-        // Before a script that runs at once.
+        // Above 0 while somebody hears of an end.
+        int ends;
+
+        // Before a script that runs at once. In Ended it comes right behind that one, for the next of the row has not begun.
         void EndRow()
         {
+            if (ends > 0 && !Stands)
+                return;
             while (row.Count > 0)
             {
                 ScriptRun first = row[0];
@@ -253,11 +258,20 @@ namespace WasmCore
         {
             one.Error = error;
             one.IsDone = true;
-            if (error != null && tells)
-                Tell(null, error);
-            Exception e = late;
-            late = null;
-            one.End();
+            Exception e;
+            ends++;
+            try
+            {
+                if (error != null && tells)
+                    Tell(null, error);
+                e = late;
+                late = null;
+                one.End();
+            }
+            finally
+            {
+                ends--;
+            }
             if (e != null)
                 ExceptionDispatchInfo.Capture(e).Throw();
         }

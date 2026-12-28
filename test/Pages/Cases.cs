@@ -390,6 +390,11 @@ static class Pages
                 starts += File.Exists(path + ".0") || File.Exists(path + ".1");
             }
             Is("scripts from a saved start", starts, "42 True42 True");
+            starts = "";
+            for (int i = 0; i < 2; i++)
+                starts += KeptScripts(game, module, Path.GetFullPath("scripts.kept"), library).Result + " ";
+            Is("a saved start over many frames", starts, "42 first 42 kept ");
+            Is("scripts over many frames", ManyFrames(game, module), "42 True");
             var events = new OneClass.Events(new OneClass.Screens());
             string code =
                 "return tostring(events:has('openScreen')) .. tostring(events:has('language')) .. tostring(events:openScreen('shop', '')) .. tostring(pcall(events.language, events))";
@@ -399,6 +404,62 @@ static class Pages
             scripts.First(engine);
             Is("blocks for events as one class", scripts.Run(code) + "", "truefalsetruefalse");
         }
+    }
+
+    static string Smooth(WasmFile asset, string name, string walk)
+    {
+        Scene.Clear();
+        Debug.Lines.Clear();
+        WasmBehaviour made = WasmBehaviour.Create(new GameObject(), asset);
+        made.StartMilliseconds = 2;
+        var Script = new TextAsset
+        {
+            name = name,
+            text = File.ReadAllText(Path.Combine(walk, "Assets", name + ".txt")),
+        };
+        ScriptHost scripts = new ScriptHost { MillisecondsPerFrame = 0.1 }.Give(new ShopGame());
+        scripts.AddTo(made.Imports);
+        //@ unity/first-script.md: void Begin(WasmBehaviour engine)
+        made.Started += Begin;
+        int frames = 0;
+        for (; Debug.Lines.Count < 3 && frames < 100000; frames++)
+        {
+            Scene.Frame();
+            scripts.Update();
+        }
+        return
+            string.Join("|", Debug.Lines)
+            == "the shop is open, you have 100 gold|one sword, 70 gold left|no castle: not enough gold"
+            ? "True " + (frames > 3)
+            : string.Join("|", Debug.Lines);
+    }
+
+    static string ManyFrames(OneClass.Game game, Module module)
+    {
+        ScriptHost scripts = new ScriptHost().Give(game);
+        var engine = new Instance(module, scripts.AddTo(new Imports()));
+        string library = "function solve(x) for i = 1, 100000 do end return x end",
+            said = "";
+        void Show(object x)
+        {
+            said += x;
+        }
+        engine.Call("_initialize");
+        //@ docs/script-host.md: scripts.Begin(engine).Ended
+        int frames = 1;
+        for (; !run.IsDone; frames++)
+            scripts.Update();
+        return said + " " + (frames > 1);
+    }
+
+    static async Task<string> KeptScripts(OneClass.Game game, Module module, string path, string library)
+    {
+        ScriptHost scripts = new ScriptHost().Give(game);
+        Imports imports = scripts.AddTo(new Imports());
+        //@ docs/script-host.md: var saved = new SavedStart(path, 1);
+        for (int i = 0; i < 1000 && !File.Exists(path + ".0") && !File.Exists(path + ".1"); i++)
+            scripts.Update();
+        return scripts.Call("twice", 21) + (saved.WasSaved ? " kept" : " first");
     }
 
     static object SavedScripts(OneClass.Game game, Module module, string path, string library)
@@ -583,6 +644,7 @@ static class Pages
                 string.Join("|", Debug.Lines),
                 "the shop is open, you have 100 gold|one sword, 70 gold left|no castle: not enough gold"
             );
+            Is("the same without a stutter, " + language, Smooth(engine.Asset, name, walk), "True True");
         }
         // The program with files of the page of settings, twice: the second player finds what the first one left.
         for (int i = 0; i < 2; i++)

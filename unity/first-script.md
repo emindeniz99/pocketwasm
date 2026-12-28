@@ -113,6 +113,29 @@ def buy(item, price):
     return f"one {item}, {shop.gold} gold left"
 ```
 
+## Without a stutter
+
+The start of an engine holds one frame: 20 ms on a fast phone, up to 134 on a cheap one. Behind a loading screen nobody sees it. In the middle of a game let it take many frames:
+
+1. Set ***Start Milliseconds*** of the component **WebAssembly** to 2. It is the time that the start may take in each frame. An engine from a file or from your server is then read on another thread.
+2. Begin what takes long, in place of `First`, `Run` and `Call`:
+
+```csharp
+	void Begin(WasmBehaviour engine)
+	{
+		scripts.Begin(engine.Instance).Ended += start => scripts.Remember();
+		scripts.Begin(Script.text, Script.name);
+		scripts.BeginCall("buy", "sword", 30).Ended += call => { if (call.Error == null) Debug.Log(call.Result); };
+		scripts.BeginCall("buy", "castle", 500).Ended += call => { if (call.Error == null) Debug.Log(call.Result); };
+	}
+```
+
+They run one after the other, for 2 milliseconds in each `scripts.Update()`. The Console says the same as before.
+
+**`Run` and `Call` still work at any time.** They end first what you have begun, all in that frame, so a script never misses what came before it. Wait for `Ended` when that would be too long. [All rules](../docs/script-host.md#over-many-frames).
+
+**In WebGL** there is no other thread. An engine of the project is as smooth there, and one from a server is read in one frame.
+
 ## Go on
 
 - **Your editor knows the class:** *Tools > WebAssembly > Write Files For Guests* writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua. A wrong name is a red line while you type.

@@ -15,6 +15,8 @@
 |---|---:|---|
 | Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together. An error that names `Limits.Fuel` means this field |
 | Million Steps Per Frame | 20 | what the frame function takes of one frame. A call that needs more goes on in the next one |
+| Milliseconds Per Frame | 2 | what calls with `Begin` of the component take of a frame |
+| Start Milliseconds | 0 | what the start takes of a frame: the reading of a file or a download, `_initialize`, *Start Function* and the state of a saved start. 0: all in one frame. `Started` comes when all is done. *Million Steps* counts for all frames together |
 | Megabytes | 64 | the memory of the module, with what the engine keeps of it |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
 

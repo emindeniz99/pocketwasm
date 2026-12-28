@@ -389,29 +389,38 @@ namespace WasmCore
             }
             try
             {
+                Func<Module> read;
                 if (Source == WasmSource.Asset)
                 {
-                    if (Asset == null)
+                    WasmFile asset = Asset;
+                    if (asset == null)
                         throw new InvalidOperationException("the component has no file");
 #if WASM_BROWSER
                     // A Make can ask for the browser's engine, which is then that of all instances of the module.
-                    Begin(Make == null ? Asset.Module : new Module(Asset.bytes, !Asset.isChecked));
-#else
-                    Begin(Asset.Module);
+                    if (Make != null)
+                        read = () => new Module(asset.bytes, !asset.isChecked);
+                    else
 #endif
+                    read = () => asset.Module;
                 }
                 else
                 {
                     string file = Path.Combine(Application.persistentDataPath, Place);
-                    Module module = null;
-                    Send("load it", () => module = Read(File.ReadAllBytes(file)), () => Begin(module));
+                    read = () => Read(File.ReadAllBytes(file));
                 }
+                Module module = null;
+                Send("load it", () => module = read(), () => Begin(module));
             }
             catch (Exception e)
             {
-                // The module runs then, and the mistake is in what the game does with it, such as in a script.
-                Fail(Instance != null ? "end what the game does in Started" : "load it", e);
+                LoadFailed(e);
             }
+        }
+
+        void LoadFailed(Exception e)
+        {
+            // The module runs then, and the mistake is in what the game does with it, such as in a script.
+            Fail(Instance != null ? "end what the game does in Started" : "load it", e);
         }
 
         // A module from outside. A key without the part that checks it is an error: to take the module then would be worse than none.
@@ -850,7 +859,8 @@ namespace WasmCore
             public Store Store;
             public Instance Made;
             public bool IsReady, // Ahead has done what it can
-                IsInitialized;
+                IsInitialized,
+                Rests; // until the next frame, for Unity calls Start and Update in the same one
 #if !WASM_NO_PAUSE
             public Execution Call;
 #endif
@@ -952,6 +962,12 @@ namespace WasmCore
                 if (module.WhySlow != null)
                     Warn(module.WhySlow);
 #endif
+                // That was enough for this frame: it makes the memory of the module.
+                if (StartMilliseconds > 0)
+                {
+                    one.Rests = true;
+                    return false;
+                }
             }
             Instance made = one.Made;
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -1100,10 +1116,8 @@ namespace WasmCore
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Update();
 #endif
-            if (away != null && away.IsDone)
-                Receive();
-            else if (starting != null && away == null)
-                GoOnStart();
+            if (away != null || starting != null)
+                GoOnLoad();
             if (frame != null)
                 CallFrame();
 #if !WASM_NO_URL && !WASM_NO_LOADER
@@ -1114,6 +1128,23 @@ namespace WasmCore
             if (begun.Count > 0 || running != null)
                 GoOnBegun(null);
 #endif
+        }
+
+        void GoOnLoad()
+        {
+            try
+            {
+                if (away == null && !starting.Rests)
+                    GoOnStart();
+                else if (away != null && away.IsDone)
+                    Receive();
+            }
+            catch (Exception e)
+            {
+                LoadFailed(e);
+            }
+            if (starting != null)
+                starting.Rests = false;
         }
 
         void CallFrame()
