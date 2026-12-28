@@ -133,7 +133,8 @@ class Ctx:
             return False
         if self.at < len(self.decisions):
             r, asked = self.decisions[self.at]
-            if asked != what.hash():
+            # Z3 may write the same question in another order.
+            if not asked.eq(what) and self.can(asked != what):
                 raise Wrong("another question than the first time: %s" % what)
         elif not self.can(what):
             r = False
@@ -141,9 +142,9 @@ class Ctx:
             r = True
         else:
             r = True
-            self.open.append(self.decisions[:self.at] + [(False, what.hash())])
+            self.open.append(self.decisions[:self.at] + [(False, what)])
         if self.at == len(self.decisions):
-            self.decisions.append((r, what.hash()))
+            self.decisions.append((r, what))
         self.at += 1
         self.assume(what if r else z3.Not(what))
         return r

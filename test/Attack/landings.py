@@ -4,6 +4,8 @@ The core has nothing for it: the lines go into a copy of its source, and this st
 import os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 CORE = os.path.join(HERE, "..", "..", "src", "WasmCore")
+sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
+from find_code import replace  # noqa: E402
 LINES = [
     ("Compiler.cs", "            last = target = -1;\n", "            last = target = -1;\n            Landings.Begin();\n"),
     ("Compiler.cs", "l.Start = target = cn;", "l.Start = target = Landings.At(code, cn);"),
@@ -44,8 +46,7 @@ shutil.copy(os.path.join(HERE, "landings", "Landings.cs"), src)
 for file, old, new in ([PLANTS[plant]] if plant else []) + LINES:
     path = os.path.join(src, file)
     text = open(path, encoding="utf-8").read()
-    assert text.count(old) == 1, "%s: %d times %r" % (file, text.count(old), old)
-    open(path, "w", encoding="utf-8").write(text.replace(old, new))
+    open(path, "w", encoding="utf-8").write(replace(text, old.strip(), new.strip()))
 if tiny:
     # The other attacks need more than Tiny has.
     symbols = subprocess.run(["python3", os.path.join(HERE, "..", "..", "unity", "parts.py"), "tiny"], capture_output=True, text=True, check=True).stdout.strip()

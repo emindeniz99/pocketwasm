@@ -4,6 +4,8 @@
 Several of them were in the core once, or are what somebody would do who wants to make a line shorter."""
 import os, shutil, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+from find_code import replace  # noqa: E402
 CORE = os.path.join(HERE, "..", "src", "WasmCore")
 
 # name, file, what stands there, what comes in its place, the proof, and which of its functions or instructions
@@ -44,8 +46,7 @@ def main():
         shutil.copytree(CORE, work + "/src/WasmCore", ignore=shutil.ignore_patterns("bin", "obj"))
         path = work + "/src/WasmCore/" + file
         text = open(path, encoding="utf-8").read()
-        assert old in text, "%s: the line is another one now" % name
-        open(path, "w", encoding="utf-8").write(text.replace(old, new, 1))
+        open(path, "w", encoding="utf-8").write(replace(text, old, new, once=False))
         r = subprocess.run([HERE + "/build.sh", work], env={**os.environ, "FROM": work, "ONLY": "tiny"}, capture_output=True, text=True)
         if r.returncode:
             print("NO BUILD  %s\n%s" % (name, (r.stdout + r.stderr)[-600:]))

@@ -7,6 +7,8 @@ import argparse, base64, collections, os, re, shutil, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+from find_code import replace, tokens  # noqa: E402
 from standard import F32, F64, I32, I64, OPS
 
 FUNC, EXTERN = "funcref", "externref"
@@ -441,12 +443,11 @@ def judge(folder, dll, file):
     return [(l[0] == "1", l[2:]) for l in lines]
 
 
-def active(text, symbols):
-    """Which lines of a C# file are compiled with these symbols."""
+def active(words, symbols):
+    """Which words of a C# file are compiled with these symbols."""
     r, stack = [], []
     value = lambda e: bool(eval(re.sub(r"\w+", lambda w: str(w[0] in symbols), e.split("//")[0]).replace("&&", " and ").replace("||", " or ").replace("!", " not ").strip()))
-    for l in text.split("\n"):
-        w = l.strip()
+    for w in words:
         if w.startswith("#if"):
             v = value(w[3:]); stack.append([v, v])
         elif w.startswith("#elif"):
@@ -459,25 +460,41 @@ def active(text, symbols):
     return r
 
 
+def closing(words, i):
+    """The place of the bracket that closes the one at i."""
+    deep = 0
+    while True:
+        deep += {"(": 1, ")": -1}.get(words[i], 0)
+        if deep == 0:
+            return i
+        i += 1
+
+
 def plants(symbols):
-    """Each check of the validator that Tiny has, and what stands there without it: (file, line, old, new)."""
+    """Each check of the validator that Tiny has, and what stands there without it: (file, line, from, to, new, what stands there)."""
     r = []
     for file in ("Validator.cs", "Reader.cs", "Module.cs"):
-        text = open(os.path.join(HERE, "..", "src", "WasmCore", file), encoding="utf-8").read().split("\n")
-        on = active("\n".join(text), symbols)
-        for i, l in enumerate(text):
-            if not on[i] or "static" in l:
+        text = open(os.path.join(HERE, "..", "src", "WasmCore", file), encoding="utf-8").read()
+        words, places = tokens(text)
+        on = active(words, symbols)
+
+        def add(i, k, new):
+            a, b = places[i][0], places[k][1]
+            r.append((file, text.count("\n", 0, a) + 1, a, b, new(text[a:b]), " ".join(text[a:b].split())))
+        for i, w in enumerate(words):
+            if not on[i]:
                 continue
-            w = l.strip()
-            if re.match(r"Fail\.Invalid\(.*\);$", w) or re.match(r"Mismatch\(\);$", w) or file == "Validator.cs" and re.match(r"Fail\.Malformed\(.*\);$", w):
-                r.append((file, i, l, l.replace(w, "{ }")))
-            elif file == "Validator.cs" and (p := re.match(r"Pop\((.+)\);$", w)):
-                r.append((file, i, l, l.replace(w, "Drop(" + p[1] + ");")))
-            elif file == "Validator.cs" and w in ("Dead();", "Finish();"):
-                r.append((file, i, l, l.replace(w, "{ }")))
-            if file == "Validator.cs" and re.search(r"\bAt\(.*\"unknown", l):
+            own = file == "Validator.cs"
+            begins = words[i - 1] in (";", "{", "}", ")", "else", ":") or words[i - 1].startswith("#")
+            if w == "Fail" and begins and (words[i + 2] == "Invalid" or own and words[i + 2] == "Malformed"):
+                add(i, closing(words, i + 3) + 1, lambda t: "{ }")
+            elif w in ("Mismatch", "Dead", "Finish") and own and begins and words[i + 1:i + 4] == ["(", ")", ";"]:
+                add(i, i + 3, lambda t: "{ }")
+            elif w == "Pop" and own and begins and words[i + 2] != ")" and words[closing(words, i + 1) + 1] == ";":
+                add(i, i, lambda t: "Drop")
+            elif w == "At" and own and words[i + 1] == "(" and words[closing(words, i + 1) - 1].startswith('"unknown'):
                 # Without the check the list ends the module by an exception of .NET, which is no verdict.
-                r.append((file, i, l, re.sub(r"\bAt\(", "Near(", l, count=1)))
+                add(i, i, lambda t: "Near")
     return r
 
 
@@ -525,17 +542,14 @@ def main():
     work = os.path.join(o.folder, "rules-plants")
 
     def plant(given):
-        k, (path, i, old, new) = given
+        k, (path, line, a, b, new, what) = given
         d = os.path.join(work, str(k))
         shutil.copytree(os.path.join(HERE, "..", "src", "WasmCore"), d + "/src", dirs_exist_ok=True, ignore=shutil.ignore_patterns("bin", "obj"))
-        text = open(d + "/src/" + path, encoding="utf-8").read().split("\n")
-        assert text[i] == old
-        text[i] = new
-        open(d + "/src/" + path, "w", encoding="utf-8").write("\n".join(text))
+        text = open(d + "/src/" + path, encoding="utf-8").read()
+        open(d + "/src/" + path, "w", encoding="utf-8").write(text[:a] + new + text[b:])
         v = open(d + "/src/Validator.cs", encoding="utf-8").read()
-        mark = "        [MethodImpl(MethodImplOptions.NoInlining)]\n        void Work("
-        assert v.count(mark) == 1
-        open(d + "/src/Validator.cs", "w", encoding="utf-8").write(v.replace(mark, LOOSE + "\n" + mark))
+        mark = "[MethodImpl(MethodImplOptions.NoInlining)] void Work("
+        open(d + "/src/Validator.cs", "w", encoding="utf-8").write(replace(v, mark, LOOSE + "\n" + mark))
         with open(d + "/core.csproj", "w") as f:
             f.write('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><AssemblyName>WasmCore</AssemblyName><DefineConstants>%s</DefineConstants></PropertyGroup></Project>\n' % ";".join(symbols))
         b = subprocess.run(["dotnet", "build", d + "/core.csproj", "-c", "Release", "-v", "q", "-nologo", "-clp:ErrorsOnly;NoSummary", "-o", d + "/bin"], capture_output=True, text=True)
@@ -548,13 +562,13 @@ def main():
     todo = plants(symbols)
     missed = 0
     with ThreadPoolExecutor(o.jobs) as pool:
-        for (k, (path, i, old, new)), found, said in pool.map(plant, enumerate(todo)):
+        for (k, (path, line, a, b, new, what)), found, said in pool.map(plant, enumerate(todo)):
             if found is None:
-                print("NO BUILD   %s:%d %s: %s" % (path, i + 1, old.strip(), said)); missed += 1
+                print("NO BUILD   %s:%d %s: %s" % (path, line, what, said)); missed += 1
             elif not found:
-                print("NO MODULE  %s:%d %s" % (path, i + 1, old.strip())); missed += 1
+                print("NO MODULE  %s:%d %s" % (path, line, what)); missed += 1
             else:
-                print("%-4d modules see that %s:%d %s is gone, such as: %s" % (len(found), path, i + 1, old.strip(), found[0]))
+                print("%-4d modules see that %s:%d %s is gone, such as: %s" % (len(found), path, line, what, found[0]))
     print("%d checks taken out, %d of them without a module that sees it" % (len(todo), missed))
     return bad > 0
 
