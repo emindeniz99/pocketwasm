@@ -23,4 +23,5 @@ It can call the public members of [your class](guests.md) and nothing else, and 
 - **The message of your exception reaches the script.** Put no paths or keys into it.
 - **An exception costs a script or plugin 5,000 steps,** about the time that it takes.
 - **The time that your method takes costs no fuel.** A method with a count as an argument needs a limit of its own.
+- **Do not give them the game's database.** With [`db.rows`](sql.md) a guest reads every table, and one query can stop the game for as long as your wrapper lets it run. Give a method that answers the question.
 - **Give an object only to who may use all of it.** A script of a player that gets a `Hero` can call each member of `Hero`.
