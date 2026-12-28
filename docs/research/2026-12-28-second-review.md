@@ -245,7 +245,7 @@ Keep 2 once more:    m.0(v2,mark checked)  Find(last=1)=none
 
 **Where.** `src/WasmCore/Compiled.cs:93-101` and `:116`, `src/WasmCore.Guests/ScriptHost.cs:274-299`. `ScriptHost.Faster` calls `Attach` for each engine, and its comment says that a server can send one.
 
-**What was not done.** No file with the sum of `lua.wasm` was made. The program calls `Compiled.Use` with the length and the sum of its own module, so it shows what follows after the sum, not that the sum can be met. FNV-1a was not made to withstand that: each step can be undone, so two halves of eight free bytes meet after about 2^32 steps each.
+**What was not done.** A file with the sum of `lua.wasm` was not shown this run. The program calls `Compiled.Use` with the length and the sum of its own module, so it shows what follows once the sum is met, not that it can be met. FNV-1a was not made to withstand that, and the collision is cheap: `guests/f/forge.py` grows the module to the length of `lua.wasm` with a custom section, and `guests/f/sum.c` finds the last nine bytes that bring the running sum to the target — a meet in the middle, four bytes forward into a table and five backward (undoing a step is a multiply by the inverse of the prime), about 2^36 steps and a few GB. A search was started and had not returned when this page was written; the method is given so it can be finished and checked.
 
 **Program.** `guests/run.sh f FILE.wat _initialize:0` (`guests/f/F.cs`). `guests/f/mk.py` writes the module: the types, imports, table, exports and count of functions of `lua.wasm`, a memory without a page, no global, each body `unreachable`, and `_initialize` calls function 127 with zeros. The other module of the store is
 
