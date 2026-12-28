@@ -56,7 +56,7 @@ An hour for each target, one process. Most inputs are no whole module or file an
 
 [test/NoMemory](../test/NoMemory/run.sh) changes the machine code of `WasmCore.dll`, so that the n-th array of it throws `OutOfMemoryException`, for each n from 1 on, while a module is read, checked, compiled, started, called, grown, paused, saved and restored. Afterwards the same work has to give the same results in the same store, another module of the store too, and the memory that the store counts may not grow with each try. SQLite tests itself this way.
 
-351 arrays and 525 other places can fail. With `run.sh 4` that was 29,448 failures in modules, 105 in guests and 1,724 in the loader and in saved starts: 0 wrong, after the repairs. Before them:
+351 arrays and 525 other places can fail. With `run.sh 4` that was 29,448 failures in modules, 104 in guests and 1,289 in the loader and in saved starts: 0 wrong, after the repairs. Before them:
 
 - **Two lists that belong together,** and only one of them grew: the objects of the garbage collector, globals of 128 bits, the numbers of components, the objects that a plugin holds. The next use ended in `IndexOutOfRangeException`, for good.
 - **Memory that counts before it is there.** Each failed try took some of `Limits.Bytes` away and never gave it back.
