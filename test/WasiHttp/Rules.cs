@@ -430,6 +430,16 @@ static partial class Program
         );
         raw.I.Call("close", two);
         Same(raw.Write(four, 500).ToString(), "0", "a closed one is free");
+#if !WASM_NO_PAUSE
+        // Each refusal is a sentence for the log, so it takes steps like the work that it is: too long, and too much together.
+        foreach (var (what, length) in new[] { (two = raw.I.Call("open"), 1001), (two, 1000) })
+        {
+            raw.Log.Clear();
+            Execution one = raw.I.Begin("write", what, 1000, length);
+            one.Run(100000);
+            Same(raw.Log.Count + " " + (one.Steps > 1000), "1 True", "a refusal takes steps, " + length);
+        }
+#endif
 
         // Answers.
         string Answer(HttpAnswer answer, HttpRules rules = null)

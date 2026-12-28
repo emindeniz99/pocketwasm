@@ -23,16 +23,30 @@ namespace WasmCore
         public static UnityHttp Make(GameObject on, HttpRules rules)
         {
             var r = on.AddComponent<UnityHttp>();
-            r.Http = new WasiHttp(rules, r.Send)
-            {
-                Refused = why => Debug.LogWarning("a plugin may not send this: " + why),
-            };
+            r.Http = new WasiHttp(rules, r.Send) { Refused = r.Say };
             return r;
+        }
+
+        // Those of this frame, where a long one counts as one for each 200 letters, and how many had no room.
+        int lines,
+            more;
+
+        // A plugin can be refused some thousand times in a frame, and Unity writes each line with its stack into a file.
+        void Say(string why)
+        {
+            if (lines < 100)
+                Debug.LogWarning("a plugin may not send this: " + why);
+            else
+                more++;
+            lines += 1 + why.Length / 200;
         }
 
         void Update()
         {
             Http?.Update();
+            if (more > 0)
+                Debug.LogWarning("and " + more + " more that a plugin may not send, in one frame");
+            lines = more = 0;
         }
 
         // With a callback and not as a coroutine: that would keep 23 KB of .NET with the stripping level Minimal, and end with this object.

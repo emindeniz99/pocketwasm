@@ -826,7 +826,11 @@ namespace WasmCore
                     break;
                 }
 #endif
-            Http.Refused = why => Warn("the module may not send this: " + why);
+            Http.Refused = why =>
+            {
+                if (HasLine(why.Length))
+                    Warn("the module may not send this: " + why);
+            };
             if (Servers.Length > 0 && net == null)
                 net = gameObject.AddComponent<UnityHttp>();
 #endif
@@ -1109,18 +1113,24 @@ namespace WasmCore
 
         void EndLine(int stream)
         {
-            // Unity writes each line with its stack into a file. A module can make a million of them in a frame.
-            if (lines >= LinesPerFrame)
-                more++;
-            else
-            {
-                lines += 1 + line.Length / 200;
+            if (HasLine(line.Length))
                 if (stream == 2)
                     Debug.LogWarning(ModuleName + ": " + line.ToString(), this);
                 else
                     Debug.Log(ModuleName + ": " + line.ToString(), this);
-            }
             line.Length = 0;
+        }
+
+        // Whether this frame has room for one more. Unity writes each line with its stack into a file, and a module can make a million of them in a frame.
+        bool HasLine(int length)
+        {
+            if (lines >= LinesPerFrame)
+            {
+                more++;
+                return false;
+            }
+            lines += 1 + length / 200;
+            return true;
         }
 
         void EndFrame()

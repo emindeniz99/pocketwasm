@@ -199,7 +199,7 @@ namespace WasmCore
         // Each costs a small object here, so there is an end to it.
         const int MostOpen = 1000;
 
-        /// <summary>Gets a sentence for each request that the rules stop, for the log. The program only learns that it was denied.</summary>
+        /// <summary>Gets a sentence for each request that the rules stop, for the log. The program only learns that it was denied. It may come some thousand times in a frame, so write no more than some lines of them.</summary>
         public Action<string> Refused;
 
         /// <param name="send">Sends a request and gives the answer, once, now or later and from any thread. It must not follow a redirect to another server, and must not add cookies of the game: the program sees what comes back.</param>
@@ -356,7 +356,11 @@ namespace WasmCore
                 ReadOnlySpan<byte> more = c.Bytes(1);
                 if (one.IsSent)
                     return -(int)HttpError.ProtocolError;
-                if (more.Length > rules.BytesSent - one.Length)
+                bool isTooLong = more.Length > rules.BytesSent - one.Length;
+                // For the sentence about it: a module can be refused again and again.
+                if (isTooLong || more.Length > rules.BytesHeld - held)
+                    c.Spend(1000);
+                if (isTooLong)
                     return Refuse("a body of more than " + rules.BytesSent + " bytes", HttpError.RequestTooLong);
                 if (more.Length > rules.BytesHeld - held)
                     return Refuse(

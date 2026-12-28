@@ -1102,6 +1102,20 @@ static class Program
             gold(new[] { "api.example.com", "" }),
             "200 " + (line.Length > 0 ? line + " | " : "") + "asks: 12 gold"
         );
+        // One that is refused again and again has the room of its own lines, and no more.
+        WasmBehaviour often = Make("asks");
+        often.LinesPerFrame = 10;
+        Frames(1);
+        for (int i = 0; i < 1000; i++)
+            often.Http.Refused("this");
+        Is("refused again and again, in the component", Debug.Lines.Count + "", "10");
+        Lines();
+        Frames(1);
+        Is(
+            "and how often",
+            Lines(),
+            "Warning: asks: 990 more lines in one frame are not shown. Lines Per Frame of the component is the limit"
+        );
         // The same component starts its module anew.
         WasmBehaviour twice = Make("asks");
         twice.Servers = new[] { "api.example.com" };
@@ -1207,6 +1221,18 @@ static class Program
         );
         net.Http.Refused("this");
         Is("what the rules refuse", Lines(), "Warning: a plugin may not send this: this");
+        for (int i = 0; i < 150; i++)
+            net.Http.Refused(i < 50 ? new string('a', 200) : "b");
+        int written = Debug.Lines.Count;
+        Debug.Lines.Clear();
+        Frames(1);
+        Is(
+            "refused again and again",
+            written + " " + Lines(),
+            "50 Warning: and 100 more that a plugin may not send, in one frame"
+        );
+        net.Http.Refused("this");
+        Is("and in the next frame", Lines(), "Warning: a plugin may not send this: this");
         Scene.Clear();
     }
 #endif

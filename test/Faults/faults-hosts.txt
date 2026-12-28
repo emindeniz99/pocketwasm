@@ -125,6 +125,11 @@ WasmCore/WasiHttp.cs
 < new StringBuilder(server)
 > new StringBuilder(scheme + "://" + lines[2])
 
+http: a refusal costs nothing
+WasmCore/WasiHttp.cs
+< if (isTooLong || more.Length > rules.BytesHeld - held) c.Spend(1000);
+> ;
+
 http: requests in a minute have no limit
 WasmCore/WasiHttp.cs
 < inMinute++;
@@ -229,3 +234,13 @@ unity: nobody says that a line of Servers is no server
 unity/Components/WasmBehaviour.cs
 < !HttpRules.IsServer(one)
 > one == null
+
+unity: refused requests write without an end
+unity/Components/WasmBehaviour.cs
+< if (HasLine(why.Length)) Warn("the module may not send this: " + why);
+> Warn("the module may not send this: " + why);
+
+unity: UnityHttp writes refused requests without an end
+unity/Components/UnityHttp.cs
+< if (lines < 100)
+> if (lines >= 0)

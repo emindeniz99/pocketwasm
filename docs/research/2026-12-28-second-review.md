@@ -266,6 +266,8 @@ victim's gold after: 984
 
 ### 12. A module makes the game write four million warnings in one frame
 
+**Repaired:** the lines count with the module's own, so *Lines Per Frame* holds for both and one line says how many more there were. `UnityHttp.Make` writes at most 100 in a frame. A `write` that is refused takes 1,000 steps for its sentence: the program above calls `Refused` 19,901 times in its slice, and not 4 million times.
+
 **What goes wrong.** Each request that the rules refuse calls `WasiHttp.Refused`, and `WasmBehaviour` makes a `Debug.LogWarning` of each. A `write` to a body that is full is refused for about five steps, so the 20 million steps of one frame give four million lines. The `http` imports are there in each project, also with no server in `Servers`.
 
 **Point 3**: the game is kept busy, and the log grows without an end. `WasmBehaviour.cs:1097-1111` holds the module's own lines to `LinesPerFrame` for this reason; these lines go around it.
