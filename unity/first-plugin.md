@@ -6,7 +6,7 @@ You need the package in your project: [Install](README.md#install).
 
 It counts coins and calls the game. You write one file in C or Rust, make a `.wasm` file of it, and write one script in C#. All commands run in the folder of your Unity project, the one with `Assets` in it.
 
-In C you need clang and lld (`brew install llvm lld`, or `apt install clang lld`). On a Mac the command `clang` is Apple's, which cannot make WebAssembly: put the other one first with `export PATH="$(brew --prefix llvm)/bin:$PATH"`. The source goes into `Plugins~`, a new folder: Unity does not look at names with `~` at the end. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
+In C you need clang and lld (`brew install llvm lld`, or `apt install clang lld`). On a Mac the command `clang` is Apple's, which cannot make WebAssembly and says `unable to execute command`: put the other one first with `export PATH="$(brew --prefix llvm)/bin:$PATH"`. The source goes into `Plugins~`, a new folder: Unity does not look at names with `~` at the end. There is no C library in it: no `string.h` and no `malloc`. [For more than that](https://github.com/WebAssembly/wasi-sdk) take wasi-sdk, or Rust.
 
 ```c Plugins~/coins.c
 __attribute__((import_module("game"), import_name("show"))) void show(const char *text, int length, float value);
@@ -115,7 +115,7 @@ In `Awake`, before the module starts:
 new Wallet().AddTo(plugin.Imports);
 ```
 
-**For a script** go on in [Your first script](first-script.md). **For a plugin,** *Tools > WebAssembly > Write Files For Guests* writes `wallet.wit` for Rust, C, C++ and Go and `wallet.kt` for Kotlin. `docs/compiled-plugins.md` of the repository says what to do with them, and `docs/guests.md` which types a class may have.
+**For a script** go on in [Your first script](first-script.md). **For a plugin,** *Tools > WebAssembly > Write Files For Guests* asks for a folder and writes `wallet.wit` for Rust, C, C++ and Go and `wallet.kt` for Kotlin. `docs/compiled-plugins.md` of the repository says what to do with them, and `docs/guests.md` which types a class may have.
 
 ## When something is wrong
 
@@ -126,6 +126,7 @@ It works on your computer and not on a phone? Make a *Development Build*. The Co
 
 | The error has | What to do |
 |---|---|
+| `The type or namespace name 'Guest' could not be found`, or `'ScriptHost'` | Take the tick *One class for all guests* in *Project Settings > WebAssembly*, *Apply* |
 | `unknown import: game.show. Imports.Add has to give it as "iif:"` | Call `Imports.Add("game", "show", "iif:", ...)` in `Awake`, with this name and this type. Small and capital letters count |
 | `incompatible import type: game.show` | The function is there with another type. The quoted one is right. A plugin for another version of the game says this too |
 | `unknown import: guest:wallet/wallet.gold` | The plugin wants [a class of the game](#one-class-for-plugins-and-scripts). Call its `AddTo` in `Awake`, or the plugin is for a newer version of the class |
