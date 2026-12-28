@@ -35,7 +35,7 @@ else build "$out/game"; app=(dotnet "$out/game/later.dll"); fi
 says() { printf '%s\n' "$*" >> "$to/list.txt"; }
 # What the app says of itself. A page has no arguments, and its ticks are the same.
 if [ $how = web ]; then build "$out/game"; parts="$(dotnet "$out/game/later.dll" parts)"; else parts="$("${app[@]}" parts)"; fi; echo "the app has: $parts" >&2
-small() { node "$out/lower/lower.mjs" "${@:3}" -for "$parts" "$1" "$to/$2.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; return 1; }; } # FROM NAME [OPTION]: in the way of the smallest app
+small() { node "$out/lower/lower.mjs" "${@:3}" -for "$parts" "$1" "$to/$2.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; return 1; }; } # FROM NAME [OPTION]: made for this app
 # With the functions of its language in it, for the game has none: FROM NAME [-exports ...].
 alone() { node "$out/alone/alone.mjs" "${@:3}" "$1" "$out/$2-alone.wasm" > "$out/alone-$2.txt" || { cat "$out/alone-$2.txt"; return 1; }; small "$out/$2-alone.wasm" "$2"; }
 missing=""

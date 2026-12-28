@@ -17,9 +17,7 @@ Each language ran the same program, which counts and sorts words. The numbers ar
 
 ## Do you need it?
 
-Not for these: Rust, Go, TinyGo, Zig, AssemblyScript, QuickJS, and C or C++ without exceptions, `setjmp` and `-msimd128`. Their modules run on the smallest core as they are, unless you built them for threads. Ask the tool when you are not sure: it says `needs nothing` and copies the file.
-
-You need it for Kotlin, Java, Dart, OCaml, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, programs for threads, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
+Ask the tool: it says `needs nothing` and copies a file that runs as it is. Languages with objects of their own need it for an app with *Tiny*, and so do C++ with exceptions, programs for threads, and files that somebody else built with SIMD, several memories or addresses of 64 bits. Most others do not. [What each language needs](../../docs/languages.md#what-each-needs-in-your-app) has all of them. The tool takes [old exceptions](../../docs/languages.md#old-exceptions) too, which no app runs itself.
 
 An app that has these parts anyway runs such a module faster without the tool.
 
@@ -131,7 +129,9 @@ tools/lower/build.sh out
 node out/lower.mjs -map plugin.wasm small.wasm
 ```
 
-`-for "$PARTS"` makes it for one app, whose [`Module.Parts`](../../docs/doors.md#what-the-app-says-of-itself) is that text. It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out each time. Sign or check the new file, not the old one.
+**`-for "$PARTS"`** makes it for one app, whose [`Module.Parts`](../../docs/doors.md#what-the-app-says-of-itself) is that text. What this app runs itself stays: Kotlin for *Full* comes out as it was. When the app lacks anything that the file uses, all of it is translated. So a program for threads becomes an ordinary module for *Full* too. An app without a part that the new file wants ends in an error such as `this app has no lower`.
+
+It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out each time. Sign or check the new file, not the old one.
 
 - **`-map`** writes `small.wasm.map`. Keep it beside `plugin.wasm`: [tools/where.mjs](../where.mjs) then leads from a trap in the new file to the place in the old one, and to the line of the source when that has a map of its own. The names of functions stay in the module, so `Report()` says the same as before.
 - **`-room 64`** sets how many megabytes each memory of the module may grow to when it needs objects or has several memories. Without it that is 4 in front of objects and 32 in front of another memory. Languages with objects use their memory only for texts that go in and out and for files: give a plugin that reads a file of 10 MB `-room 16`. The room counts against `Limits.Bytes`, and takes no memory in the phone until somebody writes there.
@@ -191,9 +191,9 @@ An object that a module turned into an `externref` lives as long as its instance
 
 ### On the phone
 
-`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 339 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
+`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 340 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
 
-`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 457 KB zipped.
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 459 KB zipped.
 
 ```csharp
 static byte[] Lower(byte[] tool, byte[] module)
