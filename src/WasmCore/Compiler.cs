@@ -395,7 +395,8 @@ namespace WasmCore
                     case Op.LocalTee:
                         if ((uint)X >= (uint)count)
                             Fail.Invalid("unknown local");
-                        if (X >= Cell.Far)
+                        // Not in the attempt that finds out that there are so many: its lists end before.
+                        if (far && X >= Cell.Far)
                             X += 4;
                         if (op == Op.LocalGet)
                             Variable(X);

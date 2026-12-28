@@ -348,6 +348,19 @@ static class Program
             .Export("f", 0, 0)
             .Bytes();
         Same(new Instance(new Module(last)).Call("f", 9), 9, "the variable 4,100");
+        // The same when its first instruction reads one of them, each around the edge.
+        for (int x = 4060; x < 4110; x++)
+        for (int behind = 0; behind < 6; behind++)
+        {
+            byte[] first = new Build()
+                .Type("i", "i")
+                .Function(0, Join(1, U(x + behind), I32), 0x20, U(x), 0x20, 0, 0x6A)
+                .Export("f", 0, 0)
+                .Bytes();
+            string said = End(() => new Instance(new Module(first)).Call("f", 9));
+            if (said != "9")
+                Same(said, 9, "the variable " + x + " first, of " + (x + behind + 1));
+        }
         // The size of a table is an instruction of two cells, and the second one is the number of the table: it can look like any instruction, such as a comparison just before a jump.
         byte[] sizes = new Build()
             .Type("i", "i")
