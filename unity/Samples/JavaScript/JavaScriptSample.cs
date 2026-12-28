@@ -31,8 +31,7 @@ namespace WasmCore.Samples
 
     /// <summary>
     /// Add it to an empty object and press Play twice: scripts in JavaScript that nobody compiled, run by QuickJS, which is Engines/quickjs.wasm of the package.
-    /// The first start brings QuickJS up, loads the library heroes.txt and saves the state on the device. The second one goes on from there.
-    /// Needs the tick "One class for all guests".
+    /// Needs the tick "One class for all guests". The first start brings QuickJS up and loads the library heroes.txt. With the tick "Saved starts" it saves the state on the device, and the second one goes on from there.
     /// </summary>
     public sealed class JavaScriptSample : MonoBehaviour
     {
@@ -83,9 +82,7 @@ namespace WasmCore.Samples
             quickjs.Started += x =>
             {
                 Debug.Log(saved.WasSaved ? "QuickJS goes on from the device" : "QuickJS starts for the first time");
-#if !WASM_NO_SNAPSHOTS
                 scripts.Remember();
-#endif
                 try
                 {
                     scripts.Run(Script);

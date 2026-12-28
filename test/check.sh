@@ -12,7 +12,7 @@
 #   compiled    modules as C#, which tools/to-csharp writes
 #   sizes       fails when the tables of sizes are of another core. Only when it is named: a full run says it in a note, because tools/sizes.py takes ten minutes and one run before a release does for many changes
 # LONG=1, before a release: the random tests that found their planted faults with a part of their seeds play all of them.
-# Not here: test/il2cpp.sh, test/mono.sh, most parts of test/AttackAround, test/Sanitizers/run.sh, test/Fuzz/run.sh TARGET, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py, test/Lower/faults.py, proof/run.py and proof/test/run.sh, which take longer.
+# Not here: test/il2cpp.sh, test/mono.sh, most parts of test/AttackAround, test/Sanitizers/run.sh, test/Fuzz/run.sh TARGET, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py, test/Pages/faults.py, test/Lower/faults.py, proof/run.py and proof/test/run.sh, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 for one in "$@"; do case $one in core | spec | components | guests | pages | languages | lower | safety | coverage | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done

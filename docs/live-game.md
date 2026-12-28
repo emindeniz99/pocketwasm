@@ -71,7 +71,10 @@ node samples/live-game/publish.mjs LIVE shop --percent 10                  # and
 node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
 node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
 node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
+node samples/live-game/publish.mjs LIVE --on                               # all that were on before
 ```
+
+**`--off` holds at once, `--on` one start later.** The first start only hears of it, and the next one has the plugin. The kit does not wait for the server when it knows "off": while something is wrong, no player should stand in front of a start that waits.
 
 `LIVE` is a folder on your computer. Upload the `.wasm` files first and `live.json` last. Leave out `--key` when you have none.
 

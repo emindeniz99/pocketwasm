@@ -1,6 +1,7 @@
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.ExceptionServices;
 using System.Text;
 using WasmCore.Generated;
@@ -74,6 +75,9 @@ namespace WasmCore
         Packed answering;
 #if !WASM_NO_SNAPSHOTS
         byte[] state;
+#else
+        Instance.Moment state;
+#endif
         object[] objectsThen;
         int[] timesThen,
             freeThen;
@@ -83,7 +87,6 @@ namespace WasmCore
 
         // A script got the error for an answer that it had before a stop. The next stop must not take the engine back in front of that.
         bool isOutdated;
-#endif
 
         public ScriptHost()
         {
@@ -265,8 +268,13 @@ namespace WasmCore
                     Tell(null, Error(c.Text(0)));
                     return 0;
                 })
-                // Where Lua's random numbers begin.
-                .Add(Bridge, "seed", ":i", c => (int)(System.Diagnostics.Stopwatch.GetTimestamp() >> 4))
+                // Four random bytes. Lua's and Python's random numbers begin with them.
+                .Add(Bridge, "seed", ":i", c => Guid.NewGuid().GetHashCode())
+                .Add(Bridge, "time", "i:l", c =>
+                    c.Int(0) == 0
+                        ? (DateTime.UtcNow.Ticks - 621355968000000000) * 100
+                        : (long)(Stopwatch.GetTimestamp() * (1000000000.0 / Stopwatch.Frequency))
+                )
                 .Add(Bridge, "print", "ii:", c =>
                 {
                     Tell(c.Text(0), null);
@@ -289,7 +297,7 @@ namespace WasmCore
             // Only Lua asks for this one.
             bool isLua = false;
             foreach (Item one in module.Imports)
-                isLua |= one.Name == "seed";
+                isLua |= one.Name == "leave";
 #if WASM_FAST_LUA
             if (isLua && !FastLua.Attach(module))
                 tick = "Fast Lua";
@@ -471,9 +479,7 @@ namespace WasmCore
             engine = null;
             broken = null;
             isStopped = false;
-#if !WASM_NO_SNAPSHOTS
             state = null;
-#endif
             ForgetTasks();
             for (int i = roots.Count + 1; i < used; i++)
             {
@@ -514,7 +520,6 @@ namespace WasmCore
             return f;
         }
 
-#if !WASM_NO_SNAPSHOTS
         /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, the engine goes back to this moment, and the next script can run. Who waited then and had no answer still gets it. Who had it since gets an error in its place, and then this moment moves on behind these errors. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
         public void Remember()
         {
@@ -528,7 +533,6 @@ namespace WasmCore
             timesThen = (int[])times.Clone();
             isOutdated = false;
         }
-#endif
 
         void Ready()
         {
@@ -711,14 +715,9 @@ namespace WasmCore
 
         bool CanGoBack
         {
-#if WASM_NO_SNAPSHOTS
-            get { return false; }
-#else
             get { return state != null; }
-#endif
         }
 
-#if !WASM_NO_SNAPSHOTS
         internal override void Back()
         {
             // While another call of the store is open, it waits for the next Update or Run.
@@ -746,7 +745,6 @@ namespace WasmCore
                     places.Add(objects[i], i);
             isStopped = isOutdated = false;
         }
-#endif
 
         // ---- answers that come later
 
@@ -779,9 +777,7 @@ namespace WasmCore
             {
                 if (task == null)
                 {
-#if !WASM_NO_SNAPSHOTS
                     isOutdated = true;
-#endif
                     Fail.State(
                         "a script was stopped, and the engine went back; the answer to this question came before that and does not come again"
                     );
@@ -801,7 +797,6 @@ namespace WasmCore
     }
 }
 
-#if !WASM_NO_SNAPSHOTS
 namespace WasmCore
 {
     partial class Store
@@ -820,5 +815,4 @@ namespace WasmCore
         }
     }
 }
-#endif
 #endif

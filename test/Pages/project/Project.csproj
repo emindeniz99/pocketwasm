@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- A new project of Unity on the stand-in: the staged package, and the C# that somebody copied from pages or samples. project.py. Package: the staged package. Own: the folder with that C#. Ticks: the defines, with %3B between them. Editor=true: as in the editor. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>project</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>$(NoWarn);0649;0067;0414</NoWarn>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;WASM_SAMPLE_UI;$(Ticks);$(Parts)</DefineConstants>
+    <DefineConstants Condition="'$(Editor)' == 'true'">$(DefineConstants);UNITY_EDITOR</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Project.cs;../../../unity/Check/UnityStub.cs;$(Package)/Runtime/**/*.cs;$(Package)/Components/**/*.cs;$(Package)/Editor/**/*.cs;$(Own)/*.cs" Exclude="$(Package)/Components/Checks.cs" />
+    <Analyzer Include="$(Package)/Runtime/Analyzers/*.dll" />
+  </ItemGroup>
+</Project>

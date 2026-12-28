@@ -21,6 +21,7 @@ from find_code import find  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
 said = subprocess.run(["bash", "-c", '. "$0"; echo "$WASM_TOOLS"; echo "$WIT_BINDGEN"', project / "plugins/guests/tools.sh"], capture_output=True, text=True, check=True).stdout.split("\n")
 TOOLS = {"WASM_TOOLS": said[0], "WIT_BINDGEN": said[1]}
+TINY = subprocess.run([sys.executable, project / "unity/parts.py", "tiny"], capture_output=True, text=True, check=True).stdout.strip()
 
 
 def faults():
@@ -41,7 +42,7 @@ def notice(fault, folder, filled):
     """None when the tests see nothing wrong, else what they said."""
     name, file, old, new = fault
     copy = Path(tempfile.mkdtemp(dir=folder))
-    for one in ["src", "plugins/guests", "tools/started", "test/Guests", "test/AttackGuests", "test/AttackGuests2"]:
+    for one in ["src", "plugins/guests", "tools/started", "tools/lower", "test/Guests", "test/AttackGuests", "test/AttackGuests2"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "target"))
     (copy / "test/AttackAround").mkdir()
     for one in ["Tests.cs", "Cost.cs"]:
@@ -65,11 +66,21 @@ def notice(fault, folder, filled):
         if made.returncode:
             return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
     program = copy / "program"
-    made = subprocess.run(["dotnet", "build", copy / "test/Guests", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", *(['-p:Ticks="WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"'] if name.startswith("fast ") else []), "-o", program], capture_output=True, text=True)
+    made = subprocess.run(["dotnet", "build", copy / "test/Guests", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", *(['-p:Ticks="WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"'] if name.startswith("fast ") else [f'-p:Ticks="{TINY}"'] if name.startswith("tiny ") else []), "-o", program], capture_output=True, text=True)
     if made.returncode:
         wrong = [line for line in made.stdout.split("\n") if "error" in line]
         # The generated code can be wrong, which is as good as a test.
         return "the build" + wrong[0].split("error")[1][:150] if "Generator" in file and ("Guests.g.cs" in made.stdout or "GUEST" in wrong[0]) else "MISPLACED: does not compile: " + wrong[0][-300:]
+    if name.startswith("tiny "):
+        for part in ["changes", "JavaScript", "Lua"]:
+            try:
+                run = subprocess.run(["dotnet", program / "guests.dll", modules, part], capture_output=True, text=True, timeout=240)
+            except subprocess.TimeoutExpired:
+                return "it does not end"
+            if run.returncode:
+                lines = (run.stdout + run.stderr).split("\n")
+                return next((line for line in lines if line.startswith("WRONG") or "Unhandled" in line), lines[0])[:160]
+        return None
     files = copy / "files"
     files.mkdir()
     subprocess.run(["dotnet", program / "guests.dll", "files", files], check=True)

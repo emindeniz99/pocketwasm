@@ -6,7 +6,7 @@ A script engine is a module like any other: the game ships or downloads one file
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| The engine, zipped | 308 KB | 103 KB | 2,994 KB |
+| The engine, zipped | 308 KB | 108 KB | 2,994 KB |
 | | [ready in the repository](../plugins/guests/engines/LICENSES.md) | the same | you build it, on Linux x64 |
 
 In the app `ScriptHost` takes 33 KB, zipped, once for all three. An engine can come from your server.
@@ -109,9 +109,7 @@ var scripts = new ScriptHost().Give(game);
 scripts.Failed += e => Console.WriteLine("failed: " + e.Message + "\n" + e.Calls);   // behind an await no call of yours can throw it
 
 var engine = new Module(File.ReadAllBytes(args[0]));
-// QuickJS asks WASI for the time. Lua asks for nothing.
-Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), engine);
-var instance = new Instance(engine, imports, new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 }));
+var instance = new Instance(engine, scripts.AddTo(new Imports()), new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 }));
 instance.Call("_initialize");
 scripts.First(instance);
 scripts.Remember();   // where a script that never ends takes the engine back to

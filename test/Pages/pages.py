@@ -20,6 +20,8 @@ import sys
 import tempfile
 import time
 
+import project
+
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(os.path.dirname(here))
 os.chdir(root)
@@ -164,6 +166,9 @@ if only in "unity":
     said = [walk("unity/%s.md" % page, folder) for page in ("first-plugin", "server", "first-script", "settings")]
     key = re.search(r"base64: (\S+)", "".join(said[1]))
     open(os.path.join(folder, "key.txt"), "w").write(key[1] if key else "")
+    # The same pages and the samples, each in a new project with the ticks that it names.
+    for what, problem in project.play(folder):
+        tell(what, problem)
 
 if not only:
     unity = os.path.join(out, "unity/MyGame")
