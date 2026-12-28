@@ -57,8 +57,8 @@ src/WasmCore.Guests/ScriptHost.cs
 
 a task that is told twice
 src/WasmCore.Guests/GuestHost.cs
-- Remove(one); bool isFirst
-+ bool isFirst
+- Remove(one); isError = one.Given++ > 0;
++ isError = one.Given++ > 0;
 
 an answer that comes later has no value
 src/WasmCore.Guests/GuestMemory.cs
@@ -492,8 +492,8 @@ src/WasmCore.Guests/Generator/Writer.cs
 
 the stack of a call that was stopped stays
 src/WasmCore/Pause.cs
-- x.Before = null; AtRest();
-+ x.Before = null;
+- x.Before = x.Behind = null; AtRest();
++ x.Before = x.Behind = null;
 
 the stack of a call that an exception ended stays
 src/WasmCore/Store.cs
@@ -632,8 +632,8 @@ src/WasmCore.Guests/Generator/GuestGenerator.cs
 
 a saved state of another version of the game goes on
 src/WasmCore.Guests/ScriptHost.cs
-- if ((int)instance.Function("guest_forget").Call() != BitConverter.ToInt32(Beginning(), 0))
-+ if ((int)instance.Function("guest_forget").Call() == 0 && false)
+- isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);
++ isSame = (int)Of(instance, "guest_forget", ":i").Call() != 0 || true;
 
 the sum of the members knows only how many letters they have
 src/WasmCore.Guests/ScriptHost.cs
