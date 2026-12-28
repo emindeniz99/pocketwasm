@@ -1,6 +1,6 @@
 # tools/lower: modules of WebAssembly 3.0 for a small app
 
-An app can leave out garbage collection, exceptions, SIMD and the like, and its download gets some 40 KB smaller. This tool changes a module that needs them into one that does not. Run it where you publish your modules: you translate a plugin in Kotlin once, and the phones get the finished file.
+An app can leave out garbage collection, exceptions, SIMD and the like, and its download gets some 50 KB smaller. This tool changes a module that needs them into one that does not. Run it where you publish your modules: you translate a plugin in Kotlin once, and the phones get the finished file.
 
 | IL2CPP on x64, `-O3` | the core's own objects, ms | translated, ms | times as slow |
 |---|---:|---:|---:|
@@ -164,7 +164,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It is 5 to 6 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It is 7 to 10 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
