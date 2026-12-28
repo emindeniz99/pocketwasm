@@ -78,5 +78,4 @@ static partial class P {
     Console.WriteLine("rounds " + rounds + " bad " + bad);
     return bad;
   }
-  static int KeptTest(string[] a) { return 0; }
 }

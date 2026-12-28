@@ -16,7 +16,7 @@ static partial class P {
   static int Main(string[] a) {
     switch (a.Length > 0 ? a[0] : "") {
       case "pause": return PauseFuzz(a);
-      case "kept": return KeptTest(a); case "stk": return StkTest(a);
+      case "kept": return KeptTest(a); case "stk": return StkTest(a); case "meta": return Meta(a);
       default: Console.WriteLine("?"); return 1;
     }
   }
