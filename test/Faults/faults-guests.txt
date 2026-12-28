@@ -1,4 +1,4 @@
-Faults for guests.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in faults.txt; in C as it is. A name that begins with "fast" is for the engines as C#.
+Faults for guests.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in faults.txt; in C as it is. A name that begins with "fast" is for the engines as C#, one with "tiny" for the parts that a new project of Unity has.
 
 room by calling
 src/WasmCore.Guests/GuestMemory.cs
@@ -1170,3 +1170,58 @@ an engine that begins anew is stopped as the one before
 src/WasmCore.Guests/ScriptHost.cs
 - engine = null; broken = null; isStopped = false;
 + engine = null; broken = null;
+
+QuickJS asks WASI for the time
+plugins/guests/quickjs.c
+- uint16_t __wasi_clock_time_get(
++ uint16_t nobody_asks(
+
+the time of scripts is that of another day
+src/WasmCore.Guests/ScriptHost.cs
+- ? (DateTime.UtcNow.Ticks - 621355968000000000) * 100
++ ? DateTime.UtcNow.Ticks * 100
+
+a clock of scripts that stands still
+src/WasmCore.Guests/ScriptHost.cs
+- : (long)(Stopwatch.GetTimestamp() * (1000000000.0 / Stopwatch.Frequency))
++ : 1000000000L
+
+the same chance for all scripts
+src/WasmCore.Guests/ScriptHost.cs
+- Guid.NewGuid().GetHashCode()
++ 7
+
+tiny the second stop has what the first one left
+src/WasmCore.Guests/Moment.cs
+- now.Swap(Copied(now, one.Memories[i]));
++ now.Swap(one.Memories[i]);
+
+tiny the globals stay as they are
+src/WasmCore.Guests/Moment.cs
+- Store.Globals[at] = one.Globals[i];
++ ;
+
+tiny a table keeps its size
+src/WasmCore.Guests/Moment.cs
+- t.Items = (int[])one.Tables[i].Clone();
++ ;
+
+tiny the moment has the table itself
+src/WasmCore.Guests/Moment.cs
+- t.Items = (int[])one.Tables[i].Clone();
++ t.Items = one.Tables[i];
+
+tiny a segment stays dropped
+src/WasmCore.Guests/Moment.cs
+- DataLengths = (int[])one.DataLengths.Clone();
++ ;
+
+tiny a segment of a table stays dropped
+src/WasmCore.Guests/Moment.cs
+- Elements = (int[][])one.Elements.Clone();
++ ;
+
+tiny the room of a table does not come back
+src/WasmCore.Guests/Moment.cs
+- Store.Count((one.Tables[i].Length - t.Items.Length) * 4L);
++ ;

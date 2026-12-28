@@ -20,6 +20,8 @@ GUEST_IMPORT("leave") void guest_leave(int id);
 // An error that no call of C# can give back, and a line of a script.
 GUEST_IMPORT("failed") void guest_failed(const char *text, int length);
 GUEST_IMPORT("print") void guest_print(const char *text, int length);
+// The time in nanoseconds: 0 since 1970, 1 of a clock that nobody sets. So an engine needs no WASI, which a new project has not.
+GUEST_IMPORT("time") int64_t guest_time(int clock);
 
 // ---- the kinds of values
 

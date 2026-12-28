@@ -696,8 +696,16 @@ GUEST_EXPORT("guest_forget") int guest_forget(void) {
     return g_sum;
 }
 
-// There are no files, and nothing to wait for. So the module asks its host for the clock, random numbers and its end, and for the functions of guest.h. 8: no such file is open. 52: there is no such function.
+// There are no files, and nothing to wait for. So the module asks its host for the functions of guest.h and nothing else. 8: no such file is open. 52: there is no such function.
 #define WASI(name, ...) int32_t __imported_wasi_snapshot_preview1_##name(__VA_ARGS__)
+GUEST_IMPORT("seed") int guest_seed(void);
+WASI(clock_res_get, int32_t clock, int32_t to) { *(int64_t *)to = 1000; return 0; }
+WASI(clock_time_get, int32_t clock, int64_t precision, int32_t to) { *(int64_t *)to = guest_time(clock != 0); return 0; }
+WASI(random_get, int32_t to, int32_t length) {
+    while (length > 0) { int x = guest_seed(), n = length < 4 ? length : 4; memcpy((void *)to, &x, n); to += n; length -= n; }
+    return 0;
+}
+void __imported_wasi_snapshot_preview1_proc_exit(int32_t code) { __builtin_trap(); }
 WASI(environ_get, int32_t a, int32_t b) { return 0; }
 WASI(environ_sizes_get, int32_t count, int32_t size) { *(int *)count = *(int *)size = 0; return 0; }
 WASI(fd_advise, int32_t a, int64_t b, int64_t c, int32_t d) { return 8; }

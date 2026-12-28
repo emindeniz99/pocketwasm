@@ -46,6 +46,15 @@ In C the names are long, such as `guest_game_game_pay`. A `#define` for each fun
 
 The result runs as a plain module, without `WASM_COMPONENTS`. `wasm-tools component new` makes a component of the same file, for other hosts. When you get such a component, [join.wasm](../plugins/components/join/README.md#without-this-class) with `--known` makes a plain module of it again, which takes your class. Our own `ComponentInstance` does not take one.
 
+**In a new project of Unity** the engine has no WASI and no objects of its own. A plugin in Rust runs as it is, and so does one in C that uses no function of the system. Send the others through two tools before you put them into `Assets` or on your server. They copy a file that needs nothing:
+
+```sh
+node out/alone.mjs shop.wasm alone.wasm      # Go, Kotlin, and C++ with its library: puts WASI into the plugin
+node out/lower.mjs alone.wasm shop-new.wasm  # Kotlin, and C++ with exceptions: takes out what a small app does not have
+```
+
+`plugins/languages/alone/build.sh out` and `tools/lower/build.sh out` of the repository make the two, with cargo. Or take the ticks *WASI*, *Objects* and *Exceptions*. The component *WebAssembly* gives the new file all that it asks for; without the component write `new Services().AddTo(imports)`.
+
 ## Kotlin
 
 Kotlin needs no wit-bindgen: `game.kt` has the class, and `guest.kt` what all such files share. This is [the plugin of the sample](../samples/one-game/plugin/shop.kt):
@@ -78,7 +87,7 @@ fun main() {}
 - **Close each object of the game**, best with `use { }`: see [who lets go of an object](#who-lets-go-of-an-object). A list of heroes is a list of objects to close, and a hero that you give away in a struct is closed for you. **A property that gives an object is a function here:** write `game.boss().hp` and not `game.boss.hp`. The brackets show that the line opens an object. Without a `use` this holds the boss once, however often the line runs.
 - **An exception that nobody catches arrives with its words:** `uncaught exception: guest.GuestFailed: not enough gold: 15`, in the `Message` of the `WasmTrap` and in its `Report()`. Those of its cause stand behind it. You write nothing for that.
 - **`[GuestCanFail]` throws a `GuestFailed`.** Arguments with a default can be left out.
-- **The app gives it WASI** for some random bytes: `new Wasi().AddTo(imports, module)`. It has garbage collection and exceptions, or takes the file through [tools/lower](../tools/lower/README.md).
+- **The app gives it WASI** for some random bytes: `new Wasi().AddTo(imports, module)`. It has garbage collection and exceptions. An app without these parts takes [the file of the two tools](#in-the-plugin).
 - **A call with numbers costs as much as in Rust, one with texts four times as much:** 3 µs for a text both ways on a PC. Ask for a list once and not for each entry.
 - **`Save` and saved starts do not take a plugin in Kotlin.** Its objects are the core's, and no state has them.
 

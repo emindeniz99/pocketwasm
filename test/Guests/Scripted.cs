@@ -37,10 +37,7 @@ namespace Tests
 
         public static Imports Imports(Language language, ScriptHost scripts)
         {
-            Imports imports = scripts.AddTo(new Imports());
-            if (language.Name != "Lua")
-                new Wasi().AddTo(imports, language.Module);
-            return imports;
+            return scripts.AddTo(new Imports());
         }
 
         public static void Begin(Instance engine)
@@ -58,12 +55,14 @@ namespace Tests
             Scripts.Failed += Failed.Add;
             Imports imports = Imports(language, Scripts);
             var store = new Store(new Limits { Fuel = fuel, Bytes = 64 << 20 });
+#if !WASM_NO_SNAPSHOTS
             if (state != null)
             {
                 Engine = Instance.Continue(state, language.Module, imports, store);
                 Scripts.Use(Engine);
                 return;
             }
+#endif
             Engine = new Instance(language.Module, imports, store);
             Begin(Engine);
             Scripts.First(Engine);
@@ -103,8 +102,11 @@ namespace Tests
 #if !WASM_BROWSER || !UNITY_WEBGL
             // An instance in the browser's own engine cannot be saved, so ScriptHost.Remember does not work there.
             Limits(l);
+            Time(l);
+#if !WASM_NO_SNAPSHOTS
             States(l);
             Versions(l);
+#endif
             Cut(l);
             Again.All(l);
 #endif
@@ -817,6 +819,33 @@ namespace Tests
             Same(play.Kinds.Asked.Count, 200, l.Name + ", questions that a script gave up");
         }
 
+        // The engines have the time and the start of their random numbers from ScriptHost, and ask nobody else.
+        static void Time(Language l)
+        {
+            Is(l.Module.ImportNames.Where((x, i) => i % 2 == 0).All(x => x == "guest"), l.Name + ", it asks for more");
+            ScriptHost a = new Play(l).Scripts,
+                b = new Play(l).Scripts;
+            string chance = l.Of("Math.random()", "return math.random()", "import random\nrandom.random()");
+            // JavaScript begins with the time.
+            System.Threading.Thread.Sleep(2);
+            Is((double)a.Run(chance) != (double)b.Run(chance), l.Name + ", two engines with the same chance");
+            if (l.Name == "Lua")
+                return; // it has no os.time
+            double now = (double)a.Run(l.Of("Date.now() / 1000", "", "import time\ntime.time()"));
+            Is(
+                Math.Abs(now - (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds) < 60,
+                l.Name + ", the time: " + now
+            );
+            if (l.Name != "Python")
+                return;
+            string clock = "time.monotonic()";
+            double before = (double)a.Run(clock);
+            System.Threading.Thread.Sleep(20);
+            double passed = (double)a.Run(clock) - before;
+            Is(passed > 0.015 && passed < 30, l.Name + ", its clock: " + passed);
+        }
+
+#if !WASM_NO_SNAPSHOTS
         static void Versions(Language l)
         {
             var play = new Play(l);
@@ -894,6 +923,7 @@ namespace Tests
             }
 #endif
         }
+#endif
 
         // The engine cannot go back while a partner in its store waits for the game.
         static void Cut(Language l)
@@ -943,6 +973,7 @@ namespace Tests
             }
         }
 
+#if !WASM_NO_SNAPSHOTS
         static void States(Language l)
         {
             // Everybody has the same module that started before, and the same saved state.
@@ -1004,5 +1035,6 @@ namespace Tests
                 l.Name + ", an object from before stands for a new one"
             );
         }
+#endif
     }
 }

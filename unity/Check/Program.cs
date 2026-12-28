@@ -2597,7 +2597,7 @@ static class Program
     // Fast JavaScript and Fast Lua: the engines of the package run as C#, others are interpreted and the log says so. In the editor all are interpreted, for Mono gives such functions too much of the stack.
     static void Fast()
     {
-#if WASM_FAST_LUA && !WASM_NO_WASI
+#if WASM_FAST_LUA
         foreach (string engine in new[] { "quickjs", "lua" })
         {
             long steps = 0;
@@ -2662,6 +2662,13 @@ static class Program
 
     static void JavaScript()
     {
+        // A new project has no saved starts, and the editor says so.
+        string missing = "";
+#if WASM_NO_SAVED_START && WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+        missing = Field(
+            "Warning: WebAssembly: quickjs: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\" | "
+        );
+#endif
         Func<string, string> play = script =>
         {
             Scene.Clear();
@@ -2673,9 +2680,10 @@ static class Program
             sample.Engine = (WasmFile)Import("Packages/com.emindeniz99.csharp-wasm-core/Engines/quickjs.wasm");
 #endif
             Frames(3);
-            return Lines();
+            string all = Lines();
+            return all.StartsWith(missing) ? all.Substring(missing.Length) : "no word of saved starts: " + all;
         };
-#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS && !WASM_NO_WASI
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
         const string rest =
             " | Ada, level 1 joins you for 60 gold | Alan, level 2 joins you for 90 gold | Grace, level 3 stays at home: you have 0 gold | A die: 6";
         Is("JavaScript", play(null), "QuickJS starts for the first time" + rest);

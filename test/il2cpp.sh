@@ -58,7 +58,9 @@ one() { # NAME: one kind of test
     use) app="$(program use Use)"; run "$app" "$(FILL=1 env -u FLAGS "$here/Use/run.sh")" || code=1 ;;
     components | programs | http | more) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
     # Then once more with the engines for JavaScript and Lua as C#.
-    guests) all="$(FILL=1 env -u FLAGS "$here/Guests/run.sh" | tail -1)"; for more in "" ";WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; do (ticks="$ticks;WASM_GUESTS$more"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$all") || code=1; done ;;
+    guests) all="$(FILL=1 env -u FLAGS "$here/Guests/run.sh" | tail -1)"; for more in "" ";WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; do (ticks="$ticks;WASM_GUESTS$more"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$all") || code=1; done
+      # As a new project of Unity has them.
+      (ticks="$(python3 "$here/../unity/parts.py" tiny);WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; bad=0; for part in changes JavaScript Lua Python; do run "$app" "$all" $part || bad=1; done; [ ! -d "$all/new" ] || run "$app" "$all/new" kotlin-lowered || bad=1; exit $bad) || code=1 ;;
     components) tests="$(python3 "$here/Components/prepare.py")"; app="$(program components Components)"
       run "$app" bombs | grep -E "WRONG|did harm" || code=1; run "$app" host "$tests-own/host.wasm" || code=1; run "$app" "$tests-own" -words || code=1
       for steps in "" 7; do SLICES=$steps run "$app" "$tests" -known "$here/Components/known.txt" || code=1; done ;;

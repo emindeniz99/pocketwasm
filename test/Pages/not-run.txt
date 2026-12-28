@@ -65,6 +65,7 @@ docs/ready-programs.md | string[] wants = | one line with a file that is not the
 samples/sqlite/README.md | Sqlite db = Sqlite.Open( | samples/sqlite/Program.cs does each of these
 tools/lower/README.md | plugin.Imports.Add("game", "coins" | the walk calls the same functions without Unity; unity/check.sh plays another translated module in the component
 tools/lower/README.md | wasm-merge -all --disable-custom-descriptors | needs Binaryen; test/Lower/run.sh programs does it with test/Lower/pair
+docs/compiled-plugins.md | node out/alone.mjs shop.wasm alone.wasm | test/Guests/run.sh sends its plugin in Kotlin through both, and runs it with the parts of a new project
 docs/compiled-plugins.md | import guest.game.* | test/Guests/run.sh takes it from the page, compiles it and runs it, where there is Java
 docs/compiled-plugins.md | import guest.market.* | the same, with the class Market of the page
 docs/languages.md | npm install kotlin-compiler@2.5.0 | test/Languages/run.sh plugins builds the five plugins with the same commands

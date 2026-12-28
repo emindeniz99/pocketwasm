@@ -240,6 +240,37 @@ namespace Tests
         }
 
         // An engine whose functions have other types than those of guest.h: each export stands for each other one in turn.
+        // A stop takes back all that an engine changed since Remember, each time, and the store has the room again.
+        public static void Changes(byte[] file)
+        {
+            ScriptHost scripts = new ScriptHost().Give(new Kinds());
+            var store = new Store(new Limits { Fuel = 100000, Bytes = 1 << 20 });
+            scripts.First(new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()), store));
+            string run(string script)
+            {
+                try
+                {
+                    return scripts.Run(script) + "";
+                }
+                catch (ScriptError e)
+                {
+                    return e.Message.Split(':')[0];
+                }
+            }
+            Same(run(""), "20100", "an engine that changes, its start");
+            scripts.Remember();
+            long used = store.BytesUsed;
+            for (int i = 0; i < 50; i++)
+            {
+                Same(run(new string('x', 200)), "the script was stopped", "an engine that changes, stop " + i);
+                // Once more at once: the first one has not changed what the engine goes back to.
+                run(new string('x', 200));
+                Same(store.BytesUsed, used, "the room of an engine that changes, stop " + i);
+                Same(run(""), "130501", "an engine that changes, back after stop " + i);
+                Same(run(""), "240902", "an engine that changes, on after stop " + i);
+            }
+        }
+
         public static void Shapes(byte[] liar, byte[] mute)
         {
             string[] names =

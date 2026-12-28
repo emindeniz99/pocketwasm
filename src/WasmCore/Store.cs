@@ -286,13 +286,15 @@ namespace WasmCore
         }
 #endif
 
-#if !WASM_NO_SNAPSHOTS
+#if !WASM_NO_SNAPSHOTS || WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
         // For what was looked at before, or gives back.
         internal void Count(long bytes)
         {
             taken += bytes;
         }
+#endif
 
+#if !WASM_NO_SNAPSHOTS
         // Lets go of a function, a global or a table that was the last one made, and that nobody has. Otherwise it stays.
         internal void Forget(Extern one)
         {

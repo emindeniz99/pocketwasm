@@ -21,7 +21,9 @@ case "${1:-}" in
     # Lua leaves a function with longjmp when something fails; clang makes exceptions of WebAssembly 3.0 of it.
     "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor "${LUA_OPT:--O2}" -fvisibility=hidden -w -include "$here/lua-settings.h" -I "$LUA" -I "$here" -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false "${files[@]}" "$here/lua.c" -lsetjmp -Wl,--strip-all,-z,stack-size=524288 -o "$work/lua.wasm"
     # The same speed and 4 KB less to download.
-    "$BINARYEN/wasm-opt" "$work/lua.wasm" -all --disable-compact-imports -O3 --strip-debug --strip-producers -o "$out"; "$WASM_TOOLS" validate --features=wasm2,exceptions "$out"
+    "$BINARYEN/wasm-opt" "$work/lua.wasm" -all --disable-compact-imports -O3 --strip-debug --strip-producers -o "$work/small.wasm"
+    # And tools/lower makes ordinary code of the exceptions, for a new project has not that part of the core. The file gets 4 KB larger, a game without the part 8 KB smaller, and scripts are as fast.
+    "$here/../../tools/lower/build.sh" "$work/lower" >&2; node "$work/lower/lower.mjs" "$work/small.wasm" "$out" >&2; "$WASM_TOOLS" validate --features=wasm2 "$out"
     echo "$out: $(wc -c < "$out") bytes" ;;
   *) sed -n '2,5s/^# //p' "$0"; exit 2 ;;
 esac
