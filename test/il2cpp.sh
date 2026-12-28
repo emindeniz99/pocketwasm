@@ -15,8 +15,10 @@ program() { # NAME FOLDER: prints the folder of the program
   { echo "-define:$ticks"; sources "$here/$2" | grep -v -e /programs/ -e /wrong/ -e /page/; case $1 in use | together) echo "$here/Safety/Build.cs" ;; wasi) echo "$here/Safety/Build.cs"; echo "$here/../plugins/files/RealFolder.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; more) sources "$here/../plugins/components/host" | grep -v /UnityHttp ;; guests) generator ;; programs) echo "$here/Wasi/Raw.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
+# The main loop that phones have: LoopTwice.cs.
+phones() { ticks="$ticks;WASM_SECOND_SWITCH"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; one "$1"; }
 one() { # NAME: one kind of test
-  local code=0
+  local code=0 out
   case $1 in
     spec) python3 "$here/Spec/prepare.py"; app="$(program spec Spec)"
       for v in 2.0 3.0 own custom-page-sizes; do run "$app" "$cache/tests-$v" -known "$here/Spec/known.txt" | grep -v '^left out' || code=1; done
@@ -48,8 +50,6 @@ one() { # NAME: one kind of test
       node --experimental-wasm-exnref "$here/Random/make.js" 78 2000 "simd tail exceptions" > "$out/modules.txt"
       [[ "$ticks" = *WASM_NO_GC* ]] || node --experimental-wasm-exnref "$here/Random/objects.js" 79 1000 "simd exceptions" | grep ^G >> "$out/modules.txt"
       for off in "" -off; do run "$app" damage 5 10000 "$out/modules.txt" $off | cut -c1-300 || code=1; done ;;
-    # The main loop that phones have: LoopTwice.cs.
-    phones) TICKS="$ticks;WASM_SECOND_SWITCH" "$0" spec random safety || code=1 ;;
     together) app="$(program together Sanitizers/together)"; out="$(mktemp -d "$cache/together.XXXX")"
       node --experimental-wasm-exnref "$here/Random/make.js" 71 "${COUNT:-60}" "simd tail exceptions memories" | grep ^M > "$out/modules.txt"; node --experimental-wasm-exnref "$here/Random/objects.js" 72 "${COUNT:-60}" "simd exceptions" | grep ^G >> "$out/modules.txt"
       run "$app" "$out/modules.txt" || code=1 ;;
@@ -79,9 +79,6 @@ one() { # NAME: one kind of test
   esac
   return $code
 }
-# Side by side; what each says comes in order. But phones, which is three of them again, comes last: beside the others the memory of 16 GB ends, and tests that look at the time fail.
-said="$(mktemp -d "$BENCH/build/said.XXXX")"; declare -A pids
-for test in "$@"; do [ "$test" = phones ] || { one "$test" > "$said/$test" 2>&1 & pids[$test]=$!; }; done
-code=0; for test in "${!pids[@]}"; do wait "${pids[$test]}" || code=1; done
-for test in "$@"; do [ "$test" != phones ] || one phones > "$said/phones" 2>&1 || code=1; cat "$said/$test"; done
-exit $code
+out="$(mktemp -d "$BENCH/build/said.XXXX")"; whole=1; . "$here/pool.sh"
+for test in "$@"; do if [ "$test" = phones ]; then for part in spec random safety; do start "il2cpp-phones-$part" phones $part; done; else start "il2cpp-$test" one "$test"; fi; done
+go; exit $code
