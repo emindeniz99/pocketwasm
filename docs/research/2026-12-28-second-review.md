@@ -82,7 +82,7 @@ stacks 700000: resumes 2000 done True result 2 steps 75653519 ms 8294 bytes 2100
 
 Without the resumes the second line takes 269 ms, so 2,000 resumes took 8.0 s for 56,000 steps: 4 ms for each, where 28 steps take about 100 ns otherwise. With the 10,000,000,000 steps of `Limits.Fuel` that is 350 million resumes, or 16 days. A slice of `Run(20000)`, which `RunFor` uses, takes 2.9 s.
 
-**Needs.** A game that gives a module `Stacks` and any C# function that calls `c.Wait()`, and `Limits.Bytes` of 210 MB or more; with less memory there are fewer stacks to walk through. .NET; the code is the same for IL2CPP. Tiny has `Stacks`: `python3 unity/parts.py tiny` does not name `WASM_NO_STACKS`.
+**Needs.** A game that gives a module `Stacks` and any C# function that calls `c.Wait()`, and `Limits.Bytes` of 210 MB or more; with less memory there are fewer stacks to walk through. .NET; the code is the same for IL2CPP. Tiny has `Stacks`, and with the defines of `python3 unity/parts.py tiny` `./run.sh stk` printed `stacks 700000: resumes 20000 done True result 2 steps 75108923 ms 83118`: 4 ms for each resume there too.
 
 **Shown.**
 
@@ -309,3 +309,29 @@ first wait(1 h): done False, waiting True
 ```
 
 **Shown.**
+
+## Where nothing was found
+
+- **Code that a `Module` keeps for all its instances** (`KeptCode.cs`, `Compiler.Compile`, `Store.Compile`). Everything of a store that compiled code holds is in `Sees`; code with regions for exceptions and code that waits on atomics is not kept; `Link` and `Restore` drop it. `./run.sh kept`: 32,000 instances of one `Module` on 8 threads, with other imports, other addresses and other values of globals, and 0 differ from a fresh `Module`. A helper's program (`http/run.sh b`) did the same for 820,000 instances in Tiny and in the whole core, with limits that trap in the middle of compiling: 0 differ.
+- **Joined cells, the window of 4,096 registers, jumps of more than 16 bits.** `./meta.sh FROM TO` writes a random function in five forms that must agree: as it is, behind 4,090 variables, below 4,090 operands, both, and with jumps over 70,000 instructions. Seeds 1 to 4,000: 79,980 runs, 0 differ, and V8 agrees with the core on the plain form for each. The same with `WASM_SECOND_SWITCH` for seeds 1 to 60, and in Tiny for seeds 1 to 1,500. The generator makes no function that traps, so the order of traps was not tried this way.
+- **`tools/twice.py`.** It copies the `switch` of `Store.Run` behind eight cases. All 223 `case` lines fit its pattern, no `switch` stands in another one, nothing stands between the end of the `switch` and the end of the loop, and `LoopTwice.cs` has 8 times 223 jumps. `python3 tools/twice.py check` gives 0. No way was found to make the copy mean something else, short of a `case` whose body declares a label; there is none.
+- **Calls that wait, in any order** (`Pause.cs`, `Visit.cs`, `Execution.Runs`). `./run.sh pause ROUNDS SEED` begins, runs, answers, stops and collects calls at random, with and without `AnyOrder`, under small limits, and holds each result against a model of its own: 6,000 rounds, `bad 0`. Not in Tiny: the module of the program uses objects.
+- **`Joiner.cs`** and `Store.Runs`: read, and nothing found. No program.
+- **`TwoPlaces` and `KeptFile` at a crash**: each prefix and each changed byte of a written file gave the version before or none, never a wrong one (`disk/run.sh`, 110 prefixes and 162 bytes).
+- **`WasiHttp` with a list that is well formed**: 65 forms of a request for another server, 300,000 random paths, 400,000 random calls. Nothing left for a server that was not listed, and nothing but `WasmTrap` came out.
+- **`GuestMemory`, `Packed` and the generated C#**: 180,000 random calls of a plugin, 2.3 million packed values, 60 hostile scripts for QuickJS. Nothing but the findings 1, 5 and 8.
+
+## Known before, and what of the earlier pages is not believed
+
+None of the findings above stands in [the first review](2026-12-26-review.md), in [the lines that went](2026-12-28-lines-that-went.md), in [proof/README.md](../../proof/README.md), in [proof/numbers.md](../../proof/numbers.md), in `test/Attack/known.txt` or in `test/Review/known.txt`. Two of them touch something that was seen: the first review left "`KeptFile.Write` near 2 GB" as a suspicion, and it stays one here; and it read `Compiled.cs` line by line and let the comment about the sum stand, which finding 11 answers.
+
+Claims that this review does not take as written:
+
+- **"The version before stays beside the new one"** (proof/README.md, the loader). The rule `TwoStay` of `Loader.tla` only speaks of a place whose version is lower than the one that is kept. A `Keep` of a version that is there already goes through it, and finding 10 shows the version before gone.
+- **"What runs came whole, and the validator of this app took it"** (the same row). In the model, another validator has another mark. In the code the mark is made of `Validator.cs` and `Operations.cs` (finding 4), so two apps whose validators differ in `References.cs`, `Objects.cs`, `Simd.cs`, `NewCode.cs`, `Atomics.cs` or `Switching.cs` have one mark, and the file of the one runs unchecked in the other.
+- **"A reward of an event reaches the player once and not twice"** (the row about saving). It is proven for `EventHost`, and the page says that the engines for scripts are in no model. Finding 1 is there: for a game that uses `ScriptHost` with `Remember`, the sentence does not hold.
+- **"No module ... escaped the fuel bound"** (the verdict of the first review). It was true of what was there on that day. `Stacks.cs` came later, and finding 3 is a loop that fuel does not see.
+- **"A module that has the sum of another one gets wrong results, and nothing worse"** (`Compiled.cs:116`): finding 11.
+- **"Without a host in Hosts it is nothing"** (`HttpRules`): true for an empty list, not for a list with an empty line (finding 13).
+
+Nothing in `proof/numbers.md` was found wrong. Its own list of what is not covered (calls between functions, pausing, fuel, limits, all parts outside of Tiny) is where most of the findings here are.

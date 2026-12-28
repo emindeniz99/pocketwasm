@@ -47,7 +47,7 @@ static partial class P {
             log.Add("stop " + jobs.IndexOf(j));
             if (!j.X.IsDone) { j.X.Stop(); j.Stopped = true; j.Pend = null; }
           } else if (what < 92) {
-            log.Add("collect"); store.Collect();
+            log.Add("collect"); Collect(store);
           } else {
             long s = rnd.Next(1000), n = rnd.Next(100);
             log.Add("call " + s + "," + n);
@@ -69,7 +69,7 @@ static partial class P {
           }
         }
         if (jobs.Exists(j => !j.X.IsDone)) { bad++; Console.WriteLine("ROUND " + (seed0 + round) + " any=" + any + " never ends"); }
-        store.Collect();
+        Collect(store);
         if (store.BytesUsed > 2 << 20) { Console.WriteLine("ROUND " + (seed0 + round) + " bytes left " + store.BytesUsed); }
       } catch (Exception e) when (!(e is WasmTrap)) {
         bad++; Console.WriteLine("ROUND " + (seed0 + round) + " any=" + any + " THREW " + e.GetType().Name + ": " + e.Message + "\n" + e.StackTrace.Split('\n')[0] + "\n  " + string.Join("; ", log.GetRange(Math.Max(0, log.Count - 30), Math.Min(30, log.Count))));
@@ -78,4 +78,11 @@ static partial class P {
     Console.WriteLine("rounds " + rounds + " bad " + bad);
     return bad;
   }
+    // Tiny has no collector.
+    static void Collect(Store store)
+    {
+#if !WASM_NO_GC
+        store.Collect();
+#endif
+    }
 }
