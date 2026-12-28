@@ -15,6 +15,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A month of a studio](2026-12-27-a-month-of-a-studio.md)
 - [A new version of the core](2026-12-27-a-new-version-of-the-core.md)
 - [A second switch in the main loop, written by a script](2026-12-27-a-second-switch-from-csharp.md)
+- [A simulated world](2026-12-27-a-simulated-world.md)
 - [The bindings, a third look: by accident](2026-12-27-bindings-by-accident.md)
 - [Guests, scripts and the new cells: 2 KB less, and what they cost](2026-12-27-bytes-of-guests-and-scripts.md)
 - [Bytes that buy nothing: 6.6 KB less in Tiny](2026-12-27-bytes-that-buy-nothing.md)
