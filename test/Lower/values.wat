@@ -3,10 +3,11 @@
   ;; A new value, and whether it gets the right three back.
   (import "game" "make" (func $make (result externref)))
   (import "game" "check" (func $check (param externref externref externref) (result i32)))
+  (import "game" "later" (func $later (result externref)))
   (import "stacks-1" "new" (func $new (param i32 i32) (result i32)))
   (import "stacks-1" "resume" (func $resume (param i32) (result i32)))
   (import "stacks-1" "suspend" (func $suspend))
-  (table $tasks funcref (elem $task))
+  (table $tasks funcref (elem $task $waits))
   (table $values 1000 externref)
   (global $good (mut i32) (i32.const 0))
   (global $value (mut externref) (ref.null extern))
@@ -39,6 +40,17 @@
       (br_if $again (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
     (drop (call $resume (local.get $s)))
     (global.get $good))
+  ;; The result of the game comes to a stack, or to a call, that goes on much later.
+  (func $waits (param i32) (global.set $value (call $later)))
+  (func (export "stack_waits") (param $n i32) (result externref) (local $s i32)
+    (local.set $s (call $new (i32.const 1) (i32.const 0)))
+    (drop (call $resume (local.get $s)))
+    (loop $again
+      (drop (call $make))
+      (br_if $again (local.tee $n (i32.sub (local.get $n) (i32.const 1)))))
+    (drop (call $resume (local.get $s)))
+    (global.get $value))
+  (func (export "call_waits") (result externref) (call $later))
   ;; These do not call the game.
   (func (export "put") (param $i i32) (param $x externref) (table.set $values (i32.rem_u (local.get $i) (i32.const 1000)) (local.get $x)))
   (func (export "at") (param $i i32) (result externref) (table.get $values (local.get $i)))
