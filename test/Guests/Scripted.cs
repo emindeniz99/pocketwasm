@@ -106,6 +106,7 @@ namespace Tests
             States(l);
             Versions(l);
             Cut(l);
+            Again.All(l);
 #endif
             Gone.Scripts(l);
         }

@@ -462,7 +462,7 @@ namespace WasmCore
         }
 
 #if !WASM_NO_SNAPSHOTS
-        /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, everything goes back to this moment, and the next script can run. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
+        /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, the engine goes back to this moment, and the next script can run. Who waited then still gets an answer that nobody had. An answer that a script had since does not come again. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
         public void Remember()
         {
             Ready();

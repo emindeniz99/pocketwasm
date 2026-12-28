@@ -37,7 +37,20 @@ scripts.Update(); // in each frame: answers that came
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
 
-**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
+**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. [What comes back and what does not](#what-a-stop-takes-back). While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
+
+### What a stop takes back
+
+The engine goes back to `Remember()`, and your game does not. So this holds, for any number of stops:
+
+- **Each answer reaches a script once.** A script that got its answer after `Remember()` never gets it again, so it gives no reward twice. That is also so when the script was stopped behind its `await`: what stood there after the stop is lost, and the answer with it. The engine takes such a script for one that still waits, and it waits for ever.
+- **Who waited at `Remember()` and had no answer yet still gets it,** also when it came while the engine was stopped.
+- **What scripts did since then is gone:** their variables, and the questions that they asked. The player may still see such a question, and the answer reaches nobody.
+- **A number means the same object as before.** Scripts have the objects that they held at `Remember()`, and those that came later are free.
+
+What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#, and call `Remember()` again after each important step; it takes about a millisecond. After `Use` with a saved state nobody waits: the questions of the last start are gone.
+
+[A model of this](../proof/README.md) was checked in every order of steps, and a test goes such ways at random in all three languages.
 
 ## Answers that come later
 
