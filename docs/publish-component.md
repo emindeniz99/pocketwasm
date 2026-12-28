@@ -28,7 +28,8 @@ Put `shop.wasm` on your server, and raise the number for the next one. The comma
 
 | It says | What to do |
 |---|---|
-| `ConvertedComponent.cs`, `WasiHttp.cs` and others | copy these files out of [plugins/components/host](../plugins/components/host) into the game, into the same assembly as the code below. |
+| `ConvertedComponent.cs`, `WasiKeyValue.cs` and others | copy these files out of [plugins/components/host](../plugins/components/host) into the game, into the same assembly as the code below. |
+| `it can ask servers` | write their names into *Servers* of the component, or into `HttpRules.Hosts` |
 | `the game gives` | functions that your C# has to add, by these names. Functions of the interface that the plugin never calls are not in the list |
 | `nobody gives` | parts of WASI that this project does not have, such as sockets. With `MissingFunctionsTrap = true` the plugin runs, and calling one of them is an error |
 

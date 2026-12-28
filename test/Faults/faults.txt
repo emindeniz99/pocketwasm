@@ -612,8 +612,8 @@ TwoPlaces.cs
 
 WASI in the place of what the game gave
 Wasi.cs
-< if (names[i] != Name || imports.Has(Name, names[i + 1])) continue;
-> if (names[i] != Name) continue;
+< if (names[i] != name || imports.Has(name, names[i + 1])) continue;
+> if (names[i] != name) continue;
 
 a comparison takes a constant although a jump brings something else
 Compiler.cs
@@ -1497,8 +1497,8 @@ Stacks.cs
 
 a stack counts nothing when it is made
 Stacks.cs
-< store.Take(Bytes);
-> ;
+< store.Take(Bytes); next = i + 1;
+> next = i + 1;
 
 a call that waits does not hear of the turns in another one
 Stacks.cs
@@ -1567,8 +1567,8 @@ Store.cs
 
 the registers of a stack that stood still do not count
 Stacks.cs
-< Take(bytes - c.Bytes);
-> ;
+< Take(bytes - c.Bytes); c.Bytes = bytes;
+> c.Bytes = bytes;
 
 a stack that ended still counts
 Stacks.cs

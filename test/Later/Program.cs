@@ -1,4 +1,6 @@
+// later parts: what this app says of itself, for a server.
 // later FOLDER EMPTY [NAME...]: runs what came as files into FOLDER: run.sh. Each line of list.txt there: NAME | MODULE | THE MODULE BETWEEN | THE FOLDER IT BEGINS WITH | ARGUMENTS | WHAT TO CALL | WHAT COMES OF IT.
+//   The module between: "no requests" stands for a game that has not the tick Requests of modules.
 //   What to call: "run NAME", a program; NAME(1, "a text"), and with ">" in front the result is the place of a text; more than one with ";" between them. Or "event".
 //   What comes of it: a regular expression for what it said, "=>" and the results, or "@FILE" for what it said alone.
 using System;
@@ -14,6 +16,11 @@ namespace LaterTests
     {
         static int Main(string[] a)
         {
+            if (a[0] == "parts")
+            {
+                Console.WriteLine(WasmCore.Module.Parts);
+                return 0;
+            }
             return Run(
                 name => File.ReadAllBytes(Path.Combine(a[0], name)),
                 a[1],
@@ -72,14 +79,16 @@ namespace LaterTests
 
         static string Play(string[] p, Func<string, byte[]> file, string folder)
         {
-            string between = p[2].Length == 0 ? null : p[2];
+            bool asks = p[2] != "no requests";
+            string between = p[2].Length == 0 || !asks ? null : p[2];
             var game = new Game(
                 file(p[1]),
                 "wasi_snapshot_preview1",
                 between == null ? null : file(between),
                 file("files.wasm"),
                 folder,
-                p[4].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries)
+                p[4].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries),
+                asks
             );
             try
             {

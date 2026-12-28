@@ -6,7 +6,7 @@
     <AssemblyName>threads</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <NoWarn>CS8632</NoWarn>
-    <DefineConstants>$(DefineConstants);WASM_ATOMICS</DefineConstants>
+    <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Core)/src/WasmCore/*.cs" />

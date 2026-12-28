@@ -1,8 +1,9 @@
-//! Makes WebAssembly of runtime.wat and of the vectors, which this file writes: for each operation of SIMD a function with its number as the name. Of these a module gets those that it uses.
+//! Makes WebAssembly of runtime.wat, switching.wat and of the vectors, which this file writes: for each operation of SIMD a function with its number as the name. Of these a module gets those that it uses.
 use std::fmt::Write;
 
 fn main() {
     println!("cargo:rerun-if-changed=src/runtime.wat");
+    println!("cargo:rerun-if-changed=src/switching.wat");
     println!("cargo:rerun-if-changed=build.rs");
     let to = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let mut wat = Wat(String::new());
@@ -10,7 +11,7 @@ fn main() {
     let wat = format!("(module\n{})", wat.0);
     std::fs::write(to.join("vectors.wat"), &wat).unwrap();
     std::fs::write(to.join("vectors.wasm"), wat::parse_str(&wat).unwrap_or_else(|e| panic!("{e}"))).unwrap();
-    std::fs::write(to.join("runtime.wasm"), wat::parse_file("src/runtime.wat").unwrap()).unwrap();
+    for one in ["runtime", "switching"] { std::fs::write(to.join(format!("{one}.wasm")), wat::parse_file(format!("src/{one}.wat")).unwrap()).unwrap(); }
 }
 
 /// A vector is two numbers: a and b, c and d, e and f, the lower lanes first.

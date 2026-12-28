@@ -591,6 +591,11 @@ namespace UnityEngine.Networking
         }
     }
 
+    public class UploadHandlerRaw
+    {
+        public UploadHandlerRaw(byte[] data) { }
+    }
+
     public class UnityWebRequest : IDisposable
     {
         public enum Result
@@ -616,7 +621,25 @@ namespace UnityEngine.Networking
         public int timeout { get; set; }
         public int redirectLimit { get; set; }
         public ulong downloadedBytes { get; private set; }
-        public DownloadHandler downloadHandler { get; }
+        public DownloadHandler downloadHandler { get; set; }
+        public UploadHandlerRaw uploadHandler { get; set; }
+
+        // What UnityHttp needs beside that. No test here sends a request of a plugin: unity/check.sh does.
+        public long responseCode
+        {
+            get { return result == Result.Success ? 200 : 0; }
+        }
+
+        public UnityWebRequest(string url, string method) { }
+
+        public void SetRequestHeader(string name, string value) { }
+
+        public System.Collections.Generic.Dictionary<string, string> GetResponseHeaders()
+        {
+            return null;
+        }
+
+        public static void ClearCookieCache(Uri domain) { }
 
         public UnityWebRequest(string url, string method, DownloadHandler downloadHandler, object uploadHandler)
         {

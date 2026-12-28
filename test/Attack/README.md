@@ -25,6 +25,8 @@ Tests of the core by somebody who did not write it. The question of each: does a
 | `attack beside FILE` | Six modules in one store, each with a paused call; they go on in any order and must give what each gave alone. FILE: see `attack inside` |
 | `stacks.sh` | `Stacks` and paused calls in any order: 1,000 stacks and 3,000 paused calls at a time against what each gives alone, with objects, exceptions, tail calls and memories that grow; misuse, limits, the price of many |
 | `referee/` | The modules of `smith.sh` in wasmtime, in the format of `smith.mjs`: a second judge, and the only one for the proposals that V8 does not have |
+| `proven.sh COUNT SEED` | Modules of WebAssembly 1.0 in an interpreter that is proven itself, which Isabelle writes out of its proof, in V8 and in the core. `standard.sh` asks the interpreter that belongs to the standard, version 2.0 |
+| `landings.sh COUNT SEED FILE...` | Whether each jump of the translated code lands where an instruction begins, for every function of the modules and files; and eight faults that it has to find |
 | `hurt.py COUNT SEED` | Ten million damaged modules of all makers: each ends in a trap or a result, within two seconds. Takes about 25 minutes |
 | `reached.py` | What random modules really reach: how often each instruction ran, which types came up, which ends |
 | `ticks.sh COUNT` | Builds with fewer parts |

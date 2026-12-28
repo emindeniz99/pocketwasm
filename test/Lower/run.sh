@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# run.sh [official|random|objects|damaged|module|where|programs]...: modules that tools/lower has translated, on a core that has none of the parts of 3.0. Without arguments all.
-#   official: the tests of 3.0, of exceptions as they were before, and of three proposals. known.txt says which may fail, and why. random: modules of test/Random, against V8. objects: what a game can do to the collector (Program.cs). damaged: the tool says no and does not crash.
-#   fill: only translates some of them, for test/coverage.sh, and prints the folder: objects-lowered.wasm, values.wasm, random modules and lowered-3.0.
+# run.sh [official|random|objects|threads|stacks|damaged|module|where|programs]...: modules that tools/lower has translated, on a core that has none of the parts of 3.0. Without arguments all.
+#   official: the tests of 3.0, those of our own, of exceptions as they were before, and of four proposals. known.txt says which may fail, and why. random: modules of test/Random, against V8. objects: what a game can do to the collector (Program.cs), and calls that wait. threads: a program of Rust with threads. stacks: the tests of the stack switching proposal. damaged: the tool says no and does not crash.
 #   module: the tool in Node and on the smallest core makes the same file. where: a trap leads back to the module before. programs: those of test/Languages that need objects, when they were built.
-# COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
+# FILL=1 with objects: only makes its modules and prints their folder. COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
@@ -16,7 +15,7 @@ program() { [ -z "${APPS:-}" ] || return 0; dotnet build "$here/../$1" -c Releas
 code=0
 official() {
   program Spec
-  for version in old legacy 3.0 wide-arithmetic custom-page-sizes compact-import-section; do
+  for version in own old legacy threads 3.0 wide-arithmetic custom-page-sizes compact-import-section; do
     python3 "$here/../Spec/prepare.py" "$version"
     python3 "$here/prepare.py" "$lower" "$cache/tests-$version" "$out/lowered-$version" > "$out/$version.txt" || { cat "$out/$version.txt"; code=1; }
     play Spec "$out/lowered-$version" -lowered -known "$here/known.txt" || code=1
@@ -25,7 +24,7 @@ official() {
 random() {
   program Random
   local k=0
-  for one in "objects.js||1" "objects.js|simd exceptions|1" "make.js||1" "make.js|simd tail exceptions memories|1" "make.js|exceptions|1" "make.js|tail|1" "make.js|simd operations|0"; do
+  for one in "objects.js||1" "objects.js|simd exceptions|1" "make.js||1" "make.js|simd tail exceptions memories|1" "make.js|exceptions|1" "make.js|tail|1" "make.js|simd operations|0" "make.js|atomics|1" "make.js|simd tail exceptions memories atomics|1" "make.js|atomics operations|0"; do
     IFS="|" read -r script parts many <<< "$one"; k=$((k + 1))
     node --experimental-wasm-exnref "$here/../Random/$script" $((seed * 1000 + 700 + k)) $((many ? count : 60)) "$parts" > "$out/$k.txt"
     python3 "$here/modules.py" "$lower" "$out/$k.txt" > "$out/$k-lowered.txt"; play Random "$out/$k-lowered.txt" "" -lowered || code=1
@@ -34,21 +33,24 @@ random() {
 objects() {
   program Lower; wasm-tools parse "$here/values.wat" -o "$out/values.wasm"
   wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"
+  mkdir -p "$out/waits"; play Lower - waits "$out/waits" write; for one in "$out"/waits/*.wasm; do "$lower" "$one" "$one"; done
+  [ -z "${FILL:-}" ] || { echo "$out"; exit $code; }
   play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
+  play Lower - waits "$out/waits" || code=1
   # The same on a core that has objects of its own.
   ticks= program Lower; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
-}
-fill() {
-  wasm-tools parse "$here/values.wat" -o "$out/values.wasm"; wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"
-  node --experimental-wasm-exnref "$here/../Random/objects.js" 91005 400 > "$out/objects.txt"; node --experimental-wasm-exnref "$here/../Random/make.js" 91006 300 "simd tail exceptions memories" > "$out/all.txt"
-  for one in objects all; do python3 "$here/modules.py" "$lower" "$out/$one.txt" > "$out/lowered-$one.modules"; done
-  python3 "$here/../Spec/prepare.py" 3.0 >&2; python3 "$here/prepare.py" "$lower" "$cache/tests-3.0" "$out/lowered-3.0" >&2
-  echo "$out"
+  # And one that has threads and stacks of its own.
+  ticks=WASM_ATOMICS program Lower; play Lower - waits "$out/waits" || code=1
 }
 damaged() {
   node --experimental-wasm-exnref "$here/../Random/objects.js" $((seed * 1000 + 800)) $((count * 4)) "simd exceptions damage" > "$out/damaged.txt"
   node --experimental-wasm-exnref "$here/../Random/make.js" $((seed * 1000 + 801)) $((count * 4)) "simd tail exceptions damage" > "$out/damaged2.txt"
   python3 "$here/damaged.py" "$lower" "$out/damaged.txt" "$out/damaged2.txt" || code=1
+}
+threads() { TICKS="$ticks" "$here/../Threads/run.sh" "$lower" || code=1; }
+stacks() {
+  if [ -z "${APPS:-}" ]; then LOWER=1 "$here/../Stacks/proposal.sh" 40 || code=1
+  else play Stacks official "$(LOWER=1 FILL=1 "$here/../Stacks/proposal.sh" | tail -1)" 40 || code=1; fi
 }
 # The same tool as a module, in Node and on a core without any part.
 module() {
@@ -56,9 +58,18 @@ module() {
   node "$out/tool/lower.mjs" -hide -room 1 -map "$out/objects.wasm" "$out/node.wasm"; cmp "$out/want.wasm" "$out/node.wasm" || code=1; cmp "$out/want.map" "$out/node.wasm.map" || code=1
   # A large file, for which the memory of the tool grows by more than its usual step.
   python3 -c 'print("(module (memory 16) (tag $t) (func (throw $t)) (data (i32.const 0) \"" + "x" * 900000 + "\"))")' | wasm-tools parse - -o "$out/large.wasm"; "$lower" "$out/large.wasm" "$out/want.wasm"; node "$out/tool/lower.mjs" "$out/large.wasm" "$out/node.wasm"; cmp "$out/want.wasm" "$out/node.wasm" || code=1
-  # A module that needs nothing stays as it is, and one for threads is refused.
+  # A module that needs nothing stays as it is.
   echo '(module (memory (export "m") 1) (func (export "f") (result i32) (i32.load8_s (i32.const 9))))' | wasm-tools parse - -o "$out/least.wasm"; node "$out/tool/lower.mjs" -map "$out/least.wasm" "$out/same.wasm" > "$out/said.txt"; cmp "$out/least.wasm" "$out/same.wasm" && grep -q "needs nothing" "$out/said.txt" && [ ! -e "$out/same.wasm.map" ] || { echo "WRONG a module that needs nothing"; code=1; }
-  echo '(module (memory 1 1 shared) (func (drop (i32.atomic.load (i32.const 0)))))' | wasm-tools parse - -o "$out/threads.wasm"; ! "$lower" "$out/threads.wasm" "$out/x.wasm" 2> "$out/said.txt" && grep -q threads "$out/said.txt" || { echo "WRONG a module for threads: $(cat "$out/said.txt")"; code=1; }
+  refused() { wasm-tools parse - -o "$out/no.wasm"; ! "$lower" "$out/no.wasm" "$out/x.wasm" 2> "$out/said.txt" && grep -q "$1" "$out/said.txt" || { echo "WRONG not refused for $1: $(cat "$out/said.txt")"; code=1; }; }
+  refused "imports a table" <<< '(module (import "a" "t" (table 1 funcref)) (type $f (func)) (type $c (cont $f)) (func $g) (elem declare func $g) (func (resume $c (cont.new $c (ref.func $g)))))'
+  refused "publish.mjs" <<< '(component)'
+  # -memory: the module brings the memory that it imports, with its maximum, whether it needs something else or not.
+  for one in "1 4 shared" "1 4"; do wasm-tools parse - -o "$out/no.wasm" <<< "(module (import \"a\" \"m\" (memory $one)) (func (export \"f\") (result i32) (i32.load (i32.const 9))))"; "$lower" -memory "$out/no.wasm" "$out/x.wasm"; node "$out/tool/lower.mjs" -memory "$out/no.wasm" "$out/y.wasm"; cmp "$out/x.wasm" "$out/y.wasm" && [ "$(wasm-tools print "$out/x.wasm" | grep "memory")" = "  (memory (;0;) 1 4)" ] || { echo "WRONG -memory: $(wasm-tools print "$out/x.wasm")"; code=1; }; done
+  # And then nobody can start a thread.
+  wasm-tools parse "$here/alone.wat" -o "$out/no.wasm"; node "$out/tool/lower.mjs" -memory "$out/no.wasm" "$out/x.wasm"; node "$here/alone.mjs" "$out/x.wasm" || code=1
+  # What only another module could use goes with -hide.
+  local strange='(module (func (export "f") (param exnref)) (table (export "t") 1 anyref) (global (export "g") exnref (ref.null exn)) (func (export "h") (result i32) (i32.const 1)))'
+  refused "reference to an exception" <<< "$strange"; wasm-tools parse - -o "$out/no.wasm" <<< "$strange"; "$lower" -hide "$out/no.wasm" "$out/x.wasm"; [ "$(wasm-tools print "$out/x.wasm" | grep -o 'export "[a-z]*"' | sort | tr '\n' ' ')" = 'export "h" ' ] || { echo "WRONG -hide leaves $(wasm-tools print "$out/x.wasm" | grep export)"; code=1; }
   head -c 300 "$out/objects.wasm" > "$out/half.wasm"; ! node "$out/tool/lower.mjs" "$out/half.wasm" "$out/node.wasm" 2> "$out/said.txt" || { echo "WRONG half a module: no error"; code=1; }; grep -q "half.wasm: unexpected end" "$out/said.txt" || { echo "WRONG half a module: $(cat "$out/said.txt")"; code=1; }
   ticks="$ticks;WASM_NO_WASI;WASM_NO_LOADER;WASM_NO_JOIN;WASM_NO_SERVICES;WASM_NO_TRACES;WASM_NO_SNAPSHOTS" program Lower; wasm-tools parse "$here/values.wat" -o "$out/values.wasm"; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" "$out/tool/lower.wasm" "$out/objects.wasm" "$out/objects-lowered.wasm" || code=1
 }
@@ -88,6 +99,6 @@ programs() {
     program Lower; play Lower "$out/both-lowered.wasm" pair && echo "two modules made one: right" || code=1
   else echo "NOT TRIED: two modules made one: test/Languages/run.sh ocaml brings Binaryen"; fi
 }
-[ $# -gt 0 ] || set -- official random objects damaged module where programs
+[ $# -gt 0 ] || set -- official random objects threads stacks damaged module where programs
 for part in "$@"; do "$part"; done
 exit $code

@@ -103,6 +103,13 @@ static class Program
                     Prepared,
                     Grows,
                     Refused,
+                    Unknown,
+                    MemoryOf,
+                    NoRoom,
+                    Reference,
+#if !WASM_NO_TRACES
+                    Told,
+#endif
 #if !WASM_NO_PAUSE
                     Waits,
                     MovesAway,
@@ -185,6 +192,209 @@ static class Program
         }
         return r.ToString();
     }
+
+    // What a plugin gets that asks for a function that the game has not.
+    static void Unknown()
+    {
+        Module module = Read("unknown");
+        Func<Imports, string, string> call = (imports, name) => End(() => new Instance(module, imports).Call(name));
+        const string none = "Unlinkable: unknown import: own.tomorrow";
+        Begins(call(new Imports(), "asks"), none, "nobody gives it");
+        Begins(call(new Imports().AddUnknown("other"), "asks"), none, "another module has the answer");
+        Same(call(new Imports().AddUnknown("own"), "tries"), Imports.NotThere, "a function that is not there");
+        Same(call(new Imports().AddUnknown("own").Add("own", "there", ":i", c => 7), "asks"), 7, "one that is");
+        // It would read the numbers wrongly.
+        Begins(
+            call(new Imports().AddUnknown("own").Add("own", "there", "i:", c => 7), "tries"),
+            "Unlinkable: incompatible import type: own.there",
+            "one of another type"
+        );
+        Same(
+            call(new Imports { MissingFunctionsTrap = true }, "tries"),
+            "Trap: nothing gives the function own.tomorrow",
+            "without the answer it is a trap"
+        );
+        var both = new Imports { MissingFunctionsTrap = true }.AddUnknown("own");
+        Same(call(both, "tries"), -52, "the answer goes before the trap");
+        // What an app says of itself: the version of the package first, and a word for each part.
+        string[] parts = Module.Parts.Split(' ');
+        Same(
+            Array.IndexOf(parts, "lower") > 0,
+#if WASM_NO_LOWERED || WASM_NO_PIECES
+            false,
+#else
+            true,
+#endif
+            "the words of this app: " + Module.Parts
+        );
+        Same(
+            Array.IndexOf(parts, "gc") > 0,
+#if WASM_NO_GC
+            false,
+#else
+            true,
+#endif
+            "the words of this app: " + Module.Parts
+        );
+    }
+
+    // What C# may give for a reference to a function: one of the store's.
+    static void Reference()
+    {
+        var one = new Instance(new Module(new Build().Type("r").Function(0, null).Export("f", 0, 0).Bytes()));
+        Same(End(() => one.Call("f", 0)), "0", "none");
+        Begins(End(() => one.Call("f", 99)), "Trap: not a reference ", "a number that is no function");
+        // Eight bytes at the sum of a number and a constant, in one block of the memory and over the edge of two.
+        var load = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "l")
+                    .Add(5, 0, 2)
+                    .Function(0, null, 0x20, 0, 0x41, 8, 0x6A, 0x29, 0, 0)
+                    .Export("f", 0, 0)
+                    .Export("m", 2, 0)
+                    .Bytes()
+            )
+        );
+        foreach (int at in new[] { 16, 65532 })
+        {
+            load.Memory.WriteInt(at, 5);
+            Same(load.Call("f", at - 8), 5, "a load at " + at);
+        }
+        // A place whose address the file does not have any more.
+        byte[] short_ = Build.Join(
+            new Build().Type("i", "").Add(3, 0).Add(5, 0, 1).Bytes(),
+            10,
+            7,
+            1,
+            5,
+            0,
+            0x20,
+            0,
+            0x28,
+            2
+        );
+        Begins(End(() => new Instance(new Module(short_)).ToString()), "Malformed", "a file that ends in an address");
+    }
+
+    // A device without memory, noticed by C# that a module called, inside of C# that a module called.
+    static void NoRoom()
+    {
+        var module = new Module(
+            new Build()
+                .Type()
+                .Add(2, "e", "outer", 0, 0)
+                .Add(2, "e", "inner", 0, 0)
+                .Function(0, null, 0x10, 0)
+                .Function(0, null, 0x10, 1)
+                .Export("f", 0, 2)
+                .Export("g", 0, 3)
+                .Bytes()
+        );
+        foreach (string way in new[] { "call", "begin" })
+        foreach (Exception what in new Exception[] { new OutOfMemoryException(), new IOException("x") })
+        {
+#if WASM_NO_PAUSE
+            if (way == "begin")
+                continue;
+#endif
+            Instance one = null;
+            // A call of another store may begin there, and none of this one.
+            var other = new Instance(
+                module,
+                new Imports().Add("e", "inner", ":", c => throw what).Add("e", "outer", ":", c => 0)
+            );
+            one = new Instance(
+                module,
+                new Imports()
+                    .Add("e", "inner", ":", c => throw what)
+                    .Add("e", "outer", ":", c =>
+                    {
+#if !WASM_NO_PAUSE
+                        if (way == "begin")
+                            other.Begin("g").Run(1000);
+                        else
+#endif
+                            one.Call("g");
+                        return 0;
+                    })
+            );
+            Same(
+                End(() => one.Call("f")).Split(':')[0],
+                what is IOException ? "IOException" : "Limit",
+                way + " with " + what.GetType().Name
+            );
+        }
+    }
+
+    // The memory that a module wants of its game.
+    static void MemoryOf()
+    {
+        var store = new Store();
+        Memory made = store.MemoryFor(
+            new Module(new Build().Type().Add(2, "e", "f", 0, 0).Add(2, "e", "m", 2, 0, 3).Bytes())
+        );
+        Same(made.Pages, 3, "a memory as the module wants it");
+        Same(store.MemoryFor(new Module(new Build().Type().Bytes())), null, "a module that wants none");
+    }
+
+#if !WASM_NO_TRACES
+    static WasmTrap Trap(Action f)
+    {
+        try
+        {
+            f();
+        }
+        catch (WasmTrap e)
+        {
+            return e;
+        }
+        return null;
+    }
+
+    // What an error says of calls that there are not, and of functions whose code nobody has.
+    static void Told()
+    {
+        WasmTrap none = Trap(() => new Module(new byte[] { 1 }));
+        Same(none.Report(), none.Kind + ": " + none.Message + "\n", "a report without calls");
+        Same(none.ToString().Contains("    at wasm:"), false, "and its text for a log");
+        byte[] traps = new Build().Type().Function(0, null, 0x00).Export("f", 0, 0).Bytes();
+        // Asked in the middle: the game that a module called looks at the error of another one.
+        string asked = "";
+        var one = new Instance(
+            new Module(new Build().Type().Add(2, "e", "h", 0, 0).Function(0, null, 0x10, 0).Export("f", 0, 1).Bytes()),
+            new Imports().Add("e", "h", ":", c =>
+            {
+                asked = Trap(() =>
+                        new Instance(new Module(traps), null, c.Memory == null ? null : c.Memory.Store).Call("f")
+                    )
+                    .Report();
+                return 0;
+            })
+        );
+        one.Call("f");
+        Same(asked.Contains("at wasm:wasm-function[0]"), true, "an error inside of a call: " + asked);
+        // No room for the code: the place is where the function begins.
+        var body = new List<byte>();
+        for (int i = 0; i < 20000; i++)
+            body.AddRange(new byte[] { 0x20, 0, 0x41, 7, 0x6A, 0x21, 0 });
+        byte[] large = new Build().Type("i", "").Function(0, null, body.ToArray()).Export("f", 0, 0).Bytes();
+        var small = new Instance(new Module(large), null, new Store(new Limits { Bytes = 200000 }));
+        WasmTrap full = Trap(() => small.Call("f", 1));
+        Same(full.Kind, TrapKind.Limit, "a store without room");
+        Same(full.Calls.Contains("wasm-function[0]:0x"), true, "where the function begins: " + full.Calls);
+        // A line that a name may not end.
+        byte[] name = Encoding.UTF8.GetBytes("a\u2028b\u2029c\nd");
+        byte[] map = Build.Join(1, name.Length + 3, 1, 0, name.Length, name),
+            section = Build.Join(4, Encoding.UTF8.GetBytes("name"), map);
+        byte[] named = Build.Join(traps, 0, section.Length, section);
+        Same(
+            Trap(() => new Instance(new Module(named)).Call("f")).Calls.Split('(')[0],
+            "    at a?b?c?d ",
+            "signs that begin a line"
+        );
+    }
+#endif
 
     static void SameCells()
     {
@@ -1845,6 +2055,11 @@ static class Program
             true,
             "but in the place of a 5 that nobody takes"
         );
+        // A check that throws says no.
+        FileCheck refuses = (n, version, b) =>
+            version == 6 ? true : throw new WasmTrap(TrapKind.Invalid, "not this one");
+        new Loader(own, refuses).Keep("b", 6, module);
+        Same(loader.Find("b") != null, true, "a check that throws takes no older file");
         // Each of the two places comes with the mark of its own file, the newer one first.
         foreach (int first in new[] { 0, 1 })
         {

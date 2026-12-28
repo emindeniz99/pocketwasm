@@ -14,6 +14,7 @@
   (func (export "compare b") (param i64 i32 i32) (result i32) (i32.atomic.rmw16.cmpxchg_u $b (local.get 0) (local.get 1) (local.get 2)))
   ;; Behind an access to another memory the usual one is there again.
   (func (export "both") (result i32) (i32.sub (i32.atomic.load $b (i64.const 8)) (i32.load $a (i32.const 8))))
+  (func (export "load a, offset") (param i32) (result i32) (i32.atomic.load $a offset=5 (local.get 0)))
   (func (export "store d") (param i32) (i32.atomic.store8 $d (local.get 0) (i32.const 1)))
   (func (export "store d, 4") (param i32) (i32.atomic.store $d (local.get 0) (i32.const 1)))
   (func (export "wait a") (param i32 i32) (result i32) (memory.atomic.wait32 $a (local.get 0) (local.get 1) (i64.const 0)))
@@ -26,6 +27,9 @@
   (func (export "notify d") (param i32) (result i32) (memory.atomic.notify $d (local.get 0) (i32.const 1)))
 )
 (assert_return (invoke "load a" (i32.const 8)) (i32.const 0x04030201))
+;; Address and offset together have to be a multiple.
+(assert_return (invoke "load a, offset" (i32.const 3)) (i32.const 0x04030201))
+(assert_trap (invoke "load a, offset" (i32.const 4)) "unaligned atomic")
 (assert_return (invoke "load b" (i64.const 8)) (i32.const 0x14131211))
 (assert_return (invoke "load b, offset" (i64.const 0)) (i32.const 0x14131211))
 (assert_trap (invoke "load b" (i64.const 0x100000008)) "")

@@ -3,7 +3,6 @@ using System;
 using System.IO;
 using System.Text;
 using WasmCore;
-using WasmCore.Components;
 
 [Guest]
 public partial struct Entity

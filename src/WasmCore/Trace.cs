@@ -160,9 +160,13 @@ namespace WasmCore
         {
             get
             {
-                // The last one is always a function: behind a border comes one at least.
-                long i = count - 1;
-                return functions[i < First ? i : First + (i - First) % Last].Home;
+                for (long i = count - 1; i >= 0 && i >= count - Last; i--)
+                {
+                    Function f = functions[i < First ? i : First + (i - First) % Last];
+                    if (f != null)
+                        return f.Home;
+                }
+                return null;
             }
         }
 
@@ -195,14 +199,10 @@ namespace WasmCore
                 if (name != null)
                     r.Append(name).Append(" (");
                 r.Append(module.Name ?? "wasm");
-#if WASM_PROPOSALS
                 // Code that func.new made has no number.
                 if (number >= 0)
-#endif
                     r.Append(":wasm-function[").Append(number).Append(']');
-#if WASM_COMPILED
                 if (places[k] >= 0)
-#endif
                 {
                     // A recursion is the same function again and again.
                     if (f != known)
@@ -227,16 +227,10 @@ namespace WasmCore
         // The function whose code begins there.
         internal int Number(int start)
         {
-            int i = 0;
-            while (Bodies[i] != start)
-            {
-                i += 2;
-#if WASM_PROPOSALS
-                if (i == Bodies.Length)
-                    return -1;
-#endif
-            }
-            return Imported[0] + i / 2;
+            for (int i = 0; i < Bodies.Length; i += 2)
+                if (Bodies[i] == start)
+                    return Imported[0] + i / 2;
+            return -1;
         }
 
         // The name that the custom section "name" has for a function, or null. A stranger wrote it, so it is cut and has no line breaks.

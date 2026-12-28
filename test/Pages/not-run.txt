@@ -3,6 +3,8 @@ docs/ask-for-a-review.md | You review an engine | a text to paste, for a reviewe
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
 docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.sh takes it from the page and plays it with both engines
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
+docs/doors.md | __attribute__((import_module("app"), import_name("tomorrow"))) | test/Later/files/tomorrow.wat asks an app of today the same
+docs/doors.md | behaviour.Place += | one line of a script: test/Later/run.sh sends the same text to tools/lower
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
 docs/how-it-works.md | 20 02 | the same
 docs/how-it-works.md | local.get $s    [i32] | the same

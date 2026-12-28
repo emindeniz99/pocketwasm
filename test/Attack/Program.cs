@@ -109,6 +109,10 @@ static class Program
         if (a[0] == "plugin")
             return New.Plugin(a[1], 400000);
 #endif
+#if LANDINGS
+        if (a[0] == "landings")
+            return WasmCore.Landings.Load(a);
+#endif
         if (a[0] == "vectors")
             return New.Vectors(a[1]);
         if (a[0] == "compiled")

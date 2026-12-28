@@ -17,7 +17,7 @@ cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-test
 os.environ["TESTS"] = str(cache)
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 TICKS = subprocess.run([sys.executable, project / "unity/parts.py", "tiny"], check=True, capture_output=True, text=True).stdout.strip()
-TICKS = os.environ.get("TICKS") or TICKS.replace(";WASM_NO_FILES", "")  # Tiny gets the files of programs
+TICKS = os.environ.get("TICKS") or TICKS
 dotnet = Path(os.path.realpath(shutil.which("dotnet"))).parent
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = ["-r:%s" % d for d in sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1].glob("*.dll")]
@@ -69,11 +69,13 @@ make(core, TICKS)
 make(twice, TICKS + ";WASM_SECOND_SWITCH")
 
 PROGRAMS = {"random": ["Random/Program.cs", "Slices.cs"], "spec": ["Spec/Program.cs", "Slices.cs", "Safety/Build.cs"], "safety": ["Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "stacks": ["Stacks/Program.cs", "Stacks/Official.cs"],
-            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "lower": ["Lower/Program.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"]}
+            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "http": [*("WasiHttp/" + x.name for x in sorted((test / "WasiHttp").glob("*.cs"))), "Safety/Build.cs", "../plugins/components/host/ConvertedComponent.cs", "../plugins/components/host/ComponentConverter.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"],
+            # With modules of tools/lower.
+            "lower": ["Lower/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "switching": ["Stacks/Program.cs", "Stacks/Official.cs"]}
 
 
 def program(name):
-    build(core / (name + ".dll"), "-define:WASM_SIGNATURES" if name == "use" else "-define:WASM_NO_WASI", "-r:%s" % (plain / "core/WasmCore.dll"), *(test / x for x in PROGRAMS[name]))
+    build(core / (name + ".dll"), "-define:" + {"use": "WASM_SIGNATURES", "http": "WASM_CONVERTED", "lower": "TRANSLATED", "switching": "TRANSLATED"}.get(name, "WASM_NO_WASI"), "-r:%s" % (plain / "core/WasmCore.dll"), *(test / x for x in PROGRAMS[name]))
     (core / (name + ".runtimeconfig.json")).write_text(
         '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
     for end in (".dll", ".pdb", ".runtimeconfig.json"):
@@ -103,23 +105,39 @@ def random_modules():
     return made
 
 
-def fill(name, *more):
-    return done(test / name / "run.sh", *more, env={**os.environ, "FILL": "1", "TICKS": TICKS}).split()
+def fill(name, *arguments, script="run.sh", **more):
+    return done(test / name / script, *arguments, env={**os.environ, "FILL": "1", "TICKS": TICKS, **more}).split()
+
+
+def translated():
+    """Random modules with objects and numbers, each as tools/lower gives it."""
+    to = cache / "lower/tool-coverage"
+    done("cargo", "build", "-q", "--release", "--locked", "--target-dir", to, "--manifest-path", project / "tools/lower/Cargo.toml")
+    for name, script, count, parts in (("objects", "objects.js", 400, "simd exceptions"), ("numbers", "make.js", 400, "simd tail exceptions memories")):
+        (work / (name + ".modules")).write_text(done("node", "--experimental-wasm-exnref", test / "Random" / script, "91005", str(count), parts))
+        (work / ("lowered-%s.modules" % name)).write_text(done(sys.executable, test / "Lower/modules.py", to / "release/lower", work / (name + ".modules")))
 
 
 VERSIONS = ("2.0", "3.0", "own", "custom-page-sizes", "lime1")
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     jobs = [pool.submit(program, name) for name in PROGRAMS]
     unity, modules = pool.submit(package), pool.submit(random_modules)
+    lowered, http = pool.submit(translated), pool.submit(fill, "WasiHttp")
     wasi, use, stacks, branches = pool.submit(fill, "Wasi"), pool.submit(fill, "Use"), pool.submit(fill, "Stacks"), pool.submit(fill, "Branches")
-    lower = pool.submit(fill, "Lower", "fill")
+    lower, switching = pool.submit(fill, "Lower", "objects"), pool.submit(fill, "Stacks", script="proposal.sh", LOWER="1")
     official = [pool.submit(done, sys.executable, test / "Spec/prepare.py", v) for v in VERSIONS]
-    failed = [job.exception() for job in jobs + official + [unity, modules, wasi, use, stacks, branches, lower] if job.exception()]
+    failed = [job.exception() for job in jobs + official + [unity, modules, lowered, http, wasi, use, stacks, branches, lower, switching] if job.exception()]
     if failed:
         sys.exit("\n".join(map(str, failed)))
-    lower = Path(lower.result()[-1])
     modules, wasi, use, stacks, branches = modules.result(), wasi.result(), use.result(), stacks.result(), branches.result()
+    lower, switching = Path(lower.result()[-1]), switching.result()[-1]
 say("built")
+
+def http_programs():
+    """The program in Rust that asks for all kinds of things, when there is a cargo for it."""
+    folder = Path(http.result()[-1])
+    return [(folder / one, [folder / (x + ".wasm") for x in plugins]) for one, plugins in (("asks2.wasm", ["wasi2http"]), ("asks3.wasm", ["wasi2", "wasi3", "http3"])) if (folder / one).exists()]
+
 
 known = test / "Attack/known.txt"
 (work / "known.txt").write_text((test / "Spec/known.txt").read_text() + (here / "known.txt").read_text())
@@ -136,16 +154,19 @@ RUNS = [
     ("branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000"}),
     ("branches-memory", "branches", [branches[-1], test / "Branches/cells.txt", "memory"], {"DOTNET_GCHeapHardLimit": "0x20000000"}),
     ("wasi", "wasi", wasi, {}),
-    # Modules that tools/lower translated: their objects live in their memory, and the core cleans it.
+    *((how + "random-lowered-" + x, "random", [work / ("lowered-%s.modules" % x), "", "-lowered"], {"TWICE": "1"} if how else {}) for how in ("", "twice-") for x in ("objects", "numbers")),
+    ("http-rules", "http", ["rules"], {}),
+    *(("http-" + one.stem, "http", ["run", "fake", one, test / "WasiHttp/programs/rust/asks.txt", *plugins], {"CONVERTER": str(project / "plugins/components/made/join.wasm")}) for one, plugins in http_programs()),
     ("lower", "lower", [lower / "objects-lowered.wasm", lower / "values.wasm"], {}),
-    *(("lower-" + m, "random", [lower / ("lowered-%s.modules" % m), "", "-lowered"], {}) for m in ("objects", "all")),
-    ("lower-spec", "spec", [lower / "lowered-3.0", "-lowered", "-known", test / "Lower/known.txt"], {}),
+    ("lower-waits", "lower", ["-", "waits", lower / "waits"], {}),
+    ("lower-switching", "switching", ["official", switching, 20], {}),
     *(("attack-" + p, "attack", [p, known], {}) for p in ("hosts", "slow", "memory", "steps", "repairs", "new")),
     *(("twice-spec-" + v, "spec", [cache / ("tests-" + v), "-known", work / "known.txt"], {"TWICE": "1"}) for v in ("2.0", "3.0", "own")),
     *(("twice-random-" + m.stem, "random", [m], {"TWICE": "1"}) for m in modules if m.stem != "damage"),
     ("twice-random-slices", "random", [modules[1]], {"SLICES": "1", "TWICE": "1"}),
     ("twice-stacks", "stacks", [stacks[-1], 20000], {"TWICE": "1"}),
     ("twice-branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000", "TWICE": "1"}),
+    ("twice-use", "use", [use[-1]], {"TWICE": "1"}),
     ("twice-safety-edges", "safety", ["edges"], {"TWICE": "1"}),
     ("unity-editor", None, [work / "editor"], {}),
     ("unity-player", None, [work / "player"], {}),

@@ -57,7 +57,7 @@ The third one was in Tiny and in the core for two hours. The random programs of 
 | **Instance.cs, TwoPlaces.cs** | | |
 | `begin`, without states | only `Restore` and `Continue` begin without it | tried |
 | `keepsOlder`, without saved starts | the loader is the only other caller, and passes true | tried |
-| **Trace.cs, WasmTrap.cs, on the same day** | | |
+| **Trace.cs, WasmTrap.cs, on the same day: looked at, and put back before they joined,** for a few bytes are not worth the doubt | | |
 | the search for the last function in `Outermost` | a border to C# is written only when a function follows, so the last entry is one | read, each of the four places that write |
 | `places[k] >= 0`, but for `WASM_COMPILED` | only a function that runs as C# has the place -1 | read |
 | `number >= 0`, but for `WASM_PROPOSALS` | only `func.new` makes a function without a number | read |

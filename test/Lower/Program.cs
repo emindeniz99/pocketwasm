@@ -1,4 +1,5 @@
-// lower OBJECTS.wasm VALUES.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat) and one with values of the game (values.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+// lower OBJECTS.wasm VALUES.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat) and one with values of the game (values.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong.
+// lower - waits FOLDER [write]: modules that wait, see Safety/Atomics.cs. lower BOTH.wasm pair: two modules made one. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -334,8 +335,11 @@ static class Program
         // No room for the list of objects to follow, which doubles at 131,072: none may be forgotten.
         var tight = new Limits();
         Instance t = Make(tight);
+        // Some pages are free then, and what stands in them is old.
+        t.Call("keep", 400000);
+        t.Call("forget");
+        t.Call("lower.collect");
         t.Call("wide", 132000);
-        t.Call("churn", 20);
         long most = tight.Bytes;
         tight.Bytes = t.Store.BytesUsed + 1000;
         t.Call("lower.release", -1);
@@ -344,11 +348,24 @@ static class Program
         // The store does not count what it was not allowed, so ask .NET. il2cpp says 0.
         made = GC.GetAllocatedBytesForCurrentThread() - made;
         Is("no list that is not allowed: " + made, made < 200000 ? 1 : 0, 1);
-        // Now pages that are free stand between the full ones.
-        t.Call("lower.collect");
         tight.Bytes = most;
         t.Call("churn", 10000);
         Is("a collection without room", (int)t.Call("wide_sum"), unchecked((int)(132000L * 131999 / 2)));
+
+        // Any number in a paused call may look like a reference: to every 8 bytes behind the lists of the collector, which are 1.3 MB from the end of the module's own page on.
+        t = Make();
+        t.Store.AnyOrder = true;
+        int sum = (int)t.Call("keep", 3000);
+        // Its page has some bytes behind the last cell of 40.
+        t.Call("wide", 8);
+        for (int at = 0x154000; at < Math.Min(t.Memory.Pages << 16, 0x180000); at += 8)
+        {
+            Execution call = t.Function("variables").Begin(at + 7);
+            call.Run(1);
+            t.Call("lower.collect");
+            call.Stop();
+        }
+        Is("numbers that look like references", (int)t.Call("sum"), sum);
 
         // A memory that is full: each call ends, and when there is room again the module goes on.
         var limits = new Limits { Bytes = 12 << 20 };
@@ -504,6 +521,74 @@ static class Program
         right++;
     }
 
+    // What a usual plugin does seldom: numbers that look like objects, an array that nobody wrote to, and a heap with free pages when the marks do not fit.
+    static void Seldom()
+    {
+        Instance x = Make(null, new Store(new Limits()) { AnyOrder = true });
+#if !WASM_NO_PAUSE
+        // With objects of the core's own, what "give" gives is no address.
+        bool isSmall = Array.IndexOf(Module.Parts.Split(' '), "gc") < 0;
+        long one = isSmall ? x.Call("give", 5) : 0;
+        for (int i = -40; isSmall && i < 40; i++)
+        {
+            // The number stands in a register of a call that waits.
+            Execution waits = x.Begin("churn", one + i);
+            waits.Run(50);
+            x.Call("lower.collect");
+            waits.Stop();
+        }
+#endif
+        x.Call("nulls", 200000);
+        x.Call("lower.collect");
+        x.Call("forget");
+        int want = (int)x.Call("keep", 30000);
+        x.Call("nulls", 200000);
+        x.Call("nulls", 10);
+        x.Call("wide", 40000);
+        x.Call("lower.collect");
+        Is("a chain beside free pages", (int)x.Call("sum"), want);
+        // The same with room for few marks, so that the collector goes over the heap once more, free pages and all.
+        for (long bytes = 7 << 19; bytes < 9 << 20; bytes += 1 << 15)
+        {
+            Instance little = Make(new Limits { Bytes = bytes });
+            Action all = () =>
+            {
+                little.Call("nulls", 800000);
+                little.Call("nulls", 10);
+                little.Call("lower.collect");
+                little.Call("wide", 40000);
+                int is_ = (int)little.Call("wide_sum");
+                little.Call("lower.collect");
+                Is("an array after a collection without room", (int)little.Call("wide_sum"), is_);
+            };
+            // It has too little for the module, or for the marks, or for neither.
+            _ = Traps(() => Traps(all), TrapKind.Trap);
+        }
+        // Values that C# gives while a module waits for it: they go when that one is done.
+        var store = new Store(new Limits());
+        Instance values = null;
+        bool isIn = false;
+        values = new Instance(
+            new Module(Program.values),
+            new Stacks(store)
+                .AddTo(new Imports())
+                .Add("game", "make", null, c =>
+                {
+                    if (!isIn)
+                    {
+                        isIn = true;
+                        for (int i = 0; i < 5000; i++)
+                            values.Call("put", 1, store.Reference(new object()));
+                        isIn = false;
+                    }
+                    return store.Reference(new object());
+                })
+                .Add("game", "check", null, c => 1),
+            store
+        );
+        Is("values given inside of a call", values.Call("values", 10), 1);
+    }
+
     // A module of strangers that calls what only a collector should.
     static void Hostile()
     {
@@ -560,23 +645,6 @@ static class Program
             }
             Stands(() => x.Call("clean", 0, heap, random.Next(50), Any()));
         }
-        // An array of references over two pieces that nobody wrote to, the second one in the middle: to look at them makes none, and what stands behind them is found.
-        var empty = new Instance(new Module(text), Lowered.AddTo(new Imports()), new Store());
-        Memory e = empty.Memory;
-        e.WriteInt(128, 13);
-        e.WriteInt(1024, 64 + 256 * 12);
-        for (int k = 1; k < 12; k++)
-            e.WriteInt(1024 + 4 * k, 65);
-        e.WriteInt(1024 + 4 * 12, 2);
-        e.WriteInt(0x144004, 1);
-        e.WriteInt(heap + 256, 0);
-        e.WriteInt(heap + 260, 45000);
-        e.WriteInt(heap + 264 + 4 * 44999, heap + (12 << 14) + 256 + 160 - 1);
-        e.WriteInt(heap + (12 << 14) + 256 + 160, 1);
-        long before = empty.Store.BytesUsed;
-        empty.Call("clean", 0, heap, 0, heap + 256 - 1);
-        Is("an object behind a piece that is not there", e.ReadInt(heap + (12 << 14) + 4) >> 20 & 1, 1);
-        Is("a piece that is not there", empty.Store.BytesUsed - before < 65536 ? 1 : 0, 1);
         // One page of each kind, and a register with a place in it. Only the start of a cell gets a mark: not its middle, the head of the page, a piece at the end that is too short, a number that is no reference, and a page behind the last one. No kind has cells of values here.
         void Marks(string what, int kind, int inside, int register, int want)
         {
@@ -610,6 +678,27 @@ static class Program
         Marks("a large object", 64, 256, 255, 1);
         Marks("the middle of a large object", 64, 264, 263, 0);
         Marks("the second page of a large object", 65, 256, 255, 0);
+        // One page of cells, and a register that means each place in it: also the rest behind the last cell.
+        for (int kind = 1; kind < 30; kind++)
+        for (int inside = 0x3F00 - 512; inside < 0x3F00; inside += 8)
+        {
+            // A page without an object is free after the call.
+            x.Memory.WriteInt(128, 1);
+            x.Memory.WriteInt(1024, kind);
+            Stands(() => x.Call("clean", 0, heap, 0, heap + 256 + inside - 1));
+        }
+
+        // A long array that nobody wrote to: there is no memory behind most of it.
+        x = new Instance(new Module(text), Lowered.AddTo(new Imports()), new Store());
+        x.Memory.WriteInt(128, 26);
+        x.Memory.WriteInt(164, heap + 255);
+        x.Memory.WriteInt(1024, 64 + 256 * 26);
+        x.Memory.WriteInt(0x14400C, 1);
+        x.Memory.WriteInt(heap + 256, 1);
+        x.Memory.WriteInt(heap + 260, 100000);
+        x.Call("clean", 0, heap, 0, 0);
+        Is("the mark of an array without memory", x.Memory.ReadInt(heap + 4), 1);
+        x = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
         Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
 #if !WASM_NO_GC
         Is("another value is none", x.Call("unbox", store.Reference("text")), 0);
@@ -617,6 +706,27 @@ static class Program
         Is("nothing to call back", Traps(() => x.Call("whole", 1), TrapKind.Unlinkable) ? 1 : 0, 1);
         x = new Instance(new Module(Convert.FromBase64String(Other)), Lowered.AddTo(new Imports()), store);
         Is("something else to call back", Traps(() => x.Call("whole"), TrapKind.Unlinkable) ? 1 : 0, 1);
+        x = new Instance(new Module(Convert.FromBase64String(Direct)), Lowered.AddTo(new Imports()), store);
+        foreach (string one in new[] { "clean", "lower.slow", "wait", "around" })
+            Is(
+                one + " without a module that calls it",
+                Traps(
+                    () =>
+                        x.Call(
+                            one,
+                            new long[
+                                one == "around" ? 0
+                                : one[0] == 'l' ? 2
+                                : one[0] == 'w' ? 4
+                                : 3
+                            ]
+                        ),
+                    TrapKind.Trap
+                )
+                    ? 1
+                    : 0,
+                1
+            );
     }
 
     // Imports lower.clean, box, unbox and whole, and exports a function for each that does nothing but call it; clean has one more argument. 40 pages of memory, and no function "lower.slow".
@@ -627,8 +737,29 @@ static class Program
     const string Other =
         "AGFzbQEAAAABCgJgAn9/AX9gAAACDwEFbG93ZXIFd2hvbGUAAAMDAgEBBxYCCmxvd2VyLnNsb3cAAQV3aG9sZQACCg4CAgALCQBBAEEAEAAaCwALBG5hbWUBBAEAAXc=";
 
+    // Exports what it imports: lower.clean, wait, and whole as its own lower.slow, which the function "around" calls.
+    const string Direct =
+        "AGFzbQEAAAABGgRgA39/fwF/YAJ/fwF/YAR/fn9/AX9gAAF/AioDBWxvd2VyBWNsZWFuAAAFbG93ZXIFd2hvbGUAAQVsb3dlcgR3YWl0AAIDAgEDBQMBAAEHJgQFY2xlYW4AAApsb3dlci5zbG93AAEEd2FpdAACBmFyb3VuZAADCgoBCABBAEEAEAELABEEbmFtZQEKAwABYwEBdwIBcw==";
+
     static int Main(string[] a)
     {
+        if (a[1] == "waits")
+        {
+            // The waiting tests of test/Safety. With a third name: only the modules that they need, for tools/lower.
+            if (a.Length > 3)
+            {
+                foreach (string one in new[] { "3m", "1own" })
+                    File.WriteAllBytes(
+                        Path.Combine(a[2], one + ".wasm"),
+                        Atomics.Bytes(one[0] - '0', one.Substring(1))
+                    );
+                return 0;
+            }
+            Atomics.File = (flag, memory) => File.ReadAllBytes(Path.Combine(a[2], flag + memory + ".wasm"));
+            Atomics.All((good, what) => Is(what, good ? 1 : 0, 1));
+            Console.WriteLine("waiting in a translated module: " + right + " right, " + wrong + " wrong");
+            return wrong == 0 ? 0 : 1;
+        }
         file = File.ReadAllBytes(a[0]);
         if (a.Length == 2 && a[1] == "pair")
         {
@@ -645,6 +776,7 @@ static class Program
         Paused();
         Rest();
         Given();
+        Seldom();
         Hostile();
         for (int i = 3; i + 1 < a.Length; i += 2)
             Device(File.ReadAllBytes(a[2]), File.ReadAllBytes(a[i]), File.ReadAllBytes(a[i + 1]));

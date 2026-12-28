@@ -17,9 +17,9 @@ Each language ran the same program, which counts and sorts words. The numbers ar
 
 ## Do you need it?
 
-Not for these: Rust, Go, TinyGo, Zig, AssemblyScript, QuickJS, and C or C++ without exceptions, `setjmp` and `-msimd128`. Their modules run on the smallest core as they are. Ask the tool when you are not sure: it says `needs nothing` and copies the file.
+Not for these: Rust, Go, TinyGo, Zig, AssemblyScript, QuickJS, and C or C++ without exceptions, `setjmp` and `-msimd128`. Their modules run on the smallest core as they are, unless you built them for threads. Ask the tool when you are not sure: it says `needs nothing` and copies the file.
 
-You need it for Kotlin, Java, Dart, OCaml, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
+You need it for Kotlin, Java, Dart, OCaml, MoonBit with `wasm-gc`, C++ with exceptions, C with `setjmp`, programs for threads, and files that somebody else built with SIMD, several memories or addresses of 64 bits. It takes [old exceptions](../../docs/languages.md#old-exceptions) too.
 
 An app that has these parts anyway runs such a module faster without the tool.
 
@@ -131,11 +131,13 @@ tools/lower/build.sh out
 node out/lower.mjs -map plugin.wasm small.wasm
 ```
 
-It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out each time. Sign or check the new file, not the old one.
+`-for "$PARTS"` makes it for one app, whose [`Module.Parts`](../../docs/doors.md#what-the-app-says-of-itself) is that text. It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out each time. Sign or check the new file, not the old one.
 
 - **`-map`** writes `small.wasm.map`. Keep it beside `plugin.wasm`: [tools/where.mjs](../where.mjs) then leads from a trap in the new file to the place in the old one, and to the line of the source when that has a map of its own. The names of functions stay in the module, so `Report()` says the same as before.
 - **`-room 64`** sets how many megabytes each memory of the module may grow to when it needs objects or has several memories. Without it that is 4 in front of objects and 32 in front of another memory. Languages with objects use their memory only for texts that go in and out and for files: give a plugin that reads a file of 10 MB `-room 16`. The room counts against `Limits.Bytes`, and takes no memory in the phone until somebody writes there.
-- **`-hide`** takes a module whose memories the game cannot all see. Without it the tool refuses one that exports its second memory.
+- **`-hide`** takes a module that offers things which the game cannot see: a second memory, a table of objects, a function that takes an exception. `wasm-merge` leaves such exports behind. Without `-hide` the tool refuses the module and says which it is.
+
+- **`-memory`** lets a module bring the memory that it would import. Programs for threads import theirs, and then the game has to make it: with this option it does not. The start of a thread, `wasi.thread-spawn`, gives -1 then without a function of the game, so the program does the work itself or says that it cannot. Leave it out when the game runs the threads, because they are instances that share the memory.
 
 ### Two modules that belong together
 
@@ -146,17 +148,29 @@ wasm-merge -all --disable-custom-descriptors base.wasm base plugin.wasm plugin -
 node out/lower.mjs both.wasm small.wasm
 ```
 
+### Programs for threads
+
+Atomic instructions become ordinary ones, because a store runs one thing at a time, and a shared memory becomes one that is not shared. Locks, `Once` and counters then cost the app nothing. An address that is not a multiple of its size is a trap, as the proposal says.
+
+**Waiting is the one thing that a module cannot do itself**: it cannot stop its own call, and has no clock. So `memory.atomic.wait` that really has to wait, and `memory.atomic.notify` in a memory that others see, call the game's function `lower.wait`. `Lowered.AddTo` gives it. What such a call does is the same as in an app with `WASM_ATOMICS`: [who wakes it, and what happens without `Begin`](../../docs/atomics.md). `wasi.thread-spawn` says that no thread starts, unless the game gives its own function.
+
+For the component of the Unity package, translate with `-memory`, and call what may wait with `plugin.Begin`.
+
+### Stack switching
+
+`cont.new`, `resume`, `suspend` and the others become calls of the [six functions of `Stacks`](../../docs/stacks.md), which every app has that does not set `WASM_NO_STACKS`. The component of the Unity package gives them to a module that wants them, and another game with `new Stacks(store).AddTo(imports)`. No compiler made these instructions in December 2026.
+
 An exception that leaves a translated module ends in the trap `unreachable`, and its lines begin with `lower.uncaught_exception`. A plugin with [your class in Kotlin](../../docs/compiled-plugins.md#kotlin) says its words too: the tool knows the import `guest.again` and the function `guest_words` of `guest.kt`.
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It is 3 to 4 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It is 5 to 6 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
 ```
 
-Exceptions, SIMD, tail calls and memories alone want nothing.
+Exceptions, SIMD, tail calls and memories alone want nothing. A program for threads wants the line only when it can wait.
 
 **An object of the module is a number for C#.** The module's collector sees what its running functions hold, also those of paused calls. It cannot see your variables. Tell it what you keep between two calls:
 
@@ -177,9 +191,9 @@ An object that a module turned into an `externref` lives as long as its instance
 
 ### On the phone
 
-`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 290 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
+`lower.wasm` runs on the smallest core too, for a game that lets its players load modules. It is 339 KB zipped, and takes 40 to 470 ms for a file of 12 to 284 KB on the machine of the table above. A Moto G Play 2024 took 0.8 s for 119 KB and 1.3 s for 194 KB with the tool of the day before, which was 15% slower, and made the same file. Translate a file once and keep it.
 
-`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 389 KB zipped.
+`CARGO_PROFILE_RELEASE_OPT_LEVEL=3 tools/lower/build.sh out` makes a tool that takes a quarter less time and is 457 KB zipped.
 
 ```csharp
 static byte[] Lower(byte[] tool, byte[] module)
@@ -189,7 +203,7 @@ static byte[] Lower(byte[] tool, byte[] module)
 	try
 	{
 		one.Memory.Write((int)one.Call("room", module.Length), module);
-		return At(one.Call("lower", module.Length, 0, 0, 0)).ToArray();    // the first 0 is -room in pages of 64 KB, 0 for the usual
+		return At(one.Call("lower", module.Length, 0, 0, 0)).ToArray();    // -room in pages of 64 KB, 0 for the usual; 1 for -hide and 2 for -memory; no map
 	}
 	catch (WasmTrap e) when (e.Kind == TrapKind.Trap)
 	{
@@ -200,15 +214,26 @@ static byte[] Lower(byte[] tool, byte[] module)
 
 ## What it cannot do
 
-| | |
-|---|---|
-| Two modules that share objects, exceptions, a global with a reference, or one of several memories | [make one module of them](#two-modules-that-belong-together) before |
-| A game that takes an exception as a value, or gives one | refused |
-| Atomic instructions | refused. [`WASM_ATOMICS`](../../docs/atomics.md) runs them |
-| Memories of more than 4 GB together | refused |
-| A tail call in a circle through a table that changes while the module runs | becomes a call, and needs depth |
-| Another type for a function of the game | the module cannot notice it when both types look the same without objects |
+Every other module of WebAssembly 3.0 can come to a small app, and so can one with threads, stack switching, wide arithmetic, compact imports, pages of 1 byte or `memory.discard`. An app that is in the shops needs nothing new for the rows that say "not built": a later version of the tool can do them.
+
+| What | Why | What to do |
+|---|---|---|
+| Two modules that share objects, exceptions, continuations, a constant with a reference, or one of several memories | each has its own numbers for them | [make one module of them](#two-modules-that-belong-together) before |
+| A function for the game that takes or gives an exception | the game has no such value | `-hide` leaves the function out |
+| More than 4 GB of memory | no phone has it, and the core neither | |
+| `func.new`, which makes functions while the module runs | code that does not exist yet cannot be translated | the define `WASM_PROPOSALS`, in an app with objects |
+| A component | it is several modules and a list of what goes where | [make one module of it](../../docs/publish-component.md) before |
+| A vector that the game gives as a global | the core of a small app has no vectors | give it in the memory |
+| Custom descriptors, half precision and other proposals | the core does not have them either | |
+| A table or a filled array of exceptions, an exception that carries another one | not built: no compiler makes them | |
+| Stack switching beside a table that the module imports | not built: `Stacks` looks into the first table, and that is the imported one | export the table instead |
+| A table with more than 100,000 first values that are not null, or more than 65,536 variables with objects | not built: nobody had one | |
+
+Two things come out a little different:
+
+- A tail call in a circle through a table that the module writes to becomes a call, and needs depth.
+- When a module says another type for a function of the game, nobody notices it when both types look the same without objects.
 
 ## Tests
 
-`test/Lower/run.sh` runs the official tests on a core without any of these parts, after the tool translated them: 60,772 pass. 93 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 200 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 65 faults in the tool and in its side of C#, and a test notices each.
+`test/Lower/run.sh` runs the official tests, and those of the core itself, on a core without any of these parts, after the tool translated them: 62,091 pass. 106 fail for a reason that stands in `known.txt`, most of them because two modules share a memory or a type, and 216 were left out because the tool refuses their module. It also compares random modules with V8, and damages modules. `test/Lower/faults.py` plants 110 faults in the tool and in its side of C#, and a test notices each.

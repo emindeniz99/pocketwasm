@@ -3,10 +3,10 @@ using System;
 
 namespace WasmCore
 {
-    /// <summary>What a module wants from the game that tools/lower has made of one with garbage collection.</summary>
+    /// <summary>What a module wants from the game that tools/lower has made of one with garbage collection, or of one for threads that can wait.</summary>
     public static class Lowered
     {
-        /// <summary>Adds the four functions of it. tools/lower/README.md says how a game keeps an object of the module.</summary>
+        /// <summary>Adds the five functions of it. tools/lower/README.md says how a game keeps an object of the module.</summary>
         public static Imports AddTo(Imports imports)
         {
             HostFunction all = Do;
@@ -14,13 +14,19 @@ namespace WasmCore
                 .Add("lower", "clean", "iii:i", all)
                 .Add("lower", "whole", "ii:i", all)
                 .Add("lower", "box", "i:e", all)
-                .Add("lower", "unbox", "e:i", all);
+                .Add("lower", "unbox", "e:i", all)
+                .Add("lower", "wait", "ilii:i", all);
         }
 
-        // One function for the four, for each more costs a game some 150 bytes. How many arguments there are says which it is.
+        // One function for the five, for each more costs a game some 150 bytes. How many arguments there are says which it is.
         static long Do(Call c)
         {
+            // A module can export what it imports, and then C# calls it.
+            if (c.Caller == null)
+                Fail.Trap("only a module can call this");
             int n = c.Count;
+            if (n == 4)
+                return c.Sleep();
             if (n == 3)
             {
                 // What the running functions hold a module cannot tell in WebAssembly. Here all variables of all calls of a store stand in a few arrays. So a module sees numbers of the others in its store when they look like places in its own memory: modules of strangers get a store each, as always.
@@ -55,6 +61,26 @@ namespace WasmCore
         {
             return f.Type.Key == type.Key;
         }
+
+        // memory.atomic.wait and notify, when the module has looked at the place: the place, how long, how many to wake, and whether it waits.
+        internal long Sleep()
+        {
+            return Int(3) != 0
+                ? store.Sleep(this, Memory, (uint)Int(0), Long(1))
+                : store.Wake(Memory, (uint)Int(0), (uint)Int(2));
+        }
+
+#if !WASM_NO_STACKS
+        // The reference of the module's heap that a value stands for, or 0. Objects of C# have none.
+        internal int PlaceOf(int i)
+        {
+#if WASM_NO_GC
+            return store.Object(Int(i)) == null ? Int(i) : 0;
+#else
+            return store.Object(Long(i)) is Boxed one ? one.Place : 0;
+#endif
+        }
+#endif
 
         internal void Clean()
         {
@@ -121,7 +147,7 @@ namespace WasmCore
             var kept = new object[given.Length];
             long all = globalCount + given.Length;
             long[] registers;
-            for (int i = 0; (registers = RegistersOf(i, used, out int size)) != null; i++)
+            for (int i = 0; (registers = RegistersOf(i, used, null, out int size)) != null; i++)
             {
                 all += size;
                 for (int k = 0; k < size; k++)
