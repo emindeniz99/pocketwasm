@@ -2189,7 +2189,7 @@ static class Program
         };
         look();
         Is(
-            "a new project has all but the six extras, and two questions about servers",
+            "Full has all but the six extras, and two questions about servers",
             shows("WebAssembly in the game: Full (")
                 + " "
                 + shows("[x]")

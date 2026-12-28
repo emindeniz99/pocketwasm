@@ -25,10 +25,10 @@ module that reaches a limit ends in an error, and the game goes on.
 
 **Two words:** each part has a *tick* on the page *Project Settings > WebAssembly*, and a *define*, which is its name in code and in errors, such as `WASM_NO_SIMD`. The tick sets the define or takes it away. A define with `NO` in it means that the part is not there.
 
-A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
+A new project gets *Tiny*. A project that has any define of the package keeps what it has. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
-- **Full**: everything.
 - **Tiny**: all that you would miss only after the release. [What a server can bring to it later](#what-a-server-can-bring-later).
+- **Full**: each finished part of WebAssembly 3.0. Take it when you drag a `.wasm` file into Assets that needs one, and do not want to translate it first. The importer says so and names the part.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
 [What *Tiny* and *Full* add to a game](Size/README.md).

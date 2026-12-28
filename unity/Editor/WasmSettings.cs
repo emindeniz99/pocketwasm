@@ -362,7 +362,7 @@ namespace WasmCore.Editor
         };
 
         // What a new project gets: false is Full, true is Tiny. This is the only line to turn.
-        static readonly bool IsNewTiny = false;
+        static readonly bool IsNewTiny = true;
 
         // Is there when somebody chose, or a new project got its ticks. Full has no symbol that would say so.
         const string Chosen = "ProjectSettings/WebAssembly.txt";

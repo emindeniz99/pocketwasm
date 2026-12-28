@@ -223,7 +223,7 @@ def unknown():
 
 
 def write(r, measured):
-    names = [("**Full**, which a new project has", "FULL"), ("**Tiny**, for modules from a server", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
+    names = [("**Full**, all of WebAssembly 3.0", "FULL"), ("**Tiny**, which a new project has", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
     row = lambda name, s: "| %s | %s | %d | %d |\n" % (name, "" if s == "LEAST" else "`%s`" % s, r[s, "Minimal"], r[s, "High"])
     page.write_text("""# What each part adds to a game
 
@@ -274,7 +274,7 @@ def from_page():
 def words():
     """{page: its text} with the numbers of docs/sizes.md."""
     r, texts = from_page(), {}
-    names = [("**Full**, which a new project has", "FULL"), ("**Tiny**, for modules from a server", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
+    names = [("**Full**, all of WebAssembly 3.0", "FULL"), ("**Tiny**, which a new project has", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
     kb = lambda s: "%.1f | %.1f" % tuple(r[s, level] / 1000 for level in LEVELS)
     cases = "".join('                case "%s": return isHigh ? %d : %d;\n' % (s, r[s, "High"], r[s, "Minimal"]) for _, s in names + [("", "WEB")])
     put(texts, "unity/Editor/WasmSizes.cs", r'(^ +case "\w+": return .*\n)+', cases)
