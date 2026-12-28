@@ -72,6 +72,8 @@ Update: ok
 
 **Build.** .NET, `WASM_GUESTS`, snapshots in (`Remember` is not there with `WASM_NO_SNAPSHOTS`, so not in Tiny). **Shown.**
 
+**Repaired** (2026-12-28): an answer is over when `Update` takes it, and `Back` brings only questions that are not over. [proof/Scripts.tla](../../proof/Scripts.tla) is the model of `Remember`, `Back`, `Use` and `Update`, with six planted faults; `test/Guests/Again.cs` goes its ways at random in the three real engines. [What holds after a stop](../script-host.md#what-a-stop-takes-back).
+
 ### 2. A saved start that this version wrote itself makes every later start fail, and empties the memory of another module
 
 **What goes wrong.** `Instance.Restore` sets a memory that the instance imported to 0 bytes before it grows it to the saved size; when the store has less room than on the day the file was written, the grow fails, the memory of the module that owns it stays at 0, `SavedStart.Start` falls back to a new instance, and that one cannot link against a memory below its minimum. The file stays, so each start does the same.
@@ -151,6 +153,8 @@ Without the resumes the second line takes 269 ms, so 2,000 resumes took 8.0 s fo
 
 **Build.** .NET, `WASM_GUESTS`. **Shown.**
 
+**Repaired** (2026-12-28): `Take`, `First` and `Use` compare the type of each function that they need with that in `guest.h`, once, and ask for a memory. Another one is a `WasmTrap` of the kind `Unlinkable`. `Use` counts as a call now, so what an engine left behind in `guest_forget` goes, and an engine that is not taken leaves nothing in the `ScriptHost`: no object, no question and no trap. Tests: `Shapes` and `Starts` in `test/Guests/Damaged.cs`.
+
 ### 6. To bring back the state of one module changes a global of another that can never change, and makes its memory and table smaller
 
 **What goes wrong.** `Instance.Restore` writes every global, table and memory in the lists of the instance, also those that it imported: an old state of module B sets a `(global i32)` of module A to another number, cuts A's memory from 3 pages to 1 and A's table from 10 places to 2. No module can do any of the three.
@@ -207,6 +211,8 @@ game calls onHit(5): ok
 ```
 
 The same kind: after a stop without `Remember`, each script is an `InvalidOperationException` and no `ScriptError` (`ScriptHost.cs:479`). **Shown.**
+
+**Repaired** (2026-12-28): both are a `ScriptError` now, also when the engine cannot go back yet because another call of the store is open. What stays an `InvalidOperationException` is a mistake of the game: a script before `First`, or one inside of a value that is just being written.
 
 ### 9. Without garbage collection, a changed state hands a module an object of C# that it never got
 
@@ -265,6 +271,8 @@ victim's gold after: 984
 ```
 
 **Shown** for what follows, **only read** for the sum. Builds with `WASM_COMPILED` and `WASM_FAST_LUA` or `WASM_FAST_JAVASCRIPT`.
+
+**Repaired** (2026-12-28): `Compiled.Use` compares the length and the first 32 bytes of the SHA-512 of the file. The finding is shown in full now: a small lattice finds the last bytes for a wanted sum in [one second](../../tools/to-csharp/test/forge.py), no 2^36 steps, and the old core took such a file for `lua.wasm` and changed the victim's gold to 984. [What the C# takes as given, and why a hash](2026-12-28-which-file-it-is.md). Test: `forged.wasm` in `tools/to-csharp/test/run.sh limits`.
 
 ### 12. A module makes the game write four million warnings in one frame
 
@@ -424,6 +432,8 @@ c-lowered.wasm, as C# of to-csharp:   run(20000) = 30050848 (right: 200010000)
 
 **Shown**, build `WASM_COMPILED`.
 
+**Repaired** (2026-12-28): `tools/to-csharp` leaves each function of a module that imports `lower.clean` to the interpreter, and says why.
+
 ### 20. A module gets fuel back from a collection when `Limits.Fuel` is above about 17 thousand million
 
 **What goes wrong.** `Clean` reads the page count `top` from the module's memory as a signed `int` and then pays `Spend(top * 32L)` and `Spend(top * 64L)` for freeing; with a negative `top` that adds fuel, because `Store.Pay` subtracts without a sign check. The first charge `(uint)top * 8` traps under the default `Limits.Fuel` of 10^10, so the default is safe; a game that sets more is not.
@@ -545,7 +555,7 @@ Only read, never run, because no Unity was there: `unity/Components/UnityHttp.cs
 
 1. **`Instance.Restore` and `SavedStart` where a module holds something that is not its own**: an imported memory, table or global. Three findings (2, 6, 7) came from one afternoon there, the model of `proof/` has no imports, and each fault of this kind is one that the app meets at every later start.
 2. **The root set of the collector for translated modules** (`LoweredHeap.cs:84-93`). Findings 18 and 19 are both "a live reference lies where `Clean` does not look", and both came from reading, not from the fuzz. Any other place the tool or a host keeps a reference outside `Store.Stack` and the `own.variables` list — an exception payload across a pause, a stack owned by a heap object, an exported mutable global the game sets — is another such case, and was not tried.
-3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part.
+3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part. (2026-12-28: [Scripts.tla](../../proof/Scripts.tla) is that model.)
 4. **`UnityHttp` on real platforms.** The core checks an address as text. What leaves the device is decided by Unity's parser, by how it follows a redirect in a browser, and by its cookies, and no test here sees them (finding 13).
    **Since then:** `test/WasiHttp/addresses.sh` asks the C# of `UnityWebRequest` too, out of Unity's DLL. The JavaScript of Unity 6000.0 ends each redirect in a browser with an error when the limit is 0, as `UnityHttp` sets it (read in `WebRequest.js`). Unity's C++ on a phone is still not seen.
 5. **`Stacks.cs`**, which is days old: finding 3 is a loop that the rule about fuel names, and the same file pays for it at another place.

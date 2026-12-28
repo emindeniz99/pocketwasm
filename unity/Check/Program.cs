@@ -692,7 +692,8 @@ static class Program
         const string url = "https://example.com/event.wasm";
         byte[] file(int version) => File.ReadAllBytes(Path.Combine(modules, "event" + version + ".wasm"));
         string[] all(string end) => Directory.GetFiles("persistent", end);
-        int started = 0;
+        int started = 0,
+            marks = 0;
         string trial = null;
         Func<int, int, WasmBehaviour> go = (lowest, highest) =>
         {
@@ -705,6 +706,7 @@ static class Program
             b.Imports.Add("game", "seen", ":", c =>
             {
                 trial = all("trial-*")[0]; // it is there before the module runs
+                marks = all("trial-*").Length;
                 return 0;
             });
             b.Started += x => started++;
@@ -726,6 +728,7 @@ static class Program
         UnityWebRequest.Server[url] = file(3);
         WasmBehaviour three = go(3, 0);
         Is("version 3 ends at its start: the one before runs", runs(three), "1, asked 1");
+        Is("and 3 keeps its mark until that one has started", marks + " " + all("trial-*").Length, "2 0");
         string[] said = Lines().Split(" | ");
         Is(
             "and the Console has both",
@@ -874,6 +877,45 @@ static class Program
             runs(go(1, 1)) + Lines(),
             "nothing, asked 1Error: WebAssembly: event.wasm: could not load it from https://example.com/event.wasm: it is version 5, and Highest Version is 1"
         );
+        // A module that does nothing in its frames was good when the first one is over.
+        Scene.Clear();
+        three = new GameObject().AddComponent<WasmBehaviour>();
+        (three.Source, three.Place, three.SignedName) = (WasmSource.Url, url, "event");
+        three.Imports.Add("game", "seen", ":", c => 0);
+        Frames(4);
+        Is("kept without a Frame Function", all("*wasm-event-*").Length + " " + all("trial-*").Length, "1 0");
+        // What the device keeps belongs to the server, on whichever path the game asks it.
+        Lines();
+        foreach (
+            string place in new[] { "https://example.com/other/path/event.wasm", "https://test.example.com/event.wasm" }
+        )
+        {
+            UnityWebRequest.Server[place] = file(1);
+            UnityWebRequest.Asked = 0;
+            three = new GameObject().AddComponent<WasmBehaviour>();
+            (three.Source, three.Place, three.SignedName) = (WasmSource.Url, place, "event");
+            three.Imports.Add("game", "seen", ":", c => 0);
+            Frames(4);
+            Is("kept for " + place, runs(three), place.Contains("test") ? "1, asked 1" : "5, asked 0");
+            UnityWebRequest.Server.Remove(place);
+        }
+        // Its first frame takes longer than one of the game, and nobody knows yet how it ends.
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
+        Scene.Clear();
+        UnityWebRequest.Server[url] = file(7);
+        three = new GameObject().AddComponent<WasmBehaviour>();
+        (three.Source, three.Place, three.SignedName) = (WasmSource.Url, url, "event");
+        (three.FrameFunction, three.MillionStepsPerFrame) = ("frame", 0.1f);
+        three.Imports.Add("game", "seen", ":", c => 0);
+        Frames(4);
+        Is(
+            "in the middle of its first frame",
+            all("wasm-event-*").Length + " " + all("trial-*").Length + three.Error,
+            "0 1"
+        );
+        foreach (string left in all("*wasm-event-*"))
+            File.Delete(left);
         Scene.Clear();
     }
 #endif
@@ -2631,6 +2673,20 @@ static class Program
             play("for (;;);").Contains(" | Error: The script: the script was stopped: out of fuel"),
             true
         );
+        string phone = play(
+            "game.log([phone.language, phone.battery, phone.network].join()); phone.copy('a code'); phone.open('https://example.com');"
+                + "for (const other of ['tel:1', 'http://example.com', ' https://example.com', null]) try { phone.open(other); } catch { game.log('no ' + other); }"
+        );
+        // The script has no other way out of the game than the addresses that Phone lets through.
+        Is(
+            "the phone",
+            phone.Substring(phone.IndexOf(" | ") + 3) + " | " + GUIUtility.systemCopyBuffer,
+            "Turkish,0.5,mobile | opens https://example.com | no tel:1 | no http://example.com | no  https://example.com | no null | a code"
+        );
+        UnityEngine.Application.internetReachability = NetworkReachability.NotReachable;
+        Is("no network", play("game.log(phone.network)").EndsWith(" | none"), true);
+        UnityEngine.Application.internetReachability = NetworkReachability.ReachableViaLocalAreaNetwork;
+        Is("another network", play("game.log(phone.network)").EndsWith(" | wifi"), true);
         File.AppendAllText(Path.Combine("Assets", "heroes.txt"), "heroes.length = 1;");
         Is(
             "another library",

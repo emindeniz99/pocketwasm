@@ -67,6 +67,45 @@ module() {
   for one in "1 4 shared" "1 4"; do wasm-tools parse - -o "$out/no.wasm" <<< "(module (import \"a\" \"m\" (memory $one)) (func (export \"f\") (result i32) (i32.load (i32.const 9))))"; "$lower" -memory "$out/no.wasm" "$out/x.wasm"; node "$out/tool/lower.mjs" -memory "$out/no.wasm" "$out/y.wasm"; cmp "$out/x.wasm" "$out/y.wasm" && [ "$(wasm-tools print "$out/x.wasm" | grep "memory")" = "  (memory (;0;) 1 4)" ] || { echo "WRONG -memory: $(wasm-tools print "$out/x.wasm")"; code=1; }; done
   # And then nobody can start a thread.
   wasm-tools parse "$here/alone.wat" -o "$out/no.wasm"; node "$out/tool/lower.mjs" -memory "$out/no.wasm" "$out/x.wasm"; node "$here/alone.mjs" "$out/x.wasm" || code=1
+  # -for: what the app runs itself stays, and only that. A part that nothing replaces is refused by its name. Each line: what is in the file, "FULL" and more words or the words of an app, and what comes of it.
+  local full="simd relaxed-simd exceptions tail-calls function-references gc memories lower pause stacks-1 app" small="lower pause stacks-1 app"
+  one() { case $1 in
+    waits) wasm-tools parse "$here/../Later/files/threads.wat" ;; switches) wasm-tools parse "$here/../Later/files/switching.wat" ;; objects) cat "$out/objects.wasm" ;;
+    old) wasm-tools parse - <<< '(module (tag $t) (func (export "f") try throw $t catch $t end))' ;;
+    wide) wasm-tools parse - <<< '(module (func (export "f") (param i64) (result i64 i64) (i64.mul_wide_u (local.get 0) (local.get 0))))' ;;
+    bytes) wasm-tools parse - <<< '(module (memory (export "m") 9 9 (pagesize 1)))' ;;
+    asks) wasm-tools parse - <<< '(module (import "app" "time" (func (param i32) (result i64))))' ;;
+  esac; }
+  while IFS="|" read -r file has want; do
+    has="${has/FULL/$full}"; has="0.1.0 ${has/SMALL/$small}"; one "$file" > "$out/for.wasm"
+    if node "$out/tool/lower.mjs" -for "$has" -map "$out/for.wasm" "$out/for2.wasm" > "$out/said.txt" 2>&1; then
+      "$lower" -for "$has" "$out/for.wasm" "$out/for3.wasm"; cmp "$out/for2.wasm" "$out/for3.wasm" || code=1
+      cmp -s "$out/for.wasm" "$out/for2.wasm" && got=stays || got=changes
+    else got="$(sed 's/.*: this app has no //' "$out/said.txt")"; fi
+    [ "$got" = "$want" ] || { echo "WRONG $file for an app with \"$has\": $got, not $want: $(cat "$out/said.txt")"; code=1; }
+  done <<END
+objects|FULL|stays
+waits|FULL|changes
+waits|FULL atomics|stays
+switches|FULL|changes
+switches|FULL stack-switching|stays
+old|FULL|changes
+wide|FULL|changes
+wide|FULL compact-imports wide-arithmetic|stays
+bytes|FULL|stays
+asks|FULL|stays
+objects|SMALL|changes
+waits|SMALL|changes
+switches|SMALL|changes
+bytes|SMALL|changes
+objects|SMALL gc function-references|changes
+objects|pause app|lower
+waits|pause app|lower
+switches|lower pause app|stacks-1
+asks|lower pause|app
+END
+  # In an app with objects stack switching keeps those of the module, and a map leads back from it all the same.
+  one switches > "$out/for.wasm"; node "$out/tool/lower.mjs" -for "$full" -map "$out/for.wasm" "$out/for2.wasm"; wasm-tools validate --features all,-stack-switching "$out/for2.wasm" && [ "$(wasm-tools print "$out/for2.wasm" | grep -c "struct.new")" -gt 0 ] && [ -s "$out/for2.wasm.map" ] || { echo "WRONG stack switching in an app with objects"; code=1; }
   # What only another module could use goes with -hide.
   local strange='(module (func (export "f") (param exnref)) (table (export "t") 1 anyref) (global (export "g") exnref (ref.null exn)) (func (export "h") (result i32) (i32.const 1)))'
   refused "reference to an exception" <<< "$strange"; wasm-tools parse - -o "$out/no.wasm" <<< "$strange"; "$lower" -hide "$out/no.wasm" "$out/x.wasm"; [ "$(wasm-tools print "$out/x.wasm" | grep -o 'export "[a-z]*"' | sort | tr '\n' ' ')" = 'export "h" ' ] || { echo "WRONG -hide leaves $(wasm-tools print "$out/x.wasm" | grep export)"; code=1; }

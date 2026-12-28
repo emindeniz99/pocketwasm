@@ -48,6 +48,12 @@ def noticed(lower, folder, programs):
         return "module"
     if run(lower, "-memory", work / "alone.wasm", folder / "alone.wasm").returncode or run("node", here / "alone.mjs", folder / "alone.wasm").returncode:
         return "module"
+    # What an app with everything of 3.0 has stays, and what it has not is made of what it has.
+    full = "simd relaxed-simd exceptions tail-calls function-references gc memories"
+    for name, more, stays in ("objects", "", True), ("bytes", "", True), ("waiting", "", False), ("waiting", " atomics", True), ("stacks", "", False), ("stacks", " stack-switching", True):
+        if run(lower, "-for", full + more, "-map", folder / "for.map", work / (name + ".wasm"), folder / "for.wasm").returncode or ((folder / "for.wasm").read_bytes() == (work / (name + ".wasm")).read_bytes()) != stays or (folder / "for.map").exists() == stays:
+            return "module"
+        (folder / "for.map").unlink(missing_ok=True)
     (folder / "waits").mkdir()
     for file in (work / "waits").glob("*.wasm"):
         run(lower, file, folder / "waits" / file.name)
@@ -135,6 +141,9 @@ for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.j
     random.append(file)
 assert run("wasm-tools", "parse", here / "objects.wat", "-o", work / "objects.wasm").returncode == 0
 assert run("wasm-tools", "parse", here / "values.wat", "-o", work / "values.wasm").returncode == 0
+for name, text in ("waiting", here.parent / "Later/files/threads.wat"), ("stacks", here.parent / "Later/files/switching.wat"):
+    assert run("wasm-tools", "parse", text, "-o", work / (name + ".wasm")).returncode == 0
+assert run("wasm-tools", "parse", "-", "-o", work / "bytes.wasm", input='(module (memory (export "m") 9 9 (pagesize 1)))').returncode == 0
 assert run("wasm-tools", "parse", here / "alone.wat", "-o", work / "alone.wasm").returncode == 0
 assert run("wasm-tools", "parse", "-", "-o", work / "table.wasm", input='(module (import "a" "t" (table 1 funcref)) (type $f (func)) (type $c (cont $f)) (func $g) (elem declare func $g) (func (resume $c (cont.new $c (ref.func $g)))))').returncode == 0
 assert run("wasm-tools", "parse", project / "test/Stacks/owned.wat", "-o", work / "owned.wasm").returncode == 0

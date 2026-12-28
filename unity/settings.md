@@ -37,17 +37,17 @@ A new project gets *Tiny*. A project that has any define of the package keeps wh
 
 **No download brings a part of the engine that your app does not have.** So *Tiny* follows one rule: a part whose absence nobody sees before the release is in it. A part that your own C# needs may be missing, because without it that C# does not compile.
 
-With *Tiny* all of this can come as files, when the app is in the store already. `test/Later` of the repository builds a game first and then gives it 49 such files:
+With *Tiny* all of this can come as files, when the app is in the store already. `test/Later` of the repository builds a game first and then gives it 51 such files:
 
 | You want later | What you do before you publish it |
 |---|---|
-| plugins in Rust, C, C++ without exceptions, Zig, TinyGo, Go, AssemblyScript | nothing |
+| a plugin in any language of [our list](../docs/languages.md#what-each-needs-in-your-app) | often nothing, as for Rust, Zig and Go. [`lower.mjs -for`](../tools/lower/README.md) says so, or translates it. Java, Dart and MoonBit go through [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before |
+| a program built for threads | [`lower.mjs -memory`](../tools/lower/README.md#programs-for-threads) |
 | [scripts as text](../docs/scripts.md) in JavaScript, Lua or Python | the engine is a module too, QuickJS with 308 KB zipped. It can come [started already](../tools/started/README.md) |
 | **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | nothing: the tools do it |
 | programs that print, read the clock or keep files (WASI 0.1) | [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into the program. Or send [`wasi.wasm`](../plugins/wasi/README.md) with it, 4 KB |
 | programs of WASI 0.2 and 0.3, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |
-| plugins in Kotlin and OCaml, C++ with exceptions, Lua 5.5, modules with SIMD, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
-| plugins in Java, Dart and MoonBit | `alone.mjs`, then `lower.mjs` |
+| modules of others with SIMD, exceptions, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
 | plugins that ask a server by themselves, over `wasi:http` | the converter. The app has to name the servers: [Servers](#plugins-that-ask-a-server) |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
@@ -133,7 +133,7 @@ Your server can also know which app asks: `Module.Parts` says [what it has](../d
 | Validator, Memory in pieces, Faster on phones | 13 | yes | a wrong module is found late, a module takes more memory, phones are slower |
 | Pausing, Stacks, Services, Kept modules, Unity components | 50 | yes | a plugin cannot wait, have tasks, print or read the clock, and is asked for at each start |
 | **Files for programs** | 8 to 10 | yes | no program can keep a file, ever |
-| **Translated modules** | 4 to 7 | yes | no plugin in Kotlin, Java, Dart, OCaml or MoonBit, and no program for threads, ever |
+| **Translated modules** | 4 to 7 | yes | no plugin in [a language with objects](../docs/languages.md#what-each-needs-in-your-app), such as Kotlin, and no program for threads that waits, ever |
 | **Calls of a trap** | 5 | yes | an error of a player's phone does not say where it was |
 | SIMD, Relaxed SIMD, Exceptions, Tail calls, Objects with Typed references, Other memories | 43 | no | `lower.mjs` takes them out of a module before you publish it. It runs 1.1 to 1.4 times as long |
 | WASI | 4 | no | `alone.mjs` or `wasi.wasm` brings it |
@@ -161,16 +161,15 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 
 ## The smallest app
 
-*Tiny* adds 172 KB. Without all that it has for later it adds 105. Choose *Custom* and take away what you will never want:
+*Tiny* adds 172 KB. Without all that it has for later it adds 105. Choose *Custom* and take away what you will never want.
 
-| Take away | KB | What you give up, for as long as people have this app |
-|---|---:|---|
-| Modules from a server, with Requests of modules | 5 and 24, and 550 to 620 | the source *Url*, and plugins that ask a server |
-| Files for programs | 8 to 10 | programs that keep files. A module can still give its state to your C# |
-| Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit, and programs for threads |
-| Calls of a trap | 5 | the place of an error |
-| Stacks | 7 | async functions of components, WASI 0.3, plugins with tasks |
-| Services | 7 | programs with a `main`, script engines, and all above that needs them |
+[The table above](#every-part-with-one-question) has a "yes" for each part of *Tiny*, its KB, and what nobody can do without it, for as long as people have this app. These weigh most:
+
+- *Modules from a server*, with *Requests of modules*
+- *Files for programs*. A module can still give its state to your C#
+- *Services*, 7 KB, with which programs, script engines and *Files for programs* go too
+- *Stacks*, 7 KB: async functions of components, WASI 0.3, plugins with tasks
+- *Translated modules* and *Calls of a trap*
 
 A game that makes its modules in C# can take *Unity components* away too, 21 KB. Set *Player > Managed Stripping Level* to High, and try the whole game then: it takes code out of your other packages too. Nothing here needs a `link.xml`.
 
@@ -246,7 +245,7 @@ for all platforms, and Unity compiles once. A build script can set them too: `WA
 
 **Modules as C#** is the place for such C#. The two ticks above bring it along. For a module of your own `tools/to-csharp` of the repository writes the file, and it belongs into a folder with an Assembly Definition Reference to `WasmCore`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 
-**Translated modules** is for plugins in Kotlin, Java, Dart, OCaml or MoonBit, and for programs that were built for threads. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
+**Translated modules** is for plugins in Kotlin and [other languages with objects](../docs/languages.md#what-each-needs-in-your-app), and for programs that were built for threads. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 

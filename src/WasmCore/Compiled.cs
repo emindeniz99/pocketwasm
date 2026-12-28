@@ -9,7 +9,7 @@ namespace WasmCore
     public abstract class Compiled
     {
         // The form of what tools/to-csharp writes. Another form has another name: then a file of before is an error of the compiler, and no wrong number in a game. tools/forms.py asks for it.
-        internal const int Form1 = 1;
+        internal const int Form2 = 2;
 
         internal readonly Store S;
         internal readonly Instance I;
@@ -90,9 +90,10 @@ namespace WasmCore
         }
 
         // For the file that the functions were made from, and no other: with it, instances of the module use them.
-        internal static bool Use(Module module, int length, ulong sum, Func<Instance, Compiled> make)
+        // They take as given what the validator found in that file: which types there are, that the module has a memory, a table, and so many variables and segments of its own. In another file they would write to the variables of other modules. So a sum that somebody can forge is not enough.
+        internal static bool Use(Module module, int length, string mark, Func<Instance, Compiled> make)
         {
-            if (module.Bytes.Length != length || Sum(module.Bytes) != sum)
+            if (module.Bytes.Length != length || Mark(module.Bytes) != mark)
                 return false;
             module.IsKnown = true;
             if (HasLargeFrames)
@@ -113,13 +114,16 @@ namespace WasmCore
 #endif
         }
 
-        // Against mistakes, not against attacks: a module that has the sum of another one gets wrong results, and nothing worse.
-        internal static ulong Sum(byte[] bytes)
+        // The first half of its SHA-512, a letter for each byte. Nobody can make another file with the same.
+        internal static string Mark(byte[] file)
         {
-            ulong h = 0xCBF29CE484222325;
-            foreach (byte b in bytes)
-                h = (h ^ b) * 0x100000001B3;
-            return h;
+            var h = new Sha512();
+            h.Add(file, 0, file.Length);
+            byte[] all = h.Done();
+            var r = new char[32];
+            for (int i = 0; i < r.Length; i++)
+                r[i] = (char)all[i];
+            return new string(r);
         }
     }
 

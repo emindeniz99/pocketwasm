@@ -346,12 +346,47 @@ namespace UnityEngine
         {
             get { return "2.1"; }
         }
+
+        public static SystemLanguage systemLanguage = SystemLanguage.Turkish;
+        public static NetworkReachability internetReachability = NetworkReachability.ReachableViaCarrierDataNetwork;
+
+        public static void OpenURL(string url)
+        {
+            Debug.Log("opens " + url);
+        }
+    }
+
+    public enum SystemLanguage
+    {
+        English,
+        Turkish,
+    }
+
+    public enum NetworkReachability
+    {
+        NotReachable,
+        ReachableViaCarrierDataNetwork,
+        ReachableViaLocalAreaNetwork,
+    }
+
+    public static class Handheld
+    {
+        public static void Vibrate()
+        {
+            Debug.Log("vibrates");
+        }
+    }
+
+    public static class GUIUtility
+    {
+        public static string systemCopyBuffer { get; set; }
     }
 
     public static class SystemInfo
     {
         public static string deviceModel = "motorola moto g play",
             operatingSystem = "Android OS 14";
+        public static float batteryLevel = 0.5f;
     }
 
     public static class PlayerPrefs

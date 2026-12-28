@@ -14,9 +14,9 @@ namespace WasmCore
 	public sealed class FastQuickJs : Compiled
 	{
 		/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: 813066 bytes. Otherwise they are interpreted, and this returns false.</summary>
-		public static bool Attach(Module module) { return Use(module, 813066, 0xADFB551873AE4B6B, i => new FastQuickJs(i)); }
+		public static bool Attach(Module module) { return Use(module, 813066, "\u00CB\u0047\u0082\u0091\u006C\u004C\u00B4\u00F7\u000A\u00CA\u0099\u00E5\u00D9\u0041\u00B7\u00C9\u002B\u00F1\u00BB\u00F5\u008D\u005B\u004A\u0028\u00B4\u0018\u00E4\u00B7\u0047\u0024\u00B9\u00B7", i => new FastQuickJs(i)); }
 
-		const int form = Form1; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.
+		const int form = Form2; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.
 		internal readonly int i0;
 		internal readonly int i3;
 		internal readonly int i4;

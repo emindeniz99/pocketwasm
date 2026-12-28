@@ -20,25 +20,25 @@ if (files.length !== 2 || files.some(f => f.startsWith("-")) || !Number.isIntege
 
 const { exports: e } = (await WebAssembly.instantiate(readFileSync(new URL("lower.wasm", import.meta.url)))).instance;
 const read = (at, k) => { const [place, length] = new Uint32Array(e.memory.buffer, at + 8 * k, 2); return new Uint8Array(e.memory.buffer, place, length); };
-// All that this tool takes out of a module.
-const all = ["simd", "relaxed-simd", "exceptions", "tail-calls", "function-references", "gc", "memories"];
+// What an app may run itself, in the order of PARTS in src/module.rs.
+const all = ["simd", "relaxed-simd", "exceptions", "tail-calls", "function-references", "gc", "memories", "atomics", "stack-switching", "compact-imports", "wide-arithmetic"];
 const file = readFileSync(files[0]), name = new TextEncoder().encode(map ? basename(files[0]) : "");
 try {
-	if (parts && all.every(one => parts.includes(one))) { writeFileSync(files[1], file); console.log(files[0] + ": this app runs it as it is"); process.exit(); }
 	const at = e.room(file.length + name.length);
 	new Uint8Array(e.memory.buffer).set(file, at);
 	new Uint8Array(e.memory.buffer).set(name, at + file.length);
-	const made = e.lower(file.length, room * 16, hide | memory << 1, name.length);
-	// It would only be refused on the phone.
-	if (!WebAssembly.validate(read(made, 0))) throw new Error("a fault of tools/lower: what it made is no valid module");
+	const made = e.lower(file.length, room * 16, hide | memory << 1 | all.reduce((sum, one, i) => sum | (parts?.includes(one) ?? false) << i + 2, 0), name.length);
+	const isSame = Buffer.compare(read(made, 0), file) === 0;
+	// It would only be refused on the phone. What an app with objects runs itself may be more than V8 knows.
+	if (!isSame && !parts?.includes("gc") && !WebAssembly.validate(read(made, 0))) throw new Error("a fault of tools/lower: what it made is no valid module");
 	// What an app gives by itself, under the names of its parts.
-	for (const one of parts ? new Set(WebAssembly.Module.imports(new WebAssembly.Module(read(made, 0))).map(one => one.module)) : [])
+	for (const one of parts ? new TextDecoder().decode(read(made, 2)).split("\n") : [])
 		if (parts.includes(one)) continue;
 		else if (/^(app|lower|stacks-\d+)$/.test(one)) { console.error(files[0] + ": this app has no " + one); process.exit(1); }
 		else if (one === "http") console.log(files[0] + ": this app asks no servers, and each request is denied");
 	writeFileSync(files[1], read(made, 0));
 	if (map && read(made, 1).length) writeFileSync(files[1] + ".map", read(made, 1));
-	if (Buffer.compare(read(made, 0), file) === 0) console.log(files[0] + " needs nothing: " + files[1] + " is the same");
+	if (isSame) console.log(files[0] + " needs nothing: " + files[1] + " is the same");
 } catch (error) {
 	console.error(files[0] + ": " + (new TextDecoder().decode(read(e.said(), 0)) || error.message));
 	process.exit(1);

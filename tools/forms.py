@@ -30,7 +30,7 @@ AGREED = {
     "doors": ([("src/WasmCore/Services.cs", "const string Functions =", ";"), ("src/WasmCore/Services.cs", 'imports.Add("app", "sleep"', "c =>"), ("src/WasmCore/Imports.cs", "public const int NotThere", ";"), ("src/WasmCore/WasiHttp.cs", "public enum HttpError", "}"), ("src/WasmCore/WasiHttp.cs", "public Imports AddTo(Imports imports)", "// The bytes of its bodies")],
               "Apps that shipped answer these functions as before, and plugins are made for them: docs/doors.md. A function keeps its types and its meaning, and a new one gets a new name and has a result."),
     "compiled": ([("src/WasmCore/Compiled.cs", None, None)],
-                 "Projects have C# that to-csharp wrote before. When it would still compile and mean something else: raise Compiled.Form1, as Form2, there and in Writer.cs. An old file is an error of the compiler then."),
+                 "Projects have C# that to-csharp wrote before. When it would still compile and mean something else: raise Compiled.Form2, as Form3, there and in Writer.cs. An old file is an error of the compiler then."),
 }
 
 
