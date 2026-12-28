@@ -75,11 +75,28 @@ Stacks Suspend | src/WasmCore/Stacks.cs | Stands(d, fp + f.Frame, 4);
 Stacks Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
 Stacks Ends | src/WasmCore/Stacks.cs | internal void Remove(One one)
 Stacks GivesUp | src/WasmCore/Stacks.cs | if (one.IsOpen) Fail.Trap("the stack runs"); c.Spend(20); Remove(one);
-Stacks WaitsForAny | src/WasmCore/Stacks.cs | if (came == 0) Fail.Trap("no stack waits for the game"); if (came == 1) c.Wait().Group = this;
+Stacks WaitsForAny | src/WasmCore/Stacks.cs | if (came == 0) Fail.Trap("no stack waits for the game"); if (came == 1) { Pending wait = c.Wait(); wait.Group = this; wait.Turns = Turns; }
 Stacks Falls | src/WasmCore/Pause.cs | Lost(frames, x.Bottom * 3, depth * 3, Stack, 0);
 Stacks Falls | src/WasmCore/Stacks.cs | if (one != null) group.Remove(one);
 Stacks Done | src/WasmCore/Pause.cs | Results(f, x.At, results); x.results = results; return true;
 Stacks Slice | src/WasmCore/Pause.cs | if (depth > x.Bottom) { Hold(x); return false; }
-Stacks Run | src/WasmCore/Pause.cs | if (Group != null && Results == null && Group.Came() != 1) Results = new long[0];
+Stacks Run | src/WasmCore/Pause.cs | if (Group != null && Results == null && (Group.Turns != Turns || Group.Came() != 1)) Results = new long[0];
 Stacks StopAll | src/WasmCore/Stacks.cs | if (one != null && !one.IsOpen) Remove(one);
 Stacks Answers | src/WasmCore/Pause.cs | lock (this) { if (Results != null) Fail.State("the results are there already"); Results = results; }
+
+Shared Begins | src/WasmCore/Pause.cs | return standing == null || standing == x || AnyOrder || standing.Waits != null && (x == null || x.At < 0);
+Shared Begins | plugins/components/join/tasks.c | wait_(t->implicit = newThread(t, t->f.call->to.inst), ALWAYS, 0);
+Shared GoesOn | src/WasmCore/Pause.cs | if (Group != null && Results == null && (Group.Turns != Turns || Group.Came() != 1)) Results = new long[0];
+Shared Answers | src/WasmCore/Pause.cs | lock (this) { if (Results != null) Fail.State("the results are there already"); Results = results; }
+Shared Falls | src/WasmCore/Pause.cs | Lost(frames, x.Bottom * 3, depth * 3, Stack, 0);
+Shared Falls | src/WasmCore/Pause.cs | Lost(x.Frames, 0, x.Calls, x.Registers, x.At);
+Shared StopsAll | src/WasmCore/Stacks.cs | if (one != null && !one.IsOpen) Remove(one);
+Shared Resumes | plugins/components/join/tasks.c | if (t && turns & 15) { go(t); return 1; }
+Shared Resumes | src/WasmCore/Stacks.cs | one.Waits = null; group.Turns++;
+Shared Waits | plugins/components/join/tasks.c | for (u32 turns = 1; !resolved(t); turns++) if (!turn(turns)) waitForGame();
+Shared Waits | src/WasmCore/Stacks.cs | wait.Turns = Turns;
+Shared Ends | src/WasmCore/Stacks.cs | if (came == 0) Fail.Trap("no stack waits for the game");
+Shared Slice | src/WasmCore/Pause.cs | if (depth > x.Bottom) { Hold(x); return false; }
+Shared Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+Shared Suspends | src/WasmCore/Stacks.cs | Stands(d, fp + f.Frame, 4);
+Shared IsOver | plugins/components/join/tasks.c | static int resolved(Task *t) { return t->seen >= RETURNED; }
