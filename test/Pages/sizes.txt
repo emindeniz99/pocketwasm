@@ -15,6 +15,7 @@ plugins/extism/README.md | `Extism.cs` adds 8 KB | bench/glue.sh
 plugins/files/README.md | In a game that does not use `System.IO` at all it adds 10 KB more | bench/own-files.sh
 tools/to-csharp/README.md | All of QuickJS adds more than 1 MB | the page says how
 unity/settings.md | which adds 24 KB to a WebGL build | docs/research/2026-12-27-the-size-in-webgl.md
-unity/first-script.md | It runs the scripts and adds 276 KB to the game | gzip -9 of plugins/guests/engines/quickjs.wasm
+unity/first-script.md | It runs the scripts and adds 308 KB to the game | gzip -9 of plugins/guests/engines/quickjs.wasm
 unity/settings.md | Then the app is 550 to 620 KB smaller | docs/sizes.md: UnityWebRequest, with the C++ of Unity behind it, in an APK
 docs/sql.md | The file adds 9 KB, zipped, to a game that has scripts | docs/research/2026-12-28-sql-for-guests.md
+docs/repairs.md | The first marked function, in a game that has scripts | test/Repairs/size.sh, and docs/research/2026-12-28-repairs.md

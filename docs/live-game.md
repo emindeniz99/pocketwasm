@@ -170,6 +170,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 
 ## The week before the release
 
+- [ ] Give the functions that decide something [the line for a repair](repairs.md): prices, rewards, the button that pays. No download can add it later.
 - [ ] Play the game with the switch off, and with airplane mode on after a fresh install. It is whole without any plugin.
 - [ ] Write `{"off":true}` on the real server, with a phone, as at night. Take the time until a second phone obeys. Put it back.
 - [ ] Look at the headers: `live.json` with `Cache-Control: max-age=60`, the `.wasm` files with a year.

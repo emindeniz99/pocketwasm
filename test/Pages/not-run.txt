@@ -1,5 +1,6 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
 docs/ask-for-a-review.md | You review an engine | a text to paste, for a reviewer from outside
+docs/ask-for-a-review.md | Read src/WasmCore of this engine again | the second text to paste, for simpler code
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
 docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.sh takes it from the page and plays it with both engines
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
@@ -89,4 +90,6 @@ docs/sql.md | WITH RECURSIVE n(i) | the same test sends it, to a brake in C and 
 docs/sql.md | // GameSqlite.cs: | test/Sql/run.sh takes both classes from the page
 docs/sql.md | // OwnSqlite.cs: | the same
 docs/sql.md | var sql = new Sql(new OwnSqlite( | the same test
+docs/repairs.md | using LiveGame; | test/Repairs/run.sh takes it from the page and plays it
+docs/repairs.md | function price(item, level) | the same
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages

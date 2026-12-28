@@ -36,6 +36,7 @@ There is no release yet. The first one will have:
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
 - [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript, Lua or Python, without a compiler. It needs one tick in a new project.
 - The engines for scripts need no part of the core: no WASI for JavaScript and Python, no *Exceptions* for Lua. `scripts.AddTo(new Imports())` is all that they ask for, and `new Wasi()` around it does no harm. `Remember()` works without *Saved states*. An engine from before asks for what it asked before; take the new files.
+- [One line in a function of your game](docs/repairs.md), and a script or a plugin can answer for it in an app that is in the store. When it fails, the code of the app runs.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
 - QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. QuickJS runs scripts in half the time that the file of npm needs. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game two to five times as fast.
 - [SQL for plugins and scripts](docs/sql.md): a file to copy that lets them search in the SQLite of your game, `db.rows("SELECT id FROM hero WHERE level > ?", 10)`. They read, and write only when you allow it.
