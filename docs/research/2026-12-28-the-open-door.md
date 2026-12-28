@@ -1,76 +1,62 @@
 # The open door: what reflection finds in an app
 
-2026-12-28. A plugin of a later day can use only the functions that a game gave on the day of its release. xLua and others let a script call any method by its name. The question was whether reflection can do that in an app that Unity's IL2CPP made, and what it costs. It can. [The page](../open-door.md) says how to use it.
+2026-12-28. A plugin of a later day can use only the functions that a game gave on the day of its release. xLua and others let a script call any method by its name. Can reflection do that in an app that Unity's IL2CPP made, and what does it cost? It can. Two doors were built, and [the small one](../open-door.md) is in the package's samples.
 
-Measured with the linker, il2cpp and UnityEngine of Unity 6000.0.85f1 for Linux ([how](../../bench/README.md)), x64 for tests and times, ARM64 with `-Os` for sizes. No phone and no whole Unity project has run it.
+Measured with the linker, il2cpp and UnityEngine of Unity 6000.0.85f1 for Linux ([how](../../bench/README.md)), x64 for tests and times, ARM64 with `-Os` for sizes, zipped. No phone and no whole Unity project has run either.
+
+## Two doors
+
+| | the large one | the small one |
+|---|---|---|
+| reaches | the game, private members too, and UnityEngine by name | the game's public members |
+| also has | new objects, arrays, lists, callbacks, `Task` and coroutines, overloads by type | |
+| `OpenDoor.cs` | 901 lines | 288 lines |
+| in the app with Minimal | 72 KB, with its `link.xml` 165 | 16 KB, needs none |
+| with High | 153 KB, with its `link.xml` 305 | 14 KB, with the game's code kept 44 |
+| tests, planted faults | 375, 51 | 153, 37 |
+
+The large one is in the history: commit `54d5535fd` of 2026-12-28, "feat(csharp-wasm-core): say what each part of the open door weighs, ready to join". It went because of its size, and because its `link.xml` has to be right on the day of the release, years before anybody knows what for.
+
+**Of its 72 KB,** 176 before zipping, 62 were `List`, `Queue` and `Task` written once more for the types of the door, 25 the types for values with their generated code, 24 the door itself, 22 metadata, 21 tables of il2cpp.
+
+**`Enum.Parse` brings the calendars of .NET into an app with High.** A first cut of the small door took 95 KB there. With `Enum.GetNames`, `Enum.GetValues` and casts in place of `Enum.Parse` it takes 14.
 
 ## What the linker leaves
 
-`test/OpenDoor/strip.sh` gives a small game with a window, a bag and a script engine to UnityLinker, with *Strip Engine Code* and the list of modules that Unity's editor gives it.
+A small game with a window, a bag and a script engine, with *Strip Engine Code* and the list of modules that Unity's editor gives the linker. Public methods that stay:
 
 | | Minimal | Low | Medium | High |
 |---|---:|---:|---:|---:|
-| public methods of `Inventory` and `ShopWindow`, of 6 | 6 | 6 | 4 | 4 |
+| of the game's `Inventory` and `ShopWindow`, of 6 | 6 | 6 | 4 | 4 |
 | of `UnityEngine.CoreModule`, of 6,424 | 918 | 918 | 913 | 891 |
-| the same with the `link.xml` | 1,191 | 1,191 | 1,191 | 1,169 |
-| of Unity UI, of 1,084 | 1,084 | 1,084 | 1,013 | 1,013 |
+| the same with the large door's `link.xml` | 1,191 | 1,191 | 1,191 | 1,169 |
 
-**The surprise is the second row.** *Minimal* sounds like "all stays", and for the game it is so. Unity's own engine loses six of seven methods all the same. A window opened by its own method works without a `link.xml`, and `Time.timeScale = 0` does not.
+*Minimal* sounds like "all stays", and for the game it is so. Unity's own engine loses six of seven methods all the same. So a door to the game's classes needs no list with Minimal, and one to UnityEngine does at every level: 19 types cost 82 KB, 13 larger ones such as `Camera` and `Animator` 340 more, the whole module 2,100. `Dictionary` with `preserve="all"` alone was 125 KB, for il2cpp writes its methods once more for each kind that the app has.
 
-**What a `link.xml` weighs** is not what its length says. The first list had 30 types and all of `Dictionary`, and cost 558 KB zipped with Minimal beside the 72 KB of the file. `Dictionary` with `preserve="all"` alone was 125 KB: il2cpp writes its methods once more for each kind that the app has. `Camera`, `Animator`, `AudioSource`, `Material` and nine more were another 340. Without them the list costs 92 KB with Minimal, and no line of it stands out: from 5 KB for `Canvas` to 18 for `Object`.
-
-## What works in IL2CPP without code made before
+## Where il2cpp says yes and .NET no
 
 | | |
 |---|---|
-| private members, constants, `ref` and `out`, defaults, structs in and out, `int?`, arrays and lists of a struct, events, a `Task` with a struct | as on .NET |
-| a generic method with a type that no code uses with it | runs in 6000.0. The door says no to generic methods anyway, for a text does not say which type |
-| a field that is `readonly` | **il2cpp writes it,** .NET refuses. The door refuses |
-| a method that gives a `Span` | **il2cpp puts it into a box,** and it points at a stack that is gone. `Type.IsByRefLike` says false for `Span` there. The door asks for the name |
-| a delegate out of a method with other arguments | **il2cpp makes it,** and its first call reads a number as an address. A planted fault of this kind ended the program with a segmentation fault. The door takes exactly the type's own arguments |
-| a type's name as `Player[][][]..` with 3,000 brackets | **il2cpp read it for more than nine minutes** and took 1.7 GB. The door lets only letters, digits, `.`, `_` and `+` through, and at most 300 of them |
-| `checked((int)n)` | **il2cpp looks only whether `n` is too large.** `checked((int)-5000000000)` is -705032704, and `checked((uint)-1)` is 4294967295. `Sqlite.Int` of a sample had this fault, and has it no more |
+| `checked((int)n)` | looks only whether `n` is too large: `checked((int)-5000000000)` is -705032704. `Sqlite.Int` of a sample had this fault. The door compares `n == (int)n` |
+| a field that is `readonly` | il2cpp writes it. The door refuses |
+| a method that gives a `Span` | il2cpp puts it into a box, and it points at a stack that is gone. `Type.IsByRefLike` says false for `Span` there. The door asks for the name |
+| a type's name as `Player[][][]..` with 3,000 brackets | il2cpp read it for more than nine minutes and took 1.7 GB. The door lets only names through, up to 300 letters |
+| a delegate out of a method with other arguments | il2cpp makes it, and its first call reads a number as an address: a segmentation fault. The small door has no callbacks |
 
-## Attacks on the door
+Private members, defaults, structs, `int?`, and generic methods with a type that no code uses with them all worked there as on .NET.
 
-- **Out of it:** 37 names, among them `System.IO.File` in three spellings, `Type`, `Activator`, `Marshal` and types with NUL, blanks and brackets. Then over objects that the game holds: a `Type`, a `DirectoryInfo`, `MemberwiseClone`, `Finalize`.
-- **Over the door itself.** The first version stood in the assembly of the game, which is open: `make("WasmCore.Samples.OpenDoor", ["mscorlib"])` would have made a door to everything. It is closed now, with `Thing` and the callbacks.
-- **Around `Closed`:** `Token` was closed, and `<Token>k__BackingField` was not. It is now.
-- **With wrong values:** 10 million letters as a name, a million names of an enum, NaN, 1e300 and infinity, a list without end, an object in itself, an event 3,000 times that nobody asks for, scripts and the game calling each other without end, 40,000 wrong names in a row. Each ends in an error or a limit, and nothing stays in memory.
-- **A plugin in Rust that lets go of nothing** in 50,000 frames holds one object.
+## What a call costs
 
-375 tests. `test/Faults/door.py` plants 51 faults, five of them for il2cpp alone, and all are noticed. Five were not at first: the tests did not ask for the best of several overloads when the worst stands first, for `false` in Lua, or for an `await` of an object.
+IL2CPP for x64, `SPEED=1 test/OpenDoor/il2cpp.sh Minimal`, the best of several rounds on a shared cloud machine, one run:
 
-## What it costs to call
-
-`SPEED=1 test/OpenDoor/il2cpp.sh Minimal`, the best of several rounds on a shared cloud machine, one run. The page has the table. The call over the door takes 3.3 µs from C#, against 2.1 for a `GetMethod` with its `Invoke`, and 0.3 for an `Invoke` alone. From an interpreted script it takes 50 to 85 µs, for each value crosses as a record.
-
-IL2CPP's count of memory in use did not move with single calls, so the garbage was counted on .NET: 372 bytes for a call with two arguments, 123 for reading a field.
-
-## A smaller one, to compare
-
-`test/OpenDoor/strip/Small.cs` finds a class or an object of the scene, and reads, sets and calls public members of the game's own classes: 175 lines. It was compiled and weighed, and nobody has run or attacked it. ARM64, zipped:
-
-| | Minimal | High |
-|---|---:|---:|
-| `Small.cs`, needs no `link.xml` with Minimal and Low | 15 KB | 95 KB |
-| with the game's own code kept | 15 KB | 126 KB |
-| `OpenDoor.cs`, 901 lines, alone and with its `link.xml` | 72 and 165 KB | 153 and 305 KB |
-
-With High 100 of the 241 KB that the small one adds before zipping are mscorlib's code for dates and numbers. A game that reads a date or a number out of a text has part of it already.
-
-Where the 72 KB of `OpenDoor.cs` go with Minimal, of 176 KB before zipping:
-
-| | KB |
+| `Inventory.Add("key", 1)` | |
 |---|---:|
-| `List`, `Queue`, `Task` and others, written once more for the types of the door, mostly for the struct `Value` | 62 |
-| `Thing`, `Argument` and `Value`, with what the generator writes for them | 25 |
-| `OpenDoor` and the callbacks | 24 |
-| metadata: names and types | 22 |
-| tables of il2cpp | 21 |
+| from C# itself | 0.06 µs |
+| over a kept `MethodInfo` | 0.2 µs |
+| over one that is looked for each time | 1.9 µs |
+| over the small door, from C# | 4.5 µs |
+| from JavaScript, Lua over a class with `[Guest]` | 1.6, 2.0 µs |
+| from JavaScript, Lua over the small door | 61, 39 µs |
+| reading a number over it | 10 µs |
 
-## Left out
-
-- **Generic types and methods by a text.** A plugin can use a list that the game has, and cannot make a new `List<Item>`. `makeArray` makes an array.
-- **Functions with a result as callbacks.** The game would wait for the guest within its own call.
-- **A door from the engine's core.** It would be a tick, and then each game has it by accident.
+The small door looks for each member anew and keeps nothing. From a script most of the time goes into the records that carry the values.

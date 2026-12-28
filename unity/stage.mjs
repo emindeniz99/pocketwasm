@@ -53,7 +53,6 @@ put("src/WasmCore/Checks.cs", "Components/Checks.cs"); put("tools/sign.mjs", "To
 all("unity/Samples", "Samples~"); files.delete("Samples~/build.sh");
 // The event of the scripts' own sample, with the C# that goes with it. The names end in .txt so that no package for TypeScript takes them.
 for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/WasmCore/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));
-put("src/WasmCore/Checks.cs", "Samples~/OpenDoor/Checks.cs");
 for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samples~/Event/${one}.txt`);
 put("plugins/wasi/wasi.c", "Samples~/Wasi/wasi.c.txt");
 // The file system of the class Services: a game whose programs have files takes this one along, or loads it from a server.

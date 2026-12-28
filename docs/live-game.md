@@ -195,7 +195,7 @@ A plugin of a later day can use what your game gives today. Go through this list
 - [ ] **Numbers for you:** send a name and some values to your analytics.
 - [ ] **The phone:** language, battery, network, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these six for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
 - [ ] **One function with a name and a text,** such as `ask(name, json)`, which today answers "unknown". An app that you update later can put something behind it, and plugins can ask for it without a new type.
-- [ ] **Or all of the game at once,** for plugins and scripts of your own team alone: [the open door](open-door.md) finds each class by its name, for 165 KB with *Minimal*. It is a file to copy, and what stays in the app for it is a list that you write before the release.
+- [ ] **What nobody foresees:** [the open door](open-door.md), a file to copy, lets plugins and scripts of your own team find each class of the game by its name, for 16 KB.
 
 [The host for events](../tools/scripts/docs/building-blocks.md) has most of them as interfaces, and `has(name)` tells an event what this app can do.
 

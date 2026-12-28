@@ -9,7 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/uni
 [ "${ARCH:-x64}" = x64 ] || export SLOWER=20
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; export OPT="${OPT:--O3}"
 ticks="${TICKS-WASM_SIGNATURES}"
-[ $# -gt 0 ] || set -- spec random safety phones stacks use wasi components programs http more converter tasks guests repairs lower later open-door
+[ $# -gt 0 ] || set -- spec random safety phones stacks use wasi components programs http more converter tasks guests repairs lower later open-door open-door
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
   { echo "-define:$ticks"; sources "$here/$2" | grep -v -e /programs/ -e /wrong/ -e /page/; case $1 in objects) echo "-define:TRANSLATED"; echo "$here/Safety/Atomics.cs"; echo "$here/Safety/Build.cs" ;; use | together) echo "$here/Safety/Build.cs" ;; wasi) echo "$here/Safety/Build.cs"; echo "$here/../plugins/files/RealFolder.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" ;; more) sources "$here/../plugins/components/host" ;; guests) generator ;; repairs) generator; echo "$here/../samples/repairs/Repairs.cs"; ls "$made"/*.cs ;; programs) echo "$here/Wasi/Raw.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"

@@ -1,47 +1,6 @@
-// Before your scripts: app.class("Inventory").Add("key", 3) in place of door.typeOf("Inventory").call("Add", [{ text: "key" }, { whole: 3 }]).
-var app = (() => {
-  const of = new WeakMap(), made = new WeakMap(), kinds = new Map();
-  const put = v =>
-    v == null ? {} : typeof v === 'string' ? { text: v } : typeof v === 'boolean' ? { yes: v }
-    : typeof v === 'bigint' || Number.isSafeInteger(v) ? { whole: v } : typeof v === 'number' ? { number: v }
-    : { object: of.get(v) ?? fail(`the game takes no ${typeof v}`) };
-  const get = v => v.object ? wrap(v.object) : v.text ?? v.whole ?? v.number ?? v.yes ?? null;
-  const fail = why => { throw new TypeError(why); };
-  function wrap(thing) {
-    if (!thing) return null;
-    if (made.has(thing)) return made.get(thing);
-    // What a member is stays the same for a class, so the game is asked once. Its methods are made once.
-    const type = thing.typeName, methods = new Map();
-    let known = kinds.get(type);
-    if (!known) kinds.set(type, known = new Map());
-    const p = new Proxy({}, {
-      get(_, name) {
-        // An await asks each object for then.
-        if (typeof name === 'symbol' || name === 'then') return undefined;
-        if (name === 'items') return n => thing.items(n ?? 1000).map(get);
-        if (name === 'put') return (i, v) => thing.setItem(i, put(v));
-        if (name === 'wait') return async () => get(await thing.wait());
-        if (name === 'callAll') return (m, ...a) => thing.callAll(m, a.map(put)).map(get);
-        const method = methods.get(name);
-        if (method) return method;
-        let what = known.get(name);
-        if (what === undefined) known.set(name, what = thing.what(name));
-        if (what !== 'method') return get(thing.get(name));
-        const call = (...a) => get(thing.call(name, a.map(put)));
-        methods.set(name, call);
-        return call;
-      },
-      set(_, name, value) { thing.set(name, put(value)); return true; },
-    });
-    of.set(p, thing);
-    made.set(thing, p);
-    return p;
-  }
-  return {
-    class: name => wrap(door.typeOf(name)),
-    find: (path, type) => wrap(door.find(path, type ?? null)),
-    make: (type, ...a) => wrap(door.make(type, a.map(put))),
-    array: (type, items) => wrap(door.makeArray(type, items.map(put))),
-    callback: () => wrap(door.callback()),
-  };
-})();
+// Before your scripts: call(Inventory, 'Add', 'key', 3) in place of Inventory.call('Add', [{ text: 'key' }, { number: 3 }]).
+const put = v => v == null ? {} : { [{ string: 'text', number: 'number', boolean: 'yes' }[typeof v] ?? 'object']: v };
+const take = v => v.object ?? v.text ?? v.number ?? v.yes ?? null;
+const get = (thing, member) => take(thing.get(member));
+const set = (thing, member, v) => thing.set(member, put(v));
+const call = (thing, method, ...a) => take(thing.call(method, a.map(put)));

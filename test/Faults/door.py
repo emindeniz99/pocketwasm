@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """door.py [-name TEXT]: plants the faults of faults-door.txt in copies of unity/Samples/OpenDoor and looks whether test/OpenDoor notices them, on .NET or, for those that begin with "il2cpp", as a program of il2cpp with the stripping level High. Ends with 1 when one gets through.
 
-About ten minutes. What it needs: test/OpenDoor/run.sh and il2cpp.sh.
+About five minutes. What it needs: test/OpenDoor/run.sh and il2cpp.sh.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -42,9 +42,6 @@ def notice(fault):
         return "MISPLACED: stands there %d times" % len(places)
     (a, b), = places
     code = code[:a] + new + code[b:]
-    # For a fault that keeps something.
-    if "kept.Add" in new:
-        code = code.replace("readonly Dictionary<Type, Thing> types", "readonly List<object> kept = new List<object>(); readonly Dictionary<Type, Thing> types")
     path.write_text(code, encoding="utf-8")
     try:
         if name.startswith("il2cpp"):

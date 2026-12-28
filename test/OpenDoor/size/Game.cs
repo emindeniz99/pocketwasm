@@ -1,4 +1,4 @@
-// A small game that knows nothing of plugins but how to start one. strip.sh looks at what Unity's linker leaves of it and of UnityEngine.
+// A small game that knows nothing of plugins but how to start one. size.sh weighs the door in it.
 using System;
 using System.Collections;
 using System.Collections.Generic;

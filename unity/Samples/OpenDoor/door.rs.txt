@@ -1,28 +1,9 @@
-// Before your plugin: argument lists as args!["key", 3]. The rest is what wit_bindgen makes of door.wit, which Tools > WebAssembly > Write Files For Guests writes.
+// Before your plugin. The rest is what wit_bindgen makes of door.wit, which Tools > WebAssembly > Write Files For Guests writes.
 wit_bindgen::generate!({ path: "door.wit", world: "guest" });
-pub use guest::door::door::{callback, find, make, make_array, type_of, Argument, Thing, Value};
+use guest::door::door::{find, type_of, Thing, Value};
 
-const NONE: Argument<'static> = Argument { text: None, whole: None, number: None, yes: None, object: None };
-impl From<&str> for Argument<'_> {
-    fn from(v: &str) -> Self { Argument { text: Some(v.into()), ..NONE } }
-}
-impl From<i64> for Argument<'_> {
-    fn from(v: i64) -> Self { Argument { whole: Some(v), ..NONE } }
-}
-impl From<f64> for Argument<'_> {
-    fn from(v: f64) -> Self { Argument { number: Some(v), ..NONE } }
-}
-impl From<bool> for Argument<'_> {
-    fn from(v: bool) -> Self { Argument { yes: Some(v), ..NONE } }
-}
-impl<'a> From<&'a Thing> for Argument<'a> {
-    fn from(v: &'a Thing) -> Self { Argument { object: Some(v), ..NONE } }
-}
-
+const NONE: Value = Value { text: None, number: None, yes: None, object: None };
+fn text(v: &str) -> Value { Value { text: Some(v.into()), ..NONE } }
+fn number(v: f64) -> Value { Value { number: Some(v), ..NONE } }
 /// The object of an answer, or an error for a number, a text or null.
-pub fn thing(v: Value) -> Result<Thing, String> {
-    v.object.ok_or_else(|| "the game gave no object".into())
-}
-
-#[macro_export]
-macro_rules! args { ($($a:expr),*) => { &[$($crate::Argument::from($a)),*] } }
+fn thing(v: Value) -> Result<Thing, String> { v.object.ok_or_else(|| "the game gave no object".into()) }

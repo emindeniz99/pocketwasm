@@ -1,21 +1,12 @@
 // A game that knows nothing of the door, as it stands in the shops. No line of it is for the test, but the names of what tries to break it say so.
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Threading.Tasks;
 using UnityEngine;
 
 public enum Rarity
 {
     Common,
     Rare = 5,
-}
-
-[Flags]
-public enum Days
-{
-    Monday = 1,
-    Friday = 2,
 }
 
 public static class Inventory
@@ -31,15 +22,6 @@ public static class Inventory
     public static int Count(string item)
     {
         return bag.TryGetValue(item, out int have) ? have : 0;
-    }
-
-    public static bool TryTake(string item, int count, out int left)
-    {
-        left = Count(item) - count;
-        if (left < 0)
-            return false;
-        bag[item] = left;
-        return true;
     }
 }
 
@@ -68,23 +50,12 @@ public sealed class Player : Person
     public string Title { get; set; } = "Knight";
     public string Token { get; set; } = "secret";
     public Rarity Rank = Rarity.Common;
-    public Days Plays { get; set; }
-    public Vector3 Home = new Vector3(1, 2, 3);
     public int? Pet = 3;
     public object Any = "x";
+    public (int, int) Pair = (1, 2);
     public Player Friend;
-    public string[] Friends = { "Ada", "Bob" };
-    public List<int> Scores = new List<int> { 5, 6 };
-    public Dictionary<string, int> Coins = new Dictionary<string, int> { { "gold", 4 } };
-    public event Action<int> LevelUp;
-    public event Action Won;
-    public Action<Vector3> Moved;
-    public Func<int> Asks;
-    public Action<string, Rarity> Found;
-    public DateTime Since = new DateTime(2020, 1, 2);
     public Type Secret = typeof(System.IO.File);
     public System.IO.DirectoryInfo Folder = new System.IO.DirectoryInfo(".");
-    public Action<int> OnNumber;
     public int Written
     {
         set { Level = value; }
@@ -93,41 +64,6 @@ public sealed class Player : Person
     public override string Kind()
     {
         return "player";
-    }
-
-    public void Rise()
-    {
-        Level++;
-        LevelUp?.Invoke(Level);
-        Won?.Invoke();
-        Moved?.Invoke(Home);
-        Found?.Invoke("key", Rarity.Rare);
-    }
-
-    // The one that fits least stands first.
-    public string Take(object what)
-    {
-        return "object";
-    }
-
-    public string Take(double what)
-    {
-        return "double";
-    }
-
-    public string Take(long what)
-    {
-        return "long";
-    }
-
-    public string Take(int what)
-    {
-        return "int";
-    }
-
-    public string Take(string what)
-    {
-        return "string";
     }
 
     // One name, five methods.
@@ -156,17 +92,17 @@ public sealed class Player : Person
         return who == null ? "nobody" : "player";
     }
 
-    public Vector3 Go(Vector3 by, long l, byte b, decimal m, int? n, char c, bool yes, double d)
-    {
-        return new Vector3(by.x + l, b + (float)m, n ?? -1);
-    }
-
-    public void Turn(ref int a, ref Vector3 v, out string s)
+    public void Turn(ref int a)
     {
         a++;
-        v.x += a;
-        s = "out" + a;
     }
+
+    public string Two(string a, string b)
+    {
+        return a + "," + b;
+    }
+
+    public string Bad => Friend.Friend.Title;
 
     public T Same<T>(T what)
     {
@@ -198,80 +134,24 @@ public sealed class Player : Person
         return new IntPtr(1234);
     }
 
-    public Task<int> Ask()
-    {
-        return Answer.Task;
-    }
-
-    public readonly TaskCompletionSource<int> Answer = new TaskCompletionSource<int>();
-
-    public async Task Later(bool fails)
-    {
-        await Answer.Task;
-        if (fails)
-            throw new InvalidOperationException("too late");
-    }
-
-    public Task<Vector3> Place3()
-    {
-        return Task.FromResult(new Vector3(4, 5, 6));
-    }
-
-    public IEnumerator Walk(bool fails)
-    {
-        Level = 100;
-        yield return null;
-        Level = 200;
-        if (fails)
-            throw new InvalidOperationException("fell");
-    }
-
-    public IEnumerable<int> Endless()
-    {
-        for (int i = 0; ; i++)
-            yield return i;
-    }
-
-    public ulong Large()
-    {
-        return ulong.MaxValue;
-    }
-
     public Func<string, string> Plugin;
 
     public string AskPlugin(string text)
     {
         return Plugin(text);
     }
-
-    public Player Loop()
-    {
-        Friend = this;
-        return this;
-    }
-
-    public int Sum(params int[] all)
-    {
-        int sum = 0;
-        foreach (int one in all)
-            sum += one;
-        return sum;
-    }
 }
 
 public class Numbers
 {
-    public sbyte SByte;
+    public static Numbers One = new Numbers();
     public byte Byte;
     public short Short;
-    public ushort UShort;
     public int Int;
     public uint UInt;
     public long Long;
-    public ulong ULong;
     public decimal Decimal;
     public float Float;
-    public char Char;
 }
 
 public ref struct OnlyOnStack
@@ -279,9 +159,20 @@ public ref struct OnlyOnStack
     public int A;
 }
 
+public struct Score
+{
+    public int Points;
+}
+
+public class Nobody : MonoBehaviour { }
+
+public class Never { }
+
 public class Holder
 {
-    public OnlyOnStack Give()
+    public static Score Copy { get; set; }
+
+    public static OnlyOnStack Give()
     {
         return default;
     }
@@ -289,7 +180,7 @@ public class Holder
 
 public class ShopWindow : MonoBehaviour
 {
-    public Label price;
+    public Label Price;
     public string OpenedAt = "";
 
     public void Open(string tab)
@@ -301,5 +192,5 @@ public class ShopWindow : MonoBehaviour
 
 public class Label : MonoBehaviour
 {
-    public string text { get; set; } = "5 €";
+    public string Text { get; set; } = "5 €";
 }

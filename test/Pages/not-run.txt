@@ -87,4 +87,4 @@ docs/repairs.md | using LiveGame; | test/Repairs/run.sh takes it from the page a
 docs/repairs.md | function price(item, level) | the same
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages
 docs/open-door.md | An event three years later. | test/OpenDoor/run.sh runs it: unity/Samples/OpenDoor/later.js.txt
-docs/open-door.md | var door = new OpenDoor(); | test/OpenDoor/Program.cs gives the door in these ways
+docs/open-door.md | scripts.Give(new OpenDoor()); | test/OpenDoor/Program.cs gives the door in these two ways

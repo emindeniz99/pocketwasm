@@ -105,7 +105,7 @@ bit32 = {
 |---|---|
 | `10 / 2` is `5.0` in a text, from Lua 5.3 on | `10 // 2` is `5`. MoonSharp and LuaJIT write `5` |
 | A `for` cannot change its own variable, from 5.5 on | take a local one |
-| `CS.UnityEngine...` of xLua | a class with `[Guest]` that offers what scripts may do. Or [the open door](open-door.md), for all classes by their names |
+| `CS.UnityEngine...` of xLua | a class with `[Guest]` that offers what scripts may do. For what nobody foresaw, [the open door](open-door.md) finds the game's own classes by their names |
 | MoonSharp's `json`, `string.startsWith`, `\|x\| x + 1` | write them in Lua, or give a function of C# |
 | `require`, `io`, `os`, `debug`, `setfenv` | not there. Run several files one after the other: they share their globals |
 

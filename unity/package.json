@@ -34,7 +34,7 @@
     },
     {
       "displayName": "Open door",
-      "description": "Files to copy, no scene: your own plugins and scripts can use any class of your game by its name, also years later. Read docs/open-door.md of the repository first. Needs the tick One class for all guests.",
+      "description": "A file to copy, no scene: your own plugins and scripts find the classes of your game by their names, also years later. Read docs/open-door.md of the repository first. Needs the tick One class for all guests.",
       "path": "Samples~/OpenDoor"
     },
     {
