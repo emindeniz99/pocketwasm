@@ -18,6 +18,8 @@ cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-test
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 work = Path(tempfile.mkdtemp(prefix="faults.", dir=cache / "lower"))
 TICKS = "TRANSLATED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
+# What a fault in a core with objects of its own begins with.
+FULL = "with all parts: "
 # Of the official tests those that are about something that is translated.
 FILES = "br_on_null call_indirect call_ref data elem exceptions_throw exceptions_throw_ref exceptions_try_table gc_array gc_array_copy gc_array_fill gc_array_init_data gc_array_init_elem gc_array_new_data gc_array_new_elem gc_br_on_cast gc_br_on_cast_fail gc_extern gc_i31 gc_ref_cast gc_ref_eq gc_ref_test gc_struct gc_type-subtyping memory64_memory64 memory64_memory_grow64 multi-memory_load0 multi-memory_memory_copy0 multi-memory_memory_grow multi-memory_store1 multi-memory_traps0 multi-memory_memory-multi ref_null return_call return_call_indirect return_call_ref simd_simd_address simd_simd_i8x16_arith simd_simd_i16x8_arith simd_simd_memory-multi simd_simd_store table table_grow".split()
 
@@ -26,10 +28,10 @@ def run(*command, **more):
     return subprocess.run([str(x) for x in command], capture_output=True, text=True, **more)
 
 
-def programs(folder, source):
+def programs(folder, source, ticks=TICKS, some=(("lower", "Lower"), ("random", "Random"), ("spec", "Spec"), ("stacks", "Stacks"))):
     """The test programs with a core. None, or what the compiler says."""
-    for name, project_folder in (("lower", "Lower"), ("random", "Random"), ("spec", "Spec"), ("stacks", "Stacks")):
-        r = run("dotnet", "build", source / "test" / project_folder, "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", '-p:Ticks="%s"' % TICKS, "-o", folder / name)
+    for name, project_folder in some:
+        r = run("dotnet", "build", source / "test" / project_folder, "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", '-p:Ticks="%s"' % ticks, "-o", folder / name)
         if r.returncode:
             return r.stdout[:500]
     return None
@@ -54,6 +56,10 @@ def noticed(lower, folder, programs):
         if run(lower, "-for", full + more, "-map", folder / "for.map", work / (name + ".wasm"), folder / "for.wasm").returncode or ((folder / "for.wasm").read_bytes() == (work / (name + ".wasm")).read_bytes()) != stays or (folder / "for.map").exists() == stays:
             return "module"
         (folder / "for.map").unlink(missing_ok=True)
+    for k in range(4):
+        run(lower, work / "order.wasm", folder / ("order%d.wasm" % k))
+    if len({(folder / ("order%d.wasm" % k)).read_bytes() for k in range(4)}) > 1:
+        return "module"
     (folder / "waits").mkdir()
     for file in (work / "waits").glob("*.wasm"):
         run(lower, file, folder / "waits" / file.name)
@@ -90,9 +96,16 @@ def one(fault):
             shutil.copytree(project / "src/WasmCore", folder / "src/WasmCore", ignore=shutil.ignore_patterns("obj", "bin"))
             shutil.copytree(project / "test", folder / "test", ignore=shutil.ignore_patterns("obj", "bin"))
             plant(folder / "src/WasmCore" / file, old, new)
+            if name.startswith(FULL):
+                problem = programs(folder / "programs", folder, "", (("lower", "Lower"),))
+                run(good, work / "objects.wasm", folder / "objects.wasm")
+                r = run("dotnet", folder / "programs/lower/lower.dll", folder / "objects.wasm", work / "values.wasm")
+                return name, "does not compile: " + problem if problem else "objects" if r.returncode else None
             problem = programs(folder / "programs", folder)
             return name, "does not compile: " + problem if problem else noticed(good, folder, folder / "programs")
         shutil.copytree(project / "tools/lower", folder / "tool", ignore=shutil.ignore_patterns("target"))
+        # Cargo takes the folders of one worker for one project, and a build.rs with its old date for the one that it ran before, which may have had a fault.
+        (folder / "tool/build.rs").touch()
         plant(folder / "tool" / (file if file == "build.rs" else "src/" + file), old, new)
         if file == "lib.rs":  # what only the module of the tool has
             r = run(folder / "tool/build.sh", folder / "out", env={**os.environ, "TESTS": folder})
@@ -134,6 +147,8 @@ for name, file, old, _ in faults:
         sys.exit("%s: %s has no such place any more: %s" % (name, file, old))
 if len(sys.argv) > 1:
     faults = [f for f in faults if any(x in f[0] for x in sys.argv[1:])]
+# Those of the project are made anew each time.
+assert run("python3", project / "test/Spec/prepare.py", "own", "old").returncode == 0
 random = []
 for k, (script, parts, count) in enumerate((("objects.js", "", 300), ("objects.js", "simd exceptions", 300), ("make.js", "simd tail exceptions memories", 300), ("make.js", "exceptions", 300), ("make.js", "simd operations", 30), ("make.js", "tail", 1500), ("make.js", "atomics operations", 30))):
     file = work / ("random%d.txt" % k)
@@ -144,6 +159,7 @@ assert run("wasm-tools", "parse", here / "values.wat", "-o", work / "values.wasm
 for name, text in ("waiting", here.parent / "Later/files/threads.wat"), ("stacks", here.parent / "Later/files/switching.wat"):
     assert run("wasm-tools", "parse", text, "-o", work / (name + ".wasm")).returncode == 0
 assert run("wasm-tools", "parse", "-", "-o", work / "bytes.wasm", input='(module (memory (export "m") 9 9 (pagesize 1)))').returncode == 0
+assert run("wasm-tools", "parse", here / "order.wat", "-o", work / "order.wasm").returncode == 0
 assert run("wasm-tools", "parse", here / "alone.wat", "-o", work / "alone.wasm").returncode == 0
 assert run("wasm-tools", "parse", "-", "-o", work / "table.wasm", input='(module (import "a" "t" (table 1 funcref)) (type $f (func)) (type $c (cont $f)) (func $g) (elem declare func $g) (func (resume $c (cont.new $c (ref.func $g)))))').returncode == 0
 assert run("wasm-tools", "parse", project / "test/Stacks/owned.wat", "-o", work / "owned.wasm").returncode == 0

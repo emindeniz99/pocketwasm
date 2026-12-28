@@ -56,6 +56,8 @@ stacks() {
 module() {
   "$here/../../tools/lower/build.sh" "$out/tool"; wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"; "$lower" -hide -room 1 -map "$out/want.map" "$out/objects.wasm" "$out/want.wasm"
   node "$out/tool/lower.mjs" -hide -room 1 -map "$out/objects.wasm" "$out/node.wasm"; cmp "$out/want.wasm" "$out/node.wasm" || code=1; cmp "$out/want.map" "$out/node.wasm.map" || code=1
+  # The program takes another order for its hash tables each time, and that may not show.
+  wasm-tools parse "$here/order.wat" -o "$out/order.wasm"; for one in objects order; do for k in 1 2 3; do "$lower" "$out/$one.wasm" "$out/$one-$k.wasm"; cmp "$out/$one-1.wasm" "$out/$one-$k.wasm" || code=1; done; done
   # A large file, for which the memory of the tool grows by more than its usual step.
   python3 -c 'print("(module (memory 16) (tag $t) (func (throw $t)) (data (i32.const 0) \"" + "x" * 900000 + "\"))")' | wasm-tools parse - -o "$out/large.wasm"; "$lower" "$out/large.wasm" "$out/want.wasm"; node "$out/tool/lower.mjs" "$out/large.wasm" "$out/node.wasm"; cmp "$out/want.wasm" "$out/node.wasm" || code=1
   # A module that needs nothing stays as it is.

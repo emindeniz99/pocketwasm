@@ -17,9 +17,11 @@ from pathlib import Path
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 if sys.argv[1:2] in (["-h"], ["-help"], ["--help"]):
     sys.exit(__doc__)
@@ -119,16 +121,27 @@ clean = False  # While nothing is planted a test that fails says why.
 
 
 def run(*command, system=""):
-    """True when the test passes."""
-    try:
-        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=600 if command[0].name == "files.dll" else 150, env={**LIMITED, **({"DOTNET_GCHeapHardLimit": "0x200000000"} if command[0].name == "branches.dll" else {}), **({"FILES_WASM": str(system)} if system else {})}, text=True, errors="replace")
-        if r.returncode and clean:
-            print("  " + " ".join(Path(str(x)).name for x in command) + ":\n" + (r.stdout + r.stderr)[-2000:], file=sys.stderr, flush=True)
-        return r.returncode == 0
-    except subprocess.TimeoutExpired:
-        # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
-        print("  too long: " + " ".join(Path(str(x)).name for x in command), file=sys.stderr, flush=True)
-        return False
+    """True when the test passes. One that prints without an end is stopped: with a fault some do, and their text once took all memory of the machine."""
+    names = " ".join(Path(str(x)).name for x in command)
+    with tempfile.TemporaryFile() as said:
+        p = subprocess.Popen([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], stdout=said, stderr=said, start_new_session=True, env={**LIMITED, **({"DOTNET_GCHeapHardLimit": "0x200000000"} if command[0].name == "branches.dll" else {}), **({"FILES_WASM": str(system)} if system else {})})
+        end = time.monotonic() + (600 if command[0].name == "files.dll" else 150)
+        while True:
+            try:
+                p.wait(1)
+                break
+            except subprocess.TimeoutExpired:
+                isLong = os.fstat(said.fileno()).st_size > 50_000_000
+                if isLong or time.monotonic() > end:
+                    os.killpg(p.pid, signal.SIGKILL)
+                    p.wait()
+                    # With a fault that never ends this is right. With many of them the machine is too slow, and faults count as noticed that nobody noticed.
+                    print("  %s: %s" % ("prints without an end" if isLong else "too long", names), file=sys.stderr, flush=True)
+                    return False
+        if p.returncode and clean:
+            said.seek(max(0, said.seek(0, os.SEEK_END) - 2000))
+            print("  " + names + ":\n" + said.read().decode(errors="replace"), file=sys.stderr, flush=True)
+        return p.returncode == 0
 
 
 def judge(*fault):

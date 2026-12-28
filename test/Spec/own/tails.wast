@@ -45,3 +45,46 @@
 )
 (assert_return (invoke "at" (i32.const 0) (i32.const 100000)) (i32.const 7))
 (assert_trap (invoke "at" (i32.const 2) (i32.const 0)) "uninitialized element")
+
+;; Each way to fill a table alone, for one of them hides what is wrong with another.
+
+;; table.init.
+(module
+  (type $f (func (param i32) (result i32)))
+  (table $t 4 funcref)
+  (elem $later func $down $seven)
+  (func $seven (type $f) (i32.const 7))
+  (func $down (type $f) (return_call_indirect $t (type $f) (i32.sub (local.get 0) (i32.const 1)) (i32.add (i32.const 2) (i32.eqz (local.get 0)))))
+  (func (export "at") (param i32 i32) (result i32) (return_call_indirect $t (type $f) (local.get 1) (local.get 0)))
+  (func (export "fill") (table.init $t $later (i32.const 2) (i32.const 0) (i32.const 2)))
+)
+(assert_return (invoke "fill"))
+(assert_return (invoke "at" (i32.const 2) (i32.const 50)) (i32.const 7))
+
+;; table.copy.
+(module
+  (type $f (func (param i32) (result i32)))
+  (table $t 4 funcref)
+  (table $from 2 funcref)
+  (elem (table $from) (i32.const 0) func $down $seven)
+  (func $seven (type $f) (i32.const 7))
+  (func $down (type $f) (return_call_indirect $t (type $f) (i32.sub (local.get 0) (i32.const 1)) (i32.add (i32.const 2) (i32.eqz (local.get 0)))))
+  (func (export "at") (param i32 i32) (result i32) (return_call_indirect $t (type $f) (local.get 1) (local.get 0)))
+  (func (export "fill") (table.copy $t $from (i32.const 2) (i32.const 0) (i32.const 2)))
+)
+(assert_return (invoke "fill"))
+(assert_return (invoke "at" (i32.const 2) (i32.const 50)) (i32.const 7))
+
+;; A place that is a sum with a global of somebody else, 666.
+(module
+  (type $f (func (param i32) (result i32)))
+  (import "spectest" "global_i32" (global $theirs i32))
+  (table $t 4 funcref)
+  (elem (table $t) (offset (i32.sub (global.get $theirs) (i32.const 664))) func $down $seven)
+  (func $seven (type $f) (i32.const 7))
+  (func $down (type $f) (return_call_indirect $t (type $f) (i32.sub (local.get 0) (i32.const 1)) (i32.add (i32.const 2) (i32.eqz (local.get 0)))))
+  (func (export "at") (param i32 i32) (result i32) (return_call_indirect $t (type $f) (local.get 1) (local.get 0)))
+  (func (export "fill"))
+)
+(assert_return (invoke "fill"))
+(assert_return (invoke "at" (i32.const 2) (i32.const 50)) (i32.const 7))
