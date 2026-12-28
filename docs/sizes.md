@@ -13,6 +13,8 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 |---|---|---:|---:|
 | **Full**, all of WebAssembly 3.0 | `FULL` | 227621 | 222688 |
 | **Tiny**, which a new project has | `TINY` | 169781 | 164201 |
+| Tiny, in a game that asks no server | `OFFLINE` | 140600 | 130200 |
+| The smallest: that, without all that Tiny has for later | `LEAN` | 105000 | 100000 |
 
 | What a game saves without it | Symbol | Minimal | High |
 |---|---|---:|---:|
