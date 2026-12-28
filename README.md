@@ -69,7 +69,6 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 | to write a plugin in Rust for a game that others make | [A plugin without the game](docs/rust-plugin.md) |
 | to run a whole program with a `main` | [In .NET](docs/net.md#a-program-with-a-main), [in Unity](unity/README.md#use), [with files](unity/settings.md#files-of-a-program) |
 | SQLite, HarfBuzz, Rapier in 2D and others, ready from npm | [Ready programs](docs/ready-programs.md) |
-| plugins and scripts that search in the database of your game | [SQL](docs/sql.md) |
 | a component, a `.wasm` file whose functions take texts and lists | [Components](docs/components.md), [35 that others published](docs/ready-components.md) |
 | a plugin of Extism | [plugins/extism](plugins/extism/README.md) |
 | **the game around it** | |
