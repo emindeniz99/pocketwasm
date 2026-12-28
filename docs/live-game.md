@@ -123,6 +123,8 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 - From your server: keep the `Module` that the `Loader` gave, in a field that outlives the scene.
 - Before the first start, on another thread: `var module = new Module(file); new JzScript(module, functions).Prepare();`. When it is done, `new JzScript(module, functions)` on the thread of the game finds all code ready. Unity's own objects belong to the thread of the game, so take `asset.Module` there and hand it over.
 
+**An engine for scripts** takes 100 ms of a cheap phone to start. In the middle of a game let it take [many frames](../unity/first-script.md#without-a-stutter). That is C# of your game, so have it in the app from the first day.
+
 **The first window after a start** costs Unity something too, whatever your event does. Get it behind your loading screen: show one window as your events have it for two frames, with its font, a picture and a button, and hide it. On a Moto G Play the first window of Unity UI took 67 ms in one frame, and the first one of `OnGUI` 0.8 seconds. The demo game of `samples/scripts` draws with `OnGUI`, so its first event stands still that long; your windows should not be made with it. The event itself takes 34 ms the first time and 4 ms later ([measured](research/2026-12-28-the-first-second.md)).
 
 **When the game comes back to the front,** set its frame rate again, with `Application.targetFrameRate`: one app ran at 30 instead of 60 frames a second after one of 42 returns, and [why is not known](research/2026-12-28-a-night-on-a-phone.md#ten-minutes-at-30-frames-a-second).

@@ -2,6 +2,7 @@
 # fast.sh test|speed: the ticks Fast JavaScript and Fast Lua in a program for a browser, made by Unity's il2cpp and emscripten without il2cpp's checks of arrays. BROWSERS: "chromium" without it.
 #   test   the tests of the guests, test/Guests, without the ticks and with them, and its scripts with the engine in the browser's own one. They say how many functions reach into an array without a check
 #   speed  nine small games and nine kinds of calls, bench/programs/Calls.cs, best of 3 pages: interpreted, with the ticks, and in the browser's own engine. Leave the machine alone meanwhile
+# The ticks went on 2026-12-28 (../../2026-12-27-fast-scripts-with-one-tick.md), and "test" has no part for them since. "speed" needs a commit with them.
 # Needs what test/Guests/run.sh and bench/web.sh need. Nothing that it builds may be published.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../../bench/common.sh"; "$bench/unity.sh" >&2; "$bench/web.sh" >&2; jslib="$project/unity/Browser/WasmBrowser.jslib"
@@ -12,8 +13,8 @@ build() { # NAME TICKS FILES...: prints the folder of the program
 page() { node "$bench/web.mjs" "$1" --browser "$2" --time 500 --files "$3" -- "${@:4}" 2>&1; } # APP BROWSER FOLDER ARGUMENTS
 case "${1:-}" in
 test) files="${FILES:-$(FILL=1 "$project/test/Guests/run.sh" | tail -1)}"; mapfile -t tests < <(sources "$project/test/Guests" | grep -v -e /programs/ -e /wrong/ -e /page/)
-  for more in ${ONLY-"" ";$fast" ";WASM_BROWSER"}; do app="$(build web-guests "WASM_SIGNATURES;WASM_GUESTS$more" "${tests[@]}")"
-    parts=(plugins kotlin kotlin-lowered others shapes offers JavaScript Lua); [ -z "$more" ] || parts+=(fast); [ "$more" != ";WASM_BROWSER" ] || parts=(JavaScript Lua); said="$(mktemp -d "$BENCH/build/guests.XXXX")"
+  for more in ${ONLY-"" ";WASM_BROWSER"}; do app="$(build web-guests "WASM_SIGNATURES;WASM_GUESTS$more" "${tests[@]}")"
+    parts=(plugins kotlin kotlin-lowered others shapes offers JavaScript Lua); [ "$more" != ";WASM_BROWSER" ] || parts=(JavaScript Lua); said="$(mktemp -d "$BENCH/build/guests.XXXX")"
     for browser in ${BROWSERS:-chromium}; do echo "== $browser, ${more:-interpreted}"; i=0
       for part in "${parts[@]}"; do (page "$app" "$browser" "$files" "$files" "$part" > "$said/$browser.$part" || echo "WRONG $part ended so") & i=$((i + 1)); [ $((i % 3)) -ne 0 ] || wait; done; wait
       for part in "${parts[@]}"; do sed "s/^/$part: /" "$said/$browser.$part" | tail -20 | cut -c1-400; grep -q ' checks, 0 wrong$' "$said/$browser.$part" || code=1; done; done; done ;;

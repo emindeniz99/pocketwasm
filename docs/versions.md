@@ -28,7 +28,6 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | the functions `app` and `http` of `Services` and `WasiHttp` | servers | nothing: [they never change](doors.md). A new one has a new name, and an old app answers it with -52 | nobody |
 | the words of `Module.Parts` | servers | each word. A new part has a new one | nobody |
 | the words of an exception in a Kotlin plugin | servers | the import `guest.again`, which `guest.kt` has. A game of before does not start such a plugin, and the error names it | **you,** as `guest.again-2` |
-| the C# of Fast JavaScript and Fast Lua | the package, beside its engines | the length and a sum of the engine. Another one is interpreted | `plugins/guests/fast.sh`, when an engine or `to-csharp` changed. `test/check.sh` fails until it did |
 | C# that `to-csharp` wrote | projects | `Compiled.Form2`. An old file does not compile, and its line says why | **you,** as `Form3` |
 | a profile for `to-csharp` | projects | a sum of the module in its first line | nobody |
 | orders of events | servers | a word in `functions`, such as `order-2`. A game that has no such function does not begin the event | **you,** when a new field is a limit or a condition |

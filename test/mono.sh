@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# mono.sh: the tests on Mono, which Unity's editor uses in a version of its own. The guests have the ticks for fast scripts, which have to do nothing there. Needs mono-runtime and libmono-cil-dev of Ubuntu, and what test/check.sh needs: run that first, it downloads the tests. TICKS: the parts of the core.
+# mono.sh: the tests on Mono, which Unity's editor uses in a version of its own. Needs mono-runtime and libmono-cil-dev of Ubuntu, and what test/check.sh needs: run that first, it downloads the tests. TICKS: the parts of the core.
 set -euo pipefail
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$(mktemp -d "$cache/mono.XXXX")"; ticks="${TICKS:-WASM_SIGNATURES}"; library=/usr/lib/mono/4.5
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
 program() { # FOLDER
   local parts=("$here"/../src/WasmCore/*.cs) ticks="$ticks"; [[ "$1" != Component* && "$1" != Wasi?* ]] || { parts+=("$here"/../src/WasmCore.Components/*.cs); ticks+=";WASM_COMPONENTS"; }
-  local flags=(); [[ "$1" != Guests ]] || { parts+=("$here"/../src/WasmCore.Guests/*.cs); ticks+=";WASM_GUESTS;WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; flags=("$(. "$here/../bench/common.sh"; generator)"); }
+  local flags=(); [[ "$1" != Guests ]] || { parts+=("$here"/../src/WasmCore.Guests/*.cs); ticks+=";WASM_GUESTS"; flags=("$(. "$here/../bench/common.sh"; generator)"); }
   local more=(); case $1 in ComponentPrograms) more=("$here/Wasi/Raw.cs") ;; Use) more=("$here/Safety/Build.cs") ;; Lower) more=(-define:TRANSLATED "$here/Safety/Atomics.cs" "$here/Safety/Build.cs") ;; Wasi) more=("$here/Safety/Build.cs" "$here/../plugins/files/RealFolder.cs") ;; WasiHttp) more=("$here/Safety/Build.cs" "$here"/../plugins/components/host/*.cs) ;; WasiMore) more=("$here"/../plugins/components/host/*.cs) ;; Random) more=("$here/Slices.cs") ;; Languages) more=("$here/Safety/Build.cs" "$here"/../plugins/languages/*.cs) ;; Spec) more=("$here/Slices.cs" "$here/Safety/Build.cs") ;; esac
   mkdir -p "$out/$1"
   dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:ENABLE_MONO;$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll ${flags[@]+"${flags[@]}"} \

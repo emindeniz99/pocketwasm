@@ -39,8 +39,6 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 | One class for all guests | 51.3 | 48.9 |
 | Plugins for them | 18.2 | 16.3 |
 | Scripts for them | 27.5 | 26.9 |
-| Fast JavaScript | 205.3 | 209.6 |
-| Fast Lua | 180.5 | 182.5 |
 | Modules as C# | 11.2 | 2.7 |
 | Component Model | 103.5 | 97.5 |
 | Async in components | 25.2 | 21.4 |

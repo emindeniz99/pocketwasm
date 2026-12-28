@@ -57,8 +57,7 @@ SWAPS = [("<=", "<"), (">=", ">"), (" < ", " <= "), (" > ", " >= "), ("==", "!="
 
 def chosen(count, seed):
     places = []
-    # FastLua.cs and FastQuickJs.cs are made by a tool, and a test compares them.
-    for file in sorted(x for one in sources for x in project.glob(one) if not x.name.startswith("Fast")):
+    for file in sorted(x for one in sources for x in project.glob(one)):
         text, name = file.read_text(encoding="utf-8"), str(file.relative_to(project))
         for line in re.finditer(r"[^\n]*\n", text):
             code = line[0].split("//")[0]

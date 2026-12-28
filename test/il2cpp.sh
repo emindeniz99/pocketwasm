@@ -31,7 +31,7 @@ one() { # NAME: one kind of test
         said="$(node "$here/AttackAround/web-stack.mjs" "$app" "$files" --hold 0 0 "${one[@]}")" || { code=1; grep -E "THE PAGE ENDS|FAILED|ended with" <<< "$said"; }; echo "stack, ${one[*]:1}: $(grep -c HELD <<< "$said") ways hold, $(grep -c "THE PAGE ENDS" <<< "$said") end the page"; done
       # A module may not end the page.
       "$here/Page/run.sh" || code=1
-      # Plugins that came after the game, and scripts: interpreted, with their ticks, and in the browser's own engine.
+      # Plugins that came after the game, and scripts: interpreted, and in the browser's own engine.
       HAVE=1 "$here/Later/run.sh" web || code=1; "$here/../docs/research/scripts/later-on-the-web/fast.sh" test || code=1
       # Modules in the browser's own engine.
       "$here/Browser/web.sh" || code=1 ;;
@@ -59,8 +59,7 @@ one() { # NAME: one kind of test
     components | programs | http | more) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
     # TIME=time: what a call costs, with MANY marked functions.
     repairs) ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; made="$(FILL=1 "$here/Repairs/run.sh")"; app="$(program repairs Repairs)"; run "$app" "$made" ${TIME:-} || code=1 ;;
-    # Then once more with the engines for JavaScript and Lua as C#.
-    guests) all="$(FILL=1 env -u FLAGS "$here/Guests/run.sh" | tail -1)"; for more in "" ";WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; do (ticks="$ticks;WASM_GUESTS$more"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$all") || code=1; done
+    guests) all="$(FILL=1 env -u FLAGS "$here/Guests/run.sh" | tail -1)"; (ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$all") || code=1
       # As a new project of Unity has them.
       (ticks="$(python3 "$here/../unity/parts.py" tiny);WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; bad=0; for part in changes JavaScript Lua Python; do run "$app" "$all" $part || bad=1; done; [ ! -d "$all/new" ] || run "$app" "$all/new" kotlin-lowered || bad=1; exit $bad) || code=1 ;;
     components) tests="$(python3 "$here/Components/prepare.py")"; app="$(program components Components)"

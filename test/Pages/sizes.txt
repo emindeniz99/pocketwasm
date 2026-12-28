@@ -9,7 +9,6 @@ docs/lua.md | 119 KB, and the module of 108 KB | docs/research/2026-12-26-lua.md
 docs/publish-component.md | or 20 KB for functions of any type | bench/converter.sh
 docs/ready-components.md | reads any of them and adds 20 KB to the app | bench/converter.sh
 docs/ready-programs.md | That adds 175 KB to the download | docs/research/2026-12-26-physics-in-3d.md
-docs/script-host.md | its busy functions as C# | docs/research/2026-12-26-python.md, and tools/to-csharp/README.md for the way
 plugins/components/join/README.md | This class adds 20 KB to the download | bench/converter.sh
 plugins/extism/README.md | `Extism.cs` adds 8 KB | bench/glue.sh
 plugins/files/README.md | In a game that does not use `System.IO` at all it adds 10 KB more | bench/own-files.sh

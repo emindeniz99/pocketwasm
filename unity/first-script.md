@@ -113,6 +113,32 @@ def buy(item, price):
     return f"one {item}, {shop.gold} gold left"
 ```
 
+## Without a stutter
+
+The start of an engine holds one frame: 20 ms on a PC, and more than 100 on a cheap phone. Behind a loading screen nobody sees it. In the middle of a game let it take many frames:
+
+1. Set ***Start Milliseconds*** of the component **WebAssembly** to 2, the time that the start may take in each frame. Another thread reads the engine then.
+2. In `Awake` say what belongs to the start, with your script as its library:
+
+```csharp
+engine.Starts = (x, milliseconds) => scripts.First(x, milliseconds, Script.text, Script.name);
+```
+
+3. Take `First` and `Run` out of `Begin`. `Started` comes when all is done, and the first `Call` finds the functions of your script:
+
+```csharp
+void Begin(WasmBehaviour engine)    // all is there
+{
+	scripts.Remember();
+	Debug.Log(scripts.Call("buy", "sword", 30));
+	Debug.Log(scripts.Call("buy", "castle", 500));
+}
+```
+
+**In WebGL** there is no other thread. An engine of the project is as smooth there, and one from a server is read and checked in one frame.
+
+**A script that works long** later can wait for the next frame by itself: [how](../docs/script-host.md#a-script-that-has-much-to-do).
+
 ## Go on
 
 - **Your editor knows the class:** *Tools > WebAssembly > Write Files For Guests* asks for a folder and writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua. A wrong name is a red line while you type.
@@ -122,7 +148,7 @@ def buy(item, price):
 - **A mistake in a script** is a `ScriptError`. The Console says it with its place, such as `shop.js:1:5: TypeError: not a function` for `shop.logg(...)`, and below it the functions on the way there. What stood after it in your C# does not run, so put a `catch` around a script that may fail. The other scripts go on.
 - **Your game asks no server at all?** Take the tick *Modules from a server* away in *Project Settings > WebAssembly*. A phone then downloads 550 to 620 KB less, for Unity's own code for the network stays out too.
 - **A script that asks the player** and goes on frames later, objects of the game such as a hero, lists and structs: `docs/scripts.md` in the repository has a small game with them, and `docs/guests.md` all types.
-- **Scripts that work in each frame** run 4 to 5 times as fast with the tick *Fast JavaScript* or *Fast Lua*: [Other ticks](settings.md#other-ticks).
+- **Scripts that work in each frame** at full speed are not what this is for: [what to take then](../docs/script-host.md#how-fast-scripts-are).
 - **A script that never ends** stops at *Million Steps* of the component, 500 at first. Set it to what a frame can bear.
 - **A script from your server** is a text as any other: load it with `UnityWebRequest` and give it to `Run`. The engine can come from there too, as [a module from a server](server.md): it needs no part that a new project does not have.
 - **A large library** starts once and is kept on the device: [Saved starts](README.md#saved-starts), with a tick of its own. The sample *JavaScript* does it.
