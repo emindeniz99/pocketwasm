@@ -37,11 +37,11 @@ namespace Tests
         public static void All(Language l)
         {
 #if !WASM_NO_PAUSE
-            // Every way over to C# and back, also answers that take more room than the engine gave: it fetches them in a second step, and a frame can end in between.
+            // Every way over to C# and back, also answers of a method that called the engine: it fetches them in a second step, and a frame can end in between. With thousands of them some do.
             string library = l.Of(
-                    "function own(x) { return x } var r = []; for (let i = 0; i < 400; i++) { const long = 'é'.repeat(i * 6); r.push(kinds.make('n' + long).name.length, kinds.find('Ada').name); try { kinds.pay(1e9) } catch (e) { r.push(e.message) } } kinds.back2(1, []); console.log('ready')",
-                    "function own(x) return x end r = {} for i = 0, 399 do local long = ('é'):rep(i * 6) r[#r + 1] = #kinds.make('n' .. long).name r[#r + 1] = kinds.find('Ada').name local ok, e = pcall(kinds.pay, 1e9) r[#r + 1] = e end kinds.back2(1, {}) print('ready')",
-                    "def own(x): return x\nr = []\nfor i in range(400):\n  r += [len(kinds.make('n' + 'é' * (i * 6)).name), kinds.find('Ada').name]\n  try: kinds.pay(10 ** 9)\n  except GameError as e: r.append(str(e))\nkinds.back2(1, [])\nprint('ready')"
+                    "function own(x) { return x } var r = []; for (let i = 0; i < 400; i++) { const long = 'é'.repeat(i * 6); r.push(kinds.make('n' + long).name.length, kinds.find('Ada').name); try { kinds.pay(1e9) } catch (e) { r.push(e.message) } } { let n = 0; for (let i = 0; i < 5000; i++) n += Number(kinds.back2(i, [])); r.push(n) } console.log('ready')",
+                    "function own(x) return x end r = {} for i = 0, 399 do local long = ('é'):rep(i * 6) r[#r + 1] = #kinds.make('n' .. long).name r[#r + 1] = kinds.find('Ada').name local ok, e = pcall(kinds.pay, 1e9) r[#r + 1] = e end n = 0 for i = 0, 4999 do n = n + tonumber(kinds.back2(i, {})) end r[#r + 1] = n print('ready')",
+                    "def own(x): return x\nr = []\nfor i in range(400):\n  r += [len(kinds.make('n' + 'é' * (i * 6)).name), kinds.find('Ada').name]\n  try: kinds.pay(10 ** 9)\n  except GameError as e: r.append(str(e))\nr.append(sum([int(kinds.back2(i, [])) for i in range(5000)]))\nprint('ready')"
                 ),
                 all = l.Of("r.join()", "return table.concat(r, ',')", "','.join([str(x) for x in r])");
             string wanted = null;

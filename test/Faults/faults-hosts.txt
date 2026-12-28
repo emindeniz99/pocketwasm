@@ -342,8 +342,8 @@ unity/Components/WasmBehaviour.cs
 
 unity: a start is saved before all of it is done
 unity/Components/WasmSavedStart.cs
-< if (behaviour.Starts == null) Save(instance);
-> Save(instance);
+< if (behaviour.Starts == null) Save(instance); else
+> Save(instance); if (behaviour.Starts != null)
 
 unity: what a saved start has behind it is done once more
 unity/Components/WasmBehaviour.cs
