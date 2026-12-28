@@ -2,8 +2,8 @@
 # make.sh pc: runs Frames.cs as code of Unity's il2cpp on this computer, with the stand-in for Unity, and prints its table. What it needs and where it writes: bench/README.md. Two minutes.
 # make.sh PROJECT: writes the Unity project of Frames.cs into a new folder. Then, with Unity 6000.0 or later, and FRAMES_TICKS="$(make.sh ticks)":
 #   Unity -batchmode -quit -projectPath PROJECT -buildTarget Android -executeMethod FramesEditor.Prepare
-#   FRAMES_ID=org.wasmtest.frames FRAMES_OUT=frames.apk Unity -batchmode -quit -projectPath PROJECT -buildTarget Android -executeMethod FramesEditor.Android
-# Install the app and start it: five minutes later the table is on the screen, in the log behind "FRAMES", and in frames.tsv in the app's folder.
+#   FRAMES_ID=org.wasmtest.frames FRAMES_OUT=frames.apk Unity -batchmode -quit -projectPath PROJECT -buildTarget Android -executeMethod FramesEditor.Build
+# For an iPad: -buildTarget iOS in both, FRAMES_TEAM and a folder as FRAMES_OUT, and xcodebuild after it. The page beside this folder says how to read the result.
 # make.sh ticks: the symbols of a new project with One class for all guests and Saved starts.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; project="${PROJECT:-$(cd "$here/../../.." && pwd)}"; engines="$project/plugins/guests/engines"
