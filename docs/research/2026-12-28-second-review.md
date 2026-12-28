@@ -97,6 +97,8 @@ and the one after:                     Start: WasmTrap(Unlinkable): incompatible
 
 ### 3. A module with stacks and one function that waits makes a step take four milliseconds
 
+**Repaired:** the stacks that wait for the game stand in a list of their own, and `resume` and `wait` pay a step for each of those. `./run.sh stk 20000` takes 0.3 s and not 83, in *Tiny* too. Three more loops of `Stacks.cs` and `Pause.cs` cost too little and are repaired: [who pays for which loop](2026-12-28-who-pays-for-a-loop.md).
+
 **What goes wrong.** A module makes 700,000 stacks, lets one wait for the game and one for "any of them", and resumes the second one again and again: each `resume` costs 28 steps of fuel and walks through all stacks, so the fuel of `Limits` stands for days and one slice of `RunFor(2)` for seconds.
 
 **Point 3**: it runs on after its fuel, in time if not in steps.
@@ -545,4 +547,6 @@ Only read, never run, because no Unity was there: `unity/Components/UnityHttp.cs
 2. **The root set of the collector for translated modules** (`LoweredHeap.cs:84-93`). Findings 18 and 19 are both "a live reference lies where `Clean` does not look", and both came from reading, not from the fuzz. Any other place the tool or a host keeps a reference outside `Store.Stack` and the `own.variables` list — an exception payload across a pause, a stack owned by a heap object, an exported mutable global the game sets — is another such case, and was not tried.
 3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part.
 4. **`UnityHttp` on real platforms.** The core checks an address as text. What leaves the device is decided by Unity's parser, by how it follows a redirect in a browser, and by its cookies, and no test here sees them (finding 13).
+   **Since then:** `test/WasiHttp/addresses.sh` asks the C# of `UnityWebRequest` too, out of Unity's DLL. The JavaScript of Unity 6000.0 ends each redirect in a browser with an error when the limit is 0, as `UnityHttp` sets it (read in `WebRequest.js`). Unity's C++ on a phone is still not seen.
 5. **`Stacks.cs`**, which is days old: finding 3 is a loop that the rule about fuel names, and the same file pays for it at another place.
+   **Since then:** [each loop of it was read](2026-12-28-who-pays-for-a-loop.md), and those of `Pause.cs` and `Tasks.cs`.
