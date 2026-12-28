@@ -14,7 +14,7 @@ There is no release yet. The first one will have:
 - `plugins/files/RealFolder.cs` gives your own programs a real folder.
 - Folders from before 2026-12-26 are not read.
 - States that `Save` made before 2026-12-27 are not read: `Restore` and `Continue` say that the state is not one of this module. A saved start is made anew by itself.
-- **Fast JavaScript** and **Fast Lua**, two ticks in *Project Settings > WebAssembly*: scripts run 5 times as fast in builds with IL2CPP, for 173 and 177 KB. The engines are in the package now, `Engines/quickjs.wasm` and `Engines/lua.wasm`, and the sample JavaScript has none of its own any more: pull that one onto *Engine* in a scene from before.
+- **Fast JavaScript** and **Fast Lua**, two ticks in *Project Settings > WebAssembly*: scripts run 4 to 5 times as fast in builds with IL2CPP, for 204 and 175 KB. The engines are in the package now, `Engines/quickjs.wasm` and `Engines/lua.wasm`, and the sample JavaScript has none of its own any more: pull that one onto *Engine* in a scene from before.
 - C# that `tools/to-csharp` writes counts two instructions as one step, as the interpreter does. In Unity's editor and on Mono its `Attach` gives false: an endless recursion ended the editor there.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
 - *Started* of the Unity component also comes to who listens too late, in a `Start` of the game. An exception in the function for the end of a call holds up nothing else.
