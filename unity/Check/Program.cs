@@ -1180,6 +1180,20 @@ static class Program
             Is("stopped: " + way, UnityWebRequest.Aborted + "", "1");
             UnityWebRequest.Aborted = 0;
         }
+        // The network that a game made itself, on an object of its own, which goes away while the module stays.
+        WasmBehaviour stays = Make("asks");
+        UnityHttp mine = UnityHttp.Make(
+            new GameObject(),
+            new HttpRules { Hosts = new[] { "api.example.com" }, BytesReceived = 9000000 }
+        );
+        mine.Http.AddTo(stays.Imports);
+        Frames(1);
+        stays.Begin("gold", (call, error) => { });
+        Frames(2);
+        UnityEngine.Object.Destroy(mine.gameObject);
+        Frames(2);
+        Is("stopped with the network of the game", UnityWebRequest.Aborted + "", "1");
+        UnityWebRequest.Aborted = 0;
         UnityWebRequest.Slow = false;
         UnityWebRequest.Server["https://api.example.com/gold"] = System.Text.Encoding.UTF8.GetBytes("12 gold\n");
         Lines();

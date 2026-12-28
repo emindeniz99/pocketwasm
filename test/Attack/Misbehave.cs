@@ -898,10 +898,11 @@ static class Misbehave
                 + "\n    the middle one "
                 + slow[slow.Count / 2].Item1.ToString("0.0")
         );
-        // An operation that C# or the system does may take longer, but not without an end.
+        // An operation that C# or the system does may take longer, but not without an end. For test/coverage.sh the core counts each of its places, and other tests run beside it, so there the clock says little: test/check.sh asks for 200, alone.
+        int most = Environment.GetEnvironmentVariable("COVERAGE") != null ? 1000 : 200;
         foreach (var (ns, name) in slow)
             if (!name.StartsWith("simd"))
-                t.Check("step: " + name, ns < 200, ns.ToString("0.0") + " ns");
+                t.Check("step: " + name, ns < most, ns.ToString("0.0") + " ns");
         foreach (var (ns, name) in slow)
             if (name.StartsWith("simd"))
             {

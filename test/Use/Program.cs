@@ -762,6 +762,15 @@ static class Program
             "a start while a call of another module waits"
         );
 #endif
+        // Only the file may be too much for the device. What the game throws while it takes the state is its own.
+        var simple = new Module(new Build().Type("", "i").Function(0, null, 0x41, 1).Export("f", 0, 0).Bytes());
+        var own = new SavedStart(Path.Combine(folder, "own"), 1);
+        own.Start(simple, null, () => new Store(), x => { });
+        Same(
+            End(() => own.Start(simple, null, () => new Store(), x => { }, x => throw new OutOfMemoryException())),
+            "OutOfMemoryException",
+            "an exception of the game behind a good file"
+        );
         // An object of the game stands in a variable that it made for the module. No state has it, and the module finds it there.
         var wants = new Module(
             new Build()
