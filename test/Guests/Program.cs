@@ -38,10 +38,6 @@ static class Program
             Offers(file);
         if (part("changes"))
             Damaged.Changes(file("changes.wasm"));
-#if WASM_FAST_JAVASCRIPT && WASM_FAST_LUA && !ENABLE_MONO
-        if (part("fast"))
-            Fast.All(a[0]);
-#endif
         foreach (
             string name in new[]
             {

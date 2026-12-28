@@ -968,10 +968,6 @@ namespace WasmCore
                     return false;
                 }
                 one.Made = Make != null ? Make(module, Imports, one.Store) : new Instance(module, Imports, one.Store);
-#if WASM_COMPILED && (UNITY_EDITOR || DEVELOPMENT_BUILD)
-                if (module.WhySlow != null)
-                    Warn(module.WhySlow);
-#endif
                 // That was enough for this frame: it makes the memory of the module.
                 if (StartMilliseconds > 0)
                 {

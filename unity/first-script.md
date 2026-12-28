@@ -148,7 +148,7 @@ void Begin(WasmBehaviour engine)    // all is there
 - **A mistake in a script** is a `ScriptError`. The Console says it with its place, such as `shop.js:1:5: TypeError: not a function` for `shop.logg(...)`, and below it the functions on the way there. What stood after it in your C# does not run, so put a `catch` around a script that may fail. The other scripts go on.
 - **Your game asks no server at all?** Take the tick *Modules from a server* away in *Project Settings > WebAssembly*. A phone then downloads 550 to 620 KB less, for Unity's own code for the network stays out too.
 - **A script that asks the player** and goes on frames later, objects of the game such as a hero, lists and structs: `docs/scripts.md` in the repository has a small game with them, and `docs/guests.md` all types.
-- **Scripts that work in each frame** run 4 to 5 times as fast with the tick *Fast JavaScript* or *Fast Lua*: [Other ticks](settings.md#other-ticks).
+- **Scripts that work in each frame** at full speed are not what this is for: [what to take then](../docs/script-host.md#how-fast-scripts-are).
 - **A script that never ends** stops at *Million Steps* of the component, 500 at first. Set it to what a frame can bear.
 - **A script from your server** is a text as any other: load it with `UnityWebRequest` and give it to `Run`. The engine can come from there too, as [a module from a server](server.md): it needs no part that a new project does not have.
 - **A large library** starts once and is kept on the device: [Saved starts](README.md#saved-starts), with a tick of its own. The sample *JavaScript* does it.

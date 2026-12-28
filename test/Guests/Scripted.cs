@@ -322,12 +322,8 @@ namespace Tests
             s.Call("later", "three");
             Execution collects = play.Engine.Begin("guest_collect");
             bool canStop = true;
-#if WASM_FAST_LUA && !ENABLE_MONO
-            // This function is C# then, and C# runs to its end.
-            canStop = l.Name != "Lua";
-#endif
 #if WASM_BROWSER && UNITY_WEBGL
-            // And the browser runs each call to its end.
+            // The browser runs each call to its end.
             canStop = false;
 #endif
             Is(collects.Run(100) != canStop, l.Name + ", the engine stands in the middle");

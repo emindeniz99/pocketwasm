@@ -34,8 +34,6 @@ The tests are the official ones, without those about the text format. For 50 of 
 | Saved states | 13.4 | 11.7 | with the saved starts |
 | Saved starts | 7.1 | 5.0 |  |
 | Modules as C#, only the place for them (`WASM_COMPILED`) | 11.2 | 2.7 | [tools/to-csharp](../tools/to-csharp/README.md) |
-| Fast JavaScript (`WASM_FAST_JAVASCRIPT`), on top of it and of the scripts | 205.3 | 209.6 | 4.5 times as fast: [docs/script-host.md](script-host.md#make-scripts-fast) |
-| Fast Lua (`WASM_FAST_LUA`) | 180.5 | 182.5 | 5 times as fast |
 | Pausing | 38.2 | 35.6 | 2% of time |
 | Stacks for a plugin | 10.4 | 9.1 | many calls of one module by turns: [docs/stacks.md](stacks.md) |
 | Joining | 8.1 | 5.2 |  |

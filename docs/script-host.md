@@ -11,7 +11,7 @@
 | how to start without a long frame | [Start over many frames](#start-over-many-frames) |
 | how to start faster | [Save the start](#save-the-start) |
 | which engine to take | [The three engines](#the-three-engines) |
-| how to make scripts four to five times as fast, with one tick | [Make scripts fast](#make-scripts-fast) |
+| how fast scripts are | [How fast scripts are](#how-fast-scripts-are) |
 | what is special in Python | [Python](#python) |
 
 ## Run and call
@@ -170,52 +170,27 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 | Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
 | Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
-| the same, [its busy functions as C#](#make-scripts-fast) | 8.1 ms, 205 KB more in the app | 4.3 ms, 181 KB | 8.8 ms, 450 KB |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
 
 **They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, give your own function after `AddTo`: `imports.Add("guest", "time", "i:l", c => nanoseconds)`. An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
 
-## Make scripts fast
+## How fast scripts are
 
-**Take it when scripts work in each frame. For an event now and then it is not worth its KB.** The engine runs as C# of your game then: scripts run 4 to 5 times as fast, and their calls into your class 2 to 5 times. Scripts stay text, and nothing in your code changes.
+**A script engine is always interpreted here,** so a script is an interpreter in an interpreter. That is right for events, quests, rules and prices. **When scripts work in each frame at full speed, take another engine:** the fork of MoonSharp or xLua, for Lua. [lua.md](lua.md) compares them. In a WebGL game the browser's own engine makes scripts [10 to 22 times as fast](browser.md#scripts).
 
-In Unity: *Project Settings > WebAssembly*, tick *Fast JavaScript* or *Fast Lua* below *One class for all guests*, *Apply*. Each says there how many KB it adds. Give the component `Engines/quickjs.wasm` or `Engines/lua.wasm` of the package.
+The busy functions of the engines as C# of the game were [tried, and are not in the package](research/2026-12-27-fast-scripts-with-one-tick.md): the C# is for one file of the engine, and a newer one from a server is as slow as before.
 
-- **It is for that very file.** `ScriptHost` compares the SHA-512 of the engine with that of the one that the C# was made of, 2 ms on a PC. When your server sent another one, it is interpreted as without the tick, and the Console says so in the editor and in development builds. `module.WhySlow` has the same line for a log of your own.
-- **An update of the package** brings the engine and its C# together. A server that sends the engine needs the new file for the new app: [which file for which app](new-version.md#a-new-version-of-the-app).
-- **In a WebGL game take [the browser's engine](browser.md#scripts) instead:** 10 to 22 times as fast, for 24 KB.
-- **The editor stays slow,** as do builds with Mono and those with the C++ configuration *Debug*. Such functions would take more of the thread's stack there than any limit knows. Measure on the device.
-- **Steps stay about the same,** 0.9 to 1.3 times, so the limit that you found in the editor fits the phone.
-
-Without Unity, compile `src/WasmCore` and `src/WasmCore.Guests` with the symbols `WASM_GUESTS`, `WASM_COMPILED` and `WASM_FAST_JAVASCRIPT` or `WASM_FAST_LUA`.
-
-| One call from a script, IL2CPP on a PC | JavaScript | as C# | Lua | as C# |
-|---|---:|---:|---:|---:|
-| two numbers there, one back | 0.83 µs | 0.32 µs | 1.6 µs | 0.46 µs |
-| a short text there and back | 1.7 µs | 0.69 µs | 1.9 µs | 0.71 µs |
-| read a property | 0.65 µs | 0.25 µs | 0.88 µs | 0.30 µs |
-| a record with three fields there | 9.0 µs | 1.7 µs | 6.6 µs | 1.8 µs |
-| C# calls a function of the script | 1.7 µs | 0.70 µs | 3.2 µs | 1.3 µs |
+| One call from a script, IL2CPP on a PC | JavaScript | Lua |
+|---|---:|---:|
+| two numbers there, one back | 0.83 µs | 1.6 µs |
+| a short text there and back | 1.7 µs | 1.9 µs |
+| read a property | 0.65 µs | 0.88 µs |
+| a record with three fields there | 9.0 µs | 6.6 µs |
+| C# calls a function of the script | 1.7 µs | 3.2 µs |
 
 A record costs as much as four to eleven calls with numbers, for each field crosses with its name. In a loop, give numbers.
-
-**How much of the engine is C#.** The functions in which 99 % of the steps ran, in nine small games and in calls into a class. The last percent would double the size for nothing, and less than 99 saves few KB for much speed:
-
-| Of the steps | JavaScript: KB | games | calls | Lua: KB | games | calls |
-|---|---:|---:|---:|---:|---:|---:|
-| 90 % | 117 | 3.5 | 2.2 | 127 | 3.7 | 3.0 |
-| 95 % | 152 | 3.9 | 2.3 | 143 | 4.2 | 3.3 |
-| 98 % | 189 | 4.1 | 2.7 | 166 | 4.6 | 3.4 |
-| **99 %** | 201 | 4.5 | 2.8 | 176 | 4.9 | 3.4 |
-| 100 % | 482 | 4.4 | 2.7 | 336 | 4.9 | 3.5 |
-
-Times as fast, IL2CPP on a PC, and KB of the download. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md#with-the-faster-quickjs). The Lua of 2026-12-28 needs no exceptions, and its row of 99 % is [171 KB and as fast](research/2026-12-28-a-new-project-with-scripts.md#speed); nobody measured its other rows again.
-
-**Your own scripts may keep other functions busy.** Then build with `WASM_PROFILE`, play, write `instance.Profile()` into a file, and give it to [tools/to-csharp](../tools/to-csharp/README.md) with the engine. Attach your class before the instance is made, and the tick's one stays away. Scripts have to call your class in that time: a profile without calls leaves the way to C# interpreted.
-
-One thing differs as C#: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`. [How this was measured](research/2026-12-27-what-a-script-call-costs.md), and [again with the faster QuickJS](research/2026-12-27-quickjs-in-half-the-time.md#on-the-core-of-the-same-evening).
 
 ## Python
 

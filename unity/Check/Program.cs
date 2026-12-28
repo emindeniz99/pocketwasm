@@ -163,7 +163,6 @@ static class Program
                 Imports,
                 Page,
                 Guests,
-                Fast,
             }
         )
         {
@@ -2750,28 +2749,7 @@ static class Program
         );
         tick("Async in components");
         tick("Component Model");
-        // A fast engine brings the place for its C#, and goes with it.
-        before = shows("[ ] Fast JavaScript");
         tick("One class for all guests");
-        then = shows("[ ] Fast JavaScript (");
-        tick("Fast JavaScript");
-        apply();
-        all = on("Android");
-        Is(
-            "fast scripts",
-            before
-                + " "
-                + then
-                + " "
-                + all.Contains("WASM_FAST_JAVASCRIPT")
-                + all.Contains("WASM_COMPILED")
-                + all.Contains("WASM_FAST_LUA"),
-            "False True TrueTrueFalse"
-        );
-        tick("Modules as C#");
-        apply();
-        all = on("Android");
-        Is("no place, no C#", all.Contains("WASM_FAST") + " " + all.Contains("WASM_COMPILED"), "False False");
         tick("One class for all guests");
         apply();
         // Translated modules want memory in pieces.
@@ -2899,72 +2877,6 @@ static class Program
             play(true, "https://example.com/no.wasm"),
             "Error: The plugin did not load: HTTP/1.1 404 Not Found: https://example.com/no.wasm"
         );
-    }
-
-    // Fast JavaScript and Fast Lua: the engines of the package run as C#, others are interpreted and the log says so. In the editor all are interpreted, for Mono gives such functions too much of the stack.
-    static void Fast()
-    {
-#if WASM_FAST_LUA
-        foreach (string engine in new[] { "quickjs", "lua" })
-        {
-            long steps = 0;
-            Func<string, string> play = file =>
-            {
-                Scene.Clear();
-                WasmBehaviour b = WasmBehaviour.Create(new GameObject(), (WasmFile)Import(file));
-                var scripts = new ScriptHost().Give(new Shop { Gold = 21 });
-                scripts.AddTo(b.Imports);
-                string said = "";
-                b.Started += x =>
-                {
-                    scripts.First(x.Instance);
-                    said = scripts.Run("return shop.gold * 2".Substring(engine == "lua" ? 0 : 7)) + "";
-                    said += x.Instance.Module.Native != null ? " fast" : " interpreted";
-                    said += x.Instance.Module.WhySlow == null ? "" : " because";
-                    scripts.Run(
-                        engine == "lua"
-                            ? "local t, n = {}, 0 for i = 1, 20000 do t[i % 50] = i n = n + #tostring(i) end return n"
-                            : "(() => { const t = {}; let n = 0; for (let i = 1; i <= 20000; i++) { t[i % 50] = i; n += String(i).length } return n })()"
-                    );
-                    steps = x.Instance.Store.MostSteps - x.Instance.Store.Fuel;
-                };
-                Frames(1);
-                return said + (Lines() is var lines && lines != "" ? ": " + lines : "");
-            };
-            string ours = "Packages/com.emindeniz99.csharp-wasm-core/Engines/" + engine + ".wasm",
-                other = "Assets/" + engine + "-of-a-server.wasm",
-                name = engine == "lua" ? "Fast Lua" : "Fast JavaScript";
-            // The same engine with a section of its own, which means nothing.
-            File.WriteAllBytes(other, File.ReadAllBytes(ours).Concat(new byte[] { 0, 2, 1, 120 }).ToArray());
-#if !WASM_FAST_JAVASCRIPT
-            // Without its tick there is nothing to say of an engine.
-            if (engine == "quickjs")
-            {
-                Is("JavaScript without its tick", play(ours) + ", " + play(other), "42 interpreted, 42 interpreted");
-                continue;
-            }
-#endif
-#if UNITY_EDITOR
-            Is(name + " in the editor", play(ours), "42 interpreted");
-            Is(
-                name + ", another engine",
-                play(other),
-                "42 interpreted because: Warning: WebAssembly: "
-                    + engine
-                    + "-of-a-server: it is another file than the one of the package that \""
-                    + name
-                    + "\" was made for, so it is interpreted"
-            );
-#else
-            Is(name, play(ours), "42 fast");
-            double asSharp = steps;
-            // No line in the log of players: this build is no development build.
-            Is(name + ", another engine", play(other), "42 interpreted because");
-            // The editor interprets and the phone does not: a limit that somebody found in the editor has to fit the phone.
-            Is(name + " takes about as many steps", asSharp / steps > 0.7 && asSharp / steps < 1.4, true);
-#endif
-        }
-#endif
     }
 
     static void JavaScript()

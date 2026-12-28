@@ -69,26 +69,20 @@ namespace WasmTrial
                     ),
                 }
             )
-            foreach (bool isFast in name == "python" ? new[] { false } : new[] { false, true })
             {
                 if (!File.Exists(In("engines/" + name + ".wasm")))
                 {
                     Say("NOT TRIED: " + name + ". WITH_PYTHON=1 for make.sh builds it");
                     continue;
                 }
-                string title = isFast ? name + " as C#" : name;
                 var results = new List<string>();
                 var times = new Dictionary<string, double>();
                 string report = "",
-                    other = "",
-                    slow = null;
+                    other = "";
                 yield return OnThread(() =>
                 {
                     var watch = Stopwatch.StartNew();
                     byte[] file = File.ReadAllBytes(In("engines/" + name + ".wasm"));
-                    // The ticks Fast JavaScript and Fast Lua are on. A section that means nothing makes it another file, as from a server, and that one is interpreted.
-                    if (!isFast)
-                        file = file.Concat(new byte[] { 0, 2, 1, 120 }).ToArray();
                     double loaded = watch.Elapsed.TotalMilliseconds;
                     var module = new Module(file);
                     double read = watch.Elapsed.TotalMilliseconds;
@@ -99,7 +93,6 @@ namespace WasmTrial
                     if (Array.IndexOf(module.ExportNames, "_initialize") >= 0)
                         instance.Call("_initialize");
                     scripts.First(instance);
-                    slow = module.WhySlow;
                     double started = watch.Elapsed.TotalMilliseconds;
                     scripts.Run("");
                     double first = watch.Elapsed.TotalMilliseconds;
@@ -135,7 +128,7 @@ namespace WasmTrial
                         report += "\n  " + one + ": " + times[one].ToString("F1");
                     }
                     report =
-                        title
+                        name
                         + ", ms: the file "
                         + loaded.ToString("F1")
                         + ", the module "
@@ -154,13 +147,11 @@ namespace WasmTrial
                         + report;
                 });
                 Say(report);
-                if (isFast && slow != null)
-                    Say(title + " IS NOT: " + slow);
-                Same("calls, an answer and an error in " + title, other, "5040, yes not enough gold");
+                Same("calls, an answer and an error in " + name, other, "5040, yes not enough gold");
                 string all = string.Join(";", results);
                 if (results.Count != 9)
-                    Wrong(title + " played " + results.Count + " games of 9");
-                Same("the results of the games in " + title, all, games ?? (games = all));
+                    Wrong(name + " played " + results.Count + " games of 9");
+                Same("the results of the games in " + name, all, games ?? (games = all));
             }
         }
     }
