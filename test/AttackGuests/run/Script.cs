@@ -756,7 +756,7 @@ static class Script
                 tests.Same("a script after the end", Get(() => s.Run(Of("h.name", "return h.name", "h.name"))), "Ada");
             }
             else
-                tests.Check("no script after the end", End(() => s.Run("")).StartsWith("InvalidOperationException"));
+                tests.Check("no script after the end", End(() => s.Run("")).StartsWith("ScriptError"));
         }
     }
 

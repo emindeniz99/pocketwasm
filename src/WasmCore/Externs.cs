@@ -25,6 +25,14 @@ namespace WasmCore
 
         public readonly ExternKind Kind;
 
+#if !WASM_NO_SNAPSHOTS
+        // Whose state it belongs to: the instance that made it, or the only one that has what the game made. What the game made and nobody has yet: null. What several have: itself.
+        internal object Holder;
+
+        // Whether the game made what an instance holds.
+        internal bool IsLent;
+#endif
+
         // Whether this can stand for what a module asks for, which is of the same kind.
         internal abstract bool Fits(Item wanted);
 

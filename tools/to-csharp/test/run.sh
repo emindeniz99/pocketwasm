@@ -30,7 +30,7 @@ for line in open(sys.argv[1]):
         open("%s/%06d.wasm" % (sys.argv[2], n), "wb").write(base64.b64decode(one))
 PY
     ;;
-  limits) program="$here/Limits/Program.cs"; arguments=("$work/limits.wasm" "$("$project/bench/modules.sh")/plain.wasm" "$work/late.wasm" "$work/linked.wasm")
+  limits) program="$here/Limits/Program.cs"; arguments=("$work/limits.wasm" "$("$project/bench/modules.sh")/plain.wasm" "$work/late.wasm" "$work/linked.wasm" "$work/forged.wasm")
     # $wide: 300 variables from the memory, the call, and then all of them again.
     python3 - "$here/Limits/limits.wat" > "$work/limits.wat" <<'PY'
 import sys
@@ -42,7 +42,10 @@ body += "".join("(i32.add (local.get %d))" % (i + 1) for i in range(n)) + "(i32.
 print(open(sys.argv[1]).read().replace("LOCALS", body).replace("MANY", "(local%s) (local.get 0)" % (" i32" * 2000)))
 PY
     cp "$here"/Limits/{late,linked}.wat "$work/"
-    for one in limits late linked; do "$(command -v wasm-tools || echo "$HOME/.cache/tools/cargo/bin/wasm-tools")" parse "$work/$one.wat" -o "$work/$one.wasm"; done ;;
+    for one in limits late linked; do "$(command -v wasm-tools || echo "$HOME/.cache/tools/cargo/bin/wasm-tools")" parse "$work/$one.wat" -o "$work/$one.wasm"; done
+    echo '(module (import "lower" "clean" (func (param i32 i32 i32) (result i32))) (func (export "f")))' > "$work/lowered.wat"; "$(command -v wasm-tools || echo "$HOME/.cache/tools/cargo/bin/wasm-tools")" parse "$work/lowered.wat" -o "$work/lowered.wasm"
+    write "$work/lowered.wasm" "$work/Lowered.cs" -class Lowered | grep -q "^0 functions" || { echo "WRONG a module whose objects tools/lower translated becomes C#"; exit 1; }
+    "$here/forge.py" "$work/limits.wasm" "$work/linked.wasm" "$work/forged.wasm" ;;
 esac
 mkdir "$work/src"; cp "$project"/src/WasmCore/*.cs "$work/src/"
 if [ "$test" = limits ]; then

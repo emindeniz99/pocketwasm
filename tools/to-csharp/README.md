@@ -44,7 +44,11 @@ Play what the game will do, with the calls into C#: a function that is not in th
 | Depth | compiled functions lie on the thread's own stack. Each pays its part of `Limits.NativeStack`, 512 KB, before it runs, and takes no more than it paid. A recursion in JavaScript gets some 330 calls deep, 2,300 when interpreted; with more `NativeStack` on a larger thread it goes deeper. In WebGL the limit is 256 KB, and that recursion gets 148 deep: [why](../../docs/research/2026-12-26-stack-in-webgl.md) |
 | Unity's editor, and builds with Mono | `Attach` gives false and everything is interpreted. A function takes more than 16 times as much of the stack there as it pays for: [measured](../../docs/research/2026-12-27-fast-scripts-with-one-tick.md) |
 | Debug builds | in a build that clang did not optimize (Unity's C++ configuration Debug, Xcode's scheme Debug) `Attach` gives false and everything is interpreted. A function takes up to 100 times as much of the stack there |
-| Always interpreted | functions with vectors, with a tail call, or that throw or catch; with objects or calls of typed references; that use another memory than the first, one with addresses of 64 bits, or one with small pages. An exception passes through compiled functions |
+| Always interpreted | modules whose objects `tools/lower` translated: their references are plain numbers, and the collector does not see those in variables of C#. Functions with vectors, with a tail call, or that throw or catch; with objects or calls of typed references; that use another memory than the first, one with addresses of 64 bits, or one with small pages. An exception passes through compiled functions |
+
+## Which file it is
+
+`Attach` compares the length and half of a SHA-512, and interprets every other file. The functions here take as given what the validator found in the one file: the types, the memory, how many tables, variables and segments there are. A file that passes for it without that writes to the variables of other modules, and [a second is enough](test/forge.py) to make one for a plain sum of 64 bits, which stood here before. The hash takes 2 ms for QuickJS on a PC, once for each `Module`, and 2 KB in the game, or nothing with the tick *Signed modules*. [What else was tried](../../docs/research/2026-12-28-which-file-it-is.md).
 
 ## Pausing
 

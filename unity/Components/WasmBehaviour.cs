@@ -735,6 +735,9 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
             GoOnBegun(ModuleName + " " + why);
 #endif
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
+            Http.Clear();
+#endif
 #if !WASM_NO_URL
             var request = download;
             download = null;
@@ -813,21 +816,34 @@ namespace WasmCore
 #if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Clear();
             HttpRules.Hosts = Servers;
-            Http.Refused = why => Warn("the module may not send this: " + why);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // The Inspector makes an empty line whenever somebody adds one.
+            foreach (string one in Servers)
+                if (!HttpRules.IsServer(one))
+                {
+                    Warn(
+                        "a line of Servers is no server and allows nothing: \""
+                            + one
+                            + "\". Write api.example.com, or api.example.com:8443"
+                    );
+                    break;
+                }
+#endif
+            Http.Refused = why =>
+            {
+                if (HasLine(why.Length))
+                    Warn("the module may not send this: " + why);
+            };
             if (Servers.Length > 0 && net == null)
                 net = gameObject.AddComponent<UnityHttp>();
 #endif
 #endif
 #if !WASM_NO_STACKS
+            // For a plugin that brings tasks. A game that is out cannot be told later that a module wants them.
             new Stacks(store).AddTo(Imports);
 #endif
 #if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(Imports);
-#endif
-#if !WASM_NO_STACKS
-            // For a plugin that brings tasks. A game that is out cannot be told later that a module wants them.
-            if (Array.IndexOf(module.ImportNames, "stacks-1") >= 0)
-                new Stacks(store).AddTo(Imports);
 #endif
             Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
 #if WASM_COMPILED && (UNITY_EDITOR || DEVELOPMENT_BUILD)
@@ -1096,18 +1112,24 @@ namespace WasmCore
 
         void EndLine(int stream)
         {
-            // Unity writes each line with its stack into a file. A module can make a million of them in a frame.
-            if (lines >= LinesPerFrame)
-                more++;
-            else
-            {
-                lines += 1 + line.Length / 200;
+            if (HasLine(line.Length))
                 if (stream == 2)
                     Debug.LogWarning(ModuleName + ": " + line.ToString(), this);
                 else
                     Debug.Log(ModuleName + ": " + line.ToString(), this);
-            }
             line.Length = 0;
+        }
+
+        // Whether this frame has room for one more. Unity writes each line with its stack into a file, and a module can make a million of them in a frame.
+        bool HasLine(int length)
+        {
+            if (lines >= LinesPerFrame)
+            {
+                more++;
+                return false;
+            }
+            lines += 1 + length / 200;
+            return true;
         }
 
         void EndFrame()

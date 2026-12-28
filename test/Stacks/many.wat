@@ -1,0 +1,41 @@
+;; What a module can make long, and who pays for the walk through it: run.sh. MANY stands for 3,000 numbers on the stack of the function, LESS takes them away.
+(module
+  (import "stacks-1" "new" (func $new (param i32 i32) (result i32)))
+  (import "stacks-1" "resume" (func $resume (param i32) (result i32)))
+  (import "stacks-1" "suspend" (func $suspend))
+  (import "stacks-1" "wait" (func $wait))
+  (import "stacks-1" "end" (func $end (param i32)))
+  (import "game" "ask" (func $ask))
+  (import "game" "now" (func $now (result i32)))
+  (import "http" "wait" (func $sleep (param i64)))
+  (table 5 funcref)
+  (elem (i32.const 0) $idle $asks $waits $wide $sleeps)
+  (memory (export "memory") 1)
+  (func $idle (param i32))
+  (func $asks (param i32) (call $ask))
+  (func $waits (param i32) (loop $l (call $wait) (br $l)))
+  ;; Has room for 3,000 registers behind the place where it suspends.
+  (func $wide (param i32) (loop $l (call $suspend) (br_if $l (local.get 0))) MANY LESS)
+  (func $sleeps (param i32) (call $sleep (i64.const 3600000000000)))
+  (func $make (param $f i32) (param $n i32) (param $runs i32) (local $s i32)
+    (loop $l (if (local.get $n) (then
+      (local.set $s (call $new (local.get $f) (i32.const 1)))
+      (if (local.get $runs) (then (drop (call $resume (local.get $s)))))
+      (local.set $n (i32.sub (local.get $n) (i32.const 1))) (br $l)))))
+  (func $turns (param $s i32) (param $n i32) (result i32) (local $r i32)
+    (loop $l (if (local.get $n) (then (local.set $r (call $resume (local.get $s))) (local.set $n (i32.sub (local.get $n) (i32.const 1))) (br $l))))
+    (local.get $r))
+  ;; Beside so many stacks that never began, and so many that wait for the game, one that waits for any of them gets so many turns.
+  (func (export "look") (param $idle i32) (param $asking i32) (param $n i32) (result i32)
+    (call $make (i32.const 0) (local.get $idle) (i32.const 0)) (call $make (i32.const 1) (local.get $asking) (i32.const 1))
+    (call $turns (call $new (i32.const 2) (i32.const 0)) (local.get $n)))
+  (func (export "wide") (param $n i32) (result i32) (call $turns (call $new (i32.const 3) (i32.const 1)) (local.get $n)))
+  ;; Waits below so many calls so many times, for a result that is there at once: 1 each.
+  (func $deep (export "deep") (param $depth i32) (param $n i32) (result i32) (local $sum i32)
+    (if (local.get $depth) (then (return (i32.add (call $deep (i32.sub (local.get $depth) (i32.const 1)) (local.get $n)) (i32.const 0)))))
+    (loop $l (if (local.get $n) (then (local.set $sum (i32.add (local.get $sum) (call $now))) (local.set $n (i32.sub (local.get $n) (i32.const 1))) (br $l))))
+    (local.get $sum))
+  ;; Gives up a stack that waits for the network, and another one waits there: 2, it waits.
+  (func (export "next") (result i32) (local $s i32)
+    (local.set $s (call $new (i32.const 4) (i32.const 0))) (drop (call $resume (local.get $s))) (call $end (local.get $s))
+    (call $resume (call $new (i32.const 4) (i32.const 0)))))

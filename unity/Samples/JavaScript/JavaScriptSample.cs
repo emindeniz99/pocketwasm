@@ -62,7 +62,7 @@ namespace WasmCore.Samples
             if (Engine == null)
                 Reset();
 #endif
-            scripts = new ScriptHost().Give(new ScriptedGame());
+            scripts = new ScriptHost().Give(new ScriptedGame()).Give(new Phone());
             scripts.Failed += Show;
 
             // The same in the Inspector: a component WebAssembly and a component WebAssembly Saved Start.

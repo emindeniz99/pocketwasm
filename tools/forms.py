@@ -14,7 +14,6 @@ sys.path.insert(0, str(core / "tools"))
 from find_code import tokens  # noqa: E402
 
 LOADER, CHECKED = core / "src/WasmCore/Loader.cs", re.compile(r"(const int Validator = )\w+;")
-VALIDATOR = ["src/WasmCore/Validator.cs", "src/WasmCore/Operations.cs"]
 # The file and the words between which it stands, and what to do when its meaning is another one.
 AGREED = {
     "bridge": ([("plugins/guests/guest.h", "// ---- C#", "struct g_type {"), ("plugins/guests/guest.h", 'GUEST_EXPORT("guest_start")', "\n}\n"), ("src/WasmCore.Guests/Packed.cs", "internal const byte Null", "const string Kinds")],
@@ -30,7 +29,7 @@ AGREED = {
     "doors": ([("src/WasmCore/Services.cs", "const string Functions =", ";"), ("src/WasmCore/Services.cs", 'imports.Add("app", "sleep"', "c =>"), ("src/WasmCore/Imports.cs", "public const int NotThere", ";"), ("src/WasmCore/WasiHttp.cs", "public enum HttpError", "}"), ("src/WasmCore/WasiHttp.cs", "public Imports AddTo(Imports imports)", "// The bytes of its bodies")],
               "Apps that shipped answer these functions as before, and plugins are made for them: docs/doors.md. A function keeps its types and its meaning, and a new one gets a new name and has a result."),
     "compiled": ([("src/WasmCore/Compiled.cs", None, None)],
-                 "Projects have C# that to-csharp wrote before. When it would still compile and mean something else: raise Compiled.Form1, as Form2, there and in Writer.cs. An old file is an error of the compiler then."),
+                 "Projects have C# that to-csharp wrote before. When it would still compile and mean something else: raise Compiled.Form2, as Form3, there and in Writer.cs. An old file is an error of the compiler then."),
 }
 
 
@@ -51,6 +50,102 @@ def total(pieces):
     return hashlib.sha256("\n".join(code(*p) for p in pieces).encode()).hexdigest()
 
 
+def declared(words):
+    """The names that a member of a class declares: a method, a property, or the fields of one line."""
+    while words[0] == "[":
+        words = words[words.index("]") + 1:]
+    names, depth, last = [], 0, ""
+    for i, word in enumerate(words):
+        if word == "(" and depth == 0:
+            return names + [last]
+        if depth == 0 and word in (",", ";", "=", "{", "=>") and last:
+            names.append(last)
+        if word in ("{", "=>"):
+            break
+        depth += word in "([{<" and word != "" and len(word) == 1
+        depth -= word in ")]}>" and len(word) == 1
+        last = word
+    return names
+
+
+def members():
+    """All of src/WasmCore: (class, the names that it declares, its words, its bases) for each member of each class, in the order of the files."""
+    all_of = []
+    for file in sorted((core / "src/WasmCore").glob("*.cs")):
+        words = tokens(file.read_text(encoding="utf-8-sig"))[0]
+        # Each brace knows how deep it stands. The branches of an #if all begin where it stands.
+        depth, before, types, start = 0, [], [], 0
+        for i, word in enumerate(words):
+            if word.startswith("#"):
+                what = word[1:].split()[0]
+                if what == "if":
+                    before.append(depth)
+                elif what in ("else", "elif"):
+                    depth = before[-1]
+                elif what == "endif":
+                    before.pop()
+            elif word == "{":
+                depth += 1
+                head = [w for w in words[start:i] if not w.startswith("#")]
+                kind = next((k for k in ("class", "struct", "interface", "enum") if k in head and "(" not in head[:head.index(k)]), None)
+                if kind and depth == len(types) + 2:
+                    name = head[head.index(kind) + 1]
+                    types.append((name, head[head.index(kind) + 2:], kind))
+                    if kind == "enum":
+                        all_of.append((name, [name], words[start:words.index("}", i)], []))
+                    start = i + 1
+                elif depth == 1:
+                    start = i + 1
+            elif word == "}":
+                depth -= 1
+                if types and depth == len(types):
+                    types.pop()
+                    start = i + 1
+                elif types and depth == len(types) + 1 and words[i + 1] not in (";", "=", ","):
+                    all_of.append((types[-1][0], declared([w for w in words[start:i + 1] if not w.startswith("#")] or [""]), words[start:i + 1], types[-1][1] + [x[0] for x in types[:-1]]))
+                    start = i + 1
+            elif word == ";" and depth == len(types) + 1:
+                if types:
+                    all_of.append((types[-1][0], declared([w for w in words[start:i + 1] if not w.startswith("#")] or [""]), words[start:i + 1], types[-1][1] + [x[0] for x in types[:-1]]))
+                start = i + 1
+    return all_of
+
+
+def validator():
+    """The code of the validator, wherever it stands, and what it uses, and what that uses. x.name is a member of any class that the validator names, or that a field has which it names, and a plain name one of the class itself, of those that it comes from and of the one around it.
+    A class that only others name has no rule: a store and an instance are there after the check. What reads a file, such as Module.Read, runs at each start, checked or not, so it is here only where the validator calls it."""
+    all_of = members()
+    known, classes, dotted, plain, taken, direct = {kind for kind, *_ in all_of}, {"Validator"}, set(), {}, set(), set()
+
+    def named(words):
+        """The classes in some code. ExternKind.Memory and a method with the name of a class are none."""
+        return {word for before, word, after in zip([""] + words, words, words[1:] + [""]) if word in known and before not in (".", "?.") and (after != "(" or before == "new")}
+
+    while True:
+        more = [i for i, (kind, own, _, around) in enumerate(all_of) if i not in taken and kind in classes and (
+            kind == "Validator" or "Validator" in around or dotted & set(own) or plain.get(kind, set()) & set(own))]
+        if not more:
+            return [all_of[i] for i in sorted(taken)]
+        for i in more:
+            taken.add(i)
+            kind, _, words, around = all_of[i]
+            head = words[:next((k for k, word in enumerate(words) if word in ("(", "{", "=", ";", "=>")), 0)]
+            if kind == "Validator" or "Validator" in around:
+                classes |= named(words) | set(around) & known
+                direct |= set(words)
+            elif direct & set(all_of[i][1]) and words[len(head)] != "(":
+                classes |= named(head) - set(all_of[i][1])
+            for before, word in zip([""] + words, words):
+                if before in (".", "?."):
+                    dotted.add(word)
+                elif before == "new":
+                    # A constructor has the name of its class.
+                    plain.setdefault(word, set()).add(word)
+                elif word[0].isalpha() and word not in known:
+                    for one in [kind] + around:
+                        plain.setdefault(one, set()).add(word)
+
+
 def main():
     how = sys.argv[1] if len(sys.argv) > 1 else ""
     if how not in ("", "-check", "-agreed") or len(sys.argv) != (3 if how == "-agreed" else 2 if how else 1):
@@ -64,7 +159,7 @@ def main():
         written.write_text("".join("%s %s\n" % one for one in sorted(agreed.items())))
         return 0
     text = LOADER.read_text(encoding="utf-8")
-    want = "0x" + total([(f,) for f in VALIDATOR])[:6].upper()
+    want = "0x" + hashlib.sha256("\n".join(" ".join(words) for _, _, words, _ in validator()).encode()).hexdigest()[:6].upper()
     new = CHECKED.sub(lambda m: m[1] + want + ";", text)
     if how == "":
         LOADER.write_text(new, encoding="utf-8")

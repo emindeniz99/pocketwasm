@@ -46,13 +46,15 @@ long sum = instance.Call("add", 2, 3);                                          
 
 ## States and starts
 
-**A state** is all that an instance has in its memory: `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
+**A state** is all that an instance has in its memory, its variables and its tables: `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
+
+A state that is damaged, too large for the store or of another module ends in a `WasmTrap`, and the instance is as it was. A module that shares a memory, a table or a changing global with another module has no state: `Save` says so. What you made for it alone, as with `store.MemoryFor(module)`, is in it.
 
 **A start that takes long**, such as a script engine with a library of the game: do it once on your computer. [tools/started](../tools/started/README.md) writes a module that stands where the start ended, and the game downloads it as any other.
 QuickJS with a library of 52 KB is ready after 5 ms instead of 160, at the first start on a device too, and the app has nothing for it.
 
 **Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. A function behind `first` gets the instance that goes on from the file; when it ends in a `WasmTrap`, the state is of no use and the module starts from its beginning. [Scripts](script-host.md) need it.
-A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
+A damaged file, or one of another module or version, is not used. Neither is a good one that does not fit today: too little room in the store, another call that waits, or a memory that the module now shares. The module starts from its beginning then. [What a file can do and what it brings along](research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
 
 ## Calls over many frames
 

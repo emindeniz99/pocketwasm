@@ -142,7 +142,12 @@ static class Official
             wrong = 0;
         foreach (string file in File.ReadAllLines(Path.Combine(folder, "list.txt")))
         {
+            // Little room, so that continuations that nobody has end a test when they still count. The heap of a translated module begins with more.
+#if TRANSLATED
             var store = new Store(new Limits { Bytes = 128 << 20 });
+#else
+            var store = new Store(new Limits { Bytes = 8 << 20 });
+#endif
             var stacks = new Stacks(store);
             var imports = new Imports();
             foreach (string t in new[] { "i32:i", "i64:l" })

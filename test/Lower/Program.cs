@@ -432,13 +432,17 @@ static class Program
                 Is("values of a call by turns", one.Results[0], 1);
         }
         // C# passes on many, and the module never calls C#.
-        var first = new WeakReference(null);
-        Pass(x, first);
+        var some = new WeakReference[100];
+        Pass(x, some);
         Is("few places for what C# passed on: " + store.BytesUsed, store.BytesUsed < 1 << 20 ? 1 : 0, 1);
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        Is("what nobody has goes from C# too", first.IsAlive ? 1 : 0, 0);
+        // The collectors of IL2CPP and Mono take each number on the stack for a reference, so an old list of the store may stay by chance, with the objects in it.
+        int alive = 0;
+        foreach (WeakReference one in some)
+            alive += one.IsAlive ? 1 : 0;
+        Is("what nobody has goes from C# too: " + alive, alive <= (Environment.Version.Major >= 5 ? 0 : 10) ? 1 : 0, 1);
         Is("null is null", store.Reference(null), 0);
         Is(
             "no object behind another number",
@@ -458,17 +462,38 @@ static class Program
         Is("a state with values of the game is refused: " + said, said.Contains("outside of the module") ? 1 : 0, 1);
         x.Call("clear");
         x.Restore(x.Save());
+#if WASM_NO_GC
+        // Somebody who changes a state cannot have the values that the game gave to others. The first number of an object is 0x60000000, and it stands in the state where the module had null.
+        byte[] state = x.Save();
+        int had = 0;
+        for (int at = 12; at + 4 <= state.Length; at += 4)
+        {
+            if (BitConverter.ToInt32(state, at) != 0)
+                continue;
+            byte[] changed = (byte[])state.Clone();
+            BitConverter.GetBytes(0x60000000).CopyTo(changed, at);
+            try
+            {
+                x.Restore(changed);
+                for (int i = 0; i < 100; i++)
+                    had += store.Object(x.Call("at", i)) != null ? 1 : 0;
+            }
+            catch (WasmTrap) { }
+        }
+        x.Restore(state);
+        Is("a changed state gives a module no object of the game", had, 0);
+#endif
 #endif
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static void Pass(Instance x, WeakReference first)
+    static void Pass(Instance x, WeakReference[] some)
     {
         for (int i = 0; i < 50000; i++)
         {
             var one = new Made { Of = x, Number = i };
-            if (i == 0)
-                first.Target = one;
+            if (i % 400 == 0 && i / 400 < some.Length)
+                some[i / 400] = new WeakReference(one);
             x.Call("put", i, x.Store.Reference(one));
         }
         for (int i = 0; i < 1000; i++)

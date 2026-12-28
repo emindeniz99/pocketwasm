@@ -134,5 +134,7 @@ static class Program
         Offered.Good(file("rust.wasm"));
         Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);
+        Damaged.Shapes(file("liar.wasm"), file("mute.wasm"));
+        Damaged.Starts(file("liar.wasm"));
     }
 }

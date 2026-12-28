@@ -1,8 +1,9 @@
-#if WASM_SIGNATURES
+#if WASM_SIGNATURES || WASM_COMPILED
 using System;
 
 namespace WasmCore
 {
+#if WASM_SIGNATURES
     /// <summary>Which files a game takes from tools/sign.mjs: those signed with its key, for the name and the version that it asks for. A signed file stays a normal .wasm file.</summary>
     public static class Signature
     {
@@ -327,6 +328,7 @@ namespace WasmCore
             return r;
         }
     }
+#endif
 
     // SHA-512 (FIPS 180-4). That of .NET works through names of classes, which stripping takes away.
     sealed class Sha512

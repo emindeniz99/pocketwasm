@@ -797,13 +797,13 @@ src/WasmCore.Guests/GuestMemory.cs
 
 a new game gives the numbers of a saved state again
 src/WasmCore/Snapshot.cs
-- Given = Ints.Max(Given, (int)r.Fixed(4));
-+ r.Fixed(4);
+- Given = Ints.Max(Given, with.Given);
++ ;
 
 a state that comes back brings its numbers back
 src/WasmCore/Snapshot.cs
-- Given = Ints.Max(Given, (int)r.Fixed(4));
-+ Given = (int)r.Fixed(4);
+- Given = Ints.Max(Given, with.Given);
++ Given = with.Given;
 
 a place in use is given again
 src/WasmCore.Guests/GuestMemory.cs
@@ -1034,6 +1034,7 @@ the patch, a number with a fraction is compared as a whole one
 plugins/guests/quickjs.patch
 - ? JS_VALUE_GET_INT(a) : JS_VALUE_GET_FLOAT64(a)
 + ? JS_VALUE_GET_INT(a) : (int)JS_VALUE_GET_FLOAT64(a)
+
 fast Lua is not attached
 src/WasmCore.Guests/ScriptHost.cs
 - if (isLua && !FastLua.Attach(module)) tick = "Fast Lua";
@@ -1056,5 +1057,116 @@ src/WasmCore.Guests/ScriptHost.cs
 
 fast C# of one engine is taken for another
 src/WasmCore/Compiled.cs
-- if (module.Bytes.Length != length || Sum(module.Bytes) != sum) return false;
-+ if (length == 0 || sum == 0) return false;
+- if (module.Bytes.Length != length || Mark(module.Bytes) != mark) return false;
++ if (length == 0 || mark == "") return false;
+
+
+again, an answer that a script had comes once more after a stop
+src/WasmCore.Guests/GuestHost.cs
+- isError = one.Given++ > 0;
++ one.Given++;
+
+again, an answer counts as given only when its script came to its end
+src/WasmCore.Guests/GuestHost.cs
+- isError = one.Given++ > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(isError ? null : one.Task);
++ isError = one.Given > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(isError ? null : one.Task); one.Given++;
+
+again, who waited since before a stop is not asked for any more
+src/WasmCore.Guests/GuestHost.cs
+- if (one.Given == given)
++ if (one.Given == 1 && given == 1)
+
+again, who had the answer waits for ever after a stop
+src/WasmCore.Guests/GuestHost.cs
+- for (int given = 2; --given >= 0; )
++ for (int given = 1; --given >= 0; )
+
+again, the error for an answer comes after each stop
+src/WasmCore.Guests/GuestHost.cs
+- for (int given = 2; --given >= 0; )
++ for (int given = 3; --given >= 0; )
+
+again, the engine goes back in front of the errors
+src/WasmCore.Guests/ScriptHost.cs
+- isOutdated = true;
++ isOutdated = false;
+
+again, answers come in the same Update as the errors
+src/WasmCore.Guests/GuestHost.cs
+- if (isError && one.Given == 0) return;
++ ;
+
+again, a question that comes back keeps its old neighbour
+src/WasmCore.Guests/GuestHost.cs
+- one.Next = null;
++ ;
+
+again, a question that was open at Remember counts as gone after a second stop
+src/WasmCore.Guests/GuestHost.cs
+- { one.IsOut = false; Add(one); }
++ { Add(one); }
+
+again, questions of scripts that are gone stay after a stop
+src/WasmCore.Guests/ScriptHost.cs
+- broken = null; ForgetTasks(); packed.Clear();
++ broken = null; packed.Clear();
+
+again, the objects of Remember change with those of now
+src/WasmCore.Guests/ScriptHost.cs
+- objects = (object[])objectsThen.Clone();
++ objects = objectsThen;
+
+again, the numbers of questions begin anew after a stop
+src/WasmCore.Guests/ScriptHost.cs
+- Tasks = waitingThen;
++ Tasks = waitingThen; nextTask = 0;
+
+an engine with functions of other types is taken
+src/WasmCore.Guests/ScriptHost.cs
+- if (f.Type.Key != Letters.Parse(shape).Key)
++ if (f == null)
+
+an engine without a memory is taken
+src/WasmCore.Guests/ScriptHost.cs
+- if (instance.Memory == null)
++ if (instance.Module == null)
+
+an engine that asks the game while it forgets leaves its answer behind
+src/WasmCore.Guests/ScriptHost.cs
+- finally { End(); if (!isSame)
++ finally { depth--; if (!isSame)
+
+an engine that was not taken leaves its trap behind
+src/WasmCore.Guests/ScriptHost.cs
+- engine = null; broken = null; isStopped = false;
++ engine = null; isStopped = false;
+
+an engine that was not taken leaves its objects behind
+src/WasmCore.Guests/ScriptHost.cs
+- used = roots.Count + 1; freeCount = 0;
++ ;
+
+an engine that ended in its start runs scripts
+src/WasmCore.Guests/ScriptHost.cs
+- isStopped = true; Begin();
++ Begin();
+
+too many objects are a mistake of the game
+src/WasmCore.Guests/ScriptHost.cs
+- throw new ScriptError("scripts hold "
++ throw new InvalidOperationException("scripts hold "
+
+a script after a stop is a mistake of the game
+src/WasmCore.Guests/ScriptHost.cs
+- if (isStopped || broken != null) throw new ScriptError(
++ if (isStopped || broken != null) throw new InvalidOperationException(
+
+scripts keep the engine of a state that was of no use
+src/WasmCore.Guests/ScriptHost.cs
+- if (engine != null && engine.IsGone)
++ if (engine != null && engine.Store == null)
+
+an engine that begins anew is stopped as the one before
+src/WasmCore.Guests/ScriptHost.cs
+- engine = null; broken = null; isStopped = false;
++ engine = null; broken = null;

@@ -37,8 +37,8 @@ Loader Keep | src/WasmCore/Loader.cs | Module module = Read(name, version, file)
 Loader Keep | src/WasmCore/Loader.cs | if (Validate) checkedNow = Checked;
 Loader Lock | src/WasmCore/TwoPlaces.cs | held.Lock(0, 1);
 Loader Look | src/WasmCore/TwoPlaces.cs | Find(path, takes, true, out int good, out int there);
-Loader Look | src/WasmCore/TwoPlaces.cs | catch (Exception e) when (!writes && KeptFile.IsOfFiles(e))
-Loader Certain | src/WasmCore/TwoPlaces.cs | KeptFile.Flush(path + "." + good); if (good >= 0 && there > version && there <= last) return;
+Loader Look | src/WasmCore/TwoPlaces.cs | catch (Exception e) when (!writes && (KeptFile.IsOfFiles(e) || e is OutOfMemoryException))
+Loader Certain | src/WasmCore/TwoPlaces.cs | KeptFile.Flush(path + "." + good); if (good >= 0 && (there > version && there <= last || there == version && keepsOlder && IsSame(old, file))) return;
 Loader Create | src/WasmCore/TwoPlaces.cs | int place = good == 0 ? 1 : 0; KeptFile.Write(path + "." + place, version, mark, file);
 Loader Write | src/WasmCore/KeptFile.cs | to.Write(bytes, 0, bytes.Length);
 Loader Flush | src/WasmCore/KeptFile.cs | to.Flush(true);
@@ -50,7 +50,7 @@ Loader Dark | - | the battery dies
 Waiting Go | src/WasmCore/Pause.cs | if (x.IsWaiting) return false;
 Waiting Go | src/WasmCore/Pause.cs | return standing == null || standing == x || AnyOrder || standing.Waits != null && (x == null || x.At < 0);
 Waiting Go | src/WasmCore/Pause.cs | int moved = MakeRoom(x);
-Waiting Go | src/WasmCore/Pause.cs | x.Before = standing; standing = x;
+Waiting Go | src/WasmCore/Pause.cs | x.Before = standing; if (standing != null) standing.Behind = x; standing = x;
 Waiting Go | src/WasmCore/Pause.cs | y.Apart = apartCount; apart[apartCount++] = y; Free(y);
 Waiting Give | src/WasmCore/Pause.cs | Pending p = x.Waits; x.Waits = null; Give(p, x.At);
 Waiting Give | src/WasmCore/Pause.cs | Array.Copy(p.Results, 0, Stack, at, p.Results.Length);
@@ -63,7 +63,7 @@ Waiting Trap | src/WasmCore/Pause.cs | if (!stays) Leave(x);
 Waiting End | src/WasmCore/Pause.cs | Results(f, x.At, results); x.results = results; return true;
 Waiting Stop | src/WasmCore/Pause.cs | Together(x); } Forget(x);
 Waiting Stop | src/WasmCore/Pause.cs | if (standing == x) standing = x.Before;
-Waiting Stop | src/WasmCore/Pause.cs | if (y.Before == x) y.Before = x.Before;
+Waiting Stop | src/WasmCore/Pause.cs | if (x.Behind != null) x.Behind.Before = x.Before;
 Waiting Looks | src/WasmCore/Pause.cs | lock (this) { if (Results != null) Fail.State("the results are there already"); Results = results; }
 Waiting Sets | - | the second half of Looks, for the fault "a race"
 
@@ -72,7 +72,7 @@ Stacks Resume | src/WasmCore/Stacks.cs | if (one.IsOpen) Fail.Trap("the stack ru
 Stacks Resume | src/WasmCore/Stacks.cs | if (p != null && !p.IsHere(this)) { frames[d * 3 + 1] = 9; return true; }
 Stacks Resume | src/WasmCore/Stacks.cs | if (p != null) Give(p, fp + 1);
 Stacks Suspend | src/WasmCore/Stacks.cs | Stands(d, fp + f.Frame, 4);
-Stacks Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+Stacks Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9); one.Group.Set(one, p);
 Stacks Ends | src/WasmCore/Stacks.cs | internal void Remove(One one)
 Stacks GivesUp | src/WasmCore/Stacks.cs | if (one.IsOpen) Fail.Trap("the stack runs"); c.Spend(20); Remove(one);
 Stacks WaitsForAny | src/WasmCore/Stacks.cs | if (came == 0) Fail.Trap("no stack waits for the game"); if (came == 1) { Pending wait = c.Wait(); wait.Group = this; wait.Turns = Turns; }
@@ -92,11 +92,28 @@ Shared Falls | src/WasmCore/Pause.cs | Lost(frames, x.Bottom * 3, depth * 3, Sta
 Shared Falls | src/WasmCore/Pause.cs | Lost(x.Frames, 0, x.Calls, x.Registers, x.At);
 Shared StopsAll | src/WasmCore/Stacks.cs | if (one != null && !one.IsOpen) Remove(one);
 Shared Resumes | plugins/components/join/tasks.c | if (t && turns & 15) { go(t); return 1; }
-Shared Resumes | src/WasmCore/Stacks.cs | one.Waits = null; group.Turns++;
+Shared Resumes | src/WasmCore/Stacks.cs | group.Set(one, null); group.Turns++;
 Shared Waits | plugins/components/join/tasks.c | for (u32 turns = 1; !resolved(t); turns++) if (!turn(turns)) waitForGame();
 Shared Waits | src/WasmCore/Stacks.cs | wait.Turns = Turns;
 Shared Ends | src/WasmCore/Stacks.cs | if (came == 0) Fail.Trap("no stack waits for the game");
 Shared Slice | src/WasmCore/Pause.cs | if (depth > x.Bottom) { Hold(x); return false; }
-Shared Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+Shared Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9); one.Group.Set(one, p);
 Shared Suspends | src/WasmCore/Stacks.cs | Stands(d, fp + f.Frame, 4);
 Shared IsOver | plugins/components/join/tasks.c | static int resolved(Task *t) { return t->seen >= RETURNED; }
+
+Scripts Run | src/WasmCore.Guests/ScriptHost.cs | object r = Answer((int)f.Call(two));
+Scripts Rests | src/WasmCore.Guests/ScriptHost.cs | depth--; packed.Discard();
+Scripts Asks | src/WasmCore.Guests/ScriptHost.cs | int number = ++nextTask; Wait(engine.Store, number, task, t =>
+Scripts GivesUp | src/WasmCore.Guests/GuestHost.cs | for (; one != null && one.Number != number; one = one.Before) looked++;
+Scripts Hands | src/WasmCore.Guests/ScriptHost.cs | places.Add(o, number = Keep(o));
+Scripts Drops | src/WasmCore.Guests/ScriptHost.cs | places.Remove(o); times[number] = 0; objects[number] = null;
+Scripts Ends | - | the game sets the result of its task
+Scripts Update | src/WasmCore.Guests/GuestHost.cs | if (!one.Task.IsCompleted || !store.IsOpen) continue; if (isError && one.Given == 0) return; Remove(one); isError = one.Given++ > 0;
+Scripts Gives | src/WasmCore.Guests/ScriptHost.cs | three[0] = number; done.Call(three);
+Scripts Stop | src/WasmCore.Guests/ScriptHost.cs | ForgetTasks();
+Scripts Back | src/WasmCore.Guests/ScriptHost.cs | engine.Restore(state); objects = (object[])objectsThen.Clone();
+Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | if (isOutdated) { isOutdated = false; Remember(); }
+Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | state = engine.Save(); objectsThen = (object[])objects.Clone();
+Scripts Other | - | a call of another plugin in the store begins to wait, or ends
+Scripts Save | - | the game or SavedStart writes the state of the engine
+Scripts Use | src/WasmCore.Guests/ScriptHost.cs | isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);

@@ -109,7 +109,7 @@ static int HashCode(int x, int y, int z)
 static int Many(string folder, string to, int seed)
 {
     Directory.CreateDirectory(to);
-    var seen = new HashSet<(int, ulong)>();
+    var seen = new HashSet<string>();
     var cases = new StringBuilder();
     int functions = 0,
         left = 0;
@@ -118,7 +118,7 @@ static int Many(string folder, string to, int seed)
     )
     {
         byte[] bytes = File.ReadAllBytes(file);
-        if (!seen.Add((bytes.Length, Compiled.Sum(bytes))))
+        if (!seen.Add(Compiled.Mark(bytes)))
             continue;
         Module module;
         try
@@ -146,11 +146,11 @@ static int Many(string folder, string to, int seed)
         if (writer.Written == 0)
             continue;
         File.WriteAllText(Path.Combine(to, name + ".cs"), "// " + Path.GetRelativePath(folder, file) + "\n" + text);
-        cases.Append($"\t\t\t\tcase 0x{Compiled.Sum(bytes):X}: {name}.Attach(module); break;\n");
+        cases.Append($"\t\t\t\tcase \"{Writer.Mark(bytes)}\": {name}.Attach(module); break;\n");
     }
     File.WriteAllText(
         Path.Combine(to, "Attached.cs"),
-        "namespace WasmCore\n{\n\tstatic class Attached\n\t{\n\t\tpublic static void To(Module module)\n\t\t{\n\t\t\tswitch (Compiled.Sum(module.Bytes))\n\t\t\t{\n"
+        "namespace WasmCore\n{\n\tstatic class Attached\n\t{\n\t\tpublic static void To(Module module)\n\t\t{\n\t\t\tswitch (Compiled.Mark(module.Bytes))\n\t\t\t{\n"
             + cases
             + "\t\t\t}\n\t\t}\n\t}\n}\n"
     );

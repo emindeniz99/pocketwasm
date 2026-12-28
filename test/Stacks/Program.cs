@@ -138,6 +138,7 @@ static class Program
             File.ReadAllBytes(Path.Combine(folder, "relay.wasm"))
         );
         Asks(new Module(File.ReadAllBytes(Path.Combine(folder, "asks.wasm"))));
+        Many(new Module(File.ReadAllBytes(Path.Combine(folder, "many.wasm"))));
 #if WASM_ATOMICS
         Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
 #endif
@@ -306,6 +307,82 @@ static class Program
     }
 #endif
 
+    // A module chooses how many stacks there are, how many wait, how deep it is and how wide a function. A step must not take longer for it.
+    static void Many(Module module)
+    {
+        long time = 0;
+        // The steps for the last argument, which says how often.
+        long steps(string name, params long[] x)
+        {
+            long with = 0;
+            for (int i = 0; i < 3; i++)
+            {
+                var one = Ready(module);
+                // The first one compiles the functions.
+                if (i == 1)
+                    x[x.Length - 1] = 0;
+                if (i == 2)
+                    x[x.Length - 1] = 1000;
+                one.Call("wide", 0);
+                Execution call = one.Begin(name, x);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                Check(call.Run(long.MaxValue / 4), name + " comes to its end");
+                time = watch.ElapsedMilliseconds;
+                with = i == 1 ? -call.Steps : with + call.Steps;
+            }
+            return with / 1000;
+        }
+        long few = steps("look", 10, 1, 1000),
+            many = steps("look", 200000, 1, 1000);
+        Check(few == many && few < 60, "stacks that do not wait cost nothing: " + few + " and " + many + " steps");
+        // To make them takes some 50 ms. Going through all of them each time took a second more.
+        Check(time < 600, "and no time: " + time + " ms");
+        few = steps("look", 0, 2000, 1000);
+        Check(few >= 2000 && few < 2100, "those that wait cost a step each: " + few);
+        few = steps("wide", 1000);
+        Check(few >= 3000 >> 3 && few < 600, "registers behind the place where it suspends: " + few);
+        few = steps("deep", 5, 1000);
+        many = steps("deep", 5000, 1000);
+        Check(many - few == 4995, "a wait below many calls: " + few + " and " + many);
+        // In short slices the price ends some of them, and no answer may get lost there.
+        foreach (long slice in new[] { 1, 3, 7, 40, 200 })
+        {
+            Execution call = Ready(module).Begin("deep", 50, 200);
+            Check(
+                End(() =>
+                {
+                    while (!call.Run(slice)) { }
+                    return call.Result;
+                }) == "200",
+                "answers below many calls, in slices of " + slice
+            );
+        }
+        var last = Ready(module);
+        Execution next = last.Begin("next");
+        Check(next.Run(100000) && next.Result == 2, "waits behind one that was given up: " + next.Result);
+    }
+
+    static Instance Ready(Module module)
+    {
+        var store = new Store(new Limits { Bytes = 1 << 30 });
+        var http = new WasiHttp(new HttpRules(), (q, answer) => { });
+        return new Instance(
+            module,
+            http.AddTo(new Stacks(store).AddTo(new Imports()))
+                .Add("game", "ask", ":", c =>
+                {
+                    c.Wait();
+                    return 0;
+                })
+                .Add("game", "now", ":i", c =>
+                {
+                    c.Wait().Done(1);
+                    return 0;
+                }),
+            store
+        );
+    }
+
     static void Asks(Module module)
     {
         var random = new Random(3);
@@ -417,7 +494,7 @@ static class Program
                 Check(both.Result == 221, "a stack that waits for the answer of another one: " + both.Result);
                 stacks.Stop();
                 asked.Clear();
-                // What goes over all stacks costs a step for each.
+                // What it costs to look, beside the number of those that wait: Many.
                 long steps(string name)
                 {
                     Execution e = one.Begin(name);
@@ -426,7 +503,7 @@ static class Program
                     stacks.Stop();
                     return e.Steps;
                 }
-                Check(steps("until") > 140 + n && steps("give up") >= 160, "steps for a wait and for an end");
+                Check(steps("until") > 140 && steps("give up") >= 160, "steps for a wait and for an end");
                 asked.Clear();
                 // What the stack waits for goes on when the call that asked is long over.
                 Check(ends("one", 0) == "2", "a question that outlives its call");
@@ -610,52 +687,6 @@ static class Program
         for (int i = 0; i < 20; i++)
             Ends(i % 2 == 0 ? "turns" : "one", i % 2 == 0 ? new long[] { 5 } : new long[] { 5, 100 });
         Check(one.Store.BytesUsed == used, "bytes that stay: " + (one.Store.BytesUsed - used));
-#if !WASM_NO_SNAPSHOTS
-        // A module of the same store whose restored state has another number for a global that never changes: the store makes its code again, but not that of resume and suspend, which stands in no file.
-        var its = new Store();
-        var turning = new Stacks(its);
-        var again = new Instance(module, turning.AddTo(new Imports()), its);
-        byte[] speed =
-        {
-            0,
-            0x61,
-            0x73,
-            0x6D,
-            1,
-            0,
-            0,
-            0,
-            2,
-            12,
-            1,
-            1,
-            0x65,
-            5,
-            0x73,
-            0x70,
-            0x65,
-            0x65,
-            0x64,
-            3,
-            0x7F,
-            0,
-        };
-        Func<int, Instance> hurried = x => new Instance(
-            new Module(speed),
-            new Imports().Add("e", "speed", new Global(its, 'i', x)),
-            its
-        );
-        Instance slow = hurried(5),
-            fast = hurried(7);
-        long first = again.Call("turns", 5);
-        // Those that it leaves waiting: no state is saved beside them.
-        turning.Stop();
-        used = its.BytesUsed;
-        slow.Restore(fast.Save());
-        Check(again.Call("turns", 5) == first, "stacks behind a restored state");
-        turning.Stop();
-        Check(its.BytesUsed == used, "bytes of code that was made again: " + (its.BytesUsed - used));
-#endif
         // Turns cost steps, or a module makes much work of few: 60 for each round.
         var turned = (Global)one.Export("turned");
         turned.Value = 0;
@@ -702,6 +733,25 @@ static class Program
                 int number = (int)one.Call("owns", one.Store.Reference("an object of C#"));
                 one.Call("lower.collect");
                 Check(one.Call("goes", number) == 77002, "a stack that belongs to an object of C#");
+                // 7 is a place where this module has no object. It may be one of another module, which nobody can ask.
+                number = (int)one.Call("owns", 7);
+                one.Call("lower.collect");
+                Check(one.Call("goes", number) == 77002, "a stack that belongs to an object of another module");
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+                // Two of them in one store have their objects at the same places. What the first one lets go says nothing about the stacks of the second, which stands in the middle of its work.
+                Instance other = new Instance(module, Lowered.AddTo(stacks.AddTo(new Imports())), one.Store);
+                one.Store.AnyOrder = true;
+                Execution half = other.Begin("many", 3000);
+                for (int i = 0; i < 20; i++)
+                {
+                    half.Run(5000);
+                    result("many", 100);
+                    one.Call("lower.collect");
+                }
+                bool isHalf = !half.IsDone;
+                while (!half.Run(slice)) { }
+                Check(isHalf && half.Result == 3000, "the stacks of another instance: " + half.Result);
+#endif
             }
             Check(result("many", 1000) == 1000, "after a collection between two calls");
             stacks.Stop();

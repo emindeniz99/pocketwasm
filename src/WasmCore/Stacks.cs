@@ -24,8 +24,12 @@ namespace WasmCore
 
 #if !WASM_NO_PAUSE
 
-            // The result of the game that it waits for.
+            // The result of the game that it waits for. Stacks.Set changes it.
             public Pending Waits;
+
+            // Its neighbours among those that wait.
+            public One Before,
+                Behind;
 #endif
 
             // Whether somebody resumed it. Then its registers and functions are those of the store.
@@ -125,6 +129,10 @@ namespace WasmCore
 
         // How often one of them went on. A call that waits looks again after another call did that, which may have brought what it waits for.
         internal int Turns;
+
+        // Those that wait for the game, the last one first, and how many. Whoever looks through them pays for each: a module can make as many as it wants, and many more that do not wait.
+        One waiting;
+        internal int Waiting;
 #endif
 
         /// <summary>One object for each module that uses stacks, or for several that give them to each other.</summary>
@@ -227,7 +235,7 @@ namespace WasmCore
         long Wait(Call c)
         {
 #if !WASM_NO_PAUSE
-            c.Spend(all.Length);
+            c.Spend(Waiting);
             int came = Came();
             if (came == 0)
                 Fail.Trap("no stack waits for the game");
@@ -247,15 +255,34 @@ namespace WasmCore
         // 0: no stack waits for the game, 1: some wait, 2: there is a result for one of them.
         internal int Came()
         {
-            int came = 0;
-            foreach (One one in all)
-                if (one != null && one.Waits != null && one.Waits.Group == null)
-                {
-                    if (one.Waits.IsHere(store))
-                        return 2;
-                    came = 1;
-                }
-            return came;
+            for (One one = waiting; one != null; one = one.Behind)
+                if (one.Waits.IsHere(store))
+                    return 2;
+            return waiting == null ? 0 : 1;
+        }
+
+        // From now on it waits for this, or for nothing. One in "wait" waits for the others and not for the game.
+        internal void Set(One one, Pending p)
+        {
+            if (one.Waits != null && one.Waits.Group == null)
+            {
+                Waiting--;
+                if (one.Behind != null)
+                    one.Behind.Before = one.Before;
+                if (one.Before != null)
+                    one.Before.Behind = one.Behind;
+                else
+                    waiting = one.Behind;
+                one.Before = one.Behind = null;
+            }
+            one.Waits = p;
+            if (p == null || p.Group != null)
+                return;
+            Waiting++;
+            one.Behind = waiting;
+            if (waiting != null)
+                waiting.Before = one;
+            waiting = one;
         }
 #endif
 
@@ -313,6 +340,9 @@ namespace WasmCore
             all[one.Number - 1] = null;
             next = Ints.Min(next, one.Number - 1);
             store.Remove(one);
+#if !WASM_NO_PAUSE
+            Set(one, null);
+#endif
             store.Take(-Bytes - one.Bytes);
             // It may stand in the middle of the stack of another object of this class.
             if (!one.IsOpen)
@@ -392,7 +422,7 @@ namespace WasmCore
 
         internal void Remove(Stacks.One one)
         {
-#if !WASM_NO_PAUSE && (WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES)
+#if !WASM_NO_PAUSE
             one.Waits?.End();
 #endif
             Stacks.One last = stacks[--stackCount];
@@ -435,12 +465,14 @@ namespace WasmCore
                     Fail.Trap("the stack runs already");
 #if !WASM_NO_PAUSE
                 Pending p = one.Waits;
+                if (p != null && p.Group != null)
+                    Spend(p.Group.Waiting);
                 if (p != null && !p.IsHere(this))
                 {
                     frames[d * 3 + 1] = 9;
                     return true;
                 }
-                one.Waits = null;
+                group.Set(one, null);
                 group.Turns++;
 #endif
                 Function first = one.First;
@@ -507,7 +539,13 @@ namespace WasmCore
                     break;
             }
             if (d < bottom)
+            {
+                // Fuel has the place of f too much here, and may not come out below 0 without it: whoever goes on with an answer that is there would stop behind the call.
+                Fuel -= pc;
+                Spend(depth - d);
+                Fuel += pc;
                 return;
+            }
 #if !WASM_NO_TAIL_CALLS
             // Behind a tail call the function is over, and its caller gets the result.
             if (pc == 0)
@@ -521,7 +559,8 @@ namespace WasmCore
             Pending p = running.Waits;
             running.Waits = null;
             p.At += running.At - frames[d * 3 + 2] - 1;
-            Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+            Stacks.One one = Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9);
+            one.Group.Set(one, p);
         }
 #endif
 
@@ -567,7 +606,7 @@ namespace WasmCore
                 most = Ints.Max(most, at + c.Frames[i + 2] + Functions[c.Frames[i]].Frame);
             Reach(depth + c.Calls / 3);
             Need(most);
-            Spend(c.Size >> 3);
+            Spend(most - at >> 3);
             Array.Copy(c.Registers, 0, Stack, at, c.Size);
             Array.Clear(Stack, end, most - end);
 #if !WASM_NO_SIMD

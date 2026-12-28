@@ -13,9 +13,9 @@ namespace WasmCore
 	public sealed class FastLua : Compiled
 	{
 		/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: 259913 bytes. Otherwise they are interpreted, and this returns false.</summary>
-		public static bool Attach(Module module) { return Use(module, 259913, 0x3612ADB8BD523ED0, i => new FastLua(i)); }
+		public static bool Attach(Module module) { return Use(module, 259913, "\u0042\u009F\u0078\u00CE\u0007\u00E5\u00B5\u0086\u002E\u00DA\u003C\u00F1\u0036\u00FF\u00DC\u00BA\u0018\u0022\u00B6\u008E\u00D0\u00CE\u00C4\u00C6\u00A0\u00C3\u00C1\u00C4\u0050\u00DF\u007E\u00F9", i => new FastLua(i)); }
 
-		const int form = Form1; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.
+		const int form = Form2; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.
 		internal readonly int i4;
 		internal readonly int i5;
 		internal readonly int i9;

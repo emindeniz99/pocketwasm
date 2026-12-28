@@ -203,6 +203,12 @@ static class Program
         Begins(call(new Imports().AddUnknown("other"), "asks"), none, "another module has the answer");
         Same(call(new Imports().AddUnknown("own"), "tries"), Imports.NotThere, "a function that is not there");
         Same(call(new Imports().AddUnknown("own").Add("own", "there", ":i", c => 7), "asks"), 7, "one that is");
+        var global = new Module(new Build().Add(2, "own", "number", 3, 0x7F, 0).Bytes());
+        Begins(
+            End(() => new Instance(global, new Imports().AddUnknown("own"))),
+            "Unlinkable: unknown import: own.number",
+            "what is no function has no answer"
+        );
         // It would read the numbers wrongly.
         Begins(
             call(new Imports().AddUnknown("own").Add("own", "there", "i:", c => 7), "tries"),
@@ -2526,13 +2532,13 @@ static class Program
             types[14 + i] = (byte)(count >> i * 7 & 127 | (i < 4 ? 128 : 0));
         Same(End(() => new Module(types, true, long.MaxValue)), none, "a module whose lists do not fit");
 #if !WASM_NO_LOADER
-        // One of 520 MB on the disk. What is no matter of files comes to the game.
+        // One of 520 MB on the disk, on a device with less memory: there is no such file for the game, which goes on without it.
         string own = Folder(),
             path = Path.Combine(own, "large");
         using (var file = new FileStream(path + ".0", FileMode.Create))
             file.SetLength(520 << 20);
         types = null;
-        Begins(End(() => new Loader(own, null).Find("large")), "OutOfMemoryException", "a kept file that does not fit");
+        Same(End(() => new Loader(own, null).Find("large") == null), "True", "a kept file that does not fit");
         File.Delete(path + ".0");
 #endif
     }

@@ -45,7 +45,8 @@ static partial class Program
     {
         try
         {
-            using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(q.Seconds));
+            var stop = new CancellationTokenSource(TimeSpan.FromSeconds(q.Seconds));
+            q.Stop = stop.Cancel;
             using var ask = new HttpRequestMessage(new HttpMethod(q.Method), q.Url);
             if (q.Body != null)
                 ask.Content = new ByteArrayContent(q.Body);

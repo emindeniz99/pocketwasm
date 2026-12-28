@@ -8,7 +8,7 @@ using ValType = System.Byte;
 
 namespace WasmCore
 {
-    // The state of an instance as bytes: its memory, the globals and tables that are its own or that it imported, and which segments it dropped.
+    // The state of an instance as bytes: its memory, globals and tables, and which segments it dropped. Beside its own things also those that the game made for it alone. What belongs to another module is in no state.
     public sealed partial class Instance
     {
         /// <summary>An instance that goes on where <see cref="Save"/> was called on another one of the same module. Its start function does not run. Where a module has much to do at its start, as QuickJS has, this is faster.</summary>
@@ -19,11 +19,45 @@ namespace WasmCore
             return instance;
         }
 
+        // For what the instance has when its start is over: see Extern.Holder.
+        void Holds()
+        {
+            for (int kind = 1; kind < 4; kind++)
+            for (int i = 0; i < Items[kind].Length; i++)
+            {
+                Extern one = Items[kind][i];
+                if (i >= Module.Imported[kind])
+                    one.Holder = this;
+                else if (one.Holder == null)
+                {
+                    one.Holder = this;
+                    one.IsLent = true;
+                }
+                else if (one.IsLent && one.Holder != this)
+                    one.Holder = one;
+            }
+        }
+
+        // A state brings back what others would lose or get by it, so it is not possible then.
+        void Alone(Extern one)
+        {
+            if (one.Holder != this && !(one is Global g && !g.Mutable))
+                Fail.State(
+                    "the module imports a "
+                        + (
+                            one is Memory ? "memory"
+                            : one is Table ? "table"
+                            : "global"
+                        )
+                        + " that another module has too, and a state would bring it back for both"
+                );
+        }
+
         // "WCS3"
         const int Magic = 0x33534357;
 
         /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="Continue"/>. Not while the module runs.</summary>
-        /// <exception cref="InvalidOperationException">A table or global refers to a function of another module or of C#, to an exception or, with garbage collection, to an object.</exception>
+        /// <exception cref="InvalidOperationException">A table or global refers to a function of another module, to an object of C#, to an exception or, with garbage collection, to an object. Or the module imports a memory, a table or a global that changes, and another module has it too.</exception>
         public byte[] Save()
         {
             Store.Idle();
@@ -36,6 +70,7 @@ namespace WasmCore
             {
                 var g = (Global)one;
                 long x = Store.Globals[g.Address];
+                Alone(one);
                 w.Int(Type.IsReference(g.Type) ? Number(g.Type, (int)x) : (int)x);
                 w.Int((int)(x >> 32));
 #if !WASM_NO_SIMD
@@ -49,6 +84,7 @@ namespace WasmCore
             foreach (Extern one in Items[1])
             {
                 var t = (Table)one;
+                Alone(t);
                 w.Int(t.Items.Length);
                 foreach (int item in t.Items)
                     w.Int(Number(t.Type, item));
@@ -61,6 +97,7 @@ namespace WasmCore
             foreach (Extern item in Items[2])
             {
                 var memory = (Memory)item;
+                Alone(memory);
                 w.Int((int)memory.Size);
                 w.Int((int)(memory.Size >> 32));
                 var m = memory.Words;
@@ -83,14 +120,33 @@ namespace WasmCore
             return w.Done();
         }
 
-        /// <summary>Brings back a state that <see cref="Save"/> gave, of an instance of the same module. Not while the module runs.</summary>
-        /// <exception cref="WasmTrap">The state is damaged or of another module. Part of it may be there already, so make a new instance then.</exception>
+        /// <summary>Brings back a state that <see cref="Save"/> gave, of an instance of the same module. Not while the module runs. When it ends in an exception, nothing changed.</summary>
+        /// <exception cref="WasmTrap">The state is damaged or of another module, or there is too little room for it.</exception>
+        /// <exception cref="InvalidOperationException">The module imports a memory, a table or a global that changes, and another module has it too.</exception>
         public void Restore(byte[] state)
+        {
+            Swap(Read(state));
+        }
+
+        // What a state says, or what the instance had before it. The two change places in Swap, which cannot fail.
+        internal sealed class State
+        {
+            public int Given;
+            public long[] Globals,
+                High;
+            public int[][] Tables,
+                Elements;
+            public Memory[] Memories;
+            public int[] DataLengths;
+        }
+
+        State Read(byte[] state)
         {
             Store.Idle();
             Here("restored");
             // The last call may have left no fuel, such as an endless one, after which a game brings back a state.
             Store.Refuel();
+            int[][] had = Elements;
             try
             {
 #if !WASM_NO_GC
@@ -99,76 +155,226 @@ namespace WasmCore
                 var r = new Reader(state, 0, state.Length);
                 if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
                     Fail.Malformed("the state is not one of this module");
-                bool again = false;
-                Given = Ints.Max(Given, (int)r.Fixed(4));
-                foreach (Extern one in Items[3])
+                Extern[] tables = Items[1],
+                    globals = Items[3],
+                    memories = Items[2];
+                var to = new State
                 {
-                    var g = (Global)one;
-                    long x = r.Fixed(8);
-                    if (Type.IsReference(g.Type))
-                        x = Reference(g.Type, (int)x);
-                    // Code has a global that never changes as a number, also the code of another module that imports it. Without the code nothing has it, so once is enough.
-                    if (!again && !g.Mutable && x != Store.Globals[g.Address])
-                    {
-                        again = true;
-                        Store.Remake();
-                    }
-                    Store.Globals[g.Address] = x;
+                    Given = (int)r.Fixed(4),
+                    Globals = new long[globals.Length],
+                    High = new long[globals.Length],
+                    Tables = new int[tables.Length][],
+                    Memories = new Memory[memories.Length],
+                    DataLengths = new int[DataLengths.Length],
+                };
+                for (int i = 0; i < globals.Length; i++)
+                {
+                    var g = (Global)globals[i];
+                    long x = r.Fixed(8),
+                        now = Store.Globals[g.Address];
 #if !WASM_NO_SIMD
-                    if (g.Type == Type.V128)
-                        Store.GlobalsHigh[g.Address] = r.Fixed(8);
+                    long high = Store.GlobalsHigh[g.Address],
+                        wide = g.Type == Type.V128 ? r.Fixed(8) : high;
+                    to.High[i] = wide;
+#else
+                    const long high = 0,
+                        wide = 0;
 #endif
+                    Alone(g);
+                    if (Type.IsReference(g.Type))
+                        x = g.Mutable ? Reference(g.Type, (int)x) : now;
+                    // It never changes: code has it as a number. What the state knows about another one is wrong now, such as the place in the memory where the module has its data.
+                    else if (!g.Mutable && (x != now || high != wide))
+                        Fail.Malformed("a global that never changes has another value than when the state was saved");
+                    to.Globals[i] = x;
                 }
-                foreach (Extern one in Items[1])
+                // What it takes more than now.
+                long more = 0;
+                for (int i = 0; i < tables.Length; i++)
                 {
-                    var t = (Table)one;
-                    int length = (int)r.Fixed(4);
-                    if ((uint)length > (uint)(state.Length - r.P) / 4)
+                    var t = (Table)tables[i];
+                    Alone(t);
+                    long length = r.Fixed(4);
+                    if (length > (state.Length - r.P) / 4 || length < t.Least)
                         Fail.Malformed("the state is damaged");
-                    if (length < t.Least)
-                        Fail.Malformed("the state is damaged");
-                    if (length < t.Items.Length)
-                    {
-                        int had = t.Items.Length;
-                        t.Items = new int[length];
-                        Store.Take((length - had) * 4L);
-                    }
-                    else if (t.Grow(length - t.Items.Length, 0) < 0)
+                    more += (length - t.Items.Length) * 4;
+                    if (length > t.Max || !Store.Has(more))
                         Fail.Limit("table too large");
-                    for (int i = 0; i < length; i++)
-                        t.Items[i] = Reference(t.Type, (int)r.Fixed(4));
+                    more = Counts(more, more - (length - t.Items.Length) * 4, i < Module.Imported[1]);
+                    var items = new int[length];
+                    for (int k = 0; k < items.Length; k++)
+                        items[k] = Reference(t.Type, (int)r.Fixed(4));
+                    to.Tables[i] = items;
                 }
                 for (int i = 0; i < DataLengths.Length; i++)
-                    DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
-                for (int i = 0; i < Elements.Length; i++)
+                    to.DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
+                // They can have objects, and a collection finds those of the instance only.
+                Elements = (int[][])had.Clone();
+                for (int i = 0; i < had.Length; i++)
                     if (r.Fixed(4) == 0)
                         Elements[i] = new int[0];
-                    else if (Elements[i].Length == 0)
+                    else if (had[i].Length == 0)
                         Elements[i] = Segment(Module.Elements[i]);
-                foreach (Extern item in Items[2])
+                to.Elements = Elements;
+                for (int i = 0; i < memories.Length; i++)
                 {
-                    var memory = (Memory)item;
+                    Alone(memories[i]);
                     long size = r.Fixed(8);
-                    if (size < memory.Least)
-                        Fail.Malformed("the state is damaged");
-                    memory.Clear(size);
+                    long before = more;
+                    Memory memory = to.Memories[i] = ((Memory)memories[i]).Another(size, ref more);
+                    more = Counts(more, before, i < Module.Imported[2]);
                     // A size that is no whole number of words has another word at its end.
                     size = size + 3 & ~3;
-                    for (long i = 0; i < size; )
+                    for (long at = 0; at < size; )
                     {
-                        i += r.Fixed(4) << 2;
+                        at += r.Fixed(4) << 2;
                         int others = (int)r.Fixed(4);
-                        if (i > size || (uint)others > (ulong)(size - i) >> 2)
+                        if (at > size || (uint)others > (ulong)(size - at) >> 2)
                             Fail.Malformed("the state is damaged");
-                        memory.Copy(new ReadOnlySpan<byte>(state, r.Skip(others * 4), others * 4), i);
-                        i += others * 4L;
+                        memory.Copy(new ReadOnlySpan<byte>(state, r.Skip(others * 4), others * 4), at);
+                        at += others * 4L;
                     }
                 }
+                return to;
             }
-            catch (Exception e) when (!(e is WasmTrap))
+            catch (Exception e) when (!(e is WasmTrap || e is InvalidOperationException))
             {
                 throw Store.Converted(e);
             }
+            finally
+            {
+                Elements = had;
+            }
+        }
+
+        // One that is imported can be there under two names, and gets smaller only once.
+        static long Counts(long more, long before, bool isImported)
+        {
+            return isImported ? Ints.Max(more, before) : more;
+        }
+
+#if !WASM_NO_SAVED_START
+        // As Continue, for a start that can also begin from the front. had: what Leave needs.
+        internal static Instance Continue(byte[] state, Module module, Imports imports, Store store, out State had)
+        {
+            var one = new Instance(module, imports, store, false);
+            try
+            {
+                // What Leave would bring back, a collection could take in between.
+                for (int i = 0; i < module.Imported[3]; i++)
+                    if (one.Items[3][i] is Global g && g.Mutable)
+                        IsFree(g.Type, (int)store.Globals[g.Address]);
+                for (int i = 0; i < module.Imported[1]; i++)
+                    foreach (int item in one.Table(i).Items)
+                        IsFree(one.Table(i).Type, item);
+                one.Swap(had = one.Read(state));
+                return one;
+            }
+            catch
+            {
+                one.Leave(null);
+                throw;
+            }
+        }
+
+        static void IsFree(ValType type, int reference)
+        {
+            if (reference != 0 && Type.IsReference(type) && type != Type.Func)
+                Fail.State("the game gave the module an object before its state");
+        }
+
+        // For who holds it, such as a ScriptHost: another one took its place.
+        internal bool IsGone;
+
+        // The instance is of no use, and another one takes its place: that one gets what the game made, as it was, and the room. had: null before any function of it ran. Then nobody has a reference to one, and they go too.
+        internal void Leave(State had)
+        {
+            IsGone = true;
+            if (had != null)
+                Swap(had, true);
+            Extern[] functions = Items[0];
+            for (int i = functions.Length - 1; i >= 0; i--)
+                if (i >= Module.Imported[0] || mine[i] != 0)
+                {
+                    var f = (Function)functions[i];
+                    Store.Count(-Store.Drop(f));
+                    if (had == null)
+                        Store.Forget(f);
+                }
+            for (int kind = 1; kind < 5; kind++)
+            for (int i = Items[kind].Length - 1; i >= 0; i--)
+            {
+                Extern one = Items[kind][i];
+                if (i < Module.Imported[kind])
+                {
+                    if (one.IsLent && one.Holder == this)
+                    {
+                        one.IsLent = false;
+                        one.Holder = null;
+                    }
+                    continue;
+                }
+                if (one is Memory m)
+                    m.Swap(new Memory(Store, 0L, 0L));
+                else if (one is Table t)
+                {
+                    Store.Count(-t.Items.Length * 4L);
+                    t.Items = new int[0];
+                }
+#if !WASM_NO_EXCEPTIONS
+                else if (one is Tag)
+                    Store.Count(-64);
+#endif
+                if (had == null)
+                    Store.Forget(one);
+            }
+            // Its functions may still be called, and the store does not look after its segments any more.
+            for (int i = 0; i < Elements.Length; i++)
+            {
+                Elements[i] = new int[0];
+                Store.Count(-Module.Elements[i].Length * 4L);
+            }
+#if !WASM_NO_GC
+            Store.Remove(this);
+#endif
+            Store.Count(-Lists(Module));
+        }
+#endif
+
+        // One after the other from the first on, and back from the last one: a thing can be imported under two names.
+        void Swap(State with, bool back = false)
+        {
+            Given = Ints.Max(Given, with.Given);
+            for (int k = 0; k < Items[3].Length; k++)
+            {
+                int i = back ? Items[3].Length - 1 - k : k;
+                ref long now = ref Store.Globals[Items[3][i].Address];
+                long had = now;
+                now = with.Globals[i];
+                with.Globals[i] = had;
+#if !WASM_NO_SIMD
+                now = ref Store.GlobalsHigh[Items[3][i].Address];
+                had = now;
+                now = with.High[i];
+                with.High[i] = had;
+#endif
+            }
+            for (int k = 0; k < Items[1].Length; k++)
+            {
+                int i = back ? Items[1].Length - 1 - k : k;
+                var t = (Table)Items[1][i];
+                int[] now = t.Items;
+                Store.Count((with.Tables[i].Length - now.Length) * 4L);
+                t.Items = with.Tables[i];
+                with.Tables[i] = now;
+            }
+            for (int k = 0; k < Items[2].Length; k++)
+            {
+                int i = back ? Items[2].Length - 1 - k : k;
+                ((Memory)Items[2][i]).Swap(with.Memories[i]);
+            }
+            DataLengths = with.DataLengths;
+            Elements = with.Elements;
         }
 
         // A reference to a function as the number that the module has for it, plus 1.
@@ -182,12 +388,9 @@ namespace WasmCore
             if (reference == 0 || type != Type.Func && (reference & 1) != 0)
                 return reference;
 #else
-            if (reference == 0 || type == Type.Extern
-#if !WASM_NO_LOWERED && !WASM_NO_PIECES
-                    && Store.Object(reference) == null
-#endif
-            )
-                return reference;
+            // The game gives the others out, and what one means tomorrow only the game knows.
+            if (reference == 0)
+                return 0;
 #endif
             if (type == Type.Func)
             {
@@ -228,8 +431,8 @@ namespace WasmCore
             if (number == 0)
                 return number;
 #else
-            if (number == 0 || type == Type.Extern)
-                return number;
+            if (number == 0)
+                return 0;
 #endif
             if (type != Type.Func || (uint)(number - 1) >= (uint)Items[0].Length)
                 Fail.Malformed("the state is damaged");

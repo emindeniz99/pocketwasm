@@ -31,7 +31,7 @@ FAULTS = [
     ("minus one divides without a look at overflow", C, "if (x == int.MinValue) Overflow(); return -x;", "return -x;"),
     ("no look at the type in a call through a table", C, 'if (f.TypeId != type && !TypeList.Is(f.Type, List.All[type])) Fail.Trap("indirect call type mismatch");', ""),
     ("the stack that is left is not brought back", C, "compiled--; room = was;", "compiled--;"),
-    ("the first free register is not brought back", C, "Run(f, at);\n\t\t\ttop = at;", "Run(f, at);\n\t\t\ttop = at + 1;"),
+    ("the first free register is not brought back", C, "Turns(f, at); top = at;", "Turns(f, at); top = at + 1;"),
     ("a change between the kinds costs no stack", C, "const int Change = 1024;", "const int Change = 0;"),
     ("a call from compiled code can pause", C, "top = end; compiled++;", "top = end;"),
     ("compiled code keeps the fuel of a whole call", C, "if (inside && Fuel > 0) Keep(slice, all);", ""),
@@ -47,7 +47,8 @@ FAULTS = [
     ("each instruction is a step", W, "instructions + 1 >> 1", "instructions"),
     ("a place behind the end of a piece", C, "return ref piece[(int)e >> 2 & 16383];", "return ref piece[(int)e >> 2 & 32767];"),
     ("a piece that nobody wrote to is not made", C, "if (q == null) q = Make(m, e); return ref", "if (q == null) q = new int[16384]; return ref"),
-    ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),
+    ("another file is taken for the same", C, "|| Mark(module.Bytes) != mark", ""),
+    ("a module with translated objects becomes C#", W, 'x.Name == "clean"', 'x.Name == "none"'),
 ]
 if len(sys.argv) > 1:
     FAULTS = [x for x in FAULTS if sys.argv[1] in x[0]]

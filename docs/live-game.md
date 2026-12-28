@@ -120,6 +120,10 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 - From your server: keep the `Module` that the `Loader` gave, in a field that outlives the scene.
 - Before the first start, on another thread: `var module = new Module(file); new JzScript(module, functions).Prepare();`. When it is done, `new JzScript(module, functions)` on the thread of the game finds all code ready. Unity's own objects belong to the thread of the game, so take `asset.Module` there and hand it over.
 
+**The first window after a start** costs Unity something too, whatever your event does. Get it behind your loading screen: show one window as your events have it for two frames, with its font, a picture and a button, and hide it. On a Moto G Play the first window of Unity UI took 67 ms in one frame, and the first one of `OnGUI` 0.8 seconds. The demo game of `samples/scripts` draws with `OnGUI`, so its first event stands still that long; your windows should not be made with it. The event itself takes 34 ms the first time and 4 ms later ([measured](research/2026-12-28-the-first-second.md)).
+
+**When the game comes back to the front,** set its frame rate again, with `Application.targetFrameRate`: one app ran at 30 instead of 60 frames a second after one of 42 returns, and [why is not known](research/2026-12-28-a-night-on-a-phone.md#ten-minutes-at-30-frames-a-second).
+
 ## Read the reports
 
 The game sends `{ "name", "version", "report", "app", "phone" }` with POST to **Reports**. Let your server write each body into a file, a line for each, and answer with nothing. Every phone tells a server its address: do not write that down.
@@ -174,5 +178,20 @@ An app that is out keeps these until its player updates it:
 - **the fields of a struct and the cases of an enum** that a plugin knows: [what each change does](new-version.md#a-new-version-of-the-app);
 - **the ticks that are off;**
 - **what the game does without a plugin.**
+
+### Functions to give before the release
+
+A plugin of a later day can use what your game gives today. Go through this list with the people who will make the events:
+
+- [ ] **Goods:** give, take, ask how much the player has, for each thing that you sell or give away. By name, so that a new thing needs no new function.
+- [ ] **Windows:** show a window, a badge, a picture from your server, and close it again. Open a screen of the game by its name.
+- [ ] **Shop:** the price in the player's money, and buying.
+- [ ] **What the player did:** level, days played, last purchase, and a way to hear of an event of the game by its name.
+- [ ] **Your server:** a request over the connection that the game has, with the player's session. If you have a connection that stays open, `send` and `received` too.
+- [ ] **Numbers for you:** send a name and some values to your analytics.
+- [ ] **The phone:** language, battery, network, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these six for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
+- [ ] **One function with a name and a text,** such as `ask(name, json)`, which today answers "unknown". An app that you update later can put something behind it, and plugins can ask for it without a new type.
+
+[The host for events](../tools/scripts/docs/building-blocks.md) has most of them as interfaces, and `has(name)` tells an event what this app can do.
 
 What the engine itself writes on phones, and what says its form, is in [versions.md](versions.md).
