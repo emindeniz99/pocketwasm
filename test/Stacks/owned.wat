@@ -8,13 +8,15 @@
   (type $task (struct (field $number i32) (field $id i32) (field $turns (mut i32))))
   (type $tasks (array (mut (ref null $task))))
   (type $box (struct (field i32)))
-  (table (export "table") 3 funcref)
+  (table 3 funcref)
   (elem (i32.const 0) $work $outer $churn)
   (global $seed (mut i32) (i32.const 1)) (global $said (mut i32) (i32.const 0)) (global $good (mut i32) (i32.const 0))
   (global $highest (export "highest") (mut i32) (i32.const 0)) (global $made (mut i32) (i32.const 0))
   (func $random (param $below i32) (result i32)
     (global.set $seed (i32.add (i32.mul (global.get $seed) (i32.const 1103515245)) (i32.const 12345)))
     (i32.rem_u (i32.shr_u (global.get $seed) (i32.const 8)) (local.get $below)))
+  ;; Nobody calls it. tools/lower makes an array of a table that somebody writes to, but not of the first one, in which "new" looks.
+  (func (export "put") (table.set (i32.const 2) (ref.func $churn)))
   (func $work (param $id i32) (local $me (ref $box)) (local $turns i32)
     (local.set $me (struct.new $box (local.get $id)))
     (loop $l
