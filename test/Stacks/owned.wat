@@ -72,10 +72,10 @@
   (func $give (param $s i32) (local i64 i64 i64 i64 i64 i64)
     (drop (array.new_default $tasks (i32.const 3000)))
     (call $own (local.get $s) (extern.convert_any (struct.new $box (i32.const 0)))))
-  ;; A small whole number is no object that could go.
+  ;; A whole number is no object that could go. It is larger than the number of any object here: with 3 an object that somebody had could hide the fault.
   (func (export "number") (param i32) (result i32) (local $s i32)
     (local.set $s (call $new (i32.const 0) (i32.const 9)))
-    (call $own (local.get $s) (extern.convert_any (ref.i31 (i32.const 3))))
+    (call $own (local.get $s) (extern.convert_any (ref.i31 (i32.const 500000000))))
     (call $churn (i32.const 300))
     (drop (call $resume (local.get $s)))
     (call $end (local.get $s))

@@ -33,7 +33,7 @@ Measured with the linker, il2cpp and UnityEngine of Unity 6000.0.85f1 for Linux 
 
 ## Attacks on the door
 
-- **Out of it:** 36 names, among them `System.IO.File` in five spellings, `Type`, `Activator`, `Marshal` and types with NUL, blanks and brackets. Then over objects that the game holds: a `Type`, a `DirectoryInfo`, `MemberwiseClone`, `Finalize`.
+- **Out of it:** 37 names, among them `System.IO.File` in three spellings, `Type`, `Activator`, `Marshal` and types with NUL, blanks and brackets. Then over objects that the game holds: a `Type`, a `DirectoryInfo`, `MemberwiseClone`, `Finalize`.
 - **Over the door itself.** The first version stood in the assembly of the game, which is open: `make("WasmCore.Samples.OpenDoor", ["mscorlib"])` would have made a door to everything. It is closed now, with `Thing` and the callbacks.
 - **Around `Closed`:** `Token` was closed, and `<Token>k__BackingField` was not. It is now.
 - **With wrong values:** 10 million letters as a name, a million names of an enum, NaN, 1e300 and infinity, a list without end, an object in itself, an event 3,000 times that nobody asks for, scripts and the game calling each other without end, 40,000 wrong names in a row. Each ends in an error or a limit, and nothing stays in memory.

@@ -20,9 +20,9 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
-- **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks). When the project has the part *Saved starts* too, the started engine stays on the device, and the second Play goes on from there.
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks). When the project has the part *Saved starts* too, the started engine stays on the device, and the second Play goes on from there. Without it one yellow line says so, and the sample runs all the same.
 - **Open door**: no scene, but files to copy: [your own plugins and scripts reach every class of the game](../docs/open-door.md), also years after the release.
-- **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings. Programs that open files need more: [Files of a program](settings.md#files-of-a-program).
+- **Wasi**: a program that prints. WASI is what such programs ask for the time, random numbers and a place to print. It comes from the core or from a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings, which a new project has. Programs that open files need more: [Files of a program](settings.md#files-of-a-program).
 
 ## Go on
 
@@ -109,5 +109,4 @@ A C# function may give its result later, such as after a download. It says so wi
 ## What was tried
 
 `unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with each part in and out, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
-own linker and il2cpp at all four stripping levels. The samples Orbit, Offer and Event of a first version ran in the editors 2022.3 and 6000.3, on an iPad, on an Android phone and as WebGL. **What came after that was not tried there**: [the five events of the panel](../tools/scripts/docs/five-events.md), the sample
-JavaScript, saved starts, the plugin for WASI and the repairs of Orbit and Event. [MAC.md](MAC.md) has the steps.
+own linker and il2cpp at all four stripping levels. In a real editor, 6000.3 and 2022.3, the first steps of these pages, the scripts and all five samples [ran in a new project](../docs/research/2026-12-28-a-new-project-in-the-real-editor.md), and an app of it on an Android phone. The [whole trial](../docs/research/2026-12-28-the-last-run-on-two-devices.md), with the five events of the panel, ran on an Android phone, an iPad and in part on an iPhone. **Not tried in a real editor:** what a hand does there with a mouse, such as pulling a file onto a field. [MAC.md](MAC.md) has the steps.

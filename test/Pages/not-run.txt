@@ -83,3 +83,5 @@ docs/live-game.md | node samples/live-game/publish.mjs LIVE | the same test does
 docs/live-game.md | node tools/scripts/reports.mjs | the same test reads its reports with it
 docs/live-game.md | 41 times: shop | an example of what it says; tools/scripts/mcp/test.mjs looks at the form
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages
+docs/open-door.md | An event three years later. | test/OpenDoor/run.sh runs it: unity/Samples/OpenDoor/later.js.txt
+docs/open-door.md | var door = new OpenDoor(); | test/OpenDoor/Program.cs gives the door in these ways
