@@ -270,6 +270,8 @@ victim's gold after: 984
 
 **Shown** for what follows, **only read** for the sum. Builds with `WASM_COMPILED` and `WASM_FAST_LUA` or `WASM_FAST_JAVASCRIPT`.
 
+**Repaired** (2026-12-28): `Compiled.Use` compares the length and the first 32 bytes of the SHA-512 of the file. The finding is shown in full now: a small lattice finds the last bytes for a wanted sum in [one second](../../tools/to-csharp/test/forge.py), no 2^36 steps, and the old core took such a file for `lua.wasm` and changed the victim's gold to 984. [What the C# takes as given, and why a hash](2026-12-28-which-file-it-is.md). Test: `forged.wasm` in `tools/to-csharp/test/run.sh limits`.
+
 ### 12. A module makes the game write four million warnings in one frame
 
 **What goes wrong.** Each request that the rules refuse calls `WasiHttp.Refused`, and `WasmBehaviour` makes a `Debug.LogWarning` of each. A `write` to a body that is full is refused for about five steps, so the 20 million steps of one frame give four million lines. The `http` imports are there in each project, also with no server in `Servers`.
@@ -420,6 +422,8 @@ c-lowered.wasm, as C# of to-csharp:   run(20000) = 30050848 (right: 200010000)
 
 **Shown**, build `WASM_COMPILED`.
 
+**Repaired** (2026-12-28): `tools/to-csharp` leaves each function of a module that imports `lower.clean` to the interpreter, and says why.
+
 ### 20. A module gets fuel back from a collection when `Limits.Fuel` is above about 17 thousand million
 
 **What goes wrong.** `Clean` reads the page count `top` from the module's memory as a signed `int` and then pays `Spend(top * 32L)` and `Spend(top * 64L)` for freeing; with a negative `top` that adds fuel, because `Store.Pay` subtracts without a sign check. The first charge `(uint)top * 8` traps under the default `Limits.Fuel` of 10^10, so the default is safe; a game that sets more is not.
@@ -541,6 +545,6 @@ Only read, never run, because no Unity was there: `unity/Components/UnityHttp.cs
 
 1. **`Instance.Restore` and `SavedStart` where a module holds something that is not its own**: an imported memory, table or global. Three findings (2, 6, 7) came from one afternoon there, the model of `proof/` has no imports, and each fault of this kind is one that the app meets at every later start.
 2. **The root set of the collector for translated modules** (`LoweredHeap.cs:84-93`). Findings 18 and 19 are both "a live reference lies where `Clean` does not look", and both came from reading, not from the fuzz. Any other place the tool or a host keeps a reference outside `Store.Stack` and the `own.variables` list — an exception payload across a pause, a stack owned by a heap object, an exported mutable global the game sets — is another such case, and was not tried.
-3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part.
+3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part. (2026-12-28: [Scripts.tla](../../proof/Scripts.tla) is that model.)
 4. **`UnityHttp` on real platforms.** The core checks an address as text. What leaves the device is decided by Unity's parser, by how it follows a redirect in a browser, and by its cookies, and no test here sees them (finding 13).
 5. **`Stacks.cs`**, which is days old: finding 3 is a loop that the rule about fuel names, and the same file pays for it at another place.

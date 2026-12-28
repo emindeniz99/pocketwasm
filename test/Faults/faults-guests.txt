@@ -1057,14 +1057,14 @@ src/WasmCore.Guests/ScriptHost.cs
 
 fast C# of one engine is taken for another
 src/WasmCore/Compiled.cs
-- if (module.Bytes.Length != length || Sum(module.Bytes) != sum) return false;
-+ if (length == 0 || sum == 0) return false;
+- if (module.Bytes.Length != length || Mark(module.Bytes) != mark) return false;
++ if (length == 0 || mark == "") return false;
 
 
 again, an answer that a script had comes once more after a stop
 src/WasmCore.Guests/GuestHost.cs
 - one.IsOver = true;
-+ ;
++ one.IsOver = false;
 
 again, an answer counts as given only when its script came to its end
 src/WasmCore.Guests/GuestHost.cs
@@ -1083,8 +1083,8 @@ src/WasmCore.Guests/GuestHost.cs
 
 again, questions of scripts that are gone stay after a stop
 src/WasmCore.Guests/ScriptHost.cs
-- broken = null; ForgetTasks();
-+ broken = null;
+- broken = null; ForgetTasks(); packed.Clear();
++ broken = null; packed.Clear();
 
 again, the objects of Remember change with those of now
 src/WasmCore.Guests/ScriptHost.cs

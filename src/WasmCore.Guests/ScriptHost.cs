@@ -275,8 +275,8 @@ namespace WasmCore
         // The game has the busy functions of an engine as C#: FastQuickJs.cs and FastLua.cs, which plugins/guests/fast.sh makes. They are for that very file. A server can send a newer engine, and it is interpreted.
         static void Faster(Module module)
         {
-            // The game attached C# of its own.
-            if (module.Native != null)
+            // The game attached C# of its own, or an instance before this one asked already, where such C# cannot run.
+            if (module.Native != null || module.IsKnown)
                 return;
 #if WASM_BROWSER && UNITY_WEBGL && !UNITY_EDITOR
             if (module.Made != null)

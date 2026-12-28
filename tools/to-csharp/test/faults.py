@@ -47,7 +47,8 @@ FAULTS = [
     ("each instruction is a step", W, "instructions + 1 >> 1", "instructions"),
     ("a place behind the end of a piece", C, "return ref piece[(int)e >> 2 & 16383];", "return ref piece[(int)e >> 2 & 32767];"),
     ("a piece that nobody wrote to is not made", C, "if (q == null) q = Make(m, e); return ref", "if (q == null) q = new int[16384]; return ref"),
-    ("another file is taken for the same", C, "|| Sum(module.Bytes) != sum", ""),
+    ("another file is taken for the same", C, "|| Mark(module.Bytes) != mark", ""),
+    ("a module with translated objects becomes C#", W, 'x.Name == "clean"', 'x.Name == "none"'),
 ]
 if len(sys.argv) > 1:
     FAULTS = [x for x in FAULTS if sys.argv[1] in x[0]]
