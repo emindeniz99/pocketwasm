@@ -18,11 +18,6 @@ namespace WasmCore
 #else
         public const bool Memories = false;
 #endif
-#if !WASM_NO_SIMD
-        public const bool Vectors = true;
-#else
-        public const bool Vectors = false;
-#endif
 #if !WASM_NO_SNAPSHOTS
         public const bool Snapshots = true;
 #else

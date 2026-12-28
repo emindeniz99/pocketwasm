@@ -69,7 +69,7 @@ make(core, TICKS)
 make(twice, TICKS + ";WASM_SECOND_SWITCH")
 
 PROGRAMS = {"random": ["Random/Program.cs", "Slices.cs"], "spec": ["Spec/Program.cs", "Slices.cs", "Safety/Build.cs"], "safety": ["Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "stacks": ["Stacks/Program.cs", "Stacks/Official.cs"],
-            "branches": ["Branches/Program.cs", "Safety/Build.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"]}
+            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"]}
 
 
 def program(name):

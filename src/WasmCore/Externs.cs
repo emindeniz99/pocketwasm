@@ -394,7 +394,7 @@ namespace WasmCore
         // A register of 32 bits can have anything in its upper half.
         internal static long Clean(long x, ValType type)
         {
-            return type == Type.I64 || type == Type.F64 || With.Vectors && type == Type.V128 ? x : (int)x;
+            return type == Type.I64 || type == Type.F64 || type == Type.V128 ? x : (int)x;
         }
 
         // Whether C# gave a number that a type has room for: an int or a uint where it has 32 bits.
