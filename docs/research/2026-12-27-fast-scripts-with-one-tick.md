@@ -88,6 +88,10 @@ With both ticks Unity's compiler takes 5.0 s for the core in place of 2.2. Witho
 
 The interpreter does pairs of instructions in one step since this week, and the C# still paid for each. Two are one step now. Two attacks that hide work in small pieces are tried with half the limit.
 
+## What ran
+
+On the core of the next morning, with the faster QuickJS and both engines as C#: the guests under IL2CPP, 8,262 and 8,270 checks, `unity/check.sh`, the guests and the pages in `test/check.sh`. One merge earlier: the trial app on a PC, 23 parts, and the safety part. Two merges earlier: all other parts of `test/check.sh`, of `test/il2cpp.sh` and of `test/mono.sh`. One test counted the module that the copies of an asset share now as a leak, and counts objects since.
+
 ## What was not tried
 
 - Unity itself: the ticks ran with its compiler, linker and il2cpp, and the page of settings on a stand-in. Nobody pressed them in an editor.

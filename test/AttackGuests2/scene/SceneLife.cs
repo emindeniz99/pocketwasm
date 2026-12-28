@@ -173,16 +173,21 @@ public class SceneLife : MonoBehaviour
             GC.Collect();
             yield return null;
         }
-        int alive = 0;
+        // The copies of an asset share one module, which stays with the asset. It counts once.
+        var alive = new HashSet<object>();
         foreach (WeakReference w in all)
-            alive += w.IsAlive ? 1 : 0;
+        {
+            object o = w.Target;
+            if (o != null)
+                alive.Add(o);
+        }
         Say(
             "a scene 200 times: each one runs",
             errors == 0 && all.Count == 400 && frames == 200,
             errors + " errors, " + all.Count / 2 + " started, " + frames + " had a frame"
         );
         // Mono and IL2CPP take any number on the stack for a reference, so some can stay.
-        Say("a scene 200 times: nothing stays", alive <= 10, alive + " of " + all.Count + " are alive");
+        Say("a scene 200 times: nothing stays", alive.Count <= 10, alive.Count + " objects are alive");
     }
 
     // ---- two scenes with the same plugin
