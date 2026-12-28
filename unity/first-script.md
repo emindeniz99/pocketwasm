@@ -4,8 +4,8 @@ A script in JavaScript, Lua or Python uses a class of your game. You need no com
 
 You need the package in your project: [Install](README.md#install).
 
-1. **Turn it on:** *Edit > Project Settings > WebAssembly*, tick *One class for all guests*, *Apply*.
-2. **The engine is in the package:** `quickjs.wasm`, in the Project window below *Packages > WebAssembly > Engines*. It runs the scripts and adds 276 KB to the game, zipped.
+1. **Turn it on:** *Edit > Project Settings > WebAssembly*, tick *One class for all guests*, *Apply*. Do this first: without it the Console says `The type or namespace name 'Guest' could not be found`.
+2. **The engine is in the package:** `quickjs.wasm`, in the Project window below *Packages > WebAssembly > Engines*. It runs the scripts and adds 308 KB to the game, zipped.
 3. **Write the class.** Scripts can use its public members, and nothing else of your game:
 
 ```csharp Assets/ShopGame.cs
@@ -115,7 +115,7 @@ def buy(item, price):
 
 ## Go on
 
-- **Your editor knows the class:** *Tools > WebAssembly > Write Files For Guests* writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua. A wrong name is a red line while you type.
+- **Your editor knows the class:** *Tools > WebAssembly > Write Files For Guests* asks for a folder and writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua. A wrong name is a red line while you type.
 - **Write it into `Awake`,** and not into `Start`. The module starts in the component's `Start`, which can come before yours, and then a function that you add is too late.
 - **A script saved on Windows** runs as it is: line ends and the mark at the front of a file do no harm.
 - **Only scripts, and no plugins that use the class?** Take the tick *Plugins for them* away, below the first one: 18 KB less.

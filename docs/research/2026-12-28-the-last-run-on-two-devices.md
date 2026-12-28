@@ -9,7 +9,7 @@
 | 1. The whole trial, with *Full* | 23 of 23 parts right, one of them in a second run, after a repair of the test | **23 of 23 right** |
 | 1 and 2. The app of *Tiny*, and what comes later as files | **52 of 52 right** | **52 of 52 right** |
 | 3. Speed against [the last round](2026-12-27-the-last-round.md) | QuickJS in half the time, an event that starts again in 0.38, two things slower | QuickJS in half the time, an event that starts again in 0.42, one thing slower |
-| 4. The kit for a live game | **right in all 18 steps** | **not played:** iPadOS asks its owner before an app may talk to the local network, and nobody was there |
+| 4. The kit for a live game | **right in all 18 steps** | **right in all 18 steps**, in the evening |
 | 5. The six functions of `Phone.cs` | **all six work** | five work. An iPad cannot vibrate, and the call does no harm |
 | 6. The whole trial as 32-bit code | **23 of 23 right** | |
 
@@ -17,7 +17,7 @@ The devices stayed at 26 to 29 °C (the Moto's battery; the iPad does not say) a
 
 ## What has to be repaired
 
-**1. Scripts do not start in a new project.** [first-script.md](../../unity/first-script.md) says: tick *One class for all guests*, *Apply*. With the ticks that a new project has since *Tiny* is the default, both devices said, with a component that has `quickjs.wasm`:
+**1. Scripts do not start in a new project.** Repaired the same day in 474793f99, and [tried in a real editor](2026-12-28-a-new-project-in-the-real-editor.md). [first-script.md](../../unity/first-script.md) says: tick *One class for all guests*, *Apply*. With the ticks that a new project has since *Tiny* is the default, both devices said, with a component that has `quickjs.wasm`:
 
 ```text
 WebAssembly: quickjs: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.clock_time_get. This is WASI: take the class Wasi or Services
@@ -99,7 +99,9 @@ The app has the kit as [the page](../live-game.md) builds it in, `ShopPrices` ou
 
 Three reports came, for the versions 3, 4 and 5, each with the function. Those of 6 and 7 did not, for a phone sends three a day. The line about `--on` is not on the page yet.
 
-**On the iPad** only the first start without a server was seen: the price without the plugin, and one warning, `live.json did not come, and what this phone knows goes on: No Internet Connection`. That is what Unity says while the owner has not allowed the local network. An app that asks a server on the internet does not get this question.
+**On the iPad** the same 18 steps came out the same, in the evening of the day. iPadOS asks its owner before an app may talk to the local network; until they allow it, Unity says `No Internet Connection`. An app that asks a server on the internet does not get this question.
+
+**From a real CDN, over https:** the component with *Url* on `mappings.wasm` of the npm package source-map 0.7.4 at cdn.jsdelivr.net, 49 KB, in an app of a new project. Two starts on each device, each with the answer that Node gives for the same input: 0.47 s from the start of the component on the Moto, 0.27 and 0.23 s on the iPad ([Cdn.cs](2026-12-28-the-last-run-on-two-devices/Cdn.cs)).
 
 ## The functions of the phone
 
@@ -121,14 +123,24 @@ Called from a script in QuickJS, one after the other:
 
 23 of 23 parts right as `armeabi-v7a` on the Moto, the translated modules and the part with links among them. Android 14 shows its notice about old apps once, as [before](2026-12-27-32-bit.md).
 
+## On an iPhone
+
+An iPhone 14 Pro with iOS 27.3.1 had 90 seconds for us in the evening. The parts of the trial that decide whether the engine is right: **12 of 12 right**, in 35 s. They are the official tests in three ways, WASI 0.1, 0.2 and 0.3, components, the five events, the kept start, the speed and the engines for scripts. **What comes later as files: 52 of 52 right**, in 2.0 s. One start each:
+
+| | iPhone 14 Pro | iPad, for comparison |
+|---|---:|---:|
+| a game in QuickJS, ms | 31.9 | 20.0 |
+| with *Fast JavaScript* | 6.3 | 4.2 |
+| a game in Lua, ms | 20.9 | 12.8 |
+| with *Fast Lua* | 3.4 | 2.1 |
+
 ## What did not run
 
-- **The kit for a live game on the iPad,** for the reason above. The app and `play.sh ios` are ready: it wants one touch on *Allow* and four minutes.
 - **The whole trial with *Tiny*'s ticks.** Its tests do not compile without the other parts. For *Tiny* there is the app of step 2, and that is what ran.
 - **The sample *JavaScript* and the first page about scripts, by hand in the editor.** What is said about them above comes from the same calls in an app.
 - **`Phone.cs` for a player in another language,** and without a network.
-- **A phone whose processor has only 32 bits,** a phone that gets warm, iOS older than 27.
-- **A real server** with https and a CDN: the one here is a page of Python in the local network, and the app was allowed to use http.
+- **The rest of the trial on an iPhone,** a phone whose processor has only 32 bits, a phone that gets warm, iOS older than 27.
+- **The kit with a real server:** the one here is a page of Python in the local network, and the app was allowed to use http. Only one module came from a real CDN.
 
 ---
 
