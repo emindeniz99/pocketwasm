@@ -1407,6 +1407,28 @@ static class Program
         Check(m.Grow(2) == -1 && store.BytesUsed == used && m.Grow(1) == 4, "past the limit of the store");
         Check(store.BytesUsed == used + 65536, "a page counts whole: " + (store.BytesUsed - used));
 
+        // f(n) calls itself n times: its registers grow, and a game that asks sees them. The calls themselves take 12 bytes each, 98,304 at most here. With WASM_COMPILED and WASM_SWITCHING they are there from the start.
+#if !WASM_COMPILED && !WASM_SWITCHING
+        var deep = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Function(0, null, 0x20, 0, 0x04, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x10, 0, 0x1A, 0x0B, 0x20, 0)
+                    .Export("f", 0, 0)
+                    .Bytes()
+            ),
+            null,
+            new Store()
+        );
+        deep.Call("f", 1);
+        used = deep.Store.BytesUsed;
+        deep.Call("f", 5000);
+        Check(
+            deep.Store.BytesUsed - used >= 150000,
+            "registers for 5,000 calls count: " + (deep.Store.BytesUsed - used)
+        );
+#endif
+
         // The work grows with the memory, so a module pays for it.
         limits = new Limits { Bytes = 1L << 30, Fuel = 5000 };
         store = new Store(limits);

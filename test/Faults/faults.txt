@@ -327,7 +327,7 @@ Store.cs
 
 an exception of C# becomes one of the module
 Store.cs
-< catch (Exception e) when (!inHost && !(e is WasmTrap))
+< catch (Exception e) when ((!inHost || e is OutOfMemoryException) && !(e is WasmTrap))
 > catch (Exception e) when (!(e is WasmTrap))
 
 C# and the module call each other without end
@@ -1497,8 +1497,8 @@ Stacks.cs
 
 a stack counts nothing when it is made
 Stacks.cs
-< store.Take(Bytes, "a stack");
-> ;
+< store.Take(Bytes); next = i + 1;
+> next = i + 1;
 
 a turn costs nothing
 Stacks.cs
@@ -1562,8 +1562,8 @@ Store.cs
 
 the registers of a stack that stood still do not count
 Stacks.cs
-< Take(bytes - c.Bytes, "a stack");
-> ;
+< Take(bytes - c.Bytes); c.Bytes = bytes;
+> c.Bytes = bytes;
 
 a stack that ended still counts
 Stacks.cs
@@ -2519,8 +2519,8 @@ Store.cs
 
 registers that grew do not count
 Store.cs
-< Take((size - had) * (high == null ? 8L : 16L), "registers");
-> Take(0, "registers");
+< Array.Resize(ref Stack, size + Cell.Window); Take(bytes);
+> Array.Resize(ref Stack, size + Cell.Window);
 
 places for calls do not count
 Store.cs
