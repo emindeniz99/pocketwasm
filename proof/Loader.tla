@@ -22,13 +22,13 @@ VARIABLES
     pc,
     check,      \* which app runs
     runs,       \* the version that runs, 0 for none, and whether its bytes were whole and checked
-    job,        \* Keep: what it keeps, up to which version, and where
+    job,        \* Keep: what it keeps, up to which version, and where. before is for the rule TwoStay alone: the good version below it that was there when it began
     kept,       \* the versions for which Keep came back, since the team went down the last time
     starts, keeps, fails, busy
 
 vars == <<seen, disk, pc, check, runs, job, kept, starts, keeps, fails, busy>>
 Disks == <<seen, disk>>
-NoJob == [version |-> 0, last |-> High, isWhole |-> TRUE, place |-> 0, other |-> FALSE, isGood |-> FALSE, isOld |-> FALSE]
+NoJob == [version |-> 0, last |-> High, isWhole |-> TRUE, place |-> 0, other |-> FALSE, isGood |-> FALSE, isOld |-> FALSE, before |-> 0]
 NoModule == [version |-> 0, isWhole |-> TRUE, isValid |-> TRUE]
 
 Init ==
@@ -100,8 +100,13 @@ Look(a) ==
         /\ places = Places \/ ("blind" \in Broken /\ busy < MaxBusy)
         /\ LET good == Good(Name, places, Takes)
                there == IF good = -1 THEN 0 ELSE seen[Name][good].version
+               Below == {seen[Name][p].version : p \in {q \in Places : seen[Name][q].is = "whole" /\ Takes(seen[Name][q]) /\ seen[Name][q].version < j.version}}
            IN /\ job' = [job EXCEPT ![a].place = IF good = 0 THEN 1 ELSE 0, ![a].isGood = (good /= -1),
-                                    ![a].isOld = (good /= -1 /\ there > j.version /\ there <= j.last /\ "over a newer one" \notin Broken),
+                                    \* The same version is the same file here.
+                                    ![a].isOld = (good /= -1 /\ \/ there > j.version /\ there <= j.last /\ "over a newer one" \notin Broken
+                                                                \/ there = j.version /\ "once more" \notin Broken),
+                                    \* When the team goes down, the bad newer one stays until the other is certain, and takes the place of the one before.
+                                    ![a].before = IF Below = {} \/ there > j.version THEN 0 ELSE CHOOSE v \in Below : \A w \in Below : v >= w,
                                     ![a].other = (good = -1 \/ there >= j.version \/ "one only" \in Broken)]
               /\ Go(a, "certain")
     /\ UNCHANGED <<Disks, check, runs, kept, starts, keeps, fails, busy>>
@@ -171,8 +176,7 @@ OnlyGood == \A a \in Apps : runs[a].isWhole /\ runs[a].isValid
 \* When Keep came back, a version as high as that is there at each later start, whatever happened in between. A slow download of an older one changes nothing.
 KeptStays == (\A a \in Apps : pc[a] \in {"off", "find", "idle"}) /\ kept /= {} => \A v \in kept : Newest >= v
 
-\* The good one before stays beside the new one, for the day when the new one does not start.
-TwoStay == [][\A a \in Apps : pc[a] = "drop" /\ pc'[a] = "idle" =>
-    LET p == 1 - job[a].place IN
-    seen[Name][p].is = "whole" /\ seen[Name][p].version < job[a].version => seen'[Name][p] = seen[Name][p]]_vars
+\* The good one before stays beside the new one, for the day when the new one does not start, also when that one was there already.
+TwoStay == [][\A a \in Apps : pc[a] \in {"certain", "drop"} /\ pc'[a] = "idle" /\ job[a].before /= 0 =>
+    \E p \in Places : seen'[Name][p].is = "whole" /\ seen'[Name][p].version = job[a].before]_vars
 ===========================================================================

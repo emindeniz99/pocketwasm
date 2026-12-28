@@ -65,7 +65,17 @@ namespace WasmCore
             return null;
         }
 
-        // Never over the file that takes would find. That one stays, and this one is not written, when it is newer and its version is up to last. An IOException when another process writes this file now.
+        static bool IsSame(byte[] a, byte[] b)
+        {
+            if (a.Length != b.Length)
+                return false;
+            for (int i = 0; i < a.Length; i++)
+                if (a[i] != b[i])
+                    return false;
+            return true;
+        }
+
+        // Never over the file that takes would find. That one stays, and this one is not written, when it is newer and its version is up to last, or when it is this very file. An IOException when another process writes this file now.
         // keepsOlder: a good file of an older version stays beside the new one.
         public static void Write(
             string path,
@@ -98,11 +108,15 @@ namespace WasmCore
                     // FileShare.None of Mono and IL2CPP keeps out their own process only, except on Windows. That of .NET keeps out all.
                     held.Lock(0, 1);
 #endif
-                    Find(path, takes, true, out int good, out int there);
+                    byte[] old = Find(path, takes, true, out int good, out int there);
                     // Now the good one is certain. Else the other place could have the only file that outlives the battery.
                     if (good >= 0)
                         KeptFile.Flush(path + "." + good);
-                    if (good >= 0 && there > version && there <= last)
+                    // The same file once more: to write it would cost the version before it its place.
+                    if (
+                        good >= 0
+                        && (there > version && there <= last || there == version && keepsOlder && IsSame(old, file))
+                    )
                         return;
                     int place = good == 0 ? 1 : 0;
                     KeptFile.Write(path + "." + place, version, mark, file);

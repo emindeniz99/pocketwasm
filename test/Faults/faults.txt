@@ -1627,13 +1627,13 @@ Memory.cs
 
 an older download goes over a newer file
 TwoPlaces.cs
-< if (good >= 0 && there > version && there <= last) return;
-> 
+< if (good >= 0 && (there > version && there <= last ||
+> if (good >= 0 && (false ||
 
 a version that was taken back stays
 TwoPlaces.cs
-< if (good >= 0 && there > version && there <= last) return;
-> if (good >= 0 && there > version) return;
+< if (good >= 0 && (there > version && there <= last ||
+> if (good >= 0 && (there > version ||
 
 a game that wants one version gets a newer one
 Loader.cs
@@ -2821,3 +2821,13 @@ a state takes away an object that the game gave before
 Snapshot.cs
 < if (reference != 0 && Type.IsReference(type) && type != Type.Func)
 > if (false)
+
+to keep a file that is there takes the version before away
+TwoPlaces.cs
+< there == version && keepsOlder && IsSame(old, file)
+> false
+
+another file under the same version is not kept
+TwoPlaces.cs
+< there == version && keepsOlder && IsSame(old, file)
+> there == version && keepsOlder

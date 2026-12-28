@@ -1397,6 +1397,8 @@ static class Program
         Same(which(), "plugin 6, plugin 6, plugin 5", "the version before stays");
         both.Keep("plugin", 7, good);
         Same(which(), "plugin 7, plugin 6, ", "and not the one before that");
+        both.Keep("plugin", 7, good);
+        Same(which(), "plugin 7, plugin 6, ", "the same file once more leaves the version before");
         both.Keep("plugin", 7, newer);
         Same(which() + Directory.GetFiles(two).Length, "plugin 7, , 1", "the same number again is another file");
         Same(
