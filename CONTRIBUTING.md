@@ -33,6 +33,7 @@ The part `languages` takes up to 10 GB below `~/.cache/csharp-wasm-core-tests`; 
 | `test/Attack`, `test/AttackAround` | the attacks |
 | `test/coverage.sh` | is each branch of the core that a game gets at first taken by a test? Two minutes, a part of `test/check.sh` |
 | `test/Faults/branches.py` | does a test notice when such a branch goes the wrong way? [What it found](proof/coverage.md) |
+| `proof` | proofs about Tiny with Z3, for all inputs: [what is proven and what is not](proof/numbers.md). After a change of the compiler, the main loop, the numbers, the memory or the validator |
 | `test/Faults/plant.py`, `hosts.py`, `components.py`, `browser.py` | do the tests notice faults? The first takes an hour, the second needs go. Nothing beside them, for a slow test looks like one that noticed something |
 | `tools/scripts/test/run.sh` | events in TypeScript and the panel; after `npm ci --ignore-scripts` in `tools/scripts`, and in its `panel` with [Playwright](https://playwright.dev) |
 | `tools/sizes.py` | measures what each part adds to a game and writes all tables that show it, ten minutes. `tools/sizes.py check` fails when they are of another core |
