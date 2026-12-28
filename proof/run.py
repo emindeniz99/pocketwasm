@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run.py [MODEL...]: TLC goes through all states of the models of this folder, four minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks.
+"""run.py [MODEL...]: TLC goes through all states of the models of this folder, four minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks, Shared.
 Before that it looks whether each step of a model still has its line of C#, in steps.txt.
 Each model has to hold as the code is, and to break in the way that is written here for each fault that is planted, and for each assumption that is taken away. TRACE=1 prints how it breaks.
 It needs Java 11 or newer, and downloads TLC (tla2tools.jar, 2.3 MB) by its hash into ~/.cache."""
@@ -38,6 +38,11 @@ def waiting(calls=3, questions=1, threads=2, order="FALSE", broken=""):
 
 def stacks(tasks=3, numbers=2, questions=1, broken=""):
     return {"Tasks": tasks, "Numbers": numbers, "Questions": questions, "Broken": broken}
+
+
+
+def shared(calls=3, questions=1, yields=1, order="FALSE", broken=""):
+    return {"Calls": calls, "Questions": questions, "Yields": yields, "AnyOrder": order, "Broken": broken}
 
 
 # Of each model: what has to hold, then (the numbers, what breaks or None, the least number of states: a model that stands still proves nothing).
@@ -114,6 +119,24 @@ MODELS = {
             (stacks(broken="waits for nobody"), "NeverStuck", 0),
         ],
     ),
+    "Shared": (
+        ["RightAnswer", "SeesTheEnd", "NoneSpins", "OthersStay", "NeverStuck"],
+        [],
+        [
+            (shared(), None, 1000),
+            (shared(order="TRUE"), None, 1000),
+            (shared(calls=2, questions=2, yields=2), None, 1000),
+            (shared(calls=2, questions=2, yields=2, order="TRUE"), None, 1000),
+            (shared(calls=2), "live", 100),
+            (shared(calls=2, order="TRUE"), "live", 100),
+            (shared(yields=0, order="TRUE"), "live", 1000),
+            (shared(broken="Turns is not looked at"), "SeesTheEnd", 0),
+            (shared(order="TRUE", broken="a look counts"), "NoneSpins", 0),
+            (shared(broken="a trap ends all tasks"), "OthersStay", 0),
+            (shared(broken="the first answer"), "RightAnswer", 0),
+            (shared(broken="waits for nobody"), "NeverStuck", 0),
+        ],
+    ),
 }
 
 
@@ -151,7 +174,7 @@ def steps():
         text = open(os.path.join(here, model + ".tla")).read()
         # What Next names, by way of Work too.
         parts = [re.search(r"\n%s ==(.*?)\n(?:\n|\w+ ==)" % name, text + "\n\n", re.S) for name in (r"Next", r"Work\(a\)")]
-        names = set(re.findall(r"\b([A-Z]\w*)\b", " ".join(re.sub(r"\\in \w+|\\\w+", "", p[1]) for p in parts if p))) - {"Work", "BOOLEAN", "Numbers", "Tasks", "Q"}
+        names = set(re.findall(r"\b([A-Z]\w*)\b", " ".join(re.sub(r"\\in \w+|\\\w+", "", p[1]) for p in parts if p))) - {"Work", "BOOLEAN", "Numbers", "Tasks", "Q", "C"}
         for name in sorted(names ^ known[model]):
             print("WRONG steps.txt: %s %s is not in both, the table and the model" % (model, name))
             wrong += 1

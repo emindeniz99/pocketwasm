@@ -10,7 +10,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <!-- Ticks as in ../WasmCore/WasmCore.csproj. -->
     <DefineConstants>$(DefineConstants);WASM_GUESTS;$(Ticks)</DefineConstants>
-    <IntermediateOutputPath Condition="'$(Ticks)' != ''">obj/$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
+    <IntermediateOutputPath Condition="'$(Ticks)' != ''">$(BaseIntermediateOutputPath)$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs;../WasmCore/*.cs" />

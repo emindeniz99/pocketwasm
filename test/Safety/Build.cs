@@ -146,3 +146,36 @@ sealed class Build
         return r.ToArray();
     }
 }
+
+// A clock for "a module may not take longer than this". .NET says how long the processor worked for this process, which other programs on the machine do not change. Mono and IL2CPP have only the clock on the wall.
+sealed class Watch
+{
+    readonly System.Diagnostics.Stopwatch wall = System.Diagnostics.Stopwatch.StartNew();
+    long from;
+
+    public static Watch StartNew()
+    {
+        var one = new Watch();
+        one.Restart();
+        return one;
+    }
+
+    static long Work(Watch one)
+    {
+#if NET
+        return (long)Environment.CpuUsage.TotalTime.TotalMilliseconds;
+#else
+        return one.wall.ElapsedMilliseconds;
+#endif
+    }
+
+    public void Restart()
+    {
+        from = Work(this);
+    }
+
+    public long ElapsedMilliseconds
+    {
+        get { return Work(this) - from; }
+    }
+}

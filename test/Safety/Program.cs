@@ -6,7 +6,6 @@
 // Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -67,7 +66,7 @@ static class Program
                 step = "read";
             long before = GC.GetTotalMemory(true),
                 most;
-            var w = Stopwatch.StartNew();
+            var w = Watch.StartNew();
             long read = 0;
             object keep = null;
             bool good = kind == null;
@@ -2632,7 +2631,7 @@ static class Program
 #endif
         byte[] m1 = Adds(5, 7);
         one.Memory.Write(1000, m1);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Watch.StartNew();
         Check(End(() => one.Call("twice", 1000, m1.Length, 7)) == "Limit", "a module that joins without end");
         Check(
             clock.ElapsedMilliseconds < 3000,
@@ -5287,7 +5286,7 @@ static class Program
         );
 #if WASM_PROPOSALS && !WASM_NO_GC
         byte[] names = Join(0, U(400000), Repeat(400000, 5, 0));
-        var reading = Stopwatch.StartNew();
+        var reading = Watch.StartNew();
         string listed = End(() => new Module(Join(new Build().Type().Bytes(), 14, U(names.Length), names)));
         Check(
             listed == "returned" && reading.ElapsedMilliseconds < MostMilliseconds,
@@ -5793,7 +5792,7 @@ static class Program
         for (int n = 0; n < count; n++)
         {
             byte[] b = Hurt((byte[])modules[random.Next(modules.Count)].Clone(), random);
-            var w = Stopwatch.StartNew();
+            var w = Watch.StartNew();
             string step = "read";
             try
             {

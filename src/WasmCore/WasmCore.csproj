@@ -9,6 +9,6 @@
     <!-- Ticks: the parts to take out, as -p:Ticks="WASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD". README.md lists them. -->
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
     <!-- A folder for each set of them, because tests with different ones build side by side. -->
-    <IntermediateOutputPath Condition="'$(Ticks)' != ''">obj/$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
+    <IntermediateOutputPath Condition="'$(Ticks)' != ''">$(BaseIntermediateOutputPath)$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
   </PropertyGroup>
 </Project>

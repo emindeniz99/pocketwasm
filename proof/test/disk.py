@@ -13,7 +13,7 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 out = os.path.abspath(sys.argv[1])
-parts = sys.argv[2:] or ["ended", "busy", "fails", "loader", "walk", "race"]
+parts = sys.argv[2:] or ["ended", "busy", "fails", "loader", "walk", "share", "race"]
 app = os.environ.get("APP", "").split() or ["dotnet", out + "/bin/play.dll"]
 step = int(os.environ.get("STEP", "3"))
 top = tempfile.mkdtemp(prefix="run.", dir=out)
@@ -140,8 +140,8 @@ def is_silent(calls):
 
 wrong = 0
 for part in parts:
-    if part in ("race", "walk"):
-        said = subprocess.run([*app, *(["race", "200000"] if part == "race" else ["walk", out + "/asks.wasm", "1", "20000"])], capture_output=True, text=True)
+    if part in ("race", "walk", "share"):
+        said = subprocess.run([*app, *(["race", "200000"] if part == "race" else [part, out + "/%s.wasm" % {"walk": "asks", "share": "share"}[part], "1", "20000"])], capture_output=True, text=True)
         print(said.stdout.strip() + said.stderr.strip()[-500:])
         wrong += said.returncode != 0
         continue
