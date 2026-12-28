@@ -6,7 +6,7 @@ Lua 5.5 runs on this engine as a module of 108 KB, with [your classes in it](scr
 
 **Where the others win too:**
 
-- **xLua** has the fastest Lua, in C, and can replace all methods of the C# classes that have its attribute, in a finished game. Here [a mark and a second name](repairs.md) do that for methods with the types of `[Guest]`. You ship a library for each platform, and you trust the scripts.
+- **xLua** has the fastest Lua, in C, and can replace methods of C# in a finished game. You ship a library for each platform, and you trust the scripts.
 - **The original MoonSharp** is as fast as Lua interpreted here on a PC, and three times as fast in WebGL. Its calls into C# take 0.4 to 1.8 µs, 2 here.
 
 **What you win here:**
@@ -56,7 +56,7 @@ Nine small games, the same file `games.lua` in each engine, with the same result
 | WebGL | yes | yes | with its Lua in C, not with LuaJIT | yes |
 | New scripts without a new app | run the text | run the text, or let it change the functions of a running script | run the text | run the text |
 | A script starts anew, without what the old one left | a new `Script` | a new `Script` | a new `LuaEnv` | `instance.Restore(state)`, a state from before |
-| New methods of C# without a new app | no | no | yes, `[Hotfix]` | those that [the game marked](repairs.md) |
+| New methods of C# without a new app | no | no | yes, `[Hotfix]` | no |
 | Debugger | yes | yes | others make some | no. An error has file, line and calls |
 | An editor knows the game's classes | no | yes, LuaCATS | no | yes, by a file for [LuaLS](https://luals.github.io) that the build writes |
 | Stops an endless script | when you run it as a coroutine and count | yes, by time or steps | when you write that in C | yes, by steps |
@@ -83,7 +83,6 @@ The names of the classes stay. A new `Script` runs Lua 5.5 and not 5.2. One line
 | a `Table` or `LuaTable` in C# | a struct with `[Guest]`, or a `Dictionary<string, object>` |
 | `yield return` of a Unity coroutine in Lua | a method that gives a `Task`: the line in Lua waits, and `scripts.Update()` in each frame lets it go on |
 | a delegate or an event of C# in Lua | not there. C# calls a function of the script |
-| `[Hotfix]` and `xlua.hotfix(CS.Shop, "Price", f)` | [`[CanRepair]`](repairs.md) and `repair("Shop.Price", f)`. `old(...)` is the code of the app |
 | `require` | not there: `Run` the library first |
 | `CoreModules.Preset_HardSandbox` | always so: no files, no network, no `debug` |
 | `AutoYieldCounter` | `Limits.Fuel`, and `scripts.Remember()` once, so that the next script runs |

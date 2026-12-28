@@ -227,14 +227,6 @@ namespace LiveGame
             if (one?.Plugin == null)
                 return;
             string text = ": " + e.GetType().Name + ": ";
-#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
-            // A repair in a script: docs/repairs.md. Its message can have what a player wrote, and the places have not.
-            if (e is ScriptError script)
-                foreach (string line in script.Calls.Split('\n'))
-                    text += "\n    at " + line.Trim().Replace("at ", "");
-            // Stopped at a limit.
-            e = e is ScriptError && e.InnerException is WasmTrap ? e.InnerException : e;
-#endif
             if (e is WasmTrap trap)
             {
                 text = ": " + trap.Kind + ": " + trap.Message;

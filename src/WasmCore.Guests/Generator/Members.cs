@@ -50,12 +50,6 @@ namespace WasmCore.Guests.Generator
         public string Interface; // of a class with [GuestExports]: the whole name
         public List<Member> Members = new List<Member>();
 
-        /// <summary>One that the generator wrote for a method with [CanRepair]: scripts have another way.</summary>
-        public bool IsForPlugins
-        {
-            get { return Shapes.SpaceOf(Symbol) == Marked.Space; }
-        }
-
         // Types with [Guest] that its members name.
         public List<Shape> Uses = new List<Shape>();
 
@@ -259,31 +253,10 @@ namespace WasmCore.Guests.Generator
                     Add(f.Shape);
         }
 
-        /// <summary>One method alone, which can be static.</summary>
-        public static Member Method(IMethodSymbol m, Shapes shapes, out string reason)
-        {
-            var one = new List<Member>();
-            reason = new Class().Read(m, shapes, one, true);
-            return one.FirstOrDefault();
-        }
-
-        /// <summary>The types with [Guest] that these name, and what is behind them.</summary>
-        public static IEnumerable<string> UsesOf(IEnumerable<Member> all)
-        {
-            var r = new Class();
-            foreach (Member m in all)
-            {
-                foreach (Argument a in m.Arguments)
-                    r.Add(a.Shape);
-                r.Add(m.Result);
-            }
-            return r.Uses.Select(u => u.Code);
-        }
-
         // Why it cannot be there, or null.
-        string Read(ISymbol m, Shapes shapes, List<Member> to, bool canBeStatic = false)
+        string Read(ISymbol m, Shapes shapes, List<Member> to)
         {
-            if (m.IsStatic && !canBeStatic)
+            if (m.IsStatic)
                 return "it is static, and guests have objects only; write a member that is not and uses it";
             if (m is IEventSymbol)
                 return "it is an event; give guests a method that waits for it, such as Task<int> NextHit()";

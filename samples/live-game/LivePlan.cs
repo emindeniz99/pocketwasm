@@ -200,7 +200,7 @@ namespace LiveGame
         public static string Report(string error)
         {
             string[] lines = error.Split('\n');
-            string what = lines[0].Contains(": ScriptError: ") ? "Script" : "an error of the game",
+            string what = "an error of the game",
                 calls = "";
             int load = lines[0].IndexOf(": could not load it", StringComparison.Ordinal);
             if (load >= 0)

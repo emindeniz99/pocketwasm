@@ -82,10 +82,4 @@ docs/live-game.md | using LiveGame; | samples/live-game/run.sh plays this class
 docs/live-game.md | node samples/live-game/publish.mjs LIVE | the same test does each of these
 docs/live-game.md | node tools/scripts/reports.mjs | the same test reads its reports with it
 docs/live-game.md | 41 times: shop | an example of what it says; tools/scripts/mcp/test.mjs looks at the form
-docs/repairs.md | public partial class Shop | test/Repairs/run.sh takes it from the page and plays it with the kit
-docs/repairs.md | public class Fixes : | the same
-docs/repairs.md | repair("Shop.Price", | the same test packs and publishes it
-docs/repairs.md | impl Guest for Plugin | the same test builds the plugin and publishes it
-docs/repairs.md | var host = new GuestHost(); | the same test puts it into the class
-docs/repairs.md | node samples/repairs/pack.mjs | the same test does each of these
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages

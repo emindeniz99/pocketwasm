@@ -121,12 +121,6 @@ What is settled and why. Change this page before the code that it describes.
 - **Saving, calls that wait and the loader have a model in TLA+** (2026-12-27), [proof](../proof/README.md), because an app in a shop cannot be repaired from a server. A model says nothing about the C# by itself. So each step names its line, and the real program goes the same ways: that found a fault that the model did not have.
 - **What is read is flushed before anything rests on it** (2026-12-27). A file that can be read is not on the disk for certain when the app before this one was ended. `Write` flushes the good file before the other place goes. A second flush in each save costs 5 % of its time on ext4; to remember which files are certain would cost more code and could be wrong with two copies of a game.
 
-- **A game marks the methods that can be repaired, and no tool goes through its assemblies** (2026-12-28). xLua does the latter; it needs a hook in Unity's build and changes what the compiler wrote. A partial method with the mark and its code under a second name is plain C# 9, and the generator that is there writes the rest. [What it costs](research/2026-12-28-repairs.md)
-- **What a repair needs in the game is a file to copy** (2026-12-28), as the kit for a live game is. The attribute stands in it, so without the file nothing is generated, and no tick has to say so.
-- **A repair that fails is out at once, and the code of the app answers in the same call** (2026-12-28). It does not run again when the repair had called it, for it may have paid. When it threw itself, that exception is the game's own and the repair stays.
-- **One method has one repair** (2026-12-28). With a second one the order of loading would say which counts, and nobody would see that in a report. The second is an error, and nothing of its script counts.
-- **`old` is a global function of the scripts and no argument** (2026-12-28). As one it had to come in a list with the others, which made a call twice as slow, and each script would have to name it.
-
 ## Not built, and why
 
 - **Taking out a check because no test needs it** (2026-12-28). In one night 5 of some 40 such checks turned out to be needed: for components, for functions with 4,088 variables, for modules that nobody checked. [Each line that went](research/2026-12-28-lines-that-went.md). A check of a few bytes stays from now on, and `test/Coverage/why.txt` says why no test takes it.
