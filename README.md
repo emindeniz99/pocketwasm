@@ -85,8 +85,8 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 
 **What two parts add,** which are off at first:
 
-- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](docs/guests.md). The define `WASM_GUESTS` adds 26 KB for plugins, 32 for scripts or 52 for both, and nothing to other games.
-- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 66 to 103 KB to a game that has the define, and nothing to others.
+- **One class for every guest:** plugins in Rust, C, C++, Go and Kotlin, and scripts in JavaScript, Lua and Python, use the same class of your game, marked with `[Guest("game")]`: [One class for every guest](docs/guests.md). The define `WASM_GUESTS` adds 27 KB for plugins, 33 for scripts or 53 for both, and nothing to other games.
+- **Components** take texts, lists and records: [docs/components.md](docs/components.md). [Publish one](docs/publish-component.md) as an ordinary module with one command. [35 that others published](docs/ready-components.md) run. The define `WASM_COMPONENTS` adds 65 to 104 KB to a game that has the define, and nothing to others.
 
 **Tools for your computer:** [tools/to-csharp](tools/to-csharp/README.md) makes C# of a module that you know when you build the game. For JavaScript and Lua the package for Unity has it ready: [one tick](docs/script-host.md#make-scripts-fast), and scripts run 4 to 5 times as fast. [tools/started](tools/started/README.md) does the start of a script engine ahead. [tools/lower](tools/lower/README.md) changes plugins in Kotlin or C++ so that they run in a small app. [tools/scripts](tools/scripts/README.md) makes modules of TypeScript.
 
@@ -103,7 +103,7 @@ What it adds to the download of a game, in KB, zipped, less the same game with e
 | Tiny: the package for modules from a server | 143 | 132 |
 | Full: the package with all of WebAssembly 3.0 | 205 | 201 |
 
-The largest parts that a game can leave out: Typed references (23 KB), Unity components (18 KB), Objects (14 KB), Services (12 KB), SIMD (9 KB), Validator (9 KB).
+The largest parts that a game can leave out: Typed references (22 KB), Unity components (17 KB), Objects (14 KB), Services (12 KB), SIMD (8 KB), Validator (8 KB).
 [docs/features.md](docs/features.md) has each feature with its state, its bytes and its tests, [docs/sizes.md](docs/sizes.md) each tick.
 A game that asks no server at all saves another 550 to 620 KB without the tick *Modules from a server*: that is Unity's own code for the network.
 SIMD is there for modules that need it: a loop built with it took 1 to 2.1 times as long as the same loop without.

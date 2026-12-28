@@ -575,9 +575,11 @@ static class Program
         );
         foreach (int form in new[] { 0x40, 0x4C, 0x61 })
             says("malformed type", "the type " + form, new Build().Add(1, form, 0, 0).Bytes());
-        foreach (int flag in new[] { 0x12, 0x14, 0x10 })
+        foreach (int flag in new[] { 0x14, 0x10 })
             says("malformed limits flags", "a memory with " + flag, new Build().Add(5, flag, 0).Bytes());
 #if !WASM_ATOMICS
+        // With atomics the maximum that a shared one lacks is said first.
+        says("malformed limits flags", "a memory with 18", new Build().Add(5, 0x12, 0).Bytes());
         const string shared = "malformed limits flags: a shared memory needs a build with WASM_ATOMICS";
         says(shared, "a shared memory", new Build().Add(5, 3, 0, 1).Bytes());
 #endif

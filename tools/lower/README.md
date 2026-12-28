@@ -1,6 +1,6 @@
 # tools/lower: modules of WebAssembly 3.0 for a small app
 
-An app can leave out garbage collection, exceptions, SIMD and the like, and its download gets some 40 KB smaller. This tool changes a module that needs them into one that does not. Run it where you publish your modules: you translate a plugin in Kotlin once, and the phones get the finished file.
+An app can leave out garbage collection, exceptions, SIMD and the like, and its download gets some 30 KB smaller. This tool changes a module that needs them into one that does not. Run it where you publish your modules: you translate a plugin in Kotlin once, and the phones get the finished file.
 
 | IL2CPP on x64, `-O3` | the core's own objects, ms | translated, ms | times as slow |
 |---|---:|---:|---:|
