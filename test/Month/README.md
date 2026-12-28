@@ -1,6 +1,6 @@
 # A month of a studio
 
-Thirty days, twenty events that overlap, two people who publish, a third one who has the key, and ten phones. `./run.sh` plays it twice side by side, with two phones for each player: once with what they have on the server of the game, and once with what the events keep there too. `LONG=1 ./run.sh` also plays it with one phone for each player. Of 32 planted faults that run found one that the other two did not, and `test/AttackStage` finds that one too.
+Thirty days, twenty events that overlap, two people who publish, a third one who has the key, and ten phones. `./run.sh` plays it twice side by side, with two phones for each player: once with what they have on the server of the game, and once with what the events keep there too. `LONG=1 ./run.sh` also plays it with one phone for each player. Of 32 planted faults that run found one that the other two did not, and the host's own test, `samples/scripts/host`, finds that one too.
 
 | File | |
 |---|---|

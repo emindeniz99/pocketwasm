@@ -86,6 +86,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A stranger follows the guides](2026-12-26-a-stranger-follows-the-guides.md)
 - [One app that tries the engine on a phone](2026-12-26-app-for-phones.md)
 - [Programs for threads, on one: what works, and what it costs](2026-12-26-atomics.md)
+- [Attacks on groups 7 and 8 of the building blocks, 2026-12-26](2026-12-26-attack-on-the-stage.md)
 - [Attacks on what stands around the core](2026-12-26-attacks-around.md)
 - [Attacks on the building blocks for events](2026-12-26-attacks-on-the-building-blocks.md)
 - [Attacks on the converters of components](2026-12-26-attacks-on-the-converters.md)
