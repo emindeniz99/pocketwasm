@@ -104,6 +104,32 @@ public sealed class Player : Person
         Found?.Invoke("key", Rarity.Rare);
     }
 
+    // The one that fits least stands first.
+    public string Take(object what)
+    {
+        return "object";
+    }
+
+    public string Take(double what)
+    {
+        return "double";
+    }
+
+    public string Take(long what)
+    {
+        return "long";
+    }
+
+    public string Take(int what)
+    {
+        return "int";
+    }
+
+    public string Take(string what)
+    {
+        return "string";
+    }
+
     // One name, five methods.
     public string Buy(string what)
     {

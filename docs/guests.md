@@ -19,6 +19,7 @@ In JavaScript that is `game.pay(30)` and `game.gold`, in Rust `game::pay(30)` an
 | the same in a .NET program | [Scripts as text](scripts.md#classes-of-the-game-in-javascript-and-lua) |
 | all about scripts: numbers, errors, answers that come later, an editor that knows your class, Python | [Scripts in full](script-host.md) |
 | your class in Rust, C, C++, Go or Kotlin, and functions of the plugin in C# | [Your class in a compiled plugin](compiled-plugins.md) |
+| all classes of the game by their names, for plugins of your own team, also years later | [The open door](open-door.md) |
 | **plugins of others:** partners, or players who write their own | [Plugins of others](plugins-of-others.md) |
 
 This page is about the class itself. [samples/one-game](../samples/one-game) has one with seven guests, which all print the same lines, and [the research page](research/2026-12-26-one-binding-for-all.md) says why it is built this way and what it costs.

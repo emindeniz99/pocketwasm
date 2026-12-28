@@ -38,6 +38,7 @@ There is no release yet. The first one will have:
 - The engines for scripts need no part of the core: no WASI for JavaScript and Python, no *Exceptions* for Lua. `scripts.AddTo(new Imports())` is all that they ask for, and `new Wasi()` around it does no harm. `Remember()` works without *Saved states*. An engine from before asks for what it asked before; take the new files.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
 - QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. QuickJS runs scripts in half the time that the file of npm needs. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game two to five times as fast.
+- [The open door](docs/open-door.md), a file to copy: plugins and scripts of your own team reach each class of the game and the objects of the scene by name, also years after the release.
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
 - A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself. When none of them starts, as after an update of the app, the component asks the server.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.

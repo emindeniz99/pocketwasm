@@ -33,6 +33,11 @@
       "path": "Samples~/JavaScript"
     },
     {
+      "displayName": "Open door",
+      "description": "Files to copy, no scene: your own plugins and scripts can use any class of your game by its name, also years later. Read docs/open-door.md of the repository first. Needs the tick One class for all guests.",
+      "path": "Samples~/OpenDoor"
+    },
+    {
       "displayName": "Wasi",
       "description": "A program that prints, with the WASI of the core or with a plugin in its place. Add WasiSample to an empty object and press Play.",
       "path": "Samples~/Wasi"

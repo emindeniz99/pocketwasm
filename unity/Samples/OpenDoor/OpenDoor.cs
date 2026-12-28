@@ -11,6 +11,10 @@ using UnityEngine.SceneManagement;
 
 namespace WasmCore.Samples
 {
+    // The core has types of these names too, for whoever compiles both into one assembly.
+    using Task = System.Threading.Tasks.Task;
+    using Type = System.Type;
+
     /// <summary>
     /// Opens your whole game to a plugin or a script, as "door": any class by its name, any member of it, and the objects of the scene. What nobody thought of on the day of the release can be called later without a new app.
     /// <para><b>Give it to your own plugins only, and take only signed ones.</b> Who has the door can do what your game can do: give goods, buy, send requests that your classes send. For plugins of others write a class with [Guest] that has a few functions.</para>

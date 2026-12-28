@@ -1,6 +1,6 @@
 -- Before your scripts: app.class("Inventory").Add("key", 3) in place of door.typeOf("Inventory"):call("Add", {{ text = "key" }, { whole = 3 }}).
 do
-  local of, kinds = setmetatable({}, { __mode = "k" }), {}
+  local of, kinds = setmetatable({}, { __mode = "k" }), setmetatable({}, { __mode = "k" })
   local wrap
   local function put(v)
     local t = type(v)
@@ -34,18 +34,25 @@ do
     __index = function(p, name)
       local thing = of[p]
       if more[name] then return more[name](thing) end
-      -- What a member is stays the same for a class, so the game is asked once.
-      local key = thing.typeName .. " " .. name
-      kinds[key] = kinds[key] or thing:what(name)
-      if kinds[key] ~= "method" then return get(thing:get(name)) end
-      return function(...) return get(thing:call(name, all(put, { ... }, select("#", ...)))) end
+      -- What a member is stays the same for a class, so the game is asked once. Its methods are made once.
+      local type = kinds[p]
+      local what = kinds[type][name]
+      if not what then
+        what = thing:what(name)
+        kinds[type][name] = what
+      end
+      if what ~= "method" then return get(thing:get(name)) end
+      local function call(...) return get(thing:call(name, all(put, { ... }, select("#", ...)))) end
+      rawset(p, name, call)
+      return call
     end,
     __newindex = function(p, name, v) of[p]:set(name, put(v)) end,
   }
   function wrap(thing)
     if not thing then return nil end
     local p = setmetatable({}, meta)
-    of[p] = thing
+    of[p], kinds[p] = thing, thing.typeName
+    kinds[kinds[p]] = kinds[kinds[p]] or {}
     return p
   end
   app = {

@@ -121,6 +121,13 @@ What is settled and why. Change this page before the code that it describes.
 - **Saving, calls that wait and the loader have a model in TLA+** (2026-12-27), [proof](../proof/README.md), because an app in a shop cannot be repaired from a server. A model says nothing about the C# by itself. So each step names its line, and the real program goes the same ways: that found a fault that the model did not have.
 - **What is read is flushed before anything rests on it** (2026-12-27). A file that can be read is not on the disk for certain when the app before this one was ended. `Write` flushes the good file before the other place goes. A second flush in each save costs 5 % of its time on ext4; to remember which files are certain would cost more code and could be wrong with two copies of a game.
 
+- **The door to the whole game is a file to copy, `unity/Samples/OpenDoor`** (2026-12-28), and no tick. Whoever has it gives a guest all rights of the app, so nobody shall have it by a tick set one day. [What was measured](research/2026-12-28-the-open-door.md).
+  - *A class with `[Guest]`,* and not functions by hand: scripts and compiled plugins have it with one text, and the generator writes the checks.
+  - *A list of what is open.* A list of what is closed forgets the next assembly. Members count by the type that made them, so `GetType()` leads nowhere.
+  - *A value is a record with five fields, one of them set.* A type of its own for each kind would be faster and would make ten methods of three. For something in each frame there is `[Guest]`.
+  - *`link.xml` names types of Unity one by one.* All of the core module is 2.1 MB more, zipped.
+  - *A callback has exactly the arguments that the game's delegate has.* .NET refuses another one, il2cpp takes it and ends the app at its first call.
+
 ## Not built, and why
 
 - **Taking out a check because no test needs it** (2026-12-28). In one night 5 of some 40 such checks turned out to be needed: for components, for functions with 4,088 variables, for modules that nobody checked. [Each line that went](research/2026-12-28-lines-that-went.md). A check of a few bytes stays from now on, and `test/Coverage/why.txt` says why no test takes it.

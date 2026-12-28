@@ -138,6 +138,7 @@ static class Program
         t.Same("null for int?", Set(player, "Pet", null), "null");
         t.Same("a number for int?", Set(player, "Pet", 4), "4");
         t.Same("an object", Set(player, "Friend", player), "<Player>");
+        t.Check("the same class too", ReferenceEquals(type, door.TypeOf("Player")));
         t.Check("the same object is the same thing", ReferenceEquals(player.Get("Friend").Object, player));
         t.Same("null for an object", Set(player, "Friend", null), "null");
         t.Same("object takes a text", Set(player, "Any", "q"), "'q'");
@@ -188,6 +189,11 @@ static class Program
         t.Same("of five the number", Call(player, "Buy", 3.5), "'float 3.5'");
         t.Same("3.0 of a script is whole", Call(player, "Buy", 3.0), "'int 3'");
         t.Same("of five the object", Call(player, "Buy", player), "'player'");
+        t.Same(
+            "the best and not the first",
+            string.Join(" ", new object[] { 1, 1L << 40, 1.5, "a", player }.Select(x => Call(player, "Take", x))),
+            "'int' 'long' 'double' 'string' 'object'"
+        );
         t.Same("a default", Call(player, "Buy", "a", 2), "'a 2 Rare'");
         t.Same("no default", Call(player, "Buy", "a", 2, "Common"), "'a 2 Common'");
         t.Same(
@@ -525,7 +531,7 @@ static class Program
         string end = Call(player, new string('x', 10000000));
         No("a long name", end);
         t.Check("a long name is not said", end.Length < 300);
-        No("an instance method of a class", Call(type, "Kind"), "static");
+        No("an instance method of a class", Call(type, "Kind"), "open and static");
         No("an instance field of a class", Get(type, "Level"), "static");
         No("an instance property of a class", Get(type, "Title"), "static");
         No("a method as a field", Get(player, "Kind"));
@@ -758,6 +764,20 @@ static class Program
         );
         No("the method throws" + of, run("P.Fails()", "P.Fails()"), "no more keys");
         t.Same(
+            "yes and no" + of,
+            run(
+                "P.Any = true; var yes = P.Any; P.Any = false; yes + ',' + P.Any",
+                "P.Any = true local yes = P.Any P.Any = false return tostring(yes) .. ',' .. tostring(P.Any)"
+            ),
+            "true,false"
+        );
+        if (!lua)
+        {
+            Run(s, "var level = 0; (async () => { level = (await P).Level; })(); 1");
+            s.Update();
+            t.Same("an await of an object", Run(s, "level"), "7");
+        }
+        t.Same(
             "a script catches it" + of,
             run("try { P.Fails(); } catch (e) { 'caught' }", "return pcall(P.Fails) and 'no' or 'caught'"),
             "caught"
@@ -884,7 +904,7 @@ static class Program
         GC.Collect();
         // Few calls, so that no collection comes in between.
         long before = GC.GetTotalMemory(false);
-        for (int i = 0; i < 1000; i++)
+        for (int i = 0; i < 5000; i++)
             work();
         long bytes = GC.GetTotalMemory(false) - before;
         double best = double.MaxValue;
@@ -896,7 +916,7 @@ static class Program
             best = Math.Min(best, clock.Elapsed.TotalMilliseconds * 1e6 / count);
         }
         Console.WriteLine(
-            name + ": " + best.ToString("0") + " ns, " + (bytes < 0 ? "?" : bytes / 1000 + "") + " bytes"
+            name + ": " + best.ToString("0") + " ns, " + (bytes < 0 ? "?" : bytes / 5000 + "") + " bytes"
         );
     }
 
@@ -980,7 +1000,10 @@ static class Program
         Waits();
         Closed();
         Wrong();
+        // The page of the test gives the program one long frame, and WebGL collects garbage between frames only.
+#if !UNITY_WEBGL
         Many();
+#endif
         Languages(false);
         Languages(true);
         Plugin();
