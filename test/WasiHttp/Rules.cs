@@ -746,12 +746,12 @@ static partial class Program
         raw = new Raw(module, new HttpRules { Hosts = New().Hosts, Seconds = 0.02 });
         id = raw.I.Call("open");
         raw.Http.Update();
-        string late = raw.Send(id, good) + " " + raw.I.Call("state", id);
+        string timed = raw.Send(id, good) + " " + raw.I.Call("state", id);
         raw.Answers[0](new HttpAnswer { Status = 200 });
         raw.Http.Update();
         System.Threading.Thread.Sleep(30);
         raw.Http.Update();
-        Same(late + " " + raw.I.Call("state", id), "0 0 200", "no time before it is sent, and none after its answer");
+        Same(timed + " " + raw.I.Call("state", id), "0 0 200", "no time before it is sent, and none after its answer");
 
         // Time, another thread, and an answer that nobody waits for any more.
         raw = new Raw(module, new HttpRules { Hosts = New().Hosts, Seconds = 0.03 });
