@@ -347,7 +347,9 @@ namespace UnityEngine
             get { return "2.1"; }
         }
 
+#if !TRIAL
         public static SystemLanguage systemLanguage = SystemLanguage.Turkish;
+#endif
         public static NetworkReachability internetReachability = NetworkReachability.ReachableViaCarrierDataNetwork;
 
         public static void OpenURL(string url)
@@ -356,11 +358,13 @@ namespace UnityEngine
         }
     }
 
+#if !TRIAL
     public enum SystemLanguage
     {
         English,
         Turkish,
     }
+#endif
 
     public enum NetworkReachability
     {
@@ -377,10 +381,12 @@ namespace UnityEngine
         }
     }
 
+#if !TRIAL
     public static class GUIUtility
     {
         public static string systemCopyBuffer { get; set; }
     }
+#endif
 
     public static class SystemInfo
     {

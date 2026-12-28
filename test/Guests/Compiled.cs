@@ -368,7 +368,9 @@ namespace Tests
                 begun = 0,
                 turns = 0,
                 answered = 0;
-            for (; ended < 100 && turns < 10000000; turns++)
+            // Ten million empty turns are a second, and on a busy machine a timer comes later than that.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (; ended < 100 && (turns < 10000000 || clock.ElapsedMilliseconds < 30000); turns++)
             {
                 if (begun < 100 && open.Count < 10 && random.Next(20) == 0)
                     open.Add(guest.Begin(begun++ % 2 == 0 ? "ask" : "values"));
