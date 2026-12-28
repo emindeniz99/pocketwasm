@@ -43,7 +43,7 @@ var one = new ComponentInstance(shop, game, new Services { Files = new Module(fi
 var offers = (object[])one.Call("game:shop/shop@1.0.0#offers", 3u);
 ```
 
-In a Unity app files need [the tick *Files for programs*](../../../unity/settings.md#files-of-a-program); a component without files takes `new Services()`.
+In a Unity app files need [the tick *Files for programs*](../../../unity/settings.md#files-of-a-program), which *Full* and *Tiny* have; a component without files takes `new Services()`.
 
 The names and the types of values are those of the loader, and [docs/components.md](../../../docs/components.md#call-it-from-c) has them all. This class adds 20 KB to the download of a game, zipped, with everything: async, streams, resources, programs. It runs on slices and [stacks](../../../docs/stacks.md) of the core, which are 7 KB more in a game that did not use them before; with `WASM_NO_PAUSE` or `WASM_NO_STACKS` it is not there. [What of it has to be C#, and what the module does](../../../docs/research/2026-12-27-values-in-the-module.md).
 
@@ -95,7 +95,7 @@ Debug.Log(run.Results[0]);    // 0: it ended well
 
 ARM64, `-Os`, stripping level High, measured with `bench/converter.sh`; the loader with `bench/size.sh`.
 
-`WasiHttp.cs`, `UnityHttp.cs`, `WasiConfig.cs`, `WasiKeyValue.cs` and `WasiLogging.cs` work here as well. For HTTP give `http.AddTo(services.AddTo(new Imports()))` to the instance.
+`WasiConfig.cs`, `WasiKeyValue.cs` and `WasiLogging.cs` work here as well, and so do the classes `WasiHttp` and `UnityHttp` of the package. For HTTP give `http.AddTo(services.AddTo(new Imports()))` to the instance.
 
 ## What it does not know
 

@@ -5,42 +5,43 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 201.9 | 197.2 |
-| **Tiny**, for modules from a server | 138.4 | 127.4 |
-| Validator | 10.6 | 10.2 |
-| SIMD | 10.2 | 9.9 |
-| Relaxed SIMD | 1.1 | 0.7 |
-| Exceptions | 4.5 | 3.8 |
-| Tail calls | 0.5 | 0.2 |
-| Typed references | 24.5 | 23.2 |
-| Objects | 17.3 | 16.5 |
-| Other memories | 2.4 | 1.4 |
-| Memory in pieces | 4.9 | 4.7 |
-| Translated modules | 4.1 | 3.4 |
-| WASI | 3.7 | 3.9 |
-| Saved states | 6.1 | 6.4 |
-| Saved starts | 3.0 | 2.3 |
-| Pausing | 8.9 | 8.1 |
-| Stacks | 7.1 | 6.7 |
-| Joining | 5.6 | 5.2 |
-| Services | 15.1 | 14.9 |
-| Files for programs | 8.3 | 8.9 |
-| Calls of a trap | 4.5 | 3.6 |
-| Faster on phones | 1.4 | 0.4 |
-| Unity components | 20.8 | 24.8 |
-| Modules from a server | 6.2 | 5.9 |
-| Kept modules | 6.0 | 4.9 |
-| Programs for threads | 2.2 | 3.0 |
-| The browser's engine | 0.8 | 0.7 |
-| Signed modules | 6.1 | 9.7 |
-| One class for all guests | 51.6 | 47.0 |
-| Plugins for them | 20.8 | 18.6 |
-| Scripts for them | 26.3 | 26.2 |
-| Fast JavaScript | 172.9 | 173.7 |
-| Fast Lua | 176.8 | 182.3 |
-| Modules as C# | 8.0 | 3.3 |
-| Component Model | 101.2 | 93.2 |
-| Async in components | 23.0 | 18.3 |
+| **Full**, which a new project has | 227.6 | 222.7 |
+| **Tiny**, for modules from a server | 169.8 | 164.2 |
+| Validator | 10.1 | 10.9 |
+| SIMD | 9.7 | 10.8 |
+| Relaxed SIMD | 0.4 | 0.6 |
+| Exceptions | 4.3 | 5.1 |
+| Tail calls | 0.6 | 0.4 |
+| Typed references | 23.2 | 23.4 |
+| Objects | 17.2 | 17.8 |
+| Other memories | 2.0 | 2.1 |
+| Memory in pieces | 4.8 | 5.1 |
+| Translated modules | 3.9 | 4.4 |
+| WASI | 4.1 | 4.4 |
+| Saved states | 6.9 | 8.1 |
+| Saved starts | 2.3 | 2.9 |
+| Pausing | 31.8 | 30.9 |
+| Stacks | 6.6 | 7.5 |
+| Joining | 4.3 | 5.2 |
+| Services | 36.9 | 37.5 |
+| Files for programs | 8.4 | 9.7 |
+| Calls of a trap | 4.2 | 4.6 |
+| Faster on phones | 1.6 | 0.8 |
+| Unity components | 31.0 | 48.6 |
+| Modules from a server | 29.0 | 29.9 |
+| Requests of modules | 24.1 | 23.8 |
+| Kept modules | 5.5 | 5.4 |
+| Programs for threads | 3.2 | 2.6 |
+| The browser's engine | 0.5 | 0.0 |
+| Signed modules | 6.4 | 9.2 |
+| One class for all guests | 52.4 | 48.3 |
+| Plugins for them | 20.8 | 18.5 |
+| Scripts for them | 25.9 | 26.4 |
+| Fast JavaScript | 205.1 | 209.3 |
+| Fast Lua | 178.1 | 181.9 |
+| Modules as C# | 9.3 | 1.9 |
+| Component Model | 104.4 | 94.3 |
+| Async in components | 22.8 | 19.5 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
 Full and Tiny are what the package adds, the component included. A line of a part is what a game saves without it, and for the parts that are not in Full what it pays for them.

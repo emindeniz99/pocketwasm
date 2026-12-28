@@ -481,6 +481,74 @@ static class Program
         right++;
     }
 
+    // What a usual plugin does seldom: numbers that look like objects, an array that nobody wrote to, and a heap with free pages when the marks do not fit.
+    static void Seldom()
+    {
+        Instance x = Make(null, new Store(new Limits()) { AnyOrder = true });
+#if !WASM_NO_PAUSE
+        // With objects of the core's own, what "give" gives is no address.
+        bool isSmall = Array.IndexOf(Module.Parts.Split(' '), "gc") < 0;
+        long one = isSmall ? x.Call("give", 5) : 0;
+        for (int i = -40; isSmall && i < 40; i++)
+        {
+            // The number stands in a register of a call that waits.
+            Execution waits = x.Begin("churn", one + i);
+            waits.Run(50);
+            x.Call("lower.collect");
+            waits.Stop();
+        }
+#endif
+        x.Call("nulls", 200000);
+        x.Call("lower.collect");
+        x.Call("forget");
+        int want = (int)x.Call("keep", 30000);
+        x.Call("nulls", 200000);
+        x.Call("nulls", 10);
+        x.Call("wide", 40000);
+        x.Call("lower.collect");
+        Is("a chain beside free pages", (int)x.Call("sum"), want);
+        // The same with room for few marks, so that the collector goes over the heap once more, free pages and all.
+        for (long bytes = 7 << 19; bytes < 9 << 20; bytes += 1 << 15)
+        {
+            Instance little = Make(new Limits { Bytes = bytes });
+            Action all = () =>
+            {
+                little.Call("nulls", 800000);
+                little.Call("nulls", 10);
+                little.Call("lower.collect");
+                little.Call("wide", 40000);
+                int is_ = (int)little.Call("wide_sum");
+                little.Call("lower.collect");
+                Is("an array after a collection without room", (int)little.Call("wide_sum"), is_);
+            };
+            // It has too little for the module, or for the marks, or for neither.
+            _ = Traps(() => Traps(all), TrapKind.Trap);
+        }
+        // Values that C# gives while a module waits for it: they go when that one is done.
+        var store = new Store(new Limits());
+        Instance values = null;
+        bool isIn = false;
+        values = new Instance(
+            new Module(Program.values),
+            new Stacks(store)
+                .AddTo(new Imports())
+                .Add("game", "make", null, c =>
+                {
+                    if (!isIn)
+                    {
+                        isIn = true;
+                        for (int i = 0; i < 5000; i++)
+                            values.Call("put", 1, store.Reference(new object()));
+                        isIn = false;
+                    }
+                    return store.Reference(new object());
+                })
+                .Add("game", "check", null, c => 1),
+            store
+        );
+        Is("values given inside of a call", values.Call("values", 10), 1);
+    }
+
     // A module of strangers that calls what only a collector should.
     static void Hostile()
     {
@@ -537,6 +605,15 @@ static class Program
             }
             Stands(() => x.Call("clean", 0, heap, random.Next(50), Any()));
         }
+        // One page of cells, and a register that means each place in it: also the rest behind the last cell.
+        for (int kind = 1; kind < 30; kind++)
+        for (int inside = 0x3F00 - 512; inside < 0x3F00; inside += 8)
+        {
+            // A page without an object is free after the call.
+            x.Memory.WriteInt(128, 1);
+            x.Memory.WriteInt(1024, kind);
+            Stands(() => x.Call("clean", 0, heap, 0, heap + 256 + inside - 1));
+        }
         Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
 #if !WASM_NO_GC
         Is("another value is none", x.Call("unbox", store.Reference("text")), 0);
@@ -572,6 +649,7 @@ static class Program
         Paused();
         Rest();
         Given();
+        Seldom();
         Hostile();
         for (int i = 3; i + 1 < a.Length; i += 2)
             Device(File.ReadAllBytes(a[2]), File.ReadAllBytes(a[i]), File.ReadAllBytes(a[i + 1]));

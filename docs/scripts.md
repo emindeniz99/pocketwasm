@@ -9,7 +9,7 @@ A script engine is a module like any other: the game ships or downloads one file
 | The engine, zipped | 308 KB | 103 KB | 2,994 KB |
 | | [ready in the repository](../plugins/guests/engines/LICENSES.md) | the same | you build it, on Linux x64 |
 
-In the app `ScriptHost` takes 28 to 31 KB, zipped, once for all three. An engine can come from your server.
+In the app `ScriptHost` takes 30 to 32 KB, zipped, once for all three. An engine can come from your server.
 
 Python has [some things to know](script-host.md#python). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
 

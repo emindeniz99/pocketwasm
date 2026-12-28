@@ -17,7 +17,7 @@ cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-test
 os.environ["TESTS"] = str(cache)
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 TICKS = subprocess.run([sys.executable, project / "unity/parts.py", "tiny"], check=True, capture_output=True, text=True).stdout.strip()
-TICKS = os.environ.get("TICKS") or TICKS.replace(";WASM_NO_FILES", "")  # Tiny gets the files of programs
+TICKS = os.environ.get("TICKS") or TICKS
 dotnet = Path(os.path.realpath(shutil.which("dotnet"))).parent
 csc = sorted(dotnet.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = ["-r:%s" % d for d in sorted(dotnet.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1].glob("*.dll")]
@@ -69,11 +69,11 @@ make(core, TICKS)
 make(twice, TICKS + ";WASM_SECOND_SWITCH")
 
 PROGRAMS = {"random": ["Random/Program.cs", "Slices.cs"], "spec": ["Spec/Program.cs", "Slices.cs", "Safety/Build.cs"], "safety": ["Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "stacks": ["Stacks/Program.cs", "Stacks/Official.cs"],
-            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"]}
+            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "lower": ["Lower/Program.cs"], "http": [*("WasiHttp/" + x.name for x in sorted((test / "WasiHttp").glob("*.cs"))), "Safety/Build.cs", "../plugins/components/host/ConvertedComponent.cs", "../plugins/components/host/ComponentConverter.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"]}
 
 
 def program(name):
-    build(core / (name + ".dll"), "-define:WASM_SIGNATURES" if name == "use" else "-define:WASM_NO_WASI", "-r:%s" % (plain / "core/WasmCore.dll"), *(test / x for x in PROGRAMS[name]))
+    build(core / (name + ".dll"), "-define:" + {"use": "WASM_SIGNATURES", "http": "WASM_CONVERTED"}.get(name, "WASM_NO_WASI"), "-r:%s" % (plain / "core/WasmCore.dll"), *(test / x for x in PROGRAMS[name]))
     (core / (name + ".runtimeconfig.json")).write_text(
         '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
     for end in (".dll", ".pdb", ".runtimeconfig.json"):
@@ -107,17 +107,38 @@ def fill(name):
     return done(test / name / "run.sh", env={**os.environ, "FILL": "1", "TICKS": TICKS}).split()
 
 
+def translated():
+    """What tools/lower makes of a module with objects, and one with values of the game."""
+    done(project / "tools/lower/build.sh", work / "lower")
+    for name in ("objects", "values"):
+        done("wasm-tools", "parse", test / ("Lower/%s.wat" % name), "-o", work / (name + ".wasm"))
+    done("node", work / "lower/lower.mjs", work / "objects.wasm", work / "lowered.wasm")
+    # Random modules with objects, each as tools/lower gives it.
+    to = cache / "lower/tool-coverage"
+    done("cargo", "build", "-q", "--release", "--locked", "--target-dir", to, "--manifest-path", project / "tools/lower/Cargo.toml")
+    for name, script, count, parts in (("objects", "objects.js", 400, "simd exceptions"), ("numbers", "make.js", 400, "simd tail exceptions memories")):
+        (work / (name + ".modules")).write_text(done("node", "--experimental-wasm-exnref", test / "Random" / script, "91005", str(count), parts))
+        (work / ("lowered-%s.modules" % name)).write_text(done(sys.executable, test / "Lower/modules.py", to / "release/lower", work / (name + ".modules")))
+
+
 VERSIONS = ("2.0", "3.0", "own", "custom-page-sizes", "lime1")
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     jobs = [pool.submit(program, name) for name in PROGRAMS]
     unity, modules = pool.submit(package), pool.submit(random_modules)
+    lowered, http = pool.submit(translated), pool.submit(fill, "WasiHttp")
     wasi, use, stacks, branches = pool.submit(fill, "Wasi"), pool.submit(fill, "Use"), pool.submit(fill, "Stacks"), pool.submit(fill, "Branches")
     official = [pool.submit(done, sys.executable, test / "Spec/prepare.py", v) for v in VERSIONS]
-    failed = [job.exception() for job in jobs + official + [unity, modules, wasi, use, stacks, branches] if job.exception()]
+    failed = [job.exception() for job in jobs + official + [unity, modules, lowered, http, wasi, use, stacks, branches] if job.exception()]
     if failed:
         sys.exit("\n".join(map(str, failed)))
     modules, wasi, use, stacks, branches = modules.result(), wasi.result(), use.result(), stacks.result(), branches.result()
 say("built")
+
+def http_programs():
+    """The program in Rust that asks for all kinds of things, when there is a cargo for it."""
+    folder = Path(http.result()[-1])
+    return [(folder / one, [folder / (x + ".wasm") for x in plugins]) for one, plugins in (("asks2.wasm", ["wasi2http"]), ("asks3.wasm", ["wasi2", "wasi3", "http3"])) if (folder / one).exists()]
+
 
 known = test / "Attack/known.txt"
 (work / "known.txt").write_text((test / "Spec/known.txt").read_text() + (here / "known.txt").read_text())
@@ -134,12 +155,17 @@ RUNS = [
     ("branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000"}),
     ("branches-memory", "branches", [branches[-1], test / "Branches/cells.txt", "memory"], {"DOTNET_GCHeapHardLimit": "0x20000000"}),
     ("wasi", "wasi", wasi, {}),
+    *((how + "random-lowered-" + x, "random", [work / ("lowered-%s.modules" % x), "", "-lowered"], {"TWICE": "1"} if how else {}) for how in ("", "twice-") for x in ("objects", "numbers")),
+    ("lower", "lower", [work / "lowered.wasm", work / "values.wasm"], {}),
+    ("http-rules", "http", ["rules"], {}),
+    *(("http-" + one.stem, "http", ["run", "fake", one, test / "WasiHttp/programs/rust/asks.txt", *plugins], {"CONVERTER": str(project / "plugins/components/made/join.wasm")}) for one, plugins in http_programs()),
     *(("attack-" + p, "attack", [p, known], {}) for p in ("hosts", "slow", "memory", "steps", "repairs", "new")),
     *(("twice-spec-" + v, "spec", [cache / ("tests-" + v), "-known", work / "known.txt"], {"TWICE": "1"}) for v in ("2.0", "3.0", "own")),
     *(("twice-random-" + m.stem, "random", [m], {"TWICE": "1"}) for m in modules if m.stem != "damage"),
     ("twice-random-slices", "random", [modules[1]], {"SLICES": "1", "TWICE": "1"}),
     ("twice-stacks", "stacks", [stacks[-1], 20000], {"TWICE": "1"}),
     ("twice-branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000", "TWICE": "1"}),
+    ("twice-use", "use", [use[-1]], {"TWICE": "1"}),
     ("twice-safety-edges", "safety", ["edges"], {"TWICE": "1"}),
     ("unity-editor", None, [work / "editor"], {}),
     ("unity-player", None, [work / "player"], {}),
