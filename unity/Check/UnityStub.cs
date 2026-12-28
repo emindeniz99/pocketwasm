@@ -892,8 +892,13 @@ namespace UnityEngine.Networking
 
         bool isAborted;
 
+        public static int Aborted;
+
         public void Abort()
         {
+            if (isDisposed)
+                throw new ArgumentNullException("_unity_self");
+            Aborted++;
             isAborted = true;
         }
 
@@ -932,7 +937,8 @@ namespace UnityEngine.Networking
 
         public UnityWebRequest(string url, string method)
         {
-            this.url = url;
+            // Unity's C# reads it here, and throws for what .NET takes for no address.
+            this.url = new Uri(url).OriginalString;
         }
 
         public UnityWebRequest(string url, string method, DownloadHandler downloadHandler, object uploadHandler)
@@ -975,7 +981,12 @@ namespace UnityEngine.Networking
             return operation;
         }
 
-        public void Dispose() { }
+        bool isDisposed;
+
+        public void Dispose()
+        {
+            isDisposed = true;
+        }
     }
 }
 #else

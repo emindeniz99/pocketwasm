@@ -274,6 +274,8 @@ victim's gold after: 984
 
 ### 12. A module makes the game write four million warnings in one frame
 
+**Repaired:** the lines count with the module's own, so *Lines Per Frame* holds for both and one line says how many more there were. `UnityHttp.Make` writes at most 100 in a frame. A `write` that is refused takes 1,000 steps for its sentence: the program above calls `Refused` 19,901 times in its slice, and not 4 million times.
+
 **What goes wrong.** Each request that the rules refuse calls `WasiHttp.Refused`, and `WasmBehaviour` makes a `Debug.LogWarning` of each. A `write` to a body that is full is refused for about five steps, so the 20 million steps of one frame give four million lines. The `http` imports are there in each project, also with no server in `Servers`.
 
 **Point 3**: the game is kept busy, and the log grows without an end. `WasmBehaviour.cs:1097-1111` holds the module's own lines to `LinesPerFrame` for this reason; these lines go around it.
@@ -290,6 +292,8 @@ one slice of 20,000,000 steps (Million Steps Per Frame = 20): done False, steps 
 **Shown** for the count of calls. What four million `Debug.LogWarning` cost in Unity is **only read**.
 
 ### 13. An empty line in the list of servers lets a module name any server
+
+**Repaired:** one function, `HttpRules.Server`, reads the lines of the list and what a module names. It takes a name, or an address in its one usual form, and a port, and nothing else. An empty line allows nothing, and the editor names it. The address that goes out begins with what that function gave, not with the text of the module. `test/WasiHttp/addresses.sh` asks .NET, the C# of `UnityWebRequest` out of Unity's own DLL, curl 8.5, the parser of browsers and Java for the server of thousands of odd addresses: each reads the one of the list, or refuses. What Unity's C++ and iOS read is not tested here. An address that Unity refuses is an error of the request now, and no exception of the module's call: all that Unity can refuse stands in one `try` of `UnityHttp.Send`.
 
 **What goes wrong.** With `""` or `"http://"` in `HttpRules.Hosts`, `Check` takes an empty host and hands `http:///127.0.0.1:18765/secret` on. curl and the parsers of browsers read the first part of the path as the server.
 
@@ -315,6 +319,8 @@ transport curl:
 
 ### 14. `RequestsAtOnce` holds for requests that are open, not for requests that are under way
 
+**Repaired:** a request counts, with its body, until the network has answered, whoever let go of it. `close`, the end of its time, `Clear` and the end of the Unity component stop it: `WasiHttp` calls `HttpRequest.Stop`, which the function of the game sets, and `UnityHttp` sets `Abort`. The program above gets 4 of its 100 requests through, and four are told to stop. An answer on its way is not in `BytesHeld`, because nobody knows its length: the rules allow `RequestsAtOnce` times `BytesReceived` beside it, 4 MB, and the page of `HttpRules` says so.
+
 **What goes wrong.** `close` takes a request that was sent out of the count, and nothing tells the transport to stop it. Send, close and send again goes on until `RequestsInMinute`: 30 are under way where the rules say 4.
 
 **Point 3**, small. In Unity each of them can hold up to `BytesReceived`, 1 MB, outside of `BytesHeld` and of `Limits.Bytes` (only read).
@@ -331,6 +337,8 @@ without close: accepted 4
 **Shown.**
 
 ### 15. After the game stopped a call that stood in `wait`, each later `wait` traps
+
+**Repaired:** a `Pending` knows when its call is over, stopped, trapped or given up as a stack, and then `wait` lets the next one in.
 
 **What goes wrong.** `waits` stays set when the paused call is stopped. Each `wait` after it ends with "one program waits twice", until an answer comes, the time of the first one is over or the game calls `Clear`.
 
