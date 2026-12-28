@@ -7,6 +7,8 @@
 1. **Who gets the gain.** A faster core reaches only apps that are built after it. A faster `quickjs.wasm`, or a script that a server prepares better, also reaches the apps that are on phones already, and adds nothing to them. So the core comes before the release, and the guests have time.
 2. **Who feels it.** In an event [the main loop had 14 to 37 % of the time](2026-12-27-where-an-event-goes.md), so 5 % fewer cells are 1 or 2 % there. Speed of the loop is for scripts that work in each frame. For those [Fast JavaScript](../script-host.md#make-scripts-fast) exists, 4.5 times as fast for 201 KB. wasm3, the fastest other interpreter that we measured, takes [0.76 of our time](2026-12-27-speed.md) for scripts.
 
+**Later the same day:** ideas 1, 2 and 3 and the two small cells of 4 [were tried and stopped](2026-12-28-two-trials-in-the-loop.md).
+
 ## The list
 
 | Idea | What we know | Judgement |

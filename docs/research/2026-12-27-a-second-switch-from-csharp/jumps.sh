@@ -36,7 +36,7 @@ traced() { # APP TO ARGUMENTS...
 }
 names=(); apps=()
 for one in "$@"; do
-  dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; (project="$(cd "${one#*=}" && pwd)"; library "$dll" "")
+  dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; (project="$(cd "${one#*=}" && pwd)"; library "$dll" "${TICKS:-}")
   printf '%s\n' "$counts/Main.cs" "$bench/programs/Work.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs > "$dll/files.rsp"
   names+=("${one%%=*}"); apps+=("$(KEEP=1 il2cpp "work-${one%%=*}" "$dll" "@$dll/files.rsp" Minimal)")
 done
