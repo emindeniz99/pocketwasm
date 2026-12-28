@@ -144,7 +144,7 @@ namespace WasmTrial
             )
             {
                 a = null;
-                yield return Ask(
+                yield return Send(
                     net,
                     new HttpRequest
                     {
@@ -225,7 +225,7 @@ namespace WasmTrial
         }
 
         // A component with an async function that comes from the server becomes a module here, is kept, and asks for two things at the same time, which come over the network some frames later.
-        static IEnumerator Ask(UnityHttp net, HttpRequest q, Action<HttpAnswer> answer)
+        static IEnumerator Send(UnityHttp net, HttpRequest q, Action<HttpAnswer> answer)
         {
             HttpAnswer came = null;
             net.Send(q, x => came = x);
@@ -248,7 +248,7 @@ namespace WasmTrial
                 };
             }
             HttpAnswer came = null;
-            yield return Ask(net, Get("/component"), x => came = x);
+            yield return Send(net, Get("/component"), x => came = x);
             byte[] tool = File.ReadAllBytes(In("plugins/join.wasm")),
                 file = came?.Body ?? new byte[0];
             string folder = New("from-server");

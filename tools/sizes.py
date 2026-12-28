@@ -202,6 +202,8 @@ def sentences(r):
         ("unity/settings.md", "and *Tiny* adds ", "%s KB and not %s" % (kb(usual("OFFLINE")), kb(usual("TINY"))), ". A plugin that asks"),
         ("unity/settings.md", "*Tiny* adds ", "%s KB. Without all that it has for later it adds %s" % (kb(usual("TINY")), kb(usual("LEAN"))), ". Choose *Custom*"),
         ("tools/lower/README.md", "It is ", both("WASM_NO_LOWERED"), " KB of a download"),
+        ("unity/settings.md", "*Tiny* adds ", kb(usual("TINY")), " KB. Without all that it has for later"),
+        ("unity/settings.md", "*Tiny* adds 144 KB and not ", kb(usual("TINY")), ". A plugin that asks a server"),
     ]
 
 
@@ -260,7 +262,7 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 
 `UnityWebRequest` adds %d bytes with Minimal and %d with High to a game that does not use it yet, and Unity's C++ behind it: in an APK 550 to 620 KB together. The tick *Modules from a server* brings it in. Without that tick a game that asks no server has none of it.
 
-In a WebGL build Full adds 149 KB with gzip, which Unity takes by itself, and 117 with Brotli; Tiny adds 106 and 82, and [the smallest app](../unity/settings.md#the-smallest-app) 76 and 58 ([measured](research/2026-12-27-later-on-the-web.md) on 2026-12-27 by `WEB=js tools/sizes.py try FULL TINY`).
+In a WebGL build Full adds 172 KB with gzip, which Unity takes by itself, and 129 with Brotli; Tiny adds 129 and 95, without a network 109 and 80, and [the smallest app](../unity/settings.md#the-smallest-app) 77 and 59 ([measured](research/2026-12-27-later-on-the-web.md#with-requests) on 2026-12-28 by `WEB=js tools/sizes.py try FULL TINY`).
 
 [features.md](features.md) has the parts by feature, with their tests. `bench/size.sh` compares two states of the core, also for x64 and with `-O3`, which made an earlier core some 14%% larger.
 """ % (measured, "".join(row(*x) for x in PACKAGES),

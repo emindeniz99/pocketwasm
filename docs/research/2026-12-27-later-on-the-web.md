@@ -45,6 +45,17 @@ A game that lives with neither takes the ticks.
 
 **Read it as good to 2 KB with gzip and 4 with Brotli.** Measured with `WEB=js LEVELS=Minimal tools/sizes.py try`, in 5 minutes. Since [this morning](2026-12-27-the-size-in-webgl.md) Tiny grew by 5 KB with gzip, for files and translated modules, and Full by 1.
 
+### With requests
+
+Measured again on 2026-12-28 in the same way, since *Tiny* and *Full* have [requests to servers](../../unity/settings.md#plugins-that-ask-a-server) and the newest core:
+
+| KB more than the same game without it | as they are | gzip | Brotli |
+|---|---:|---:|---:|
+| **Tiny** | 389 | 129 | 95 |
+| **Tiny** without *Modules from a server* and *Requests of modules* | 327 | 109 | 80 |
+| **Full** | 510 | 172 | 129 |
+| **The smallest** | 243 | 77 | 59 |
+
 ## What was wrong
 
 - **No WebGL game with the tick *The browser's engine* compiled.** Two merges had changed names that only `Browser.cs` uses, and that file is empty in every other build. The part `core` of `test/check.sh` builds it and says so; nobody had run it since. It compiles again, and its tests pass: 51 things of a game, 221 attacks and 35,379 calls of random modules in each engine.

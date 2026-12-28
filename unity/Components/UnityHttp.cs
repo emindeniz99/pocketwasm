@@ -35,8 +35,9 @@ namespace WasmCore
             Http?.Update();
         }
 
-        // Not private, for the component WebAssembly and unity/Trial. With a callback and not as a coroutine: that would keep 23 KB of .NET with the stripping level Minimal, and end with this object.
-        internal void Send(HttpRequest q, Action<HttpAnswer> answer)
+        // With a callback and not as a coroutine: that would keep 23 KB of .NET with the stripping level Minimal, and end with this object.
+        /// <summary>Sends one request of the game in the same way, without the rules: with <see cref="Before"/>, without cookies and without following a redirect. <paramref name="answer"/> gets what came, some frames later, or at once when Unity refuses the request.</summary>
+        public void Send(HttpRequest q, Action<HttpAnswer> answer)
         {
             var ask = new UnityWebRequest(q.Url, q.Method);
             var got = new WasmBehaviour.Receiver { Most = q.MostBytes };

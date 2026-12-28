@@ -88,7 +88,7 @@ public sealed class Enemies : IDisposable
 
 Results, errors and questions that wait are the same with both ([measured](research/2026-12-27-later-on-the-web.md)). A plugin or a script that comes from a server after the game was built runs in a browser too: 44 of 44, in 14 languages, on *Tiny*.
 
-*Tiny* adds 106 KB to a WebGL build with gzip and 82 with Brotli, *Full* 149 and 117, and [the smallest app](../unity/settings.md#the-smallest-app) 76 and 58.
+*Tiny* adds 129 KB to a WebGL build with gzip and 95 with Brotli, *Full* 172 and 129, and [the smallest app](../unity/settings.md#the-smallest-app) 77 and 59. A game that asks no server takes [one tick](../unity/settings.md#plugins-that-ask-a-server) away, and *Tiny* adds 109 and 80.
 
 [The trial](research/2026-12-26-the-browsers-engine.md) says why it is this way, which browsers can do it, and what a page needs.
 
