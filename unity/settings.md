@@ -118,6 +118,7 @@ The functions of your own game belong here too. A plugin can do later only what 
 | Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
 | Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
 | One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
+| Modules as C#, with Fast JavaScript and Fast Lua | 8, and some 170 for each | no | scripts run at the usual speed. An engine from a server is never as fast, so take them for logic in each frame |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
 | Modules from a server | 6, and 550 to 620 for Unity's network | no | the source *Url* is not in the Inspector. Take it, or load files with your own C# |
 
@@ -249,5 +250,6 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
   ```
 
   On other platforms `Use` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
+- **No `Task.Delay` and no `Task.Run`.** A page has no second thread, so they never end, and a plugin that asks such a function waits for ever. Count the frames, and answer with a `TaskCompletionSource`.
 - **Memory comes back between two frames only.** Whatever C# throws away in a frame stays until its end, and a page has 2 GB or less. So a call into a module ends in "more than 256 MB of garbage in one call" before that. Each call has its own 256 MB: spread work that reads many texts or opens many modules over several frames. [What was measured](../docs/research/2026-12-27-a-module-may-not-end-the-page.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.

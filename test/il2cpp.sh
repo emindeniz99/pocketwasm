@@ -29,6 +29,8 @@ one() { # NAME: one kind of test
         said="$(node "$here/AttackAround/web-stack.mjs" "$app" "$files" --hold 0 0 "${one[@]}")" || { code=1; grep -E "THE PAGE ENDS|FAILED|ended with" <<< "$said"; }; echo "stack, ${one[*]:1}: $(grep -c HELD <<< "$said") ways hold, $(grep -c "THE PAGE ENDS" <<< "$said") end the page"; done
       # A module may not end the page.
       "$here/Page/run.sh" || code=1
+      # Plugins that came after the game, and scripts: interpreted, with their ticks, and in the browser's own engine.
+      HAVE=1 "$here/Later/run.sh" web || code=1; "$here/../docs/research/scripts/later-on-the-web/fast.sh" test || code=1
       # Modules in the browser's own engine.
       "$here/Browser/web.sh" || code=1 ;;
     random) where=where; [[ "$ticks" != *WASM_NO_TRACES* ]] || where=""; app="$(program random Random)"; out="$(mktemp -d "$cache/random.XXXX")"

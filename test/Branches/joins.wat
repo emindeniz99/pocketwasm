@@ -175,6 +175,7 @@
     (call_indirect (param i32 i32) (result i32) (local.get $a) (local.get $b) (i32.add (local.get $c) (i32.const 1))) (local.set $c)
     (call $two (local.get $a)) (i32.add) (local.set $c)
     (block $r (result i32 i32) (br_if $r (local.get $a) (local.get $b) (local.get $c)) (br $r)) (i32.add) (local.set $c)
+    (block $r (result i32 i32) (br_if $r (local.get $a) (i32.add (local.get $b) (i32.const 1)) (i32.lt_s (local.get $c) (local.get $a))) (br $r)) (i32.add) (local.set $c)
     (block $r (result i32) (br $r (local.get $a))) (local.set $c)
     (block $x (block $y (block $z (br_table $x $y $z (local.get $c))) (local.set $c (i32.const 5))) (local.set $c (i32.const 6)))
     (block $x (block $y (br_table $x $y (i32.add (local.get $c) (i32.const -3))))) (block $x (block $y (br_table $x $y (i32.add (local.get $c) (i32.const -3000)))))

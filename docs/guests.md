@@ -105,6 +105,8 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 | a class with `[Guest]` | `resource` | object of the game | userdata of the game | object of the game |
 | `Task<T>`, `ValueTask<T>` | the plain `T`, and the plugin waits | promise | the line waits | `await` |
 
+**In a WebGL build `Task.Delay` and `Task.Run` never end,** for a page has no second thread, and the guest waits for ever. Answer with a `TaskCompletionSource` from a frame, as `Window` above.
+
 **An object in a struct.** `Hit { Hero Who; int Points; }` works. When only guests give the struct, they lend the hero, `borrow<hero>` in the `.wit` file. When C# gives it too, the hero in it belongs to the guest, and a guest that gives such a struct back gives its hero away. Scripts notice nothing of this.
 
 **Defaults.** `Level(int? level = 5)` is 5 for a script that leaves the argument out, and null for one that writes `null` or `nil`. Where the type has no null, both give the default.

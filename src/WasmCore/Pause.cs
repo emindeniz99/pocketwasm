@@ -25,8 +25,7 @@ namespace WasmCore
         internal Execution Before;
         internal Pending Waits;
 #if WASM_COMPONENTS
-
-        // Whether it is in the main loop now. Only a component lets a call go on in the middle of another one.
+        // Components set nesting to 0 while a call runs, to go on with others: Store.EnterInside.
         internal bool Runs;
 #endif
 
@@ -274,12 +273,12 @@ namespace WasmCore
         {
             int moved = 0;
             Execution y = paused;
-            // Without components none runs now: Go and Aside are only here outside of all calls.
-            if (y != null && y != x
+            // None runs now, but for components: Go and Aside are only here outside of all calls.
 #if WASM_COMPONENTS
-                && !y.Runs
+            if (y != null && y != x && !y.Runs)
+#else
+            if (y != null && y != x)
 #endif
-            )
             {
                 moved = y.Size = top - y.At;
                 y.Calls = (depth - y.Bottom) * 3;
@@ -541,11 +540,11 @@ namespace WasmCore
             // One that does not lie on the stack can go at any time.
             if (x.At >= 0 && x.Apart < 0)
             {
-                if (nesting > 0
 #if WASM_COMPONENTS
-                    || x.Runs
+                if (nesting > 0 || x.Runs)
+#else
+                if (nesting > 0)
 #endif
-                )
                     Fail.State("a module of the store is running");
                 Leave(x);
                 return;

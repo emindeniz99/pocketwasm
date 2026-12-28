@@ -15,6 +15,7 @@ static class Program
         wrong;
     static string folder,
         list;
+    static readonly List<string> made = new List<string>();
 
     static void Same(object got, object want, string what)
     {
@@ -98,6 +99,7 @@ static class Program
                     MovesAway,
                     TwoStores,
                     Slices,
+                    Later,
                     Leftover,
 #if !WASM_NO_STACKS
                     OnStacks,
@@ -129,6 +131,9 @@ static class Program
             {
                 Same(e, "no exception", test.Method.Name);
             }
+        // Faults/branches.py runs this a thousand times on the same folder.
+        foreach (string one in made)
+            Directory.Delete(one, true);
         Console.WriteLine(tests + " tests, " + wrong + " wrong");
         return wrong > 0 ? 1 : 0;
     }
@@ -633,6 +638,20 @@ static class Program
         Same(Store.Converted(new IndexOutOfRangeException()).Kind, TrapKind.Engine, "outside of an array of the core");
         Same(Store.Converted(new InvalidCastException(), true).Kind, TrapKind.Engine, "another mistake of the core");
         Same(Store.Converted(new OutOfMemoryException(), true).Kind, TrapKind.Limit, "no more memory");
+        byte[] starts(int type, params object[] code) => new Build().Add(6, type, 0, Join(code), 0x0B).Bytes();
+        says("integer too large", "a global that starts with 33 bits", starts(I32, 0x41, S(1L << 32)));
+        Same(End(() => new Module(starts(I64, 0x42, S(1L << 32)))), "WasmCore.Module", "and one that has 64");
+#if WASM_PROPOSALS
+        const string kinds = "malformed import kind";
+#else
+        const string kinds = "the module needs a proposal that is only in a build with WASM_PROPOSALS";
+#endif
+        foreach (int kind in new[] { 0x05, 0x7D, 0x7E, 0x7F })
+            says(
+                kind < 0x7E ? "malformed import kind" : kinds,
+                "an import of the kind " + kind,
+                new Build().Type().Add(2, "a", "b", kind, 0).Bytes()
+            );
         // Instructions of parts that are missing, and flags of a load that are none.
         void body(string want, string what, params object[] code) =>
             says(want, what, new Build().Type().Add(5, 0, 1).Function(0, null, code).Bytes());
@@ -661,6 +680,11 @@ static class Program
             body(proposal, "0xFC " + op, 0xFC, op);
 #endif
         body("malformed memop flags", "a load with an alignment of 2^32", 0x41, 0, 0x28, 32, 0, 0x1A);
+        says(
+            "unexpected end",
+            "a function that ends in the middle of a load",
+            new Build().Type().Add(5, 0, 1).Add(3, 0).Add(10, 5, 0, 0x41, 0, 0x28, 2).Bytes()
+        );
         body("malformed block type", "a block of the type -65", 0x02, 0xBF, 0x7F, 0x0B);
 #if !WASM_NO_VALIDATOR
         // The limits of the validator, which come before those of the compiler.
@@ -809,6 +833,8 @@ static class Program
         m[65536 * 3 - 1] = 7;
         ReadOnlySpan<byte> three = m.Read(65536 - 2, 65536 * 2 + 4);
         Same(three[65536 * 2 + 1] + " " + three[70003 - 65534] + " " + three.Length, "7 171 131076", "three pieces");
+        m.WriteInt(-4, 12);
+        Same(m.ReadInt(-4) + " " + m.ReadInt(-5), "12 3072", "the last number of 4 GB");
         const string much = "Limit: more than 2 GB at a time";
         Same(End(() => m.Read(0, int.MinValue).Length), much, "2 GB");
         Same(End(() => m.Read(0, 0x7FFFFFC8).Length), much, "one byte more than an array has");
@@ -830,6 +856,21 @@ static class Program
         Same(one.Call("grow", 1), 40000, "a table grows");
         Same(one.Store.MostSteps - one.Store.Fuel > 10000, true, "and the module pays for the copy");
         Same((int)one.Call("grow", 300000000), -1, "not by 300,000,000");
+        // A thing of the game has a number too, and it is not that of a function.
+        byte[] holds = new Build()
+            .Type("e")
+            .Add(4, 0x6F, 0, 1)
+            .Function(0, null, 0x41, 0, 0x20, 0, 0x26, 0)
+            .Export("set", 0, 0)
+            .Export("table", 1, 0)
+            .Bytes();
+        one = new Instance(new Module(holds));
+#if WASM_NO_GC
+        one.Call("set", one.Function("set").Address);
+#else
+        one.Call("set", one.Store.Reference("mine"));
+#endif
+        Same(((Table)one.Export("table"))[0] == null, true, "a table of things has no functions");
     }
 
     static void Values()
@@ -1125,6 +1166,81 @@ static class Program
         Same(asks.RunFor(30000) + " " + asks.Result, "True 3", "and goes on");
     }
 
+    // What C# gives later, and what C# calls while one in slices stands far down.
+    static void Later()
+    {
+        byte[] gives = new Build()
+            .Type("", "r")
+            .Type("", "i")
+            .Add(2, "h", "f", 0, 0)
+            .Add(4, Func, 0, 1)
+            .Function(1, null, 0x41, 0, 0x10, 0, 0x26, 0, 0x41, 0, 0x11, 1, 0)
+            .Export("f", 0, 1)
+            .Function(1, null, 0x41, 9)
+            .Export("nine", 0, 2)
+            .Bytes();
+        foreach (bool isSaid in new[] { true, false })
+        {
+            Pending waits = null;
+            HostFunction host = c =>
+            {
+                waits = c.Wait();
+                return 0;
+            };
+            var it = new Instance(new Module(gives), new Imports().Add("h", "f", isSaid ? ":r" : null, host));
+            Execution e = it.Begin("f");
+            Same(e.Run(1000), false, "it waits for a function");
+            waits.Done(it.Function("nine").Address);
+            Same(
+                End(() => e.Run(1000) + " " + e.Result),
+                isSaid
+                    ? "True 9"
+                    : "Trap: a C# function without a signature gave a number where the module wants a reference",
+                "a function that comes later"
+            );
+        }
+        byte[] deep = new Build()
+            .Type("i", "i")
+            .Add(2, "h", "f", 0, 0)
+            .Function(
+                0,
+                null,
+                0x20,
+                0,
+                0x04,
+                I32,
+                0x20,
+                0,
+                0x20,
+                0,
+                0x41,
+                1,
+                0x6B,
+                0x10,
+                1,
+                0x6A,
+                0x05,
+                0x41,
+                5,
+                0x10,
+                0,
+                0x0B
+            )
+            .Export("down", 0, 1)
+            .Function(0, null, 0x20, 0, 0x41, 2, 0x6C)
+            .Export("twice", 0, 2)
+            .Bytes();
+        Instance one = null;
+        one = new Instance(
+            new Module(deep),
+            new Imports().Add("h", "f", "i:i", c => one.Call("twice", c.Int(0))),
+            new Store(new Limits { Depth = 100 })
+        );
+        Execution down = one.Begin("down", 80);
+        while (!down.Run(50)) { }
+        Same(down.Result, 80 * 81 / 2 + 10, "C# calls the module when more than half of the depth is taken");
+    }
+
     // The steps of the slices to come belong to a call in slices, and to no other one after it.
     static void Leftover()
     {
@@ -1151,6 +1267,12 @@ static class Program
 #if !WASM_NO_SERVICES
         Same(left > 4000 && left <= 5100, true, "a function of C# may use the slices to come: " + left);
 #endif
+#if !WASM_NO_SERVICES
+        one.Call("ask", 1);
+        Same(left > 4000 && left <= 5000, true, "a function of C# in a call without slices: " + left);
+        e = one.Begin("ask", 1);
+        while (!e.Run(100)) { }
+#endif
         // 6,250 steps: more than a call has, and less than it had with what is left of the other one.
         Begins(End(() => one.Call("fill", 100000)), "Limit: out of fuel", "a call after one in slices");
         // The same when a module of another store calls it.
@@ -1158,10 +1280,6 @@ static class Program
         while (!e.Run(100)) { }
         var from = new Instance(new Module(fills), new Imports().Add("h", "f", "i:i", c => one.Call("fill", 100000)));
         Begins(End(() => from.Call("ask", 1)), "Limit: out of fuel", "a call from another store after one in slices");
-#if !WASM_NO_SERVICES
-        one.Call("ask", 1);
-        Same(left > 4000 && left <= 5000, true, "a function of C# in a call without slices: " + left);
-#endif
     }
 
 #if !WASM_NO_STACKS
@@ -1357,7 +1475,9 @@ static class Program
 
     static string Folder()
     {
-        return Directory.CreateDirectory(Path.Combine(folder, "f" + Guid.NewGuid().ToString("N"))).FullName;
+        string one = Directory.CreateDirectory(Path.Combine(folder, "f" + Guid.NewGuid().ToString("N"))).FullName;
+        made.Add(one);
+        return one;
     }
 
 #if !WASM_NO_LOADER
@@ -1366,7 +1486,11 @@ static class Program
         const int windows = unchecked((int)0x80070000);
         foreach (int number in new[] { 28, windows | 39, windows | 112 })
             Same(KeptFile.IsNoRoom(new IOException("", number)), true, "no room, " + number);
-        Same(KeptFile.IsNoRoom(new IOException("", 5)) || KeptFile.IsNoRoom(new Exception()), false, "another error");
+        Same(
+            KeptFile.IsNoRoom(new IOException("", 5)) || KeptFile.IsNoRoom(new Exception { HResult = 28 }),
+            false,
+            "another error"
+        );
         string own = Folder();
         byte[] module = new Build().Type().Bytes();
         var loader = new Loader(own, null);
@@ -1416,6 +1540,9 @@ static class Program
             TwoPlaces.Write(both, 4, 40, module, (version, mark, b) => true, 5);
             Same(TwoPlaces.Find(both, (version, mark, b) => version == 4) == null, true, "4 does not come beside a 5");
         }
+        // An empty place is no version 0, which would be newer than one below it.
+        TwoPlaces.Write(Path.Combine(own, "below"), -1, 0, module, (version, mark, b) => true, 9);
+        Same(File.Exists(Path.Combine(own, "below.0")), true, "the version -1");
         // What nobody takes goes.
         string stale = Path.Combine(own, "stale");
         KeptFile.Write(stale + ".1", 9, 0, module);

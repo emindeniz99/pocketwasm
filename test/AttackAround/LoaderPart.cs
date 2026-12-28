@@ -379,11 +379,16 @@ static class LoaderPart
         f = New();
         new Loader(f, null).Keep("plugin", 1, File_(1));
         using (File.Open(Place(f, 0), FileMode.Open, FileAccess.Read, FileShare.Read))
-            t.Same(
+        {
+            // On Windows, and in Unity, nobody can flush a file then. Keep says so, or it has done its work.
+            string said = Tests.End(() => new Loader(f, null).Keep("plugin", 1, File_(2))),
+                there = Find(f);
+            t.Check(
                 "while another one reads the old one",
-                Tests.End(() => new Loader(f, null).Keep("plugin", 1, File_(2))) + Find(f),
-                "2"
+                said == "" ? there == "2" : said.StartsWith("IOException") && there == "1",
+                said + there
             );
+        }
     }
 
     static void Names(Tests t)
