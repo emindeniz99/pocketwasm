@@ -1086,6 +1086,22 @@ static class Program
             "-16 Warning: WebAssembly: asks: the module may not send this: the server https://api.example.com 0";
         Is("without a list", gold(new string[0]) + " " + UnityWebRequest.Asked, no);
         Is("one that is not on it", gold(new[] { "example.com" }) + " " + UnityWebRequest.Asked, no);
+        // A new line in the Inspector is empty.
+        string line = "";
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        line =
+            "Warning: WebAssembly: asks: a line of Servers is no server and allows nothing: \"\". Write api.example.com, or api.example.com:8443";
+#endif
+        Is(
+            "an empty line",
+            gold(new[] { "", "http://" }) + " " + UnityWebRequest.Asked,
+            no.Replace("-16 ", "-16 " + (line.Length > 0 ? line + " | " : ""))
+        );
+        Is(
+            "an empty line beside a server",
+            gold(new[] { "api.example.com", "" }),
+            "200 " + (line.Length > 0 ? line + " | " : "") + "asks: 12 gold"
+        );
         // The same component starts its module anew.
         WasmBehaviour twice = Make("asks");
         twice.Servers = new[] { "api.example.com" };

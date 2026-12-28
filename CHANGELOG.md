@@ -23,7 +23,7 @@ There is no release yet. The first one will have:
 - [A live game](docs/live-game.md): what can go wrong, check lists, and a kit to copy for plugins. A switch on your server turns one or all off, a new version goes to 1, 10 and 100 percent, a version that fails twice is left alone, and reports come home.
 - A new project gets *Tiny*. *Tiny* has all that a game can miss only after its release: files for programs, modules that `tools/lower` translated, and the place of an error. [What a server can bring later, part by part](unity/settings.md#what-a-server-can-bring-later). *Full* runs translated modules too; `WASM_NO_LOWERED` takes them out.
 - The Unity component gives each module what a program wants of any game: the Console, the time, random bytes and stacks.
-- A plugin asks a server by itself over `wasi:http`, and only the servers that the game lists: *Servers* of the Unity component, or `HttpRules.Hosts`. It is in the package now, with a tick of its own, *Requests of modules*.
+- A plugin asks a server by itself over `wasi:http`, and only the servers that the game lists: *Servers* of the Unity component, or `HttpRules.Hosts`. It is in the package now, with a tick of its own, *Requests of modules*. An empty or odd line in the list allows nothing, and the editor names it.
 - A function that an app does not have answers with -52 for the modules `app` and `http`, and for your own with `Imports.AddUnknown`. A plugin of a later day can try and take another way. [What stays for the life of an app](docs/doors.md).
 - `Module.Parts` says what an app can run, and `tools/lower -for` makes the file for it.
 - `plugins/languages/alone` puts WASI and what Java, Dart, MoonBit and OCaml want of their host into a plugin. The game needs no C# for the language.

@@ -105,6 +105,26 @@ WasmCore/WasiHttp.cs
 < !IsToken(name) || !IsValue(value) || IsOfConnection(name)
 > !IsToken(name) || IsOfConnection(name)
 
+http: a line without a server allows one
+WasmCore/WasiHttp.cs
+< if (i == from) return false;
+> if (i == from) { parts++; from = i + 1; continue; }
+
+http: an address in another form is a name
+WasmCore/WasiHttp.cs
+< !isNumber || parts == 4 && numbers == 4
+> true
+
+http: a port may be anything
+WasmCore/WasiHttp.cs
+< s[end] != ':' || port == 0 || port > 65535 || s[end + 1] == '0'
+> s[end] != ':'
+
+http: the server goes out as the module wrote it
+WasmCore/WasiHttp.cs
+< new StringBuilder(server)
+> new StringBuilder(scheme + "://" + lines[2])
+
 http: requests in a minute have no limit
 WasmCore/WasiHttp.cs
 < inMinute++;

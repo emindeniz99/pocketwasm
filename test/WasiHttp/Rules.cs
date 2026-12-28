@@ -188,6 +188,101 @@ static partial class Program
 #endif
     }
 
+    // Which lines of the list are servers, and what each becomes. An empty line is what Unity's Inspector makes of a new one.
+    static void Servers(Module module)
+    {
+        foreach (
+            string line in new[]
+            {
+                "api.example.com > https://api.example.com",
+                "API.example.com:443 > https://api.example.com",
+                "https://api.example.com > https://api.example.com",
+                "http://api.example.com:80 > http://api.example.com",
+                "http://api.example.com:443 > http://api.example.com:443",
+                "api.example.com:80 > https://api.example.com:80",
+                "localhost:65535 > https://localhost:65535",
+                "3com > https://3com",
+                "1.example > https://1.example",
+                "127.0.0.1:8080 > https://127.0.0.1:8080",
+                "255.0.10.200 > https://255.0.10.200",
+                "[::1]:99 > https://[::1]:99",
+                "[::ffff:127.0.0.1] > https://[::ffff:127.0.0.1]",
+                " > none",
+                "  > none",
+                "http:// > none",
+                "https:// > none",
+                "http://https:// > none",
+                ":443 > none",
+                "/ > none",
+                "http:///evil.com > none",
+                "api.example.com/ > none",
+                " api.example.com > none",
+                "api.example.com  > none",
+                "*.example.com > none",
+                "* > none",
+                "api..example.com > none",
+                ".example.com > none",
+                "example.com. > none",
+                ". > none",
+                "api.example.com: > none",
+                "api.example.com:0 > none",
+                "api.example.com:0443 > none",
+                "api.example.com:65536 > none",
+                "api.example.com:99999999999999999999 > none",
+                "api.example.com:80:80 > none",
+                "api.example.com:8a > none",
+                "me@api.example.com > none",
+                "api.example.com?a > none",
+                "api.example.com#a > none",
+                "api.example.com\\a > none",
+                "bücher.example > none",
+                "a_b.example > none",
+                "127.1 > none",
+                "2130706433 > none",
+                "0x7f.1 > none",
+                "a.0x7f > none",
+                "010.0.0.1 > none",
+                "127.0.0.256 > none",
+                "127.0.0.0.1 > none",
+                "example.1 > none",
+                "[ > none",
+                "[] > none",
+                "[1] > none",
+                "[::1 > none",
+                "[::1]] > none",
+                "[::1]a > none",
+                "[::1%25eth0] > none",
+                "[evil.com] > none",
+            }
+        )
+        {
+            int at = line.LastIndexOf(" > ", StringComparison.Ordinal);
+            string one = line.Substring(0, at);
+            // It goes out as the list has it, and as nothing when the list has nothing.
+            var raw = new Raw(module, new HttpRules { Hosts = new[] { null, one }, RequestsInMinute = 1000 });
+            bool isPlain = one.StartsWith("http://", StringComparison.Ordinal);
+            string goes = raw.Try(
+                "GET\n"
+                    + (isPlain ? "http" : "https")
+                    + "\n"
+                    + one.Substring(isPlain ? 7 : 0).Replace("https://", "")
+                    + "\n/!\n"
+            );
+            Same(goes.Replace("/!", ""), line.Substring(at + 3).Replace("none", "Denied"), "the server " + one);
+            Same(
+                HttpRules.IsServer(one) + "",
+                !line.EndsWith("none", StringComparison.Ordinal) + "",
+                "IsServer " + one
+            );
+            // Whatever is in the list, a module that names no server gets none.
+            foreach (string how in new[] { "http", "https" })
+            foreach (string empty in new[] { "", ":80", ":443", "/", "[]" })
+                Same(raw.Try("GET\n" + how + "\n" + empty + "\n/evil.com/x\n"), "Denied", "no server, with " + one);
+        }
+        var none = new Raw(module, new HttpRules { Hosts = null });
+        Same(none.Try("GET\nhttps\napi.example.com\n/\n") + HttpRules.IsServer(null), "DeniedFalse", "no list");
+    }
+
     static int Rules()
     {
         var module = new Module(Through());
@@ -411,6 +506,7 @@ static partial class Program
             "which letters a value has"
         );
         Rest(module, New);
+        Servers(module);
 
         // How many.
         raw = new Raw(

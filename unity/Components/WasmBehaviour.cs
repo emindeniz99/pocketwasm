@@ -813,6 +813,19 @@ namespace WasmCore
 #if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Clear();
             HttpRules.Hosts = Servers;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // The Inspector makes an empty line whenever somebody adds one.
+            foreach (string one in Servers)
+                if (!HttpRules.IsServer(one))
+                {
+                    Warn(
+                        "a line of Servers is no server and allows nothing: \""
+                            + one
+                            + "\". Write api.example.com, or api.example.com:8443"
+                    );
+                    break;
+                }
+#endif
             Http.Refused = why => Warn("the module may not send this: " + why);
             if (Servers.Length > 0 && net == null)
                 net = gameObject.AddComponent<UnityHttp>();

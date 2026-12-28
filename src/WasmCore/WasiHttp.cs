@@ -10,8 +10,81 @@ namespace WasmCore
     /// <summary>What a program may ask of the network. Without a host in <see cref="Hosts"/> it is nothing.</summary>
     public sealed class HttpRules
     {
-        /// <summary>The servers, each written out: "api.example.com", "api.example.com:8443". One without TLS begins with "http://". Nothing else goes out, whatever a program tries.</summary>
+        /// <summary>The servers, each written out: "api.example.com", "api.example.com:8443". One without TLS begins with "http://". Nothing else goes out, whatever a program tries. A line that is no server, see <see cref="IsServer"/>, allows nothing.</summary>
         public string[] Hosts = new string[0];
+
+        /// <summary>Whether this line of <see cref="Hosts"/> names a server: a name of ASCII letters, digits, hyphens and points, or an address such as 127.0.0.1 or [::1], perhaps with a port, and nothing behind it.</summary>
+        public static bool IsServer(string line)
+        {
+            return Server(line) != null;
+        }
+
+        // The begin of the URL for a server: how, name and port, without the port that is the usual one. Null for all that a parser of URLs could take for another server than the next parser: UnityWebRequest, curl and browsers have one each.
+        internal static string Server(string line)
+        {
+            string s = (line ?? "").ToLowerInvariant(),
+                how = "https://";
+            if (s.StartsWith("http://", StringComparison.Ordinal))
+                how = "http://";
+            if (s.StartsWith(how, StringComparison.Ordinal))
+                s = s.Substring(how.Length);
+            bool six = s.Length > 0 && s[0] == '[';
+            int end = six ? s.IndexOf(']') + 1 : s.IndexOf(':');
+            if (end < 0)
+                end = s.Length;
+            if (six ? !IsSix(s, end) : !IsName(s, end))
+                return null;
+            int port = 0;
+            for (int i = end + 1; i < s.Length && port < 65536; i++)
+                port = s[i] >= '0' && s[i] <= '9' ? port * 10 + s[i] - '0' : 65536;
+            if (end < s.Length && (s[end] != ':' || port == 0 || port > 65535 || s[end + 1] == '0'))
+                return null;
+            return how + (port == (how.Length == 8 ? 443 : 80) ? s.Substring(0, end) : s);
+        }
+
+        static bool IsSix(string s, int end)
+        {
+            int colons = 0;
+            for (int i = 1; i < end - 1; i++)
+                if (s[i] == ':')
+                    colons++;
+                else if (!(s[i] >= '0' && s[i] <= '9' || s[i] >= 'a' && s[i] <= 'f' || s[i] == '.'))
+                    return false;
+            return colons > 1;
+        }
+
+        // Parts with points between them. When the last one is a number, four numbers: 010.1, 127.1 and 0x7f.1 are addresses too, and not everywhere the same.
+        static bool IsName(string s, int end)
+        {
+            int parts = 0,
+                numbers = 0,
+                from = 0;
+            bool isNumber = false;
+            for (int i = 0; i <= end; i++)
+            {
+                if (i < end && s[i] != '.')
+                {
+                    if (!(s[i] >= 'a' && s[i] <= 'z' || s[i] >= '0' && s[i] <= '9' || s[i] == '-'))
+                        return false;
+                    continue;
+                }
+                if (i == from)
+                    return false;
+                bool isPlain = true;
+                int value = 0;
+                for (int k = from; k < i; k++)
+                {
+                    isPlain &= s[k] >= '0' && s[k] <= '9';
+                    value = Math.Min(256, value * 10 + s[k] - '0');
+                }
+                isNumber = isPlain || i > from + 1 && s[from] == '0' && s[from + 1] == 'x';
+                if (isPlain && value < 256 && (s[from] != '0' || i == from + 1))
+                    numbers++;
+                parts++;
+                from = i + 1;
+            }
+            return !isNumber || parts == 4 && numbers == 4;
+        }
 
         /// <summary>Those that a program may use. CONNECT and TRACE never go out.</summary>
         public string[] Methods = { "GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "PATCH" };
@@ -444,24 +517,19 @@ namespace WasmCore
             if (lines.Count < 4 || (lines.Count & 1) != 0)
                 return HttpError.ProtocolError;
             string method = lines[0],
-                scheme = lines[1],
-                host = lines[2].ToLowerInvariant();
+                scheme = lines[1];
             if (!Has(rules.Methods, method) || method == "CONNECT" || method == "TRACE")
                 return (HttpError)(-Refuse("the method " + method, HttpError.WrongMethod));
             if (scheme != "http" && scheme != "https")
                 return (HttpError)(-Refuse("the scheme " + scheme, HttpError.Denied));
-            string usual = scheme == "http" ? ":80" : ":443";
-            if (host.EndsWith(usual, StringComparison.Ordinal))
-                host = host.Substring(0, host.Length - usual.Length);
-            // The list has whole names, so what is not a plain name and a number cannot be in it: no user, no address in another form.
+            string server = HttpRules.Server(scheme + "://" + lines[2]);
             bool known = false;
-            foreach (string allowed in rules.Hosts)
-                known |= allowed.ToLowerInvariant() == (scheme == "http" ? "http://" : "") + host;
-            foreach (char x in host)
-                known &= x >= 'a' && x <= 'z' || x >= '0' && x <= '9' || ".-:[]".IndexOf(x) >= 0;
+            for (int i = 0; server != null && rules.Hosts != null && i < rules.Hosts.Length; i++)
+                known |= HttpRules.Server(rules.Hosts[i]) == server;
             if (!known)
-                return (HttpError)(-Refuse("the server " + scheme + "://" + host, HttpError.Denied));
-            var url = new StringBuilder(scheme).Append("://").Append(host);
+                return (HttpError)(-Refuse("the server " + scheme + "://" + lines[2], HttpError.Denied));
+            // Of the module's own text only the path goes out, and that begins with a slash.
+            var url = new StringBuilder(server);
             string path = lines[3];
             if (path.Length == 0 || path[0] != '/')
                 url.Append('/');
