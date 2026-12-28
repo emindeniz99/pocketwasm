@@ -283,9 +283,13 @@ namespace WasmCore
                 Fail.State("the game gave the module an object before its state");
         }
 
+        // For who holds it, such as a ScriptHost: another one took its place.
+        internal bool IsGone;
+
         // The instance is of no use, and another one takes its place: that one gets what the game made, as it was, and the room. had: null before any function of it ran. Then nobody has a reference to one, and they go too.
         internal void Leave(State had)
         {
+            IsGone = true;
             if (had != null)
                 Swap(had, true);
             Extern[] functions = Items[0];

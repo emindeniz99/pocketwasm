@@ -446,6 +446,25 @@ namespace WasmCore
 
         void Free()
         {
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            // The state of a saved start was of no use after all, and the start begins from the front: with the objects that Give brought, and no others.
+            if (engine != null && engine.IsGone)
+            {
+                for (int i = roots.Count + 1; i < used; i++)
+                {
+                    if (objects[i] != null)
+                        places.Remove(objects[i]);
+                    objects[i] = null;
+                    times[i] = 0;
+                }
+                used = roots.Count + 1;
+                freeCount = 0;
+                isStopped = false;
+                broken = null;
+                state = null;
+                engine = null;
+            }
+#endif
             if (engine != null)
                 Fail.State("these scripts have an engine; make a new object for another one");
         }

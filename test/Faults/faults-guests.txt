@@ -1034,6 +1034,7 @@ the patch, a number with a fraction is compared as a whole one
 plugins/guests/quickjs.patch
 - ? JS_VALUE_GET_INT(a) : JS_VALUE_GET_FLOAT64(a)
 + ? JS_VALUE_GET_INT(a) : (int)JS_VALUE_GET_FLOAT64(a)
+
 fast Lua is not attached
 src/WasmCore.Guests/ScriptHost.cs
 - if (isLua && !FastLua.Attach(module)) tick = "Fast Lua";
@@ -1058,3 +1059,13 @@ fast C# of one engine is taken for another
 src/WasmCore/Compiled.cs
 - if (module.Bytes.Length != length || Sum(module.Bytes) != sum) return false;
 + if (length == 0 || sum == 0) return false;
+
+scripts keep the engine of a state that was of no use
+src/WasmCore.Guests/ScriptHost.cs
+- if (engine != null && engine.IsGone)
++ if (engine != null && engine.Store == null)
+
+an engine that begins anew is stopped as the one before
+src/WasmCore.Guests/ScriptHost.cs
+- isStopped = false; broken = null; state = null; engine = null;
++ state = null; engine = null;

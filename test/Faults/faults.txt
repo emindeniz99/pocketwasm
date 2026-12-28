@@ -697,7 +697,7 @@ Pause.cs
 
 a file that cannot be read now
 TwoPlaces.cs
-< catch (Exception e) when (!writes && KeptFile.IsOfFiles(e)) { return null; }
+< catch (Exception e) when (!writes && (KeptFile.IsOfFiles(e) || e is OutOfMemoryException)) { return null; }
 > catch (FormatException) { return null; }
 
 a new file over the one that the game takes
