@@ -80,6 +80,9 @@ namespace WasmCore
         int usedThen,
             freeCountThen;
         object waitingThen;
+
+        // A script got the error for an answer that it had before a stop. The next stop must not take the engine back in front of that.
+        bool isOutdated;
 #endif
 
         public ScriptHost()
@@ -492,7 +495,7 @@ namespace WasmCore
         }
 
 #if !WASM_NO_SNAPSHOTS
-        /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, the engine goes back to this moment, and the next script can run. Who waited then still gets an answer that nobody had. An answer that a script had since does not come again. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
+        /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, the engine goes back to this moment, and the next script can run. Who waited then and had no answer still gets it. Who had it since gets an error in its place, and then this moment moves on behind these errors. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
         public void Remember()
         {
             Ready();
@@ -503,6 +506,7 @@ namespace WasmCore
             freeCountThen = freeCount;
             waitingThen = Tasks;
             timesThen = (int[])times.Clone();
+            isOutdated = false;
         }
 #endif
 
@@ -698,8 +702,17 @@ namespace WasmCore
         internal override void Back()
         {
             // While another call of the store is open, it waits for the next Update or Run.
-            if (!isStopped || state == null || !engine.Store.IsIdle)
+            if (state == null || !engine.Store.IsIdle)
                 return;
+            if (!isStopped)
+            {
+                if (isOutdated)
+                {
+                    isOutdated = false;
+                    Remember();
+                }
+                return;
+            }
             engine.Restore(state);
             objects = (object[])objectsThen.Clone();
             free = (int[])freeThen.Clone();
@@ -711,7 +724,7 @@ namespace WasmCore
             for (int i = 1; i < used; i++)
                 if (objects[i] != null)
                     places.Add(objects[i], i);
-            isStopped = false;
+            isStopped = isOutdated = false;
         }
 #endif
 
@@ -744,6 +757,15 @@ namespace WasmCore
         {
             try
             {
+                if (task == null)
+                {
+#if !WASM_NO_SNAPSHOTS
+                    isOutdated = true;
+#endif
+                    Fail.State(
+                        "a script was stopped, and the engine went back; the answer to this question came before that and does not come again"
+                    );
+                }
                 end(packed, task);
             }
             catch (Exception e) when (broken == null)

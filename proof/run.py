@@ -45,7 +45,7 @@ def shared(calls=3, questions=1, yields=1, order="FALSE", broken=""):
     return {"Calls": calls, "Questions": questions, "Yields": yields, "AnyOrder": order, "Broken": broken}
 
 
-def scripts(questions=3, things=1, places=1, starts=2, broken=""):
+def scripts(questions=2, things=1, places=1, starts=2, broken=""):
     return {"Questions": questions, "Things": range(1, things + 1), "Places": range(1, places + 1), "MaxStarts": starts, "Broken": broken}
 
 
@@ -142,15 +142,19 @@ MODELS = {
         ],
     ),
     "Scripts": (
-        ["OnlyOnce", "RightAnswer", "NoneLost", "RightObject"],
+        ["OnlyOnce", "ErrorOnce", "RightAnswer", "NoneLost", "NoneHangs", "RightObject"],
         [],
         [
             (scripts(), None, 100000),
+            (scripts(questions=3, things=0, places=0, starts=1), None, 100000),
             (scripts(questions=1, things=2, places=2), None, 10000),
             # the fault that was in the code
             (scripts(broken="given again"), "OnlyOnce", 0),
             # faults that were planted
             (scripts(broken="over at the end"), "OnlyOnce", 0),
+            (scripts(broken="left behind"), "NoneLost", 0),
+            (scripts(broken="an error each time"), "ErrorOnce", 0),
+            (scripts(broken="never remembers"), "NoneHangs", 0),
             (scripts(broken="none forgotten"), "NoneLost", 0),
             (scripts(things=2, places=2, broken="objects stay"), "RightObject", 0),
             (scripts(broken="numbers begin anew"), "RightAnswer", 0),
