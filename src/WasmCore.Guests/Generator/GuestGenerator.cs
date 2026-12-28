@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
@@ -27,6 +28,14 @@ namespace WasmCore.Guests.Generator
                 "'{0}' is not there for guests: {1}; [GuestHidden] says that this is meant",
                 "WasmCore",
                 DiagnosticSeverity.Warning,
+                true
+            ),
+            NoRepair = new DiagnosticDescriptor(
+                "GUEST003",
+                "A method cannot be repaired",
+                "'{0}' cannot be repaired: {1}",
+                "WasmCore",
+                DiagnosticSeverity.Error,
                 true
             );
 
@@ -52,10 +61,23 @@ namespace WasmCore.Guests.Generator
             Compilation compilation = context.Compilation;
             if (compilation.GetTypeByMetadataName("WasmCore.GuestAttribute") == null)
                 return;
+            Marked.Knows(compilation);
+            List<Marked> marked = Marked.Find(compilation, (m, why) =>
+                context.ReportDiagnostic(Diagnostic.Create(NoRepair, Place(m), m.ToDisplayString(), why))
+            );
+            if (marked.Count > 0)
+            {
+                SourceText more = SourceText.From(Marked.ForPlugins(marked), Encoding.UTF8);
+                context.AddSource("Repairs.g.cs", more);
+                // From here on they are classes like those of the game.
+                compilation = compilation.AddSyntaxTrees(
+                    CSharpSyntaxTree.ParseText(more, (CSharpParseOptions)context.ParseOptions)
+                );
+            }
             var found = new List<INamedTypeSymbol>();
             var offers = new List<INamedTypeSymbol>();
             Find(compilation.Assembly.GlobalNamespace, found, offers);
-            if (found.Count == 0 && offers.Count == 0)
+            if (found.Count == 0 && offers.Count == 0 && marked.Count == 0)
                 return;
             void Error(ISymbol t, string reason)
             {
@@ -179,6 +201,18 @@ namespace WasmCore.Guests.Generator
                 writer.Class(c);
             foreach (Class c in offered)
                 writer.Offered(c);
+            foreach (Marked one in marked)
+                writer.Repair(one);
+            if (marked.Count > 0)
+                writer.Repairs(
+                    marked,
+                    Class
+                        .UsesOf(marked.Select(one => one.Member))
+                        .Concat(
+                            marked.Where(one => one.HasSelf).Select(one => Shapes.CodeOf(one.Symbol.ContainingType))
+                        )
+                        .Distinct()
+                );
             writer.End();
             context.AddSource("Guests.g.cs", SourceText.From(writer.ToString(), Encoding.UTF8));
             context.AddSource(

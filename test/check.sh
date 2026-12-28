@@ -98,7 +98,7 @@ if part components; then
 fi
 if part guests; then
   # One class for every guest: compiled plugins, scripts, and what editors say of the generated types.
-  start guests "$here/Guests/run.sh"; wait_for guests; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; wait_for guest-types; wait_for one-game
+  start guests "$here/Guests/run.sh"; wait_for guests; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; wait_for guest-types; wait_for one-game; start repairs "$here/Repairs/run.sh"; wait_for repairs
   # The same guests as components that plugins/components/join makes plain again.
   start guests-converted "$here/ComponentConverter/guests.sh"; wait_for guests-converted
   start guests-attack "$here/AttackGuests/run.sh"; wait_for guests-attack; start guests-attack2 "$here/AttackGuests2/run.sh"; wait_for guests-attack2

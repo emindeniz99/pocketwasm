@@ -11,7 +11,7 @@ namespace WasmCore.Guests.Generator
     /// for compiled guests AddTo and GuestAdd with GuestFlat, GuestRead and GuestPut, laid out as the canonical ABI says; for scripts IGuest.Call with GuestTake and GuestGive.
     /// Lists have functions of their own in one class for the assembly, GuestLists.
     /// </summary>
-    sealed class Writer
+    sealed partial class Writer
     {
         const string G = "global::WasmCore.Generated.",
             W = "global::WasmCore.",
@@ -289,7 +289,7 @@ namespace WasmCore.Guests.Generator
 
         public void Class(Class c)
         {
-            Part(c.Symbol, G + "IGuest", () =>
+            Part(c.Symbol, c.IsForPlugins ? null : G + "IGuest", () =>
             {
                 INamedTypeSymbol above = Shapes.Above(c.Symbol);
                 bool hides = above != null;
@@ -320,36 +320,40 @@ namespace WasmCore.Guests.Generator
                     );
                     Line("}");
                 }
-                Half(Scripts, () =>
-                {
-                    string letters = "gsm";
-                    TypeText(
-                        c.Root,
-                        "c "
-                            + c.Symbol.Name
-                            + string.Concat(
-                                c.Members.Select(m => "\n" + (m.IsLater ? 'a' : letters[(int)m.Use]) + " " + m.Name)
-                            ),
-                        hides ? Shapes.CodeOf(above) + ".GuestType" : null,
-                        c.Uses.Select(u => u.Code).Concat(Below(c)),
-                        hides
-                    );
-                    Line(G + "GuestType " + G + "IGuest.Type");
-                    Line("{");
-                    Line("get { return GuestType; }");
-                    Line("}");
-                    Line("void " + G + "IGuest.Call(int member, " + G + "Packed p)");
-                    Line("{");
-                    if (Shapes.CanBeGone(c.Symbol))
-                        Line("GuestCheck();");
-                    Line("switch (member)");
-                    Line("{");
-                    for (int i = 0; i < c.Members.Count; i++)
-                        Script(i, c.Members[i]);
-                    Line("default: throw new global::System.InvalidOperationException(\"there is no such member\");");
-                    Line("}");
-                    Line("}");
-                });
+                // No script gets an object of one that belongs to a repair.
+                if (!c.IsForPlugins)
+                    Half(Scripts, () =>
+                    {
+                        string letters = "gsm";
+                        TypeText(
+                            c.Root,
+                            "c "
+                                + c.Symbol.Name
+                                + string.Concat(
+                                    c.Members.Select(m => "\n" + (m.IsLater ? 'a' : letters[(int)m.Use]) + " " + m.Name)
+                                ),
+                            hides ? Shapes.CodeOf(above) + ".GuestType" : null,
+                            c.Uses.Select(u => u.Code).Concat(Below(c)),
+                            hides
+                        );
+                        Line(G + "GuestType " + G + "IGuest.Type");
+                        Line("{");
+                        Line("get { return GuestType; }");
+                        Line("}");
+                        Line("void " + G + "IGuest.Call(int member, " + G + "Packed p)");
+                        Line("{");
+                        if (Shapes.CanBeGone(c.Symbol))
+                            Line("GuestCheck();");
+                        Line("switch (member)");
+                        Line("{");
+                        for (int i = 0; i < c.Members.Count; i++)
+                            Script(i, c.Members[i]);
+                        Line(
+                            "default: throw new global::System.InvalidOperationException(\"there is no such member\");"
+                        );
+                        Line("}");
+                        Line("}");
+                    });
                 Half(Plugins, () =>
                 {
                     if (c.Root != null)
@@ -987,16 +991,20 @@ namespace WasmCore.Guests.Generator
                             + ", canLack);"
                     );
                     Line("}");
-                    Line("/// <summary>Whether the plugin has this method: Has(nameof(Greet)).</summary>");
-                    Line("public bool Has(string method)");
-                    Line("{");
-                    Line("switch (method)");
-                    Line("{");
-                    for (int i = 0; i < c.Members.Count; i++)
-                        Line("case " + Quote(c.Members[i].Symbol.Name) + ": return guestCalls.Has(" + i + ");");
-                    Line("default: return false;");
-                    Line("}");
-                    Line("}");
+                    // A repair is asked by the names of what the plugin offers.
+                    if (!c.IsForPlugins)
+                    {
+                        Line("/// <summary>Whether the plugin has this method: Has(nameof(Greet)).</summary>");
+                        Line("public bool Has(string method)");
+                        Line("{");
+                        Line("switch (method)");
+                        Line("{");
+                        for (int i = 0; i < c.Members.Count; i++)
+                            Line("case " + Quote(c.Members[i].Symbol.Name) + ": return guestCalls.Has(" + i + ");");
+                        Line("default: return false;");
+                        Line("}");
+                        Line("}");
+                    }
                     for (int i = 0; i < c.Members.Count; i++)
                         Offered(c.Members[i], i);
                 })

@@ -30,7 +30,7 @@ namespace WasmCore.Guests.Generator
             r.Append(
                 "    public static class GuestFiles\n    {\n        public static readonly string[] All =\n        {\n"
             );
-            foreach (Class c in roots)
+            foreach (Class c in roots.Where(c => !c.IsForPlugins))
             foreach (
                 (string end, Action<Class> write) in new (string, Action<Class>)[]
                 {
@@ -47,16 +47,16 @@ namespace WasmCore.Guests.Generator
                 r.Append("            \"" + (end == ".pyi" ? PythonName(c.Root) : c.Root) + end + "\",\n");
                 r.Append("            @\"" + text.ToString().Replace("\"", "\"\"") + "\",\n");
             }
-            if (roots.Any())
+            if (roots.Any(c => !c.IsForPlugins))
             {
                 r.Append("            \"__builtins__.pyi\",\n");
                 r.Append("            @\"# Pylance and pyright read this for all scripts of the folder.\n");
-                foreach (Class c in roots)
+                foreach (Class c in roots.Where(c => !c.IsForPlugins))
                     r.Append("from " + PythonName(c.Root) + " import *\n");
                 r.Append("\",\n");
             }
             // A whole name says that somebody else has the file.
-            foreach (Class c in offered.Where(c => c.Root != null))
+            foreach (Class c in offered.Where(c => c.Root != null).Concat(roots.Where(c => c.IsForPlugins)))
             {
                 text = new StringBuilder();
                 Wit(c);

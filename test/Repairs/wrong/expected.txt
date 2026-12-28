@@ -1,0 +1,12 @@
+GUEST003: 'Generic<T>.Price(int)' cannot be repaired: its class is generic or stands inside of another one
+GUEST003: 'Many.Gives(out int)' cannot be repaired: its parameter a is ref, out or in
+GUEST003: 'Many.Later()' cannot be repaired: it gives a Task; mark the method that says what happens, and not the one that waits
+GUEST003: 'Many.NoCode(System.Collections.Generic.List<int>, string)' cannot be repaired: its code is not there: write it as int OldNoCode(List<int> all, string name)
+GUEST003: 'Many.NoWord()' cannot be repaired: say who may call it: public, internal, protected or private
+GUEST003: 'Many.OtherCode(int)' cannot be repaired: its code is not there: write it as int OldOtherCode(int a)
+GUEST003: 'Many.Said()' cannot be repaired: another marked function has the name Many.Said; give this one its own: [CanRepair("name")]
+GUEST003: 'Many.Takes(System.Collections.Generic.Dictionary<string, int>)' cannot be repaired: its parameter all: guests cannot have the type System.Collections.Generic.Dictionary<string, int>; take a struct with [Guest], or a list of one with a name and a value
+GUEST003: 'Many.Two(int)' cannot be repaired: there is another method Two; mark one that has its name alone
+GUEST003: 'Many.Words()' cannot be repaired: nobody can write its name 4 words in a file for plugins; give another one: [CanRepair("name")]
+GUEST003: 'NoPart.Price(int)' cannot be repaired: its class has to be partial, because its other part is generated
+GUEST003: 'NotPartial.WithCode(int)' cannot be repaired: write its head alone, partial and with a ; at its end, and its code in OldWithCode with the same parameters
