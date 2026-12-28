@@ -42,7 +42,7 @@ An hour for each target, one process. Most inputs are no whole module or file an
 | `values` | a value between a plugin and the game comes out changed, or ends in another exception | 6.8 million | 0 |
 | `events` | player, clock, store and server in any order break the sample event | 0.7 million | **1**, by 3 files |
 | `order` | an order or a signature is taken that is none | 1.1 million | 0 |
-| `lists` | the names and contents of `files.wasm` differ from a simple list, or C reads outside | 2.9 million | 0 |
+| `lists` | the names and contents of the file system of [*Files for programs*](../unity/settings.md#files-of-a-program) differ from a simple list, or C reads outside | 2.9 million | 0 |
 
 **The fault:** an event keeps on the device what the player got. When that text ended in the middle, `EventHost.Begin` threw at each start, and the player never saw the event again. It counts as no text now. `test/AttackGuests2/run.sh` has the test, in the part `release`.
 
@@ -56,9 +56,9 @@ An hour for each target, one process. Most inputs are no whole module or file an
 
 [test/NoMemory](../test/NoMemory/run.sh) changes the machine code of `WasmCore.dll`, so that the n-th array of it throws `OutOfMemoryException`, for each n from 1 on, while a module is read, checked, compiled, started, called, grown, paused, saved and restored. Afterwards the same work has to give the same results in the same store, another module of the store too, and the memory that the store counts may not grow with each try. SQLite tests itself this way.
 
-332 arrays and 484 other places can fail. With `run.sh 4` that was 31,481 failures in modules, 105 in guests and 1,724 in the loader and in saved starts: 0 wrong, after the repairs. Before them:
+351 arrays and 525 other places can fail. With `run.sh 4` that was 29,448 failures in modules, 105 in guests and 1,724 in the loader and in saved starts: 0 wrong, after the repairs. Before them:
 
-- **Two lists that belong together,** and only one of them grew: the objects of the garbage collector, globals of 128 bits, the numbers of components in both hosts, the objects that a plugin holds. The next use ended in `IndexOutOfRangeException`, for good.
+- **Two lists that belong together,** and only one of them grew: the objects of the garbage collector, globals of 128 bits, the numbers of components, the objects that a plugin holds. The next use ended in `IndexOutOfRangeException`, for good.
 - **Memory that counts before it is there.** Each failed try took some of `Limits.Bytes` away and never gave it back.
 - **`OutOfMemoryException` where the pages promise a `WasmTrap`,** from stacks, from joined modules and from C# functions.
 - **A stack** that stood in one list and not in the other: `Stacks.Stop` threw.
@@ -85,5 +85,5 @@ The analyzers of .NET 10 at `latest-all`, SonarAnalyzer.CSharp 10.38 and Meziant
 - **AddressSanitizer for the attacks, the callbacks and WASI,** see above.
 - **No memory** while a file of a component is read, in a build with `WASM_SWITCHING`, and for memory that il2cpp or .NET takes without an array of ours.
 - **Unity's side:** no analyzer could compile the generator, `UnityGame.cs` and `UnityEvents.cs` without the editor.
-- **Three older faults without a place:** one of `faults-objects.txt` and two of `faults-guests.txt` name code that changed before this work, so `plant.py objects` and `guests.py` need them adapted.
+- **Three older faults of `faults.txt` without a place:** *WASI in the place of what the game gave*, *a file that cannot be read now* and *two threads that write* name code that changed elsewhere, and `plant.py` stops until somebody adapts them.
 - **Weeks.** An hour is little for a fuzzer.
