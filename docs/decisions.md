@@ -121,6 +121,8 @@ What is settled and why. Change this page before the code that it describes.
 - **Saving, calls that wait and the loader have a model in TLA+** (2026-12-27), [proof](../proof/README.md), because an app in a shop cannot be repaired from a server. A model says nothing about the C# by itself. So each step names its line, and the real program goes the same ways: that found a fault that the model did not have.
 - **What is read is flushed before anything rests on it** (2026-12-27). A file that can be read is not on the disk for certain when the app before this one was ended. `Write` flushes the good file before the other place goes. A second flush in each save costs 5 % of its time on ext4; to remember which files are certain would cost more code and could be wrong with two copies of a game.
 
+- **A function that can be repaired has a line for it in the game's code** (2026-12-28), and the class behind it is a file to copy, some 90 lines. A larger form was built first, with an attribute, typed arguments and `old(...)`, and taken out again: 1,000 lines to keep for years, for a rare day. It lies in the history before `da8fe26687`. xLua changes the assemblies in Unity's build in place of the line, which no part of ours does. [What is left out](repairs.md#left-out)
+
 ## Not built, and why
 
 - **Taking out a check because no test needs it** (2026-12-28). In one night 5 of some 40 such checks turned out to be needed: for components, for functions with 4,088 variables, for modules that nobody checked. [Each line that went](research/2026-12-28-lines-that-went.md). A check of a few bytes stays from now on, and `test/Coverage/why.txt` says why no test takes it.

@@ -1,0 +1,166 @@
+// A function of a finished game that a script or a plugin can answer for: docs/repairs.md. Copy this file into the game.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using WasmCore;
+
+namespace LiveGame
+{
+    /// <summary>One function that can be repaired. A static readonly field, and one line at the start of the function: if (Marks.Price.Takes(out int price, item, level)) return price;</summary>
+    public sealed class Repair
+    {
+        public readonly string Name;
+        internal Repairs All;
+        internal string By;
+        internal Func<object[], object> Answer;
+        bool runs;
+
+        public Repair(string name)
+        {
+            Name = name;
+        }
+
+        // One for each count of arguments: with params, a call that nobody repairs would make garbage.
+        public bool Takes<R>(out R result)
+        {
+            result = default;
+            return Answer != null && Ask(out result);
+        }
+
+        public bool Takes<R, A>(out R result, A a)
+        {
+            result = default;
+            return Answer != null && Ask(out result, a);
+        }
+
+        public bool Takes<R, A, B>(out R result, A a, B b)
+        {
+            result = default;
+            return Answer != null && Ask(out result, a, b);
+        }
+
+        public bool Takes<R, A, B, C>(out R result, A a, B b, C c)
+        {
+            result = default;
+            return Answer != null && Ask(out result, a, b, c);
+        }
+
+        bool Ask<R>(out R result, params object[] arguments)
+        {
+            result = default;
+            // A repair that calls the function gets the code of the game. So does another thread, for engines have one.
+            if (runs || Environment.CurrentManagedThreadId != All.Thread)
+                return false;
+            string by = By;
+            runs = true;
+            try
+            {
+                result = To<R>(Answer(arguments));
+                return true;
+            }
+            catch (Exception e)
+            {
+                All.Fails(by, Name, e);
+                return false;
+            }
+            finally
+            {
+                runs = false;
+            }
+        }
+
+        // Scripts give each number as a long or a double.
+        static R To<R>(object o)
+        {
+            if (o is R || typeof(R) == typeof(object))
+                return (R)o;
+            if (!(o is long || o is double) || !typeof(R).IsPrimitive)
+                throw new InvalidCastException("a repair gave " + (o ?? "nothing") + " for a " + typeof(R).Name);
+            var r = (R)Convert.ChangeType(o, typeof(R), CultureInfo.InvariantCulture);
+            if (!(r is float) && Convert.ToDouble(r) != Convert.ToDouble(o))
+                throw new InvalidCastException("a repair gave " + o + " for a " + typeof(R).Name);
+            return r;
+        }
+    }
+
+    /// <summary>The functions of a game that can be repaired, and who repairs them now. Scripts have it as repairs.</summary>
+    [Guest("repairs")]
+    public sealed partial class Repairs
+    {
+        internal readonly int Thread = Environment.CurrentManagedThreadId;
+        readonly Dictionary<string, Repair> all = new Dictionary<string, Repair>();
+        ScriptHost scripts;
+        string from;
+
+        public Repairs(params Repair[] marks)
+        {
+            foreach (Repair one in marks)
+            {
+                all.Add(one.Name, one);
+                one.All = this;
+            }
+        }
+
+        /// <summary>A repair failed: whose, of which function, and why. All repairs of the same one are out.</summary>
+        [GuestHidden]
+        public Action<string, string, Exception> Failed;
+
+        /// <summary>For scripts, while they load: their global function answers for a function of the game.</summary>
+        public void Add(string name, string function)
+        {
+            ScriptHost engine = scripts;
+            if (engine == null)
+                throw new InvalidOperationException("repairs.add is for the start of a script");
+            Add(from, name, a => engine.Call(function, a));
+        }
+
+        /// <summary>answer answers for the function, until TakeOut(by) or its first error.</summary>
+        [GuestHidden]
+        public void Add(string by, string name, Func<object[], object> answer)
+        {
+            if (!all.TryGetValue(name, out Repair one))
+                throw new ArgumentException("this app has no mark " + name);
+            if (one.Answer != null)
+                throw new InvalidOperationException(one.By + " repairs " + name + " already");
+            one.By = by;
+            one.Answer = answer;
+        }
+
+        /// <summary>Runs a script that calls repairs.add, in an engine for it alone. With an error nothing of it counts.</summary>
+        [GuestHidden]
+        public void Run(string by, ScriptHost engine, string code)
+        {
+            scripts = engine;
+            from = by;
+            try
+            {
+                engine.Run(code, by);
+            }
+            catch (Exception e)
+            {
+                Fails(by, null, e);
+            }
+            finally
+            {
+                scripts = null;
+            }
+        }
+
+        [GuestHidden]
+        public void TakeOut(string by)
+        {
+            foreach (Repair one in all.Values)
+                if (one.By == by)
+                {
+                    one.By = null;
+                    one.Answer = null;
+                }
+        }
+
+        internal void Fails(string by, string name, Exception e)
+        {
+            TakeOut(by);
+            Failed?.Invoke(by, name, e);
+        }
+    }
+}
