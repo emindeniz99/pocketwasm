@@ -1034,6 +1034,7 @@ the patch, a number with a fraction is compared as a whole one
 plugins/guests/quickjs.patch
 - ? JS_VALUE_GET_INT(a) : JS_VALUE_GET_FLOAT64(a)
 + ? JS_VALUE_GET_INT(a) : (int)JS_VALUE_GET_FLOAT64(a)
+
 fast Lua is not attached
 src/WasmCore.Guests/ScriptHost.cs
 - if (isLua && !FastLua.Attach(module)) tick = "Fast Lua";
