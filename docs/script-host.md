@@ -52,6 +52,15 @@ What your class did stays done. A script that keeps "has the reward" in a variab
 
 [A model of this](../proof/README.md) was checked in every order of steps, and a test goes such ways at random in all three languages.
 
+### Whose fault it is
+
+What scripts or their engine do wrong is never another exception than these two:
+
+- **`ScriptError`** out of `Run`, `Call` and `Update`: an error of a script, a stop, scripts that hold more than `MostObjects` objects of your game, also when it is your call that gives one more, and each script after a stop without `Remember()`.
+- **`WasmTrap`** out of `First` and `Use`: a file that is no script engine, or a state of another version of your game. `First` with another instance works after such a `Use`.
+
+An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#, such as a script before `First`.
+
 ## Answers that come later
 
 A method of your class that gives a `Task<T>` is a question to the player or the server. JavaScript and Python write `await game.ask("Heal?", ["yes", "no"])`, in Lua the plain call waits. The game goes on meanwhile, and sets the result of the task when the player has pressed. `scripts.Update()` in each frame then takes the script on.

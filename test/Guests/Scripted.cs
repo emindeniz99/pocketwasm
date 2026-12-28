@@ -537,6 +537,25 @@ namespace Tests
             );
             Is(e != null && e.Message.Contains("hold 100 objects"), l.Name + ", a script that keeps all: " + e);
             Is(s.Objects >= 100 && s.Objects <= 125, l.Name + ", all of them: " + s.Objects);
+            // The game gives one more in a call of its own. It is the script that keeps too many.
+            s.Run(l.Of("function take(x) { return 1 }", "function take(x) return 1 end", "def take(x): return 1"));
+            e = null;
+            for (int i = 0; i < 40 && e == null; i++)
+            {
+                Exception more = Fails(() => s.Call("take", new Hero()));
+                Is(more == null || more is ScriptError, l.Name + ", an object of the game above the most: " + more);
+                e = more as ScriptError;
+                if (e == null)
+                    s.Run(
+                        l.Of(
+                            "try { all.push(kinds.make('x')) } catch {}",
+                            "pcall(function() all[#all + 1] = kinds.make('x') end)",
+                            "try: many.append(kinds.make('x'))\nexcept: pass"
+                        )
+                    );
+            }
+            Is(e != null && e.Message.Contains("hold 100 objects"), l.Name + ", one more object of the game: " + e);
+            Same(Convert.ToInt32(s.Call("take", 5)), 1, l.Name + ", a call without an object after that");
             s.Run(l.Of("all = null", "all = nil", "many = a = None"));
             Same(
                 Show(s.Run(l.Of("kinds.make('y').name", "return kinds.make('y').name", "kinds.make('y').name"))),
@@ -755,7 +774,7 @@ namespace Tests
                 )?.InnerException is WasmTrap,
                 l.Name + ", stopped"
             );
-            Is(Fails(() => play.Scripts.Run("")) is InvalidOperationException, l.Name + ", no script after that");
+            Is(Error(() => play.Scripts.Run("")) != null, l.Name + ", no script after that");
             // Calls from C# to scripts and back without end.
             play = new Play(l);
             play.Scripts.Remember();
@@ -846,7 +865,7 @@ namespace Tests
                 {
                     Exception e = Fails(() => play.Scripts.Run(l.Of("x", "return x", "x")));
                     Is(
-                        e is InvalidOperationException && e.Message.Contains("goes back to what it remembered"),
+                        e is ScriptError && e.Message.Contains("goes back to what it remembered"),
                         l.Name + ", a script in an engine that was cut off: " + e
                     );
                     play.Scripts.Update();

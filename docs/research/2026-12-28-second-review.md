@@ -151,6 +151,8 @@ Without the resumes the second line takes 269 ms, so 2,000 resumes took 8.0 s fo
 
 **Build.** .NET, `WASM_GUESTS`. **Shown.**
 
+**Repaired** (2026-12-28): `Take`, `First` and `Use` compare the type of each function that they need with that in `guest.h`, once, and ask for a memory. Another one is a `WasmTrap` of the kind `Unlinkable`. `Use` counts as a call now, so what an engine left behind in `guest_forget` goes, and an engine that is not taken leaves nothing in the `ScriptHost`: no object, no question and no trap. Tests: `Shapes` and `Starts` in `test/Guests/Damaged.cs`.
+
 ### 6. To bring back the state of one module changes a global of another that can never change, and makes its memory and table smaller
 
 **What goes wrong.** `Instance.Restore` writes every global, table and memory in the lists of the instance, also those that it imported: an old state of module B sets a `(global i32)` of module A to another number, cuts A's memory from 3 pages to 1 and A's table from 10 places to 2. No module can do any of the three.
@@ -207,6 +209,8 @@ game calls onHit(5): ok
 ```
 
 The same kind: after a stop without `Remember`, each script is an `InvalidOperationException` and no `ScriptError` (`ScriptHost.cs:479`). **Shown.**
+
+**Repaired** (2026-12-28): both are a `ScriptError` now, also when the engine cannot go back yet because another call of the store is open. What stays an `InvalidOperationException` is a mistake of the game: a script before `First`, or one inside of a value that is just being written.
 
 ### 9. Without garbage collection, a changed state hands a module an object of C# that it never got
 

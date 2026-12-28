@@ -232,11 +232,129 @@ namespace Tests
                 Fails(() => twice.Run("")) is ScriptError stopped && stopped.Message.Contains("unreachable"),
                 "a script goes on behind a trap"
             );
-            Is(Fails(() => twice.Run("")) is InvalidOperationException, "a script after that");
+            Is(Fails(() => twice.Run("")) is ScriptError, "a script after that");
             // What scripts begin with cannot be dropped, and dropping nobody does nothing.
             foreach (int number in new[] { 1, 0, -1, 99, int.MaxValue })
                 engine.Call("drop", number, 1);
             Same(scripts.Objects, 1, "what scripts begin with");
+        }
+
+        // An engine whose functions have other types than those of guest.h: each export stands for each other one in turn.
+        public static void Shapes(byte[] liar, byte[] mute)
+        {
+            string[] names =
+                {
+                    "guest_start",
+                    "guest_room",
+                    "guest_run",
+                    "guest_call",
+                    "guest_done",
+                    "guest_collect",
+                    "guest_forget",
+                    "drop",
+                },
+                shapes =  { "iii:i", "i:i", "ii:i", "ii:i", "iii:", ":", ":i", "ii:" };
+            int refused = 0;
+            for (int i = 0; i < 7; i++)
+            for (int k = 0; k < 8; k++)
+            for (int uses = 0; uses < 2; uses++)
+            {
+                // The one that is not asked for: First does not forget, and Use does not start.
+                if (names[i] == (uses > 0 ? "guest_start" : "guest_forget"))
+                    continue;
+                byte[] file = (byte[])liar.Clone();
+                file[After(file, names[i])] = liar[After(liar, names[k])];
+                var scripts = new ScriptHost().Give(new Kinds());
+                var engine = new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()));
+                engine.Call("sum", BitConverter.ToInt32(scripts.Beginning(), 0));
+                engine.Call("set", 4096, 8192);
+                engine.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
+                Action begin = () => scripts.First(engine);
+                if (uses > 0)
+                    begin = () => scripts.Use(engine);
+                string what = names[k] + " as " + names[i];
+                if (shapes[i] == shapes[k])
+                {
+                    begin();
+                    Same(scripts.Run(""), null, what);
+                    continue;
+                }
+                refused++;
+                Traps(TrapKind.Unlinkable, "another function " + names[i], begin, what);
+            }
+            Same(refused, 80, "other shapes");
+            var one = new ScriptHost().Give(new Kinds());
+            Traps(
+                TrapKind.Unlinkable,
+                "no memory",
+                () => one.First(new Instance(new WasmCore.Module(mute), one.AddTo(new Imports()))),
+                "an engine without a memory"
+            );
+        }
+
+        // Where the number of the function stands behind its name.
+        static int After(byte[] file, string name)
+        {
+            byte[] text = System.Text.Encoding.UTF8.GetBytes((char)name.Length + name + "\0");
+            for (int i = 0; ; i++)
+            {
+                int n = 0;
+                while (n < text.Length && file[i + n] == text[n])
+                    n++;
+                if (n == text.Length)
+                    return i + n;
+            }
+        }
+
+        // An engine that asks the game while it forgets, or that ends in its start.
+        public static void Starts(byte[] file)
+        {
+            var module = new WasmCore.Module(file);
+            var kinds = new Kinds { Back = n => "nobody asks for this" };
+            string[] lines = ((IGuest)kinds).Type.Text.Split('\n');
+            foreach (bool isSame in new[] { true, false })
+            {
+                var scripts = new ScriptHost().Give(kinds);
+                Instance make(int uses)
+                {
+                    var engine = new Instance(module, scripts.AddTo(new Imports()));
+                    engine.Call("sum", isSame ? BitConverter.ToInt32(scripts.Beginning(), 0) : 7);
+                    engine.Call("set", 4096, 8192);
+                    engine.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
+                    engine.Memory.Write(2048, new byte[] { 3, 1, 0, 0, 0, 8, 0, 0, 0, 0 });
+                    engine.Call("use", uses);
+                    return engine;
+                }
+                Instance old = make(Array.IndexOf(lines, "m back2") - 1);
+                if (isSame)
+                    scripts.Use(old);
+                else
+                {
+                    Traps(
+                        TrapKind.Unlinkable,
+                        "another version",
+                        () => scripts.Use(old),
+                        "another version that asks the game"
+                    );
+                    // Its object stays with nobody, and neither does what broke it.
+                    old = make(Array.IndexOf(lines, "g sword") - 1);
+                    old.Memory.Write(2048, new byte[10]);
+                    Is(Fails(() => scripts.Use(old)) is WasmTrap, "another version that asks for an object");
+                    Same(scripts.Objects, 1, "objects of an engine that was not taken");
+                    old = make(Array.IndexOf(lines, "m text") - 1);
+                    old.Memory.Write(2048, new byte[] { 6, 255, 255, 255, 255, 0, 0, 0, 0, 0 });
+                    Traps(TrapKind.Trap, "values that are none", () => scripts.Use(old), "one that sends no values");
+                    old = make(-1);
+                    scripts.First(old);
+                }
+                old.Call("use", -1);
+                Same(scripts.Run(""), null, "a script after an engine that asks the game while it forgets");
+            }
+            var stopped = new ScriptHost().Give(kinds);
+            var ends = new Instance(module, stopped.AddTo(new Imports()));
+            ends.Call("use", -2);
+            Traps(TrapKind.Trap, "unreachable", () => stopped.First(ends), "an engine that ends in its start");
+            Is(Fails(() => stopped.Run("")) is ScriptError, "a script in an engine that ended in its start");
         }
 
         static long Allocated()

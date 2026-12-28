@@ -1094,3 +1094,43 @@ again, the numbers of questions begin anew after a stop
 src/WasmCore.Guests/ScriptHost.cs
 - Tasks = waitingThen;
 + Tasks = waitingThen; nextTask = 0;
+
+an engine with functions of other types is taken
+src/WasmCore.Guests/ScriptHost.cs
+- if (f.Type.Key != Letters.Parse(shape).Key)
++ if (f == null)
+
+an engine without a memory is taken
+src/WasmCore.Guests/ScriptHost.cs
+- if (instance.Memory == null)
++ if (instance.Module == null)
+
+an engine that asks the game while it forgets leaves its answer behind
+src/WasmCore.Guests/ScriptHost.cs
+- finally { End(); if (!isSame)
++ finally { depth--; if (!isSame)
+
+an engine that was not taken leaves its trap behind
+src/WasmCore.Guests/ScriptHost.cs
+- engine = null; broken = null;
++ engine = null;
+
+an engine that was not taken leaves its objects behind
+src/WasmCore.Guests/ScriptHost.cs
+- Drop(i, int.MaxValue);
++ ;
+
+an engine that ended in its start runs scripts
+src/WasmCore.Guests/ScriptHost.cs
+- isStopped = true; Begin();
++ Begin();
+
+too many objects are a mistake of the game
+src/WasmCore.Guests/ScriptHost.cs
+- throw new ScriptError("scripts hold "
++ throw new InvalidOperationException("scripts hold "
+
+a script after a stop is a mistake of the game
+src/WasmCore.Guests/ScriptHost.cs
+- if (isStopped || broken != null) throw new ScriptError(
++ if (isStopped || broken != null) throw new InvalidOperationException(
