@@ -124,11 +124,12 @@ static class Chaos
         foreach (bool goesBack in new[] { false, true })
         {
             int wrong = 0,
-                pieces = 0;
+                pieces = 0,
+                compared = 0;
             string shown = "";
             for (int seed = 0; seed < 40 && wrong == 0; seed++)
             {
-                string bad = One(seed, l, goesBack, ref pieces);
+                string bad = One(seed, l, goesBack, ref pieces, ref compared);
                 if (bad != "")
                 {
                     wrong++;
@@ -136,12 +137,23 @@ static class Chaos
                 }
             }
             tests.Check(l + (goesBack ? ", with states that come back" : ""), wrong == 0, shown);
+            if (goesBack)
+                tests.Check(l + ", states that were compared", compared > 150, compared + " of 320");
             tests.Note(pieces + " pieces");
         }
         return tests.Done();
     }
 
-    static string One(int seed, string l, bool goesBack, ref int pieces)
+    static void Fails(Action f)
+    {
+        try
+        {
+            f();
+        }
+        catch (ScriptError) { }
+    }
+
+    static string One(int seed, string l, bool goesBack, ref int pieces, ref int compared)
     {
         var random = new Random(seed);
         string[] all =
@@ -164,7 +176,8 @@ static class Chaos
         string bad = "",
             last = "";
         int deep = 0,
-            done = 0;
+            done = 0,
+            left = -1;
         object Do()
         {
             done++;
@@ -196,8 +209,11 @@ static class Chaos
                         return s.Run(last);
                 }
             }
-            catch (ScriptError)
+            catch (ScriptError e)
             {
+                // Stopped by itself: the engine went back, and will be remembered anew behind the errors that follow.
+                if (e.InnerException is WasmTrap)
+                    left = -1;
                 return null;
             }
             catch (ArgumentException)
@@ -227,10 +243,6 @@ static class Chaos
         };
         try
         {
-            int left = -1;
-            // A script that had its answer before the engine went back waits for ever, with the objects in its variables.
-            bool waitsOn = false;
-            var open = new TaskCompletionSource<string>[0];
             for (int i = 0; i < 400; i++)
             {
                 Do();
@@ -238,7 +250,6 @@ static class Chaos
                 {
                     s.Remember();
                     left = s.Objects;
-                    open = game.Asked.ToArray();
                 }
                 if (goesBack && i % 50 == 45)
                 {
@@ -254,9 +265,15 @@ static class Chaos
                         );
                     }
                     catch (ScriptError) { }
-                    waitsOn |= open.Any(x => x.Task.IsCompleted);
-                    if (s.Objects != left)
-                        return "a state came back with " + s.Objects + " objects in place of " + left;
+                    if (left >= 0)
+                    {
+                        compared++;
+                        if (s.Objects != left)
+                            return "a state came back with " + s.Objects + " objects in place of " + left;
+                    }
+                    // The errors for scripts that had their answer, and then the engine is remembered.
+                    for (int k = 0; k < 3; k++)
+                        Fails(s.Update);
                 }
             }
             // Nothing new from here on, also from functions of the collector.
@@ -269,7 +286,7 @@ static class Chaos
                 foreach (var one in game.Asked)
                     one.TrySetResult("end");
             }
-            if (s.IsWaiting && !goesBack)
+            if (s.IsWaiting)
                 bad = "questions are left";
             s.Run(
                 Script.Of(
@@ -285,7 +302,7 @@ static class Chaos
                 s.Run(Script.Of(l, "1", "g = {}", "g = {}"));
                 engine.Function("guest_collect").Call();
             }
-            if (s.Objects > 1 && !waitsOn)
+            if (s.Objects > 1)
                 bad += " objects are left: " + (s.Objects - 1);
             object two = s.Run(Script.Of(l, "1 + 1", "return 1 + 1", "1 + 1"));
             if (Convert.ToDouble(two) != 2)

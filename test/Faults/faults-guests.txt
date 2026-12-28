@@ -1063,18 +1063,43 @@ src/WasmCore/Compiled.cs
 
 again, an answer that a script had comes once more after a stop
 src/WasmCore.Guests/GuestHost.cs
-- one.IsOver = true;
-+ one.IsOver = false;
+- isError = one.Given++ > 0;
++ one.Given++;
 
 again, an answer counts as given only when its script came to its end
 src/WasmCore.Guests/GuestHost.cs
-- one.IsOver = true; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(one.Task);
-+ bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(one.Task); one.IsOver = true;
+- isError = one.Given++ > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(isError ? null : one.Task);
++ isError = one.Given > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(isError ? null : one.Task); one.Given++;
 
 again, who waited since before a stop is not asked for any more
 src/WasmCore.Guests/GuestHost.cs
-- if (!one.IsOver)
-+ if (one.IsOver)
+- if (one.Given == given)
++ if (one.Given == 1 && given == 1)
+
+again, who had the answer waits for ever after a stop
+src/WasmCore.Guests/GuestHost.cs
+- for (int given = 2; --given >= 0; )
++ for (int given = 1; --given >= 0; )
+
+again, the error for an answer comes after each stop
+src/WasmCore.Guests/GuestHost.cs
+- for (int given = 2; --given >= 0; )
++ for (int given = 3; --given >= 0; )
+
+again, the engine goes back in front of the errors
+src/WasmCore.Guests/ScriptHost.cs
+- isOutdated = true;
++ isOutdated = false;
+
+again, answers come in the same Update as the errors
+src/WasmCore.Guests/GuestHost.cs
+- if (isError && one.Given == 0) return;
++ ;
+
+again, a question that comes back keeps its old neighbour
+src/WasmCore.Guests/GuestHost.cs
+- one.Next = null;
++ ;
 
 again, a question that was open at Remember counts as gone after a second stop
 src/WasmCore.Guests/GuestHost.cs

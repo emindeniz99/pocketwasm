@@ -72,7 +72,7 @@ Update: ok
 
 **Build.** .NET, `WASM_GUESTS`, snapshots in (`Remember` is not there with `WASM_NO_SNAPSHOTS`, so not in Tiny). **Shown.**
 
-**Repaired** (2026-12-28): an answer is over when `Update` takes it, and `Back` brings only questions that are not over. [proof/Scripts.tla](../../proof/Scripts.tla) is the model of `Remember`, `Back`, `Use` and `Update`, with six planted faults; `test/Guests/Again.cs` goes its ways at random in the three real engines. [What holds after a stop](../script-host.md#what-a-stop-takes-back).
+**Repaired** (2026-12-28): an answer is given when `Update` takes it. After a stop its script gets an error in its place, once, and who had no answer still gets it. [proof/Scripts.tla](../../proof/Scripts.tla) is the model of `Remember`, `Back`, `Use` and `Update`, with nine planted faults; `test/Guests/Again.cs` goes its ways at random in the three real engines, and `test/AttackGuests2/run/Crowd.cs` looks at 40 scripts at once. [What holds after a stop](../script-host.md#what-a-stop-takes-back).
 
 ### 2. A saved start that this version wrote itself makes every later start fail, and empties the memory of another module
 

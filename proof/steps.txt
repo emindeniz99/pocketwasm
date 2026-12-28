@@ -108,10 +108,11 @@ Scripts GivesUp | src/WasmCore.Guests/GuestHost.cs | for (; one != null && one.N
 Scripts Hands | src/WasmCore.Guests/ScriptHost.cs | places.Add(o, number = Keep(o));
 Scripts Drops | src/WasmCore.Guests/ScriptHost.cs | places.Remove(o); times[number] = 0; objects[number] = null;
 Scripts Ends | - | the game sets the result of its task
-Scripts Update | src/WasmCore.Guests/GuestHost.cs | if (!one.Task.IsCompleted || !store.IsOpen) continue; Remove(one);
+Scripts Update | src/WasmCore.Guests/GuestHost.cs | if (!one.Task.IsCompleted || !store.IsOpen) continue; if (isError && one.Given == 0) return; Remove(one); isError = one.Given++ > 0;
 Scripts Gives | src/WasmCore.Guests/ScriptHost.cs | three[0] = number; done.Call(three);
 Scripts Stop | src/WasmCore.Guests/ScriptHost.cs | ForgetTasks();
-Scripts Back | src/WasmCore.Guests/ScriptHost.cs | if (!isStopped || state == null || !engine.Store.IsIdle) return; engine.Restore(state); objects = (object[])objectsThen.Clone();
+Scripts Back | src/WasmCore.Guests/ScriptHost.cs | engine.Restore(state); objects = (object[])objectsThen.Clone();
+Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | if (isOutdated) { isOutdated = false; Remember(); }
 Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | state = engine.Save(); objectsThen = (object[])objects.Clone();
 Scripts Other | - | a call of another plugin in the store begins to wait, or ends
 Scripts Save | - | the game or SavedStart writes the state of the engine

@@ -157,15 +157,19 @@ def back(id, x): return helper(id, x)";
             }
             tests.Check("100 scripts at once" + of, wrong == 0, shown);
 
-            // 40 scripts wait when the game remembers the engine. Others run on, one of them for ever. Of the 40 those go on from there that had no answer yet: what the others did for their answer stays done, so they do not do it again.
+            // 40 scripts wait when the game remembers the engine. Others run on, one of them for ever. Of the 40 those go on from there that had no answer yet, and do everything. The others end with an error at that place: what they did for their answer stays done. Nobody else says a word, and no object stays.
             wrong = 0;
+            shown = "";
             for (int seed = 0; seed < 6; seed++)
             {
                 var random = new Random(seed);
                 ScriptHost t = null;
                 Game g = Make(() => t);
-                t = Script.New(g, l, out _, new Limits { Fuel = 100000000, Bytes = 128 << 20 });
+                t = Script.New(g, l, out Instance engine, new Limits { Fuel = 100000000, Bytes = 128 << 20 });
                 t.Run(code);
+                const string behind = "does not come again";
+                int untold = 0;
+                t.Failed += e => untold += e.Message.Contains(behind) ? 1 : 1000;
                 for (int i = 0; i < 40; i++)
                     t.Call("start", i, steps, ends(i));
                 t.Remember();
@@ -196,7 +200,18 @@ def back(id, x): return helper(id, x)";
                 g.Said.Clear();
                 g.Asked.Clear();
                 g.Questions.Clear();
-                int open = asked.Count(x => !x.Item1.Task.IsCompleted);
+                // Question i is that of script i: no other one was asked before Remember.
+                var expected = new List<string>();
+                int silent = 0;
+                for (int i = 0; i < 40; i++)
+                    if (!asked[i].Item1.Task.IsCompleted)
+                        expected.Add(want.First(x => x.StartsWith(i + " ")));
+                    else if (l == "python")
+                        silent++;
+                    else
+                        expected.Add(i + " " + behind);
+                if (expected.Count(x => x.Contains(behind)) + silent is var had && (had < 5 || had > 35))
+                    shown = "too few of one kind: " + had;
                 foreach ((TaskCompletionSource<string> one, string what) in asked)
                     if (!one.Task.IsCompleted)
                     {
@@ -214,15 +229,28 @@ def back(id, x): return helper(id, x)";
                     }
                     t.Update();
                 }
-                if (g.Said.Count != open || !g.Said.All(want.Contains))
+                List<string> said = g
+                    .Said.Select(x => x.Contains(behind) ? x.Substring(0, x.IndexOf(' ')) + " " + behind : x)
+                    .ToList();
+                foreach (string x in expected)
+                    if (!said.Remove(x))
+                        shown = "missing: " + x;
+                if (said.Count > 0)
+                    shown = said.Count + " too many: " + said[0];
+                if (untold != silent)
+                    shown = untold + " errors for the game and not " + silent;
+                for (int i = 0; i < 8; i++)
+                {
+                    t.Run(Script.Of(l, "1", "return 1", "1"));
+                    engine.Function("guest_collect").Call();
+                }
+                if (t.Objects != 1)
+                    shown = t.Objects - 1 + " objects are left";
+                if (shown != "")
                 {
                     wrong++;
-                    shown =
-                        g.Said.Count
-                        + " lines and not "
-                        + open
-                        + ", such as "
-                        + g.Said.FirstOrDefault(x => !want.Contains(x));
+                    shown = "seed " + seed + ": " + shown;
+                    break;
                 }
             }
             tests.Check("scripts that waited, after another one was stopped" + of, wrong == 0, shown);
