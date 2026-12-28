@@ -443,7 +443,9 @@ namespace WasmCore.Samples
 
         public int Int(int column)
         {
-            return checked((int)Long(column));
+            long n = Long(column);
+            // Not with checked: il2cpp looks only whether a number is too large, and makes 705032704 less of what is below.
+            return n == (int)n ? (int)n : throw new OverflowException(n + " is no int");
         }
 
         public double Double(int column)
