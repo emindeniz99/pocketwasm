@@ -395,6 +395,14 @@ static class Program
             if (said != "9")
                 Same(said, 9, "the variable " + x + " first, of " + (x + behind + 1));
         }
+        // Registers that grow are memory of the store: a call that needs all 100,000 leaves some 800,000 bytes.
+        byte[] deep = new Build().Type().Function(0, Join(1, U(3000), I32), 0x10, 0).Export("f", 0, 0).Bytes();
+        var grown = new Store(new Limits { Registers = 100000 });
+        var grows = new Instance(new Module(deep), null, grown);
+        long bytes = grown.BytesUsed;
+        Begins(End(() => grows.Call("f")), "Limit: ", "a call without an end");
+        bytes = grown.BytesUsed - bytes;
+        Same(bytes > 700000 && bytes < 900000, true, "the bytes of registers that grew: " + bytes);
         // A number of 64 bits from a place that is a sum: in one piece of the memory, and across the edge of two.
         byte[] sum = new Build()
             .Type("i", "l")

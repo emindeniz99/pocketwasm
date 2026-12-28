@@ -327,7 +327,7 @@ Store.cs
 
 an exception of C# becomes one of the module
 Store.cs
-< catch (Exception e) when (!inHost && !(e is WasmTrap))
+< catch (Exception e) when ((!inHost || e is OutOfMemoryException) && !(e is WasmTrap))
 > catch (Exception e) when (!(e is WasmTrap))
 
 C# and the module call each other without end
@@ -702,7 +702,7 @@ Pause.cs
 
 a file that cannot be read now
 TwoPlaces.cs
-< catch (Exception e) when (KeptFile.IsOfFiles(e)) { return null; }
+< catch (Exception e) when (!writes && KeptFile.IsOfFiles(e)) { return null; }
 > catch (FormatException) { return null; }
 
 a new file over the one that the game takes
@@ -712,7 +712,7 @@ Loader.cs
 
 two threads that write
 TwoPlaces.cs
-< lock (turn)\n\t\t\t\tusing (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
+< lock (turn) using (var held = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
 > 
 
 a joined module that is gone keeps the bytes of its code
@@ -1172,7 +1172,7 @@ Interpreter.cs
 
 a call of C# is not in the calls
 Store.cs
-< where = pc == 0 ? 0 : f.Address;
+< where = With.TailCalls && pc == 0 ? 0 : f.Address;
 > ;
 
 the module below a C# function loses its place
@@ -1497,7 +1497,7 @@ Stacks.cs
 
 a stack counts nothing when it is made
 Stacks.cs
-< store.Take(Bytes, "a stack");
+< store.Take(Bytes);
 > ;
 
 a call that waits does not hear of the turns in another one
@@ -1567,7 +1567,7 @@ Store.cs
 
 the registers of a stack that stood still do not count
 Stacks.cs
-< Take(bytes - c.Bytes, "a stack");
+< Take(bytes - c.Bytes);
 > ;
 
 a stack that ended still counts
@@ -2524,8 +2524,8 @@ Store.cs
 
 registers that grew do not count
 Store.cs
-< Take((size - had) * (high == null ? 8L : 16L), "registers");
-> Take(0, "registers");
+< Array.Resize(ref Stack, size + Cell.Window); Take(bytes);
+> Array.Resize(ref Stack, size + Cell.Window);
 
 places for calls do not count
 Store.cs
