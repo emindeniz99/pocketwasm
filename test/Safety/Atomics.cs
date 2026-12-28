@@ -298,11 +298,29 @@ static class Atomics
         check(other.Call("asks", 1) == 1 && x.Run(1000) && x.Result == 10, "a C# function wakes");
 #endif
 #if !WASM_NO_SNAPSHOTS
-        // The store made one function for all of them, and a state is saved as always.
-        byte[] state = one.Save();
-        memory.WriteInt(8, 5);
-        one.Restore(state);
-        check(memory.ReadInt(8) == 0, "a state");
+        // Two have the memory, and a state of one would bring it back for both.
+        string said = "";
+        try
+        {
+            one.Save();
+        }
+        catch (InvalidOperationException e)
+        {
+            said = e.Message;
+        }
+        check(said.Contains("another module has too"), "a state of a memory that two have: " + said);
+        // The store made one function for all of them, and a state of a program for threads is saved as always.
+        var single = new Store();
+        Memory its = single.MemoryFor(module);
+        var gives = new Imports().Add("e", "h", "i:i", c => 0).Add("e", "m", its);
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+        Lowered.AddTo(gives);
+#endif
+        var threads = new Instance(module, gives, single);
+        byte[] state = threads.Save();
+        its.WriteInt(8, 5);
+        threads.Restore(state);
+        check(its.ReadInt(8) == 0, "a state");
 #endif
     }
 

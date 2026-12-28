@@ -94,6 +94,7 @@ and the one after:                     Start: WasmTrap(Unlinkable): incompatible
 
 **Needs.** A module that imports a memory of another instance, and a `SavedStart` whose `store` function gives that instance's store. The Unity component makes a store for each behaviour (`WasmBehaviour.cs:807`), so a game that only uses it is not touched. .NET, no defines; not in Tiny (`WASM_NO_SAVED_START`). **Shown.**
 
+**Repaired.** `Restore` reads the whole state first and changes nothing when it cannot be used, and a start that fails gives its room back. The module then begins from its front, in this case with a memory that nobody touched. A state has no memory of another module any more: finding 6. `test/Use`, *shared states*.
 
 ### 3. A module with stacks and one function that waits makes a step take four milliseconds
 
@@ -169,6 +170,8 @@ Restore(B, its first state): ok
 
 The core stays sound: A's later accesses trap, and code with the old number of the global is made again (`Store.Remake`). **Shown.**
 
+**Repaired.** `Save` and `Restore` refuse a module that imports a memory, a table or a changing global that another module has too, and no state changes a global that never changes. What the game made for one module alone is in its state as before. So `disk/run.sh shared` ends at its first `Save` now, and `left` and `full` find no file.
+
 ### 7. With a file on the disk, `SavedStart.Start` throws `InvalidOperationException` while another call of the store is paused
 
 **What goes wrong.** At the first start the same case is caught and becomes `NotSaved`; from the second start on `Instance.Continue` calls `Restore`, `Store.Idle` throws, and `Start` catches only `WasmTrap`.
@@ -188,6 +191,8 @@ and again:                        !! InvalidOperationException: a call into the 
 ```
 
 **Shown.** Shared stores only.
+
+**Repaired.** The start goes on from its front, and `NotSaved` says why nothing was saved.
 
 ### 8. Scripts that keep 12,500 objects of the game make the game's own call throw `InvalidOperationException`
 
@@ -221,6 +226,8 @@ X after: the game's function saw the wallet of the player
 ```
 
 With garbage collection the same state is `Malformed`. Tiny has no snapshots, so this is a build between the two. **Shown.**
+
+**Repaired.** No state has an `externref`, in no build: `Save` refuses one that is not null, and `Restore` takes such a number for damage. `test/Lower` looks for it.
 
 ### 10. To keep a version that is kept already takes the version before it away
 

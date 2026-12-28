@@ -3851,12 +3851,12 @@ static class Program
         Check(Of(module, 5, null, -1).Call("far", 10) == 31, "other numbers for types");
         Check(Of(module, 5, null, 0, 3).Call("far", 10) == 41, "another function of C#");
 #if !WASM_NO_SNAPSHOTS
-        // The state brings other constants. Who made its instance before or after keeps its own.
+        // A state cannot bring other constants. Who made its instance before or after keeps its own too.
         byte[] state = Of(module, 9).Save();
         first = Of(module, 5);
         first.Call("far", 10);
-        first.Restore(state);
-        Check(first.Call("far", 10) == 39, "a restored state with other constants");
+        Check(End(() => first.Restore(state)) == "Malformed", "a restored state with other constants");
+        Check(first.Call("far", 10) == 31, "and the instance has those of before");
         Check(Of(module, 5).Call("far", 10) == 31, "and an instance after it");
         Check(second.Call("far", 10) == 31, "and the one before it");
 #endif

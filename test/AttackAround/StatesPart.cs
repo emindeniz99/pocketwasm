@@ -16,9 +16,13 @@ static class StatesPart
         return new Limits { Fuel = 3000000, Bytes = 4 << 20 };
     }
 
-    static Imports With(Store store, Instance neighbour)
+    static Imports With(Store store, Imports to = null)
     {
-        return new Imports().Add("game", "add", "ii:i", c => c.Int(0) + c.Int(1)).Add("other", neighbour);
+        // The game made the table and the variable for this module alone. Those of the neighbour are in no state: see Others.
+        return (to ?? new Imports())
+            .Add("game", "add", "ii:i", c => c.Int(0) + c.Int(1))
+            .Add("other", "shared", new Table(store, 'r', 2, 6))
+            .Add("other", "common", new Global(store, 'i', 0, true));
     }
 
     static Instance Neighbour(Store store)
@@ -47,7 +51,7 @@ static class StatesPart
         var all = new List<byte[]>();
         var store = new Store(Few());
         Instance n = Neighbour(store);
-        var i = new Instance(module, With(store, n), store);
+        var i = new Instance(module, With(store), store);
         all.Add(i.Save());
         i.Call("change", 3);
         all.Add(i.Save());
@@ -128,7 +132,7 @@ static class StatesPart
             }
             var store = new Store(Few());
             Instance neighbour = Neighbour(store);
-            Imports imports = With(store, neighbour);
+            Imports imports = With(store);
             string mine = neighbour.Call("mine") + "";
             var clock = Stopwatch.StartNew();
             Instance i = null;
@@ -192,7 +196,7 @@ static class StatesPart
             // A good state after the damaged one, in the same store.
             end = Tests.End(() =>
             {
-                var fresh = Instance.Continue(states[1], module, With(store, neighbour), store);
+                var fresh = Instance.Continue(states[1], module, With(store), store);
                 if (fresh.Call("global", 3) != 15)
                     throw new Exception("a wrong value: " + fresh.Call("global", 3));
             });
@@ -215,7 +219,7 @@ static class StatesPart
     {
         var store = new Store(Few());
         Instance n = Neighbour(store);
-        var i = new Instance(module, With(store, n), store);
+        var i = new Instance(module, With(store), store);
         i.Call("change", 3);
         byte[] state = i.Save();
         long sum = i.Call("sum", 0);
@@ -236,9 +240,7 @@ static class StatesPart
         Instance n3 = Neighbour(s3);
         t.Same(
             "a state with less than the smallest table",
-            Tests.End(() => Instance.Continue(less, module, With(s3, n3), s3))
-                + " "
-                + ((Table)n3.Export("shared")).Length,
+            Tests.End(() => Instance.Continue(less, module, With(s3), s3)) + " " + ((Table)n3.Export("shared")).Length,
             "WasmTrap Malformed 2"
         );
         string bad = "";
@@ -345,7 +347,7 @@ static class StatesPart
                     {
                         store = new Store(limits ?? Few());
                         neighbour = Neighbour(store);
-                        imports.Add("game", "add", "ii:i", c => c.Int(0) + c.Int(1)).Add("other", neighbour);
+                        With(store, imports);
                         return store;
                     },
                     x =>
