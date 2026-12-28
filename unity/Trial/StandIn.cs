@@ -44,11 +44,6 @@ namespace UnityEngine
         }
     }
 
-    public partial class Behaviour
-    {
-        public bool enabled = true;
-    }
-
     public class MonoBehaviour : Behaviour
     {
         internal bool HasStarted;

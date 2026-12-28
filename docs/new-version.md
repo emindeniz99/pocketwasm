@@ -194,7 +194,7 @@ Version 2 of your app has a class with one more method. Players update for month
 
 So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the old one until no player has the old app.
 
-**Give each app its own folder on the server.** What needs the new method may not reach the old app:
+**What needs the new method may not reach the old app.** With [the kit for a live game](live-game.md#apps-of-different-ages) you do nothing: its plan says what each plugin wants, and an old app keeps the version before. Without the kit, or when the old app needs plugins of its own, give each app its own folder on the server:
 
 1. Write a number beside your class, and raise it with each app that adds something for guests: `const int Api = 2;`
 2. Put it into the address **and** into the name: *Place* `https://example.com/2/coins.wasm`, *Signed Name* `coins-2`. The first app goes on asking for `https://example.com/1/coins.wasm` and `coins-1`.
