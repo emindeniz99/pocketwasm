@@ -2,6 +2,10 @@
 
 Each page is true for its day and is not changed when the code goes on. What holds today stands in [the decisions](../decisions.md), with links to these pages. `tools/research.py` writes this list.
 
+## 2026-12-28
+
+- [New methods of C# without a new app](2026-12-28-repairs.md)
+
 ## 2026-12-27
 
 - [As 32-bit code](2026-12-27-32-bit.md)

@@ -82,6 +82,7 @@ public sealed partial class Hero
 | `[Guest("name")]` on a member | another name. Without it `HpMax` is `hpMax` in scripts and `hp-max` in the `.wit` file |
 | `[GuestHidden]` on a member, or on `get` or `set` alone | no guest sees it. Members that are not public are hidden anyway |
 | `[GuestExports("market")]` on a class | [the functions that a plugin offers](compiled-plugins.md#call-what-a-plugin-offers) to the game |
+| `[CanRepair]` on a method, from [samples/repairs](../samples/repairs/Repairs.cs) | [a script or a plugin can answer in its place](repairs.md), also in an app that is in the store |
 | `[GuestCanFail]` on a method | an exception is an answer for compiled guests: `Result` in Rust. Scripts always get an error |
 
 A type with `[Guest]` is `partial`, stands in no other type and is not generic. When a member cannot be given, the compiler warns with `GUEST002` and says why, and the other members work. `GUEST001` is an error, and its text says what to change.

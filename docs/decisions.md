@@ -87,6 +87,12 @@ What is settled and why. Change this page before the code that it describes.
 - **Lua and QuickJS stand in `plugins/guests` as scripts that build them** (2026-12-26, before that not at all). The bridge in C is ours, 19 KB in QuickJS; the engines are downloaded by their hash, and no file of them is in the repository.
 - **Python is CPython, already started** (2026-12-26). It is 3.0 MB zipped where MicroPython has 179 KB, and twice as fast and whole; the small ones lack what somebody who knows Python writes in the first hour. Who cannot pay 3 MB takes Lua. [Measured](research/2026-12-26-python.md).
 
+- **A game marks the methods that can be repaired, and no tool goes through its assemblies** (2026-12-28). xLua does the latter; it needs a hook in Unity's build and changes what the compiler wrote. A partial method with the mark and its code under a second name is plain C# 9, and the generator that is there writes the rest. [What it costs](research/2026-12-28-repairs.md)
+- **What a repair needs in the game is a file to copy** (2026-12-28), as the kit for a live game is. The attribute stands in it, so without the file nothing is generated, and no tick has to say so.
+- **A repair that fails is out at once, and the code of the app answers in the same call** (2026-12-28). It does not run again when the repair had called it, for it may have paid. When it threw itself, that exception is the game's own and the repair stays.
+- **One method has one repair** (2026-12-28). With a second one the order of loading would say which counts, and nobody would see that in a report. The second is an error, and nothing of its script counts.
+- **`old` is a global function of the scripts and no argument** (2026-12-28). As one it had to come in a list with the others, which made a call twice as slow, and each script would have to name it.
+
 ## Not built, and why
 
 - **An interpreter that Unity's Burst compiles.** It needs checks of its own, and nobody measured what it would win here. WaaS has one, and [takes 0.78 of its time with it on a phone](research/2026-12-27-in-real-players.md), so it is worth a trial. [Why](research/2026-12-26-speed.md#would-unitys-burst-help)
