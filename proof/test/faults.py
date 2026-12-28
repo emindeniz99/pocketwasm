@@ -21,7 +21,7 @@ FAULTS = [
     ("a file is not held while Loader reads", "busy", HOST + "UnityGame.cs", "held[i] = File.OpenRead(file);", "File.OpenRead(file).Dispose();"),
     ("a save that failed leaves its number", "fails", HOST + "UnityGame.cs", "versions.Remove(key);", ""),
     ("Give knows what was never saved", "fails", HOST + "DemoGame.cs", "owned.given = given; owned.bag = bag; owned.coins = coins;", ""),
-    ("an event begins with a bag that nobody read", "busy", HOST + "DemoGame.cs", "ReadBag(); if (!anyTime", "if (!anyTime"),
+    ("an event begins with a bag that nobody read", "busy", HOST + "DemoGame.cs", 'string kept = Load("demo.player");', 'isRead = true; string kept = Load("demo.player");'),
     ("the next reward is noted before the open one is over", "fails", HOST + "EventHost.cs", "GoOn(kept); Array.Resize(ref kept.ids", "Array.Resize(ref kept.ids"),
     ("two threads are both the first", "race", CORE + "Pause.cs", "lock (this)", ""),
     ("a plain call goes in at any time", "walk", CORE + "Pause.cs", "return standing == null ||", "return standing == null || x == null ||"),
