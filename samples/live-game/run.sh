@@ -9,6 +9,9 @@ shop good 100 "" ""; shop better 200 "" ""; shop best 300 "" ""
 shop traps 1 unreachable ""; shop later 2 "" unreachable; shop forever 3 "loop br 0 end" ""
 shop memory 4 "loop i32.const 16 memory.grow i32.const -1 i32.ne br_if 0 end unreachable" ""
 wasm-tools parse -o "$out/modules/wants.wasm" - <<< '(module (import "game" "gift" (func $gift)) (func (export "start") call $gift) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 5))'
+# Threads, which no app has without a define of its own.
+wasm-tools parse -o "$out/modules/threads.wasm" - <<< '(module (memory 1 1 shared) (func (export "start") i32.const 0 i32.atomic.load drop) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 6))'
+printf 'no module' > "$out/modules/damaged.wasm"
 node "$core/tools/sign.mjs" new-key "$out/key.pem" | sed -n 's/^base64: //p' | tr -d '\n' > "$out/key.txt"
 # The class of the page, as it stands there.
 mkdir "$out/page"; awk '/^```csharp ShopPrices.cs/ { on = 1; next } /^```/ { on = 0 } on' "$core/docs/live-game.md" > "$out/page/ShopPrices.cs"

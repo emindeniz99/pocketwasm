@@ -62,6 +62,25 @@ static class Tests
         return Publish("shop " + version + " " + top + "/modules/" + module + ".wasm " + more);
     }
 
+    // A plan from before the kit wrote what a file needs.
+    static void Silent()
+    {
+        string file = Path.Combine(folder, "live.json");
+        File.WriteAllText(
+            file,
+            System.Text.RegularExpressions.Regex.Replace(File.ReadAllText(file), ",\\s*\"needs\": \\[[^\\]]*\\]", "")
+        );
+        Upload();
+    }
+
+    // Another list for the newest version.
+    static void Wants(string list)
+    {
+        string text = File.ReadAllText(Path.Combine(folder, "live.json"));
+        int at = text.IndexOf("\"needs\": [", StringComparison.Ordinal);
+        Answer(text.Substring(0, at) + "\"needs\": [" + list + text.Substring(text.IndexOf(']', at)));
+    }
+
     static void Upload()
     {
         UnityWebRequest.Server.Clear();
@@ -145,6 +164,7 @@ static class Tests
         Reports();
         Keys();
         Tool();
+        Needs();
         File.WriteAllLines(Path.Combine(top, "failed.txt"), sent);
         Console.WriteLine("live game: " + good + " right, " + bad + " wrong");
         return bad == 0 ? 0 : 1;
@@ -328,6 +348,7 @@ static class Tests
             New(1, "good");
             Start();
             New(2, module);
+            Silent();
             Start();
             string one =
                 Start() + (Lines().Contains("Error: WebAssembly: shop.2.wasm: " + says) ? " and says it" : " ?");
@@ -605,5 +626,175 @@ static class Tests
         Is("older ones go", New(4, "best", "--percent 1"), "shop 4: 1 percent, shop 2: 100 percent");
         File.WriteAllText(Path.Combine(folder, "live.json"), "{\"off\":true}");
         Is("not over what somebody wrote at night", Publish("shop --on").Contains("is not from here"), true);
+    }
+
+    // What a newer app gives.
+    static Action<Imports> gives;
+    static readonly List<WasmBehaviour> made = new List<WasmBehaviour>();
+    static bool hasMake;
+
+    sealed class Newer : MonoBehaviour
+    {
+        public WasmBehaviour Plugin;
+
+        void Start()
+        {
+            live.Use(
+                "shop",
+                shop =>
+                {
+                    made.Add(shop);
+                    Plugin = null;
+                    shop.StartFunction = "start";
+                    gives(shop.Imports);
+                    if (hasMake)
+                        shop.Make = (module, imports, store) =>
+                            new Instance(module, imports.Add("game", "gift", ":", c => 0), store);
+                    shop.Started += x => Plugin = x;
+                },
+                () => Plugin = null
+            );
+        }
+    }
+
+    // One start of an app with other functions: the price, how often it asked the server, and what it said.
+    static string With(Action<Imports> functions)
+    {
+        gives = functions;
+        made.Clear();
+        Scene.Clear();
+        UnityWebRequest.Asked = 0;
+        live = new GameObject().AddComponent<LivePlugins>();
+        live.Address = Address;
+        live.Reports = Home;
+        Newer game = new GameObject().AddComponent<Newer>();
+        for (int i = 0; i < 8; i++)
+            Scene.Frame();
+        Take();
+        return (game.Plugin == null ? "none" : game.Plugin.Call("price", 1) + "")
+            + ", asked "
+            + UnityWebRequest.Asked
+            + " "
+            + Lines();
+    }
+
+    // A file that wants more than an app has is no failure there.
+    static void Needs()
+    {
+        const string says =
+            "shop.2.wasm wants \"game gift :\", which this app does not have: the version before runs, or none";
+        Action<Imports> none = x => { },
+            gift = x => x.Add("game", "gift", ":", c => 0),
+            other = x => x.Add("game", "gift", "i:", c => 0);
+        Fresh();
+        int had = sent.Count;
+        New(1, "good");
+        Start();
+        Is(
+            "publish says who keeps what",
+            New(2, "wants"),
+            "shop 2: 100 percent. An app without game gift : has version 1, shop 1: 100 percent"
+        );
+        Start();
+        for (int i = 0; i < 3; i++)
+            Is("an app without the function, start " + i, With(none), "100, asked 1 " + says);
+        Is(
+            "it does not count as failed",
+            PlayerPrefs.All.ContainsKey("live.failed") + " " + (sent.Count - had),
+            "False 0"
+        );
+        // Unity destroys it at the end of the frame, and would call its Start before.
+        Is("its component does not start", string.Join(" ", made.Select(x => x.enabled)), "False True");
+        Is("the same with other types", With(other), "100, asked 1 " + says);
+        Is("the player updates the app, and has it in the first start", With(gift), "5, asked 2 ");
+        Is("with any types", With(x => x.Add("game", "gift", null, c => 0)), "5, asked 1 ");
+        Is(
+            "a game that says missing functions are no error gets the file",
+            With(x => x.MissingFunctionsTrap = true).StartsWith("100, asked 2 Error: WebAssembly: shop.2.wasm: "),
+            true
+        );
+        // Functions that come only when the module starts: nobody can say before that they are not there.
+        PlayerPrefs.All.Remove("live.failed");
+        hasMake = true;
+        Is("a Make of the game", With(none), "5, asked 1 ");
+        hasMake = false;
+
+        // Parts of the engine, and what a plan of later says.
+        Fresh();
+        New(1, "good");
+        Is(
+            "a file for threads",
+            New(2, "threads"),
+            "shop 2: 100 percent. An app without atomics has version 1, shop 1: 100 percent"
+        );
+        With(none);
+        Is("a part that the app does not have", With(none), "100, asked 1 " + says.Replace("game gift :", "atomics"));
+        foreach (string word in new[] { "quantum", "game gift : often", "" })
+        {
+            Wants("\"" + word + "\"");
+            With(none);
+            Is("a word of later: " + word, With(gift), "100, asked 1 " + says.Replace("game gift :", word));
+        }
+        Answer(
+            "{\"live\":1,\"later\":{\"a\":[1]},\"plugins\":[{\"name\":\"shop\",\"version\":1,\"file\":\"shop.1.wasm\",\"percent\":100,\"needs\":null,\"colour\":\"red\"}]}"
+        );
+        With(none);
+        Is("fields of later, and no list", With(none), "100, asked 1 ");
+
+        // Nothing below that an old app has.
+        Fresh();
+        New(1, "wants");
+        Is("a new game in an old app", With(none), "none, asked 1 " + says.Replace("shop.2", "shop.1"));
+        Is("and nothing counts", PlayerPrefs.All.ContainsKey("live.failed") + " " + (sent.Count - had), "False 1");
+        New(2, "good", "--percent 0");
+        New(3, "good");
+        Is(
+            "until a version comes for it",
+            With(none) + "; " + With(none),
+            "none, asked 1 " + says.Replace("shop.2", "shop.1") + "; 100, asked 2 "
+        );
+
+        // What stays in the plan.
+        Fresh();
+        foreach (
+            (int number, string module, string all) in new[]
+            {
+                (1, "good", "shop 1: 100 percent"),
+                (2, "wants", "shop 2: 100 percent. An app without game gift : has version 1, shop 1: 100 percent"),
+                // 2 is for all who can have it, but not for the old app: 1 stays.
+                (
+                    3,
+                    "wants",
+                    "shop 3: 100 percent, shop 2: 100 percent. An app without game gift : has version 1, shop 1: 100 percent"
+                ),
+                (
+                    4,
+                    "wants",
+                    "shop 4: 100 percent, shop 3: 100 percent. An app without game gift : has version 1, shop 1: 100 percent"
+                ),
+                (
+                    5,
+                    "good",
+                    "shop 5: 100 percent, shop 4: 100 percent. An app without game gift : has version 1, shop 1: 100 percent"
+                ),
+                // 5 is for everybody.
+                (6, "wants", "shop 6: 100 percent. An app without game gift : has version 5, shop 5: 100 percent"),
+            }
+        )
+            Is("published: " + number, New(number, module), all);
+        Is(
+            "a damaged file does not get out",
+            New(7, "damaged").Contains("magic header not detected")
+                + " "
+                + File.Exists(Path.Combine(folder, "shop.7.wasm")),
+            "True False"
+        );
+        string file = Path.Combine(folder, "live.json"),
+            text = File.ReadAllText(file);
+        File.WriteAllText(
+            file,
+            text.Replace("\"live\": 1", "\"live\": 1, \"note\": \"" + new string('x', 100000) + "\"")
+        );
+        Is("a plan that no phone would read", Publish("shop --percent 50").Contains("a phone takes 100,000"), true);
     }
 }

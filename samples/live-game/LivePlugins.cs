@@ -18,7 +18,7 @@ namespace LiveGame
     public class LivePlugins : MonoBehaviour
     {
         [Tooltip(
-            "The folder on your server that publish.mjs writes, https, with / at the end. A folder of its own for each app that has other functions for plugins"
+            "The folder on your server that publish.mjs writes, https, with / at the end. docs/live-game.md says when an app wants a folder of its own"
         )]
         public string Address = "https://example.com/1/";
 
@@ -94,7 +94,7 @@ namespace LiveGame
         }
 
         /// <summary>Says that the game has a place for this plugin. Call it once, in Start.</summary>
-        /// <param name="prepare">Gets the component before it starts: give it your functions, its limits, and listen to Started. It comes again with a new component when a version fails.</param>
+        /// <param name="prepare">Gets the component before it starts: give it all your functions here, its limits, and listen to Started. It comes again with a new component when a version fails, or wants a function that is not there.</param>
         /// <param name="gone">There is no plugin, or no more: the game does without it until the next start.</param>
         public void Use(string name, Action<WasmBehaviour> prepare, Action gone)
         {
@@ -196,6 +196,24 @@ namespace LiveGame
             plugin.SignedName = one.Name;
             plugin.LowestVersion = plugin.HighestVersion = one.Line.version;
             one.Prepare(plugin);
+            // With a Make of your own the functions can come from there, so nobody knows here.
+            string lacks = one.Line.Lacks(Module.Parts, (from, name, type) =>
+                plugin.Make != null || plugin.Imports.Gives(from, name, type)
+            );
+            if (lacks == null)
+                return;
+            // Nothing went wrong: this version is for a newer app. No download, no report, and it does not count as failed.
+            Debug.Log(
+                one.Line.file
+                    + " wants \""
+                    + lacks
+                    + "\", which this app does not have: the version before runs, or none"
+            );
+            one.Tried.Add(one.Line.version);
+            // Destroyed only at the end of the frame, and its Start would load the file.
+            plugin.enabled = false;
+            Destroy(plugin);
+            Begin(one);
         }
 
         static void Leave(One one)

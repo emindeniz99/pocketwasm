@@ -204,6 +204,20 @@ namespace WasmCore
         }
 #endif
 
+        /// <summary>Whether a module that wants this function would get it here. So a game can look before it loads one: a plan of a server says what each plugin wants (samples/live-game). What <see cref="Services"/> and the like add only when a module starts is not known here; <see cref="Module.Parts"/> names it.</summary>
+        /// <param name="signature">As for <see cref="Add(string, string, string, HostFunction)"/>. Null: with any.</param>
+        public bool Gives(string module, string name, string signature = null)
+        {
+            if (!items.TryGetValue(Key(module, name), out object found))
+                return MissingFunctionsTrap
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+                    || module == "guest" && name == "again"
+#endif
+                    || items.ContainsKey("?" + module);
+            FuncType type = found is Host host ? host.Type : (found as Function)?.Type;
+            return signature == null || type == null || Letters.Show(type) == signature;
+        }
+
         // made: whether it is a new function for this instance alone.
         internal Extern Find(Store store, Item wanted, out bool made)
         {

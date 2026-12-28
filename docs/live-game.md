@@ -18,13 +18,14 @@ Your server has a small file, `live.json`. The game asks for it at the start, wh
 - **A switch:** all plugins off, or one, for everybody. It also holds at the next start without a network.
 - **Some players first:** 1, 10, then 100 percent. A player stays in the same part, so who has it at 10 has it at 100.
 - **A way back by itself:** a version that fails at two starts is left alone on that phone. The version before takes its place, and when that one fails too, the game goes on without the plugin.
+- **An older app keeps the version before** when the new one wants a function or a part of the engine that this app does not have.
 - **A report** with plugin, version, app and phone: one a day for a version, three a day in all. It has the kind of the error and the functions on the way there, and nothing that a player wrote or is called.
 
 ## Build it in
 
 1. In *Project Settings > WebAssembly* you need *Modules from a server* and *Kept modules*, which *Full* and *Tiny* have. Take *Signed modules* too, and [make a key](../unity/server.md).
 2. Copy three files into `Assets`: `LivePlan.cs` and `LivePlugins.cs` of `samples/live-game`, and `Checks.cs` of `src/WasmCore`.
-3. Put **Live Plugins** on an object. **Address** is a folder on your server for this app, such as `https://example.com/1/`. **Reports** may stay empty.
+3. Put **Live Plugins** on an object. **Address** is a folder on your server, such as `https://example.com/1/`. **Reports** may stay empty.
 4. Say what the plugin is for, and what the game does without it:
 
 ```csharp ShopPrices.cs
@@ -84,6 +85,29 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
 - **`live.json` has no signature.** Who can write on your server can switch plugins off and choose among the versions that you signed. They cannot bring one of their own when you have a key.
 
+## Apps of different ages
+
+Version 2 of your app gives plugins a new function, `game.gift`, and shop 6 calls it. Half of the players still have version 1. Publish shop 6 as always:
+
+```text
+shop 6: 1 percent. An app without game gift i: has version 5, shop 5: 100 percent
+```
+
+`publish.mjs` reads what the file wants out of the file itself and writes it into its line, as `"needs": ["game gift i:"]`. Nobody has to think of it. An app compares the list with its own functions, with their types and with [`Module.Parts`](doors.md#what-the-app-says-of-itself), passes over a line that wants more, and takes the next one. That is no failure: no download, no report, and nothing is remembered. When the player updates the app, the first start has shop 6. The Console says which function was missing.
+
+- **Give all functions in `Prepare`.** The kit looks there, before it asks for the file. With a `Make` of your own it cannot know, so it tries the file as before.
+- **The tool keeps the version for the old apps** in the plan for as long as every newer one wants more.
+- **A plugin that can live without the function** asks first: put it behind [`Imports.AddUnknown`](doors.md) or a `has(name)` of the game, and one file is right for all apps.
+
+**A folder for each app is still better** when one of these is true:
+
+- **The old app needs another file, not only an older one.** You repair shop 5 for the old app as shop 7. Then the new app takes shop 7 too and loses the gift. With two folders each app has its own newest version.
+- **A function has a new meaning with the same types,** or two arguments of the same type changed places. No list shows that.
+- **A struct or an enum of a `[Guest]` class changed.** The types of the functions can be the same, so the old app loads the file, and says only then that the struct is another one. That counts as a failure.
+- **You want other percents or another switch** for each app.
+
+[How to make the folders](new-version.md#a-new-version-of-the-app). Events need neither: [an event names its functions](../tools/scripts/docs/after-release.md), and an older game does not begin it, without a report.
+
 ## What can go wrong
 
 Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) does it again in half a minute, on .NET with a stand-in for Unity. **No phone has run the kit yet.**
@@ -104,7 +128,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | The new `.wasm` is not there, or damaged | the version before | a report `Load, HTTP/1.1 404 Not Found` with the address, or `Malformed` | upload it. It does not count against the version |
 | The disk is full | the plugin all the same, loaded at each start | a warning in the Console | nothing |
 | A file that your key did not sign | the version before | a report `Malformed, the module is not signed` | find out who put it there |
-| An app of three years ago gets a plugin for the new one | the version before | `Unlinkable, unknown import: game.gift` | a folder for each app: [how](new-version.md#a-new-version-of-the-app) |
+| An app of three years ago gets a plugin for the new one | the version before. The new one is not even downloaded | nothing: it is no failure | [nothing, or a folder for each app](#apps-of-different-ages) |
 | The clock of the player is wrong | nothing: the kit uses it for the three reports of a day only | | |
 | A bad version is live | has it until the game looks again | your support | `{"off":true}`, then `--back`, and upload |
 
@@ -169,7 +193,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 
 ## The years after
 
-- [ ] Each new app with other functions for plugins gets a folder of its own. The old folder stays as long as players have the old app.
+- [ ] Before a new app with other functions for plugins: does it need [a folder of its own](#apps-of-different-ages)? The old folder stays as long as players have the old app.
 - [ ] You update this package: [what happens to old files, and five steps](new-version.md#you-update-this-package).
 - [ ] Twice a year: try the switch again, send a report by hand, and look whether both people still find the key.
 - [ ] Never write over a `.wasm` that is on the server. `publish.mjs` refuses it.

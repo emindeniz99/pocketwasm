@@ -24,3 +24,63 @@ a thing in the scene can be touched only once
 samples/scripts/host/EventStage.cs
 < touches--; isPressed = false;
 > touches--;
+
+needs: an app takes a file whose parts it lacks
+samples/live-game/LivePlan.cs
+< Array.IndexOf(parts.Split(' '), one) < 0
+> false
+
+needs: a word of later is passed over
+samples/live-game/LivePlan.cs
+< words.Length > 3 || !gives
+> words.Length <= 3 && !gives
+
+needs: the type of a function does not count
+samples/live-game/LivePlan.cs
+< words.Length > 2 ? words[2] : null
+> null
+
+needs: a plan without them stops the game
+samples/live-game/LivePlan.cs
+< needs ?? new string[0]
+> needs
+
+needs: a file for a newer app counts as failed
+samples/live-game/LivePlugins.cs
+< one.Tried.Add(one.Line.version);
+> one.Tried.Add(one.Line.version); Live.Failed(one.Name, one.Line.version);
+
+needs: the component of the wrong file starts for a frame
+samples/live-game/LivePlugins.cs
+< plugin.enabled = false;
+> ;
+
+needs: a Make of the game does not count
+samples/live-game/LivePlugins.cs
+< plugin.Make != null || plugin.Imports.Gives(from, name, type)
+> plugin.Imports.Gives(from, name, type)
+
+needs: functions that may be missing are missing
+src/WasmCore/Imports.cs
+< return MissingFunctionsTrap
+> return false
+
+needs: a function without a type fits nothing
+src/WasmCore/Imports.cs
+< signature == null || type == null || Letters.Show(type) == signature
+> signature == null || type != null && Letters.Show(type) == signature
+
+needs: the version of the old app goes from the plan
+samples/live-game/publish.mjs
+< y.percent === 100 && lacks(y, x).length === 0
+> y.percent === 100
+
+needs: all versions stay for ever
+samples/live-game/publish.mjs
+< mine.filter(x => !goes.includes(x))
+> mine
+
+needs: publish.mjs writes none
+samples/live-game/publish.mjs
+< off: false, needs: wants
+> off: false

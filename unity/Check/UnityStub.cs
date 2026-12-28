@@ -170,7 +170,10 @@ namespace UnityEngine
         }
     }
 
-    public partial class Behaviour : Component { }
+    public class Behaviour : Component
+    {
+        public bool enabled = true;
+    }
 
     public class Transform : Component
     {
@@ -737,7 +740,7 @@ namespace UnityEngine
                 }
             foreach (Component c in All.ToArray())
             {
-                if (!(c is MonoBehaviour b))
+                if (!(c is MonoBehaviour b) || !b.enabled)
                     continue;
                 if (!b.HasStarted)
                 {
