@@ -7,14 +7,14 @@ namespace WasmCore
     // The instructions of the stack switching proposal. A call takes no place on the stack of C#, so resume is a call that leaves a mark, its handlers, and suspend copies the registers and the waiting functions up to that mark into an object.
     static partial class Op
     {
-        // Those from 0xE0 on.
-        public const int ContNew = 0x180,
-            ContBind = 0x181,
-            Suspend = 0x182,
-            Resume = 0x183,
-            ResumeThrow = 0x184,
-            ResumeThrowRef = 0x185,
-            Switch = 0x186,
+        // Those from 0xE0 on, behind the atomic ones.
+        public const int ContNew = 0x1D0,
+            ContBind = 0x1D1,
+            Suspend = 0x1D2,
+            Resume = 0x1D3,
+            ResumeThrow = 0x1D4,
+            ResumeThrowRef = 0x1D5,
+            Switch = 0x1D6,
             // Those from Suspend on in the register code: two cells, as Rare.
             Switching = 0xE7;
     }

@@ -122,14 +122,20 @@ namespace WasmCore
 
         // Who came to wait after this one.
         internal Pending Next;
+#endif
 
-        // The call is over, so nobody can wake it.
+        // The call that waited is over, so another one can take its place where only one waits.
+        internal bool IsOver;
+
         internal void End()
         {
+            IsOver = true;
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
+            // Nobody can wake it.
             if (Memory != null)
                 Results = new long[0];
-        }
 #endif
+        }
 
 #if !WASM_NO_STACKS
         // Of the function "wait" of stacks: it waits for the result of any of them.
@@ -519,9 +525,7 @@ namespace WasmCore
             x.Held = 0;
             x.Registers = x.High = null;
             x.Frames = null;
-#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
             x.Waits?.End();
-#endif
             x.Waits = null;
             x.isDone = true;
             if (standing == x)

@@ -51,7 +51,7 @@ if part core; then
   start random-phones env TICKS=WASM_SECOND_SWITCH "$here/Random/run.sh" 500 3
   # Each module a second time in a new store, with the code that the first one made.
   start random-again env AGAIN=1 "$here/Random/run.sh" 500 9
-  start stacks "$here/Stacks/run.sh"; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_NO_GC" "$here/Stacks/run.sh" 3000; start stacks-proposal env TICKS=WASM_SWITCHING "$here/Stacks/proposal.sh"
+  start stacks "$here/Stacks/run.sh"; start stacks-atomics env TICKS="WASM_ATOMICS;WASM_NO_GC" "$here/Stacks/run.sh" 3000; start stacks-proposal env TICKS="WASM_SWITCHING;WASM_ATOMICS;WASM_PROPOSALS" "$here/Stacks/proposal.sh"
   # The counter that modules get for a browser, run by the interpreter.
   start browser "$here/Browser/run.sh"; start browser-core env TICKS="${none// /;}" "$here/Browser/run.sh" 300
   # Each array of the core that finds no memory, and one module for several threads. The same with clang's sanitizers: test/Sanitizers/run.sh.
@@ -107,7 +107,8 @@ if part languages; then
   AFTER=languages start language-components "$here/LanguageComponents/run.sh"
   # What a server can bring to a game with Tiny, in the languages that are built here.
   AFTER=languages start later env HAVE=1 "$here/Later/run.sh"
-  # The same files on each app that is with players already.
+  # On one with Full, and one with all that there is. Then on each app that is with players already.
+  AFTER=later start later-full env HAVE=1 TICKS= "$here/Later/run.sh"; AFTER=later start later-all env HAVE=1 TICKS="WASM_ATOMICS;WASM_SWITCHING;WASM_PROPOSALS" "$here/Later/run.sh"
   AFTER=later start later-frozen env HAVE=1 "$here/Later/run.sh" frozen
 fi
 if part lower; then

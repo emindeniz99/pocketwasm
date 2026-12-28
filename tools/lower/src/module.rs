@@ -261,17 +261,40 @@ fn counted(e: &wasmparser::ConstExpr) -> Option<u64> {
     s.pop().map(|x| x.0)
 }
 
-/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. 0: 64 in front of objects, 512 in front of another memory, and none when no function of the module makes it larger. hide: the game sees only the first of the memories that it could see. memory: the module brings the memory that it would import.
-pub struct Options { pub room: u64, pub hide: bool, pub memory: bool }
+/// room: how many pages of 64 KB a memory may grow to that does not say it, when something stands behind it. 0: 64 in front of objects, 512 in front of another memory, and none when no function of the module makes it larger. hide: the game sees only the first of the memories that it could see. memory: the module brings the memory that it would import. has: what the app runs itself, out of PARTS.
+pub struct Options { pub room: u64, pub hide: bool, pub memory: bool, pub has: WasmFeatures }
+
+/// Which modules a valid one imports from, each once.
+pub fn asks(wasm: &[u8]) -> Vec<&str> {
+    let mut all = vec![];
+    for p in Parser::new(0).parse_all(wasm) { if let Ok(Payload::ImportSection(r)) = p { for i in r.into_imports().flatten() { if !all.contains(&i.module) { all.push(i.module) } } } }
+    all
+}
 
 /// The new module, and for places in its file those in the old one: the second is where each new instruction comes from.
+/// The words of Module.Parts of an app that say what it runs itself, and what that is. The order counts: lower.mjs names them by their place here.
+pub const PARTS: [(&str, WasmFeatures); 11] = [
+    ("simd", WasmFeatures::SIMD),
+    ("relaxed-simd", WasmFeatures::RELAXED_SIMD),
+    ("exceptions", WasmFeatures::EXCEPTIONS.union(WasmFeatures::GC_TYPES)),
+    ("tail-calls", WasmFeatures::TAIL_CALL),
+    ("function-references", WasmFeatures::FUNCTION_REFERENCES),
+    ("gc", WasmFeatures::GC),
+    ("memories", WasmFeatures::MULTI_MEMORY.union(WasmFeatures::MEMORY64).union(WasmFeatures::CUSTOM_PAGE_SIZES).union(WasmFeatures::MEMORY_CONTROL)),
+    ("atomics", WasmFeatures::THREADS),
+    ("stack-switching", WasmFeatures::STACK_SWITCHING),
+    ("compact-imports", WasmFeatures::COMPACT_IMPORTS),
+    ("wide-arithmetic", WasmFeatures::WIDE_ARITHMETIC),
+];
+
 pub struct Lowered { pub wasm: Vec<u8>, pub places: Vec<(u64, u64)> }
 
 /// A module that needs nothing comes back as it is, and then there are no places.
 pub fn lower(wasm: &[u8], options: &Options) -> Lowered {
     let least = WasmFeatures::LIME1 | WasmFeatures::REFERENCE_TYPES | WasmFeatures::BULK_MEMORY;
     let imports = || Parser::new(0).parse_all(wasm).any(|p| matches!(p, Ok(Payload::ImportSection(r)) if r.clone().into_imports().any(|i| matches!(i, Ok(i) if matches!(i.ty, TypeRef::Memory(_))))));
-    if Validator::new_with_features(least).validate_all(wasm).is_ok() && !(options.memory && imports()) { return Lowered { wasm: wasm.to_vec(), places: vec![] } }
+    // What the app has not is all translated, and with it what the app has: a module without them runs there too.
+    if Validator::new_with_features(least | options.has).validate_all(wasm).is_ok() && !(options.memory && imports()) { return Lowered { wasm: wasm.to_vec(), places: vec![] } }
     if options.memory && imports() { if let Some((alone, from)) = no_threads(wasm) { return after(from, lower(&alone, options)) } }
     make(wasm, options, false).or_else(|| make(wasm, options, true)).unwrap()
 }
@@ -324,6 +347,8 @@ fn no_threads(wasm: &[u8]) -> Option<(Vec<u8>, Vec<(u64, u64)>)> {
 
 /// The places of a module that was changed before it came here: from gives those between.
 fn after(from: Vec<(u64, u64)>, mut made: Lowered) -> Lowered {
+    // The app runs the rest itself.
+    if made.places.is_empty() { made.places = from.iter().map(|x| (x.0, x.0)).collect() }
     // What stands before an instruction or is one of several that it became belongs to it. What has the place 0 comes from nowhere.
     made.places.retain_mut(|x| { let k = from.partition_point(|f| f.0 <= x.1); if k > 0 { x.1 = from[k - 1].1 } k > 0 && x.1 > 0 });
     made

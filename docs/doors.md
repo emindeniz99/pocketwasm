@@ -26,8 +26,8 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 ```
 
 - A word never changes its meaning. Pass over a word that you do not know.
-- `simd`, `relaxed-simd`, `exceptions`, `tail-calls`, `function-references`, `gc` and `memories` are the parts of WebAssembly 3.0 that a build can leave out. *Tiny* has none of them.
-- `lower.mjs -for "0.1.0 lower pause stacks-1 app files http" plugin.wasm small.wasm` makes the file for exactly this app: it translates what the app cannot run, leaves a file as it is that needs nothing, and ends with an error when the app lacks something that cannot be translated.
+- `simd`, `relaxed-simd`, `exceptions`, `tail-calls`, `function-references`, `gc` and `memories` are the parts of WebAssembly 3.0 that a build can leave out. *Tiny* has none of them. `atomics`, `stack-switching`, `compact-imports` and `wide-arithmetic` are proposals that a build can take in.
+- `lower.mjs -for "0.1.0 lower pause stacks-1 app files http" plugin.wasm small.wasm` makes the file for exactly this app: it leaves a file as it is that this app runs, translates any other, and ends with an error when the app lacks something that nothing replaces.
 
 ## The functions
 

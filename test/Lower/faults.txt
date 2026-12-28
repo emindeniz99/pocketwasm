@@ -587,3 +587,23 @@ the memory is imported still
 module.rs
 < imports.retain(|i| !matches!(i.ty, TypeRef::Memory(_)));
 > let _ = ();
+
+nobody asks what the app runs itself
+module.rs
+< least | options.has
+> least
+
+atomics count as a part of 3.0 that Full has
+module.rs
+< ("memories", WasmFeatures::MULTI_MEMORY
+> ("memories", WasmFeatures::THREADS.union(WasmFeatures::MULTI_MEMORY)
+
+an app with other memories is taken for one without pages of 1 byte
+module.rs
+< .union(WasmFeatures::CUSTOM_PAGE_SIZES).union(WasmFeatures::MEMORY_CONTROL)),
+> .union(WasmFeatures::MEMORY_CONTROL)),
+
+a file of which the app runs a half has no map
+module.rs
+< if made.places.is_empty() { made
+> if false { made

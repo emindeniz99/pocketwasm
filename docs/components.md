@@ -191,7 +191,7 @@ ComponentInstance program = net.Http.Start(services, new ComponentFile(file), ne
 ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in each Update, until it says true
 ```
 
-- **`Hosts` is a list of whole names**, `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows a server without TLS. No name stands for others, and without a list nothing goes out. `Refused` gets a sentence for your log when a rule stops something.
+- **`Hosts` is a list of whole names**, `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows a server without TLS. No name stands for others, and without a list nothing goes out. A line that is no server, such as an empty one, allows nothing: `HttpRules.IsServer(line)` says which. A name has ASCII letters, digits, hyphens and points, so write `xn--bcher-kva.example` for `bücher.example`, and all four numbers of an address. `Refused` gets a sentence for your log when a rule stops something.
 - **The other rules** are sizes, seconds, requests at once and in a minute, methods. A program that breaks one gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
 - **A redirect is an answer.** The program sees the 302 and asks again, and the rules look at the new server. Your own `send` must not follow redirects.
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
@@ -202,7 +202,7 @@ ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in e
 - **A program gets no cookies.** Unity has one store of cookies for all requests of a game. `UnityHttp` forgets those for the URL of a request before it goes out and after the answer, so nothing leaks from the game or from another plugin. The game's own cookies for that URL are gone too, and it keeps those for other servers. A cookie that the answer sets for another path of the server stays until somebody asks there. `KeepsCookies` turns this off, and in a browser it does nothing.
 - A component cannot be a server here.
 
-Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
+Outside of Unity, `new WasiHttp(rules, send)` takes your own function. It answers each request once, also one that failed, and sets `Stop` of the request to what ends it: a request that the program gave up counts among those at once until its answer came. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
 
 ## Settings, values and lines for the log
 

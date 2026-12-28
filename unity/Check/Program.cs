@@ -1128,6 +1128,61 @@ static class Program
             "-16 Warning: WebAssembly: asks: the module may not send this: the server https://api.example.com 0";
         Is("without a list", gold(new string[0]) + " " + UnityWebRequest.Asked, no);
         Is("one that is not on it", gold(new[] { "example.com" }) + " " + UnityWebRequest.Asked, no);
+        // A new line in the Inspector is empty.
+        string line = "";
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        line =
+            "Warning: WebAssembly: asks: a line of Servers is no server and allows nothing: \"\". Write api.example.com, or api.example.com:8443";
+#endif
+        Is(
+            "an empty line",
+            gold(new[] { "", "http://" }) + " " + UnityWebRequest.Asked,
+            no.Replace("-16 ", "-16 " + (line.Length > 0 ? line + " | " : ""))
+        );
+        Is(
+            "an empty line beside a server",
+            gold(new[] { "api.example.com", "" }),
+            "200 " + (line.Length > 0 ? line + " | " : "") + "asks: 12 gold"
+        );
+        // One that is refused again and again has the room of its own lines, and no more.
+        WasmBehaviour often = Make("asks");
+        often.LinesPerFrame = 10;
+        Frames(1);
+        for (int i = 0; i < 1000; i++)
+            often.Http.Refused("this");
+        Is("refused again and again, in the component", Debug.Lines.Count + "", "10");
+        Lines();
+        Frames(1);
+        Is(
+            "and how often",
+            Lines(),
+            "Warning: asks: 990 more lines in one frame are not shown. Lines Per Frame of the component is the limit"
+        );
+        // What a module does not want any more ends in the network too: closed, loaded anew, or gone with its object.
+        UnityWebRequest.Server["https://api.example.com/gold"] = new byte[9000000];
+        UnityWebRequest.Slow = true;
+        UnityWebRequest.Aborted = 0;
+        foreach (string way in new[] { "closed", "anew", "gone" })
+        {
+            WasmBehaviour slow = Make("asks");
+            slow.Servers = new[] { "api.example.com" };
+            slow.HttpRules.BytesReceived = 9000000;
+            Frames(1);
+            slow.Begin("gold", (call, error) => { });
+            Frames(2);
+            if (way == "closed")
+                slow.Http.Clear();
+            else if (way == "anew")
+                slow.Load();
+            else
+                UnityEngine.Object.Destroy(slow.gameObject);
+            Frames(2);
+            Is("stopped: " + way, UnityWebRequest.Aborted + "", "1");
+            UnityWebRequest.Aborted = 0;
+        }
+        UnityWebRequest.Slow = false;
+        UnityWebRequest.Server["https://api.example.com/gold"] = System.Text.Encoding.UTF8.GetBytes("12 gold\n");
+        Lines();
         // The same component starts its module anew.
         WasmBehaviour twice = Make("asks");
         twice.Servers = new[] { "api.example.com" };
@@ -1214,8 +1269,55 @@ static class Program
             Lines(),
             "Warning: Unity does not send a request of a plugin, for the header x-a: Header value contains invalid characters"
         );
+        // An address that the rules take and Unity does not: an exception here would come out of the call of the module.
+        HttpError odd = HttpError.None;
+        net.Send(
+            new HttpRequest
+            {
+                Method = "GET",
+                Url = "https://[:::]/",
+                Headers = new string[0],
+                Seconds = 1,
+            },
+            x => odd = x.Error
+        );
+        Is(
+            "an address that Unity refuses",
+            odd + " " + Lines().Split(':')[1],
+            "ProtocolError  Unity does not send a request of a plugin, for the address"
+        );
+        // The same for a request of a game's own C#: Stop ends it, and it answers.
+        UnityWebRequest.Slow = true;
+        UnityWebRequest.Server["https://api.example.com/gold"] = new byte[9000000];
+        var long_ = new HttpRequest
+        {
+            Method = "GET",
+            Url = "https://api.example.com/gold",
+            Headers = new string[0],
+            MostBytes = 9000000,
+            Seconds = 30,
+        };
+        odd = HttpError.None;
+        net.Send(long_, x => odd = x.Error);
+        Frames(1);
+        long_.Stop();
+        Frames(1);
+        UnityWebRequest.Slow = false;
+        Is("a request that the game stops", odd + " " + (long_.Stop == null), "Unavailable True");
         net.Http.Refused("this");
         Is("what the rules refuse", Lines(), "Warning: a plugin may not send this: this");
+        for (int i = 0; i < 150; i++)
+            net.Http.Refused(i < 50 ? new string('a', 200) : "b");
+        int written = Debug.Lines.Count;
+        Debug.Lines.Clear();
+        Frames(1);
+        Is(
+            "refused again and again",
+            written + " " + Lines(),
+            "50 Warning: and 100 more that a plugin may not send, in one frame"
+        );
+        net.Http.Refused("this");
+        Is("and in the next frame", Lines(), "Warning: a plugin may not send this: this");
         Scene.Clear();
     }
 #endif

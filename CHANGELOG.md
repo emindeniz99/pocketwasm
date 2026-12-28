@@ -26,9 +26,9 @@ There is no release yet. The first one will have:
 - C# that `tools/to-csharp` wrote before has to be written anew: the compiler says so. It is for the file with the same SHA-512 now, because a plain sum can be forged. Modules whose objects `tools/lower` translated stay interpreted: as C# they lost objects.
 - A new project gets *Tiny*. *Tiny* has all that a game can miss only after its release: files for programs, modules that `tools/lower` translated, and the place of an error. [What a server can bring later, part by part](unity/settings.md#what-a-server-can-bring-later). *Full* runs translated modules too; `WASM_NO_LOWERED` takes them out.
 - The Unity component gives each module what a program wants of any game: the Console, the time, random bytes and stacks.
-- A plugin asks a server by itself over `wasi:http`, and only the servers that the game lists: *Servers* of the Unity component, or `HttpRules.Hosts`. It is in the package now, with a tick of its own, *Requests of modules*.
+- A plugin asks a server by itself over `wasi:http`, and only the servers that the game lists: *Servers* of the Unity component, or `HttpRules.Hosts`. It is in the package now, with a tick of its own, *Requests of modules*. An empty or odd line in the list allows nothing, and the editor names it.
 - A function that an app does not have answers with -52 for the modules `app` and `http`, and for your own with `Imports.AddUnknown`. A plugin of a later day can try and take another way. [What stays for the life of an app](docs/doors.md).
-- `Module.Parts` says what an app can run, and `tools/lower -for` makes the file for it.
+- `Module.Parts` says what an app can run, and `tools/lower -for` makes the file for it: what the app runs stays, and *Full* gets a program for threads as an ordinary module.
 - `plugins/languages/alone` puts WASI and what Java, Dart, MoonBit and OCaml want of their host into a plugin. The game needs no C# for the language.
 - A program that opens files needs the tick *Files for programs* in Unity. The component says in a development build when a program ended and wanted a file. [A script that gives it a folder](unity/settings.md#files-of-a-program).
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
@@ -50,6 +50,7 @@ There is no release yet. The first one will have:
 - A saved state of a script engine knows the classes of the game: after an update of the app with other members, `SavedStart` starts anew by itself. A whole number of a Lua or Python script is a `long` in C#.
 - A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs, for plugins in Kotlin, Java, Dart, OCaml and MoonBit too, with a tick in the Unity package.
 - The same tool takes programs that were built for threads, modules with stack switching, and `memory.discard`. A small app runs them on one thread, waits included, without the define `WASM_ATOMICS`.
+- A build with both `WASM_ATOMICS` and `WASM_SWITCHING` runs stack switching. It took those instructions for atomic ones before.
 - The Unity component gives a plugin the functions of `Stacks` when it imports them, so one that brings tasks needs no code in the game.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, Recast, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.

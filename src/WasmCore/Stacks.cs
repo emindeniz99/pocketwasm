@@ -392,7 +392,7 @@ namespace WasmCore
 
         internal void Remove(Stacks.One one)
         {
-#if !WASM_NO_PAUSE && (WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES)
+#if !WASM_NO_PAUSE
             one.Waits?.End();
 #endif
             Stacks.One last = stacks[--stackCount];
