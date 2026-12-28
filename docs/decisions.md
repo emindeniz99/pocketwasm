@@ -116,7 +116,8 @@ What is settled and why. Change this page before the code that it describes.
 - **A second engine for tests** (2026-12-27). It was built and agreed with the core everywhere, and noticed no planted fault that V8 and the official tests miss. 4,900 lines that nobody needs: [the report](research/2026-12-27-a-second-engine.md).
 - **An interpreter that Unity's Burst compiles.** It needs checks of its own, and nobody measured what it would win here. WaaS has one, and [takes 0.78 of its time with it on a phone](research/2026-12-27-in-real-players.md), so it is worth a trial. [Why](research/2026-12-26-speed.md#would-unitys-burst-help)
 - **One NaN on all devices, for games that replay.** Measured: 0.1 to 0.8 KB, and up to 19 % on code with much floating point. [Report](research/2026-12-26-same-bits.md)
-- **Real threads, custom descriptors, half precision.** Later, in this order of use. [features.md](features.md) has the reasons.
+- **Real threads in one store** (2026-12-28). They cannot come later without a new app, and still: events need none, WASI has none today, and two plugins run on two cores already. [What others have](research/2026-12-28-what-others-give.md#threads)
+- **Custom descriptors, half precision.** Later, in this order of use. [features.md](features.md) has the reasons.
 - **`wasi:sockets`.** A game has better ways. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets)
 
 ## What waits for somebody

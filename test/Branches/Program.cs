@@ -203,6 +203,12 @@ static class Program
         Begins(call(new Imports().AddUnknown("other"), "asks"), none, "another module has the answer");
         Same(call(new Imports().AddUnknown("own"), "tries"), Imports.NotThere, "a function that is not there");
         Same(call(new Imports().AddUnknown("own").Add("own", "there", ":i", c => 7), "asks"), 7, "one that is");
+        var global = new Module(new Build().Add(2, "own", "number", 3, 0x7F, 0).Bytes());
+        Begins(
+            End(() => new Instance(global, new Imports().AddUnknown("own"))),
+            "Unlinkable: unknown import: own.number",
+            "what is no function has no answer"
+        );
         // It would read the numbers wrongly.
         Begins(
             call(new Imports().AddUnknown("own").Add("own", "there", "i:", c => 7), "tries"),

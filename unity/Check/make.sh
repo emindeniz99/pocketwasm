@@ -43,8 +43,8 @@ wasm-tools parse -o "$out/asks.wasm" - <<< '(module (import "app" "move" (func $
 # A program that is over at once, without _initialize, and a module with 40 long names.
 wasm-tools parse -o "$out/program.wasm" - <<< '(module (func (export "_start")))'
 wasm-tools parse -o "$out/names.wasm" - <<< "(module (func \$f) $(for i in {10..49}; do echo "(export \"a name of twenty $i\" (func \$f))"; done))"
-# An event in six versions: 2 calls the game in each frame, 3 ends at its start, 4 and 6 in their first frame.
-for one in 1:: "2::call \$seen" 3:unreachable: 4::unreachable 5:: 6::unreachable; do IFS=: read -r version start frame <<< "$one"
+# An event in seven versions: 2 calls the game in each frame, 3 ends at its start, 4 and 6 in their first frame, 7 too, after a million rounds.
+for one in 1:: "2::call \$seen" 3:unreachable: 4::unreachable 5:: 6::unreachable '7::(local $i i32) (loop $l (br_if $l (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (i32.const 1000000)))) unreachable'; do IFS=: read -r version start frame <<< "$one"
   wasm-tools parse -o "$out/plain.wasm" - <<< "(module (import \"game\" \"seen\" (func \$seen)) (func (export \"start\") call \$seen $start) (func (export \"frame\") $frame) (func (export \"version\") (result i32) i32.const $version))"
   node "$here/../../tools/sign.mjs" about event "$version" "$out/plain.wasm" "$out/event$version.wasm" > /dev/null; done
 echo 'this is no module' > "$out/text.wasm"

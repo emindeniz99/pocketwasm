@@ -287,6 +287,11 @@ static class Atomics
         clock = 20;
         check(store.Notify(memory, 8, 1) == 1 && y.Run(1000) && y.Result == 10, "who still waits is woken");
         check(x.Run(1000) && x.Result == 12, "and not who does not");
+        // Woken in time, and it goes on when its time is long over.
+        x = one.Begin("wait64", 0, 0, 1000);
+        check(!x.Run(1000) && store.Notify(memory, 8) == 1, "woken in time");
+        clock += 5000;
+        check(!x.IsWaiting && x.Run(1000) && x.Result == 10, "a time that ends after the wake-up");
         store.Now = null;
 
         // Between C# functions nothing can stop.
