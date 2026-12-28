@@ -697,7 +697,7 @@ Pause.cs
 
 a file that cannot be read now
 TwoPlaces.cs
-< catch (Exception e) when (!writes && (KeptFile.IsOfFiles(e) || e is OutOfMemoryException)) { return null; }
+< catch (Exception e) when (!writes && KeptFile.IsOfFiles(e)) { return null; }
 > catch (FormatException) { return null; }
 
 a new file over the one that the game takes
@@ -2881,3 +2881,8 @@ another file under the same version is not kept
 TwoPlaces.cs
 < there == version && keepsOlder && IsSame(old, file)
 > there == version && keepsOlder
+
+a start takes the exception of the game for its own
+SavedStart.cs
+< catch (OutOfMemoryException) when (instance == null) { }
+> catch (OutOfMemoryException) { }
