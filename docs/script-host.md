@@ -80,7 +80,7 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 | Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
 | Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
-| the same, [its busy functions as C#](#make-scripts-fast) | 8.1 ms, 173 KB more in the app | 4.3 ms, 177 KB | 8.8 ms, 450 KB |
+| the same, [its busy functions as C#](#make-scripts-fast) | 8.1 ms, 202 KB more in the app | 4.3 ms, 173 KB | 8.8 ms, 450 KB |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
