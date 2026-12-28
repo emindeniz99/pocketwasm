@@ -26,5 +26,5 @@ learned="$cache/learned/lists"; found="$cache/found/lists"; mkdir -p "$learned" 
 [ -e "$learned/seeded" ] || { build address,undefined make -DMAKES; "$out/make" "$learned"; touch "$learned/seeded"; }
 "$out/lists" "$learned" "$corpus" -max_total_time="$what" -timeout=20 -report_slow_units=30 -rss_limit_mb=3000 -max_len=8000 -artifact_prefix="$found/" -fork="${3:-1}" -ignore_crashes=1 -ignore_timeouts=1 -ignore_ooms=1 > "$out/log" 2>&1 || true
 grep -E '^#[0-9]+: ' "$out/log" | tail -1; ls "$found" | wc -l | sed 's/$/ files that end wrong/'
-if [ -n "${SMALL:-}" ]; then mkdir "$out/small"; "$out/lists" -set_cover_merge=1 -max_len=3000 "$out/small" "$corpus" "$learned" > "$out/merge" 2>&1 || true; pack "$out/small" lists; fi
+if [ -n "${SMALL:-}" ]; then mkdir "$out/small"; "$out/lists" -set_cover_merge=1 -max_len=1000 "$out/small" "$corpus" "$learned" > "$out/merge" 2>&1 || true; pack "$out/small" lists; fi
 [ "$(ls "$found" | wc -l)" = 0 ]
