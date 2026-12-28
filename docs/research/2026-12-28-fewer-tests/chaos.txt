@@ -1,0 +1,60 @@
+# The first seed at which each test of chaos notices a fault, of 40. No number: it does not.
+-	room by calling
+-	no limit for what the arguments take
+-	a list outside of the memory
+-	a case below zero
+-	an object below zero
+9	a dropped object stays
+-	objects without end for an engine
+6 5 2 9	the answer goes to an old place
+-	an object on its way to the engine goes
+-	an answer after the engine has collected
+-	a script that catches a trap goes on
+0 0	objects after going back
+3 1	numbers after going back
+0	nobody asks the engine to collect
+-	values of two calls in one
+1 1	a new number each time
+0 0	QuickJS keeps what a script forgot
+-	QuickJS keeps objects from before
+-	QuickJS says nothing of a lost promise
+-	Lua drops the object that it has again
+-	Lua keeps objects from before
+-	Lua believes who resumes a coroutine
+6 0	Lua uses a coroutine again that waits
+3	a stopped list lets go of objects from before
+-	QuickJS lets go of an answer before C# has it
+0 0	QuickJS does not read the objects for a function that is not there
+0 0	Lua does not read the objects for a function that is not there
+-	a script goes on in an engine that was stopped
+0 0	the questions of a saved state are forgotten
+-	Python lets go of an object more often than it got it
+-	Python does not count an object that comes again
+-	Python takes an object from before a saved state for a new one
+-	Python lets go of its answer before C# has it
+-	questions without end
+-	a question that a script gave up stays
+-	a full table is looked through for each object
+-	a question where nothing can wait
+-	a coroutine that a script knows serves again
+-	a script says of which class an object is
+-	an object of an argument stays with the engine for ever
+-	a script that the game let go of an object hears something else
+0 0	QuickJS gives an answer to the next question
+-	a script inside of an answer changes the numbers behind it
+-	Python shows the answers that wait to the module gc
+-	Python takes what a script put into the list of an answer
+-	Python takes no question as a task
+-	a new game gives the numbers of a saved state again
+-	a state that comes back brings its numbers back
+-	again, the engine goes back in front of the errors
+0 0	again, questions of scripts that are gone stay after a stop
+-	again, the objects of Remember change with those of now
+0	again, the numbers of questions begin anew after a stop
+-	an engine that asks the game while it forgets leaves its answer behind
+-	an engine that was not taken leaves its trap behind
+-	an engine that was not taken leaves its objects behind
+-	too many objects are a mistake of the game
+-	a script after a stop is a mistake of the game
+-	scripts keep the engine of a state that was of no use
+-	an engine that begins anew is stopped as the one before

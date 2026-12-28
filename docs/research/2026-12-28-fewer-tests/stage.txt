@@ -1,0 +1,309 @@
+# Each small change of what test/AttackStage was for: who noticed it, before three of its tests moved. every_change.py
+nobody	EventOutside.cs:9:694 true -> false
+nobody	EventOutside.cs:8:574 true -> false
+both	EventOutside.cs:52:2577 game is IEventReminders -> false
+nobody	EventOutside.cs:52:2577 game is IEventReminders -> true
+both	EventOutside.cs:53:2656 0 -> 1
+both	EventOutside.cs:53:2670 1 -> 2
+both	EventOutside.cs:53:2684 2 -> 3
+both	EventOutside.cs:53:2618 all["remind"] = a => Remind((string)a[0], (string)a[1], (double)a[2]); -> ;
+host	EventOutside.cs:58:2884  <  ->  <= 
+both	EventOutside.cs:58:2901  ||  ->  && 
+nobody	EventOutside.cs:58:2960 1 -> 2
+both	EventOutside.cs:58:2917  ||  ->  && 
+both	EventOutside.cs:58:2878 passed < player.AdUntil || !IsTouched() || !IsCounted(player.Ads, rule -> false
+both	EventOutside.cs:60:3018 1 -> 2
+both	EventOutside.cs:58:2878 passed < player.AdUntil || !IsTouched() || !IsCounted(player.Ads, rule -> true
+both	EventOutside.cs:60:3010 Later(a[1], "none"); -> ;
+nobody	EventOutside.cs:63:3133  +  ->  - 
+nobody	EventOutside.cs:63:3110 player.AdUntil = passed + rules.SecondsForAd * 1000.0; -> ;
+both	EventOutside.cs:65:3282 == -> !=
+both	EventOutside.cs:65:3300 == -> !=
+both	EventOutside.cs:65:3276 1 -> 2
+both	EventOutside.cs:65:3294  ||  ->  && 
+both	EventOutside.cs:69:3440 0 -> 1
+host	EventOutside.cs:72:3628 0 -> 1
+both	EventOutside.cs:72:3611 player.AdUntil = 0; -> ;
+both	EventOutside.cs:73:3659 got(r); -> ;
+nobody	EventOutside.cs:78:3806 0 -> 1
+nobody	EventOutside.cs:78:3789 player.AdUntil = 0; -> ;
+nobody	EventOutside.cs:79:3833 throw; -> ;
+both	EventOutside.cs:86:4059 1 -> 2
+both	EventOutside.cs:87:4095 != -> ==
+both	EventOutside.cs:87:4102  &&  ->  || 
+stage	EventOutside.cs:87:4087 picture != null && !Has(picture) -> false
+both	EventOutside.cs:87:4087 picture != null && !Has(picture) -> true
+stage	EventOutside.cs:88:4145 throw new ArgumentException("load the picture first: " + picture); -> ;
+both	EventOutside.cs:89:4248  ||  ->  && 
+nobody	EventOutside.cs:89:4297 1 -> 2
+both	EventOutside.cs:89:4236 !IsTouched() || !IsCounted(player.Shares, rules.SharesInDay, 1) -> false
+both	EventOutside.cs:89:4236 !IsTouched() || !IsCounted(player.Shares, rules.SharesInDay, 1) -> true
+both	EventOutside.cs:91:4359 false -> true
+both	EventOutside.cs:91:4355 2 -> 3
+both	EventOutside.cs:91:4347 Later(a[2], false); -> ;
+both	EventOutside.cs:94:4519 != -> ==
+both	EventOutside.cs:94:4513 2 -> 3
+host	EventOutside.cs:95:4574 0 -> 1
+both	EventOutside.cs:95:4550 sharing.Share((string)a[0], picture, good => got(good ? "shared" : nul -> ;
+nobody	EventOutside.cs:104:5033  <  ->  <= 
+both	EventOutside.cs:104:5023  ||  ->  && 
+both	EventOutside.cs:104:5014 IsResting || passed < rules.MinutesToRating * 60000.0 -> false
+both	EventOutside.cs:104:5014 IsResting || passed < rules.MinutesToRating * 60000.0 -> true
+host	EventOutside.cs:106:5202  <  ->  <= 
+both	EventOutside.cs:106:5194  -  ->  + 
+host	EventOutside.cs:106:5178  &&  ->  || 
+both	EventOutside.cs:106:5130 double.TryParse(game.Load(key), out double last) && Math.Abs(day - las -> false
+both	EventOutside.cs:106:5130 double.TryParse(game.Load(key), out double last) && Math.Abs(day - las -> true
+both	EventOutside.cs:109:5328 rating.AskForRating(); -> ;
+both	EventOutside.cs:108:5282 game.Save(key, day + ""); -> ;
+both	EventOutside.cs:116:5582 != -> ==
+both	EventOutside.cs:116:5600 != -> ==
+both	EventOutside.cs:115:5550 0 -> 1
+both	EventOutside.cs:116:5592  &&  ->  || 
+both	EventOutside.cs:116:5578 how != "light" && how != "strong" -> false
+both	EventOutside.cs:116:5578 how != "light" && how != "strong" -> true
+both	EventOutside.cs:117:5637 throw new ArgumentException("light or strong, and not " + how); -> ;
+host	EventOutside.cs:118:5759 10 -> 11
+both	EventOutside.cs:119:5800 == -> !=
+host	EventOutside.cs:119:5814 5 -> 6
+host	EventOutside.cs:119:5818 1 -> 2
+both	EventOutside.cs:120:5867 != -> ==
+both	EventOutside.cs:120:5845 player.Shaken?.Length != most -> false
+both	EventOutside.cs:120:5845 player.Shaken?.Length != most -> true
+both	EventOutside.cs:122:5922 player.Shaken = new double[most]; -> ;
+both	EventOutside.cs:123:5997  <  ->  <= 
+both	EventOutside.cs:123:6007 ++ -> --
+host	EventOutside.cs:123:5993 0 -> 1
+nobody	EventOutside.cs:124:6059 10000 -> 10001
+both	EventOutside.cs:124:6039 player.Shaken[i] = -10000; -> ;
+nobody	EventOutside.cs:125:6104 0 -> 1
+nobody	EventOutside.cs:125:6090 player.Next = 0; -> ;
+nobody	EventOutside.cs:128:6261  >  ->  >= 
+both	EventOutside.cs:128:6320  >  ->  >= 
+both	EventOutside.cs:128:6298  +  ->  - 
+host	EventOutside.cs:128:6307  -  ->  + 
+both	EventOutside.cs:128:6329  -  ->  + 
+both	EventOutside.cs:128:6268  ||  ->  && 
+host	EventOutside.cs:128:6310 1 -> 2
+both	EventOutside.cs:128:6332 10000 -> 10001
+both	EventOutside.cs:128:6255 tenths > most || player.Shaken[(player.Next + tenths - 1) % most] > pa -> false
+both	EventOutside.cs:128:6255 tenths > most || player.Shaken[(player.Next + tenths - 1) % most] > pa -> true
+host	EventOutside.cs:130:6409  >  ->  >= 
+host	EventOutside.cs:130:6412 0 -> 1
+both	EventOutside.cs:132:6471 player.Shaken[player.Next] = passed; -> ;
+both	EventOutside.cs:133:6558  +  ->  - 
+host	EventOutside.cs:133:6561 1 -> 2
+both	EventOutside.cs:133:6532 player.Next = (player.Next + 1) % most; -> ;
+both	EventOutside.cs:135:6636 == -> !=
+both	EventOutside.cs:135:6614 vibration.Vibrate(how == "strong"); -> ;
+nobody	EventOutside.cs:143:6885 <= -> <
+nobody	EventOutside.cs:144:6930 1 -> 2
+host	EventOutside.cs:144:6914 touchedUntil = -1; -> ;
+nobody	EventOutside.cs:152:7247 1000 -> 1001
+both	EventOutside.cs:156:7462 0 -> 1
+host	EventOutside.cs:157:7487 0 -> 1
+nobody	EventOutside.cs:158:7523  <  ->  <= 
+both	EventOutside.cs:158:7519  +  ->  - 
+both	EventOutside.cs:158:7515 0 -> 1
+both	EventOutside.cs:158:7522 2 -> 3
+both	EventOutside.cs:158:7543 3 -> 4
+nobody	EventOutside.cs:159:7656  >  ->  >= 
+host	EventOutside.cs:159:7574 != -> ==
+both	EventOutside.cs:159:7596 != -> ==
+both	EventOutside.cs:159:7590  +  ->  - 
+both	EventOutside.cs:159:7627  +  ->  - 
+host	EventOutside.cs:159:7602  &&  ->  || 
+both	EventOutside.cs:159:7581  ||  ->  && 
+host	EventOutside.cs:159:7593 1 -> 2
+both	EventOutside.cs:159:7630 2 -> 3
+both	EventOutside.cs:159:7566 (old[i] != name || old[i + 1] != id) && double.TryParse(old[i + 2], ou -> false
+host	EventOutside.cs:159:7566 (old[i] != name || old[i + 1] != id) && double.TryParse(old[i + 2], ou -> true
+both	EventOutside.cs:161:7730  +  ->  - 
+both	EventOutside.cs:161:7749  +  ->  - 
+host	EventOutside.cs:161:7733 1 -> 2
+both	EventOutside.cs:161:7752 2 -> 3
+both	EventOutside.cs:161:7702 kept += old[i] + " " + old[i + 1] + " " + old[i + 2] + " "; -> ;
+host	EventOutside.cs:162:7785 ++ -> --
+host	EventOutside.cs:162:7782 all++; -> ;
+both	EventOutside.cs:163:7820 == -> !=
+both	EventOutside.cs:163:7813 old[i] == name -> false
+host	EventOutside.cs:163:7813 old[i] == name -> true
+both	EventOutside.cs:164:7856 ++ -> --
+both	EventOutside.cs:164:7853 own++; -> ;
+both	EventOutside.cs:166:7902 false -> true
+both	EventOutside.cs:167:7930 == -> !=
+both	EventOutside.cs:167:7925 text == "" -> false
+both	EventOutside.cs:167:7925 text == "" -> true
+both	EventOutside.cs:168:7953 reminders.Forget(name, id); -> ;
+nobody	EventOutside.cs:171:8043  >  ->  >= 
+both	EventOutside.cs:171:8032 text.Length > rules.LettersInReminder -> false
+both	EventOutside.cs:171:8032 text.Length > rules.LettersInReminder -> true
+both	EventOutside.cs:172:8091 throw new ArgumentException("a reminder has " + rules.LettersInReminde -> ;
+host	EventOutside.cs:173:8233 <= -> <
+host	EventOutside.cs:173:8216 >= -> >
+both	EventOutside.cs:173:8221  &&  ->  || 
+host	EventOutside.cs:173:8219 60 -> 61
+both	EventOutside.cs:173:8206 !(seconds >= 60 && seconds <= rules.DaysToReminder * 86400.0) -> false
+both	EventOutside.cs:173:8206 !(seconds >= 60 && seconds <= rules.DaysToReminder * 86400.0) -> true
+both	EventOutside.cs:175:8366 60 -> 61
+both	EventOutside.cs:177:8480 >= -> >
+both	EventOutside.cs:177:8476 own >= rules.Reminders -> true
+both	EventOutside.cs:177:8476 own >= rules.Reminders -> false
+both	EventOutside.cs:178:8520 throw new InvalidOperationException("an event has " + rules.Reminders  -> ;
+nobody	EventOutside.cs:179:8650  +  ->  - 
+nobody	EventOutside.cs:179:8653 140 -> 141
+nobody	EventOutside.cs:179:8636 1 -> 2
+nobody	EventOutside.cs:179:8631 Room(1, kept.Length + 140); -> ;
+host	EventOutside.cs:181:8802  <  ->  <= 
+both	EventOutside.cs:181:8828  &&  ->  || 
+both	EventOutside.cs:181:8792 good = all < rules.RemindersTogether && reminders.Remind(name, id, tex -> ;
+both	EventOutside.cs:182:8895 good -> false
+host	EventOutside.cs:182:8895 good -> true
+nobody	EventStage.cs:8:512 true -> false
+both	EventOutside.cs:183:8967  +  ->  - 
+both	EventOutside.cs:183:8921 kept += name + " " + id + " " + Math.Floor(now + seconds); -> ;
+both	EventOutside.cs:185:9006 SaveAs(key, kept); -> ;
+nobody	EventStage.cs:9:632 true -> false
+host	EventStage.cs:45:2057 Staged(); -> ;
+both	EventStage.cs:47:2129 == -> !=
+both	EventStage.cs:46:2102 0 -> 1
+host	EventStage.cs:47:2126 id == "close" -> false
+both	EventStage.cs:47:2126 id == "close" -> true
+host	EventStage.cs:48:2161 throw new ArgumentException(Taken(id)); -> ;
+both	EventStage.cs:50:2269 TakeAway(stage, id); -> ;
+both	EventStage.cs:51:2323 >= -> >
+both	EventStage.cs:51:2310 things.Count >= rules.Things -> false
+both	EventStage.cs:51:2310 things.Count >= rules.Things -> true
+both	EventStage.cs:56:2565 things[id] = thing; -> ;
+both	EventStage.cs:57:2613 true -> false
+both	EventStage.cs:60:2703 1 -> 2
+both	EventStage.cs:61:2737 2 -> 3
+nobody	EventStage.cs:65:2865 !open -> false
+both	EventStage.cs:65:2865 !open -> true
+nobody	EventStage.cs:67:2939 false -> true
+nobody	EventStage.cs:67:2932 open = false; -> ;
+both	EventStage.cs:70:3122  &&  ->  || 
+both	EventStage.cs:70:3118 good && !isWanted -> false
+both	EventStage.cs:70:3118 good && !isWanted -> true
+both	EventStage.cs:71:3165 stage.TakeAway(thing); -> ;
+both	EventStage.cs:72:3226  &&  ->  || 
+nobody	EventStage.cs:72:3221 !good && isWanted -> false
+both	EventStage.cs:72:3221 !good && isWanted -> true
+nobody	EventStage.cs:73:3268 things.Remove(id); -> ;
+both	EventStage.cs:74:3311 thing.IsThere = good && isWanted; -> ;
+both	EventStage.cs:74:3331  &&  ->  || 
+both	EventStage.cs:75:3377 3 -> 4
+both	EventStage.cs:75:3369 Later(a[3], thing.IsThere); -> ;
+host	EventStage.cs:82:3562 0 -> 1
+host	EventStage.cs:82:3577 1 -> 2
+host	EventStage.cs:82:3608 2 -> 3
+host	EventStage.cs:82:3613 60 -> 61
+both	EventStage.cs:82:3543 stage.Move(There(a[0]), (string)a[1], Math.Min(Seconds((double)a[2]),  -> ;
+host	EventStage.cs:87:3758 1 -> 2
+host	EventStage.cs:87:3743 0 -> 1
+both	EventStage.cs:87:3724 stage.Play(There(a[0]), (string)a[1]); -> ;
+both	EventStage.cs:92:3898 0 -> 1
+host	EventStage.cs:99:4015 >= -> >
+both	EventStage.cs:92:3872 TakeAway(stage, (string)a[0]); -> ;
+host	EventStage.cs:99:4012 ++ -> --
+host	EventStage.cs:99:4006 staged++ >= rules.StageChangesInFrame -> false
+both	EventStage.cs:99:4006 staged++ >= rules.StageChangesInFrame -> true
+nobody	EventStage.cs:107:4289 Staged(); -> ;
+both	EventStage.cs:108:4365  &&  ->  || 
+both	EventStage.cs:115:4625 == -> !=
+host	EventStage.cs:115:4617  &&  ->  || 
+host	EventStage.cs:123:4849 false -> true
+both	EventStage.cs:122:4802 things.Remove(id); -> ;
+both	EventStage.cs:124:4868 stage.TakeAway(thing); -> ;
+host	EventStage.cs:123:4833 thing.IsThere = false; -> ;
+both	EventStage.cs:130:5026 ((IEventStage)game).TakeAway(one.Value); -> ;
+both	EventStage.cs:131:5079 things.Clear(); -> ;
+nobody	EventStage.cs:137:5285 >= -> >
+both	EventStage.cs:137:5235 == -> !=
+nobody	EventStage.cs:137:5242  ||  ->  && 
+host	EventStage.cs:137:5260  ||  ->  && 
+host	EventStage.cs:137:5228 script == null || !thing.IsThere || isPressed || touches >= rules.Touc -> false
+host	EventStage.cs:137:5273  ||  ->  && 
+both	EventStage.cs:137:5228 script == null || !thing.IsThere || isPressed || touches >= rules.Touc -> true
+stage	EventStage.cs:139:5346 Touch(); -> ;
+nobody	EventStage.cs:148:5628 touches--; -> ;
+nobody	EventStage.cs:144:5513 0 -> 1
+stage	EventStage.cs:149:5671 false -> true
+stage	EventStage.cs:149:5659 isPressed = false; -> ;
+both	EventStage.cs:152:5724 isPressed = Call(answer, ref touches); -> ;
+host	EventHost.cs:246:10575 20 -> 21
+host	EventHost.cs:231:9911 1000 -> 1001
+host	EventHost.cs:219:9378 2 -> 3
+host	EventHost.cs:252:10855 10 -> 11
+host	EventHost.cs:485:20730 1 -> 2
+host	EventHost.cs:485:20781 0 -> 1
+host	EventHost.cs:558:24330 == -> !=
+nobody	EventHost.cs:558:24337  ||  ->  && 
+nobody	EventHost.cs:558:24323 script == null || !script.Has("touched") -> false
+host	EventHost.cs:558:24323 script == null || !script.Has("touched") -> true
+host	EventHost.cs:560:24401 Touch(); -> ;
+nobody	EventHost.cs:561:24422 script.Call("touched"); -> ;
+both	EventHost.cs:568:24612  +  ->  - 
+both	EventHost.cs:568:24591 touchedUntil = passed + rules.SecondsToPay * 1000.0; -> ;
+nobody	EventHost.cs:639:27253 1 -> 2
+both	EventHost.cs:737:30839 answers.Enqueue(one); -> ;
+both	EventHost.cs:756:31445  -  ->  + 
+both	EventHost.cs:756:31453 >= -> >
+both	EventHost.cs:756:31448 1 -> 2
+both	EventHost.cs:756:31456 0 -> 1
+nobody	EventHost.cs:757:31519 0 -> 1
+host	EventHost.cs:757:31516 <= -> <
+both	EventHost.cs:757:31484 (waits[i].Left -= milliseconds) <= 0 -> false
+host	EventHost.cs:757:31484 (waits[i].Left -= milliseconds) <= 0 -> true
+nobody	EventHost.cs:770:32191  <  ->  <= 
+both	EventHost.cs:758:31542 waits[i].End(); -> ;
+both	EventHost.cs:770:32145  >  ->  >= 
+both	EventHost.cs:770:32160 != -> ==
+both	EventHost.cs:770:32167  &&  ->  || 
+both	EventHost.cs:770:32149  &&  ->  || 
+nobody	EventHost.cs:770:32183  -  ->  + 
+both	EventHost.cs:770:32148 0 -> 1
+both	EventHost.cs:785:32805 script.Answer(one.Id, one.Value); -> ;
+nobody	EventHost.cs:818:33916 answers.Clear(); -> ;
+nobody	EventHost.cs:819:33945 waits.Clear(); -> ;
+both	EventHost.cs:841:34655 waits.Remove(wait) -> false
+host	EventHost.cs:841:34655 waits.Remove(wait) -> true
+both	EventHost.cs:842:34695 answer(value); -> ;
+both	EventHost.cs:845:34777 waits.Add(wait); -> ;
+nobody	EventHost.cs:850:34978 1 -> 2
+host	EventHost.cs:879:35791  <  ->  <= 
+host	EventHost.cs:879:35826 == -> !=
+host	EventHost.cs:879:35794 0 -> 1
+host	EventHost.cs:879:35829 0 -> 1
+nobody	EventHost.cs:879:35854 0 -> 1
+host	EventHost.cs:904:36708 Touch(); -> ;
+host	EventHost.cs:947:38061 0 -> 1
+host	EventHost.cs:952:38291 == -> !=
+nobody	EventHost.cs:947:38066 1 -> 2
+host	EventHost.cs:952:38294 0 -> 1
+nobody	EventHost.cs:978:39141 1 -> 2
+host	EventHost.cs:993:39686 == -> !=
+nobody	EventHost.cs:978:39133 Later(a[1], "cancelled"); -> ;
+host	EventHost.cs:993:39703 == -> !=
+host	EventHost.cs:993:39697  ||  ->  && 
+host	EventHost.cs:993:39680 1 -> 2
+host	EventHost.cs:993:39672 Later(a[1], r == "bought" || r == "cancelled" ? r : "failed"); -> ;
+host	EventHost.cs:1243:48954 >= -> >
+host	EventHost.cs:1243:48987 >= -> >
+host	EventHost.cs:1243:48977  ||  ->  && 
+host	EventHost.cs:1243:48945 requests >= rules.RequestsAtOnce || asked >= rules.RequestsInMinute -> false
+host	EventHost.cs:1243:48945 requests >= rules.RequestsAtOnce || asked >= rules.RequestsInMinute -> true
+host	EventHost.cs:1244:49030 throw new InvalidOperationException("too many requests: wait for the a -> ;
+host	EventHost.cs:1255:49444 2 -> 3
+nobody	EventHost.cs:1276:49992 >= -> >
+host	EventHost.cs:1276:49978 answers.Count >= rules.AnswersWaiting -> false
+host	EventHost.cs:1276:49978 answers.Count >= rules.AnswersWaiting -> true
+host	EventHost.cs:1277:50033 throw new InvalidOperationException("too many answers wait: go on in t -> ;
+host	EventHost.cs:1281:50276 true -> false
+host	EventHost.cs:1281:50272 1 -> 2
+host	EventHost.cs:1281:50264 Later(a[1], true); -> ;
+nobody	EventHost.cs:1282:50321  <  ->  <= 
+nobody	EventHost.cs:1282:50308 waiting.Count < rules.AnswersWaiting -> false
+nobody	EventHost.cs:1282:50308 waiting.Count < rules.AnswersWaiting -> true
+nobody	EventHost.cs:1285:50426 throw new InvalidOperationException("too many answers wait: go on in t -> ;
+host	EventHost.cs:1309:51444 Later(id, good); -> ;
