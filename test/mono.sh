@@ -7,7 +7,7 @@ sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -p
 program() { # FOLDER
   local parts=("$here"/../src/WasmCore/*.cs) ticks="$ticks"; [[ "$1" != Component* && "$1" != Wasi?* ]] || { parts+=("$here"/../src/WasmCore.Components/*.cs); ticks+=";WASM_COMPONENTS"; }
   local flags=(); [[ "$1" != Guests ]] || { parts+=("$here"/../src/WasmCore.Guests/*.cs); ticks+=";WASM_GUESTS;WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; flags=("$(. "$here/../bench/common.sh"; generator)"); }
-  local more=(); case $1 in ComponentPrograms) more=("$here/Wasi/Raw.cs") ;; Use) more=("$here/Safety/Build.cs") ;; Wasi) more=("$here/Safety/Build.cs" "$here/../plugins/files/RealFolder.cs") ;; WasiHttp) more=("$here/Safety/Build.cs" "$here"/../plugins/components/host/*.cs) ;; WasiMore) more=("$here"/../plugins/components/host/*.cs) ;; Random) more=("$here/Slices.cs") ;; Languages) more=("$here/Safety/Build.cs" "$here"/../plugins/languages/*.cs) ;; Spec) more=("$here/Slices.cs" "$here/Safety/Build.cs") ;; esac
+  local more=(); case $1 in ComponentPrograms) more=("$here/Wasi/Raw.cs") ;; Use) more=("$here/Safety/Build.cs") ;; Lower) more=(-define:TRANSLATED "$here/Safety/Atomics.cs" "$here/Safety/Build.cs") ;; Wasi) more=("$here/Safety/Build.cs" "$here/../plugins/files/RealFolder.cs") ;; WasiHttp) more=("$here/Safety/Build.cs" "$here"/../plugins/components/host/*.cs) ;; WasiMore) more=("$here"/../plugins/components/host/*.cs) ;; Random) more=("$here/Slices.cs") ;; Languages) more=("$here/Safety/Build.cs" "$here"/../plugins/languages/*.cs) ;; Spec) more=("$here/Slices.cs" "$here/Safety/Build.cs") ;; esac
   mkdir -p "$out/$1"
   dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:ENABLE_MONO;$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll ${flags[@]+"${flags[@]}"} \
     "-out:$out/$1/app.exe" "${parts[@]}" "$here/$1"/*.cs "${more[@]}" >&2 || return 1
@@ -27,9 +27,9 @@ random() { local code=0 app parts i; app="$(program Random)"
   [[ "$ticks" != *WASM_ATOMICS* ]] || { node --experimental-wasm-exnref "$here/Random/make.js" 8003 2000 "simd tail exceptions memories atomics" > "$out/3.txt"; mono "$app" "$out/3.txt" || code=1; }
   node --experimental-wasm-exnref "$here/Random/objects.js" 8000 1000 "where simd exceptions" > "$out/objects.txt"; mono "$app" "$out/objects.txt" "" -where || code=1; return $code; }
 # Modules that tools/lower has translated, on a core without the parts of 3.0.
-lower() { local app name; ticks="WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"; out="$out/lowered"
-  for name in Spec Random Lower Languages; do app="$(program $name)"; mkdir -p "$out/apps/$name"; printf '#!/bin/sh\nexec mono "%s" "$@"\n' "$app" > "$out/apps/$name/app"; chmod +x "$out/apps/$name/app"; done
-  APPS="$out/apps" "$here/Lower/run.sh" official random objects module programs; }
+lower() { local app name; ticks="TRANSLATED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"; out="$out/lowered"
+  for name in Spec Random Lower Languages Stacks; do app="$(program $name)"; mkdir -p "$out/apps/$name"; printf '#!/bin/sh\nexec mono "%s" "$@"\n' "$app" > "$out/apps/$name/app"; chmod +x "$out/apps/$name/app"; done
+  APPS="$out/apps" "$here/Lower/run.sh" official random objects stacks module programs; }
 whole=1; . "$here/pool.sh"
 for one in spec safety components http random lower; do start mono-$one $one; done
 for one in Stacks Use ComponentPrograms WasiMore Guests; do start mono-$one with $one env; done; start mono-Wasi with Wasi "$here/Wasi/small.sh"

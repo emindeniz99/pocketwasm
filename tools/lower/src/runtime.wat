@@ -199,6 +199,13 @@
       (then (return (call $box (i32.or (i32.shl (call $whole (i32.const 6) (local.get $p)) (i32.const 1)) (i32.const 0x80000001))))))
     (table.get $handles (i32.load offset=5 (local.get $p))))
 
+  ;; The object that a stack lives as long as, for "own" of stacks-1. The game's collector asks for its place. In the list of those that went out it would live for ever.
+  (func (export "owner") (param $p i32) (result externref)
+    (if (i32.eqz (i32.and (local.get $p) (i32.const 1))) (then (return (ref.null extern))))
+    (if (i32.eq (local.get $p) (i32.const -1)) (then (return (ref.null extern))))
+    (if (i32.eq (i32.load offset=1 (local.get $p)) (i32.const 1)) (then (return (table.get $handles (i32.load offset=5 (local.get $p))))))
+    (call $box (local.get $p)))
+
   ;; What the game remembers between two calls it gives to "lower.hold", and later the number that it got to "lower.release".
   (func (export "hold") (param $p i32) (result i32) (call $whole (i32.const 4) (local.get $p)))
   (func (export "release") (param $i i32) (drop (call $whole (i32.const 5) (local.get $i))))

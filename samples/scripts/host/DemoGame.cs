@@ -402,7 +402,7 @@ namespace EventSample
             Try(ReadBag);
             // Without a file, another script calls Begin when it has one from the server.
             if (module != null && about != null)
-                Try(() => Begin(new Module(module.Bytes), about.text));
+                Try(() => Begin(module.Module, about.text));
         }
 
         // When another program has the file just now, no event begins: it would save a bag with nothing but its own things over it.

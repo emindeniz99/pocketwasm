@@ -49,7 +49,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 A module that wants functions of the game gets them in C#, in an `Awake` as in [your first plugin](first-plugin.md), because the module starts in `Start`. Each field of the Inspector has the same name in C# without spaces: *Million Steps* is `MillionSteps`.
 
 The type of such a function is a text: `"iif:"` says two whole numbers, a float and no result. The letters are `i` and `l` for 32 and 64 bits, `f` for float and `d` for double. A call takes and gives `long`; `Bits.Of` and `Bits.Float` or `Bits.Double` turn floating point into it and
-back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no error says so. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
+back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no error says so. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(file.Module, imports)` without the component. All copies of an asset share `file.Module`: it is read once, and it keeps the code that the first copy made.
 
 **A program with a `main`**, in Rust, C, Kotlin or another language, gets WASI from the component: what it prints is in the Console, and it has the clock and random numbers. Write `_start` into *Start Function*, which is the name of `main` in the file. In Rust: `rustc -O -C strip=symbols --target wasm32-wasip1 greet.rs`. With *Tiny*, [put WASI into the program](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before. The component gives it no files: [Files of a program](settings.md#files-of-a-program).
 

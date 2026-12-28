@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$1"; mkdir -p "$out"
 cc() { local name="$1"; shift; clang --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--strip-all "$@" -o "$out/$name.wasm"; }
-cc test "$here/test.c"; cc wasi -DWASI=1 "$here/test.c"; cc exit3 -DWASI=4 "$here/test.c"
+cc test "$here/test.c"; cc newer -DNEWER "$here/test.c"; cc wasi -DWASI=1 "$here/test.c"; cc exit3 -DWASI=4 "$here/test.c"
 # A program that found no file and ends with 1.
 wasm-tools parse -o "$out/nofile.wasm" - <<< '(module (import "wasi_snapshot_preview1" "path_open" (func (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32))) (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32))) (func (export "_start") i32.const 1 call $exit))'
 echo '__attribute__((import_module("guest:shop/shop"), import_name("gold"))) int gold(void); __attribute__((export_name("twice"))) int twice(void) { return 2 * gold(); }' > "$out/guest.c"; cc guest "$out/guest.c"
@@ -15,6 +15,12 @@ printf '\0asm\1\0\0\0\1\5\1\x60\0\1\x7f\3\2\1\0\7\5\1\1f\0\0\x0a\4\1\2\0\x0b' > 
 cp "$("$here/../../bench/modules.sh")/quickjs.wasm" "$out/"
 # One that needs objects, exceptions and tail calls, made simple.
 "$here/../../test/needs.sh" cargo; "$here/../../tools/lower/build.sh" "$out/lower"; sed 's/(import "guest" "again" (func $said))/(func $said)/' "$here/../../test/Lower/objects.wat" | wasm-tools parse - -o "$out/objects.wasm"; node "$out/lower/lower.mjs" "$out/objects.wasm" "$out/translated.wasm"
+# A plugin that brings tasks: two that take turns. And a program for threads that imports its memory, takes a lock and waits, made simple.
+wasm-tools parse -o "$out/tasks.wasm" - <<< '(module (import "stacks-1" "new" (func $new (param i32 i32) (result i32))) (import "stacks-1" "resume" (func $resume (param i32) (result i32))) (import "stacks-1" "suspend" (func $suspend)) (table funcref (elem $task)) (global $said (mut i32) (i32.const 0))
+  (func $say (param i32) (global.set $said (i32.add (i32.mul (global.get $said) (i32.const 10)) (local.get 0)))) (func $task (param i32) (call $say (local.get 0)) (call $suspend) (call $say (i32.add (local.get 0) (i32.const 2))))
+  (func (export "run") (result i32) (local $a i32) (local $b i32) (local.set $a (call $new (i32.const 0) (i32.const 1))) (local.set $b (call $new (i32.const 0) (i32.const 2))) (drop (call $resume (local.get $a))) (drop (call $resume (local.get $b))) (drop (call $resume (local.get $a))) (drop (call $resume (local.get $b))) (global.get $said)))'
+wasm-tools parse -o "$out/shared.wasm" - <<< '(module (import "env" "memory" (memory 1 4 shared)) (export "memory" (memory 0)) (func (export "lock") (result i32) (i32.atomic.rmw.cmpxchg (i32.const 8) (i32.const 0) (i32.const 1))) (func (export "sleep") (result i32) (memory.atomic.wait32 (i32.const 8) (i32.const 1) (i64.const 1000000))))'
+node "$out/lower/lower.mjs" -memory "$out/shared.wasm" "$out/threads.wasm"
 wasm-tools parse -o "$out/component.wasm" - <<< '(component (import "log" (func $log)) (export "say" (func $log)))'
 # A call of many frames, and one that waits for the game.
 wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func $ask (result i32))) (global $n (mut i32) (i32.const 0)) (func (export "ask") (result i32) call $ask) (func (export "frame") global.get $n i32.const 1 i32.add global.set $n) (func (export "count") (result i32) global.get $n) (func (export "fail") unreachable) (func (export "again") (local $i i32) call $ask drop loop local.get $i i32.const 1 i32.add local.tee $i i32.const 1000000 i32.ne br_if 0 end)
@@ -23,6 +29,17 @@ wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func 
 wasm-tools parse -o "$out/alone.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "stacks-1" "new" (func $new (param i32 i32) (result i32))) (import "stacks-1" "resume" (func $resume (param i32) (result i32))) (import "stacks-1" "suspend" (func $suspend))
   (memory (export "memory") 1) (data (i32.const 0) "one\ntwo\n") (table 1 funcref) (elem (i32.const 0) $task) (func $say (param i32) (drop (call $move (i32.const 1) (local.get 0) (i32.const 4) (i32.const 1) (i64.const -1))))
   (func $task (param i32) (call $say (local.get 0)) (call $suspend) (call $say (i32.add (local.get 0) (i32.const 4)))) (func (export "_start") (local $s i32) (local.set $s (call $new (i32.const 0) (i32.const 0))) (loop $l (br_if $l (i32.eqz (call $resume (local.get $s)))))))'
+# Programs that alone.mjs made, in words: without the end of a line, one that wants a file, and one of many lines.
+wasm-tools parse -o "$out/ends.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "app" "open" (func $open (param i32 i32 i32 i32) (result i32))) (import "app" "exit" (func $exit (param i32)))
+  (memory (export "memory") 1) (data (i32.const 0) "one\ntwo\nthree") (func $say (param i32 i32 i32) (drop (call $move (local.get 0) (local.get 1) (local.get 2) (i32.const 1) (i64.const -1))))
+  (func (export "_start") (call $say (i32.const 1) (i32.const 0) (i32.const 13))) (func (export "file") (call $say (i32.const 2) (i32.const 4) (i32.const 9)) (if (i32.lt_s (call $open (i32.const 3) (i32.const 0) (i32.const 3) (i32.const 0)) (i32.const 0)) (then (call $exit (i32.const 1)))))
+  (func (export "long") (memory.fill (i32.const 100) (i32.const 0x61) (i32.const 10001)) (call $say (i32.const 1) (i32.const 100) (i32.const 10001))))'
+wasm-tools parse -o "$out/leaves.wasm" - <<< '(module (import "app" "exit" (func $exit (param i32))) (func (export "_start") (call $exit (i32.const 2))))'
+# One that asks a server by itself, as the plugins for wasi:http do: the status, and what came is printed.
+wasm-tools parse -o "$out/asks.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "http" "open" (func $open (result i32))) (import "http" "send" (func $send (param i32 i32 i32 i64 i32) (result i32))) (import "http" "answer" (func $answer (param i32))) (import "http" "state" (func $state (param i32) (result i32))) (import "http" "read" (func $read (param i32 i32 i32 i32 i32) (result i32))) (import "http" "close" (func $close (param i32)))
+  (memory (export "memory") 1) (data (i32.const 0) "GET\nhttps\napi.example.com\n/gold\nx-a\nb\n") (func (export "gold") (result i32) (local $r i32) (local $n i32) (local.set $r (call $open)) (if (i32.lt_s (local.get $r) (i32.const 0)) (then (return (local.get $r))))
+    (local.set $n (call $send (local.get $r) (i32.const 0) (i32.const 38) (i64.const 5000000000) (i32.const 0))) (if (i32.lt_s (local.get $n) (i32.const 0)) (then (call $close (local.get $r)) (return (local.get $n)))) (call $answer (local.get $r))
+    (local.set $n (call $read (local.get $r) (i32.const 1) (i32.const 0) (i32.const 100) (i32.const 100))) (drop (call $move (i32.const 1) (i32.const 100) (local.get $n) (i32.const 1) (i64.const -1))) (local.set $n (call $state (local.get $r))) (call $close (local.get $r)) (local.get $n)))'
 # A program that is over at once, without _initialize, and a module with 40 long names.
 wasm-tools parse -o "$out/program.wasm" - <<< '(module (func (export "_start")))'
 wasm-tools parse -o "$out/names.wasm" - <<< "(module (func \$f) $(for i in {10..49}; do echo "(export \"a name of twenty $i\" (func \$f))"; done))"

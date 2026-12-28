@@ -22,7 +22,7 @@ Your server has a small file, `live.json`. The game asks for it at the start, wh
 
 ## Build it in
 
-1. In *Project Settings > WebAssembly* you need *Modules from a server* and *Kept modules*. *Tiny* has not got the first one. Take *Signed modules* too, and [make a key](../unity/server.md).
+1. In *Project Settings > WebAssembly* you need *Modules from a server* and *Kept modules*, which *Full* and *Tiny* have. Take *Signed modules* too, and [make a key](../unity/server.md).
 2. Copy three files into `Assets`: `LivePlan.cs` and `LivePlugins.cs` of `samples/live-game`, and `Checks.cs` of `src/WasmCore`.
 3. Put **Live Plugins** on an object. **Address** is a folder on your server for this app, such as `https://example.com/1/`. **Reports** may stay empty.
 4. Say what the plugin is for, and what the game does without it:
@@ -113,6 +113,12 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | A wrong event is live | has it for six minutes at most, when your CDN keeps `all.json` for one | [`{"stop":true}`](../tools/scripts/docs/after-release.md#a-bad-event-at-night). What players got stays with them |
 | The clock is two days wrong | the event begins and ends by the time of your server, once it has answered | send the header `Date` |
 | The disk is full for two days | sees the windows of the event and gets nothing out of them. The reward comes when there is room again | nothing |
+
+**An event that starts again, or that must not make a frame late.** A `Module` keeps the code that its last start made. So hold on to it:
+
+- In an asset: `Resources.Load<WasmFile>("event").Module` is the same one each time, and all copies of a prefab share it. The second start of a sample event takes a sixth of the time ([measured](research/2026-12-27-one-module-for-each-asset.md)).
+- From your server: keep the `Module` that the `Loader` gave, in a field that outlives the scene.
+- Before the first start, on another thread: `var module = new Module(file); new JzScript(module, functions).Prepare();`. When it is done, `new JzScript(module, functions)` on the thread of the game finds all code ready. Unity's own objects belong to the thread of the game, so take `asset.Module` there and hand it over.
 
 ## Read the reports
 

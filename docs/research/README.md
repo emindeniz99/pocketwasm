@@ -2,6 +2,10 @@
 
 Each page is true for its day and is not changed when the code goes on. What holds today stands in [the decisions](../decisions.md), with links to these pages. `tools/research.py` writes this list.
 
+## 2026-12-28
+
+- [Which lines went, and what they decided in other builds](2026-12-28-lines-that-went.md)
+
 ## 2026-12-27
 
 - [As 32-bit code](2026-12-27-32-bit.md)
@@ -13,6 +17,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A second engine, only for tests: built, and left out](2026-12-27-a-second-engine.md)
 - [A second switch in the main loop, written by a script](2026-12-27-a-second-switch-from-csharp.md)
 - [A simulated world](2026-12-27-a-simulated-world.md)
+- [Attacking the kept code: no wrong instance, and the rule that keeps it so](2026-12-27-attacking-the-kept-code.md)
 - [The bindings, a third look: by accident](2026-12-27-bindings-by-accident.md)
 - [Guests, scripts and the new cells: 2 KB less, and what they cost](2026-12-27-bytes-of-guests-and-scripts.md)
 - [Bytes that buy nothing: 6.6 KB less in Tiny](2026-12-27-bytes-that-buy-nothing.md)
@@ -35,6 +40,8 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Many plugins in one game](2026-12-27-many-plugins.md)
 - [Money and cheating](2026-12-27-money-and-cheating.md)
 - [On an iPad](2026-12-27-on-an-ipad.md)
+- [One door for all that a plugin asks of the game: measured, and not built](2026-12-27-one-door.md)
+- [One module for all copies of an asset](2026-12-27-one-module-for-each-asset.md)
 - [One thread for all stores](2026-12-27-one-thread-for-all-stores.md)
 - [One way for scripts, and a component for them](2026-12-27-one-way-for-scripts.md)
 - [QuickJS in half the time](2026-12-27-quickjs-in-half-the-time.md)
@@ -51,6 +58,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [What the package adds to a real download](2026-12-27-the-size-in-real-projects.md)
 - [What the package adds to a WebGL build](2026-12-27-the-size-in-webgl.md)
 - [The team ships](2026-12-27-the-team-ships.md)
+- [Threads, stacks and what else a server may send to a small app](2026-12-27-threads-in-a-small-app.md)
 - [Unity 2022.3](2026-12-27-unity-2022.md)
 - [A new version while the old one is in use](2026-12-27-update-while-in-use.md)
 - [Use-after-free: the brothers of the joined-module re-entry](2026-12-27-use-after-free-brothers.md)

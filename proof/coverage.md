@@ -2,10 +2,10 @@
 
 Tiny is the core that a game gets at first: the parts that `unity/Editor/WasmSettings.cs` leaves ticked. It stays in apps for years, so we ask two things of its tests. Do they take each branch? Does one of them fail when a branch goes the wrong way?
 
-| | 27 December 2026 |
+| | 28 December 2026 |
 |---|---|
-| Lines with code that a test takes | 4,382 of 4,393 (99.75 %) |
-| Branches that a test takes | 3,374 of 3,379 (99.85 %) |
+| Lines with code that a test takes | 4,878 of 4,891 (99.73 %) |
+| Branches that a test takes | 3,773 of 3,781 (99.79 %) |
 | Lines and branches that no test takes and that have no reason | 0 |
 | Faults in branches that a test notices | 2,604 of 2,683 (97 %) |
 
@@ -13,7 +13,7 @@ We found no fault in the core. We found code that nobody could reach, and took i
 
 ## The tests take each branch
 
-`test/coverage.sh` measures it in 90 seconds with 4 cores, and `test/check.sh` runs it. It builds Tiny with all optimizations, writes a mark behind each jump of the finished DLL, and runs the tests on that: the official ones, random and damaged modules, attacks, programs of WASI, the loader, and the Unity package as in the editor and as in a player. Processes that a test kills count too.
+`test/coverage.sh` measures it in two minutes with 4 cores, and `test/check.sh` runs it. It builds Tiny with all optimizations, writes a mark behind each jump of the finished DLL, and runs the tests on that: the official ones, random and damaged modules, attacks, programs of WASI, the loader, modules that `tools/lower` translated, and the Unity package as in the editor and as in a player. Processes that a test kills count too.
 
 What counts as a branch:
 
@@ -22,37 +22,42 @@ What counts as a branch:
 - Each case of a `switch` counts.
 - `LoopTwice.cs`, the main loop of phones, counts beside the one of `Interpreter.cs`. In its copies of the switch only the first one counts.
 
-We measure Tiny with the files of programs, `WASM_NO_FILES` taken away, for Tiny gets them soon.
+| | At the start | 27 December | Now |
+|---|---|---|---|
+| Lines | 3,882 of 3,963 | 4,382 of 4,393 | 4,878 of 4,891 |
+| Branches | 2,997 of 3,160 | 3,374 of 3,379 | 3,773 of 3,781 |
+| Places that no test took | 248 | 16 | 21 |
 
-| | At the start | Now |
-|---|---|---|
-| Lines | 3,882 of 3,963 | 4,382 of 4,393 |
-| Branches | 2,997 of 3,160 | 3,374 of 3,379 |
-| Places that no test took | 248 | 16 |
-
-The numbers of now include `LoopTwice.cs`, 477 lines and 346 branches. Those of the start do not.
+Tiny grew in between: it can now run translated modules, and a trap says which functions were running. That brought 228 new places without a test. The numbers since 27 December include `LoopTwice.cs`, those of the start do not.
 
 | File | Lines | Branches |
 |---|---|---|
-| Interpreter.cs | 593 of 597 | 411 of 412 |
-| LoopTwice.cs | 473 of 477 | 345 of 346 |
+| Compiler.cs | 549 of 549 | 485 of 486 |
+| Interpreter.cs | 617 of 621 | 431 of 432 |
+| LoopTwice.cs | 488 of 492 | 361 of 362 |
+| Pause.cs | 200 of 201 | 147 of 148 |
 | ServicesFiles.cs | 206 of 207 | 195 of 197 |
-| Stacks.cs | 183 of 183 | 107 of 108 |
+| Store.cs | 244 of 245 | 164 of 166 |
 | Checks.cs, Tooltip.cs | 0 of 2 | none |
-| The 24 others | all 2,927 | all 2,316 |
+| The 25 others | all 2,574 | all 1,990 |
 
-### The 16 that are left
+### The 21 that are left
 
 `test/Coverage/why.txt` has a reason for each, and `test/coverage.sh` fails when one is missing or not needed any more.
 
 - Ten stand in the two main loops. Six are behind a cast, which Tiny does not have. Four are the end of a function that no cell runs into: the comparison there lets the loop read cells without a check of its own.
 - Three are for an error that Unity's libraries throw when a disk is gone. .NET on a PC does not.
-- One keeps a second error out of the way of a first one, in builds with traces.
+- Five belong to the two filters that write down the calls of a trap. They always say no, so what C# wants behind them never runs.
+- One asks whether the code of a function may go to the next instance. In Tiny it always may.
 - Two are attributes that only Unity reads.
 
 ### Code that went
 
-For 248 places we wrote a test or took the code away. What went was mostly for parts that Tiny lacks: exceptions, tail calls, several memories, vectors, saved states. The compiler of C# now sees that as a constant (`With` in `Operations.cs`). The core went from 71,680 to 71,168 bytes, Tiny from 101,376 to 100,352.
+For 248 places we wrote a test or took the code away. What went was mostly for parts that Tiny lacks: exceptions, tail calls, several memories, vectors, saved states. The compiler of C# now sees that as a constant (`With` in `Operations.cs`). On 27 December the core went from 71,680 to 71,168 bytes, Tiny from 101,376 to 100,352.
+
+**Five of these lines were a mistake.** We had looked at Tiny and at the build with all parts. Four of the lines decide something in another build. The fifth did in every build: without it a function whose first instruction reads variable 4,088 or a later one ended with an error. All five are back. We then judged every line that went for each build: [which lines went, and what they decided](../docs/research/2026-12-28-lines-that-went.md).
+
+"Nobody can get there" holds for the build that was measured. All of `test/check.sh` has to run after such a change.
 
 ## The tests notice a wrong branch
 

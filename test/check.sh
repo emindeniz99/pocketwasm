@@ -107,6 +107,8 @@ if part languages; then
   AFTER=languages start language-components "$here/LanguageComponents/run.sh"
   # What a server can bring to a game with Tiny, in the languages that are built here.
   AFTER=languages start later env HAVE=1 "$here/Later/run.sh"
+  # The same files on each app that is with players already.
+  AFTER=later start later-frozen env HAVE=1 "$here/Later/run.sh" frozen
 fi
 if part lower; then
   AFTER=languages start lower "$here/Lower/run.sh"

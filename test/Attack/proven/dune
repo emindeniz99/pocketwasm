@@ -1,0 +1,4 @@
+(executable
+ (name judge)
+ (flags (:standard -w -a))
+ (libraries wasm zarith))

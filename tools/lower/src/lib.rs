@@ -1,8 +1,9 @@
 //! Makes a module that needs only WebAssembly 2.0 without SIMD of one that uses more. README.md has the rest.
-//! As a module itself it wants nothing from outside: room(LENGTH) says where the file goes, lower(LENGTH, PAGES, HIDE, NAME) leaves four numbers, the place and length of the new module and of its map, which is empty for a module that comes out as it was, and after a trap said() leaves two, those of the reason.
+//! As a module itself it wants nothing from outside: room(LENGTH) says where the file goes, lower(LENGTH, PAGES, HOW, NAME) leaves four numbers, the place and length of the new module and of its map, which is empty for a module that comes out as it was, and after a trap said() leaves two, those of the reason.
 mod body;
 mod module;
 mod plan;
+pub mod switching;
 
 pub use module::{Options, lower};
 
@@ -54,12 +55,13 @@ mod exports {
         file.as_mut_ptr()
     }
 
+    /// how: 1 for -hide, 2 for -memory, 3 for both.
     /// The name of the old module for the map is in the file behind it, so many bytes. 0: no map.
     #[unsafe(no_mangle)]
-    extern "C" fn lower(length: usize, pages: u32, hide: bool, name: usize) -> *const usize {
+    extern "C" fn lower(length: usize, pages: u32, how: u32, name: usize) -> *const usize {
         let all = std::mem::take(&mut *FILE.lock().unwrap());
-        if length.checked_add(name) != Some(all.len()) || pages > 32768 { fail("the numbers do not fit the file") }
-        let made = super::lower(&all[..length], &Options { room: pages as u64, hide });
+        if length.checked_add(name) != Some(all.len()) || pages > 32768 || how > 3 { fail("the numbers do not fit the file") }
+        let made = super::lower(&all[..length], &Options { room: pages as u64, hide: how & 1 != 0, memory: how & 2 != 0 });
         let map = if name > 0 && !made.places.is_empty() { source_map(&String::from_utf8_lossy(&all[length..]), &made.places) } else { String::new() };
         let (wasm, map) = (made.wasm.leak(), map.leak());
         numbers([wasm.as_ptr() as usize, wasm.len(), map.as_ptr() as usize, map.len()])
