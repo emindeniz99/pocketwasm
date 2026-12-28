@@ -310,6 +310,151 @@ first wait(1 h): done False, waiting True
 
 **Shown.**
 
+### 16. In Tiny, `lower.box` turns any number into a reference to a C# object of the store
+
+**What goes wrong.** With `WASM_NO_GC`, `box` and `unbox` give their argument back (`Lowered.cs:45-46`), so a module that imports `lower.box` calls `box(0x60000000 + i)` and names slot `i` of `Store.given`: the game is handed a reference it never passed to this module, or, in the build with garbage collection, the core's own `WasmCore.Call+Boxed`. `Store.Strict` is there to stop a function without a signature from doing this.
+
+**Point 1**: a module reaches what the game did not give it.
+
+**Where.** `src/WasmCore/Lowered.cs:45-46`. The collector (`LoweredHeap.cs`, `Lowered.cs`) is in Tiny: both files are under `#if !WASM_NO_LOWERED && !WASM_NO_PIECES`, which `python3 unity/parts.py tiny` does not set.
+
+**Program.** `lowered/run.sh hostile forge` and `lowered/run.sh hostile tiny forge` (`lowered/hostile/F.cs`, module `forge.wat`). The game made `store.Reference("the key of the other plugin")` and gave it only to another module.
+
+```text
+Tiny:     the game was handed: the key of the other plugin
+          the game was handed: null
+          look(0): = 1; look(1): = 0
+default:  the game was handed: WasmCore.Call+Boxed
+          the game was handed: WasmCore.Call+Boxed
+          look(0): = 1; look(1): = 1
+```
+
+**Shown**, default and Tiny.
+
+### 17. In one store a module reads the register values of other modules through `lower.clean`
+
+**What goes wrong.** `Clean` marks every register of the store that looks like a place in the module's heap (`MarkAll` over `RegistersOf`). A module says that 2 MB of its own memory are cells of 8 bytes, calls `clean`, and reads the mark bits back: each marked cell stands where a register of another module held a number of the same shape. The first mark in the program is the secret the game gave to the victim.
+
+**Point 1**. The code admits it (`Lowered.cs:32`); `docs/stores.md`, which lists what sharing a store costs, does not.
+
+**Where.** `src/WasmCore/LoweredHeap.cs:88-89` and `:134-140`.
+
+**Program.** `lowered/run.sh spy` (`lowered/spy/P.cs`, `spy.wat`, `victim.wat`): the victim holds `0x12345F` from the game in a register and calls the spy; the spy's first answer is that number, the later ones are `-1` (no more marks to skip to).
+
+```text
+the spy answers 0x12345F (the game gave the other module 0x12345F, and never the spy)
+the spy answers 0xFFFFFFFF ...
+the spy answers 0xFFFFFFFF ...
+```
+
+**Shown.** It needs two modules in one store that both use the collector.
+
+### 18. A translated module with a circle of tail calls loses a live object when a pause falls between its calls
+
+**What goes wrong.** `tools/lower` passes the arguments of a bounced tail call in globals it writes itself, which the collector's root set does not hold (`own.variables` names only the module's first globals, tables and segments). A pause on the bouncer's loop head leaves the newest object only in such a global; a collection then frees it.
+
+**Point 5** (a wrong result from a valid module), and **point 4** (one module's loop harms another's object).
+
+**Where.** `src/WasmCore/LoweredHeap.cs:84-93`; `tools/lower/src/body.rs:543-556`, `module.rs:866-873`.
+
+**Program.** `lowered/run.sh tail t.wasm` (as it was), `lowered/run.sh tail t-lowered.wasm lowered`, `lowered/run.sh tail tiny t-lowered.wasm lowered` (`lowered/tail/`): N stacks of objects are built, and between slices of the paused call the game makes and collects other objects.
+
+```text
+as it was:  434 runs, 0 wrong results
+translated: 434 runs, 434 wrong results; slices of 7000 gave 1005151, not 4501500
+Tiny:       434 runs, 434 wrong results
+```
+
+**Shown**, default and Tiny.
+
+### 19. A translated module run as C# of `tools/to-csharp` loses live objects
+
+**What goes wrong.** A translated module is ordinary 2.0 code, so `tools/to-csharp` may compile it; its `i32` references then live in C# locals, where `Store.Clean` does not look (`Compiled.cs:8` relies on compiled functions holding no reference). Neither README warns against translating a module that is then compiled.
+
+**Point 5.**
+
+**Where.** `src/WasmCore/LoweredHeap.cs:88-89`; `tools/to-csharp/src/Writer.cs` (no mention of `lower`).
+
+**Program.** `lowered/run.sh compiled` (`lowered/compiled/`): the same translated module interpreted and as C#.
+
+```text
+c-lowered.wasm, interpreted:          run(20000) = 200010000 (right: 200010000)
+c-lowered.wasm, as C# of to-csharp:   run(20000) = 30050848 (right: 200010000)
+```
+
+**Shown**, build `WASM_COMPILED`.
+
+### 20. A module gets fuel back from a collection when `Limits.Fuel` is above about 17 thousand million
+
+**What goes wrong.** `Clean` reads the page count `top` from the module's memory as a signed `int` and then pays `Spend(top * 32L)` and `Spend(top * 64L)` for freeing; with a negative `top` that adds fuel, because `Store.Pay` subtracts without a sign check. The first charge `(uint)top * 8` traps under the default `Limits.Fuel` of 10^10, so the default is safe; a game that sets more is not.
+
+**Point 3**: it runs on past its fuel.
+
+**Where.** `src/WasmCore/LoweredHeap.cs:71-72`, `:120`, `:160`; `src/WasmCore/Visit.cs:155-157`.
+
+**Program.** `lowered/run.sh fuel` (`lowered/fuel/`), memory that says `top = -2^31`:
+
+```text
+Limits.Fuel 10000000000, 1 collections:  WasmTrap out of fuel; Store.Fuel after: -13
+Limits.Fuel 17179869300, 1 collections:  = 0; Store.Fuel after: 68719476744
+Limits.Fuel 17179869300, 1000 collections: = 0; Store.Fuel after: 51556787414199
+```
+
+**Shown.** Needs `Limits.Fuel` above the default.
+
+### 21. A paused call never ends when the game collects between slices shorter than about 6,100 steps
+
+**What goes wrong.** Taking a new page of cells inside `lower.whole` cannot pause and costs about 6,100 steps, so a slice shorter than that ends at the loop head before a cell is used; `lower.collect` then frees the empty page, and the next slice builds it again. The lowering report tells a game to call `lower.collect` after each frame.
+
+**Point 5**, and **point 4** (a call that cannot finish).
+
+**Where.** `src/WasmCore/LoweredHeap.cs:276-278`, `:288-314`; `tools/lower/src/runtime.wat:107-123`.
+
+**Program.** `lowered/run.sh livelock l-lowered.wasm lowered` (`lowered/livelock/`):
+
+```text
+slices of 6000:                             run(100) = 100 after 2 slices
+slices of 100,  lower.collect after each:   NOT DONE after 100000 slices and 612794580 steps
+slices of 6000, lower.collect after each:   NOT DONE after 100000 slices
+slices of 7000, lower.collect after each:   run(100) = 100 after 3 slices
+```
+
+`Execution.RunFor` uses slices of 20,000 and does not meet it. **Shown.**
+
+### 22. A translated module makes the core call a game function with `Caller == null`
+
+**What goes wrong.** `lower.whole` calls whatever the module exports as `lower.slow`, from C#. If that is a re-exported game import, the game function runs with `Caller == null`; one that reads `c.Caller` throws `NullReferenceException`, which leaves `Instance.Call` as no `WasmTrap`.
+
+**Point 2**, at the edge: the exception is the game's own, but the module chose to raise it.
+
+**Where.** `src/WasmCore/Lowered.cs:39-42`.
+
+**Program.** `lowered/run.sh hostile nocaller` (`lowered/hostile/N.cs`):
+
+```text
+  game.say: Caller is null
+go: !!! ESCAPED NullReferenceException: Object reference not set to an instance of an object.
+```
+
+**Shown.**
+
+### 23. A step of the sweep costs about 45 times a step of the module
+
+**What goes wrong.** `Free` charges 32 steps for a page and then writes to up to 2,016 cells of it; a module that leaves one mark in each of many pages makes the fuel of `Limits` stand for 18 minutes of sweeping instead of about 24 seconds of running.
+
+**Point 3**, in time, not in steps.
+
+**Where.** `src/WasmCore/LoweredHeap.cs:72`, `:120`, `:300-306`.
+
+**Program.** `lowered/run.sh slow` (`lowered/slow/`), 3,900 pages of memory, 15,000 heap pages each with one reference:
+
+```text
+a loop of the module:          390 thousand steps for each ms; all of Limits.Fuel would be 26 s
+20 collections of 15000 pages: 8.9 thousand steps for each ms; all of Limits.Fuel would be 1124 s
+```
+
+**Shown**, .NET JIT on the review machine.
+
 ## Where nothing was found
 
 - **Code that a `Module` keeps for all its instances** (`KeptCode.cs`, `Compiler.Compile`, `Store.Compile`). Everything of a store that compiled code holds is in `Sees`; code with regions for exceptions and code that waits on atomics is not kept; `Link` and `Restore` drop it. `./run.sh kept`: 32,000 instances of one `Module` on 8 threads, with other imports, other addresses and other values of globals, and 0 differ from a fresh `Module`. A helper's program (`http/run.sh b`) did the same for 820,000 instances in Tiny and in the whole core, with limits that trap in the middle of compiling: 0 differ.
@@ -320,6 +465,7 @@ first wait(1 h): done False, waiting True
 - **`Joiner.cs`** and `Store.Runs`: read, and nothing found. No program.
 - **`TwoPlaces` and `KeptFile` at a crash**: each prefix and each changed byte of a written file gave the version before or none, never a wrong one (`disk/run.sh`, 110 prefixes and 162 bytes).
 - **`WasiHttp` with a list that is well formed**: 65 forms of a request for another server, 300,000 random paths, 400,000 random calls. Nothing left for a server that was not listed, and nothing but `WasmTrap` came out.
+- **The collector for translated modules** (`LoweredHeap.cs`, `Lowered.cs`), beyond the findings 16 to 23. `lowered/run.sh hostile fuzz SEED COUNT` ran 72,000 modules with page kinds, counts, `top`, `variables`, references, offsets and lengths all out of range or negative, cycles, a tight `Limits.Bytes`, and a second collection after a trapped one: nothing but `Trap: no heap of tools/lower`, out of fuel, or a return, 0 escapes. The second pass with no room for the work list gave the same results as with room (`lowered/run.sh full`), and 300,012 values of the game through a struct list, a global and a table came back without a strange object (`lowered/run.sh values`).
 - **`GuestMemory`, `Packed` and the generated C#**: 180,000 random calls of a plugin, 2.3 million packed values, 60 hostile scripts for QuickJS. Nothing but the findings 1, 5 and 8.
 
 ## Known before, and what of the earlier pages is not believed
@@ -336,3 +482,29 @@ Claims that this review does not take as written:
 - **"Without a host in Hosts it is nothing"** (`HttpRules`): true for an empty list, not for a list with an empty line (finding 13).
 
 Nothing in `proof/numbers.md` was found wrong. Its own list of what is not covered (calls between functions, pausing, fuel, limits, all parts outside of Tiny) is where most of the findings here are.
+
+## Read and found right
+
+By the reviewer, line by line: `KeptCode.cs`, `Cells.cs`, `Pause.cs`, `Stacks.cs`, `Joiner.cs`, `Visit.cs`, `tools/twice.py`; most of `Compiler.cs` and `Store.cs`; the first 540 lines of `Interpreter.cs`; `Memories.cs`, `Compiled.cs`; the parts of `Snapshot.cs`, `Externs.cs`, `Imports.cs`, `Heap.cs` and `NewCode.cs` that the files above call. Each of them is right as far as it was read, but for the findings 3 and 11.
+
+By the helpers, and their programs run again by the reviewer: `Loader.cs`, `TwoPlaces.cs`, `KeptFile.cs`, `SavedStart.cs` and `Instance.Restore` (findings 2, 4, 6, 7, 9, 10); `WasiHttp.cs` (findings 12 to 15); `ScriptHost.cs`, `GuestMemory.cs`, `GuestShapes.cs`, `Packed.cs`, `GuestHost.cs`, `GuestCalls.cs` and what the generator writes (findings 1, 5, 8).
+
+Only read, never run, because no Unity was there: `unity/Components/UnityHttp.cs`, `unity/Components/WasmBehaviour.cs`, `unity/Components/WasmFile.cs`, `unity/Editor/WasmSettings.cs`. Found by reading: a new project gets Tiny, Tiny keeps the validator, no limit of a behaviour is endless, and all copies of an asset share a `Module` whose kept code `Sees` guards.
+
+## Not read
+
+- `Validator.cs`, `Objects.cs`, `References.cs`, `Simd.cs`, `Exceptions.cs`, `Atomics.cs`, `Switching.cs`, `Numerics.cs`, `Memory.cs`, `Module.cs`, `Reader.cs` and `Interpreter.cs` from line 540 on: not against the standard, line by line. The first review read most of them, the proofs of `proof/numbers.md` cover the numbers and the validator of Tiny, and `./meta.sh` ran through them.
+- `Signature.cs`, as in the first review.
+- `src/WasmCore.Components`, `WasiHttp.Start` and the plugins below `plugins/`. In `LoweredHeap.cs`: `lower.wait` (`Call.Sleep`/`Store.Wake`), the sweep of stacks that heap objects own (`one.Heap`, `CutStacks`), and `switching.rs`/`switching.wat` of `tools/lower` were only read.
+- The bodies of `FastLua.cs` and `FastQuickJs.cs`, and the engines for Lua and Python. QuickJS ran in three programs.
+- `WasmSavedStart.cs`, and the part of `WasmBehaviour.cs` for the loader and for trials beyond a first reading.
+- Nothing ran on Mono or as IL2CPP code, nothing in Unity, nothing in a browser. No program used two processes, a memory of 1 GB or more in `Restore` (the product `others * 4` at `Snapshot.cs:163` was only read), or a kept file near 2 GB.
+- The order of traps in joined cells: the random functions of `gen.py` do not trap.
+
+## The part trusted least
+
+1. **`Instance.Restore` and `SavedStart` where a module holds something that is not its own**: an imported memory, table or global. Three findings (2, 6, 7) came from one afternoon there, the model of `proof/` has no imports, and each fault of this kind is one that the app meets at every later start.
+2. **The root set of the collector for translated modules** (`LoweredHeap.cs:84-93`). Findings 18 and 19 are both "a live reference lies where `Clean` does not look", and both came from reading, not from the fuzz. Any other place the tool or a host keeps a reference outside `Store.Stack` and the `own.variables` list — an exception payload across a pause, a stack owned by a heap object, an exported mutable global the game sets — is another such case, and was not tried.
+3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part.
+4. **`UnityHttp` on real platforms.** The core checks an address as text. What leaves the device is decided by Unity's parser, by how it follows a redirect in a browser, and by its cookies, and no test here sees them (finding 13).
+5. **`Stacks.cs`**, which is days old: finding 3 is a loop that the rule about fuel names, and the same file pays for it at another place.
