@@ -68,10 +68,6 @@ Pause.cs Store.Go: statement
     throw;
     Behind that filter.
 
-LoweredHeap.cs Store.Follow: branch 1/1 jumps
-    if (q != null)
-    tools/lower fills each new array, so all pieces of it are there. A module of a stranger may lie about the length of one, and then this is no exception.
-
 Trace.cs Store.Places: statement
     catch (WasmTrap)
     The function was translated once already, and this time with all the fuel and room that there is. If it fails all the same, an error has one place less, and no other error in its stead.
