@@ -44,7 +44,7 @@ namespace WasmCore
         }
 
         // A sum of the validator's code. tools/forms.py writes it, and nobody has to remember a number.
-        const int Validator = 0x3A9D8A;
+        const int Validator = 0x1E8E3B;
 
         // The parts that this app has or lacks.
         const int Parts = 0
@@ -150,7 +150,7 @@ namespace WasmCore
             return module;
         }
 
-        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start. Call it when the module has started, which you read with <see cref="Read(string, int, byte[])"/>: of the older ones only the newest stays, so two bad versions in a row would push the last good one out. When a newer one is there that the game takes, nothing is written: the slower of two downloads may be the older one. The module reads its functions out of the array later, so do not change the array.
+        /// <summary>Reads the module in a file that was downloaded and keeps the file for the next start. Call it when the module has started, which you read with <see cref="Read(string, int, byte[])"/>: of the older ones only the newest stays, so two bad versions in a row would push the last good one out. When a newer one is there that the game takes, nothing is written: the slower of two downloads may be the older one. Neither is a file that is there already. Another file under a version that is there takes the place of that one and of the one before, so give each file a version of its own. The module reads its functions out of the array later, so do not change the array.
         /// An exception of the file system, an IOException or UnauthorizedAccessException such as for a full disk, passes to you; then use <see cref="Read"/>.</summary>
         /// <param name="last">As for <see cref="Find"/>: a kept file above it does not count as newer and goes.</param>
         public Module Keep(string name, int version, byte[] file, int last = int.MaxValue)

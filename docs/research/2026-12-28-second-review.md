@@ -129,6 +129,8 @@ Without the resumes the second line takes 269 ms, so 2,000 resumes took 8.0 s fo
 
 **Shown** for the number; the harm needs a fault of the validator in those files, which this review did not find.
 
+**Repaired.** `tools/forms.py` finds each part of `partial class Validator` by itself, with the members of other classes that it uses, such as `TypeList.Fits`. `test/Versions/validator.py` changes a rule in each of the seven files and looks for another number.
+
 ### 5. A script engine with other shapes than `guest.h` brings exceptions out that are no `WasmTrap`
 
 **What goes wrong.** `ScriptHost.Take` takes the exports of the engine by their names, and looks neither at their types nor whether there is a memory; an engine file from a server with one function of another type makes `First`, `Run`, `Call` and `Update` throw `ArgumentException` or `NullReferenceException` at the game.
@@ -243,6 +245,8 @@ Keep 2 once more:    m.0(v2,mark checked)  Find(last=1)=none
 ```
 
 **Shown.**
+
+**Repaired.** `Keep` writes nothing when this very file is the newest one that is there. The rule `TwoStay` of `proof/Loader.tla` holds for each version that `Keep` finds now, and breaks without the repair. Another file under the same number still takes the place of both: the comment of `Keep` says so.
 
 ### 11. A script engine that passes for the one of the package changes a global of another module
 
@@ -540,7 +544,7 @@ Only read, never run, because no Unity was there: `unity/Components/UnityHttp.cs
 
 ## The part trusted least
 
-1. **`Instance.Restore` and `SavedStart` where a module holds something that is not its own**: an imported memory, table or global. Three findings (2, 6, 7) came from one afternoon there, the model of `proof/` has no imports, and each fault of this kind is one that the app meets at every later start.
+1. **`Instance.Restore` and `SavedStart` where a module holds something that is not its own**: an imported memory, table or global. Three findings (2, 6, 7) came from one afternoon there, the model of `proof/` has no imports, and each fault of this kind is one that the app meets at every later start. *Repaired since, findings 2, 6 and 7, by a rule instead of case by case: a state has only what is the instance's alone, and comes back whole or not at all.*
 2. **The root set of the collector for translated modules** (`LoweredHeap.cs:84-93`). Findings 18 and 19 are both "a live reference lies where `Clean` does not look", and both came from reading, not from the fuzz. Any other place the tool or a host keeps a reference outside `Store.Stack` and the `own.variables` list — an exception payload across a pause, a stack owned by a heap object, an exported mutable global the game sets — is another such case, and was not tried.
 3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part.
 4. **`UnityHttp` on real platforms.** The core checks an address as text. What leaves the device is decided by Unity's parser, by how it follows a redirect in a browser, and by its cookies, and no test here sees them (finding 13).
