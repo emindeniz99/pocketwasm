@@ -27,7 +27,7 @@ wasm-tools parse -o "$out/alone.wasm" - <<< '(module (import "app" "move" (func 
 wasm-tools parse -o "$out/speaks.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "app" "open" (func (param i32 i32 i32 i32) (result i32))) (import "app" "exit" (func $exit (param i32)))
   (memory (export "memory") 1) (data (i32.const 0) "last wordsa\nb\nc\nbad\n") (func $say (param i32 i32 i32) (drop (call $move (local.get 0) (local.get 1) (local.get 2) (i32.const 1) (i64.const -1))))
   (func (export "words") (call $say (i32.const 1) (i32.const 0) (i32.const 10))) (func (export "ends") (call $say (i32.const 1) (i32.const 0) (i32.const 10)) (call $exit (i32.const 1)))
-  (func (export "lines") (call $say (i32.const 1) (i32.const 10) (i32.const 6))) (func (export "error") (call $say (i32.const 2) (i32.const 16) (i32.const 4)))
+  (func (export "breaks") unreachable) (func (export "lines") (call $say (i32.const 1) (i32.const 10) (i32.const 6))) (func (export "error") (call $say (i32.const 2) (i32.const 16) (i32.const 4)))
   (func (export "long") (memory.fill (i32.const 100) (i32.const 120) (i32.const 10001)) (call $say (i32.const 1) (i32.const 100) (i32.const 10001))))'
 wasm-tools parse -o "$out/ends.wasm" - <<< '(module (import "app" "exit" (func $exit (param i32))) (memory (export "memory") 1) (func (export "_start") (call $exit (i32.const 1))))'
 # A program that is over at once, without _initialize, and a module with 40 long names.

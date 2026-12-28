@@ -957,6 +957,13 @@ static class Program
         Frames(1);
         const string ended = "could not call _start: Exit: the program ended itself with 1";
         Is("a program that cannot ask for a file", Lines(), "Error: WebAssembly: ends: " + ended);
+        // A trap has nothing to do with a file, and a game with a Make knows what it gives.
+        Make("speaks", "", "breaks");
+        Frames(1);
+        Is("a trap", Lines().Contains("did it want a file"), false);
+        Make("speaks", "", "ends").Make = (module, imports, store) => new Instance(module, imports, store);
+        Frames(1);
+        Is("a program with a Make", Lines().Contains("did it want a file"), false);
         // One of WASI, for which the game brings the functions.
         WasmBehaviour b = Make("nofile", "", "_start");
         b.Imports.Add("wasi_snapshot_preview1", "path_open", "iiiiillii:i", c => 44);
