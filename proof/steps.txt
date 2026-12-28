@@ -1,0 +1,85 @@
+# Which line of C# each step of a model is: MODEL STEP | file | the code. run.py fails when that code is gone, or when a step has no line here.
+# A step that is not here for a reason of its own has "-" as its file, and the reason.
+
+Saving Start | samples/scripts/host/DemoGame.cs | Try(ReadBag);
+Saving Start | samples/scripts/host/DemoGame.cs | string kept = Load("demo.player");
+Saving Start | samples/scripts/host/UnityGame.cs | mine.Lock(0, 1);
+Saving Begin | samples/scripts/host/EventHost.cs | script.MayWait = true; GoOn(Kept());
+Saving Ask | samples/scripts/host/EventHost.cs | Given kept = Kept(); if (!IsNew(kept, id)) return false;
+Saving Ask | samples/scripts/host/EventHost.cs | if (Array.IndexOf(kept.ids, id) >= 0) return false; GoOn(kept);
+Saving Note | samples/scripts/host/EventHost.cs | kept.giving = name + "/" + giving; kept.open = items;
+Saving Note | samples/scripts/host/EventHost.cs | kept.last = told.ToArray(); Save("/given", game.Write(kept), false); Finish(kept);
+Saving Give | samples/scripts/host/EventHost.cs | game.Give(kept.giving, kept.open);
+Saving Give | samples/scripts/host/DemoGame.cs | if (Array.IndexOf(owned.given, giving) >= 0) return;
+Saving Give | samples/scripts/host/DemoGame.cs | owned.given = More(given, giving);
+Saving Close | samples/scripts/host/EventHost.cs | kept.open = new Item[0]; try { Save("/given", game.Write(kept), false); } catch (Exception) { }
+Saving Over | samples/scripts/host/EventHost.cs | Give(kept, "reward/" + id, items); return true;
+Saving Other | samples/scripts/host/DemoGame.cs | if (changed) Try(Keep);
+Saving Find | samples/scripts/host/UnityGame.cs | texts.Remove(key); versions.Remove(key); to.Keep(FileOf(key), next, Dressed(text), next);
+Saving Find | samples/scripts/host/UnityGame.cs | to.Flush(true); held[i] = File.OpenRead(file);
+Saving Find | src/WasmCore/TwoPlaces.cs | Find(path, takes, true, out int good, out int there);
+Saving Certain | src/WasmCore/TwoPlaces.cs | if (good >= 0) KeptFile.Flush(path + "." + good);
+Saving Create | src/WasmCore/KeptFile.cs | var to = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 1);
+Saving Write | src/WasmCore/KeptFile.cs | to.Write(bytes, 0, bytes.Length);
+Saving Flush | src/WasmCore/KeptFile.cs | to.Flush(true);
+Saving Undo | src/WasmCore/KeptFile.cs | catch (Exception e) { Delete(path);
+Saving Undo | samples/scripts/host/DemoGame.cs | owned.given = given; owned.bag = bag; owned.coins = coins; throw;
+Saving Drop | src/WasmCore/TwoPlaces.cs | if (With.SavedStarts && !keepsOlder || good < 0 || there >= version) File.Delete(path + "." + (1 - place));
+Saving Saved | samples/scripts/host/UnityGame.cs | versions[key] = next; texts[key] = text;
+Saving Killed_ | - | the system ends the app
+Saving Dark | - | the battery dies
+
+Loader Start | src/WasmCore/Loader.cs | const int Parts = 0
+Loader FindIt | src/WasmCore/Loader.cs | if (found < version || found > last) return false;
+Loader FindIt | src/WasmCore/Loader.cs | module = Read(name, found, file, Validate && mark != Checked);
+Loader FindIt | src/WasmCore/TwoPlaces.cs | place = b == null || a != null && versionA > versionB ? 0 : 1;
+Loader Keep | src/WasmCore/Loader.cs | Module module = Read(name, version, file);
+Loader Keep | src/WasmCore/Loader.cs | if (Validate) checkedNow = Checked;
+Loader Lock | src/WasmCore/TwoPlaces.cs | held.Lock(0, 1);
+Loader Look | src/WasmCore/TwoPlaces.cs | Find(path, takes, true, out int good, out int there);
+Loader Look | src/WasmCore/TwoPlaces.cs | catch (Exception e) when (!writes && KeptFile.IsOfFiles(e))
+Loader Certain | src/WasmCore/TwoPlaces.cs | KeptFile.Flush(path + "." + good); if (good >= 0 && there > version && there <= last) return;
+Loader Create | src/WasmCore/TwoPlaces.cs | int place = good == 0 ? 1 : 0; KeptFile.Write(path + "." + place, version, mark, file);
+Loader Write | src/WasmCore/KeptFile.cs | to.Write(bytes, 0, bytes.Length);
+Loader Flush | src/WasmCore/KeptFile.cs | to.Flush(true);
+Loader Undo | src/WasmCore/KeptFile.cs | catch (Exception e) { Delete(path);
+Loader Drop | src/WasmCore/TwoPlaces.cs | if (With.SavedStarts && !keepsOlder || good < 0 || there >= version) File.Delete(path + "." + (1 - place));
+Loader Kill | - | the system ends the app
+Loader Dark | - | the battery dies
+
+Waiting Go | src/WasmCore/Pause.cs | if (x.IsWaiting) return false;
+Waiting Go | src/WasmCore/Pause.cs | return standing == null || standing == x || AnyOrder || standing.Waits != null && (x == null || x.At < 0);
+Waiting Go | src/WasmCore/Pause.cs | int moved = MakeRoom(x);
+Waiting Go | src/WasmCore/Pause.cs | x.Before = standing; standing = x;
+Waiting Go | src/WasmCore/Pause.cs | y.Apart = apartCount; apart[apartCount++] = y; Free(y);
+Waiting Give | src/WasmCore/Pause.cs | Pending p = x.Waits; x.Waits = null; Give(p, x.At);
+Waiting Give | src/WasmCore/Pause.cs | Array.Copy(p.Results, 0, Stack, at, p.Results.Length);
+Waiting Hold | src/WasmCore/Pause.cs | if (x.IsWaiting) { Hold(x); return false; }
+Waiting Slice | src/WasmCore/Pause.cs | if (depth > x.Bottom) { Hold(x); return false; }
+Waiting Asks | src/WasmCore/Store.cs | long r = f.Host(new Call(this, caller, f.Type, at));
+Waiting AsksLater | src/WasmCore/Pause.cs | return running.Waits = running.Waits ?? new Pending(type, at - running.At);
+Waiting StopsOther | src/WasmCore/Pause.cs | Fail.State("a module of the store is running"); Leave(x);
+Waiting Trap | src/WasmCore/Pause.cs | if (!stays) Leave(x);
+Waiting End | src/WasmCore/Pause.cs | Results(f, x.At, results); x.results = results; return true;
+Waiting Stop | src/WasmCore/Pause.cs | Together(x); } Forget(x);
+Waiting Stop | src/WasmCore/Pause.cs | if (standing == x) standing = x.Before;
+Waiting Stop | src/WasmCore/Pause.cs | if (y.Before == x) y.Before = x.Before;
+Waiting Looks | src/WasmCore/Pause.cs | lock (this) { if (Results != null) Fail.State("the results are there already"); Results = results; }
+Waiting Sets | - | the second half of Looks, for the fault "a race"
+
+Stacks New | src/WasmCore/Stacks.cs | int i = next; while (i < all.Length && all[i] != null) i++;
+Stacks Resume | src/WasmCore/Stacks.cs | if (one.IsOpen) Fail.Trap("the stack runs already");
+Stacks Resume | src/WasmCore/Stacks.cs | if (p != null && !p.IsHere(this)) { frames[d * 3 + 1] = 9; return true; }
+Stacks Resume | src/WasmCore/Stacks.cs | if (p != null) Give(p, fp + 1);
+Stacks Suspend | src/WasmCore/Stacks.cs | Stands(d, fp + f.Frame, 4);
+Stacks Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
+Stacks Ends | src/WasmCore/Stacks.cs | internal void Remove(One one)
+Stacks GivesUp | src/WasmCore/Stacks.cs | if (one.IsOpen) Fail.Trap("the stack runs"); c.Spend(20); Remove(one);
+Stacks WaitsForAny | src/WasmCore/Stacks.cs | if (came == 0) Fail.Trap("no stack waits for the game"); if (came == 1) c.Wait().Group = this;
+Stacks Falls | src/WasmCore/Pause.cs | Lost(frames, x.Bottom * 3, depth * 3, Stack, 0);
+Stacks Falls | src/WasmCore/Stacks.cs | if (one != null) group.Remove(one);
+Stacks Done | src/WasmCore/Pause.cs | Results(f, x.At, results); x.results = results; return true;
+Stacks Slice | src/WasmCore/Pause.cs | if (depth > x.Bottom) { Hold(x); return false; }
+Stacks Run | src/WasmCore/Pause.cs | if (Group != null && Results == null && Group.Came() != 1) Results = new long[0];
+Stacks StopAll | src/WasmCore/Stacks.cs | if (one != null && !one.IsOpen) Remove(one);
+Stacks Answers | src/WasmCore/Pause.cs | lock (this) { if (Results != null) Fail.State("the results are there already"); Results = results; }

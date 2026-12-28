@@ -203,7 +203,8 @@ sealed class Writer
     int TypeNumber(FuncType f) => types[f.Id];
 
     /// <summary>The whole file.</summary>
-    public string Write(string space)
+    /// <param name="when">Symbols of C#: the file is empty without them. Null: it asks for WASM_COMPILED.</param>
+    public string Write(string space, string? when = null)
     {
         var body = new StringBuilder();
         var parts = new List<StringBuilder> { new() };
@@ -265,7 +266,9 @@ sealed class Writer
         int most = m.Types.Length == 0 ? 0 : m.Types.Max(t => t.Results.Length);
 
         all.Append(
-            "// Made by tools/to-csharp. Do not change it by hand.\n#if !WASM_COMPILED\n#error Add WASM_COMPILED to the scripting define symbols of the game: without it the core has no place for the functions of this file.\n#else\n#pragma warning disable\nusing System;\n"
+            "// Made by tools/to-csharp. Do not change it by hand.\n"
+                + (when == null ? "" : "#if " + when + "\n")
+                + "#if !WASM_COMPILED\n#error Add WASM_COMPILED to the scripting define symbols of the game: without it the core has no place for the functions of this file.\n#else\n#pragma warning disable\nusing System;\n"
         );
         for (int i = 0; i < parts.Count; i++)
             all.Append($"using static {space}.{name}_{i};\n");
@@ -318,7 +321,7 @@ sealed class Writer
                 )
                 .Append(parts[i])
                 .Append("\t}\n");
-        all.Append("}\n#endif\n");
+        all.Append(when == null ? "}\n#endif\n" : "}\n#endif\n#endif\n");
         return all.ToString();
     }
 
@@ -417,7 +420,7 @@ sealed class Writer
             Pay();
 
             // .NET sets them all to 0 at each call, and clang the ones that it keeps. The interpreter pays the same.
-            starts[0] += locals.Count + slots.Count >> 3;
+            int variables = locals.Count + slots.Count >> 3;
             // At least what clang takes on x64 and ARM64, with -O3 and -Os: bench/stack.py compares. In a long function it keeps more than the variables, such as places in the memory and what it took over from functions that it calls.
             int frame = WasmCore.Store.Least + 12 * (locals.Count + slots.Count);
             frame += Math.Min(600, 2 * total);
@@ -448,12 +451,19 @@ sealed class Writer
             foreach (var group in slots.GroupBy(x => x[0]))
                 Line($"{Sharp("ilfd"["jkuv".IndexOf(group.Key)])} {string.Join(", ", group)};");
             foreach (string x in lines)
-                Line(Start.Replace(x, m => starts[int.Parse(m.Groups[1].Value)].ToString()));
+                Line(Start.Replace(x, m =>
+                    {
+                        int i = int.Parse(m.Groups[1].Value);
+                        return (Half(starts[i]) + (i == 0 ? variables : 0)).ToString();
+                    }));
             r.Append("\t\t\t}\n\t\t}\n");
             Text = r.ToString();
         }
 
         // ---- fuel: the instructions from here to the next label, all at once
+
+        // Two instructions are one step. The interpreter does most of them in pairs, so a script takes about as many steps in Unity's editor, which interprets it, as on a phone that has it as C#, and one limit fits both.
+        static int Half(int instructions) => instructions + 1 >> 1;
 
         // What a start costs is known at the end of the loop.
         static readonly System.Text.RegularExpressions.Regex Start = new("#(\\d+)#");
@@ -486,7 +496,7 @@ sealed class Writer
                 payer.Small += pay;
             }
             else
-                lines[payAt] += $" s.Fuel -= {pay};";
+                lines[payAt] += $" s.Fuel -= {Half(pay)};";
             lines[payAt] = lines[payAt].Trim();
             pay = 0;
         }

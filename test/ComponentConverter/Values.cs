@@ -652,6 +652,16 @@ static class ValueTests
             "a stream for a game that knows the functions"
         );
         Order(Program.Convert(tool, true, File.ReadAllBytes(Path.Combine(folder, "order.wasm"))));
+        byte[] ForOneThatKnows(string name)
+        {
+            return Program.Convert(tool, true, File.ReadAllBytes(Path.Combine(folder, name + ".wasm")));
+        }
+        Known.Test(ForOneThatKnows("known"), Same, Error);
+        Same(
+            Error(() => ForOneThatKnows("late-text")).Split(':').Last().Trim(),
+            "an async function that gives a text or a list",
+            "a text of an async function for a game that knows it"
+        );
         Edges(Get("edges"));
         Leaks(component);
         Uses(Get("uses", "things"));

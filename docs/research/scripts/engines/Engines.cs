@@ -1,5 +1,5 @@
 // engines NAME FILE.wasm SCRIPT [WASI.wasm FOLDER ARGUMENTS...]: the nine games in one engine. SCRIPT goes in as input, or with WASI.wasm (plugins/wasi) all files of FOLDER are there and ARGUMENTS name one.
-// The script prints "go" before each game and its name and result behind it, three times. A name with "saved" in it: from a state that Save gave. Prints for each the best time, and before them the time to read the module, the time to the first line, and what the store holds in the end.
+// The script prints "go" before each game and its name and result behind it, three times. A name with "saved" in it: from a state that Save gave. Prints for each the best time and the steps, and before them the time to read the module, the time to the first line, and what the store holds in the end.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -14,6 +14,9 @@ static class Engines
     static readonly List<string> order = new List<string>();
     static readonly Dictionary<string, double> best = new Dictionary<string, double>();
     static double first = -1;
+    static readonly Dictionary<string, long> steps = new Dictionary<string, long>();
+    static Store running;
+    static long left;
 
     static void Say(int stream, byte[] bytes)
     {
@@ -32,8 +35,10 @@ static class Engines
                     if (!best.TryGetValue(one, out double old))
                         order.Add(one);
                     best[one] = old == 0 ? now : Math.Min(old, now);
+                    steps[one] = left - running.Fuel;
                 }
                 // Not after each piece: some engines write a line in four.
+                left = running.Fuel;
                 watch.Restart();
             }
     }
@@ -50,7 +55,7 @@ static class Engines
             Console.WriteLine("  as C#: this is another file");
 #endif
         double read = watch.Elapsed.TotalMilliseconds;
-        var limits = new Limits { Bytes = 1L << 30, Fuel = long.MaxValue / 4 };
+        var limits = new Limits { Bytes = 1L << 30, Fuel = long.MaxValue / 4, Depth = int.Parse(Environment.GetEnvironmentVariable("DEPTH") ?? "8192") };
         Store store;
         long held;
         int code;
@@ -71,7 +76,7 @@ static class Engines
             services.WriteFile("script", script);
             watch.Restart();
             Instance program = services.Start(module, new Module(File.ReadAllBytes(a[3])), limits: limits);
-            store = program.Store;
+            running = store = program.Store;
             code = Services.Run(program);
             held = program.Memory.BytesHeld;
             services.Close();
@@ -89,7 +94,7 @@ static class Engines
                     return script.AsSpan(at - n, n).ToArray();
                 },
             };
-            store = new Store(limits);
+            running = store = new Store(limits);
             watch.Restart();
             // An engine of plugins/guests/guest.h, without a class of the game.
             Imports imports = wasi.AddTo(new Imports(), module)
@@ -104,6 +109,7 @@ static class Engines
                 .Add("guest", "leave", "i:", c => 0)
                 .Add("guest", "call", "iiiii:i", c => 0)
                 .Add("guest", "answer", "i:", c => 0)
+                .Add("guest", "leave", "i:", c => 0)
                 .Add("guest", "seed", ":i", c => 1);
             var program = new Instance(module, imports, store);
             if (program.Export("guest_run") == null)
@@ -118,7 +124,7 @@ static class Engines
                 {
                     byte[] state = program.Save();
                     Console.WriteLine("  a saved start has " + state.Length / 1024 + " KB");
-                    store = new Store(limits);
+                    running = store = new Store(limits);
                     watch.Restart();
                     program = Instance.Continue(state, module, imports, store);
                     program.Call("guest_forget");
@@ -149,6 +155,7 @@ static class Engines
             all.Append(one.Split(' ')[0]).Append(' ').Append(best[one].ToString("0.0")).Append("  ");
         }
         Console.WriteLine(a[0] + ": read " + read.ToString("0.0") + " ms, to the first line " + first.ToString("0.0") + ", " + store.BytesUsed / 1024 + " KB of which it wrote to " + held / 1024 + " KB, ends with " + code + "\n  " + all + " mean " + Math.Exp(sum / Math.Max(1, order.Count)).ToString("0.0"));
+        Console.WriteLine("  steps, thousands: " + string.Join("  ", order.ConvertAll(one => one.Split(' ')[0] + " " + steps[one] / 1000)));
         // For a check: name and result.
         Console.WriteLine("  " + string.Join(";", order));
         return code;

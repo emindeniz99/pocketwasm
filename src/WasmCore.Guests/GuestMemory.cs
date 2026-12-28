@@ -49,9 +49,9 @@ namespace WasmCore.Generated
             this.host = host;
         }
 
-        static Exception Second()
+        static void Second()
         {
-            return new InvalidOperationException(
+            Fail.State(
                 "this GuestHost has a plugin already, whose objects another one could reach; make a new GuestHost for each instance"
             );
         }
@@ -65,7 +65,7 @@ namespace WasmCore.Generated
         public void Add(Imports imports, string at, string type, string list, GuestCode code)
         {
             if (caller != null)
-                throw Second();
+                Second();
             string start = type == null ? "" : "[method]" + type + ".";
             string[] lines = list.Split('\n');
             for (int i = 0; i < lines.Length && list != ""; i++)
@@ -126,7 +126,7 @@ namespace WasmCore.Generated
             if (instance == caller)
                 return;
             if (caller != null)
-                throw Second();
+                Second();
             caller = instance;
             memory = instance.Memory;
             realloc = null;
@@ -140,10 +140,7 @@ namespace WasmCore.Generated
         {
             long bytes = (long)(uint)count * size;
             if ((taken += bytes) > host.MostBytes)
-                throw new WasmTrap(
-                    TrapKind.Limit,
-                    "the arguments of one call take more than " + host.MostBytes + " bytes"
-                );
+                Fail.Limit("the arguments of one call take more than " + host.MostBytes + " bytes");
             Spend(bytes >> 2);
         }
 
@@ -277,10 +274,7 @@ namespace WasmCore.Generated
                 if (realloc == null || realloc.Signature != "iiii:i")
                 {
                     realloc = null;
-                    throw new WasmTrap(
-                        TrapKind.Unlinkable,
-                        "the guest exports no cabi_realloc, so it cannot get a text or a list"
-                    );
+                    Fail.Unlinkable("the guest exports no cabi_realloc, so it cannot get a text or a list");
                 }
             }
             four[2] = align;
@@ -355,7 +349,7 @@ namespace WasmCore.Generated
         {
             length = Encoding.UTF8.GetByteCount(NotNull(text, "a string"));
             if (length > letters.Length)
-                letters = new byte[Math.Max(length, 1024)];
+                letters = new byte[Ints.Max(length, 1024)];
             Encoding.UTF8.GetBytes(text, 0, text.Length, letters, 0);
             int to = Room(length, 1, 1);
             memory.Write(to, new ReadOnlySpan<byte>(letters, 0, length));
@@ -399,10 +393,7 @@ namespace WasmCore.Generated
             else
             {
                 if (count >= host.MostObjects)
-                    throw new WasmTrap(
-                        TrapKind.Limit,
-                        "the guest holds " + host.MostObjects + " objects and lets none go"
-                    );
+                    Fail.Limit("the guest holds " + host.MostObjects + " objects and lets none go");
                 if ((count + 1) * 2 > objects.Length)
                     Grow();
                 // Behind the last one that this guest got, also before it was saved. The places in use are fewer than the free ones, so this looks at two for each object, all in all.
@@ -462,7 +453,7 @@ namespace WasmCore.Generated
         {
             if (isWarned)
                 return;
-            if (count < Math.Max(100, host.MostObjects / 10))
+            if (count < Ints.Max(100, host.MostObjects / 10))
                 return;
             isWarned = true;
             var counts = new Dictionary<string, int>();

@@ -183,7 +183,7 @@ namespace WasmCore
                 return reference;
 #else
             if (reference == 0 || type == Type.Extern
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
                     && Store.Object(reference) == null
 #endif
             )

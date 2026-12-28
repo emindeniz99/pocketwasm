@@ -101,6 +101,12 @@ static class Program
             fuel = "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?";
         var few = new Limits { Fuel = 10000000 };
         Instance i = Make(few);
+        i.Prepare();
+        int twice = 0;
+        foreach (Extern one in i.Items[0])
+            if (one is Function { Host: not null, Code: not null })
+                twice++;
+        Is("functions that are C# and that Prepare translated", twice, 0);
         Is("endless", Try(i, "endless"), fuel);
         Is("endless2", Try(i, "endless2", 1), fuel);
         Is("endless3", Try(i, "endless3"), fuel);
@@ -353,7 +359,7 @@ static class Program
             Is(one.Item1, q.Call(one.Item1, one.Item2), p.Call(one.Item1, one.Item2));
             double r = (double)Used(q, one.Item1, one.Item2) / Used(p, one.Item1, one.Item2);
             Console.WriteLine("fuel of " + one.Item1 + ": " + r.ToString("F2") + " of what the interpreter takes");
-            Is(one.Item1 + " takes about as much fuel", r > 0.5 && r < 2.2, true);
+            Is(one.Item1 + " takes about as much fuel", r > 0.45 && r < 1.4, true);
         }
         Console.WriteLine(right + " right, " + wrong + " wrong");
         return wrong > 0 ? 1 : 0;

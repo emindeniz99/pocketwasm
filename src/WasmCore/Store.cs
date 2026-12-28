@@ -258,12 +258,23 @@ namespace WasmCore
             return bytes;
         }
 
-        // Lets the code of all functions go.
+#if !WASM_NO_SNAPSHOTS
+        // Lets the code of all functions go that a compiler made. That of resume and suspend stands in no file, and has no global.
         internal void Remake()
         {
             for (int i = 1; i < functionCount; i++)
-                Take(-Drop(Functions[i]));
+            {
+                Function f = Functions[i];
+#if !WASM_NO_STACKS
+                if (f.Home?.Group != null)
+                    continue;
+#endif
+                Take(-Drop(f));
+                if (f.Home != null)
+                    f.Home.Kept = null;
+            }
         }
+#endif
 
 #if !WASM_NO_SERVICES
         // The steps that a C# function may use which a module called: those of the next frames too.
@@ -465,7 +476,7 @@ namespace WasmCore
                 compiled = active;
 #endif
 #if !WASM_NO_PAUSE
-                if (inside && Fuel > 0)
+                if (inside)
                     Keep(slice, all);
 #endif
                 GoBack(thread, from, ref visit);
@@ -493,7 +504,7 @@ namespace WasmCore
 #if !WASM_NO_FUNCTION_REFERENCES
                 if (n < arguments.Length && Type.IsReference(parameters[i]))
                     Admit(arguments[n], parameters[i]);
-#elif WASM_LOWERED
+#elif !WASM_NO_LOWERED && !WASM_NO_PIECES
                 // C# got it from a module, which may have named a number as this type: Bridge.cs in plugins/languages.
                 if (n < arguments.Length && parameters[i] == Type.Func && (ulong)arguments[n] >= (ulong)functionCount)
                     Fail.Trap("not a reference to a function");
@@ -528,7 +539,7 @@ namespace WasmCore
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)
                 Collect(at + n);
-#elif WASM_LOWERED
+#elif !WASM_NO_LOWERED && !WASM_NO_PIECES
             if (untilSweep < 0 && nesting == 0)
                 Sweep(at + n);
 #endif
@@ -568,7 +579,7 @@ namespace WasmCore
 #if !WASM_NO_GC
             if (crowded)
                 Collect(end);
-#elif WASM_LOWERED
+#elif !WASM_NO_LOWERED && !WASM_NO_PIECES
             if (untilSweep < 0)
                 Sweep(end);
 #endif
@@ -705,7 +716,7 @@ namespace WasmCore
         // False when the registers have grown: the main loop has to begin anew with them. After a tail call it does so in any case.
         bool Same(long[] had, Function f, int pc, int fp)
         {
-            if (had == Stack || pc == 0)
+            if (had == Stack || With.TailCalls && pc == 0)
                 return true;
             Stay(f, pc, fp);
             again = true;

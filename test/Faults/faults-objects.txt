@@ -362,7 +362,7 @@ Store.cs
 
 an exception that C# keeps does not keep its objects
 Exceptions.cs
-< { e.Held = Hold(Reference(x, frames[frame + 2])); break; }
+< { held = Hold(Reference(x, at)); break; }
 > break;
 
 exceptions that a module caught stay until .NET collects
@@ -527,8 +527,8 @@ Store.cs
 
 nobody owns a stack
 Stacks.cs
-< Find(c.Int(0)).Owner = (owner & 1) == 0 ? owner : 0;
-> Find(c.Int(0));
+< one.Owner = (owner & 1) == 0 ? owner : 0;
+> { }
 
 a stack always counts as reached
 Stacks.cs
@@ -542,8 +542,8 @@ Stacks.cs
 
 a whole number owns a stack and is never reached
 Stacks.cs
-< Find(c.Int(0)).Owner = (owner & 1) == 0 ? owner : 0;
-> Find(c.Int(0)).Owner = owner;
+< one.Owner = (owner & 1) == 0 ? owner : 0;
+> one.Owner = owner;
 
 what a stack has in its registers is collected
 Stacks.cs

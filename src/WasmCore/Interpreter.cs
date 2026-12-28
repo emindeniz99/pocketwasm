@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace WasmCore
 {
@@ -65,6 +66,15 @@ namespace WasmCore
 
         void Compile(Function f)
         {
+            KeptCode kept = f.Home.Kept;
+            FunctionCode made = kept == null ? null : Volatile.Read(ref kept.All[f.Number]);
+            if (made != null)
+            {
+                Spend(made.Steps);
+                Take(made.Code.Length * 8L, "code");
+                f.Take(made);
+                return;
+            }
             // One that needed much, or that failed, is not kept.
             Compiler c = compiler ?? new Compiler(this);
             compiler = null;
@@ -83,7 +93,12 @@ namespace WasmCore
         internal void Prepare(Function f)
         {
             Refuel();
+#if WASM_COMPILED || WASM_BROWSER
+            // One that runs as C#, or in the browser, needs no cells.
             if (f.Code == null && f.Host == null)
+#else
+            if (f.Code == null)
+#endif
                 Compile(f);
         }
 
@@ -141,7 +156,7 @@ namespace WasmCore
             long[] s = Stack;
             long to = (uint)s[at],
                 from = (uint)s[at + 1],
-                size = op == Op.TableGrow || op == Op.MemoryDiscard ? from : (uint)s[at + 2];
+                size = op == Op.TableGrow || With.Memories && op == Op.MemoryDiscard ? from : (uint)s[at + 2];
             const string memory = "out of bounds memory access",
                 table = "out of bounds table access";
 #if !WASM_NO_MEMORIES
@@ -279,19 +294,24 @@ namespace WasmCore
                         fp = frames[depth * 3 + 2];
                     if (Called(to, handedAt, f, pc, fp, bottom))
                     {
-                        if (pc > 0)
-                            Stay(f, pc, fp);
-                        else if (depth == bottom)
-                            return;
-                        else
+#if !WASM_NO_TAIL_CALLS
+                        // Its function is over.
+                        if (pc == 0)
+                        {
+                            if (depth == bottom)
+                                return;
                             depth--;
+                        }
+                        else
+#endif
+                            Stay(f, pc, fp);
                     }
 #if !WASM_NO_PAUSE
                     else if (Waits)
                     {
                         again = false;
                         // After a tail call the function is over, so its caller goes on when the result is there.
-                        if (pc > 0)
+                        if (!With.TailCalls || pc > 0)
                             Pause(f, pc, fp);
                         return;
                     }
@@ -1359,8 +1379,10 @@ namespace WasmCore
         int Rare(int pc, int fp, Function f, int[] m)
 #endif
         {
-            Ins i = Cell.Read(f.Code, pc),
-                more = Cell.More(f.Code, pc + 1);
+            Ins i = Cell.Read(f.Code, pc);
+#if !WASM_NO_SIMD || !WASM_NO_GC
+            Ins more = Cell.More(f.Code, pc + 1);
+#endif
             long[] s = Stack;
             At(f, pc);
             pc++;

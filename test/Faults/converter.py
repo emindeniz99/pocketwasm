@@ -28,14 +28,14 @@ sdk = Path(os.path.realpath(shutil.which("dotnet"))).parent
 csc = sorted(sdk.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = [x for x in sorted(sdk.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1].glob("*.dll")]
 JOIN, HOST, test = project / "plugins/components/join", project / "plugins/components/host", project / "test"
-FILES = [JOIN / x for x in ("join.c", "runtime.c", "tasks.c", "game.c")] + [HOST / x for x in ("ConvertedComponent.cs", "ComponentTasks.cs", "ComponentConverter.cs")]
+FILES = [JOIN / x for x in ("join.c", "runtime.c", "tasks.c", "game.c")] + [HOST / x for x in ("ConvertedComponent.cs", "ComponentConverter.cs")]
 CODE = {f.name: f.read_text() for f in FILES}
 SETTINGS = '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}'
 CONVERTER = test / "ComponentConverter"
 PROGRAMS = {
     "official": ("NET;WASM_CONVERTED;WASM_PROPOSALS", [test / "Components/Program.cs", test / "Components/Host.cs"]),
-    "programs": ("NET;WASM_CONVERTED", [CONVERTER / (x + ".cs") for x in ("Program", "Values", "Programs", "Hurt")]),
-    "http": ("NET;WASM_CONVERTED", [*(test / "WasiHttp").glob("*.cs"), test / "Safety/Build.cs", HOST / "WasiHttp.cs"]),
+    "programs": ("NET;WASM_CONVERTED", [CONVERTER / (x + ".cs") for x in ("Program", "Values", "Known", "Programs", "Hurt")]),
+    "http": ("NET;WASM_CONVERTED", [*(test / "WasiHttp").glob("*.cs"), test / "Safety/Build.cs"]),
     "attack": ("NET;WASM_COMPONENTS;WASM_NO_ASYNC", [*(test / "AttackJoin").glob("*.cs"), *(project / "src/WasmCore.Components").glob("*.cs")]),
 }
 

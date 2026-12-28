@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh [js]: wasi:http 0.2 and 0.3 with the plugins of plugins/components and host/WasiHttp.cs: what the rules stop, damaged files, the official tests that need no server, and a Rust program with the crate wstd for both versions, once with a server on this machine.
+# run.sh [js]: wasi:http 0.2 and 0.3 with the plugins of plugins/components and src/WasmCore/WasiHttp.cs: what the rules stop, damaged files, the official tests that need no server, and a Rust program with the crate wstd for both versions, once with a server on this machine.
 # js: also a program in JavaScript with fetch, which ComponentizeJS makes (npm, 150 MB). FILL=1: only makes the files, and prints their folder. WASMTIME: the program of that name, to compare what it says.
 # Needs clang with lld, wasm-tools, and for the Rust program cargo with the targets wasm32-wasip2 and wasm32-wasip3. What cannot be built is NOT TRIED.
 set -euo pipefail

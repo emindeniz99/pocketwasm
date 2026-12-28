@@ -56,4 +56,4 @@ This is the list of 2026-12-27. Each folder of attacks has a `known.txt` with th
 | your customers, on a server | [limits, turns and logs](net.md#a-server-with-plugins-of-customers), in a process or container without your secrets, with a limit of the system on memory and time |
 | anybody, on a player's device | no secrets in the app, and values that matter on your server: [what it has to do](../tools/scripts/docs/your-server.md). A player can change the app anyway |
 
-A hole? [SECURITY.md](../SECURITY.md) says what counts and where to send it.
+A hole? [SECURITY.md](../SECURITY.md) says what counts and where to send it. You want somebody else to look for a day? [A text to give them](ask-for-a-review.md).

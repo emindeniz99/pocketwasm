@@ -1,5 +1,5 @@
-#if WASM_ATOMICS
-// Atomic instructions and shared memories: what the official tests of the proposal do not look at, because it is about pausing, C# and a store with one agent.
+#if WASM_ATOMICS || TRANSLATED
+// Atomic instructions and shared memories: what the official tests of the proposal do not look at, because it is about pausing, C# and a store with one agent. TRANSLATED: test/Lower runs them with modules that tools/lower has translated.
 using System;
 using System.Diagnostics;
 using System.Threading;
@@ -17,12 +17,25 @@ static class Atomics
         }
         catch (WasmTrap e)
         {
+#if TRANSLATED
+            // The module traps itself, without words. The place of a wait in the wrong call is the core's.
+            if (says != "Begin")
+                says = "";
+#endif
             return e.Message.Contains(says) ? e.Kind.ToString() : e.Message;
         }
     }
 
+    // Whether the memory is shared and has a maximum, 3 or 1, and its name.
+    public static Func<int, string, byte[]> File = Bytes;
+
+    static Module Made(int flag, string memory = "m")
+    {
+        return new Module(File(flag, memory));
+    }
+
     // wait(at, expected, time) is 10 + what wait32 gives at at + 8, wait64 the same with 64 bits, notify(at, count), twice(at) waits two times for ever and adds 100, asks(at) calls h.
-    static byte[] Bytes(int flag, string memory = "m")
+    public static byte[] Bytes(int flag, string memory)
     {
         return new Build()
             .Type("iil", "i")
@@ -49,31 +62,59 @@ static class Atomics
             .Bytes();
     }
 
+    // A function that waits calls one of the store, which the store makes when it is needed first. Its number is in no list of the instance.
+    static void Again(Action<bool, string> check)
+    {
+        Module module = Made(3);
+        for (int i = 0; i < 2; i++)
+        {
+            var store = new Store { Now = () => 0 };
+            var memory = new Memory(store, 1, 2);
+#if !TRANSLATED
+            memory.Shared = true;
+#endif
+            var imports = new Imports().Add("e", "h", "i:i", c => 0).Add("e", "m", memory);
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+            Lowered.AddTo(imports);
+#endif
+            var one = new Instance(module, imports, store);
+            check(one.Call("wait", 0, 5, -1) == 11, "a wait in store " + i + " of one module");
+        }
+    }
+
     public static void All(Action<bool, string> check)
     {
+        Again(check);
         long clock = long.MaxValue - 5000;
         HostFunction h = c => 0;
         var store = new Store { Now = () => clock };
 #if !WASM_NO_PAUSE
         store.AnyOrder = true;
 #endif
-        var memory = new Memory(store, 1, 2) { Shared = true };
+        var memory = new Memory(store, 1, 2);
+#if !TRANSLATED
+        memory.Shared = true;
+#endif
         var imports = new Imports().Add("e", "h", "i:i", c => h(c)).Add("e", "m", memory);
         imports.Add("e", "own", new Memory(store, 1, 2));
-        var module = new Module(Bytes(3));
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+        Lowered.AddTo(imports);
+#endif
+        var module = Made(3);
         Instance one = new Instance(module, imports, store),
             other = new Instance(module, imports, store);
 
         Memory asked = store.MemoryFor(module);
         check(
-            asked.Shared
-                && asked.Pages == 1
-                && End(() =>
-                    new Instance(module, new Imports().Add("e", "h", "i:i", c => 0).Add("e", "m", asked), store)
-                ) == "returned"
+            asked.Pages == 1
+                && End(() => new Instance(module, imports.Add("e", "m", asked), store)) == "returned"
                 && store.MemoryFor(new Module(new Build().Bytes())) == null,
             "the memory that a module asks for"
         );
+
+        imports.Add("e", "m", memory);
+#if !TRANSLATED
+        check(asked.Shared, "it is shared");
 
         // The number behind the last instruction, with operands that would fit it.
         byte[] none = new Build()
@@ -85,10 +126,40 @@ static class Atomics
 
         // Who shares.
         check(
-            End(() => new Instance(new Module(Bytes(3, "own")), imports, store)) == "Unlinkable"
-                && End(() => new Instance(new Module(Bytes(1)), imports, store)) == "Unlinkable"
-                && End(() => new Instance(new Module(Bytes(1, "own")), imports, store)) == "returned",
+            End(() => new Instance(Made(3, "own"), imports, store)) == "Unlinkable"
+                && End(() => new Instance(Made(1), imports, store)) == "Unlinkable"
+                && End(() => new Instance(Made(1, "own"), imports, store)) == "returned",
             "a shared memory only where one is wanted"
+        );
+#endif
+#if !WASM_NO_WASI
+        var spawns = new Module(
+            new Build()
+                .Type("i", "i")
+                .Add(2, "wasi", "thread-spawn", 0, 0)
+                .Function(0, null, 0x20, 0, 0x10, 0)
+                .Export("f", 0, 1)
+                .Bytes()
+        );
+        check(
+            (int)new Instance(spawns, new Wasi().AddTo(new Imports(), spawns), store).Call("f", 1) == -1
+                && new Instance(
+                    spawns,
+                    new Wasi().AddTo(new Imports().Add("wasi", "thread-spawn", "i:i", c => 5), spawns),
+                    store
+                ).Call("f", 1) == 5,
+            "no thread starts, but for a game that has its own"
+        );
+#endif
+        // A memory that is not shared: nobody can wait there, and nobody is woken.
+        Instance alone = new Instance(Made(1, "own"), imports, store);
+        check(
+            End(() => alone.Call("wait", 0, 0, 0), "expected shared") == "Trap"
+                && End(() => alone.Call("wait64", 0, 1, -1), "expected shared") == "Trap"
+                && alone.Call("notify", 0, -1) == 0
+                && End(() => alone.Call("notify", 2, 1), "unaligned") == "Trap"
+                && End(() => alone.Call("notify", -8, 1), "out of bounds") == "Trap",
+            "a memory of one alone"
         );
 #if !WASM_NO_PIECES
         check(
@@ -179,6 +250,18 @@ static class Atomics
         check(x.Run(1000) && !z.Run(1000) && y.Run(1000) && x.Result + y.Result == 20, "both end, in this order");
         z.Stop();
         check(store.Notify(memory, 8) == 0, "one that was stopped is not woken");
+        // Behind one that waits at another place.
+        x = one.Begin("wait", 0, 0, -1);
+        y = other.Begin("wait", 16, 0, -1);
+        z = one.Begin("wait", 16, 0, -1);
+        x.Run(1000);
+        y.Run(1000);
+        z.Run(1000);
+        check(
+            store.Notify(memory, 24) == 2 && x.IsWaiting && y.Run(1000) && z.Run(1000) && store.Notify(memory, 24) == 0,
+            "two that came later, at another place"
+        );
+        check(store.Notify(memory, 8) == 1 && x.Run(1000) && x.Result == 10, "and then the first");
 
         // The time of the later one is over while Notify looks for them. The first one is woken all the same, or nobody ever wakes it.
         clock = 0;

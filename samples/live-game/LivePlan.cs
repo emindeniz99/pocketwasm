@@ -1,0 +1,234 @@
+// What live.json of your server says, and what this phone makes of it: which version of a plugin it runs, or none. It knows nothing of Unity. docs/live-game.md
+#nullable disable
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+#if UNITY_5_3_OR_NEWER
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+[assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
+#endif
+
+namespace LiveGame
+{
+    /// <summary>live.json. publish.mjs writes it.</summary>
+    [Serializable]
+    public sealed class Plan
+    {
+        /// <summary>1. A server that answers with something else in JSON has not switched everything off.</summary>
+        public int live;
+
+        /// <summary>No plugin runs. {"off":true} is enough: somebody can write that on a phone, at night.</summary>
+        public bool off;
+        public Line[] plugins = new Line[0];
+    }
+
+    /// <summary>One version of a plugin. A phone takes the first line of a name that is for it and that has not failed there. So the version before stands below the new one.</summary>
+    [Serializable]
+    public sealed class Line
+    {
+        public string name = "",
+            file = "";
+        public int version;
+
+        /// <summary>For how many of a hundred players.</summary>
+        public int percent = 100;
+        public bool off;
+    }
+
+    public sealed class LivePlan
+    {
+        const int Strikes = 2,
+            ReportsInDay = 3;
+        readonly Func<string, string> load;
+        readonly Action<string, string> save;
+        readonly Func<string, Plan> read;
+        readonly string player;
+        Plan plan;
+
+        /// <param name="load">What <paramref name="save"/> kept under a name, or null.</param>
+        /// <param name="read">Makes a Plan of JSON. An ArgumentException: it is none.</param>
+        /// <param name="player">Your name for the player, which is the same on all their phones. It does not leave the phone. Null: one for this phone, by chance.</param>
+        public LivePlan(
+            Func<string, string> load,
+            Action<string, string> save,
+            Func<string, Plan> read,
+            string player = null
+        )
+        {
+            this.load = load;
+            this.save = save;
+            this.read = read;
+            if (string.IsNullOrEmpty(player))
+            {
+                player = load("player");
+                if (string.IsNullOrEmpty(player))
+                    save("player", player = Guid.NewGuid().ToString("N"));
+            }
+            this.player = player;
+            plan = Read(load("plan"));
+        }
+
+        /// <summary>Whether this phone has ever got a plan.</summary>
+        public bool IsThere
+        {
+            get { return plan != null; }
+        }
+
+        Plan Read(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+                return null;
+            try
+            {
+                Plan one = read(text.TrimStart('\uFEFF'));
+                return one != null && (one.live == 1 || one.off) ? one : null;
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+        }
+
+        /// <summary>Takes what the server says, and keeps it for the starts without a server. False: it is no plan, and the one before stays.</summary>
+        public bool Follow(string text)
+        {
+            Plan one = Read(text);
+            if (one == null)
+                return false;
+            plan = one;
+            save("plan", text);
+            return true;
+        }
+
+        /// <summary>The version that this phone runs, or null: the game goes on without this plugin. tried: versions that failed since the game began.</summary>
+        public Line Choose(string name, ICollection<int> tried)
+        {
+            if (plan == null || plan.off || plan.plugins == null)
+                return null;
+            Line chosen = null;
+            string[] failed = Words("failed");
+            foreach (Line one in plan.plugins)
+            {
+                if (one == null || one.name != name)
+                    continue;
+                if (one.off)
+                    return null;
+                string word = name + "/" + one.version;
+                if (
+                    chosen == null
+                    && PartOf(player, name) < one.percent
+                    && !tried.Contains(one.version)
+                    && Array.FindAll(failed, x => x == word).Length < Strikes
+                )
+                    chosen = one;
+            }
+            return chosen;
+        }
+
+        /// <summary>Whether the plan still names this version. The team has taken back one that it does not name.</summary>
+        public bool Names(string name, int version)
+        {
+            return plan?.plugins != null
+                && Array.Exists(plan.plugins, x => x != null && x.name == name && x.version == version);
+        }
+
+        /// <summary>This version ended. The second time this phone leaves it alone, until there is another one.</summary>
+        public void Failed(string name, int version)
+        {
+            string[] had = Words("failed");
+            // Old ones go: a hundred are the failures of years.
+            save(
+                "failed",
+                string.Join(" ", had, Math.Max(0, had.Length - 99), Math.Min(99, had.Length))
+                    + " "
+                    + name
+                    + "/"
+                    + version
+            );
+        }
+
+        /// <summary>Whether this phone may send one more report: one a day for a version, and three in all.</summary>
+        public bool MayReport(string name, int version, DateTime now)
+        {
+            string day = now.ToString("yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture),
+                word = name + "/" + version;
+            string[] had = Words("reports");
+            if (had.Length == 0 || had[0] != day)
+                had = new[] { day };
+            if (had.Length > ReportsInDay || Array.IndexOf(had, word) > 0)
+                return false;
+            save("reports", string.Join(" ", had) + " " + word);
+            return true;
+        }
+
+        string[] Words(string key)
+        {
+            return (load(key) ?? "").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+        }
+
+        /// <summary>A number from 0 to 99 that a player keeps, another one for each plugin: so 10 percent are among the 50 percent of later, and not always the same players are the first.</summary>
+        public static int PartOf(string player, string name)
+        {
+            using (var sha = System.Security.Cryptography.SHA256.Create())
+                return (int)(
+                    BitConverter.ToUInt32(sha.ComputeHash(Encoding.UTF8.GetBytes(name + "/" + player)), 0) % 100
+                );
+        }
+
+        static readonly string[] kinds =
+        {
+            // The words of the engine itself stand behind these, and they help.
+            "Malformed",
+            "Invalid",
+            "Unlinkable",
+            "Limit",
+            // Behind these stands what the plugin or your own C# said, and that can be the name of a player.
+            "Trap",
+            "Exception",
+            "Exit",
+            "Engine",
+            "TypeError",
+            "RangeError",
+            "SyntaxError",
+            "ReferenceError",
+            "Error",
+        };
+
+        /// <summary>What goes home of an error, in the form that tools/scripts/reports.mjs reads: its kind, and the functions on the way there. Nothing that a player wrote or is called.</summary>
+        public static string Report(string error)
+        {
+            string[] lines = error.Split('\n');
+            string what = "an error of the game",
+                calls = "";
+            int load = lines[0].IndexOf(": could not load it", StringComparison.Ordinal);
+            if (load >= 0)
+                what = "Load, " + lines[0].Substring(load + 19).TrimStart(':', ' ');
+            else if (lines[0].EndsWith("The next start tries it again", StringComparison.Ordinal))
+                what = "the app ended in this version";
+            foreach (string kind in kinds)
+            {
+                int at = lines[0].IndexOf(": " + kind + ": ", StringComparison.Ordinal);
+                if (at < 0)
+                    continue;
+                what = Array.IndexOf(kinds, kind) < 4 ? kind + ", " + lines[0].Substring(at + kind.Length + 4) : kind;
+                break;
+            }
+            for (int i = 1, n = 0; i < lines.Length && n < 5; i++)
+                if (lines[i].StartsWith("    at ", StringComparison.Ordinal))
+                {
+                    string call = Short(lines[i]);
+                    if (n++ == 0)
+                        calls = "\nline: " + call.Substring(7);
+                    calls += "\n" + call;
+                }
+            return "error: " + Short(what) + calls;
+        }
+
+        static string Short(string text)
+        {
+            return text.Length > 200 ? text.Substring(0, 200) : text;
+        }
+    }
+}

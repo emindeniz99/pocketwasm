@@ -20,7 +20,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
-- **JavaScript**: scripts as text, without a build step. QuickJS runs them and comes with the sample; the started engine stays on the device. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks).
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package; the started engine stays on the device. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks).
 - **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings. Programs that open files need more: [Files of a program](settings.md#files-of-a-program).
 
 ## Go on
@@ -34,8 +34,8 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 | to know why the build for a phone fails, or the app on it | [On the phone](first-plugin.md#it-runs-in-the-editor-and-fails-on-the-phone) |
 | <a id="from-a-file-or-a-server"></a>modules that a server gives, kept and signed | [Modules from a file or a server](server.md) |
 | <a id="limits"></a>limits for time and memory | [Limits](settings.md#limits) |
-| <a id="the-smallest-app"></a><a id="what-is-in-the-game"></a>a small app, and the rest later | [The smallest app](settings.md#the-smallest-app) |
-| a program that opens or keeps files. The app needs a tick for it | [Files of a program](settings.md#files-of-a-program) |
+| <a id="the-smallest-app"></a><a id="what-is-in-the-game"></a>a small app, and the rest later | [What a server can bring later](settings.md#what-a-server-can-bring-later) |
+| a program that opens or keeps files | [Files of a program](settings.md#files-of-a-program) |
 | <a id="webgl"></a>a game in a browser | [WebGL](settings.md#webgl) |
 | one class of your game for all plugins and scripts, without letters for types | [One class for plugins and scripts](first-plugin.md#one-class-for-plugins-and-scripts) |
 | all that the engine can do, in C# without the component | [How to use it](../docs/use.md) |
@@ -49,9 +49,9 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 A module that wants functions of the game gets them in C#, in an `Awake` as in [your first plugin](first-plugin.md), because the module starts in `Start`. Each field of the Inspector has the same name in C# without spaces: *Million Steps* is `MillionSteps`.
 
 The type of such a function is a text: `"iif:"` says two whole numbers, a float and no result. The letters are `i` and `l` for 32 and 64 bits, `f` for float and `d` for double. A call takes and gives `long`; `Bits.Of` and `Bits.Float` or `Bits.Double` turn floating point into it and
-back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no error says so. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(new Module(file.Bytes), imports)` without the component.
+back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no error says so. `WasmBehaviour.Create(gameObject, file)` does it without the Inspector, and `new Instance(file.Module, imports)` without the component. All copies of an asset share `file.Module`: it is read once, and it keeps the code that the first copy made.
 
-**A program with a `main`**, in Rust, C, Kotlin or another language, gets WASI from the component: what it prints is in the Console, and it has the clock and random numbers. Write `_start` into *Start Function*, which is the name of `main` in the file. In Rust: `rustc -O -C strip=symbols --target wasm32-wasip1 greet.rs`. It gives the program no files: [Files of a program](settings.md#files-of-a-program).
+**A program with a `main`**, in Rust, C, Kotlin or another language, gets WASI from the component: what it prints is in the Console, and it has the clock and random numbers. Write `_start` into *Start Function*, which is the name of `main` in the file. In Rust: `rustc -O -C strip=symbols --target wasm32-wasip1 greet.rs`. With *Tiny*, [put WASI into the program](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) before. The component gives it no files: [Files of a program](settings.md#files-of-a-program).
 
 **A component**, a `.wasm` file whose functions take texts and lists, is an asset like any other when the tick *Component Model* is on. The component *WebAssembly* does not run it: pull it onto a field of the type `WasmFile` and write [`new ComponentFile(file.Bytes)`](../docs/components.md#call-it-from-c) in C#.
 

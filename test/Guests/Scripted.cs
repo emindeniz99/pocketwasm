@@ -99,11 +99,14 @@ namespace Tests
             Errors(l);
             Later(l);
             Objects(l);
+            GivenUp(l);
+#if !WASM_BROWSER || !UNITY_WEBGL
+            // An instance in the browser's own engine cannot be saved, so ScriptHost.Remember does not work there.
             Limits(l);
             States(l);
-            GivenUp(l);
             Versions(l);
             Cut(l);
+#endif
             Gone.Scripts(l);
         }
 
@@ -314,15 +317,30 @@ namespace Tests
             // A call that the game began in the engine itself stands in the middle: no script may start there, and no answer comes in.
             s.Call("later", "three");
             Execution collects = play.Engine.Begin("guest_collect");
-            Is(!collects.Run(100), l.Name + ", the engine stands in the middle");
+            bool canStop = true;
+#if WASM_FAST_LUA && !ENABLE_MONO
+            // This function is C# then, and C# runs to its end.
+            canStop = l.Name != "Lua";
+#endif
+#if WASM_BROWSER && UNITY_WEBGL
+            // And the browser runs each call to its end.
+            canStop = false;
+#endif
+            Is(collects.Run(100) != canStop, l.Name + ", the engine stands in the middle");
             k.Asked[2].SetResult(13);
             s.Update();
-            Is(s.IsWaiting && play.Failed.Count == 0, l.Name + ", an answer for an engine in the middle of its work");
             Is(
-                Fails(() => s.Run("1")) is InvalidOperationException,
-                l.Name + ", a script in the middle of another call"
+                s.IsWaiting == canStop && (play.Failed.Count == 0) == canStop,
+                l.Name + ", an answer for an engine in the middle of its work"
             );
-            while (!collects.Run(100000)) { }
+            if (canStop)
+            {
+                Is(
+                    Fails(() => s.Run("1")) is InvalidOperationException,
+                    l.Name + ", a script in the middle of another call"
+                );
+                while (!collects.Run(100000)) { }
+            }
             s.Update();
             Is(
                 play.Failed.Count == 1 && play.Failed[0].Message.Contains("bad luck"),
@@ -434,7 +452,7 @@ namespace Tests
                 );
             }
             // One question more than there may be: the game does not hear of it.
-            for (int i = 0; i < 1000 && s.IsWaiting; i++, System.Threading.Thread.Sleep(1))
+            for (int i = 0; i < 1000 && s.IsWaiting; i++, Kinds.Frame())
                 s.Update();
             int asked = k.Asked.Count;
             s.MostQuestions = 1;

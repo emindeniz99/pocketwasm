@@ -226,7 +226,7 @@ static class Program
 
         void Give()
         {
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);
 #endif
             HostFunction nothing = call => 0;
@@ -533,7 +533,7 @@ static class Program
                     given.AddRange(Value(one));
                 try
                 {
-#if WASM_ATOMICS && !WASM_NO_PAUSE
+#if (WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES) && !WASM_NO_PAUSE
                     if (thread != null)
                     {
                         Execution x = instance.Function(field).Begin(given.ToArray());

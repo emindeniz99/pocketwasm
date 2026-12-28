@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.CompilerServices;
+using System.Threading;
 #if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
@@ -87,12 +88,23 @@ namespace WasmCore
         }
 #endif
 
+        // What the last function cost, and whether its code has something of the store that no list of its instance has.
+        long steps;
+        bool alone;
+
+        void Spend(long k)
+        {
+            steps += k;
+            store.Spend(k);
+        }
+
         public void Compile(Function f)
         {
-            far = distant = false;
+            far = distant = alone = false;
             room = 0;
+            steps = 0;
             // Paid once: it begins again three times at most, for room, far and distant, and mostly at the first loop.
-            store.Spend(f.End - f.Start);
+            Spend(f.End - f.Start);
             do Translate(f);
             while (again);
 #if !WASM_NO_TRACES
@@ -103,29 +115,31 @@ namespace WasmCore
             long bytes = (cn + 1) * 8L;
 #if !WASM_NO_EXCEPTIONS
             bytes += regionCount * (long)Region.Bytes;
+            // They have tags of the store.
+            alone |= regionCount > 0;
 #endif
             store.Room(bytes);
-            var made = new long[cn + 1];
-            Array.Copy(code, made, cn);
-            f.Given = f.Type.Params.Length;
-            f.Main = home.Main;
-            f.Locals = L;
-            f.Constants = null;
+            var made = new FunctionCode
+            {
+                Code = new long[cn + 1],
+                Locals = L,
+                Frame = Ints.Max(L + max, f.Type.Results.Length) + 1,
+                Steps = steps,
+            };
+            Array.Copy(code, made.Code, cn);
             if (keptCount > 0)
-                Array.Copy(kept, f.Constants = new long[keptCount], keptCount);
-            f.Cost = 1 + (L >> 3);
-            store.Longest = Ints.Max(store.Longest, cn);
+                Array.Copy(kept, made.Constants = new long[keptCount], keptCount);
 #if !WASM_NO_EXCEPTIONS
-            f.Regions = new Region[regionCount];
-            Array.Copy(regions, f.Regions, regionCount);
+            made.Regions = new Region[regionCount];
+            Array.Copy(regions, made.Regions, regionCount);
 #endif
 #if !WASM_NO_SIMD
-            f.Wide = wide;
+            made.Wide = wide;
 #endif
-            f.Code = made;
             store.Take(bytes);
-            // Last: the main loop takes a function that has a size for one that has code. When .NET has no memory for the arrays above, the next call compiles it again.
-            f.Frame = Ints.Max(L + max, f.Type.Results.Length) + 1;
+            if (home.Kept != null && !alone)
+                Volatile.Write(ref home.Kept.All[f.Number], made);
+            f.Take(made);
         }
 
         void Translate(Function f)
@@ -151,17 +165,16 @@ namespace WasmCore
 #if !WASM_NO_SIMD
                 wide |= t == Type.V128;
 #endif
+                // Before the next group, which can be wrong when nobody asked the validator.
                 if (all > 50000)
                     break;
             }
             if (all > 50000)
                 Fail.Limit("more than 50,000 variables");
             int count = (int)all;
-            if (far)
-                room = 0;
             keptCount = loops = 0;
             L = far ? Ints.Max(count + 4, Cell.FarEnd) : count + room;
-            store.Spend(L);
+            Spend(L);
             if (copies.Length < L)
                 copies = new int[L];
             for (int i = 0; i < L; i++)
@@ -169,11 +182,14 @@ namespace WasmCore
             cn = n = max = clean = floor = ln = 0;
             last = target = -1;
             // Never near cn.
-            constantAt = copyAt = sumAt = movedAt = leaped = -3;
+            constantAt = copyAt = sumAt = movedAt = -3;
+#if !WASM_NO_GC
+            leaped = -3;
+#endif
 #if !WASM_NO_EXCEPTIONS
             regionCount = clauseCount = 0;
 #endif
-            Open(Op.Nop, new FuncType(new ValType[0], f.Type.Results));
+            Open(Op.Nop, f.Type);
             int dead = 0;
             bool skip = false;
             while (ln > 0 && !again)
@@ -184,7 +200,7 @@ namespace WasmCore
                 int op = Next(module);
                 if (skip && !(dead == 0 && (op == Op.End || op == Op.Else)))
                 {
-                    if (op >= Op.Block && op <= Op.If || op == Op.TryTable)
+                    if (op >= Op.Block && op <= Op.If || With.Exceptions && op == Op.TryTable)
                         dead++;
                     else if (op == Op.End)
                         dead--;
@@ -382,6 +398,7 @@ namespace WasmCore
                     case Op.LocalTee:
                         if ((uint)X >= (uint)count)
                             Fail.Invalid("unknown local");
+                        // Not in the attempt that finds out that there are so many: its lists end before.
                         if (far && X >= Cell.Far)
                             X += 4;
                         if (op == Op.LocalGet)
@@ -484,7 +501,8 @@ namespace WasmCore
                     case 0xBF:
                         break;
                     default:
-                        if (op >= Op.FirstLoad && op <= Op.LastStore)
+                        // The smaller ones have cases above, or the reader refused them.
+                        if (op <= Op.LastStore)
                         {
                             int value = op >= Op.FirstStore ? Pop() : 0,
                                 at = Pop();
@@ -529,7 +547,7 @@ namespace WasmCore
 #endif
                         else if (op >= Op.MemoryInit)
                         {
-                            Take(op == Op.TableGrow || op == Op.MemoryDiscard ? 2 : 3);
+                            Take(op == Op.TableGrow || With.Memories && op == Op.MemoryDiscard ? 2 : 3);
 #if !WASM_NO_MEMORIES
                             Narrow(op);
 #endif
@@ -612,7 +630,7 @@ namespace WasmCore
                     return;
                 }
             }
-            compares = op > Op.I32Eqz && op <= Op.I32GeU;
+            compares = op <= Op.I32GeU;
             int y = Pop(),
                 x = Pop();
             compares = false;
@@ -853,7 +871,7 @@ namespace WasmCore
         // After a label: so many operands, all in their own registers.
         void Reset(int height, int k)
         {
-            store.Spend(k);
+            Spend(k);
             // Behind a jump some may be left.
             while (n > height)
                 Drop();
@@ -880,7 +898,7 @@ namespace WasmCore
             copies[x] = -1;
             if (r == Constant)
                 Fixed(x, constants[i]);
-            else if (r >= L && last >= 0 && gives == r)
+            else if (last >= 0 && gives == r)
                 Retarget(x);
             else if (r != x)
                 Copy(x, r);
@@ -904,9 +922,10 @@ namespace WasmCore
                 Array.Resize(ref labels, ln * 2);
             Label l = labels[ln] ?? (labels[ln] = new Label());
             ln++;
-            Want(type.Params.Length);
             l.Kind = kind;
-            l.Params = type.Params.Length;
+            // Those of the function itself are variables.
+            l.Params = kind == Op.Nop ? 0 : type.Params.Length;
+            Want(l.Params);
             l.Results = type.Results.Length;
             l.Height = n - l.Params;
             l.Chain = l.Else = -1;
@@ -990,7 +1009,7 @@ namespace WasmCore
                     // Binary leaves eq ne lt_s lt_u and le_s le_u.
                     jump = Op.BrIfCompare + op - (op < 0x4A ? Op.I32Eq : Op.I32Eq + 2);
                     // One operand is a constant that the instruction before put into a register for it, and not into a variable, and no jump comes to the comparison with another one.
-                    if (last > 0 && constantAt == last - 1 && constantIn >= L && target != last)
+                    if (constantAt == last - 1 && constantIn >= L && target != last)
                         WithConstant();
                     if (!when)
                         Turn();
@@ -1098,15 +1117,15 @@ namespace WasmCore
             {
                 if (from != to)
                 {
-                    int op = Op.CopyRange;
 #if !WASM_NO_SIMD
                     if (wide)
-                        op = Op.CopyRangeWide;
-#endif
-                    if (op == Op.CopyRange && !far)
-                        Put(op, to, from, k);
+                        Emit(Op.CopyRangeWide, to, from, k);
                     else
-                        Emit(op, to, from, k);
+#endif
+                    if (!far)
+                        Put(Op.CopyRange, to, from, k);
+                    else
+                        Emit(Op.CopyRange, to, from, k);
                 }
             }
             else if (k == 1)
@@ -1212,19 +1231,21 @@ namespace WasmCore
         // The registers of a call begin at L + n, which can be behind the window. An indirect one also reads the number of the function in a register.
         void Invoke(int op, int target, int register)
         {
-            if (op == Op.Call || op == Op.ReturnCall)
+            if (op == Op.Call || With.TailCalls && op == Op.ReturnCall)
             {
                 Row(op, target);
                 return;
             }
             register = In(register, 0);
-            if (op == Op.CallIndirect || op == Op.ReturnCallIndirect)
+#if !WASM_NO_FUNCTION_REFERENCES
+            if (op == Op.CallRef || op == Op.ReturnCallRef)
             {
-                Put(op, 0, register, target);
-                Put((long)(L + n) << 32);
-            }
-            else
                 Put(op, 0, register, L + n);
+                return;
+            }
+#endif
+            Put(op, 0, register, target);
+            Put((long)(L + n) << 32);
         }
 
         void Row(int op, int c)
@@ -1232,7 +1253,7 @@ namespace WasmCore
             if (L + n >= 1 << 24)
                 Fail.Limit("a function needs too many registers");
             // The last argument was just copied: the call does that, if the number of the function leaves room for the register.
-            if (op == Op.Call && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
+            if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
             {
                 long copy = code[--cn];
                 c |= Cell.D(copy) << 20;
@@ -1252,7 +1273,7 @@ namespace WasmCore
 #endif
             Take(type.Params.Length);
             Invoke(op, target, register);
-            store.Spend(type.Results.Length);
+            Spend(type.Results.Length);
             for (int i = type.Results.Length; i > 0; i--)
                 Push(L + n, 0);
         }

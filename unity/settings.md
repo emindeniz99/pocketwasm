@@ -4,7 +4,8 @@
 |---|---|
 | [Limits](#limits) | how much time and memory a module may take: the component in the Inspector |
 | [What is in the game](#what-is-in-the-game) | which parts of the engine your app has: *Project Settings > WebAssembly* |
-| [The smallest app](#the-smallest-app) | what a server can bring later, and what not |
+| [What a server can bring later](#what-a-server-can-bring-later) | what your app has to have on the day it goes to the store, part by part |
+| [The smallest app](#the-smallest-app) | what you can take away, and what you give up |
 | [Other ticks](#other-ticks) | threads, signatures, names for a build script |
 | [WebGL](#webgl) | what a browser changes |
 
@@ -24,34 +25,158 @@ module that reaches a limit ends in an error, and the game goes on.
 
 **Two words:** each part has a *tick* on the page *Project Settings > WebAssembly*, and a *define*, which is its name in code and in errors, such as `WASM_NO_SIMD`. The tick sets the define or takes it away. A define with `NO` in it means that the part is not there.
 
-A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
+A new project gets *Tiny*. A project that has any define of the package keeps what it has. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
-- **Full**: everything.
-- **Tiny**: the core with the validator, kept modules, services (time, random numbers, streams, and no files), memory in pieces, pausing, and stacks for plugins that bring tasks. [What a server can bring later, and what not](#the-smallest-app).
+- **Tiny**: all that you would miss only after the release. [What a server can bring to it later](#what-a-server-can-bring-later).
+- **Full**: each finished part of WebAssembly 3.0. Take it when you drag a `.wasm` file into Assets that needs one, and do not want to translate it first. The importer says so and names the part.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
-## The smallest app
+[What *Tiny* and *Full* add to a game](Size/README.md).
 
-Take *Tiny*. [What it adds to a game, and what *Full* adds](Size/README.md). A game that makes its modules in C# can take the tick *Unity components* away too. For a source *Url* add the tick *Modules from a server*. Set *Player > Managed Stripping Level* to High, and try the whole game then: it takes code out of your other packages too. Nothing here needs a `link.xml`.
+## What a server can bring later
 
-**What your app does not have on the day it goes to the store, no download brings later.** So look here before you choose:
+**No download brings a part of the engine that your app does not have.** So *Tiny* follows one rule: a part whose absence nobody sees before the release is in it. A part that your own C# needs may be missing, because without it that C# does not compile.
 
-| You want later | With *Tiny*, from a server |
+With *Tiny* all of this can come as files, when the app is in the store already. `test/Later` of the repository builds a game first and then gives it 49 such files:
+
+| You want later | What you do before you publish it |
 |---|---|
-| plugins in Rust or C without exceptions, rules, offers | yes, as they are |
-| [scripts as text](../docs/scripts.md) | QuickJS, 303 KB zipped: yes, it needs no optional part |
-| programs that print or read the clock (WASI) | yes, with [a plugin of 4 KB](../plugins/wasi/README.md) beside them |
-| programs that keep files | only with the tick *Files for programs* in the app. [The file system](../plugins/files/README.md), `files.wasm`, can come from the server then. A module with state needs no files: `Save` gives its bytes, with the tick *Saved states* |
-| components | yes, with [a converter](../plugins/components/join/README.md) of 32 KB zipped, or converted on your computer. Many use no more than Tiny has; C# that reads any value comes on top, 20 KB in the app |
-| a script engine that is ready at once | yes, as [a started module](../tools/started/README.md) |
-| **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | yes: the tools take the exceptions out of each module |
-| plugins in Kotlin, Java, Dart, OCaml or C++ with exceptions, Lua 5.5, modules with SIMD, a module that you made with JZ itself | yes, when you [translate them](../tools/lower/README.md) before you publish them. Those with objects, all but C++ and Lua, need the tick *Translated modules* in the app |
+| plugins in Rust, C, C++ without exceptions, Zig, TinyGo, Go, AssemblyScript | nothing |
+| [scripts as text](../docs/scripts.md) in JavaScript, Lua or Python | the engine is a module too, QuickJS with 308 KB zipped. It can come [started already](../tools/started/README.md) |
+| **events of [the panel](../tools/scripts/docs/idea-to-phone.md)**, and all that `tools/scripts` makes with JZ | nothing: the tools do it |
+| programs that print, read the clock or keep files (WASI 0.1) | [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into the program. Or send [`wasi.wasm`](../plugins/wasi/README.md) with it, 4 KB |
+| programs of WASI 0.2 and 0.3, components, also with async | [the converter](../plugins/components/join/README.md) makes a module of them, on your computer or on the phone |
+| plugins in Kotlin and OCaml, C++ with exceptions, Lua 5.5, modules with SIMD, several memories or addresses of 64 bits | [`lower.mjs`](../tools/lower/README.md) translates them |
+| plugins in Java, Dart and MoonBit | `alone.mjs`, then `lower.mjs` |
+| plugins that ask a server by themselves, over `wasi:http` | the converter. The app has to name the servers: [Servers](#plugins-that-ask-a-server) |
 
 A module that needs a part that is not there ends in an error with the name of the part. Nothing else breaks.
 
+### What your game needs for it
+
+The component *WebAssembly* gives each module what a program wants of any game: the Console, the time, random bytes, and stacks for its tasks. Two things only your C# can give, so write them before the release: a folder for files, and an answer that comes in a later frame.
+
+```csharp Assets/Ready.cs
+using System.Collections;
+using System.IO;
+using System.Text;
+using UnityEngine;
+using WasmCore;
+
+public class Ready : MonoBehaviour
+{
+	public WasmBehaviour Plugin;    // with an empty Start Function
+	public WasmFile Files;          // files.wasm of the package
+	Services services;
+
+	void Awake()
+	{
+		string folder = Path.Combine(Application.persistentDataPath, "plugin");
+		Directory.CreateDirectory(folder);
+		services = new Services
+		{
+			Files = Files.Module,
+			Folder = folder,
+			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
+			Sleep = (call, nanoseconds) => StartCoroutine(After(nanoseconds / 1e9f, call.Wait())),
+		};
+		services.AddTo(Plugin.Imports);
+		// A newer plugin may know functions that this game does not have. It starts all the same, and ends in an error when it calls one.
+		Plugin.Imports.MissingFunctionsTrap = true;
+		// Begin and not Call: only a call over many frames can wait.
+		Plugin.Started += b => b.Begin("_start", (call, error) => Services.End(b.Instance.Store));
+	}
+
+	IEnumerator After(float seconds, Pending sleep)
+	{
+		yield return new WaitForSecondsRealtime(seconds);
+		sleep.Done();
+	}
+
+	void OnApplicationPause(bool pauses) { if (pauses) services?.Flush(); }
+
+	void OnDestroy() { services?.Close(); }
+}
+```
+
+The functions of your own game belong here too. A plugin can do later only what they allow, so give it more than the first one needs: read what it may know, change what it may change, and one function that takes a name and some bytes for all that you did not think of.
+
+### Plugins that ask a server
+
+Write the names of your servers into *Servers* of the component before the release, such as `api.example.com`. The module can ask those over `wasi:http`, in ordinary Rust, C or JavaScript, and no others. Without a list nothing goes out. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
+
+This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away. Then the app is 550 to 620 KB smaller, and *Tiny* adds 141 KB and not 170. A plugin that asks a server then hears that it is denied.
+
+### What nobody can put right later
+
+An app stays on phones for years, and many people never update it. A server can replace each plugin. It cannot replace this, so decide it before the release:
+
+- **The names of your servers,** in *Url* and *Servers*. Take a domain that you will still have in ten years, and one of your own rather than that of a service that you rent.
+- **The public key,** when you sign modules. If you lose the private half, that app takes no new module, ever. If somebody steals it, that app believes them. Keep the key in two places, offline.
+- **What your own C# lets a plugin do.** A plugin can use each function of the game in new ways, and cannot reach what no function gives. Give it more than the first plugin needs, and give each a result, so that `imports.AddUnknown("game")` can answer for those that come later: [the rules for functions that stay](../docs/doors.md).
+- **The limits,** if they are numbers in your app. Read *Million Steps* and *Megabytes* from a file of your server when you think that a later plugin needs more.
+- **The switch.** A game needs a way to do without a plugin, and to be told so from your server, before the first bad one.
+- **Speed.** A script engine from a server is interpreted, always.
+- **A fault in the engine.** A plugin can go around it, and only a new app repairs it.
+- **The parts below with "yes" in the last column,** and all ticks with "no" under *Tiny* whose C# you did not write: plugins that write code for themselves, C# for values of any type, Extism, side modules.
+
+What can be put right: every plugin and script, the engine of the scripts, WASI, the file system with what players saved in it, the converter, and each file that a tool here makes.
+
+Your server can also know which app asks: `Module.Parts` says [what it has](../docs/doors.md#what-the-app-says-of-itself), and `lower.mjs -for` makes the file for it.
+
+### Every part, with one question
+
+*Who notices that it is missing, and when?* KB with the stripping level Minimal, zipped, about ([all numbers](../docs/sizes.md)).
+
+| Part | KB | *Tiny* | Without it |
+|---|---:|---|---|
+| Validator, Memory in pieces, Faster on phones | 13 | yes | a wrong module is found late, a module takes more memory, phones are slower |
+| Pausing, Stacks, Services, Kept modules, Unity components | 50 | yes | a plugin cannot wait, have tasks, print or read the clock, and is asked for at each start |
+| **Files for programs** | 8 to 10 | yes | no program can keep a file, ever |
+| **Translated modules** | 4 to 7 | yes | no plugin in Kotlin, Java, Dart, OCaml or MoonBit, and no program for threads, ever |
+| **Calls of a trap** | 5 | yes | an error of a player's phone does not say where it was |
+| SIMD, Relaxed SIMD, Exceptions, Tail calls, Objects with Typed references, Other memories | 43 | no | `lower.mjs` takes them out of a module before you publish it. It runs 1.1 to 1.4 times as long |
+| WASI | 4 | no | `alone.mjs` or `wasi.wasm` brings it |
+| Component Model | 100 | no | the converter makes modules of components |
+| Programs for threads | 2 | no | `lower.mjs -memory` makes them ordinary modules. One that is not translated does not run |
+| Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
+| Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
+| One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
+| Modules as C#, with Fast JavaScript and Fast Lua | 8, and some 170 for each | no | scripts run at the usual speed. An engine from a server is never as fast, so take them for logic in each frame |
+| Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
+| **Modules from a server, Requests of modules** | 5 and 24, and 550 to 620 for Unity's network if nothing else uses it | yes, and the page asks | no source *Url*, and no plugin can ask a server, ever |
+
+And the C# that one copies from the repository. Each needs C# of yours that names it, so you see before the release whether it is there:
+
+| File | KB | Do you need it before the release? |
+|---|---:|---|
+| `Dart.cs`, `TeaVm.cs`, `MoonBit.cs` | 32, 13, 0.7 | no: `alone.mjs` puts the same into the plugin. With them a plugin is smaller and faster |
+| `AssemblyScript.cs` | 10 | no: build the plugin with [wasi-shim](https://github.com/AssemblyScript/wasi-shim) |
+| `Emscripten.cs` | 7 | only for `setjmp` and exceptions that were built without `-fwasm-exceptions` |
+| `SideModules.cs` | 8 | **yes**, if a program should take in libraries that were built with `-shared` |
+| `Extism.cs` | 8 | **yes**, if you want plugins for [Extism](../plugins/extism/README.md) |
+| `ConvertedComponent.cs` | 20 | **yes**, if components should give and take values of any type. Programs, and functions with numbers and texts, run without |
+| `Script.cs`, `JzScript.cs`, `Utf8.cs` and the host for events | [see there](../tools/scripts/README.md) | **yes**, for events of the panel |
+| `RealFolder.cs` | 22 | no: *Files for programs* gives any program files |
+
+## The smallest app
+
+*Tiny* adds 170 KB. Without all that it has for later it adds 105. Choose *Custom* and take away what you will never want:
+
+| Take away | KB | What you give up, for as long as people have this app |
+|---|---:|---|
+| Modules from a server, with Requests of modules | 5 and 24, and 550 to 620 | the source *Url*, and plugins that ask a server |
+| Files for programs | 8 to 10 | programs that keep files. A module can still give its state to your C# |
+| Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit, and programs for threads |
+| Calls of a trap | 5 | the place of an error |
+| Stacks | 7 | async functions of components, WASI 0.3, plugins with tasks |
+| Services | 7 | programs with a `main`, script engines, and all above that needs them |
+
+A game that makes its modules in C# can take *Unity components* away too, 21 KB. Set *Player > Managed Stripping Level* to High, and try the whole game then: it takes code out of your other packages too. Nothing here needs a `link.xml`.
+
 ## Files of a program
 
-**The app needs the tick *Files for programs*.** *Full* has it and *Tiny* has not: choose *Custom* and tick it before the app goes to the store. No server brings it later. Events of the panel and scripts save without it.
+**The app needs the tick *Files for programs*,** which *Full* and *Tiny* have. No server brings it later. Events of the panel and scripts save without it.
 
 A program for WASI sees one folder of the phone and nothing else of it. It wants two modules beside it. Both can also come from your server:
 
@@ -79,12 +204,12 @@ public class Scores : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,    // a folder of its own for each program
 			Arguments = new[] { "scores", "Ada", "120" },
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 		};
-		int code = Services.Run(services.Start(new Module(Program.Bytes), new Module(Wasi.Bytes)));
+		int code = Services.Run(services.Start(Program.Module, Wasi.Module));
 		Debug.Log("it ended with " + code + " and has " + string.Join(", ", services.FileNames()));
 	}
 
@@ -97,7 +222,7 @@ public class Scores : MonoBehaviour
 
 [This program in Rust](../samples/files/scores.rs) keeps the best scores that way. The game reads and writes the same files: `services.ReadFile("scores.txt")`, `services.WriteFile("scores.txt", bytes)`.
 
-**`No such file or directory`, also from a program that wants to make a file,** means that it has no folder: it ran in the component *WebAssembly*, which gives no files, or `Folder` is empty.
+**`No such file or directory`, also from a program that wants to make a file,** means that it has no folder: it ran in the component *WebAssembly*, which gives no files unless [your C# adds them](#what-your-game-needs-for-it), or `Folder` is empty.
 
 One `Services` for each folder, and one thread at a time. [The rules, and what happens when a phone dies](../plugins/files/README.md#four-rules-for-the-game).
 
@@ -105,21 +230,23 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 
 **One class for all guests** and **Component Model** have ticks of their own and are in neither: a game needs them only when its code uses them.
 
-**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
+**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)). A game with *Tiny* does not need it: `tools/lower` translates such a module, and it wants *Translated modules* only.
 
 **The browser's engine** has a tick of its own: [WebGL](#webgl).
 
 **Signed modules** has a tick of its own and is in neither, because it is no part of WebAssembly and no expert has checked its code.
 
-**Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads 550 to 620 KB more, most of them Unity's own C++. The tick is on all the same: a game
+<a id="modules-from-a-server"></a>**Modules from a server can cost much more than the page says for them.** They use `UnityWebRequest`. If nothing else in the game does, a phone downloads 550 to 620 KB more, most of them Unity's own C++. The tick is on all the same: a game
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets and nothing in the game asks a server, take it away.
 
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_BROWSER` for the browser's own engine, `WASM_LOWERED` for translated modules, and `WASM_COMPONENTS` for components.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` with `WASM_FAST_JAVASCRIPT` or `WASM_FAST_LUA` for fast scripts, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
 
-A module that comes with the game can run as C# of its own, for scripts 6 to 8 times as fast on a phone: `tools/to-csharp` of the repository writes that file. It needs the define `WASM_COMPILED`, which has no tick on the page (nor have `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md)), and a folder with an Assembly Definition Reference to `WasmCore`.
+**Fast JavaScript** and **Fast Lua** show when *One class for all guests* is on. Take them when scripts work in each frame. For an event now and then they are not worth their KB. The engine of the package, `Engines/quickjs.wasm` or `Engines/lua.wasm`, runs as C# of the game then, 4 to 5 times as fast, in builds with IL2CPP. Another engine, such as a newer one from your server, runs as before, and the Console says so in the editor and in development builds. [What else to know](../docs/script-host.md#make-scripts-fast)
 
-**Translated modules** is a tick for a game with *Tiny* that runs plugins in Kotlin, Java, Dart, OCaml or MoonBit: `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ needs no tick. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
+**Modules as C#** is the place for such C#. The two ticks above bring it along. For a module of your own `tools/to-csharp` of the repository writes the file, and it belongs into a folder with an Assembly Definition Reference to `WasmCore`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
+
+**Translated modules** is for plugins in Kotlin, Java, Dart, OCaml or MoonBit, and for programs that were built for threads. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 
@@ -147,5 +274,6 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
   ```
 
   On other platforms `Use` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
+- **No `Task.Delay` and no `Task.Run`.** A page has no second thread, so they never end, and a plugin that asks such a function waits for ever. Count the frames, and answer with a `TaskCompletionSource`.
 - **Memory comes back between two frames only.** Whatever C# throws away in a frame stays until its end, and a page has 2 GB or less. So a call into a module ends in "more than 256 MB of garbage in one call" before that. Each call has its own 256 MB: spread work that reads many texts or opens many modules over several frames. [What was measured](../docs/research/2026-12-27-a-module-may-not-end-the-page.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.

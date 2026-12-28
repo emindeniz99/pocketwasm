@@ -1,4 +1,9 @@
 using System;
+#if !WASM_NO_FUNCTION_REFERENCES
+using ValType = System.Int32;
+#else
+using ValType = System.Byte;
+#endif
 
 namespace WasmCore
 {
@@ -98,7 +103,7 @@ namespace WasmCore
                 if (made)
                     mine[i] = found.Address;
             }
-#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+#if WASM_GUESTS && (!WASM_NO_GUEST_PLUGINS || WASM_COMPILED)
             imports?.Looks?.Invoke(module);
 #endif
             var r = new Reader(module.Bytes, 0, module.Bytes.Length);
@@ -114,6 +119,7 @@ namespace WasmCore
                 ((Memory)Items[2][i]).Shared = module.Items[2][i].Shared;
 #endif
             Main = Memory ?? store.NoMemory;
+            Keeps();
 #if WASM_COMPILED
             if (module.Native != null)
                 module.Native(this);
@@ -136,7 +142,7 @@ namespace WasmCore
             for (int i = 0; i < Elements.Length; i++)
             {
                 Segment one = module.Elements[i];
-                if (!one.Active || !begin)
+                if (!one.Active || With.Snapshots && !begin)
                     continue;
                 int[] table = Table(one.Target).Items;
                 long at = Constant(r, one.Offset);
@@ -153,7 +159,7 @@ namespace WasmCore
             {
                 Segment one = module.Data[i];
                 DataLengths[i] = one.Length;
-                if (!one.Active || !begin)
+                if (!one.Active || With.Snapshots && !begin)
                     continue;
                 long to = Constant(r, one.Offset);
 #if !WASM_NO_MEMORIES
@@ -169,7 +175,7 @@ namespace WasmCore
             }
             Moves(begin);
             // Without the validator it can be anything.
-            Function start = begin && module.Start >= 0 ? (Function)Items[0][module.Start] : null;
+            Function start = (!With.Snapshots || begin) && module.Start >= 0 ? (Function)Items[0][module.Start] : null;
             if (start != null && start.Type.Key != ":")
                 Fail.Trap("the start function has parameters or results");
             return start;
@@ -183,24 +189,30 @@ namespace WasmCore
 
         Extern Make(Item one, ExternKind kind, int body, Reader r)
         {
+            // In the types of the store. Not with Here: a copy of each item was a sixth of what an instance took.
 #if !WASM_NO_FUNCTION_REFERENCES
-            one = Here(one);
+            FuncType function = one.Function == null ? null : Store.List.All[places[one.Function.Id]];
+            ValType type = TypeList.Place(one.Type, Module.List.All, places);
+#else
+            FuncType function = one.Function == null ? null : Store.Intern(one.Function);
+            ValType type = one.Type;
 #endif
             switch (kind)
             {
                 case ExternKind.Function:
-                    return new Function(Store, Store.Intern(one.Function), this, null)
+                    return new Function(Store, function, this, null)
                     {
                         Start = Module.Bodies[body],
                         End = Module.Bodies[body + 1],
+                        Number = body >> 1,
                     };
 #if !WASM_NO_FUNCTION_REFERENCES
                 case ExternKind.Table:
                 {
 #if !WASM_NO_MEMORIES
-                    var table = new Table(Store, one.Type, 0, one.Max, one.Wide);
+                    var table = new Table(Store, type, 0, one.Max, one.Wide);
 #else
-                    var table = new Table(Store, one.Type, 0, one.Max);
+                    var table = new Table(Store, type, 0, one.Max);
 #endif
                     if (table.Grow(one.Min, one.At > 0 ? (int)Constant(r, one.At) : 0) < 0)
                         Fail.Limit("table too large");
@@ -210,10 +222,10 @@ namespace WasmCore
 #else
 #if !WASM_NO_MEMORIES
                 case ExternKind.Table:
-                    return new Table(Store, one.Type, one.Min, one.Max, one.Wide);
+                    return new Table(Store, type, one.Min, one.Max, one.Wide);
 #else
                 case ExternKind.Table:
-                    return new Table(Store, one.Type, one.Min, one.Max);
+                    return new Table(Store, type, one.Min, one.Max);
 #endif
 #endif
 #if !WASM_NO_MEMORIES
@@ -225,11 +237,11 @@ namespace WasmCore
 #endif
 #if !WASM_NO_EXCEPTIONS
                 case ExternKind.Tag:
-                    return new Tag(Store, Store.Intern(one.Function));
+                    return new Tag(Store, function);
 #endif
                 default:
                 {
-                    var global = new Global(Store, one.Type, one.Mutable, Constant(r, one.At));
+                    var global = new Global(Store, type, one.Mutable, Constant(r, one.At));
 #if !WASM_NO_SIMD
                     Store.GlobalsHigh[global.Address] = r.High;
 #endif
@@ -381,6 +393,8 @@ namespace WasmCore
                         Store.Functions[mine[at]] = f;
                     again |= here.Address != mine[at];
                     Items[0][at] = f;
+                    // Also when nothing has code yet: what is made from now on has the number of f.
+                    Kept = null;
                 }
             }
             // Code that was made before has the numbers of the old ones.

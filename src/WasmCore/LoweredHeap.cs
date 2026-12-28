@@ -1,12 +1,10 @@
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
 using System;
 using System.Runtime.CompilerServices;
-#if WASM_NO_PIECES
-#error WASM_LOWERED needs memory in pieces: take WASM_NO_PIECES away. A translated module has 32 MB between its own memory and its objects, which take no room there.
-#endif
 
 namespace WasmCore
 {
+    // It needs memory in pieces: a translated module has 32 MB between its own memory and its objects, which take no room there.
     // The collector for modules of tools/lower. It marks and sweeps a heap that stands in the memory of a module and does what the module's own code did at first: C# takes a tenth of the time, so a frame of a game does not stop for long.
     // tools/lower/src/runtime.wat says how the heap looks. Another module may call this with anything in its memory: a place that does not exist is a trap, and each step costs fuel.
     partial class Store
@@ -26,8 +24,8 @@ namespace WasmCore
         // Whether one of them found no room, for the memory is full.
         bool missed;
 
-        // The arrays with registers of all calls, one after the other, and how many of them are in use. Null after the last.
-        long[] RegistersOf(int i, int used, out int size)
+        // The arrays with registers of all calls, one after the other, and how many of them are in use. Null after the last. Of the stacks that belong to objects of a heap none are.
+        long[] RegistersOf(int i, int used, Memory heap, out int size)
         {
             size = used;
             if (i-- == 0)
@@ -43,19 +41,26 @@ namespace WasmCore
 #if !WASM_NO_STACKS
             if (i < stackCount)
             {
-                Stacks.One one = stacks[i];
-                // The registers of an open one are among those above. One that did not begin has its argument.
-                if (one.First != null)
-                {
-                    size = 1;
-                    return new long[] { one.Argument };
-                }
-                size = one.IsOpen ? 0 : one.Size;
-                return one.Registers;
+                long[] registers = RegistersOf(stacks[i], out size);
+                if (heap != null && stacks[i].Heap == heap)
+                    size = 0;
+                return registers;
             }
 #endif
             return null;
         }
+#if !WASM_NO_STACKS
+
+        long[] RegistersOf(Stacks.One one, out int size)
+        {
+            // The registers of an open one are among those of the store. One that did not begin has its argument.
+            size =
+                one.First != null ? 1
+                : one.IsOpen ? 0
+                : one.Size;
+            return one.First != null ? new long[] { one.Argument } : one.Registers ?? new long[0];
+        }
+#endif
 
         // at: what the module names. heap: where its first page begins. variables: how many references of its variables it wrote down. used: how many registers are in use.
         internal void Clean(Memory memory, uint at, uint heap, int variables, int used)
@@ -80,39 +85,36 @@ namespace WasmCore
                 followed = 0;
                 missed = false;
                 long[] registers;
-                for (int i = 0; (registers = RegistersOf(i, used, out int size)) != null; i++)
-                {
-                    Spend(size >> 3);
-                    for (int k = 0; k < size; k++)
-                    {
-                        int x = (int)registers[k];
-                        if ((x & 7) == 7 && (uint)x - heap < (uint)top << 14 && IsObject(m, at, heap, (uint)x + 1))
-                            MarkAt(m, x);
-                    }
-                }
+                for (int i = 0; (registers = RegistersOf(i, used, memory, out int size)) != null; i++)
+                    MarkAll(m, at, heap, top, registers, size);
                 MarkAt(m, Word(m, at + 164));
                 MarkAt(m, Word(m, at + 176));
                 for (int i = 0; i < variables; i++)
                     MarkAt(m, Word(m, at + VariablesAt + 4 * (uint)i));
-                Follow(m, at + TypesAt + 4);
-                while (missed)
+                FollowAll(m, at, heap, top);
+#if !WASM_NO_STACKS
+                // A stack with an owner is only reached when that is, and its registers may reach the owner of another.
+                int kept = 0;
+                for (int before = -1; before != kept; )
                 {
-                    // Once more from all that have a mark, until every one had its turn.
-                    missed = false;
-                    Spend(top * 64L);
-                    for (int i = 0; i < top; i++)
+                    before = kept;
+                    Spend(stackCount - kept);
+                    for (int i = kept; i < stackCount; i++)
                     {
-                        uint a = heap + ((uint)i << 14);
-                        int kind = Word(m, at + PagesAt + 4 * (uint)i);
-                        // The first page of a large object has marks, the others are full of it.
-                        for (int k = kind == 0 || kind == 65 ? 2048 : 32; k < 2048; k++)
-                            if ((Word(m, a + (uint)(k >> 5 << 2)) >> k & 1) != 0)
-                            {
-                                toFollow[followed++] = (int)a + 8 * k;
-                                Follow(m, at + TypesAt + 4);
-                            }
+                        Stacks.One one = stacks[i];
+                        if (one.Heap == memory)
+                        {
+                            if (!one.IsOpen && !IsReached(m, at, heap, top, one.Held))
+                                continue;
+                            registers = RegistersOf(one, out int size);
+                            MarkAll(m, at, heap, top, registers, size);
+                            FollowAll(m, at, heap, top);
+                        }
+                        Keep(i, kept++);
                     }
                 }
+                CutStacks(kept);
+#endif
 
                 // From here on nothing costs fuel, so the lists are whole after it.
                 Spend(top * 32L);
@@ -121,6 +123,53 @@ namespace WasmCore
             catch (IndexOutOfRangeException)
             {
                 Fail.Trap("no heap of tools/lower");
+            }
+        }
+
+        static bool IsPlace(int[][] m, uint at, uint heap, int top, int x)
+        {
+            return (x & 7) == 7 && (uint)x - heap < (uint)top << 14 && IsObject(m, at, heap, (uint)x + 1);
+        }
+
+        void MarkAll(int[][] m, uint at, uint heap, int top, long[] registers, int size)
+        {
+            Spend(size >> 3);
+            for (int k = 0; k < size; k++)
+                if (IsPlace(m, at, heap, top, (int)registers[k]))
+                    MarkAt(m, (int)registers[k]);
+        }
+#if !WASM_NO_STACKS
+
+        // Whether an object has its mark. What is none in this heap may be one in the heap of another module, so it counts as reached.
+        static bool IsReached(int[][] m, uint at, uint heap, int top, int x)
+        {
+            uint a = (uint)x + 1;
+            return !IsPlace(m, at, heap, top, x)
+                || (Word(m, (a & 0xFFFFC000) + ((a & 0x3FFF) >> 8 << 2)) >> (int)(a >> 3) & 1) != 0;
+        }
+#endif
+
+        // Goes from everything that has a mark to what it refers to.
+        void FollowAll(int[][] m, uint at, uint heap, int top)
+        {
+            Follow(m, at + TypesAt + 4);
+            while (missed)
+            {
+                // Once more from all that have a mark, until every one had its turn.
+                missed = false;
+                Spend(top * 64L);
+                for (int i = 0; i < top; i++)
+                {
+                    uint a = heap + ((uint)i << 14);
+                    int kind = Word(m, at + PagesAt + 4 * (uint)i);
+                    // The first page of a large object has marks, the others are full of it.
+                    for (int k = kind == 0 || kind == 65 ? 2048 : 32; k < 2048; k++)
+                        if ((Word(m, a + (uint)(k >> 5 << 2)) >> k & 1) != 0)
+                        {
+                            toFollow[followed++] = (int)a + 8 * k;
+                            Follow(m, at + TypesAt + 4);
+                        }
+                }
             }
         }
 

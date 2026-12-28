@@ -145,7 +145,7 @@ npm install --prefix js @bytecodealliance/jco@1.44.0 @bytecodealliance/component
 js/node_modules/.bin/jco componentize js/shop.js --wit wit -n plugin --disable all -o js.component.wasm
 ```
 
-The package that is called only `jco` is another one. A whole JavaScript engine is in the file, 3.8 MB zipped. [Scripts](scripts.md) share one engine of 280 KB, so take those for your own game.
+The package that is called only `jco` is another one. A whole JavaScript engine is in the file, 3.8 MB zipped. [Scripts](scripts.md) share one engine of 308 KB, so take those for your own game.
 
 ## C#
 
@@ -226,7 +226,7 @@ A whole game for .NET. In Unity the two files go below `Assets` in the same way.
 ```sh run
 dotnet new console -o shop-game
 dotnet add shop-game reference $WASM/src/WasmCore/WasmCore.csproj
-cp $WASM/plugins/components/host/ConvertedComponent.cs $WASM/plugins/components/host/ComponentTasks.cs shop-game
+cp $WASM/plugins/components/host/ConvertedComponent.cs shop-game
 ```
 
 ```csharp shop-game/Program.cs

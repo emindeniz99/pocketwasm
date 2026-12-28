@@ -44,7 +44,7 @@ namespace WasmCore
         }
 
         // A sum of the validator's code. tools/forms.py writes it, and nobody has to remember a number.
-        const int Validator = 0xFB79B7;
+        const int Validator = 0x3A9D8A;
 
         // The parts that this app has or lacks.
         const int Parts = 0

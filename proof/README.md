@@ -1,0 +1,49 @@
+# What is proven
+
+This page is about what can happen in which order. [numbers.md](numbers.md) has the proofs about numbers, memory and translated code, for all inputs.
+
+**Three things that stay in apps for years were checked in every order in which they can happen:** saving, calls that wait, and the loader. Tests try some orders. [TLC](https://github.com/tlaplus/tlaplus), the checker for TLA+, goes through all of them for small numbers, 4.8 million states in three minutes, and shows the shortest way to a fault. Ten faults of the code came to light on the way, and all are repaired.
+
+```sh
+proof/run.py             # all models, three minutes. Needs Java 11 and Python
+proof/test/run.sh        # the same C#, for real: ended, dark, busy and failing at each call, four minutes
+proof/test/faults.py     # takes each repair out again, and looks whether the test above notices. Fifteen minutes
+```
+
+## The rules, and for how many
+
+| Rule | Checked for |
+|---|---|
+| **[Saving](Saving.tla).** A reward of an event reaches the player once and not twice. What the script was told is true for ever. No event goes on with something left from before | one bag, and two events with a reward each, three starts of the app; or one event with two rewards and four starts. The app or the battery ends at any step, one or two calls fail or find no room, once another program has a file. Two copies of the game at a time |
+| **[The loader](Loader.tla).** When `Keep` came back, that version or a newer one is there at each later start. An older download that comes late changes nothing. What runs came whole, and the validator of this app took it. The version before stays beside the new one | three versions, three or four calls of `Keep`, three starts, also with another version of the app, two copies at a time |
+| **[Calls that wait](Waiting.tla).** Each answer reaches the call that asked, once. Without `AnyOrder` nobody goes in while another one stands in the middle. Each call that began comes to its end when its answers come | three calls with two questions each, answers from two threads, late, twice or never, a trap or a stop at any step, a C# function that stops another call |
+| **[Stacks](Stacks.tla).** The same for the tasks that a module keeps itself. Whoever gets the number of a task that is over does not get its answer | three tasks with two questions, or four tasks and three numbers |
+
+## Why a model says something about the C#
+
+- **[steps.txt](steps.txt) has the line of C# for each step of each model.** `run.py` stops when one is gone.
+- **The real C# goes the same ways.** [disk.c](test/disk.c) ends the program at each call that changes the disk, takes back what was not flushed, holds files and fails calls: 1,500 ways, on .NET and as IL2CPP code. [Walk.cs](test/Walk.cs) does the steps of the calls 7 million times at random, with the model as the judge.
+- **That was needed.** The first model of a reward left one step out, and the real program lost a reward there. Now both show it.
+- **Each model breaks with each fault that is planted,** 30 of them, and the test in C# notices its 13.
+
+## What was wrong
+
+| Before the repair | What the player lost |
+|---|---|
+| The app ended between write and flush. The next save emptied the only file that was on the disk for certain, and the battery died | the whole bag |
+| The bag could not be read just then, and `DemoGame` went on with an empty one | the whole bag |
+| `UnityGame` looked at a file and let it go before it read it, or `Write` took a busy file for none | the last save, or all |
+| The disk was full in the middle of a reward: the bag knew it in the memory only, or the next reward was noted too early, or two files got one number | that reward, or the next one |
+| `UnityGame` acted on a file that was not on the disk yet | the last reward |
+| Two threads answered one question | both were told that theirs counts |
+| Mono and IL2CPP let a second copy of the game open the file that keeps it out, on Linux and most likely on a Mac | what the first copy saved |
+
+## What is not proven
+
+- **Larger numbers.** Four events could do what two cannot. Nothing in the code counts them, so it is not likely.
+- **What the phone promises.** A flush brings the bytes to the disk, and with a new file its name. Take that away, and the models lose a reward. **Unity does not say when a flush fails:** Mono and IL2CPP go on as if all were well, and C# cannot know. Neither does .NET 10.0.13 on Linux: its own code gets a 1 for the error, and looks for a number below 0.
+- **A file that goes bad later,** and a player who changes files. The version before counts then, and a reward of the bag that is lost does not come again.
+- **A game of your own.** `Give` has to save the name with the things, and to forget it when that fails. [EventHost.cs](../samples/scripts/host/EventHost.cs) says so at `Give`, and `DemoGame` shows how. The small sample *Event* of the package keeps its player in one simple file, and is not in the model.
+- **A later form of the files,** which an older app cannot read: [versions](../docs/versions.md#the-way-back).
+- **What stands above the calls:** tasks of components, `GuestHost` and the engines for scripts. Their tests are at random, and no model has them.
+- **The machine code.** The models know no processor, and the memory of threads only as far as `Pending.Done` needs it.

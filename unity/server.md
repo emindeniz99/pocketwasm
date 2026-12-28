@@ -66,10 +66,12 @@ The component keeps a new version only when its start and its first frame ended 
 
 **To take a version back,** put version 1 on the server and write 1 into *Lowest Version* and *Highest Version*, from your configuration. Who still has version 1 on the device needs no download. Before the next version, put *Highest Version* back to 0.
 
-- One start of the game tries two versions at most. When both end, nothing runs, and the Console says why.
+- When no version on the device starts, the component asks the server, once in each start of the game. So it is after an update of the app that does not take its old modules. When that one ends too, nothing runs, and the Console says why.
 - *Started* comes a second time when the first frame of version 3 fails and version 1 takes its place. Take `Instance` from the component each time.
 - Version 1 runs then though it is below *Lowest Version*. If an old version must never run again, such as after a hole in it, change *Signed Name*.
 - Without a *Signed Name* nothing stays on the device, and so there is no version before.
+
+**A game with many players** wants more: a switch on the server, a new version for 1 percent first, and reports. [A kit to copy, and check lists](../docs/live-game.md).
 
 ## Events for a live game
 
