@@ -83,6 +83,15 @@ IL2CPP for x64, `-O3`, one processor of a cloud machine, the best of 5 and of 12
 - A lock, an addition, a store and a load, three million times ([atomics.wat](scripts/threads/atomics.wat)): 254 ms with `WASM_ATOMICS`, **80 ms translated**, with the check of each address. The core sends its atomic instructions out of the main loop to a function, and the ordinary ones stand in it.
 - The word counters in Kotlin, OCaml, Dart, Java and MoonBit, translated, before and after the work on their collector: the same within 2%, which is what this machine wobbles.
 
+## What ran at the end
+
+On the merged core of 2026-12-28:
+
+- `test/check.sh`: 97 parts right, one not. In `coverage` every place of *Tiny* is taken or has its reason, and two tests of time miss their limits on this machine (303 ms of 300, 27.9 ns a step), without this work too.
+- `test/il2cpp.sh`, each part alone: right. It ended with 0 when a part failed since the morning of 2026-12-27, for its last part set the result back. Side by side its 16 parts need more than the 16 GB of this machine.
+- `test/mono.sh`, `unity/check.sh` and `unity/Trial/check.sh`: right. In the Trial the test "it waited for them in frames" failed once and passed twice: it hopes that a server answers late.
+- 115 planted faults in the tool and the collector, 49 in the waiting: all noticed.
+
 ## Open
 
 - No phone has run a translated program for threads. The instructions are the ordinary ones, but the waiting has only run in .NET, Mono and IL2CPP on x64.
