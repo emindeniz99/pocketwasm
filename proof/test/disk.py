@@ -128,6 +128,16 @@ def two(phone):
     phone.play("chest,key")
 
 
+def is_silent(calls):
+    """Whether this runtime says nothing when a flush fails: the first reward is given all the same."""
+    if os.environ.get("SILENT"):
+        return True
+    place = next(i for i, line in enumerate(calls, 1) if "flush" in line and "key-demo-2eplayer.1" in line)
+    phone = Phone("silent")
+    chest(phone)
+    return "cup" in true(phone.play("cup,hat,shop/hat", FAIL_AT=place))
+
+
 wrong = 0
 for part in parts:
     if part in ("race", "walk"):
@@ -146,11 +156,11 @@ for part in parts:
     elif part == "fails":
         calls = lines(chest, (lambda p, **t: p.play("cup,hat,shop/hat", **t), "events"), "change")
         m = len(calls)
-        # Mono and IL2CPP say nothing when a flush fails, and then no C# can know it.
-        silent = [i + 1 for i, line in enumerate(calls) if "flush" in line] if os.environ.get("SILENT") else []
+        # Mono, IL2CPP and .NET 10.0.13 on Linux say nothing when a flush fails, and then no C# can know it.
+        silent = [i + 1 for i, line in enumerate(calls) if "flush" in line] if is_silent(calls) else []
         tries = [(a, b) for a in range(1, m + 1) if a not in silent and a + 1 not in silent for b in [0, *range(a + 2, m + 4)]]
         if silent:
-            print(f"fails: left out {len(silent)} places where a flush fails, for Unity does not say so")
+            print(f"fails: left out {len(silent)} places where a flush fails, for this runtime does not say so")
     else:
         m = counted(lambda p: p.run("keep", p.home, "2"), (lambda p, **t: p.run("keep", p.home, "4", **t), ""), "change")
         tries = [(a, b) for a in range(1, m + 1) for b in range(m + 3)]

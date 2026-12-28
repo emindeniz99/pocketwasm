@@ -110,7 +110,11 @@ static class Calls
     static void Main(string[] a)
     {
         var module = new Module(File.ReadAllBytes(a[0]));
-#if WASM_COMPILED
+#if WASM_BROWSER
+        if (!Browser.Use(module, out string why))
+            Console.WriteLine("interpreted: " + why);
+#endif
+#if WASM_COMPILED && !WASM_FAST_JAVASCRIPT
         // calls.sh makes these classes.
         if (!Fastquickjs.Attach(module) && !Fastlua.Attach(module))
             Console.WriteLine("as C#: this is another file");
@@ -179,6 +183,15 @@ static class Calls
             rounds = int.Parse(a[2]);
         double empty = 0,
             emptySteps = 0;
+#if UNITY_WEBGL
+        // A browser compiles what is busy once more, and better, while it runs.
+        foreach (string line in lines)
+        {
+            Prepare(line.Contains("|") ? line.Split('|')[1] : "");
+            for (int i = 0; i < rounds; i++)
+                Run(line.Split('|')[0], count);
+        }
+#endif
         foreach (string line in lines)
         {
             string name = line.Split('|')[0];
@@ -221,6 +234,10 @@ static class Calls
             at = Stopwatch.GetTimestamp();
         };
         scripts.Run(script);
+#if UNITY_WEBGL
+        for (int i = 0; i < 2; i++)
+            scripts.Run(isLua ? "do " + script + " end" : "{ " + script + " }");
+#endif
         foreach (KeyValuePair<string, double> one in best)
             Console.WriteLine(one.Key.Split(' ')[0] + " " + one.Value.ToString("0.000") + " ms " + one.Key);
     }

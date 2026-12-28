@@ -346,7 +346,10 @@ namespace Tests
                 guest.Call("drop", guest.Call("find"));
             }
             bytes = GC.GetTotalMemory(true) - bytes;
+#if !UNITY_WEBGL
+            // A page collects between two frames only, and this is one.
             Is(bytes < 200000, "after 300,000 foes C# keeps " + bytes + " bytes more");
+#endif
             Same(guest.Call("hp", back), 100L, "a foe that stayed for hours");
 
             // Near the last number that there is, which stands behind the sum of the module, against a table that does not think.

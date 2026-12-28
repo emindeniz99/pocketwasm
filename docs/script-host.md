@@ -10,7 +10,7 @@
 | how your editor knows the game's functions | [In an editor](#in-an-editor) |
 | how to start faster | [Save the start](#save-the-start) |
 | which engine to take | [The three engines](#the-three-engines) |
-| how to make scripts five times as fast, with one tick | [Make scripts fast](#make-scripts-fast) |
+| how to make scripts four to five times as fast, with one tick | [Make scripts fast](#make-scripts-fast) |
 | what is special in Python | [Python](#python) |
 
 ## Run and call
@@ -93,6 +93,7 @@ In Unity: *Project Settings > WebAssembly*, tick *Fast JavaScript* or *Fast Lua*
 
 - **It is for that very file.** `ScriptHost` compares the engine with the one that the C# was made of. When your server sent another one, it is interpreted as without the tick, and the Console says so in the editor and in development builds. `module.WhySlow` has the same line for a log of your own.
 - **An update of the package** brings the engine and its C# together. A server that sends the engine needs the new file for the new app: [which file for which app](new-version.md#a-new-version-of-the-app).
+- **In a WebGL game take [the browser's engine](browser.md#scripts) instead:** 10 to 22 times as fast, for 24 KB.
 - **The editor stays slow,** as do builds with Mono and those with the C++ configuration *Debug*. Such functions would take more of the thread's stack there than any limit knows. Measure on the device.
 - **Steps stay about the same,** 0.9 to 1.3 times, so the limit that you found in the editor fits the phone.
 
@@ -108,17 +109,17 @@ Without Unity, compile `src/WasmCore` and `src/WasmCore.Guests` with the symbols
 
 A record costs as much as four to eleven calls with numbers, for each field crosses with its name. In a loop, give numbers.
 
-**How much of the engine is C#.** The functions in which 99 % of the steps ran, in nine small games and in calls into a class. The last percent would double the size, and less than 99 saves few KB for much speed:
+**How much of the engine is C#.** The functions in which 99 % of the steps ran, in nine small games and in calls into a class. The last percent would double the size for nothing, and less than 99 saves few KB for much speed:
 
 | Of the steps | JavaScript: KB | games | calls | Lua: KB | games | calls |
 |---|---:|---:|---:|---:|---:|---:|
-| 90 % | 102 | 3.8 | 2.4 | 131 | 3.7 | 2.6 |
-| 95 % | 120 | 4.2 | 2.7 | 144 | 4.2 | 2.8 |
-| 98 % | 158 | 5.0 | 3.1 | 169 | 4.6 | 3.0 |
-| **99 %** | 170 | 5.4 | 3.2 | 177 | 4.9 | 3.0 |
-| 100 % | 366 | 5.6 | 3.5 | 337 | 4.9 | 3.1 |
+| 90 % | 117 | 3.5 | 2.2 | 127 | 3.7 | 3.0 |
+| 95 % | 152 | 3.9 | 2.3 | 143 | 4.2 | 3.3 |
+| 98 % | 189 | 4.1 | 2.7 | 166 | 4.6 | 3.4 |
+| **99 %** | 201 | 4.5 | 2.8 | 176 | 4.9 | 3.4 |
+| 100 % | 482 | 4.4 | 2.7 | 336 | 4.9 | 3.5 |
 
-Times as fast, IL2CPP on a PC, and KB of the download. The columns for JavaScript are of the engine of the day before, which was half as fast by itself. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md).
+Times as fast, IL2CPP on a PC, and KB of the download. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md#with-the-faster-quickjs).
 
 **Your own scripts may keep other functions busy.** Then build with `WASM_PROFILE`, play, write `instance.Profile()` into a file, and give it to [tools/to-csharp](../tools/to-csharp/README.md) with the engine. Attach your class before the instance is made, and the tick's one stays away. Scripts have to call your class in that time: a profile without calls leaves the way to C# interpreted.
 

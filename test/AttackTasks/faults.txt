@@ -165,5 +165,5 @@ src/WasmCore.Components/Streams.cs
 a call of the loader that runs is moved away when another one begins
 mix
 src/WasmCore/Pause.cs
-< && !y.Runs
-> 
+< if (y != null && y != x && !y.Runs)
+> if (y != null && y != x)

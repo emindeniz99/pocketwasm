@@ -74,7 +74,7 @@ public class Ready : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 			Sleep = (call, nanoseconds) => StartCoroutine(After(nanoseconds / 1e9f, call.Wait())),
@@ -118,6 +118,7 @@ The functions of your own game belong here too. A plugin can do later only what 
 | Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
 | Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
 | One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
+| Modules as C#, with Fast JavaScript and Fast Lua | 8, and some 170 for each | no | scripts run at the usual speed. An engine from a server is never as fast, so take them for logic in each frame |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
 | Modules from a server | 6, and 550 to 620 for Unity's network | no | the source *Url* is not in the Inspector. Take it, or load files with your own C# |
 
@@ -179,12 +180,12 @@ public class Scores : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,    // a folder of its own for each program
 			Arguments = new[] { "scores", "Ada", "120" },
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 		};
-		int code = Services.Run(services.Start(new Module(Program.Bytes), new Module(Wasi.Bytes)));
+		int code = Services.Run(services.Start(Program.Module, Wasi.Module));
 		Debug.Log("it ended with " + code + " and has " + string.Join(", ", services.FileNames()));
 	}
 
@@ -217,7 +218,7 @@ with advertising, scores or saved games on a server pays for `UnityWebRequest` a
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
 for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` with `WASM_FAST_JAVASCRIPT` or `WASM_FAST_LUA` for fast scripts, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
 
-**Fast JavaScript** and **Fast Lua** show when *One class for all guests* is on. Take them when scripts work in each frame. For an event now and then they are not worth their KB. The engine of the package, `Engines/quickjs.wasm` or `Engines/lua.wasm`, runs as C# of the game then, 5 times as fast, in builds with IL2CPP. Another engine, such as a newer one from your server, runs as before, and the Console says so in the editor and in development builds. [What else to know](../docs/script-host.md#make-scripts-fast)
+**Fast JavaScript** and **Fast Lua** show when *One class for all guests* is on. Take them when scripts work in each frame. For an event now and then they are not worth their KB. The engine of the package, `Engines/quickjs.wasm` or `Engines/lua.wasm`, runs as C# of the game then, 4 to 5 times as fast, in builds with IL2CPP. Another engine, such as a newer one from your server, runs as before, and the Console says so in the editor and in development builds. [What else to know](../docs/script-host.md#make-scripts-fast)
 
 **Modules as C#** is the place for such C#. The two ticks above bring it along. For a module of your own `tools/to-csharp` of the repository writes the file, and it belongs into a folder with an Assembly Definition Reference to `WasmCore`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 
@@ -249,5 +250,6 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
   ```
 
   On other platforms `Use` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
+- **No `Task.Delay` and no `Task.Run`.** A page has no second thread, so they never end, and a plugin that asks such a function waits for ever. Count the frames, and answer with a `TaskCompletionSource`.
 - **Memory comes back between two frames only.** Whatever C# throws away in a frame stays until its end, and a page has 2 GB or less. So a call into a module ends in "more than 256 MB of garbage in one call" before that. Each call has its own 256 MB: spread work that reads many texts or opens many modules over several frames. [What was measured](../docs/research/2026-12-27-a-module-may-not-end-the-page.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.
