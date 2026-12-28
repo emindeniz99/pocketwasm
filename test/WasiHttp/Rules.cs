@@ -67,14 +67,18 @@ static partial class Program
         public readonly WasiHttp Http;
         public readonly Instance I;
 
-        public Raw(Module module, HttpRules rules)
+        // How often the network was told that it can end one.
+        public int Stops;
+
+        public Raw(Module module, HttpRules rules, long fuel = 10000000)
         {
             Http = new WasiHttp(rules, (q, answer) =>
             {
+                q.Stop = () => Stops++;
                 Sent.Add(q);
                 Answers.Add(answer);
             }) { Refused = Log.Add };
-            I = new Instance(module, Http.AddTo(new Imports()), new Store(new Limits { Fuel = 10000000 }));
+            I = new Instance(module, Http.AddTo(new Imports()), new Store(new Limits { Fuel = fuel }));
         }
 
         public int Write(long id, int length)
@@ -96,6 +100,10 @@ static partial class Program
             int before = Sent.Count,
                 r = Send(id, head);
             I.Call("close", id);
+            // The network is done with it.
+            if (Sent.Count > before)
+                Answers[before](null);
+            Http.Update();
             return r < 0 ? ((HttpError)(-r)).ToString()
                 : Sent.Count == before + 1 ? Sent[before].Url
                 : "nothing";
@@ -283,6 +291,113 @@ static partial class Program
         Same(none.Try("GET\nhttps\napi.example.com\n/\n") + HttpRules.IsServer(null), "DeniedFalse", "no list");
     }
 
+    // A request that the program gave up is under way until the network says that it is over, and the network hears of it once.
+    static void UnderWay(Module module, Func<HttpRules> rules)
+    {
+        const string head = "GET\nhttps\napi.example.com\n/\n";
+        var raw = new Raw(module, rules());
+        // Send and close, again and again.
+        string many = "";
+        for (int i = 0; i < 6; i++)
+        {
+            long id = raw.I.Call("open");
+            many += raw.Send(id, head) + " ";
+            raw.I.Call("close", id);
+        }
+        Same(many + raw.Sent.Count + " " + raw.Stops, "0 0 0 0 -12 -12 4 4", "given up, and still under way");
+        // The answer counts once.
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        many = "";
+        raw.Http.Update();
+        for (int i = 0; i < 2; i++)
+            many += raw.Send(raw.I.Call("open"), head) + " ";
+        Same(many + raw.Stops, "0 -12 4", "one is over");
+        // For the next program the network is as full as before, until the answers come.
+        raw.Http.Clear();
+        raw.Http.Clear();
+        many = raw.Stops + " " + raw.Send(raw.I.Call("open"), head);
+        foreach (Action<HttpAnswer> answer in raw.Answers)
+            answer(null);
+        raw.Http.Update();
+        Same(many + " " + raw.Send(raw.I.Call("open"), head), "5 -12 0", "Clear");
+        // Its time is over: the program hears that now, and the network ends it.
+        raw = new Raw(module, rules());
+        long slow = raw.I.Call("open");
+        raw.Send(slow, head, 0);
+        System.Threading.Thread.Sleep(2);
+        raw.Http.Update();
+        many = raw.Stops + "";
+        raw.I.Call("close", slow);
+        Same(many + raw.Stops, "11", "a request whose time is over");
+        // One that is answered is not stopped any more.
+        raw = new Raw(module, rules());
+        slow = raw.I.Call("open");
+        raw.Send(slow, head);
+        raw.Answers[0](null);
+        raw.Http.Update();
+        raw.I.Call("close", slow);
+        Same(raw.Stops + "", "0", "a request that is over");
+
+        // At random: when nothing is open or under way, all the room is there again, and not a byte more.
+        var random = new Random(7);
+        HttpRules few = rules();
+        few.BytesHeld = 60000;
+        few.BytesReceived = 30000;
+        few.RequestsInMinute = int.MaxValue;
+        raw = new Raw(module, few, long.MaxValue);
+        for (int i = 0; i < 20000; i++)
+        {
+            long id = random.Next(1, 12);
+            try
+            {
+                switch (random.Next(8))
+                {
+                    case 0:
+                        raw.I.Call("open");
+                        break;
+                    case 1:
+                    case 2:
+                        raw.Write(id, random.Next(9000));
+                        break;
+                    case 3:
+                        raw.Send(id, head.Replace("GET", "POST"), random.Next(3) == 0 ? 0 : long.MaxValue, true);
+                        break;
+                    case 4:
+                        raw.I.Call("close", id);
+                        break;
+                    case 5:
+                        raw.I.Call("read", id, 1, 0, 40000, 40000);
+                        break;
+                    case 6:
+                        if (random.Next(200) == 0)
+                            raw.Http.Clear();
+                        raw.Http.Update();
+                        break;
+                    default:
+                        if (raw.Answers.Count == 0)
+                            break;
+                        int most = random.Next(raw.Answers.Count);
+                        raw.Answers[most](new HttpAnswer { Status = 200, Body = new byte[random.Next(35000)] });
+                        if (random.Next(3) > 0)
+                            raw.Answers.RemoveAt(most);
+                        break;
+                }
+            }
+            catch (WasmTrap) { }
+            if (raw.Sent.Count > 100)
+                raw.Sent.Clear();
+        }
+        foreach (Action<HttpAnswer> answer in raw.Answers)
+            answer(null);
+        raw.Http.Update();
+        raw.Http.Clear();
+        many = "";
+        for (int i = 0; i < 4; i++)
+            many += raw.Write(raw.I.Call("open"), i < 3 ? 16000 : 12000) + " ";
+        Same(many + raw.Write(raw.I.Call("open"), 1), "0 0 0 0 -18", "the room for bodies in the end");
+    }
+
     static int Rules()
     {
         var module = new Module(Through());
@@ -414,6 +529,17 @@ static partial class Program
             "-36 -36 0",
             "nothing goes behind it"
         );
+        // The network has the 1,000 bytes until its answer is there.
+        long late = raw.I.Call("open"),
+            more = raw.I.Call("open");
+        string some = raw.Write(late, 1000) + " " + raw.Write(more, 501);
+        raw.I.Call("close", id);
+        some += " " + raw.Write(more, 501);
+        raw.Answers[0](null);
+        raw.Http.Update();
+        Same(some + " " + raw.Write(more, 501), "0 -18 -18 0", "a body that the network has");
+        raw.I.Call("close", late);
+        raw.I.Call("close", more);
         long two = raw.I.Call("open"),
             three = raw.I.Call("open"),
             four = raw.I.Call("open");
@@ -517,6 +643,7 @@ static partial class Program
         );
         Rest(module, New);
         Servers(module);
+        UnderWay(module, New);
 
         // How many.
         raw = new Raw(

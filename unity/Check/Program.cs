@@ -1116,6 +1116,31 @@ static class Program
             Lines(),
             "Warning: asks: 990 more lines in one frame are not shown. Lines Per Frame of the component is the limit"
         );
+        // What a module does not want any more ends in the network too: closed, loaded anew, or gone with its object.
+        UnityWebRequest.Server["https://api.example.com/gold"] = new byte[9000000];
+        UnityWebRequest.Slow = true;
+        UnityWebRequest.Aborted = 0;
+        foreach (string way in new[] { "closed", "anew", "gone" })
+        {
+            WasmBehaviour slow = Make("asks");
+            slow.Servers = new[] { "api.example.com" };
+            slow.HttpRules.BytesReceived = 9000000;
+            Frames(1);
+            slow.Begin("gold", (call, error) => { });
+            Frames(2);
+            if (way == "closed")
+                slow.Http.Clear();
+            else if (way == "anew")
+                slow.Load();
+            else
+                UnityEngine.Object.Destroy(slow.gameObject);
+            Frames(2);
+            Is("stopped: " + way, UnityWebRequest.Aborted + "", "1");
+            UnityWebRequest.Aborted = 0;
+        }
+        UnityWebRequest.Slow = false;
+        UnityWebRequest.Server["https://api.example.com/gold"] = System.Text.Encoding.UTF8.GetBytes("12 gold\n");
+        Lines();
         // The same component starts its module anew.
         WasmBehaviour twice = Make("asks");
         twice.Servers = new[] { "api.example.com" };
@@ -1219,6 +1244,24 @@ static class Program
             odd + " " + Lines().Split(':')[1],
             "ProtocolError  Unity does not send a request of a plugin, for the address"
         );
+        // The same for a request of a game's own C#: Stop ends it, and it answers.
+        UnityWebRequest.Slow = true;
+        UnityWebRequest.Server["https://api.example.com/gold"] = new byte[9000000];
+        var long_ = new HttpRequest
+        {
+            Method = "GET",
+            Url = "https://api.example.com/gold",
+            Headers = new string[0],
+            MostBytes = 9000000,
+            Seconds = 30,
+        };
+        odd = HttpError.None;
+        net.Send(long_, x => odd = x.Error);
+        Frames(1);
+        long_.Stop();
+        Frames(1);
+        UnityWebRequest.Slow = false;
+        Is("a request that the game stops", odd + " " + (long_.Stop == null), "Unavailable True");
         net.Http.Refused("this");
         Is("what the rules refuse", Lines(), "Warning: a plugin may not send this: this");
         for (int i = 0; i < 150; i++)

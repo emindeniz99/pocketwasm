@@ -311,6 +311,8 @@ transport curl:
 
 ### 14. `RequestsAtOnce` holds for requests that are open, not for requests that are under way
 
+**Repaired:** a request counts, with its body, until the network has answered, whoever let go of it. `close`, the end of its time, `Clear` and the end of the Unity component stop it: `WasiHttp` calls `HttpRequest.Stop`, which the function of the game sets, and `UnityHttp` sets `Abort`. The program above gets 4 of its 100 requests through, and four are told to stop. An answer on its way is not in `BytesHeld`, because nobody knows its length: the rules allow `RequestsAtOnce` times `BytesReceived` beside it, 4 MB, and the page of `HttpRules` says so.
+
 **What goes wrong.** `close` takes a request that was sent out of the count, and nothing tells the transport to stop it. Send, close and send again goes on until `RequestsInMinute`: 30 are under way where the rules say 4.
 
 **Point 3**, small. In Unity each of them can hold up to `BytesReceived`, 1 MB, outside of `BytesHeld` and of `Limits.Bytes` (only read).

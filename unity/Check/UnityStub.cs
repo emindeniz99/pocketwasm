@@ -857,8 +857,13 @@ namespace UnityEngine.Networking
 
         bool isAborted;
 
+        public static int Aborted;
+
         public void Abort()
         {
+            if (isDisposed)
+                throw new ArgumentNullException("_unity_self");
+            Aborted++;
             isAborted = true;
         }
 
@@ -941,7 +946,12 @@ namespace UnityEngine.Networking
             return operation;
         }
 
-        public void Dispose() { }
+        bool isDisposed;
+
+        public void Dispose()
+        {
+            isDisposed = true;
+        }
     }
 }
 #else

@@ -735,6 +735,9 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
             GoOnBegun(ModuleName + " " + why);
 #endif
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
+            Http.Clear();
+#endif
 #if !WASM_NO_URL
             var request = download;
             download = null;

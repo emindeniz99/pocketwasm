@@ -89,7 +89,7 @@ namespace WasmCore
         /// <summary>Those that a program may use. CONNECT and TRACE never go out.</summary>
         public string[] Methods = { "GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS", "PATCH" };
 
-        /// <summary>At once: those that wait for their answer.</summary>
+        /// <summary>At once: those that the network has, also when the program gave one up, until its answer came.</summary>
         public int RequestsAtOnce = 4,
             RequestsInMinute = 30;
         public int LettersInUrl = 2000,
@@ -97,7 +97,7 @@ namespace WasmCore
             BytesSent = 16000,
             BytesReceived = 1000000;
 
-        /// <summary>All bodies together that the program has not sent or read to the end yet. A language with a garbage collector, such as JavaScript, lets go of them late.</summary>
+        /// <summary>All bodies together that the program has not read to the end yet, or that the network still sends. A language with a garbage collector, such as JavaScript, lets go of them late. Beside them the network may hold the answers that are on their way, <see cref="RequestsAtOnce"/> times <see cref="BytesReceived"/>.</summary>
         public int BytesHeld = 4000000;
 
         /// <summary>How long one request may take. A program can ask for less.</summary>
@@ -119,6 +119,9 @@ namespace WasmCore
         /// <summary>A longer answer is an error, so stop reading there.</summary>
         public int MostBytes;
         public double Seconds;
+
+        /// <summary>Set it in your function, to what ends this request in the network: it is called once when the program gave the request up or its time is over, from the thread of the program. The answer has to come all the same, with any error, and the request counts until then.</summary>
+        public Action Stop;
     }
 
     /// <summary>What came back, or why nothing did.</summary>
@@ -170,6 +173,9 @@ namespace WasmCore
             public HttpAnswer Answer;
             public byte[] Headers;
             public Pending Wait;
+
+            // While the network has it.
+            public HttpRequest Request;
         }
 
         sealed class Came
@@ -194,6 +200,10 @@ namespace WasmCore
             minute;
         int inMinute,
             held;
+
+        // How many the network has, and the bytes of their bodies.
+        int underWay,
+            sending;
         bool news;
 
         // Each costs a small object here, so there is an end to it.
@@ -202,7 +212,7 @@ namespace WasmCore
         /// <summary>Gets a sentence for each request that the rules stop, for the log. The program only learns that it was denied. It may come some thousand times in a frame, so write no more than some lines of them.</summary>
         public Action<string> Refused;
 
-        /// <param name="send">Sends a request and gives the answer, once, now or later and from any thread. It must not follow a redirect to another server, and must not add cookies of the game: the program sees what comes back.</param>
+        /// <param name="send">Sends a request and gives the answer, always and once, now or later and from any thread. It sets <see cref="HttpRequest.Stop"/>. It must not follow a redirect to another server, and must not add cookies of the game: the program sees what comes back.</param>
         public WasiHttp(HttpRules rules, Action<HttpRequest, Action<HttpAnswer>> send)
         {
             this.rules = rules ?? throw new ArgumentNullException(nameof(rules));
@@ -250,7 +260,10 @@ namespace WasmCore
             long now = Now;
             foreach (One one in open)
                 if (one != null && one.IsSent && one.Answer == null && one.Until <= now)
+                {
                     Set(one, new HttpAnswer { Error = HttpError.Timeout });
+                    Stop(one);
+                }
             if (waits != null && (news || waitsUntil <= now))
             {
                 Pending w = waits;
@@ -260,9 +273,12 @@ namespace WasmCore
             }
         }
 
-        /// <summary>Lets go of all requests, for the next program. An answer that still comes goes nowhere.</summary>
+        /// <summary>Lets go of all requests, for the next program, and stops them. An answer that still comes goes nowhere.</summary>
         public void Clear()
         {
+            foreach (One one in open)
+                if (one != null)
+                    Stop(one);
             open.Clear();
             waits = null;
             news = false;
@@ -281,15 +297,37 @@ namespace WasmCore
                         return;
                     first = next.Next;
                 }
-                // It may be late, or the second one: the program let go of it, or its time was over.
-                if (next.To.Answer == null && Place(next.To) >= 0)
-                    Set(next.To, Checked(next.Answer));
+                One one = next.To;
+                // The second one for a request says nothing.
+                if (one.Request == null)
+                    continue;
+                underWay--;
+                sending -= Sent(one.Request);
+                one.Request = null;
+                // It may be late: the program let go of it, or its time was over.
+                if (one.Answer == null && Place(one) >= 0)
+                    Set(one, Checked(next.Answer));
             }
+        }
+
+        static int Sent(HttpRequest q)
+        {
+            return q.Body != null ? q.Body.Length : 0;
+        }
+
+        // The network may not know yet that nobody wants it.
+        static void Stop(One one)
+        {
+            Action stop = one.Request?.Stop;
+            if (stop == null)
+                return;
+            one.Request.Stop = null;
+            stop();
         }
 
         void Set(One one, HttpAnswer answer)
         {
-            if (answer.Body.Length > rules.BytesHeld - held)
+            if (answer.Body.Length > rules.BytesHeld - held - sending)
             {
                 Refuse("bodies of more than " + rules.BytesHeld + " bytes together", HttpError.AnswerTooLong);
                 answer = new HttpAnswer { Error = HttpError.AnswerTooLong };
@@ -358,11 +396,11 @@ namespace WasmCore
                     return -(int)HttpError.ProtocolError;
                 bool isTooLong = more.Length > rules.BytesSent - one.Length;
                 // For the sentence about it: a module can be refused again and again.
-                if (isTooLong || more.Length > rules.BytesHeld - held)
+                if (isTooLong || more.Length > rules.BytesHeld - held - sending)
                     c.Spend(1000);
                 if (isTooLong)
                     return Refuse("a body of more than " + rules.BytesSent + " bytes", HttpError.RequestTooLong);
-                if (more.Length > rules.BytesHeld - held)
+                if (more.Length > rules.BytesHeld - held - sending)
                     return Refuse(
                         "bodies of more than " + rules.BytesHeld + " bytes together",
                         HttpError.RequestTooLong
@@ -410,6 +448,10 @@ namespace WasmCore
                         last = next;
                     }
                 });
+                // Behind it, for an exception of the game leaves nothing in the network.
+                one.Request = request;
+                underWay++;
+                sending += Sent(request);
                 return 0;
             });
             // state(request): 0 while nothing came, then the status, or -error.
@@ -441,6 +483,7 @@ namespace WasmCore
                 One one = Find(c.Int(0));
                 open[c.Int(0) - 1] = null;
                 LetGo(one);
+                Stop(one);
                 one.Wait?.Done();
                 return 0;
             });
@@ -578,11 +621,7 @@ namespace WasmCore
                 minute = After(60);
                 inMinute = 0;
             }
-            int waiting = 0;
-            foreach (One other in open)
-                if (other != null && other.IsSent && other.Answer == null)
-                    waiting++;
-            if (waiting >= rules.RequestsAtOnce)
+            if (underWay >= rules.RequestsAtOnce)
                 return (HttpError)(
                     -Refuse("more than " + rules.RequestsAtOnce + " requests at once", HttpError.LimitReached)
                 );

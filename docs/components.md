@@ -202,7 +202,7 @@ ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in e
 - **A program gets no cookies.** Unity has one store of cookies for all requests of a game. `UnityHttp` forgets those for the URL of a request before it goes out and after the answer, so nothing leaks from the game or from another plugin. The game's own cookies for that URL are gone too, and it keeps those for other servers. A cookie that the answer sets for another path of the server stays until somebody asks there. `KeepsCookies` turns this off, and in a browser it does nothing.
 - A component cannot be a server here.
 
-Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
+Outside of Unity, `new WasiHttp(rules, send)` takes your own function. It answers each request once, also one that failed, and sets `Stop` of the request to what ends it: a request that the program gave up counts among those at once until its answer came. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
 
 ## Settings, values and lines for the log
 

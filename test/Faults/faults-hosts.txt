@@ -87,13 +87,13 @@ signatures/StandardSignature.cs
 
 http: a server of the list with something behind it
 WasmCore/WasiHttp.cs
-< known |= allowed.ToLowerInvariant() == (scheme == "http" ? "http://" : "") + host;
-> known |= host.StartsWith(allowed.ToLowerInvariant(), StringComparison.Ordinal);
+< port = s[i] >= '0' && s[i] <= '9' ? port * 10 + s[i] - '0' : 65536;
+> port = s[i] >= '0' && s[i] <= '9' ? port * 10 + s[i] - '0' : 1;
 
 http: a server without TLS counts as the one with it
 WasmCore/WasiHttp.cs
-< (scheme == "http" ? "http://" : "") + host
-> host
+< if (s.StartsWith("http://", StringComparison.Ordinal)) how = "http://";
+> if (s.StartsWith("http://", StringComparison.Ordinal)) s = s.Substring(7);
 
 http: a header of the connection goes through
 WasmCore/WasiHttp.cs
@@ -127,7 +127,7 @@ WasmCore/WasiHttp.cs
 
 http: a refusal costs nothing
 WasmCore/WasiHttp.cs
-< if (isTooLong || more.Length > rules.BytesHeld - held) c.Spend(1000);
+< if (isTooLong || more.Length > rules.BytesHeld - held - sending) c.Spend(1000);
 > ;
 
 http: requests in a minute have no limit
@@ -137,8 +137,38 @@ WasmCore/WasiHttp.cs
 
 http: requests at once have no limit
 WasmCore/WasiHttp.cs
-< waiting++;
-> waiting += 0;
+< underWay++;
+> ;
+
+http: a request that was given up does not count
+WasmCore/WasiHttp.cs
+< LetGo(one); Stop(one);
+> LetGo(one); Stop(one); if (one.Request != null) { underWay--; one.Request = null; }
+
+http: a request that was given up goes on
+WasmCore/WasiHttp.cs
+< LetGo(one); Stop(one);
+> LetGo(one);
+
+http: a request whose time is over goes on
+WasmCore/WasiHttp.cs
+< Set(one, new HttpAnswer { Error = HttpError.Timeout }); Stop(one);
+> Set(one, new HttpAnswer { Error = HttpError.Timeout });
+
+http: the requests of the program before go on
+WasmCore/WasiHttp.cs
+< if (one != null) Stop(one);
+> ;
+
+http: the network is told twice
+WasmCore/WasiHttp.cs
+< one.Request.Stop = null;
+> ;
+
+http: a body that the network has does not count
+WasmCore/WasiHttp.cs
+< sending += Sent(request);
+> ;
 
 http: an answer may have any length
 WasmCore/WasiHttp.cs
@@ -147,8 +177,13 @@ WasmCore/WasiHttp.cs
 
 http: a second answer counts too
 WasmCore/WasiHttp.cs
-< next.To.Answer == null && Place(next.To) >= 0
-> Place(next.To) >= 0
+< if (one.Request == null) continue;
+> if (one.Request == null) one.Request = new HttpRequest();
+
+http: an answer behind the end of the time counts
+WasmCore/WasiHttp.cs
+< one.Answer == null && Place(one) >= 0
+> Place(one) >= 0
 
 http: the time never ends
 WasmCore/WasiHttp.cs
@@ -244,3 +279,13 @@ unity: UnityHttp writes refused requests without an end
 unity/Components/UnityHttp.cs
 < if (lines < 100)
 > if (lines >= 0)
+
+unity: a request that nobody wants goes on
+unity/Components/UnityHttp.cs
+< q.Stop = ask.Abort;
+> ;
+
+unity: a request that is over can be stopped
+unity/Components/UnityHttp.cs
+< q.Stop = null;
+> ;

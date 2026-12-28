@@ -41,6 +41,11 @@ namespace WasmCore
             lines += 1 + why.Length / 200;
         }
 
+        void OnDestroy()
+        {
+            Http?.Clear();
+        }
+
         void Update()
         {
             Http?.Update();
@@ -91,8 +96,10 @@ namespace WasmCore
                 answer(new HttpAnswer { Error = HttpError.ProtocolError });
                 return;
             }
+            q.Stop = ask.Abort;
             sent.completed += done =>
             {
+                q.Stop = null;
                 Forget(q);
                 HttpAnswer a = Came(ask, got);
                 ask.Dispose();
