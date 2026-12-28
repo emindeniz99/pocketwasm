@@ -168,6 +168,12 @@ static partial class Program
             "WasmTrap one program waits twice",
             "two that wait for all"
         );
+        // One that waits for a single request goes on when somebody else closes that.
+        id = raw.I.Call("open");
+        Execution single = raw.I.Begin("answer", id);
+        bool isDone = single.Run(1000);
+        raw.I.Call("close", id);
+        Same(isDone + " " + single.Run(1000), "False True", "a request that is closed while one waits for it");
         // The next program: the old one hears nothing any more, and its requests are gone.
         raw.Send(raw.I.Call("open"), "GET" + rest + "/\n");
         raw.Http.Clear();
