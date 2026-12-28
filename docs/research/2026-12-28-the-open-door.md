@@ -17,7 +17,7 @@ Measured with the linker, il2cpp and UnityEngine of Unity 6000.0.85f1 for Linux 
 
 **The surprise is the second row.** *Minimal* sounds like "all stays", and for the game it is so. Unity's own engine loses six of seven methods all the same. A window opened by its own method works without a `link.xml`, and `Time.timeScale = 0` does not.
 
-**What a `link.xml` weighs** is not what its length says. The first list had 30 types and all of `Dictionary`, and cost 558 KB zipped with Minimal beside the 72 KB of the file. `Dictionary` with `preserve="all"` alone was 125 KB: il2cpp writes its methods once more for each kind that the app has. `Camera`, `Animator`, `AudioSource`, `Material` and nine more were another 340. Without them the list costs 92 KB.
+**What a `link.xml` weighs** is not what its length says. The first list had 30 types and all of `Dictionary`, and cost 558 KB zipped with Minimal beside the 72 KB of the file. `Dictionary` with `preserve="all"` alone was 125 KB: il2cpp writes its methods once more for each kind that the app has. `Camera`, `Animator`, `AudioSource`, `Material` and nine more were another 340. Without them the list costs 92 KB with Minimal, and no line of it stands out: from 5 KB for `Canvas` to 18 for `Object`.
 
 ## What works in IL2CPP without code made before
 

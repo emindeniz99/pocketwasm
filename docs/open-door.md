@@ -83,14 +83,19 @@ Unity's linker takes out what no code names, and a plugin of next year is no cod
 - **`link.xml` and not `[Preserve]`:** the attribute works only on code that you can edit, and you would need it on each member.
 - **Try it in a release build.** The editor and Mono strip nothing, so a missing member shows only on the device. Write a script that names what you count on, such as `app.class("UnityEngine.Time").timeScale`, and run it there: what is gone is an error with its name.
 
-| What it adds to the app, ARM64, zipped | Minimal | High |
+| What it adds to the app, ARM64, zipped, as in an APK | Minimal, Unity's default | High |
 |---|---:|---:|
-| `OpenDoor.cs` | 73 KB | 153 KB |
-| with `link.xml` as it is | 165 KB | 304 KB |
-| with the 13 larger types that its comment names | about 500 KB | |
-| with all of `UnityEngine.CoreModule` | 2,280 KB | 2,540 KB |
+| `OpenDoor.cs` alone | 72 KB | 153 KB |
+| your own code, kept whole | 0, it stays anyway | +38 KB for our small game, more for a large one |
+| lists and dictionaries | +10 KB | +10 KB |
+| 19 types of Unity, and with High the whole of Unity UI | +82 KB | +104 KB |
+| **all of it, `link.xml` as it is** | **165 KB** | **305 KB** |
+| the 13 larger types that its comment names, not in it | about +340 KB | |
+| all of `UnityEngine.CoreModule`, not in it | +2,100 KB | +2,200 KB |
 
-High shows more because it had taken more out before. The numbers are for scripts and [our small game](../test/OpenDoor/strip/Game.cs); a real one uses part of it already. Unity's own C++, which *Strip Engine Code* makes smaller, is not in them.
+**What you can leave out of the list,** measured with Minimal by taking it out alone: `Object` 18 KB, `Transform` and `RectTransform` 15, the scenes 14, the four structs 14, `GameObject` with `Component` and `MonoBehaviour` 12, `Canvas` 5. No line of it weighs most, and your own functions still work without any of them.
+
+High shows more because it had taken more out before. The game is [a small one](../test/OpenDoor/strip/Game.cs) with a script engine; a real one uses part of it already. Unity's own C++, which *Strip Engine Code* makes smaller, is not in the numbers.
 
 ## What it costs to call
 

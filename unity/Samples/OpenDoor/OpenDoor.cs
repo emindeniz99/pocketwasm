@@ -56,9 +56,8 @@ namespace WasmCore.Samples
             "UnityEngine.Application.Unload",
         };
 
-        /// <summary>Coroutines that a guest waits for run on this one. Without it the door makes an object for them.</summary>
-        [GuestHidden]
-        public MonoBehaviour? Runner;
+        // Coroutines that a guest waits for run on this one.
+        MonoBehaviour? runner;
 
         // Of each assembly the namespaces, or null for all.
         readonly Dictionary<Assembly, string[]?> open = new Dictionary<Assembly, string[]?>();
@@ -132,12 +131,20 @@ namespace WasmCore.Samples
         public Thing Make(string type, Argument[] arguments)
         {
             Type t = Find(type);
-            ConstructorInfo[] all = t.GetConstructors(IsOwn(t) ? Every : Every & ~BindingFlags.NonPublic);
-            object? made = t.IsAbstract ? null : Run(t, "constructor", all, null, arguments, out object?[] _);
-            // A struct has one more, which reflection does not name.
-            if (made == null && !t.IsAbstract && t.IsValueType && arguments.Length == 0)
-                made = Activator.CreateInstance(t);
-            return Of(made ?? throw new DoorException(t + " cannot be made"))!;
+            if (t.IsAbstract)
+                throw new DoorException(t + " cannot be made");
+            // A struct without arguments has no constructor that reflection names.
+            return Of(
+                t.IsValueType && arguments.Length == 0
+                    ? Activator.CreateInstance(t)
+                    : Run(
+                        t,
+                        "constructor",
+                        t.GetConstructors(IsOwn(t) ? Every : Every & ~BindingFlags.NonPublic),
+                        null,
+                        arguments
+                    )[0]
+            )!;
         }
 
         /// <summary>A new array. The type is that of the entries: "string", "int", "float", "double", "bool", "object", or a class.</summary>
@@ -279,14 +286,13 @@ namespace WasmCore.Samples
 
         // ---- Calls
 
-        // Runs the one that fits the arguments best. all: what stood behind ref and out, in their order.
-        internal object? Run(
+        // Runs the one that fits the arguments best. Gives its result, and behind it what stands in ref and out then.
+        internal object?[] Run(
             Type t,
             string name,
             IEnumerable<MemberInfo>? candidates,
             object? target,
-            Argument[] arguments,
-            out object?[] outs
+            Argument[] arguments
         )
         {
             MethodBase? best = null;
@@ -304,11 +310,7 @@ namespace WasmCore.Samples
                         least = cost;
                     }
                 }
-            outs = new object?[0];
             if (best == null)
-            {
-                if (name == "constructor" && t.IsValueType && arguments.Length == 0)
-                    return null;
                 throw new DoorException(
                     t
                         + " has no "
@@ -317,15 +319,15 @@ namespace WasmCore.Samples
                         + (target == null && name != "constructor" ? " and static" : "")
                         + (why == "" ? "" : " and takes these arguments: " + why)
                 );
-            }
-            object? result = Run(() => best is ConstructorInfo c ? c.Invoke(given) : best.Invoke(target, given));
+            var all = new List<object?>
+            {
+                Run(() => best is ConstructorInfo c ? c.Invoke(given) : best.Invoke(target, given)),
+            };
             ParameterInfo[] parameters = best.GetParameters();
-            var list = new List<object?>();
             for (int i = 0; i < parameters.Length; i++)
                 if (parameters[i].ParameterType.IsByRef)
-                    list.Add(given![i]);
-            outs = list.ToArray();
-            return result;
+                    all.Add(given![i]);
+            return all.ToArray();
         }
 
         // The game's own exception, and not the one that reflection puts around it.
@@ -528,30 +530,13 @@ namespace WasmCore.Samples
                 case char _:
                 case Enum _:
                     return new Value { Text = o.ToString() };
-                case float n:
-                    return new Value { Number = n };
-                case double n:
-                    return new Value { Number = n };
-                case decimal n:
-                    return new Value { Number = (double)n };
+                case float _:
+                case double _:
+                case decimal _:
                 case ulong n when n > long.MaxValue:
-                    return new Value { Number = n };
-                case ulong n:
-                    return new Value { Whole = (long)n };
-                case long n:
-                    return new Value { Whole = n };
-                case int n:
-                    return new Value { Whole = n };
-                case uint n:
-                    return new Value { Whole = n };
-                case short n:
-                    return new Value { Whole = n };
-                case ushort n:
-                    return new Value { Whole = n };
-                case sbyte n:
-                    return new Value { Whole = n };
-                case byte n:
-                    return new Value { Whole = n };
+                    return new Value { Number = Convert.ToDouble(o) };
+                case object _ when o.GetType().IsPrimitive && !IsAddress(o.GetType()):
+                    return new Value { Whole = Convert.ToInt64(o) };
                 default:
                     return new Value { Object = Of(o) };
             }
@@ -599,14 +584,14 @@ namespace WasmCore.Samples
 
         internal Task<Value> Wait(IEnumerator routine)
         {
-            if (Runner == null)
+            if (runner == null)
             {
                 var home = new GameObject("OpenDoor");
                 UnityEngine.Object.DontDestroyOnLoad(home);
-                Runner = home.AddComponent<DoorRunner>();
+                runner = home.AddComponent<DoorRunner>();
             }
             var end = new TaskCompletionSource<Value>();
-            Runner.StartCoroutine(Steps(routine, end));
+            runner.StartCoroutine(Steps(routine, end));
             return end.Task;
         }
 
@@ -755,19 +740,19 @@ namespace WasmCore.Samples
         [GuestCanFail]
         public Value Call(string method, Argument[] arguments)
         {
-            return door.Give(door.Run(Type, method, door.Members(Type, method), Alive(), arguments, out object?[] _));
+            return door.Give(Run(method, arguments)[0]);
         }
 
         /// <summary>The same for a method with ref or out: the result, and behind it what these have then. An out takes no argument.</summary>
         [GuestCanFail]
         public Value[] CallAll(string method, Argument[] arguments)
         {
-            object? result = door.Run(Type, method, door.Members(Type, method), Alive(), arguments, out object?[] outs);
-            var all = new Value[outs.Length + 1];
-            all[0] = door.Give(result);
-            for (int i = 0; i < outs.Length; i++)
-                all[i + 1] = door.Give(outs[i]);
-            return all;
+            return Array.ConvertAll(Run(method, arguments), door.Give);
+        }
+
+        object?[] Run(string method, Argument[] arguments)
+        {
+            return door.Run(Type, method, door.Members(Type, method), Alive(), arguments);
         }
 
         /// <summary>What is in an array, a list or anything else that foreach takes, up to most. Of a dictionary each key, and its value behind it.</summary>

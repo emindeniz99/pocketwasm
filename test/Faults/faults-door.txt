@@ -92,8 +92,8 @@ OpenDoor.cs
 
 things stay for ever
 OpenDoor.cs
-- return Of(made ?? throw
-+ types.Clear(); foreach (Type x in new[] { t }) kept.Add(made!); return Of(made ?? throw
+- if (o == null || o is UnityEngine.Object unity && unity == null) return null;
++ if (o == null || o is UnityEngine.Object unity && unity == null) return null; kept.Add(o);
 
 a wrong name stays
 OpenDoor.cs
@@ -137,8 +137,8 @@ OpenDoor.cs
 
 ref and out give nothing back
 OpenDoor.cs
-- if (parameters[i].ParameterType.IsByRef) list.Add(given![i]);
-+ 
+- if (parameters[i].ParameterType.IsByRef) all.Add(given![i]);
++ ;
 
 the exception of reflection and not the game's
 OpenDoor.cs
