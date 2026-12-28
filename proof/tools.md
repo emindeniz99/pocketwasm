@@ -85,6 +85,5 @@ The analyzers of .NET 10 at `latest-all`, SonarAnalyzer.CSharp 10.38 and Meziant
 - **AddressSanitizer for the attacks, the callbacks and WASI,** see above.
 - **No memory** while a file of a component is read, in a build with `WASM_SWITCHING`, and for memory that il2cpp or .NET takes without an array of ours.
 - **Unity's side:** no analyzer could compile the generator, `UnityGame.cs` and `UnityEvents.cs` without the editor.
-- **A limit that the machine decides.** `test/coverage.sh` counts each place, and `test/Attack` allows 25 ns for a step that reads random numbers. On a PC with 4 cores it took 27 to 30, on 2026-12-28, before the repairs of saved files as after them, so the part `coverage` of `test/check.sh` ends red there.
 - **Collected in time.** As IL2CPP code, *what nobody has goes from C# too* of `test/Lower` failed in 2 of 10 runs before those repairs, and in 1 of 13 after them. The collector takes any number on the stack for a reference.
 - **Weeks.** An hour is little for a fuzzer.

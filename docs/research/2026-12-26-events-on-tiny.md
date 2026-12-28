@@ -37,4 +37,4 @@ JZ itself takes 1.2 to 5.1 seconds for one of them. The most steps of one call w
 
 ## The same evening: the team's tools
 
-The two attacks on [the signed orders](../../test/AttackOrder/2026-12-26-report.md) and [the tools](../../test/AttackTools/2026-12-26-report.md) found 25 faults, and the one on [ads and things in the scene](../../test/AttackStage/2026-12-26-report.md) three more. All of them are repaired, but for one that no code of ours can repair and that the page for programmers says now: who holds the server says what day it is, so a gift of once a day comes with each start.
+The two attacks on [the signed orders](../../test/AttackOrder/2026-12-26-report.md) and [the tools](../../test/AttackTools/2026-12-26-report.md) found 25 faults, and the one on [ads and things in the scene](2026-12-26-attack-on-the-stage.md) three more. All of them are repaired, but for one that no code of ours can repair and that the page for programmers says now: who holds the server says what day it is, so a gift of once a day comes with each start.

@@ -462,6 +462,9 @@ static class Misbehave
     // ---- time: nothing in the size of a small file may cost more than the budget of the core allows for all of it
 
     // How long this thread itself computed, where Linux says it: a busy machine does not change that. Else what the clock says.
+    // For test/coverage.sh the core counts each of its places, and other tests run beside it, so there the clock says little. test/check.sh runs the same tests alone, with the limits as they stand here.
+    public static readonly int Slower = Environment.GetEnvironmentVariable("COVERAGE") != null ? 5 : 1;
+
     public static long Milliseconds(Action f)
     {
         var w = Stopwatch.StartNew();
@@ -557,7 +560,7 @@ static class Misbehave
                     : Milliseconds(() => new Instance(m, null, new Store(new Limits { Fuel = 50000000 })).Call("f"));
             t.Note("  1 MB of " + name + ": checked in " + read + " ms, called in " + runs + " ms");
             // 300 ms: .NET on this machine takes 90 at most, with the 2^24 steps that the validator may take beside 16 for each byte. With 2^28 it took 600.
-            t.Check("slow: " + name, read < 300 && runs < 1500, read + " ms, " + runs + " ms");
+            t.Check("slow: " + name, read < 300 * Slower && runs < 1500 * Slower, read + " ms, " + runs + " ms");
             if (read > most)
             {
                 most = read;
@@ -898,17 +901,16 @@ static class Misbehave
                 + "\n    the middle one "
                 + slow[slow.Count / 2].Item1.ToString("0.0")
         );
-        // An operation that C# or the system does may take longer, but not without an end. For test/coverage.sh the core counts each of its places, and other tests run beside it, so there the clock says little: test/check.sh asks for 200, alone.
-        int most = Environment.GetEnvironmentVariable("COVERAGE") != null ? 1000 : 200;
+        // An operation that C# or the system does may take longer, but not without an end.
         foreach (var (ns, name) in slow)
             if (!name.StartsWith("simd"))
-                t.Check("step: " + name, ns < most, ns.ToString("0.0") + " ns");
+                t.Check("step: " + name, ns < 200 * Slower, ns.ToString("0.0") + " ns");
         foreach (var (ns, name) in slow)
             if (name.StartsWith("simd"))
             {
                 t.Check(
                     "step: vectors",
-                    ns < 50,
+                    ns < 50 * Slower,
                     name + " " + ns.ToString("0.0") + " ns, so ten billion steps are " + (int)(ns * 10) + " s"
                 );
                 break;
