@@ -320,6 +320,10 @@ static class Program
         // No room for the list of objects to follow, which doubles at 131,072: none may be forgotten.
         var tight = new Limits();
         Instance t = Make(tight);
+        // Some pages are free then, and what stands in them is old.
+        t.Call("keep", 400000);
+        t.Call("forget");
+        t.Call("lower.collect");
         t.Call("wide", 132000);
         long most = tight.Bytes;
         tight.Bytes = t.Store.BytesUsed + 1000;
@@ -327,6 +331,21 @@ static class Program
         tight.Bytes = most;
         t.Call("churn", 10000);
         Is("a collection without room", (int)t.Call("wide_sum"), unchecked((int)(132000L * 131999 / 2)));
+
+        // Any number in a paused call may look like a reference: to every 8 bytes behind the lists of the collector, which are 1.3 MB from the end of the module's own page on.
+        t = Make();
+        t.Store.AnyOrder = true;
+        int sum = (int)t.Call("keep", 3000);
+        // Its page has some bytes behind the last cell of 40.
+        t.Call("wide", 8);
+        for (int at = 0x154000; at < Math.Min(t.Memory.Pages << 16, 0x180000); at += 8)
+        {
+            Execution call = t.Function("variables").Begin(at + 7);
+            call.Run(1);
+            t.Call("lower.collect");
+            call.Stop();
+        }
+        Is("numbers that look like references", (int)t.Call("sum"), sum);
 
         // A memory that is full: each call ends, and when there is room again the module goes on.
         var limits = new Limits { Bytes = 12 << 20 };
@@ -538,6 +557,17 @@ static class Program
             }
             Stands(() => x.Call("clean", 0, heap, random.Next(50), Any()));
         }
+        // A long array that nobody wrote to: there is no memory behind most of it.
+        x = new Instance(new Module(text), Lowered.AddTo(new Imports()), new Store());
+        x.Memory.WriteInt(128, 26);
+        x.Memory.WriteInt(164, heap + 255);
+        x.Memory.WriteInt(1024, 64 + 256 * 26);
+        x.Memory.WriteInt(0x14400C, 1);
+        x.Memory.WriteInt(heap + 256, 1);
+        x.Memory.WriteInt(heap + 260, 100000);
+        x.Call("clean", 0, heap, 0, 0);
+        Is("the mark of an array without memory", x.Memory.ReadInt(heap + 4), 1);
+        x = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
         Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
 #if !WASM_NO_GC
         Is("another value is none", x.Call("unbox", store.Reference("text")), 0);

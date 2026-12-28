@@ -250,6 +250,18 @@ static class Atomics
         check(x.Run(1000) && !z.Run(1000) && y.Run(1000) && x.Result + y.Result == 20, "both end, in this order");
         z.Stop();
         check(store.Notify(memory, 8) == 0, "one that was stopped is not woken");
+        // Behind one that waits at another place.
+        x = one.Begin("wait", 0, 0, -1);
+        y = other.Begin("wait", 16, 0, -1);
+        z = one.Begin("wait", 16, 0, -1);
+        x.Run(1000);
+        y.Run(1000);
+        z.Run(1000);
+        check(
+            store.Notify(memory, 24) == 2 && x.IsWaiting && y.Run(1000) && z.Run(1000) && store.Notify(memory, 24) == 0,
+            "two that came later, at another place"
+        );
+        check(store.Notify(memory, 8) == 1 && x.Run(1000) && x.Result == 10, "and then the first");
 
         // The time of the later one is over while Notify looks for them. The first one is woken all the same, or nobody ever wakes it.
         clock = 0;

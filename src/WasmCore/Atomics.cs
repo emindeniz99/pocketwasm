@@ -288,7 +288,7 @@ namespace WasmCore
         // Gives a wait whose time is over its result.
         internal void Look(Pending p)
         {
-            if (p != null && p.Memory != null && p.Results == null && p.Until < long.MaxValue && Time() >= p.Until)
+            if (p.Memory != null && p.Results == null && p.Until < long.MaxValue && Time() >= p.Until)
                 p.Results = new long[] { 2 };
         }
 #endif

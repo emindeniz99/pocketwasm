@@ -56,6 +56,11 @@
       (if (if (result i32) (ref.is_null (global.get $lowest)) (then (i32.const 1)) (else (i32.lt_u (struct.get $task $number (local.get $t)) (struct.get $task $number (global.get $lowest)))))
         (then (global.set $lowest (local.get $t))))
       (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
+  ;; A stack that belongs to an object of the game, and one more turn of it.
+  (func (export "owns") (param $x externref) (result i32) (local $n i32)
+    (local.set $n (call $new (i32.const 0) (i32.const 77)))
+    (call $own (local.get $n) (local.get $x)) (drop (call $resume (local.get $n))) (local.get $n))
+  (func (export "goes") (param $n i32) (result i32) (drop (call $resume (local.get $n))) (global.get $said))
   ;; Waits for another stack while that makes collections. Nobody has its owner.
   (func $outer (param $n i32) (local $me (ref $box))
     (local.set $me (struct.new $box (i32.const 77)))

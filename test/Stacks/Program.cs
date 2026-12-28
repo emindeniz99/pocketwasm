@@ -692,10 +692,17 @@ static class Program
             one.Store.Collect();
 #endif
             if (small)
+            {
+                // The collector of a translated module knows its own objects only, so this stack stays.
+                int number = (int)one.Call("owns", one.Store.Reference("an object of C#"));
                 one.Call("lower.collect");
+                Check(one.Call("goes", number) == 77002, "a stack that belongs to an object of C#");
+            }
             Check(result("many", 1000) == 1000, "after a collection between two calls");
             stacks.Stop();
+#if !WASM_NO_SNAPSHOTS
             Check(one.Save().Length > 0, "all are gone");
+#endif
         }
     }
 #endif

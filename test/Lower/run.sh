@@ -2,7 +2,7 @@
 # run.sh [official|random|objects|threads|stacks|damaged|module|where|programs]...: modules that tools/lower has translated, on a core that has none of the parts of 3.0. Without arguments all.
 #   official: the tests of 3.0, those of our own, of exceptions as they were before, and of four proposals. known.txt says which may fail, and why. random: modules of test/Random, against V8. objects: what a game can do to the collector (Program.cs), and calls that wait. threads: a program of Rust with threads. stacks: the tests of the stack switching proposal. damaged: the tool says no and does not crash.
 #   module: the tool in Node and on the smallest core makes the same file. where: a trap leads back to the module before. programs: those of test/Languages that need objects, when they were built.
-# COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
+# FILL=1 with objects: only makes its modules and prints their folder. COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
@@ -33,8 +33,9 @@ random() {
 objects() {
   program Lower; wasm-tools parse "$here/values.wat" -o "$out/values.wasm"
   wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"
-  play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
   mkdir -p "$out/waits"; play Lower - waits "$out/waits" write; for one in "$out"/waits/*.wasm; do "$lower" "$one" "$one"; done
+  [ -z "${FILL:-}" ] || { echo "$out"; exit $code; }
+  play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
   play Lower - waits "$out/waits" || code=1
   # The same on a core that has objects of its own.
   ticks= program Lower; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1

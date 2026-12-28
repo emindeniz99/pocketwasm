@@ -44,10 +44,6 @@ ServicesFiles.cs Services.Forget: statement, value 1/1 false, value 1/1 true
     catch (Exception e) when (KeptFile.IsOfFiles(e)) { }
     .NET on a PC ends a file without a word when the disk is gone. The libraries of Unity throw an IOException there, and the error that led here is the one to tell.
 
-Stacks.cs Store.Lost: branch 1/1 jumps
-    if (one != null)
-    With traces a filter of an outer call looks at the waiting functions while those of an inner one still stand there, and the inner one took the stack away already. Tiny has no traces. A wrong guess here would be an exception in a finally, for the price of one comparison.
-
 Compiler.cs Compiler.Compile: branch 2/2 jumps
     if (home.Kept != null && !alone)
     Only code with handlers for exceptions or with a wait for a shared memory is not for the next instance, and Tiny has neither.
