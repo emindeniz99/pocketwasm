@@ -343,10 +343,11 @@ static class Program
         long most = tight.Bytes;
         tight.Bytes = t.Store.BytesUsed + 1000;
         t.Call("lower.release", -1);
-        long made = GC.GetAllocatedBytesForCurrentThread();
+        // The store does not count what it was not allowed, so ask .NET. IL2CPP ends the program at this question.
+        bool asks = Environment.Version.Major >= 5;
+        long made = asks ? GC.GetAllocatedBytesForCurrentThread() : 0;
         t.Call("lower.collect");
-        // The store does not count what it was not allowed, so ask .NET. il2cpp says 0.
-        made = GC.GetAllocatedBytesForCurrentThread() - made;
+        made = asks ? GC.GetAllocatedBytesForCurrentThread() - made : 0;
         Is("no list that is not allowed: " + made, made < 200000 ? 1 : 0, 1);
         tight.Bytes = most;
         t.Call("churn", 10000);

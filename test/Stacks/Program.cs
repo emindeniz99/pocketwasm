@@ -298,6 +298,11 @@ static class Program
         for (int i = 0; i < 5; i++)
             got += " " + one.Memory.ReadInt(16 + i * 4);
         Check(got == "2222111 10 10 12 0 1", "who wakes up, and why: " + got);
+        call = one.Begin("ends");
+        Check(
+            call.Run(100000) && call.Result == 11 && one.Memory.ReadInt(36) == 0 && one.Memory.ReadInt(40) == 10,
+            "a stack that ended takes no wake-up: " + call.Result
+        );
     }
 #endif
 
