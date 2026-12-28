@@ -16,3 +16,5 @@ plugins/files/README.md | In a game that does not use `System.IO` at all it adds
 tools/to-csharp/README.md | All of QuickJS adds more than 1 MB | the page says how
 unity/settings.md | which adds 24 KB to a WebGL build | docs/research/2026-12-27-the-size-in-webgl.md
 unity/first-script.md | It runs the scripts and adds 276 KB to the game | gzip -9 of plugins/guests/engines/quickjs.wasm
+unity/settings.md | *Tiny* adds 141 KB and not | tools/sizes.py try with Tiny's defines and those of the ticks that go, Minimal, on 2026-12-28
+unity/settings.md | Without all that it has for later it adds 105 | tools/sizes.py try with Tiny's defines and those of the ticks that go, Minimal, on 2026-12-28

@@ -194,6 +194,8 @@ def sentences(r):
         ("plugins/components/join/README.md", " of the core, which are ", both("WASM_NO_STACKS"), " KB more in a game"),
         ("tools/lower/README.md", "its download gets some ", "%d" % (round(lowered / 10000) * 10), " KB smaller"),
         ("tools/lower/README.md", "It is ", both("WASM_NO_LOWERED"), " KB of a download"),
+        ("unity/settings.md", "*Tiny* adds ", kb(usual("TINY")), " KB. Without all that it has for later"),
+        ("unity/settings.md", "*Tiny* adds 141 KB and not ", kb(usual("TINY")), ". A plugin that asks a server"),
     ]
 
 

@@ -161,7 +161,7 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 
 ## The smallest app
 
-*Tiny* adds 170 KB. Without all that it has for later it adds 105. Choose *Custom* and take away what you will never want:
+*Tiny* adds 170 KB. Without all that it has for later it adds 105 KB. Choose *Custom* and take away what you will never want:
 
 | Take away | KB | What you give up, for as long as people have this app |
 |---|---:|---|
