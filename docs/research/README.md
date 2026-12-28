@@ -36,6 +36,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Many plugins in one game](2026-12-27-many-plugins.md)
 - [Money and cheating](2026-12-27-money-and-cheating.md)
 - [On an iPad](2026-12-27-on-an-ipad.md)
+- [One door for all that a plugin asks of the game: measured, and not built](2026-12-27-one-door.md)
 - [One module for all copies of an asset](2026-12-27-one-module-for-each-asset.md)
 - [One thread for all stores](2026-12-27-one-thread-for-all-stores.md)
 - [One way for scripts, and a component for them](2026-12-27-one-way-for-scripts.md)

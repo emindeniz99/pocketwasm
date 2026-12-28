@@ -25,6 +25,8 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | modules that `tools/lower` translated | servers | the same: `lower` | **you,** as `lower-2` |
 | events and scripts that JZ made | servers | the same: `host` | **you,** as `host-2` |
 | stacks of plugins | servers | the same: `stacks-1` | **you** |
+| the functions `app` and `http` of `Services` and `WasiHttp` | servers | nothing: [they never change](doors.md). A new one has a new name, and an old app answers it with -52 | nobody |
+| the words of `Module.Parts` | servers | each word. A new part has a new one | nobody |
 | the words of an exception in a Kotlin plugin | servers | the import `guest.again`, which `guest.kt` has. A game of before does not start such a plugin, and the error names it | **you,** as `guest.again-2` |
 | the C# of Fast JavaScript and Fast Lua | the package, beside its engines | the length and a sum of the engine. Another one is interpreted | `plugins/guests/fast.sh`, when an engine or `to-csharp` changed. `test/check.sh` fails until it did |
 | C# that `to-csharp` wrote | projects | `Compiled.Form1`. An old file does not compile, and its line says why | **you,** as `Form2` |
@@ -46,6 +48,12 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 2. `tools/forms.py -agreed NAME`.
 3. `test/Versions/remake.sh` with the next number, now 3, makes the next folder of files. **The folder before it stays:** players have those files, and the test goes on to look that they are read or known as foreign.
 4. Say in `CHANGELOG.md` what players lose. A saved start or a kept module is made anew, and nobody notices. **Files of `Services` and the kept files with the notes of events are what a player made:** the new version has to read the form before. Else each player begins anew, and gets all rewards again.
+
+## When there is a release
+
+Keep the app that players get: `test/Later/run.sh freeze 0.1.0` writes the engine and the game of `test/Later`, with *Tiny*, into `test/Later/frozen/0.1.0`, 150 KB for .NET. Nobody changes such a folder. `test/check.sh languages` gives all plugins of the day to each of these apps, as a server would in some years. Until there is a release the state of 2026-12-27 stands for one, and goes when 0.1.0 comes.
+
+What such an app answers to a plugin is on [a page of its own](doors.md). `tools/forms.py -check` stops when a function there changes.
 
 ## The way back
 

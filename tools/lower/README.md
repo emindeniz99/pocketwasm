@@ -131,7 +131,7 @@ tools/lower/build.sh out
 node out/lower.mjs -map plugin.wasm small.wasm
 ```
 
-It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out each time. Sign or check the new file, not the old one.
+`-for "$PARTS"` makes it for one app, whose [`Module.Parts`](../../docs/doors.md#what-the-app-says-of-itself) is that text. It takes a quarter of a second for Kotlin's 195 KB, and the same file comes out each time. Sign or check the new file, not the old one.
 
 - **`-map`** writes `small.wasm.map`. Keep it beside `plugin.wasm`: [tools/where.mjs](../where.mjs) then leads from a trap in the new file to the place in the old one, and to the line of the source when that has a map of its own. The names of functions stay in the module, so `Report()` says the same as before.
 - **`-room 64`** sets how many megabytes each memory of the module may grow to when it needs objects or has several memories. Without it that is 4 in front of objects and 32 in front of another memory. Languages with objects use their memory only for texts that go in and out and for files: give a plugin that reads a file of 10 MB `-room 16`. The room counts against `Limits.Bytes`, and takes no memory in the phone until somebody writes there.
@@ -164,7 +164,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It is 5 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It is 4 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());

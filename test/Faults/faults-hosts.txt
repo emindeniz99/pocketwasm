@@ -86,57 +86,57 @@ signatures/StandardSignature.cs
 > Text(file, ref at, sectionEnd) != null
 
 http: a server of the list with something behind it
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < known |= allowed.ToLowerInvariant() == (scheme == "http" ? "http://" : "") + host;
 > known |= host.StartsWith(allowed.ToLowerInvariant(), StringComparison.Ordinal);
 
 http: a server without TLS counts as the one with it
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < (scheme == "http" ? "http://" : "") + host
 > host
 
 http: a header of the connection goes through
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < !IsToken(name) || !IsValue(value) || IsOfConnection(name)
 > !IsToken(name) || !IsValue(value)
 
 http: a value with a line end goes through
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < !IsToken(name) || !IsValue(value) || IsOfConnection(name)
 > !IsToken(name) || IsOfConnection(name)
 
 http: requests in a minute have no limit
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < inMinute++;
 > ;
 
 http: requests at once have no limit
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < waiting++;
 > ;
 
 http: an answer may have any length
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < r.Body.Length > rules.BytesReceived
 > r.Body.Length < 0
 
 http: a second answer counts too
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < next.To.Answer == null && open.Contains(next.To)
 > open.Contains(next.To)
 
 http: the time never ends
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < one.Until <= now
 > one.Until < 0
 
 http: a wait misses an answer that came before it
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < news || c.Long(0) <= 0
 > c.Long(0) <= 0
 
 http: a body that was read stays
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < if (c.Int(1) != 0 && from + count == all.Length) LetGo(one);
 > ;
 

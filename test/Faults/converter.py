@@ -35,7 +35,7 @@ CONVERTER = test / "ComponentConverter"
 PROGRAMS = {
     "official": ("NET;WASM_CONVERTED;WASM_PROPOSALS", [test / "Components/Program.cs", test / "Components/Host.cs"]),
     "programs": ("NET;WASM_CONVERTED", [CONVERTER / (x + ".cs") for x in ("Program", "Values", "Known", "Programs", "Hurt")]),
-    "http": ("NET;WASM_CONVERTED", [*(test / "WasiHttp").glob("*.cs"), test / "Safety/Build.cs", HOST / "WasiHttp.cs"]),
+    "http": ("NET;WASM_CONVERTED", [*(test / "WasiHttp").glob("*.cs"), test / "Safety/Build.cs"]),
     "attack": ("NET;WASM_COMPONENTS;WASM_NO_ASYNC", [*(test / "AttackJoin").glob("*.cs"), *(project / "src/WasmCore.Components").glob("*.cs")]),
 }
 

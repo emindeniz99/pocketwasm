@@ -93,7 +93,12 @@ namespace WasmCore
         internal void Prepare(Function f)
         {
             Refuel();
+#if WASM_COMPILED || WASM_BROWSER
+            // One that runs as C#, or in the browser, needs no cells.
+            if (f.Code == null && f.Host == null)
+#else
             if (f.Code == null)
+#endif
                 Compile(f);
         }
 

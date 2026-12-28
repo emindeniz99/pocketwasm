@@ -42,14 +42,14 @@ def commands(kind, program, copy):
 
 def notice(fault, folder):
     name, file, old, new = fault
-    kind = file.split("/")[0] if file else fault[0]
+    kind = "components" if file == "WasmCore/WasiHttp.cs" else file.split("/")[0] if file else fault[0]
     if file.endswith(("WasiKeyValue.cs", "WasiLogging.cs", "WasiConfig.cs")):
         kind = "more"
     copy = Path(tempfile.mkdtemp(dir=folder))
     for one in ["src", "plugins", "test/Languages", "test/Extism", "test/Signatures", "test/WasiHttp", "test/WasiMore", "test/Safety"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin"))
     if old:
-        path = copy / "plugins" / file
+        path = copy / "plugins" / file if (copy / "plugins" / file).exists() else copy / "src" / file
         code = path.read_text(encoding="utf-8")
         places = find(code, old)
         # A short piece of C may stand there twice: the first one counts, as in faults.txt.

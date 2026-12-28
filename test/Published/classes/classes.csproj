@@ -9,7 +9,6 @@
     <DefineConstants>$(DefineConstants);WASM_GUESTS</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../../plugins/components/host/WasiHttp.cs" />
     <ProjectReference Include="../../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
     <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>

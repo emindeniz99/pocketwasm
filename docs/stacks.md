@@ -26,7 +26,7 @@ A stack is a number from 1 on, so 0 can stand for none. A stack can make and res
 
 The [stack switching proposal](https://github.com/WebAssembly/stack-switching) has instructions for the same: `cont.new`, `resume`, `suspend` and four more. **A tool of today should make the calls.** The proposal can still change, and a game that is in the shops cannot change with it. These functions keep their names and meaning. No compiler made the instructions in December 2026, as far as we know. If one makes them one day, [tools/lower](../tools/lower/README.md#stack-switching) turns them into the calls before the module goes to the device, also for an app without objects and exceptions.
 
-**A game that wants the instructions themselves** sets the define `WASM_SWITCHING`. It is off. It adds 11.6 KB (8.8 with the stripping level High; ARM64, `-Os`, zipped), and needs garbage collection and exceptions in the build. A round of one `resume` and one `suspend` with a value takes 0.64 µs with the instructions and 0.8 to 0.9 through the converter. Both can be in one game.
+**A game that wants the instructions themselves** sets the define `WASM_SWITCHING`. It is off. It adds 8.6 KB (7.0 with the stripping level High; ARM64, `-Os`, zipped), and needs garbage collection and exceptions in the build. A round of one `resume` and one `suspend` with a value takes 0.64 µs with the instructions and 0.8 to 0.9 through the converter. Both can be in one game.
 
 That the calls can carry all of the proposal is tested, not hoped: the first step of `tools/lower` is such a converter, in [400 lines of Rust](../tools/lower/src/switching.rs) and [110 of WebAssembly](../tools/lower/src/switching.wat). All 85 commands of the proposal's tests that run something pass with it, its 17 examples too, and [cases that they leave out](../test/Stacks/switching.wast), each also in slices of 7 steps and of 1. The instructions pass the same tests, and so do the modules when `tools/lower` has translated them to the end, on a core that has neither the instructions nor objects nor exceptions. Two modules that hand each other continuations have to be made one before, with `wasm-merge`.
 
@@ -97,6 +97,6 @@ Tasks change their turn only where they say so, in `suspend` and where they ask 
 
 ## What it costs
 
-One `resume` and one `suspend` take 0.11 to 0.14 µs together (IL2CPP, x64, `-O3`), and make no garbage. The main loop has no new work. Stacks add 6.4 KB (7.7 with the stripping level High; ARM64, `-Os`, zipped): [sizes.md](sizes.md). `WASM_NO_STACKS` takes them out.
+One `resume` and one `suspend` take 0.11 to 0.14 µs together (IL2CPP, x64, `-O3`), and make no garbage. The main loop has no new work. Stacks add 6.6 KB (7.5 with the stripping level High; ARM64, `-Os`, zipped): [sizes.md](sizes.md). `WASM_NO_STACKS` takes them out.
 
 `test/Stacks` runs 91,000 tasks in random order and compares each with what C# computes, and lets 300 stacks ask the game, which answers in any order. `test/Stacks/proposal.sh` runs the tests of the proposal.

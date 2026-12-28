@@ -52,8 +52,9 @@ try {
 	const kb = n => `${Math.round(n / 1000).toLocaleString("en")} KB`;
 	console.log(`${out}: ${kb(result.length)}, ${kb(gzipSync(result, { level: 9 }).length)} with gzip, ${key ? "signed as" : "not signed,"} ${name} ${version}`);
 	console.log(`plugins in it: ${plugins.join(", ") || "none"}`);
-	const needs = [has("http") && "WasiHttp.cs", ...new Set(Object.keys(ofInterface).map(x => small[x])), !isKnown && "ConvertedComponent.cs"].filter(Boolean);
+	const needs = [...new Set(Object.keys(ofInterface).map(x => small[x])), !isKnown && "ConvertedComponent.cs"].filter(Boolean);
 	console.log(`C# beside the core: ${needs.join(", ") || "none"}`);
+	if (has("http")) console.log("it can ask servers: only those that the game lists, in Servers of the Unity component or HttpRules.Hosts");
 	for (const x of game) console.log(`the game gives ${x || "of its own"}: ${[...new Set(ofInterface[x])].join(", ")}`);
 	if (nobody.length) console.log(`nobody gives ${nobody.join(", ")}: set MissingFunctionsTrap, or give them`);
 } catch (error) {

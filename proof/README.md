@@ -1,5 +1,7 @@
 # What is proven
 
+This page is about what can happen in which order. [numbers.md](numbers.md) has the proofs about numbers, memory and translated code, for all inputs.
+
 **Three things that stay in apps for years were checked in every order in which they can happen:** saving, calls that wait, and the loader. Tests try some orders. [TLC](https://github.com/tlaplus/tlaplus), the checker for TLA+, goes through all of them for small numbers, 4.8 million states in three minutes, and shows the shortest way to a fault. Ten faults of the code came to light on the way, and all are repaired.
 
 ```sh

@@ -1,28 +1,41 @@
 #!/usr/bin/env bash
 # run.sh [NAME...]: what a server can bring to a game that shipped with Tiny. Game.cs is built first, with the ticks of Tiny and nothing else, and knows no language. Then plugins and programs come as files: each kind that the project speaks of, those of WebAssembly 3.0 translated by tools/lower. Each result is compared. NAME: only these of list.txt.
 #   il2cpp: the same as a program of Unity's il2cpp for x64. web: as one for a browser, without il2cpp's checks of arrays, as Unity builds it: BROWSERS, "chromium" without it, or others that bench/web.mjs knows. Each plugin gets a page of its own, for one run of the program is one frame. FILL=1: only makes the files, and prints their folder. TICKS: others than Tiny's, to see what is missed then.
+#   freeze NAME: keeps this game as it is now, for .NET, in the folder frozen: a release does it once, for its players have that app for years. frozen: the plugins of today against each app of that folder.
 # The languages are those of test/Languages, which this builds when they are not there: 900 MB of downloads and some minutes, and 15 more for OCaml and Java. What has no compiler here is NOT TRIED and an error. HAVE=1: takes only what is built already, and names the others: for test/check.sh. Needs what those need.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; "$core/test/needs.sh" clang wasm-ld wasm-tools node cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/later"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
-how=dotnet; case "${1:-}" in il2cpp | web) how=$1; shift ;; esac
+how=dotnet; case "${1:-}" in il2cpp | web | frozen | freeze) how="$1"; shift ;; esac
 out="$(mktemp -d "$cache/later/run.XXXX")"; to="$out/server"; mkdir "$to" "$out/empty"; code=0; made="$cache/languages/out"; words="$core/test/Languages/programs"
 ticks="${TICKS-$(python3 "$core/unity/parts.py" tiny)}"
 
-# ---- the game, before anything else is there
-if [ -z "${FILL:-}" ]; then
-  if [ $how != dotnet ]; then
-    . "$core/bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"; [ $how != web ] || { "$bench/web.sh" >&2; export WEB="${WEB:-js}" CHECKS=off; }; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
-    { echo "-define:$ticks"; printf '%s\n' "$here"/*.cs "$core"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs; } > "$dll/later.rsp"; app=("$(il2cpp later "$dll" "@$dll/later.rsp" Experimental | tail -1)"); [ $how = web ] || app[0]+=/app
-  else
-    dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$out/game" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; app=(dotnet "$out/game/later.dll")
-  fi
+build() { # OUT OPTIONS: the game for .NET
+  dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$ticks\"" -o "$1" "${@:2}" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
+}
+if [ $how = freeze ]; then
+  frozen="$here/frozen/$1"; [ ! -e "$frozen" ] || { echo "$frozen is there, and nobody changes what is in the shops" >&2; exit 2; }
+  build "$out/game" -p:DebugType=none -p:ContinuousIntegrationBuild=true "-p:PathMap=$core=/" -p:UseAppHost=false --no-incremental; mkdir -p "$frozen"; cp "$out/game"/later.{dll,runtimeconfig.json} "$frozen/"
+  ! grep -qaE "/home/|/Users/|/root/" "$frozen/later.dll" || { echo "WRONG it has a path of this machine"; exit 1; }
+  echo "commit $(git -C "$core" log -1 --format=%h), $(dotnet "$frozen/later.dll" parts)" | tee "$frozen/about.txt"; exit
 fi
+if [ $how = frozen ]; then
+  for one in "$here"/frozen/*/; do echo "== an app of $(basename "$one"): $(cat "$one/about.txt")"; APP="$one/later.dll" "$0" "$@" || code=1; done; exit $code
+fi
+
+# ---- the game, before anything else is there
+if [ $how = il2cpp ] || [ $how = web ]; then
+  . "$core/bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"; [ $how != web ] || { "$bench/web.sh" >&2; export WEB="${WEB:-js}" CHECKS=off; }; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
+  { echo "-define:$ticks"; printf '%s\n' "$here"/*.cs "$core"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs; } > "$dll/later.rsp"; app=("$(il2cpp later "$dll" "@$dll/later.rsp" Experimental | tail -1)"); [ $how = web ] || app[0]+=/app
+elif [ -n "${APP:-}" ]; then app=(dotnet "$APP")
+else build "$out/game"; app=(dotnet "$out/game/later.dll"); fi
 
 # ---- what comes later
 "$core/tools/lower/build.sh" "$out/lower" > /dev/null; "$core/plugins/languages/alone/build.sh" "$out/alone"; "$core/plugins/wasi/build.sh" "$to/wasi.wasm"; cp "$core/plugins/files/files.wasm" "$to/"; cp "$words/words.txt" "$words/words.js" "$words/words.lua" "$to/"
 says() { printf '%s\n' "$*" >> "$to/list.txt"; }
-small() { node "$out/lower/lower.mjs" "${@:3}" "$1" "$to/$2.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; return 1; }; } # FROM NAME [OPTION]: in the way of the smallest app
+# What the app says of itself. A page has no arguments, and its ticks are the same.
+if [ $how = web ]; then build "$out/game"; parts="$(dotnet "$out/game/later.dll" parts)"; else parts="$("${app[@]}" parts)"; fi; echo "the app has: $parts" >&2
+small() { node "$out/lower/lower.mjs" "${@:3}" -for "$parts" "$1" "$to/$2.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; return 1; }; } # FROM NAME [OPTION]: in the way of the smallest app
 # With the functions of its language in it, for the game has none: FROM NAME [-exports ...].
 alone() { node "$out/alone/alone.mjs" "${@:3}" "$1" "$out/$2-alone.wasm" > "$out/alone-$2.txt" || { cat "$out/alone-$2.txt"; return 1; }; small "$out/$2-alone.wasm" "$2"; }
 missing=""
@@ -40,11 +53,12 @@ plugin() { # NAME: the plugin in this language, "damage" of docs/languages.md
 says "# NAME | MODULE | THE MODULE BETWEEN | THE FOLDER IT BEGINS WITH | ARGUMENTS | WHAT TO CALL | WHAT COMES OF IT: Program.cs"
 # Plugins with functions that the game calls.
 cp "$core/samples/try/loot.wasm" "$to/c-plugin.wasm"; says 'c-plugin | c-plugin.wasm | | | | open(3); open(7) | ^\d+ gold \d+ gold 1 sword =>'
-for one in vectors memories wide tasks breaks switching; do wasm-tools parse "$here/files/$one.wat" -o "$out/$one.wasm"; small "$out/$one.wasm" "$one"; done
+for one in vectors memories wide tasks breaks tomorrow switching; do wasm-tools parse "$here/files/$one.wat" -o "$out/$one.wasm"; small "$out/$one.wasm" "$one"; done
 says 'vectors | vectors.wasm | | | | dot(3); relaxed() | ^=> 210 22$'
 says 'memories | memories.wasm | | | | copy(100) | ^=> 109$'
 says 'wide-addresses | wide.wasm | | | | keep(100) | ^=> 103$'
 says 'breaks | breaks.wasm | | | | breaks() | ^WasmTrap: unreachable *at inner .*\n *at breaks '
+says 'tomorrow | tomorrow.wasm | | | | tries(); asks(1); asks(9) | ^=> -156 34 -8$'
 says 'switching | switching.wasm | | | | adds(1000) | ^=> 499500$'
 # What was built for threads brings the memory that it would import.
 wasm-tools parse "$here/files/threads.wat" -o "$out/threads.wasm"; small "$out/threads.wasm" threads -memory
@@ -96,6 +110,13 @@ two() { known "$programs/$2.wasm" "$join/wasi2.wasm" "$to/$1.wasm"; says "$1 | $
 three() { known "$programs/$2.wasm" "$join/wasi2.wasm" "${4:-$join/wasi3.wasm}" "$to/$1.wasm"; says "$1 | $1.wasm | | ${3:-} | test.wasm | run $(main "$1" 0.3) | => 0\$"; }
 two wasi-0.2-files 1-rust-file_pread_pwrite "$begin"; two wasi-0.2-clock 1-rust-clock_time_get; two wasi-0.2-random 1-rust-big_random_buf
 three wasi-0.3-files 3-filesystem-io "$begin" "$out/tests.wasm"; three wasi-0.3-clocks 3-multi-clock-wait; three wasi-0.3-random 3-random; three wasi-0.3-streams 3-cli-stdio
+# Requests to a server, which this one asks by itself: only those that the game has allowed.
+asks="$(FILL=1 "$core/test/WasiHttp/run.sh" 2> /dev/null | tail -1)"; answers='^get: 200 (?s:.*)another server: error ErrorCode::HttpRequestDenied(?s:.*)=> 0$'
+if [ -s "$asks/asks3.wasm" ]; then
+  known "$asks/asks2.wasm" "$join/wasi2http.wasm" "$to/asks2.wasm"; says "http-0.2 | asks2.wasm | | | asks https://later.example https://other.example | run $(main asks2 0.2) | $answers"
+  known "$asks/asks3.wasm" "$join/wasi2.wasm" "$join/wasi3.wasm" "$join/http3.wasm" "$to/asks3.wasm"; says "http-0.3 | asks3.wasm | | | asks https://later.example https://other.example | run $(main asks3 0.3) | $answers"
+  denied='^get: error ErrorCode::HttpRequestDenied\n(?s:.*)=> 0$'; says "http-0.2-not-there | asks2.wasm | no requests | | asks https://later.example https://other.example | run $(main asks2 0.2) | $denied"; says "http-0.3-not-there | asks3.wasm | no requests | | asks https://later.example https://other.example | run $(main asks3 0.3) | $denied"
+else lacks http "$asks/rust.txt" || true; fi
 
 [ -z "${FILL:-}" ] || { [ -z "$missing" ] || echo "not in it:$missing" >&2; echo "$to"; exit $code; }
 if [ $how = web ]; then
