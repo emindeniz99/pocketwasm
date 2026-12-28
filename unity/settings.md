@@ -25,10 +25,10 @@ module that reaches a limit ends in an error, and the game goes on.
 
 **Two words:** each part has a *tick* on the page *Project Settings > WebAssembly*, and a *define*, which is its name in code and in errors, such as `WASM_NO_SIMD`. The tick sets the define or takes it away. A define with `NO` in it means that the part is not there.
 
-A new project has each finished part of WebAssembly. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
+A new project gets *Tiny*. A project that has any define of the package keeps what it has. *Project Settings > WebAssembly* begins with one choice, says what each costs with the stripping level of your project, and how much Tiny saves:
 
-- **Full**: everything.
 - **Tiny**: all that you would miss only after the release. [What a server can bring to it later](#what-a-server-can-bring-later).
+- **Full**: each finished part of WebAssembly 3.0. Take it when you drag a `.wasm` file into Assets that needs one, and do not want to translate it first. The importer says so and names the part.
 - **Custom**: a tick for each part, with its KB, what it is for, and what happens without it.
 
 [What *Tiny* and *Full* add to a game](Size/README.md).
@@ -75,7 +75,7 @@ public class Ready : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 			Sleep = (call, nanoseconds) => StartCoroutine(After(nanoseconds / 1e9f, call.Wait())),
@@ -133,12 +133,12 @@ Your server can also know which app asks: `Module.Parts` says [what it has](../d
 | Validator, Memory in pieces, Faster on phones | 13 | yes | a wrong module is found late, a module takes more memory, phones are slower |
 | Pausing, Stacks, Services, Kept modules, Unity components | 50 | yes | a plugin cannot wait, have tasks, print or read the clock, and is asked for at each start |
 | **Files for programs** | 8 to 10 | yes | no program can keep a file, ever |
-| **Translated modules** | 4 to 7 | yes | no plugin in Kotlin, Java, Dart, OCaml or MoonBit, ever |
+| **Translated modules** | 4 to 7 | yes | no plugin in Kotlin, Java, Dart, OCaml or MoonBit, and no program for threads, ever |
 | **Calls of a trap** | 5 | yes | an error of a player's phone does not say where it was |
 | SIMD, Relaxed SIMD, Exceptions, Tail calls, Objects with Typed references, Other memories | 43 | no | `lower.mjs` takes them out of a module before you publish it. It runs 1.1 to 1.4 times as long |
 | WASI | 4 | no | `alone.mjs` or `wasi.wasm` brings it |
 | Component Model | 100 | no | the converter makes modules of components |
-| Programs for threads | 2 | no | modules with atomic instructions do not run. `lower.mjs` does not translate them yet, so take the tick when you plan one |
+| Programs for threads | 2 | no | `lower.mjs -memory` makes them ordinary modules. One that is not translated does not run |
 | Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
 | Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
 | One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
@@ -167,7 +167,7 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 |---|---:|---|
 | Modules from a server, with Requests of modules | 5 and 24, and 550 to 620 | the source *Url*, and plugins that ask a server |
 | Files for programs | 8 to 10 | programs that keep files. A module can still give its state to your C# |
-| Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit |
+| Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit, and programs for threads |
 | Calls of a trap | 5 | the place of an error |
 | Stacks | 7 | async functions of components, WASI 0.3, plugins with tasks |
 | Services | 7 | programs with a `main`, script engines, and all above that needs them |
@@ -204,12 +204,12 @@ public class Scores : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,    // a folder of its own for each program
 			Arguments = new[] { "scores", "Ada", "120" },
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 		};
-		int code = Services.Run(services.Start(new Module(Program.Bytes), new Module(Wasi.Bytes)));
+		int code = Services.Run(services.Start(Program.Module, Wasi.Module));
 		Debug.Log("it ended with " + code + " and has " + string.Join(", ", services.FileNames()));
 	}
 
@@ -230,7 +230,7 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 
 **One class for all guests** and **Component Model** have ticks of their own and are in neither: a game needs them only when its code uses them.
 
-**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)).
+**Programs for threads** has a tick of its own too: atomic instructions and shared memories, so that a module that was built for threads runs on one ([how](../docs/atomics.md)). A game with *Tiny* does not need it: `tools/lower` translates such a module, and it wants *Translated modules* only.
 
 **The browser's engine** has a tick of its own: [WebGL](#webgl).
 
@@ -242,11 +242,11 @@ with advertising, scores or saved games on a server pays for `UnityWebRequest` a
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
 for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` with `WASM_FAST_JAVASCRIPT` or `WASM_FAST_LUA` for fast scripts, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
 
-**Fast JavaScript** and **Fast Lua** show when *One class for all guests* is on. Take them when scripts work in each frame. For an event now and then they are not worth their KB. The engine of the package, `Engines/quickjs.wasm` or `Engines/lua.wasm`, runs as C# of the game then, 5 times as fast, in builds with IL2CPP. Another engine, such as a newer one from your server, runs as before, and the Console says so in the editor and in development builds. [What else to know](../docs/script-host.md#make-scripts-fast)
+**Fast JavaScript** and **Fast Lua** show when *One class for all guests* is on. Take them when scripts work in each frame. For an event now and then they are not worth their KB. The engine of the package, `Engines/quickjs.wasm` or `Engines/lua.wasm`, runs as C# of the game then, 4 to 5 times as fast, in builds with IL2CPP. Another engine, such as a newer one from your server, runs as before, and the Console says so in the editor and in development builds. [What else to know](../docs/script-host.md#make-scripts-fast)
 
 **Modules as C#** is the place for such C#. The two ticks above bring it along. For a module of your own `tools/to-csharp` of the repository writes the file, and it belongs into a folder with an Assembly Definition Reference to `WasmCore`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 
-**Translated modules** is for plugins in Kotlin, Java, Dart, OCaml or MoonBit. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
+**Translated modules** is for plugins in Kotlin, Java, Dart, OCaml or MoonBit, and for programs that were built for threads. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 
 The importer checks each asset with the validator, and the game does not check it again. If all your modules are assets, take the tick away for the release and leave it while you work: without it the importer does not check either.
 

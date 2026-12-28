@@ -35,7 +35,7 @@ else build "$out/game"; app=(dotnet "$out/game/later.dll"); fi
 says() { printf '%s\n' "$*" >> "$to/list.txt"; }
 # What the app says of itself. A page has no arguments, and its ticks are the same.
 if [ $how = web ]; then build "$out/game"; parts="$(dotnet "$out/game/later.dll" parts)"; else parts="$("${app[@]}" parts)"; fi; echo "the app has: $parts" >&2
-small() { node "$out/lower/lower.mjs" -for "$parts" "$1" "$to/$2.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; return 1; }; } # FROM NAME: in the way of the smallest app
+small() { node "$out/lower/lower.mjs" "${@:3}" -for "$parts" "$1" "$to/$2.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; return 1; }; } # FROM NAME [OPTION]: in the way of the smallest app
 # With the functions of its language in it, for the game has none: FROM NAME [-exports ...].
 alone() { node "$out/alone/alone.mjs" "${@:3}" "$1" "$out/$2-alone.wasm" > "$out/alone-$2.txt" || { cat "$out/alone-$2.txt"; return 1; }; small "$out/$2-alone.wasm" "$2"; }
 missing=""
@@ -53,12 +53,18 @@ plugin() { # NAME: the plugin in this language, "damage" of docs/languages.md
 says "# NAME | MODULE | THE MODULE BETWEEN | THE FOLDER IT BEGINS WITH | ARGUMENTS | WHAT TO CALL | WHAT COMES OF IT: Program.cs"
 # Plugins with functions that the game calls.
 cp "$core/samples/try/loot.wasm" "$to/c-plugin.wasm"; says 'c-plugin | c-plugin.wasm | | | | open(3); open(7) | ^\d+ gold \d+ gold 1 sword =>'
-for one in vectors memories wide tasks breaks tomorrow; do wasm-tools parse "$here/files/$one.wat" -o "$out/$one.wasm"; small "$out/$one.wasm" "$one"; done
+for one in vectors memories wide tasks breaks tomorrow switching; do wasm-tools parse "$here/files/$one.wat" -o "$out/$one.wasm"; small "$out/$one.wasm" "$one"; done
 says 'vectors | vectors.wasm | | | | dot(3); relaxed() | ^=> 210 22$'
 says 'memories | memories.wasm | | | | copy(100) | ^=> 109$'
 says 'wide-addresses | wide.wasm | | | | keep(100) | ^=> 103$'
 says 'breaks | breaks.wasm | | | | breaks() | ^WasmTrap: unreachable *at inner .*\n *at breaks '
 says 'tomorrow | tomorrow.wasm | | | | tries(); asks(1); asks(9) | ^=> -156 34 -8$'
+says 'switching | switching.wasm | | | | adds(1000) | ^=> 499500$'
+# What was built for threads brings the memory that it would import.
+wasm-tools parse "$here/files/threads.wat" -o "$out/threads.wasm"; small "$out/threads.wasm" threads -memory
+says 'threads | threads.wasm | | | | count(1000); rest(5); start() | ^=> 500500 2 -1$'
+rustup target add wasm32-wasip1-threads 2> /dev/null; rustc --target wasm32-wasip1-threads -O "$core/test/Threads/program.rs" -o "$out/threads-rust.wasm"; small "$out/threads-rust.wasm" threads-rust -memory
+says 'threads-rust | threads-rust.wasm | wasi.wasm | | main wait | run _start | ^once\n1003 499500 6\nno thread: .*\ntimed out: true, after 50 ms or more: true\nend\n=> 0$'
 says 'many-tasks | tasks.wasm | | | | work(1000) | ^=> 495420$'
 cp "$core/test/Versions/before/2/modules/event.wasm" "$to/"; says 'event | event.wasm | | | | event | ^\{"back":"Ada é 3\|2\.5\|True!","sum":253,"last":3\.5,"none":true\} ok\|answer$'
 

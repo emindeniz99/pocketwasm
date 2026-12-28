@@ -42,6 +42,12 @@ sealed class EngineScript : Script
         return main.Get(name).Type != JsType.Undefined;
     }
 
+    // This engine has nothing to make ahead.
+    public override bool Prepare(double milliseconds = double.MaxValue)
+    {
+        return true;
+    }
+
     protected override object Run(string name, object[] arguments)
     {
         var a = new JsValue[arguments.Length];

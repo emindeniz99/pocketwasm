@@ -385,7 +385,12 @@ namespace WasmCore
                 {
                     if (Asset == null)
                         throw new InvalidOperationException("the component has no file");
-                    Begin(new Module(Asset.bytes, !Asset.isChecked));
+#if WASM_BROWSER
+                    // A Make can ask for the browser's engine, which is then that of all instances of the module.
+                    Begin(Make == null ? Asset.Module : new Module(Asset.bytes, !Asset.isChecked));
+#else
+                    Begin(Asset.Module);
+#endif
                 }
                 else
                     Begin(Read(File.ReadAllBytes(Path.Combine(Application.persistentDataPath, Place))));
@@ -818,6 +823,11 @@ namespace WasmCore
 #endif
 #if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(Imports);
+#endif
+#if !WASM_NO_STACKS
+            // For a plugin that brings tasks. A game that is out cannot be told later that a module wants them.
+            if (Array.IndexOf(module.ImportNames, "stacks-1") >= 0)
+                new Stacks(store).AddTo(Imports);
 #endif
             Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
 #if WASM_COMPILED && (UNITY_EDITOR || DEVELOPMENT_BUILD)

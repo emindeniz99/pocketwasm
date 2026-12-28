@@ -134,6 +134,7 @@ namespace LaterTests
                     numbers.Add((long)one);
             Execution call = plugin.Begin(name, numbers.ToArray());
             // A frame has a million steps, and what waits gets its answer in the next one.
+            int idle = 0;
             while (!call.Run(1000000))
                 if (call.IsWaiting)
                 {

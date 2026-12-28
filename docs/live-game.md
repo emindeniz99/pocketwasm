@@ -114,6 +114,12 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | The clock is two days wrong | the event begins and ends by the time of your server, once it has answered | send the header `Date` |
 | The disk is full for two days | sees the windows of the event and gets nothing out of them. The reward comes when there is room again | nothing |
 
+**An event that starts again, or that must not make a frame late.** A `Module` keeps the code that its last start made. So hold on to it:
+
+- In an asset: `Resources.Load<WasmFile>("event").Module` is the same one each time, and all copies of a prefab share it. The second start of a sample event takes a sixth of the time ([measured](research/2026-12-27-one-module-for-each-asset.md)).
+- From your server: keep the `Module` that the `Loader` gave, in a field that outlives the scene.
+- Before the first start, on another thread: `var module = new Module(file); new JzScript(module, functions).Prepare();`. When it is done, `new JzScript(module, functions)` on the thread of the game finds all code ready. Unity's own objects belong to the thread of the game, so take `asset.Module` there and hand it over.
+
 ## Read the reports
 
 The game sends `{ "name", "version", "report", "app", "phone" }` with POST to **Reports**. Let your server write each body into a file, a line for each, and answer with nothing. Every phone tells a server its address: do not write that down.

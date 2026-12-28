@@ -8,20 +8,20 @@ There is no release yet. The first one will have:
 
 - WebAssembly 3.0 without its text format and without threads, in safe C# 9. Each part has a define that takes it out.
 - Limits for steps, memory, depth and the stack. A wrong or hostile module ends in a `WasmTrap`, which says where. So does a call for which the device has no memory, and its store works on.
-- A `Module` keeps the code of its functions for its next instance, so an event that starts again takes a third of the time. `script.Prepare()` makes that code ahead, also on another thread.
+- A `Module` keeps the code of its functions for its next instance, so an event that starts again takes a third of the time. `script.Prepare()` makes that code ahead, also on another thread. In Unity all copies of an asset share one: `file.Module`.
 - Calls over many frames, C# functions whose result comes later, saved states, a tool that starts a module ahead, a loader for downloaded modules, signatures.
 - `Services`: files, time and streams for programs. Its file system is a module, `files.wasm`, that you give to `Services.Files`. `Flush` puts on the disk what a program wrote and did not close; call it when the game goes to the background. One `Services` for a folder and one thread at a time: a second one gets an exception. `Services.End` says that a program with `Begin` ended. A program without files needs no `files.wasm`, and the tick *Files for programs* takes the files out.
 - `plugins/files/RealFolder.cs` gives your own programs a real folder.
 - Folders from before 2026-12-26 are not read.
 - States that `Save` made before 2026-12-27 are not read: `Restore` and `Continue` say that the state is not one of this module. A saved start is made anew by itself.
-- **Fast JavaScript** and **Fast Lua**, two ticks in *Project Settings > WebAssembly*: scripts run 5 times as fast in builds with IL2CPP, for 173 and 177 KB. The engines are in the package now, `Engines/quickjs.wasm` and `Engines/lua.wasm`, and the sample JavaScript has none of its own any more: pull that one onto *Engine* in a scene from before.
+- **Fast JavaScript** and **Fast Lua**, two ticks in *Project Settings > WebAssembly*: scripts run 4 to 5 times as fast in builds with IL2CPP, for 204 and 175 KB. The engines are in the package now, `Engines/quickjs.wasm` and `Engines/lua.wasm`, and the sample JavaScript has none of its own any more: pull that one onto *Engine* in a scene from before.
 - C# that `tools/to-csharp` writes counts two instructions as one step, as the interpreter does. In Unity's editor and on Mono its `Attach` gives false: an endless recursion ended the editor there.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
 - *Started* of the Unity component also comes to who listens too late, in a `Start` of the game. An exception in the function for the end of a call holds up nothing else.
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
 - The message of a `ScriptError` begins with the place in the script, in JavaScript too: `shop:2:8: TypeError: not a function`. Code that compares the whole message has to look for its end.
 - [A live game](docs/live-game.md): what can go wrong, check lists, and a kit to copy for plugins. A switch on your server turns one or all off, a new version goes to 1, 10 and 100 percent, a version that fails twice is left alone, and reports come home.
-- *Tiny* has all that a game can miss only after its release: files for programs, modules that `tools/lower` translated, and the place of an error. [What a server can bring later, part by part](unity/settings.md#what-a-server-can-bring-later). *Full* runs translated modules too; `WASM_NO_LOWERED` takes them out.
+- A new project gets *Tiny*. *Tiny* has all that a game can miss only after its release: files for programs, modules that `tools/lower` translated, and the place of an error. [What a server can bring later, part by part](unity/settings.md#what-a-server-can-bring-later). *Full* runs translated modules too; `WASM_NO_LOWERED` takes them out.
 - The Unity component gives each module what a program wants of any game: the Console, the time, random bytes and stacks.
 - A plugin asks a server by itself over `wasi:http`, and only the servers that the game lists: *Servers* of the Unity component, or `HttpRules.Hosts`. It is in the package now, with a tick of its own, *Requests of modules*.
 - A function that an app does not have answers with -52 for the modules `app` and `http`, and for your own with `Imports.AddUnknown`. A plugin of a later day can try and take another way. [What stays for the life of an app](docs/doors.md).
@@ -46,6 +46,8 @@ There is no release yet. The first one will have:
 - A hero that Unity has destroyed is null for scripts and plugins, as in C#, and a guest that still has it hears that the game has destroyed it.
 - A saved state of a script engine knows the classes of the game: after an update of the app with other members, `SavedStart` starts anew by itself. A whole number of a Lua or Python script is a `long` in C#.
 - A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs, for plugins in Kotlin, Java, Dart, OCaml and MoonBit too, with a tick in the Unity package.
+- The same tool takes programs that were built for threads, modules with stack switching, and `memory.discard`. A small app runs them on one thread, waits included, without the define `WASM_ATOMICS`.
+- The Unity component gives a plugin the functions of `Stacks` when it imports them, so one that brings tasks needs no code in the game.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, Recast, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.
 - Each template asks who gets the event: level, days since the first start, bought before or not, countries. The treasure is there once.

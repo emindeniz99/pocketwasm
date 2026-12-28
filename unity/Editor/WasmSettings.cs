@@ -113,7 +113,7 @@ namespace WasmCore.Editor
                 Needs = "WASM_NO_PIECES",
                 InTiny = true,
                 Text =
-                    "modules with objects, such as those of Kotlin, that tools/lower of the repository translated before you published them. They run without the ticks Objects, Exceptions and SIMD. "
+                    "modules with objects, such as those of Kotlin, and programs for threads, that tools/lower of the repository translated before you published them. They run without the ticks Objects, Exceptions and SIMD. "
                     + "With C++ and other languages without objects a translated module needs no tick",
                 Without = "Unlinkable: unknown import: lower.clean. No download brings it later",
             },
@@ -156,7 +156,7 @@ namespace WasmCore.Editor
                 Symbol = "WASM_NO_STACKS",
                 Text =
                     "the class Stacks, with which a plugin keeps many calls that go on by turns, for tasks and async",
-                Without = "C# that uses it does not compile",
+                Without = "Unlinkable: unknown import: stacks-1.new",
                 InTiny = true,
             },
             new Part
@@ -253,7 +253,7 @@ namespace WasmCore.Editor
                 IsExtra = true,
                 Text =
                     "atomic instructions and shared memories, so that a module that was built for threads runs on one. No thread starts by itself. "
-                    + "Not in Full, because it is no part of WebAssembly 3.0",
+                    + "A module that tools/lower translated does not need it. Not in Full, because it is no part of WebAssembly 3.0",
                 Without = "Malformed: illegal opcode: atomic instructions need a build with WASM_ATOMICS",
             },
             new Part
@@ -314,7 +314,7 @@ namespace WasmCore.Editor
                 Inside = "WASM_GUESTS",
                 IsExtra = true,
                 Text =
-                    "scripts run 5 times as fast, and their calls into the game 3 times. For Engines/quickjs.wasm of this package and no other file: ScriptHost finds out by itself. "
+                    "scripts run 4.5 times as fast, and their calls into the game 3 times. For Engines/quickjs.wasm of this package and no other file: ScriptHost finds out by itself. "
                     + "Worth it for scripts that work in each frame, not for an event now and then. The editor and builds with Mono run scripts as without it",
                 Without = "scripts in JavaScript are interpreted",
             },
@@ -362,7 +362,7 @@ namespace WasmCore.Editor
         };
 
         // What a new project gets: false is Full, true is Tiny. This is the only line to turn.
-        static readonly bool IsNewTiny = false;
+        static readonly bool IsNewTiny = true;
 
         // Is there when somebody chose, or a new project got its ticks. Full has no symbol that would say so.
         const string Chosen = "ProjectSettings/WebAssembly.txt";

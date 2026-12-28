@@ -33,8 +33,8 @@ FEATURES = [
     ("memory.discard", "WASM_NO_MEMORIES", None, "/memory-control", "no official tests yet; `test/Spec/own/memories.wast`"),
     ("Compact import section", "`WASM_PROPOSALS`", "WASM_PROPOSALS", "/compact-import-section", "all three of these are one part"),
     ("Wide arithmetic", "`WASM_PROPOSALS`", None, "/wide-arithmetic", ""),
-    ("Atomic instructions and shared memories, for one agent", "`WASM_ATOMICS`", "WASM_ATOMICS", "/threads", "[docs/atomics.md](atomics.md). No thread starts: that is for the game. The other 13 tests expect that a module has one memory at most, which 3.0 dropped"),
-    ("Stack switching", "`WASM_SWITCHING`", "WASM_SWITCHING", "/stack-switching", "[six functions](stacks.md) give a plugin the same in each build. The proposal's tests need its own form of the text format, so `test/Stacks/proposal.sh` runs them"),
+    ("Atomic instructions and shared memories, for one agent", "`WASM_ATOMICS`", "WASM_ATOMICS", "/threads", "[docs/atomics.md](atomics.md). No thread starts: that is for the game. `tools/lower` translates them for an app without the define. The other 13 tests expect that a module has one memory at most, which 3.0 dropped"),
+    ("Stack switching", "`WASM_SWITCHING`", "WASM_SWITCHING", "/stack-switching", "[six functions](stacks.md) give a plugin the same in each build, and `tools/lower` makes calls of them out of the instructions. The proposal's tests need its own form of the text format, so `test/Stacks/proposal.sh` runs them"),
     ("JIT interface: func.new", "`WASM_PROPOSALS`", None, "/jit-interface", "no official tests yet; `test/Safety`"),
 ]
 PARTS = [
@@ -43,8 +43,8 @@ PARTS = [
     ("Saved states", "WASM_NO_SNAPSHOTS", "with the saved starts"),
     ("Saved starts", "WASM_NO_SAVED_START", ""),
     ("Modules as C#, only the place for them (`WASM_COMPILED`)", "WASM_COMPILED", "[tools/to-csharp](../tools/to-csharp/README.md)"),
-    ("Fast JavaScript (`WASM_FAST_JAVASCRIPT`), on top of it and of the scripts", "WASM_FAST_JAVASCRIPT", "5 times as fast: [docs/script-host.md](script-host.md#make-scripts-fast)"),
-    ("Fast Lua (`WASM_FAST_LUA`)", "WASM_FAST_LUA", "the same"),
+    ("Fast JavaScript (`WASM_FAST_JAVASCRIPT`), on top of it and of the scripts", "WASM_FAST_JAVASCRIPT", "4.5 times as fast: [docs/script-host.md](script-host.md#make-scripts-fast)"),
+    ("Fast Lua (`WASM_FAST_LUA`)", "WASM_FAST_LUA", "5 times as fast"),
     ("Pausing", "WASM_NO_PAUSE", "2% of time"),
     ("Stacks for a plugin", "WASM_NO_STACKS", "many calls of one module by turns: [docs/stacks.md](stacks.md)"),
     ("Joining", "WASM_NO_JOIN", ""),

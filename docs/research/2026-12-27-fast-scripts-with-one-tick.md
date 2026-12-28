@@ -5,6 +5,7 @@ QuickJS and Lua run many times as fast when their busy functions are C# that Uni
 ## What came out
 
 - **Two ticks, *Fast JavaScript* and *Fast Lua*, off at first.** Scripts run 5 times as fast, and their calls into the game 3 times.
+- **The same evening QuickJS became twice as fast by itself.** The tick brings 4.5 times on top of that and weighs 201 KB, not 170: [below](#with-the-faster-quickjs). The rest of the page is about the engine before.
 - **The pages said 7 to 10 times, and that was yesterday's interpreter.** It takes 105 ms now for a mean game in JavaScript, and the core of 26 December took 152 on this PC. The C# takes 20 ms with both.
 - **On Mono such C# breaks its limit of the stack.** Nobody had tried it. It stays off there, and so in Unity's editor.
 - **A script took twice the steps as C#.** A limit found in the editor would not have fitted a phone. It is 0.9 to 1.3 times now.
@@ -31,6 +32,27 @@ QuickJS and Lua run many times as fast when their busy functions are C# that Uni
 **99 % is the default.** The step from 98 to 99 buys the most for each KB, 8 % more speed in the games for 8 to 12 KB. From 99 to 100 the size doubles for 4 % or less. With 90 % a game would save 68 KB of 170 in JavaScript and 46 of 177 in Lua, and take 1.3 to 1.4 times as long. Who takes the tick wants the speed.
 
 What this table cannot say is how scripts do that keep other functions busy than these games. The more functions are C#, the less it matters.
+
+## With the faster QuickJS
+
+[QuickJS in half the time](2026-12-27-quickjs-in-half-the-time.md) gave the package another engine, and `plugins/guests/fast.sh` made its profile and C#. `bench/shares.sh` again, with nothing beside it on the PC:
+
+| Of the steps | Functions | KB | Games | Calls | Slowest game | Slowest call |
+|---|---:|---:|---:|---:|---:|---:|
+| **JavaScript**, interpreted | | | 57.8 ms | 2.4 µs | | |
+| 90 % | 40 | 117 | 3.5 | 2.2 | 3.0 | 1.3 |
+| 95 % | 66 | 152 | 3.9 | 2.3 | 3.0 | 1.4 |
+| 98 % | 102 | 189 | 4.1 | 2.7 | 2.9 | 2.2 |
+| 99 % | 125 | 201 | 4.5 | 2.8 | 3.1 | 2.3 |
+| 100 % | 300 | 482 | 4.4 | 2.7 | 2.9 | 2.3 |
+| **Lua**, interpreted | | | 32 ms | 3.8 µs | | |
+| 90 % | 59 | 127 | 3.7 | 3.0 | 2.9 | 2.1 |
+| 95 % | 77 | 143 | 4.2 | 3.3 | 3.5 | 2.3 |
+| 98 % | 102 | 166 | 4.6 | 3.4 | 3.7 | 2.5 |
+| 99 % | 118 | 176 | 4.9 | 3.4 | 3.8 | 2.5 |
+| 100 % | 242 | 336 | 4.9 | 3.5 | 3.6 | 2.6 |
+
+**99 % stays the default.** From 98 to 99 JavaScript gets 10 % more speed for 12 KB, and all of the engine brings nothing for 281 KB more. A mean game takes 13 ms as C# where it took 20 with the engine before. The factor fell because the interpreter has less to do now, and the C# has more KB because the new engine has more code in its busy functions: its compiler puts small functions into those that call them.
 
 ## Where the C# comes from
 
@@ -66,6 +88,10 @@ With both ticks Unity's compiler takes 5.0 s for the core in place of 2.2. Witho
 
 The interpreter does pairs of instructions in one step since this week, and the C# still paid for each. Two are one step now. Two attacks that hide work in small pieces are tried with half the limit.
 
+## What ran
+
+On the core of the next morning, with the faster QuickJS and both engines as C#: the guests under IL2CPP, 8,262 and 8,270 checks, `unity/check.sh`, the guests and the pages in `test/check.sh`. One merge earlier: the trial app on a PC, 23 parts, and the safety part. Two merges earlier: all other parts of `test/check.sh`, of `test/il2cpp.sh` and of `test/mono.sh`. One test counted the module that the copies of an asset share now as a leak, and counts objects since.
+
 ## What was not tried
 
 - Unity itself: the ticks ran with its compiler, linker and il2cpp, and the page of settings on a stand-in. Nobody pressed them in an editor.
@@ -74,4 +100,4 @@ The interpreter does pairs of instructions in one step since this week, and the 
 
 ## Once more, for a new engine
 
-`plugins/guests/fast.sh` makes the profile and the C# of both engines. `bench/shares.sh` writes the table above, and `tools/sizes.py` what the ticks say.
+`plugins/guests/fast.sh` makes the profile and the C# of both engines. `bench/shares.sh` writes the tables above, and `tools/sizes.py` what the ticks say.

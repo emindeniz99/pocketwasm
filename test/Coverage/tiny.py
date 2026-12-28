@@ -69,11 +69,13 @@ make(core, TICKS)
 make(twice, TICKS + ";WASM_SECOND_SWITCH")
 
 PROGRAMS = {"random": ["Random/Program.cs", "Slices.cs"], "spec": ["Spec/Program.cs", "Slices.cs", "Safety/Build.cs"], "safety": ["Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "stacks": ["Stacks/Program.cs", "Stacks/Official.cs"],
-            "branches": ["Branches/Program.cs", "Safety/Build.cs"], "lower": ["Lower/Program.cs"], "http": [*("WasiHttp/" + x.name for x in sorted((test / "WasiHttp").glob("*.cs"))), "Safety/Build.cs", "../plugins/components/host/ConvertedComponent.cs", "../plugins/components/host/ComponentConverter.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"]}
+            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "http": [*("WasiHttp/" + x.name for x in sorted((test / "WasiHttp").glob("*.cs"))), "Safety/Build.cs", "../plugins/components/host/ConvertedComponent.cs", "../plugins/components/host/ComponentConverter.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"],
+            # With modules of tools/lower.
+            "lower": ["Lower/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "switching": ["Stacks/Program.cs", "Stacks/Official.cs"]}
 
 
 def program(name):
-    build(core / (name + ".dll"), "-define:" + {"use": "WASM_SIGNATURES", "http": "WASM_CONVERTED"}.get(name, "WASM_NO_WASI"), "-r:%s" % (plain / "core/WasmCore.dll"), *(test / x for x in PROGRAMS[name]))
+    build(core / (name + ".dll"), "-define:" + {"use": "WASM_SIGNATURES", "http": "WASM_CONVERTED", "lower": "TRANSLATED", "switching": "TRANSLATED"}.get(name, "WASM_NO_WASI"), "-r:%s" % (plain / "core/WasmCore.dll"), *(test / x for x in PROGRAMS[name]))
     (core / (name + ".runtimeconfig.json")).write_text(
         '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
     for end in (".dll", ".pdb", ".runtimeconfig.json"):
@@ -103,17 +105,12 @@ def random_modules():
     return made
 
 
-def fill(name):
-    return done(test / name / "run.sh", env={**os.environ, "FILL": "1", "TICKS": TICKS}).split()
+def fill(name, *arguments, script="run.sh", **more):
+    return done(test / name / script, *arguments, env={**os.environ, "FILL": "1", "TICKS": TICKS, **more}).split()
 
 
 def translated():
-    """What tools/lower makes of a module with objects, and one with values of the game."""
-    done(project / "tools/lower/build.sh", work / "lower")
-    for name in ("objects", "values"):
-        done("wasm-tools", "parse", test / ("Lower/%s.wat" % name), "-o", work / (name + ".wasm"))
-    done("node", work / "lower/lower.mjs", work / "objects.wasm", work / "lowered.wasm")
-    # Random modules with objects, each as tools/lower gives it.
+    """Random modules with objects and numbers, each as tools/lower gives it."""
     to = cache / "lower/tool-coverage"
     done("cargo", "build", "-q", "--release", "--locked", "--target-dir", to, "--manifest-path", project / "tools/lower/Cargo.toml")
     for name, script, count, parts in (("objects", "objects.js", 400, "simd exceptions"), ("numbers", "make.js", 400, "simd tail exceptions memories")):
@@ -127,11 +124,13 @@ with ThreadPoolExecutor(os.cpu_count()) as pool:
     unity, modules = pool.submit(package), pool.submit(random_modules)
     lowered, http = pool.submit(translated), pool.submit(fill, "WasiHttp")
     wasi, use, stacks, branches = pool.submit(fill, "Wasi"), pool.submit(fill, "Use"), pool.submit(fill, "Stacks"), pool.submit(fill, "Branches")
+    lower, switching = pool.submit(fill, "Lower", "objects"), pool.submit(fill, "Stacks", script="proposal.sh", LOWER="1")
     official = [pool.submit(done, sys.executable, test / "Spec/prepare.py", v) for v in VERSIONS]
-    failed = [job.exception() for job in jobs + official + [unity, modules, lowered, http, wasi, use, stacks, branches] if job.exception()]
+    failed = [job.exception() for job in jobs + official + [unity, modules, lowered, http, wasi, use, stacks, branches, lower, switching] if job.exception()]
     if failed:
         sys.exit("\n".join(map(str, failed)))
     modules, wasi, use, stacks, branches = modules.result(), wasi.result(), use.result(), stacks.result(), branches.result()
+    lower, switching = Path(lower.result()[-1]), switching.result()[-1]
 say("built")
 
 def http_programs():
@@ -156,9 +155,11 @@ RUNS = [
     ("branches-memory", "branches", [branches[-1], test / "Branches/cells.txt", "memory"], {"DOTNET_GCHeapHardLimit": "0x20000000"}),
     ("wasi", "wasi", wasi, {}),
     *((how + "random-lowered-" + x, "random", [work / ("lowered-%s.modules" % x), "", "-lowered"], {"TWICE": "1"} if how else {}) for how in ("", "twice-") for x in ("objects", "numbers")),
-    ("lower", "lower", [work / "lowered.wasm", work / "values.wasm"], {}),
     ("http-rules", "http", ["rules"], {}),
     *(("http-" + one.stem, "http", ["run", "fake", one, test / "WasiHttp/programs/rust/asks.txt", *plugins], {"CONVERTER": str(project / "plugins/components/made/join.wasm")}) for one, plugins in http_programs()),
+    ("lower", "lower", [lower / "objects-lowered.wasm", lower / "values.wasm"], {}),
+    ("lower-waits", "lower", ["-", "waits", lower / "waits"], {}),
+    ("lower-switching", "switching", ["official", switching, 20], {}),
     *(("attack-" + p, "attack", [p, known], {}) for p in ("hosts", "slow", "memory", "steps", "repairs", "new")),
     *(("twice-spec-" + v, "spec", [cache / ("tests-" + v), "-known", work / "known.txt"], {"TWICE": "1"}) for v in ("2.0", "3.0", "own")),
     *(("twice-random-" + m.stem, "random", [m], {"TWICE": "1"}) for m in modules if m.stem != "damage"),

@@ -1,4 +1,5 @@
-// lower OBJECTS.wasm VALUES.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat) and one with values of the game (values.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
+// lower OBJECTS.wasm VALUES.wasm [TOOL.wasm IN.wasm OUT.wasm...]: a module of tools/lower with objects (objects.wat) and one with values of the game (values.wat), and all that can happen to its collector from the side of the game. Ends with 1 when something is wrong.
+// lower - waits FOLDER [write]: modules that wait, see Safety/Atomics.cs. lower BOTH.wasm pair: two modules made one. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -319,6 +320,10 @@ static class Program
         // No room for the list of objects to follow, which doubles at 131,072: none may be forgotten.
         var tight = new Limits();
         Instance t = Make(tight);
+        // Some pages are free then, and what stands in them is old.
+        t.Call("keep", 400000);
+        t.Call("forget");
+        t.Call("lower.collect");
         t.Call("wide", 132000);
         long most = tight.Bytes;
         tight.Bytes = t.Store.BytesUsed + 1000;
@@ -326,6 +331,21 @@ static class Program
         tight.Bytes = most;
         t.Call("churn", 10000);
         Is("a collection without room", (int)t.Call("wide_sum"), unchecked((int)(132000L * 131999 / 2)));
+
+        // Any number in a paused call may look like a reference: to every 8 bytes behind the lists of the collector, which are 1.3 MB from the end of the module's own page on.
+        t = Make();
+        t.Store.AnyOrder = true;
+        int sum = (int)t.Call("keep", 3000);
+        // Its page has some bytes behind the last cell of 40.
+        t.Call("wide", 8);
+        for (int at = 0x154000; at < Math.Min(t.Memory.Pages << 16, 0x180000); at += 8)
+        {
+            Execution call = t.Function("variables").Begin(at + 7);
+            call.Run(1);
+            t.Call("lower.collect");
+            call.Stop();
+        }
+        Is("numbers that look like references", (int)t.Call("sum"), sum);
 
         // A memory that is full: each call ends, and when there is room again the module goes on.
         var limits = new Limits { Bytes = 12 << 20 };
@@ -614,6 +634,18 @@ static class Program
             x.Memory.WriteInt(1024, kind);
             Stands(() => x.Call("clean", 0, heap, 0, heap + 256 + inside - 1));
         }
+
+        // A long array that nobody wrote to: there is no memory behind most of it.
+        x = new Instance(new Module(text), Lowered.AddTo(new Imports()), new Store());
+        x.Memory.WriteInt(128, 26);
+        x.Memory.WriteInt(164, heap + 255);
+        x.Memory.WriteInt(1024, 64 + 256 * 26);
+        x.Memory.WriteInt(0x14400C, 1);
+        x.Memory.WriteInt(heap + 256, 1);
+        x.Memory.WriteInt(heap + 260, 100000);
+        x.Call("clean", 0, heap, 0, 0);
+        Is("the mark of an array without memory", x.Memory.ReadInt(heap + 4), 1);
+        x = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
         Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
 #if !WASM_NO_GC
         Is("another value is none", x.Call("unbox", store.Reference("text")), 0);
@@ -621,6 +653,27 @@ static class Program
         Is("nothing to call back", Traps(() => x.Call("whole", 1), TrapKind.Unlinkable) ? 1 : 0, 1);
         x = new Instance(new Module(Convert.FromBase64String(Other)), Lowered.AddTo(new Imports()), store);
         Is("something else to call back", Traps(() => x.Call("whole"), TrapKind.Unlinkable) ? 1 : 0, 1);
+        x = new Instance(new Module(Convert.FromBase64String(Direct)), Lowered.AddTo(new Imports()), store);
+        foreach (string one in new[] { "clean", "lower.slow", "wait", "around" })
+            Is(
+                one + " without a module that calls it",
+                Traps(
+                    () =>
+                        x.Call(
+                            one,
+                            new long[
+                                one == "around" ? 0
+                                : one[0] == 'l' ? 2
+                                : one[0] == 'w' ? 4
+                                : 3
+                            ]
+                        ),
+                    TrapKind.Trap
+                )
+                    ? 1
+                    : 0,
+                1
+            );
     }
 
     // Imports lower.clean, box, unbox and whole, and exports a function for each that does nothing but call it; clean has one more argument. 40 pages of memory, and no function "lower.slow".
@@ -631,8 +684,29 @@ static class Program
     const string Other =
         "AGFzbQEAAAABCgJgAn9/AX9gAAACDwEFbG93ZXIFd2hvbGUAAAMDAgEBBxYCCmxvd2VyLnNsb3cAAQV3aG9sZQACCg4CAgALCQBBAEEAEAAaCwALBG5hbWUBBAEAAXc=";
 
+    // Exports what it imports: lower.clean, wait, and whole as its own lower.slow, which the function "around" calls.
+    const string Direct =
+        "AGFzbQEAAAABGgRgA39/fwF/YAJ/fwF/YAR/fn9/AX9gAAF/AioDBWxvd2VyBWNsZWFuAAAFbG93ZXIFd2hvbGUAAQVsb3dlcgR3YWl0AAIDAgEDBQMBAAEHJgQFY2xlYW4AAApsb3dlci5zbG93AAEEd2FpdAACBmFyb3VuZAADCgoBCABBAEEAEAELABEEbmFtZQEKAwABYwEBdwIBcw==";
+
     static int Main(string[] a)
     {
+        if (a[1] == "waits")
+        {
+            // The waiting tests of test/Safety. With a third name: only the modules that they need, for tools/lower.
+            if (a.Length > 3)
+            {
+                foreach (string one in new[] { "3m", "1own" })
+                    File.WriteAllBytes(
+                        Path.Combine(a[2], one + ".wasm"),
+                        Atomics.Bytes(one[0] - '0', one.Substring(1))
+                    );
+                return 0;
+            }
+            Atomics.File = (flag, memory) => File.ReadAllBytes(Path.Combine(a[2], flag + memory + ".wasm"));
+            Atomics.All((good, what) => Is(what, good ? 1 : 0, 1));
+            Console.WriteLine("waiting in a translated module: " + right + " right, " + wrong + " wrong");
+            return wrong == 0 ? 0 : 1;
+        }
         file = File.ReadAllBytes(a[0]);
         if (a.Length == 2 && a[1] == "pair")
         {

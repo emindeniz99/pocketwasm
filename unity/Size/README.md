@@ -5,8 +5,8 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 227.6 | 222.7 |
-| **Tiny**, for modules from a server | 169.8 | 164.2 |
+| **Full**, all of WebAssembly 3.0 | 227.6 | 222.7 |
+| **Tiny**, which a new project has | 169.8 | 164.2 |
 | Validator | 10.1 | 10.9 |
 | SIMD | 9.7 | 10.8 |
 | Relaxed SIMD | 0.4 | 0.6 |

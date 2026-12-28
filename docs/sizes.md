@@ -11,8 +11,8 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 
 | The package for Unity, with its component | Symbol | Minimal | High |
 |---|---|---:|---:|
-| **Full**, which a new project has | `FULL` | 227621 | 222688 |
-| **Tiny**, for modules from a server | `TINY` | 169781 | 164201 |
+| **Full**, all of WebAssembly 3.0 | `FULL` | 227621 | 222688 |
+| **Tiny**, which a new project has | `TINY` | 169781 | 164201 |
 
 | What a game saves without it | Symbol | Minimal | High |
 |---|---|---:|---:|
