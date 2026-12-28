@@ -662,9 +662,9 @@ Pause.cs
 
 a result that waits for a call on the stack goes
 Pause.cs
-< for (i -= apartCount; i > 0 && x != null; i--)
+< for (i -= apartCount; i > 0; i--)
 > x = i < apartCount ? x : null;
-> for (i -= apartCount; i > 0 && x != null; i--)
+> for (i -= apartCount; i > 0; i--)
 
 a result that waits for a call beside the stack goes
 Pause.cs

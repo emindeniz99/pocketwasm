@@ -515,7 +515,7 @@ namespace WasmCore
                 i -= stackCount;
 #endif
                 Execution x = i < apartCount ? apart[i] : paused;
-                for (i -= apartCount; i > 0 && x != null; i--)
+                for (i -= apartCount; i > 0; i--)
                     x = x.Below;
                 if (x == null)
                     return null;
