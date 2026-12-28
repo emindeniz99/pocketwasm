@@ -1,0 +1,58 @@
+-- Before your scripts: app.class("Inventory").Add("key", 3) in place of door.typeOf("Inventory"):call("Add", {{ text = "key" }, { whole = 3 }}).
+do
+  local of, kinds = setmetatable({}, { __mode = "k" }), {}
+  local wrap
+  local function put(v)
+    local t = type(v)
+    if t == "nil" then return {} end
+    if t == "string" then return { text = v } end
+    if t == "boolean" then return { yes = v } end
+    if t == "number" then return math.type(v) == "integer" and { whole = v } or { number = v } end
+    return { object = of[v] or error("the game takes no " .. t) }
+  end
+  local function get(v)
+    if v.object then return wrap(v.object) end
+    if v.text ~= nil then return v.text end
+    if v.whole ~= nil then return v.whole end
+    if v.number ~= nil then return v.number end
+    return v.yes
+  end
+  local function all(f, list, n)
+    local r = {}
+    for i = 1, n or #list do r[i] = f(list[i]) end
+    return r
+  end
+  local more = {
+    items = function(thing) return function(n) return all(get, thing:items(n or 1000)) end end,
+    put = function(thing) return function(i, v) thing:setItem(i, put(v)) end end,
+    wait = function(thing) return function() return get(thing:wait()) end end,
+    callAll = function(thing)
+      return function(m, ...) return table.unpack(all(get, thing:callAll(m, all(put, { ... }, select("#", ...))))) end
+    end,
+  }
+  local meta = {
+    __index = function(p, name)
+      local thing = of[p]
+      if more[name] then return more[name](thing) end
+      -- What a member is stays the same for a class, so the game is asked once.
+      local key = thing.typeName .. " " .. name
+      kinds[key] = kinds[key] or thing:what(name)
+      if kinds[key] ~= "method" then return get(thing:get(name)) end
+      return function(...) return get(thing:call(name, all(put, { ... }, select("#", ...)))) end
+    end,
+    __newindex = function(p, name, v) of[p]:set(name, put(v)) end,
+  }
+  function wrap(thing)
+    if not thing then return nil end
+    local p = setmetatable({}, meta)
+    of[p] = thing
+    return p
+  end
+  app = {
+    class = function(name) return wrap(door.typeOf(name)) end,
+    find = function(path, type) return wrap(door.find(path, type)) end,
+    make = function(type, ...) return wrap(door.make(type, all(put, { ... }, select("#", ...)))) end,
+    array = function(type, items) return wrap(door.makeArray(type, all(put, items))) end,
+    callback = function() return wrap(door.callback()) end,
+  }
+end

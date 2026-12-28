@@ -1,0 +1,41 @@
+// Before your scripts: app.class("Inventory").Add("key", 3) in place of door.typeOf("Inventory").call("Add", [{ text: "key" }, { whole: 3 }]).
+var app = (() => {
+  const of = new WeakMap(), kinds = new Map();
+  const put = v =>
+    v == null ? {} : typeof v === 'string' ? { text: v } : typeof v === 'boolean' ? { yes: v }
+    : typeof v === 'bigint' || Number.isSafeInteger(v) ? { whole: v } : typeof v === 'number' ? { number: v }
+    : { object: of.get(v) ?? fail(`the game takes no ${typeof v}`) };
+  const get = v => v.object ? wrap(v.object) : v.text ?? v.whole ?? v.number ?? v.yes ?? null;
+  const fail = why => { throw new TypeError(why); };
+  function wrap(thing) {
+    if (!thing) return null;
+    const type = thing.typeName;
+    // What a member is stays the same for a class, so the game is asked once.
+    const what = name => {
+      const key = type + ' ' + name;
+      if (!kinds.has(key)) kinds.set(key, thing.what(name));
+      return kinds.get(key);
+    };
+    const p = new Proxy({}, {
+      get(_, name) {
+        // An await asks each object for then.
+        if (typeof name === 'symbol' || name === 'then') return undefined;
+        if (name === 'items') return n => thing.items(n ?? 1000).map(get);
+        if (name === 'put') return (i, v) => thing.setItem(i, put(v));
+        if (name === 'wait') return async () => get(await thing.wait());
+        if (name === 'callAll') return (m, ...a) => thing.callAll(m, a.map(put)).map(get);
+        return what(name) === 'method' ? (...a) => get(thing.call(name, a.map(put))) : get(thing.get(name));
+      },
+      set(_, name, value) { thing.set(name, put(value)); return true; },
+    });
+    of.set(p, thing);
+    return p;
+  }
+  return {
+    class: name => wrap(door.typeOf(name)),
+    find: (path, type) => wrap(door.find(path, type ?? null)),
+    make: (type, ...a) => wrap(door.make(type, a.map(put))),
+    array: (type, items) => wrap(door.makeArray(type, items.map(put))),
+    callback: () => wrap(door.callback()),
+  };
+})();

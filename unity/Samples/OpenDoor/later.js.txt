@@ -1,0 +1,8 @@
+// An event three years after the release. The game knows nothing of it, and none of these names was made for plugins.
+if (app.class('Player').Me.Level >= 5) {
+  const shop = app.find('Canvas/Shop');              // also a window that is switched off
+  shop.GetComponent(app.class('ShopWindow')).Open('winter');
+  app.find('Canvas/Shop/Price', 'Label').text = '3 €';
+  shop.transform.localScale = app.make('UnityEngine.Vector3', 1.2, 1.2, 1);
+  app.class('Inventory').Add('key', 3);
+}

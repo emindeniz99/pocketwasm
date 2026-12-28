@@ -1,0 +1,59 @@
+<!-- Without this file a plugin finds little behind the door. Unity takes out of an app what no code of it names: of its own engine always, whatever Managed Stripping Level says, and of your classes with Medium and High. A plugin of next year is no code of today's app. -->
+<linker>
+  <!-- Your game. One line for each assembly definition of yours that the door opens. -->
+  <assembly fullname="Assembly-CSharp" preserve="all" ignoreIfMissing="1"/>
+
+  <!-- What an event wants of Unity: objects, places, time, texts, pictures, sound. A plugin can also use whatever your game uses itself. More types here cost some KB each; preserve="all" in place of the list costs far more. -->
+  <assembly fullname="UnityEngine.CoreModule">
+    <type fullname="UnityEngine.Object" preserve="all"/>
+    <type fullname="UnityEngine.GameObject" preserve="all"/>
+    <type fullname="UnityEngine.Component" preserve="all"/>
+    <type fullname="UnityEngine.Behaviour" preserve="all"/>
+    <type fullname="UnityEngine.MonoBehaviour" preserve="all"/>
+    <type fullname="UnityEngine.Transform" preserve="all"/>
+    <type fullname="UnityEngine.RectTransform" preserve="all"/>
+    <type fullname="UnityEngine.Application" preserve="all"/>
+    <type fullname="UnityEngine.Time" preserve="all"/>
+    <type fullname="UnityEngine.Screen" preserve="all"/>
+    <type fullname="UnityEngine.Random" preserve="all"/>
+    <type fullname="UnityEngine.PlayerPrefs" preserve="all"/>
+    <type fullname="UnityEngine.Resources" preserve="all"/>
+    <type fullname="UnityEngine.Camera" preserve="all"/>
+    <type fullname="UnityEngine.Renderer" preserve="all"/>
+    <type fullname="UnityEngine.SpriteRenderer" preserve="all"/>
+    <type fullname="UnityEngine.Sprite" preserve="all"/>
+    <type fullname="UnityEngine.Texture2D" preserve="all"/>
+    <type fullname="UnityEngine.Material" preserve="all"/>
+    <type fullname="UnityEngine.Vector2" preserve="all"/>
+    <type fullname="UnityEngine.Vector3" preserve="all"/>
+    <type fullname="UnityEngine.Quaternion" preserve="all"/>
+    <type fullname="UnityEngine.Rect" preserve="all"/>
+    <type fullname="UnityEngine.Color" preserve="all"/>
+    <type fullname="UnityEngine.Events.UnityEventBase" preserve="all"/>
+    <type fullname="UnityEngine.Events.UnityEvent" preserve="all"/>
+    <type fullname="UnityEngine.SceneManagement.SceneManager" preserve="all"/>
+    <type fullname="UnityEngine.SceneManagement.Scene" preserve="all"/>
+  </assembly>
+  <assembly fullname="UnityEngine.UIModule" ignoreIfUnreferenced="1">
+    <type fullname="UnityEngine.Canvas" preserve="all"/>
+    <type fullname="UnityEngine.CanvasGroup" preserve="all"/>
+  </assembly>
+  <assembly fullname="UnityEngine.AnimationModule" ignoreIfUnreferenced="1">
+    <type fullname="UnityEngine.Animator" preserve="all"/>
+  </assembly>
+  <assembly fullname="UnityEngine.AudioModule" ignoreIfUnreferenced="1">
+    <type fullname="UnityEngine.AudioSource" preserve="all"/>
+  </assembly>
+
+  <!-- Packages. Their code is like yours: with Minimal and Low it stays anyway. -->
+  <assembly fullname="UnityEngine.UI" preserve="all" ignoreIfMissing="1" ignoreIfUnreferenced="1"/>
+  <assembly fullname="Unity.TextMeshPro" preserve="all" ignoreIfMissing="1" ignoreIfUnreferenced="1"/>
+  <assembly fullname="Unity.ugui" preserve="all" ignoreIfMissing="1" ignoreIfUnreferenced="1"/>
+
+  <!-- Lists and dictionaries of the game. -->
+  <assembly fullname="mscorlib">
+    <type fullname="System.Collections.Generic.List`1" preserve="all"/>
+    <type fullname="System.Collections.Generic.Dictionary`2" preserve="all"/>
+    <type fullname="System.Collections.Generic.KeyValuePair`2" preserve="all"/>
+  </assembly>
+</linker>

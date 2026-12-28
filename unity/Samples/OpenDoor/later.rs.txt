@@ -1,0 +1,14 @@
+// An event three years after the release. The game knows nothing of it, and none of these names was made for plugins.
+fn later() -> Result<(), String> {
+    let player = thing(type_of("Player")?.get("Me")?)?;
+    if player.get("Level")?.whole < Some(5) {
+        return Ok(());
+    }
+    let shop = find("Canvas/Shop", None)?.ok_or("no shop")?; // also a window that is switched off
+    thing(shop.call("GetComponent", args![&type_of("ShopWindow")?])?)?.call("Open", args!["winter"])?;
+    find("Canvas/Shop/Price", Some("Label"))?.ok_or("no price")?.set("text", &"3 €".into())?;
+    let size = make("UnityEngine.Vector3", args![1.2, 1.2, 1i64])?;
+    thing(shop.get("transform")?)?.set("localScale", &(&size).into())?;
+    type_of("Inventory")?.call("Add", args!["key", 3i64])?;
+    Ok(())
+}
