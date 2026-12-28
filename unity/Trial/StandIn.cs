@@ -16,6 +16,7 @@ static class StandIn
     {
         UnityEngine.SystemInfo.deviceModel = RuntimeInformation.ProcessArchitecture.ToString();
         UnityEngine.SystemInfo.operatingSystem = "Linux";
+        UnityEngine.Application.systemLanguage = UnityEngine.SystemLanguage.English;
         UnityEngine.Resources.Project = a[0];
         typeof(WasmTrial.Trial).GetMethod("Begin", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         string state = Path.Combine(UnityEngine.Application.persistentDataPath, "trial/state.txt");
@@ -238,7 +239,6 @@ namespace UnityEngine
     {
         public static int targetFrameRate;
         public static bool runInBackground;
-        public static SystemLanguage systemLanguage = SystemLanguage.English;
         public static RuntimePlatform platform = RuntimePlatform.LinuxPlayer;
         public static string buildGUID
         {
@@ -322,23 +322,12 @@ namespace UnityEngine
         public static void Box(Rect place, string text) { }
     }
 
-    public enum SystemLanguage
-    {
-        English,
-        Unknown,
-    }
-
     public enum RuntimePlatform
     {
         IPhonePlayer,
         Android,
         WebGLPlayer,
         LinuxPlayer,
-    }
-
-    public static class GUIUtility
-    {
-        public static string systemCopyBuffer;
     }
 
     public static class GUILayoutUtility
