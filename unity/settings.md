@@ -105,7 +105,7 @@ The functions of your own game belong here too. A plugin can do later only what 
 
 Write the names of your servers into *Servers* of the component before the release, such as `api.example.com`. The module can ask those over `wasi:http`, in ordinary Rust, C or JavaScript, and no others. Without a list nothing goes out. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
 
-This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away, and the app is 550 to 620 KB smaller. A plugin that asks a server then hears that it is denied.
+This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away. Then the app is 550 to 620 KB smaller, and *Tiny* adds 141 KB and not 170. A plugin that asks a server then hears that it is denied.
 
 ### What nobody can put right later
 
@@ -144,7 +144,7 @@ Your server can also know which app asks: `Module.Parts` says [what it has](../d
 | One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
 | Modules as C#, with Fast JavaScript and Fast Lua | 8, and some 170 for each | no | scripts run at the usual speed. An engine from a server is never as fast, so take them for logic in each frame |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
-| **Modules from a server, Requests of modules** | HTTPKB, and 550 to 620 for Unity's network if nothing else uses it | yes, and the page asks | no source *Url*, and no plugin can ask a server, ever |
+| **Modules from a server, Requests of modules** | 5 and 24, and 550 to 620 for Unity's network if nothing else uses it | yes, and the page asks | no source *Url*, and no plugin can ask a server, ever |
 
 And the C# that one copies from the repository. Each needs C# of yours that names it, so you see before the release whether it is there:
 
@@ -161,11 +161,11 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 
 ## The smallest app
 
-*Tiny* without what it has for later is 37 KB smaller. Choose *Custom* and take away what you will never want:
+*Tiny* adds 170 KB. Without all that it has for later it adds 105. Choose *Custom* and take away what you will never want:
 
 | Take away | KB | What you give up, for as long as people have this app |
 |---|---:|---|
-| Modules from a server, with Requests of modules | HTTPKB, and 550 to 620 | the source *Url*, and plugins that ask a server |
+| Modules from a server, with Requests of modules | 5 and 24, and 550 to 620 | the source *Url*, and plugins that ask a server |
 | Files for programs | 8 to 10 | programs that keep files. A module can still give its state to your C# |
 | Translated modules | 4 to 7 | plugins in Kotlin, Java, Dart, OCaml and MoonBit |
 | Calls of a trap | 5 | the place of an error |

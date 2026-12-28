@@ -16,7 +16,7 @@ build() { # OUT OPTIONS: the game for .NET
 if [ $how = freeze ]; then
   frozen="$here/frozen/$1"; [ ! -e "$frozen" ] || { echo "$frozen is there, and nobody changes what is in the shops" >&2; exit 2; }
   build "$out/game" -p:DebugType=none -p:ContinuousIntegrationBuild=true "-p:PathMap=$core=/" -p:UseAppHost=false --no-incremental; mkdir -p "$frozen"; cp "$out/game"/later.{dll,runtimeconfig.json} "$frozen/"
-  ! grep -qaE "/home/|/Users/|$USER@" "$frozen/later.dll" || { echo "WRONG it has a path of this machine"; exit 1; }
+  ! grep -qaE "/home/|/Users/|/root/" "$frozen/later.dll" || { echo "WRONG it has a path of this machine"; exit 1; }
   echo "commit $(git -C "$core" log -1 --format=%h), $(dotnet "$frozen/later.dll" parts)" | tee "$frozen/about.txt"; exit
 fi
 if [ $how = frozen ]; then

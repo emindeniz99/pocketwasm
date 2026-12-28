@@ -42,7 +42,7 @@ behaviour.Place += "?parts=" + System.Uri.EscapeDataString(Module.Parts);   // i
 | `sleep` | `l:` | the game goes on for so many nanoseconds |
 | `move` | `iiiil:i` | reads or writes a stream or a file: 0, 1 and 2 are input, output and errors |
 | `kind`, `note`, `close` | `i:i`, `il:l`, `ii:i` | what an open number is, a number that the program keeps with it, and its end |
-| `open`, `seek`, `size`, `entry`, `info`, `times`, `change` | | files, when the app has `files` and the game gave a folder. Without it: "no such file" |
+| `open`, `seek`, `size`, `entry`, `info`, `times`, `change` | | files, when the app has `files`, which is [the tick *Files for programs*](../unity/settings.md#files-of-a-program), and the game gave a folder. Without it: "no such file" |
 
 **`http`, of the class `WasiHttp`.** `open`, `write`, `send`, `state`, `read`, `close`, `wait`, `answer`: a request in pieces, and an answer that comes later. [services.wit](../plugins/components/services.wit) has the types. Errors are the places in the `error-code` of `wasi:http`, plus one and below 0. Only the servers that the game lists are asked. `close` takes a request back.
 
