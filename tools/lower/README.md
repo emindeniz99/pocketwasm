@@ -1,6 +1,6 @@
 # tools/lower: modules of WebAssembly 3.0 for a small app
 
-An app can leave out garbage collection, exceptions, SIMD and the like, and its download gets some 40 KB smaller. This tool changes a module that needs them into one that does not. Run it where you publish your modules: you translate a plugin in Kotlin once, and the phones get the finished file.
+An app can leave out garbage collection, exceptions, SIMD and the like, and its download gets some 50 KB smaller. This tool changes a module that needs them into one that does not. Run it where you publish your modules: you translate a plugin in Kotlin once, and the phones get the finished file.
 
 | IL2CPP on x64, `-O3` | the core's own objects, ms | translated, ms | times as slow |
 |---|---:|---:|---:|
@@ -164,7 +164,7 @@ An exception that leaves a translated module ends in the trap `unreachable`, and
 
 ## In the game
 
-Kotlin and the others with objects want one line, which the component of the Unity package has. It is 5 to 6 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
+Kotlin and the others with objects want one line, which the component of the Unity package has. It is 7 to 10 KB of a download (ARM64, `-Os`, stripping High and Minimal), which `WASM_NO_LOWERED` takes out. `WASM_NO_PIECES` takes it out too, for it needs memory in pieces:
 
 ```csharp
 Imports imports = Lowered.AddTo(new Imports());
@@ -172,7 +172,7 @@ Imports imports = Lowered.AddTo(new Imports());
 
 Exceptions, SIMD, tail calls and memories alone want nothing. A program for threads wants the line only when it can wait.
 
-**An object of the module is a number for C#.** The module's collector sees what its running functions hold, also those of paused calls. It cannot see your variables. Tell it what you keep between two calls:
+**An object of the module is a number for C#.** The module's collector sees what its running functions hold, also those of paused calls. It cannot see your variables, nor the arguments of a call from `Begin` that did not run yet. Tell it what you keep between two calls:
 
 ```csharp
 long hero = plugin.Call("hero");
@@ -183,11 +183,13 @@ plugin.Call("lower.release", held);
 
 **An object of C# goes in and out as in a large app.** `store.Reference(sword)` gives the number for an `externref`, and `store.Object(number)` the object. It stays as long as the module has the number in a variable, a global or a table. `Save` refuses a state with such a number in it.
 
-An object that a module turned into an `externref` lives as long as its instance. Objects of your game are not touched by this: a class with `[Guest]` gives the module numbers, which are no references.
+Do not make C# of a translated module's objects: [tools/to-csharp](../to-csharp/README.md) leaves each function of such a module to the interpreter, because the collector does not see variables of C#.
+
+An object that a module turned into an `externref` lives as long as its instance. The game gets a number for it that only the same instance can turn back; `store.Object` gives null. Objects of your game are not touched by this: a class with `[Guest]` gives the module numbers, which are no references.
 
 **A collection stops the module for a moment**, about 0.2 ms with 1,000 objects that stay and 1.5 with 10,000 on the machine of the table above, and some five times as long on a cheap phone. It comes after each megabyte of new objects. While a loading screen is up you can have it at once: `plugin.Call("lower.collect")`.
 
-**Give a module of strangers a store of its own**, as always. The collector reads the registers of all calls in a store, so it would see numbers of its neighbours.
+**Give a module of strangers a store of its own**, as always. The collector reads the registers of all calls in a store, so a hostile module can find out numbers that its neighbours hold. [One store or many](../../docs/stores.md) has the rest.
 
 ### On the phone
 

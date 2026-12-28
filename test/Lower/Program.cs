@@ -82,6 +82,14 @@ static class Program
                 Is("objects in variables after " + i + " cuts", (int)x.Call("variables", 50), 2 * 50 * 51);
             }
         }
+        // The same between two tail calls: the next call, which makes none, must not go on with what the first one was about to do.
+        for (int fuel = 50; fuel < 1500; fuel++)
+        {
+            limits.Fuel = fuel;
+            Traps(() => x.Call("circle", 20));
+            limits.Fuel = full;
+            Is("a tail call after one that " + fuel + " steps cut off", (int)x.Call("circle", 0), 0);
+        }
         Is("cut off", cut > 1000 ? 1 : 0, 1);
         Is("the module still works", (int)x.Call("churn", 2000), (int)Make().Call("churn", 2000));
         // Nothing is lost for good: a cell that a cut left alone comes back. So much stays that no collection comes to its end with this fuel, and then nothing new gets a place either.
@@ -146,6 +154,26 @@ static class Program
             Is("object " + i + " that went out as a value", (int)x.Call("take_any", many[i]), (20 + i) * (21 + i));
             Is("and once more", (int)x.Call("take_any", many[i]), (20 + i) * (21 + i));
         }
+
+        // The game cannot look inside, and another instance has nothing behind it.
+        Is("an object of a module is none of C#", x.Store.Object(many[3]) == null ? 1 : 0, 1);
+        Is(
+            "an object of another instance",
+            Traps(() => Make(null, x.Store).Call("take_any", many[3]), TrapKind.Trap) ? 1 : 0,
+            1
+        );
+
+        // A global that both change.
+        x.Call("show", 40);
+        x.Call("lower.collect");
+        x.Call("churn", 500);
+        Is("an object in a global that the game sees", (int)x.Call("shown_sum"), 40 * 41);
+        var shown = (Global)x.Export("shown");
+        x.Call("show", 1);
+        shown.Value = many[9];
+        x.Call("lower.collect");
+        x.Call("churn", 500);
+        Is("an object that the game put there", (int)x.Call("shown_sum"), 29 * 30);
 
 #if WASM_NO_GC
         x.Call("keep", 5);
@@ -231,8 +259,59 @@ static class Program
             for (int i = 0; i < turns.Length; i++)
                 Is("a call by turns", (int)turns[i].Results[0], 2 * (20 + i) * (21 + i));
         }
+        x.Call("keep_exception", 30);
+        Collect(x);
+        x.Call("churn", 500);
+        Is("an object that an exception in a global carries", (int)x.Call("exception_sum"), 30 * 31);
+        // Tail calls in a circle, whose arguments are on their way while the call stands still.
+        x.Call("circle", 1);
+        for (int steps = 50; steps < 3000; steps += 37)
+        {
+            Execution one = x.Function("circle").Begin(200);
+            while (!one.Run(steps))
+            {
+                Collect(x);
+                x.Call("churn", 5);
+            }
+            Is("arguments of a tail call in slices of " + steps, (int)one.Results[0], 200 * 201);
+        }
         Is("the first instance", (int)x.Call("sum"), a);
         Is("the second instance", (int)y.Call("sum"), b);
+        // Slices that are shorter than what a page of cells costs, and nothing else that would keep one.
+        foreach (int steps in new[] { 100, 1000, 5000 })
+        {
+            Instance z = Make(null, new Store(new Limits()) { AnyOrder = true });
+            Execution one = z.Function("circle").Begin(100);
+            int slices = 0;
+            while (slices < 2000 && !one.Run(steps))
+            {
+                z.Call("lower.collect");
+                slices++;
+            }
+            Is("a call comes to its end in slices of " + steps + ": " + slices, slices < 2000 ? 1 : 0, 1);
+        }
+    }
+
+    // As a core of before 2026-12-28 did it, which looked only into the list of globals that the module writes: new files have to be right there too.
+    static void Collect(Instance x)
+    {
+        x.Call("lower.collect");
+        // IL2CPP may leave the name out. The file is the same one.
+        if (Environment.Version.Major < 5)
+            return;
+        var field = typeof(Instance).GetField(
+            "Items",
+            System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance
+        );
+        var items = (Extern[][])field.GetValue(x);
+        // It is there from the collection before, behind the one page that this module has for itself. Nothing but numbers above 0 has a place there, and no variable of the module has the same as one that the tool made.
+        var listed = new HashSet<int>();
+        for (int i = 0; i < 16; i++)
+            listed.Add(x.Memory.ReadInt(65536 + 0x104000 + 4 * i));
+        Extern[] all = items[3];
+        items[3] = Array.FindAll(all, one => listed.Contains((int)((Global)one).Value));
+        x.Call("lower.collect");
+        items[3] = all;
     }
 
 #if WASM_NO_GC
@@ -277,7 +356,8 @@ static class Program
         x.Call("lower.collect");
         Is("a long array costs steps", new Limits().Fuel - x.Store.Fuel > 300000 ? 1 : 0, 1);
         // Cells between those that stay are used again: the game holds one chain of eleven.
-        Instance holey = Make();
+        var each = new Limits();
+        Instance holey = Make(each);
         long small = 0;
         for (int i = 0; i < 20000; i++)
         {
@@ -291,6 +371,9 @@ static class Program
             holey.Memory.Pages - small < 60 ? 1 : 0,
             1
         );
+        // A chain in each page, so the collector writes to each cell between them.
+        holey.Call("lower.collect");
+        Is("each cell costs: " + (each.Fuel - holey.Store.Fuel), each.Fuel - holey.Store.Fuel > 270000 ? 1 : 0, 1);
         Is("a million tail calls in a circle", x.Call("even", 1000001), 0);
 
 #if !WASM_NO_TRACES
@@ -308,6 +391,13 @@ static class Program
         }
 #endif
 
+        // Another module calls it through a table.
+        var caller = new Instance(
+            new Module(Convert.FromBase64String(Caller)),
+            new Imports().Add("x", "seen", x.Export("seen")),
+            x.Store
+        );
+        Is("an exception that leaves through a table", Traps(() => caller.Call("f"), TrapKind.Exception) ? 1 : 0, 1);
         for (int i = 0; i < 20; i++)
             try
             {
@@ -388,6 +478,7 @@ static class Program
         int made = 0;
         Imports imports = new Imports()
             .Add("game", "make", ":e", c => store.Reference(new Made { Of = c.Caller, Number = made++ }))
+            .Add("game", "later", ":e", c => 0)
             .Add("game", "check", "eee:i", c =>
             {
                 Made x = store.Object(c.Long(0)) as Made,
@@ -484,6 +575,45 @@ static class Program
         Is("a changed state gives a module no object of the game", had, 0);
 #endif
 #endif
+        // A result that is there, for a stack and for a call that go on when C# gave out many others.
+        Pending waits = null;
+        var answer = new Made();
+        int others = 0;
+        store = new Store(new Limits()) { AnyOrder = true };
+        x = new Instance(
+            new Module(values),
+            new Stacks(store)
+                .AddTo(new Imports())
+                .Add("game", "later", null, c =>
+                {
+                    waits = c.Wait();
+                    return 0;
+                })
+                .Add("game", "make", null, c =>
+                {
+                    if (others++ == 3)
+                        waits.Done(store.Reference(answer));
+                    return store.Reference(new object());
+                })
+                .Add("game", "check", null, c => 1),
+            store
+        );
+        Execution all = x.Function("stack_waits").Begin(100000);
+        while (!all.Run(5000)) { }
+        Is("a result for a stack", store.Object(all.Results[0]) == answer ? 1 : 0, 1);
+        for (int apart = 0; apart < 2; apart++)
+        {
+            all = x.Function("call_waits").Begin();
+            all.Run(100);
+            waits.Done(store.Reference(answer));
+            others = 10;
+            // The second time another call stands where this one did.
+            if (apart == 0)
+                x.Call("values", 100000);
+            else
+                for (Execution other = x.Function("values").Begin(100000); !other.Run(100000); ) { }
+            Is("a result for a call", all.Run(1000) && store.Object(all.Results[0]) == answer ? 1 : 0, 1);
+        }
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
@@ -609,6 +739,7 @@ static class Program
                     }
                     return store.Reference(new object());
                 })
+                .Add("game", "later", null, c => 0)
                 .Add("game", "check", null, c => 1),
             store
         );
@@ -621,7 +752,8 @@ static class Program
         var random = new System.Random(3);
         byte[] text = Convert.FromBase64String(Stranger);
         long[] some = { 0, 1, -1, 7, 8, int.MaxValue, int.MinValue, 65535, 65536, 65532, 1024, 4, -8, 100000 };
-        var store = new Store(new Limits { Fuel = 100000 });
+        var many = new Limits { Fuel = 100000 };
+        var store = new Store(many);
         var x = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
         for (int i = 0; i < 20000; i++)
         {
@@ -726,6 +858,56 @@ static class Program
         Is("the mark of an array without memory", x.Memory.ReadInt(heap + 4), 1);
         x = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
         Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
+        // Whatever number a module names, it gets no object of C#, and no object of another module.
+        many.Fuel = 100000000;
+        var other = new Instance(new Module(text), Lowered.AddTo(new Imports()), store);
+        long key = store.Reference("the key of another plugin");
+#if !WASM_NO_GC
+        keep.Add(store.Hold(key));
+#endif
+        for (int i = -300; i < 300; i++)
+            foreach (long about in new[] { key, 0L, int.MinValue })
+            {
+                int n = (int)(about + i);
+                long boxed = x.Call("box", n);
+                Is("no object behind " + n, store.Object(boxed) == null ? 1 : 0, 1);
+                Is(n + " comes back", x.Call("unbox", boxed), n);
+                Is(n + " is nothing for another module", other.Call("unbox", boxed), 0);
+#if WASM_NO_GC
+                // Those above 0 are good until the next one.
+                if (n > 0)
+                    continue;
+                long same = other.Call("box", n);
+                Is(n + " of two modules", x.Call("unbox", boxed) & other.Call("unbox", same), n);
+#endif
+            }
+        Is("the object is still there", store.Object(key) is string ? 1 : 0, 1);
+        // Where the module's own numbers are, and not one that the game gave.
+        Is("a number of the game", x.Call("unbox", 12345) + x.Call("unbox", 0) + x.Call("unbox", key), 0);
+#if WASM_NO_GC
+        // One that looks like an object of a module, and that nobody gave out.
+        Is("a number behind all objects", x.Call("unbox", -1), 0);
+        // The number beside that of an object is one of the game.
+        Is("an even number", x.Call("unbox", x.Call("box", -7) - 1), 0);
+#endif
+        // What a global has is there after a collection.
+        x.Memory.WriteInt(128, 1);
+        x.Memory.WriteInt(164, 0);
+        x.Memory.WriteInt(176, 0);
+        x.Memory.WriteInt(1024, 1);
+        x.Memory.WriteInt(heap + 264, 0);
+        x.Call("set", heap + 264 - 1);
+        x.Call("clean", 0, heap, 0, 0);
+        Is("a mark for a global", x.Memory.ReadInt(heap + 4), 2);
+        // More pages than there are would give steps back.
+        foreach (int pages in new[] { -1, int.MinValue, int.MinValue + 60, (1 << 18) + 1 })
+        {
+            x.Memory.WriteInt(128, pages);
+            // So many that the first look at the pages does not end them.
+            many.Fuel = 1L << 40;
+            Is(pages + " pages", Traps(() => x.Call("clean", 0, heap, 0, 0), TrapKind.Trap) ? 1 : 0, 1);
+            Is("no steps come back", store.Fuel <= many.Fuel ? 1 : 0, 1);
+        }
 #if !WASM_NO_GC
         Is("another value is none", x.Call("unbox", store.Reference("text")), 0);
 #endif
@@ -747,7 +929,10 @@ static class Program
                                 : 3
                             ]
                         ),
-                    TrapKind.Trap
+                    // Its lower.slow is none of its own.
+                    one == "around"
+                        ? TrapKind.Unlinkable
+                        : TrapKind.Trap
                 )
                     ? 1
                     : 0,
@@ -755,9 +940,12 @@ static class Program
             );
     }
 
-    // Imports lower.clean, box, unbox and whole, and exports a function for each that does nothing but call it; clean has one more argument. 40 pages of memory, and no function "lower.slow".
+    // Imports lower.clean, box, unbox and whole, and exports a function for each that does nothing but call it; clean has one more argument. "set" writes a global. 40 pages of memory, and no function "lower.slow".
     const string Stranger =
-        "AGFzbQEAAAABJQZgA39/fwF/YAF/AW9gAW8Bf2ACf38Bf2AEf39/fwF/YAF/AX8CNwQFbG93ZXIFY2xlYW4AAAVsb3dlcgNib3gAAQVsb3dlcgV1bmJveAACBWxvd2VyBXdob2xlAAMDBQQEAQIFBQMBACgHKAUGbWVtb3J5AgAFY2xlYW4ABANib3gABQV1bmJveAAGBXdob2xlAAcKIwQKACAAIAEgAhAACwYAIAAQAQsGACAAEAILCAAgACAAEAMLABQEbmFtZQENBAABcgEBYgIBdQMBdw==";
+        "AGFzbQEAAAABKQdgA39/fwF/YAF/AW9gAW8Bf2ACf38Bf2AEf39/fwF/YAF/AX9gAX8AAjcEBWxvd2VyBWNsZWFuAAAFbG93ZXIDYm94AAEFbG93ZXIFdW5ib3gAAgVsb3dlcgV3aG9sZQADAwYFBAECBQYFAwEAKAYGAX8BQQALBy4GBm1lbW9yeQIABWNsZWFuAAQDYm94AAUFdW5ib3gABgV3aG9sZQAHA3NldAAICioFCgAgACABIAIQAAsGACAAEAELBgAgABACCwgAIAAgABADCwYAIAAkAAsAGgRuYW1lAQ0EAAFyAQFiAgF1AwF3BwQBAAFn";
+
+    // Imports the table "seen" and calls what is in it.
+    const string Caller = "AGFzbQEAAAABBAFgAAACDAEBeARzZWVuAXAAAQMCAQAHBQEBZgAACgkBBwBBABEAAAs=";
 
     // Its lower.slow takes nothing.
     const string Other =

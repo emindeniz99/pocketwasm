@@ -340,7 +340,7 @@ namespace WasmCore
         }
 
 #if !WASM_NO_PAUSE
-        /// <summary>A call of an exported function that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
+        /// <summary>A call of an exported function that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>, and until then nobody sees references among the arguments: let no other call run before it.</summary>
         public Execution Begin(string name, params long[] arguments)
         {
             return Function(name).Begin(arguments);

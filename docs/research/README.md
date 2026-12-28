@@ -9,7 +9,9 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Which lines went, and what they decided in other builds](2026-12-28-lines-that-went.md)
 - [A second independent review](2026-12-28-second-review.md)
 - [The first second of an event, and what stays in memory](2026-12-28-the-first-second.md)
+- [The last run on two devices](2026-12-28-the-last-run-on-two-devices.md)
 - [What other platforms give a module, and what we leave out](2026-12-28-what-others-give.md)
+- [Where a translated module's references lie](2026-12-28-where-references-lie.md)
 - [Which file it is](2026-12-28-which-file-it-is.md)
 - [Who pays for a loop that a module makes long](2026-12-28-who-pays-for-a-loop.md)
 

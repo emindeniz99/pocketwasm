@@ -7,7 +7,8 @@ Give it a day of its own, before a release. Let the reviewer finish before you s
 ## The text
 
 ```text
-You review an engine for WebAssembly, written in C#. Games ship it inside
+You review an engine for WebAssembly, written in C#, in the folder of
+this repository that has docs/how-it-works.md in it. Games ship it inside
 their app and send it plugins from a server later. An app stays on phones
 for years and most people never update it, so a fault in the engine cannot
 be repaired after the release. You did not write it, and nobody from
@@ -41,9 +42,12 @@ a. src/WasmCore: Validator, Objects, References, Compiler, Cells,
    tools/twice.py: check that it says the same, and read only one of them.
 b. What waits while something else runs: Pause (with the class Pending),
    Stacks, Joiner, Snapshot, and
-   plugins/components/host/ConvertedComponent.cs.
+   plugins/components/host/ConvertedComponent.cs. Lowered and
+   LoweredHeap: the collector for modules that tools/lower translated.
+   Which place can hold the last reference to an object?
 c. What reads a file that somebody could have changed: Reader, Module,
    Loader, KeptFile, SavedStart, Services, ServicesFiles, plugins/files.
+   And what goes out to a server: WasiHttp, unity/Components/UnityHttp.cs.
 d. What lies between C# and a plugin: src/WasmCore.Guests, and the code
    that its generator writes.
 e. unity/Components and unity/Editor: what a game gets by default, and

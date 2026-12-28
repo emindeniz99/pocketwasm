@@ -2532,13 +2532,13 @@ static class Program
             types[14 + i] = (byte)(count >> i * 7 & 127 | (i < 4 ? 128 : 0));
         Same(End(() => new Module(types, true, long.MaxValue)), none, "a module whose lists do not fit");
 #if !WASM_NO_LOADER
-        // One of 520 MB on the disk, on a device with less memory: there is no such file for the game, which goes on without it.
+        // One of 520 MB on the disk. The exception comes to the game: a player whose file does not fit is not one who has none.
         string own = Folder(),
             path = Path.Combine(own, "large");
         using (var file = new FileStream(path + ".0", FileMode.Create))
             file.SetLength(520 << 20);
         types = null;
-        Same(End(() => new Loader(own, null).Find("large") == null), "True", "a kept file that does not fit");
+        Begins(End(() => new Loader(own, null).Find("large")), "OutOfMemoryException", "a kept file that does not fit");
         File.Delete(path + ".0");
 #endif
     }

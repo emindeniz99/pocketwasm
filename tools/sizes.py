@@ -203,7 +203,6 @@ def sentences(r):
         ("unity/settings.md", "*Tiny* adds ", "%s KB. Without all that it has for later it adds %s" % (kb(usual("TINY")), kb(usual("LEAN"))), ". Choose *Custom*"),
         ("tools/lower/README.md", "It is ", both("WASM_NO_LOWERED"), " KB of a download"),
         ("unity/settings.md", "*Tiny* adds ", kb(usual("TINY")), " KB. Without all that it has for later"),
-        ("unity/settings.md", "*Tiny* adds 144 KB and not ", kb(usual("TINY")), ". A plugin that asks a server"),
     ]
 
 

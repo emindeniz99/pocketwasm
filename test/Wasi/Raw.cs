@@ -28,8 +28,8 @@ static class Raw
             return true;
         int error = Marshal.GetLastWin32Error();
 #if UNITY_ANDROID && !UNITY_EDITOR
-        // EPERM, ENOSYS and EOPNOTSUPP.
-        if (error == 1 || error == 38 || error == 95)
+        // EPERM, EACCES, which a Moto with Android 14 gives, ENOSYS and EOPNOTSUPP.
+        if (error == 1 || error == 13 || error == 38 || error == 95)
             return false;
 #endif
         throw new IOException("no link " + path + ": error " + error + " of the system");

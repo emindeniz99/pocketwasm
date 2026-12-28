@@ -51,32 +51,37 @@ namespace WasmCore
             WasSaved = false;
             NotSaved = null;
             Instance instance = null;
-            TwoPlaces.Find(path, (found, mark, state) =>
+            try
             {
-                if (found != version)
-                    return false;
-                Instance.State had;
-                try
+                TwoPlaces.Find(path, (found, mark, state) =>
                 {
-                    instance = Instance.Continue(state, module, imports, store(), out had);
-                }
-                // The second: another call of the store waits, or the module shares something with others today, and no state is possible.
-                catch (Exception e) when (e is WasmTrap || e is InvalidOperationException)
-                {
-                    return false;
-                }
-                try
-                {
-                    again?.Invoke(instance);
-                    return true;
-                }
-                catch (WasmTrap)
-                {
-                    instance.Leave(had);
-                    instance = null;
-                    return false;
-                }
-            });
+                    if (found != version)
+                        return false;
+                    Instance.State had;
+                    try
+                    {
+                        instance = Instance.Continue(state, module, imports, store(), out had);
+                    }
+                    // The second: another call of the store waits, or the module shares something with others today, and no state is possible.
+                    catch (Exception e) when (e is WasmTrap || e is InvalidOperationException)
+                    {
+                        return false;
+                    }
+                    try
+                    {
+                        again?.Invoke(instance);
+                        return true;
+                    }
+                    catch (WasmTrap)
+                    {
+                        instance.Leave(had);
+                        instance = null;
+                        return false;
+                    }
+                });
+            }
+            // The device has no memory to read the file. While again runs there is an instance, and an exception of the game passes to it.
+            catch (OutOfMemoryException) when (instance == null) { }
             if (WasSaved = instance != null)
                 return instance;
             instance = new Instance(module, imports, store());
