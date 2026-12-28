@@ -73,8 +73,10 @@ static class Program
                 ("WASI", Program_),
                 ("hostile WASI", Hostile),
 #endif
+#if !WASM_NO_LOADER
                 ("signatures", Signatures),
                 ("loader", Loading),
+#endif
 #if !WASM_NO_WASI && !WASM_NO_SNAPSHOTS
                 ("QuickJS", QuickJs),
                 ("Lua", Lua),
@@ -1127,6 +1129,7 @@ static class Program
         return r;
     }
 
+#if !WASM_NO_LOADER
     static void Signatures()
     {
         double most = 0;
@@ -1382,15 +1385,19 @@ static class Program
         // The write that failed took the refused one away. Here it is again.
         File.WriteAllBytes(second, six);
         picky.Keep("plugin", 7, good);
+#if !WASM_NO_TRACES
         Same(
             picky.Find("plugin")?.Name + ", " + picky.Find("plugin", 0, 6)?.Name,
             "plugin 7, plugin 5",
             "a new one goes over the refused one, and the good one stays"
         );
+#endif
         File.WriteAllBytes(first, six);
         File.Delete(second);
         picky.Keep("plugin", 5, good);
+#if !WASM_NO_TRACES
         Same(picky.Find("plugin")?.Name, "plugin 5", "a refused newer one keeps no older one out");
+#endif
         // A newer one that does not start: the one before is still there. The next one goes over the older of the two.
         string two = cache + "-two";
         Directory.CreateDirectory(two);
@@ -1449,6 +1456,7 @@ static class Program
 
         loader.Keep("plugin", 6, newer);
 
+#if !WASM_NO_VALIDATOR
         // A module that is signed and wrong: the validator still looks, unless the game says no.
         Same(End(() => loader.Read("wrong", 1, Bytes("wrong.wasm"))), "Invalid", "a wrong module that is signed");
         loader.Validate = false;
@@ -1467,6 +1475,7 @@ static class Program
                 ) == 0,
             "the mark of a checked module"
         );
+#endif
         int mark = BitConverter.ToInt32(five, five.Length - 8);
         // The battery dies while a plugin is kept, and the disk has the first blocks. The plugin was made so that this part is a module of its own and ends like a whole kept file, checked by the validator: its last section but one ends 12 bytes before the block does,
         // and the last one begins with 0 and its length, which are the version, then the mark and the sum.
@@ -1519,6 +1528,7 @@ static class Program
             Check(new Loader(cache, null).Find("old", 9) == null, "a kept file of another form, " + form);
         }
     }
+#endif
 
 #if !WASM_NO_SAVED_START
     // ---- saved starts
@@ -1757,6 +1767,7 @@ static class Program
             "187 41 42",
             "QuickJS from a snapshot"
         );
+#if !WASM_NO_SAVED_START
         // The game's own library belongs to the first start. So does the seed of Math.random: each start draws the same numbers, until the game gives another function.
         var library = new SavedStart(Path.Combine(folder, "quickjs-" + Guid.NewGuid().ToString("N")), 1);
         int loaded = 0;
@@ -1790,6 +1801,7 @@ static class Program
             Eval(day2, "Math.random()") == Eval(day3, "Math.random()"),
             "two starts from one state draw the same random numbers"
         );
+#endif
         // Translated ahead of time, in slices.
         var ready = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
         int slices = 1;

@@ -8,6 +8,7 @@ using static Tests.Checks;
 
 namespace Tests
 {
+#if !WASM_NO_GUEST_PLUGINS
     [GuestExports("")]
     public sealed partial class World
     {
@@ -266,4 +267,5 @@ namespace Tests
             );
         }
     }
+#endif
 }

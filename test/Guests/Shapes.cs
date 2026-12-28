@@ -9,6 +9,7 @@ using static Tests.Checks;
 
 namespace Tests
 {
+#if !WASM_NO_GUEST_PLUGINS
     static class Shapes
     {
         static Exception? Start(byte[] file)
@@ -343,4 +344,5 @@ namespace Tests
             }
         }
     }
+#endif
 }

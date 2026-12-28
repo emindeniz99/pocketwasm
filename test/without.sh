@@ -5,11 +5,12 @@ here="$(cd "$(dirname "$0")" && pwd)"; src="$here/../src"; out="$(mktemp -d "${T
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"; standard="${NUGET_PACKAGES:-$HOME/.nuget/packages}/netstandard.library.ref/2.1.0/ref/netstandard2.1/netstandard.dll"
 # The first build of the project brings it.
 [ -f "$standard" ] || dotnet restore "$src/WasmCore" -v q
+rules="$(python3 "$here/../unity/parts.py" rules)"
 none="$(sed -n 's/^none="\(.*\)"$/\1/p' "$here/check.sh")"
 {
   for one in WASM_PROPOSALS WASM_ATOMICS WASM_SWITCHING WASM_BROWSER WASM_SECOND_SWITCH UNITY_ANDROID UNITY_IOS WASM_NO_SAVED_START WASM_PROFILE WASM_COMPILED WASM_NO_VALIDATOR $none; do echo "WasmCore $one"; done
   # And each alone, with what it needs.
-  for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; case $one in WASM_NO_RELAXED_SIMD) more="${more/ WASM_NO_SIMD / }" ;; WASM_NO_GC) more="${more/ WASM_NO_FUNCTION_REFERENCES / }" ;; WASM_NO_FILES) more="${more/ WASM_NO_SERVICES / }" ;; WASM_NO_LOWERED) more="${more/ WASM_NO_PIECES / }" ;; esac; echo "WasmCore $more"; done
+  for one in WASM_NO_VALIDATOR $none; do more=" $none WASM_NO_VALIDATOR "; more="${more/ $one / }"; while read -r part need; do [ "$part" != "$one" ] || more="${more/ $need / }"; done <<< "$rules"; echo "WasmCore $more"; done
   echo "WasmCore WASM_ATOMICS WASM_COMPILED WASM_PROFILE WASM_NO_VALIDATOR $none"
   # The main loop of phones with the least and with what adds a case.
   for one in "$none WASM_NO_VALIDATOR" "WASM_ATOMICS WASM_COMPILED WASM_PROFILE WASM_PROPOSALS WASM_SWITCHING"; do echo "WasmCore WASM_SECOND_SWITCH $one"; done
