@@ -353,6 +353,9 @@ namespace Tests
             var stopped = new ScriptHost().Give(kinds);
             var ends = new Instance(module, stopped.AddTo(new Imports()));
             ends.Call("use", -2);
+            // A good answer, if somebody asked it for one.
+            ends.Call("set", 4096, 8192);
+            ends.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
             Traps(TrapKind.Trap, "unreachable", () => stopped.First(ends), "an engine that ends in its start");
             Is(Fails(() => stopped.Run("")) is ScriptError, "a script in an engine that ended in its start");
         }

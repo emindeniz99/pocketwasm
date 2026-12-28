@@ -21,11 +21,14 @@
     (global.get $place))
   (func (export "guest_done") (param i32 i32 i32))
   (func (export "guest_collect"))
-  ;; It asks the game there too, and does not fetch what the game says.
+  ;; It asks the game there too, takes what the game says, and asks once more and leaves the answer.
   (global $sum (mut i32) (i32.const 0))
   (func (export "sum") (param i32) (global.set $sum (local.get 0)))
   (func (export "guest_forget") (result i32)
-    (if (i32.ge_s (global.get $uses) (i32.const 0)) (then (drop (call $call (i32.const 1) (global.get $uses) (i32.const 2048) (i32.const 10) (i32.const 0)))))
+    (if (i32.ge_s (global.get $uses) (i32.const 0)) (then
+      (memory.copy (i32.const 12288) (i32.const 2048) (i32.const 10))
+      (drop (call $call (i32.const 1) (global.get $uses) (i32.const 12288) (i32.const 10) (i32.const 1000)))
+      (drop (call $call (i32.const 1) (global.get $uses) (i32.const 2048) (i32.const 10) (i32.const 0)))))
     (global.get $sum))
   (func (export "set") (param i32 i32) (global.set $place (local.get 0)) (global.set $room (local.get 1)))
   (func (export "send") (param i32 i32 i32 i32 i32) (result i32) (call $call (local.get 0) (local.get 1) (local.get 2) (local.get 3) (local.get 4)))
