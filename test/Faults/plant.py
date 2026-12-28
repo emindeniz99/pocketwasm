@@ -121,7 +121,7 @@ clean = False  # While nothing is planted a test that fails says why.
 def run(*command, system=""):
     """True when the test passes."""
     try:
-        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=600 if command[0].name == "files.dll" else 150, env={**LIMITED, **({"DOTNET_GCHeapHardLimit": "0x100000000"} if command[0].name == "branches.dll" else {}), **({"FILES_WASM": str(system)} if system else {})}, text=True, errors="replace")
+        r = subprocess.run([*([project / "test/Wasi/small.sh"] if command[0].name == "wasi.dll" else []), "dotnet", *map(str, command)], capture_output=True, timeout=600 if command[0].name == "files.dll" else 150, env={**LIMITED, **({"DOTNET_GCHeapHardLimit": "0x200000000"} if command[0].name == "branches.dll" else {}), **({"FILES_WASM": str(system)} if system else {})}, text=True, errors="replace")
         if r.returncode and clean:
             print("  " + " ".join(Path(str(x)).name for x in command) + ":\n" + (r.stdout + r.stderr)[-2000:], file=sys.stderr, flush=True)
         return r.returncode == 0

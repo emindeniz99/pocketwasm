@@ -612,8 +612,8 @@ TwoPlaces.cs
 
 WASI in the place of what the game gave
 Wasi.cs
-< if (names[i] != Name || imports.Has(Name, names[i + 1])) continue;
-> if (names[i] != Name) continue;
+< if (names[i] != name || imports.Has(name, names[i + 1])) continue;
+> if (names[i] != name) continue;
 
 a comparison takes a constant although a jump brings something else
 Compiler.cs
@@ -702,7 +702,7 @@ Pause.cs
 
 a file that cannot be read now
 TwoPlaces.cs
-< catch (Exception e) when (KeptFile.IsOfFiles(e)) { return null; }
+< catch (Exception e) when (!writes && KeptFile.IsOfFiles(e)) { return null; }
 > catch (FormatException) { return null; }
 
 a new file over the one that the game takes
@@ -712,7 +712,7 @@ Loader.cs
 
 two threads that write
 TwoPlaces.cs
-< lock (turn)\n\t\t\t\tusing (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
+< lock (turn) using (var held = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
 > 
 
 a joined module that is gone keeps the bytes of its code
@@ -1172,7 +1172,7 @@ Interpreter.cs
 
 a call of C# is not in the calls
 Store.cs
-< where = pc == 0 ? 0 : f.Address;
+< where = With.TailCalls && pc == 0 ? 0 : f.Address;
 > ;
 
 the module below a C# function loses its place

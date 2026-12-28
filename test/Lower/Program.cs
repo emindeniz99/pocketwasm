@@ -276,6 +276,21 @@ static class Program
         x.Call("nulls", 300000);
         x.Call("lower.collect");
         Is("a long array costs steps", new Limits().Fuel - x.Store.Fuel > 300000 ? 1 : 0, 1);
+        // Cells between those that stay are used again: the game holds one chain of eleven.
+        Instance holey = Make();
+        long small = 0;
+        for (int i = 0; i < 20000; i++)
+        {
+            holey.Call("lower.hold", holey.Call("give", 1));
+            holey.Call("give", 10);
+            if (i == 2000)
+                small = holey.Memory.Pages;
+        }
+        Is(
+            "cells are used again: " + (holey.Memory.Pages - small) + " pages",
+            holey.Memory.Pages - small < 60 ? 1 : 0,
+            1
+        );
         Is("a million tail calls in a circle", x.Call("even", 1000001), 0);
 
 #if !WASM_NO_TRACES
@@ -327,7 +342,12 @@ static class Program
         t.Call("wide", 132000);
         long most = tight.Bytes;
         tight.Bytes = t.Store.BytesUsed + 1000;
+        t.Call("lower.release", -1);
+        long made = GC.GetAllocatedBytesForCurrentThread();
         t.Call("lower.collect");
+        // The store does not count what it was not allowed, so ask .NET. il2cpp says 0.
+        made = GC.GetAllocatedBytesForCurrentThread() - made;
+        Is("no list that is not allowed: " + made, made < 200000 ? 1 : 0, 1);
         tight.Bytes = most;
         t.Call("churn", 10000);
         Is("a collection without room", (int)t.Call("wide_sum"), unchecked((int)(132000L * 131999 / 2)));
@@ -625,6 +645,39 @@ static class Program
             }
             Stands(() => x.Call("clean", 0, heap, random.Next(50), Any()));
         }
+        // One page of each kind, and a register with a place in it. Only the start of a cell gets a mark: not its middle, the head of the page, a piece at the end that is too short, a number that is no reference, and a page behind the last one. No kind has cells of values here.
+        void Marks(string what, int kind, int inside, int register, int want)
+        {
+            Memory m = x.Memory;
+            int at = heap + inside,
+                word = at - (at & 0x3FFF) + ((at & 0x3FFF) >> 8 << 2);
+            m.WriteInt(128, 1);
+            m.WriteInt(164, 0);
+            m.WriteInt(176, 0);
+            m.WriteInt(1024, kind);
+            m.WriteInt(1028, 1);
+            m.WriteInt(0x144000, 0);
+            m.WriteInt(at, 0);
+            m.WriteInt(word, 0);
+            x.Call("clean", 0, heap, 0, heap + register);
+            Is(what + " of kind " + kind + ", place " + inside, m.ReadInt(word) >> (inside >> 3 & 31) & 1, want);
+        }
+        for (int kind = 1; kind < 29; kind++)
+        {
+            int size = kind <= 8 ? kind * 8 : (kind - 1) % 4 + 5 << (kind - 1) / 4 + 2,
+                last = 256 + 0x3F00 / size * size;
+            Marks("the last cell", kind, last - size, last - size - 1, 1);
+            if (last <= 0x3FF8)
+                Marks("the end", kind, last, last - 1, 0);
+            if (size > 8)
+                Marks("the middle of a cell", kind, last - size + 8, last - size + 7, 0);
+            Marks("a number", kind, last - size, last - size + 1, 0);
+            Marks("the head of the page", kind, 8, 7, 0);
+            Marks("the page behind", kind, 0x4000 + 256, 0x4000 + 255, 0);
+        }
+        Marks("a large object", 64, 256, 255, 1);
+        Marks("the middle of a large object", 64, 264, 263, 0);
+        Marks("the second page of a large object", 65, 256, 255, 0);
         // One page of cells, and a register that means each place in it: also the rest behind the last cell.
         for (int kind = 1; kind < 30; kind++)
         for (int inside = 0x3F00 - 512; inside < 0x3F00; inside += 8)
