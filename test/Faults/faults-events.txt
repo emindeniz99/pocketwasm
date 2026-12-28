@@ -1,0 +1,11 @@
+# Faults in samples/scripts/host that no list of another script has, in the form of faults.txt. "table.py host -rest -name TEXT" plants them.
+
+after a yes the next payment is refused like after a no
+samples/scripts/host/EventHost.cs
+< saidNo = place < 0;
+> saidNo = place <= 0;
+
+an address may not have a z
+samples/scripts/host/EventHost.cs
+< c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0'
+> c >= 'a' && c < 'z' || c >= 'A' && c <= 'Z' || c >= '0'

@@ -1,6 +1,8 @@
 // Small pieces of scripts in any order, that call each other through C#, wait, fail and forget, with an engine that goes back to a saved state now and then. At the end nothing may be left: no object, no question, and the engine works.
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using WasmCore;
 
 static class Chaos

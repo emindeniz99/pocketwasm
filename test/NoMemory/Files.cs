@@ -48,6 +48,9 @@ static class Files
                     && !(e is IOException)
                 )
                     say(name + " ends in something else", "array " + n + ": " + e);
+                // Without memory for a file that is there, the start goes on without the file.
+                if (name == "a saved start again" && e != null && e.ToString().Contains("KeptFile.Read("))
+                    say(name + " needs its file", "array " + n + ": " + e);
                 string said;
                 try
                 {

@@ -21,8 +21,9 @@ namespace WasmCore
         // The one that runs below it: a C# function that it called goes on with this one.
         internal Execution Below;
 
-        // The one that stood in the store when this one began.
-        internal Execution Before;
+        // The one that stood in the store when this one began, and the one that began when this one stood.
+        internal Execution Before,
+            Behind;
         internal Pending Waits;
 #if WASM_COMPONENTS
         // Components set nesting to 0 while a call runs, to go on with others: Store.EnterInside.
@@ -392,6 +393,8 @@ namespace WasmCore
                 x.Below = paused;
                 paused = x;
                 x.Before = standing;
+                if (standing != null)
+                    standing.Behind = x;
                 standing = x;
             }
             Fuel = Ints.Max(0, Ints.Min(steps, MostFuel));
@@ -530,10 +533,11 @@ namespace WasmCore
             x.isDone = true;
             if (standing == x)
                 standing = x.Before;
-            for (Execution y = standing; y != null; y = y.Before)
-                if (y.Before == x)
-                    y.Before = x.Before;
-            x.Before = null;
+            if (x.Behind != null)
+                x.Behind.Before = x.Before;
+            if (x.Before != null)
+                x.Before.Behind = x.Behind;
+            x.Before = x.Behind = null;
             AtRest();
         }
 

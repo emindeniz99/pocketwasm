@@ -26,12 +26,12 @@ FAULTS = [
     ("two threads are both the first", "race", CORE + "Pause.cs", "lock (this)", ""),
     ("a plain call goes in at any time", "walk", CORE + "Pause.cs", "return standing == null ||", "return standing == null || x == null ||"),
     ("a call goes on while another one stands in the middle", "walk", CORE + "Pause.cs", "return standing == null ||", "return standing == null || x != null ||"),
-    ("the pile has a gap", "walk", CORE + "Pause.cs", "if (y.Before == x) y.Before = x.Before;", ""),
+    ("the pile has a gap", "walk", CORE + "Pause.cs", "if (x.Behind != null) x.Behind.Before = x.Before;", ""),
     ("a call that waits does not see that another one went on", "share", CORE + "Pause.cs", "(Group.Turns != Turns || Group.Came() != 1)", "Group.Came() != 1"),
     ("a look counts, so calls wake each other", "share", CORE + "Stacks.cs", "frames[d * 3 + 1] = 9; return true;", "group.Turns++; frames[d * 3 + 1] = 9; return true;"),
     ("a call waits for tasks that are gone", "share", CORE + "Pause.cs", "Group.Came() != 1", "Group.Came() == 2"),
     ("a trap ends the tasks of all calls", "share", CORE + "Stacks.cs", "if (one != null) group.Remove(one);", "if (one != null) { group.Remove(one); group.Stop(); }"),
-    ("a task that begins does not count", "share", CORE + "Stacks.cs", "one.Waits = null; group.Turns++;", "one.Waits = null; if (one.First == null) group.Turns++;"),
+    ("a task that begins does not count", "share", CORE + "Stacks.cs", "group.Set(one, null); group.Turns++;", "group.Set(one, null); if (one.First == null) group.Turns++;"),
     ("the list of paused calls has a wrong place", "walk", CORE + "Pause.cs", "apart[last.Apart = x.Apart] = last;", "apart[x.Apart] = last;"),
 ]
 
