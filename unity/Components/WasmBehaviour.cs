@@ -365,7 +365,12 @@ namespace WasmCore
                 {
                     if (Asset == null)
                         throw new InvalidOperationException("the component has no file");
-                    Begin(new Module(Asset.bytes, !Asset.isChecked));
+#if WASM_BROWSER
+                    // A Make can ask for the browser's engine, which is then that of all instances of the module.
+                    Begin(Make == null ? Asset.Module : new Module(Asset.bytes, !Asset.isChecked));
+#else
+                    Begin(Asset.Module);
+#endif
                 }
                 else
                     Begin(Read(File.ReadAllBytes(Path.Combine(Application.persistentDataPath, Place))));
