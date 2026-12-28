@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # strip.sh: what Unity's linker leaves of a small game and of the real UnityEngine, at each stripping level and with Strip Engine Code, for a guest behind the door: without the link.xml of the sample and with it.
 # strip.sh size [LINK.XML...]: what the door and its link.xml add to that game: ARM64, -Os, zipped, as tools/sizes.py. Also with the whole UnityEngine.CoreModule in place of the list.
+# DOOR: another file in place of OpenDoor.cs, such as strip/Small.cs.
 # What it needs and where it writes: ../../bench/README.md. It is no player: Unity's own C++, which Strip Engine Code makes smaller too, is not counted.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; . "$core/bench/common.sh"; "$bench/unity.sh" >&2
@@ -32,7 +33,7 @@ link() { # FOLDER LEVEL OUT [link.xml]
   [ -z "${4:-}" ] || args+=(--include-link-xml="$4"); for one in "$1"/*.{exe,dll}; do args+=(--allowed-assembly="$one"); done
   unity UnityLinker "${args[@]}" > "$work/log" 2>&1 || { tail -5 "$work/log" >&2; return 1; }
 }
-make plain NONE; make door DOOR "$sample/OpenDoor.cs"
+make plain NONE; make door DOOR "${DOOR:-$sample/OpenDoor.cs}"
 if [ "${1:-}" = size ]; then
   export ARCH="${ARCH:-arm64}" OPT="${OPT:--Os}"; [ "$ARCH" = x64 ] || "$bench/arm64.sh" >&2
   sed '/<assembly fullname="UnityEngine.CoreModule">/,/<\/assembly>/c\  <assembly fullname="UnityEngine.CoreModule" preserve="all"/>' "$sample/link.xml" > "$work/whole.xml"

@@ -47,6 +47,28 @@ Measured with the linker, il2cpp and UnityEngine of Unity 6000.0.85f1 for Linux 
 
 IL2CPP's count of memory in use did not move with single calls, so the garbage was counted on .NET: 372 bytes for a call with two arguments, 123 for reading a field.
 
+## A smaller one, to compare
+
+`test/OpenDoor/strip/Small.cs` finds a class or an object of the scene, and reads, sets and calls public members of the game's own classes: 175 lines. It was compiled and weighed, and nobody has run or attacked it. ARM64, zipped:
+
+| | Minimal | High |
+|---|---:|---:|
+| `Small.cs`, needs no `link.xml` with Minimal and Low | 15 KB | 95 KB |
+| with the game's own code kept | 15 KB | 126 KB |
+| `OpenDoor.cs`, 901 lines, alone and with its `link.xml` | 72 and 165 KB | 153 and 305 KB |
+
+With High 100 of the 241 KB that the small one adds before zipping are mscorlib's code for dates and numbers. A game that reads a date or a number out of a text has part of it already.
+
+Where the 72 KB of `OpenDoor.cs` go with Minimal, of 176 KB before zipping:
+
+| | KB |
+|---|---:|
+| `List`, `Queue`, `Task` and others, written once more for the types of the door, mostly for the struct `Value` | 62 |
+| `Thing`, `Argument` and `Value`, with what the generator writes for them | 25 |
+| `OpenDoor` and the callbacks | 24 |
+| metadata: names and types | 22 |
+| tables of il2cpp | 21 |
+
 ## Left out
 
 - **Generic types and methods by a text.** A plugin can use a list that the game has, and cannot make a new `List<Item>`. `makeArray` makes an array.
