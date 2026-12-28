@@ -23,6 +23,8 @@ import time
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(os.path.dirname(here))
 os.chdir(root)
+# Who copies a line of a page has no such folder: test/check.sh.
+os.environ.pop("WASM_OBJ", None)
 cache = os.environ.get("TESTS", os.path.expanduser("~/.cache/csharp-wasm-core-tests"))
 os.makedirs(cache, exist_ok=True)
 out = tempfile.mkdtemp(prefix="pages.", dir=cache)
@@ -246,4 +248,7 @@ if not only:
     r = run([sys.executable, "tools/sizes.py", "words", "check"])
     tell("the sizes in the pages", None if r.returncode == 0 else r.stdout)
 print(f"pages: {len(good)} right, {len(bad)} wrong")
+# 300 to 600 MB. When something is wrong they stay, to look at.
+if not bad:
+    shutil.rmtree(out)
 sys.exit(1 if bad else 0)

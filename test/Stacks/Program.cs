@@ -702,6 +702,25 @@ static class Program
                 int number = (int)one.Call("owns", one.Store.Reference("an object of C#"));
                 one.Call("lower.collect");
                 Check(one.Call("goes", number) == 77002, "a stack that belongs to an object of C#");
+                // 7 is a place where this module has no object. It may be one of another module, which nobody can ask.
+                number = (int)one.Call("owns", 7);
+                one.Call("lower.collect");
+                Check(one.Call("goes", number) == 77002, "a stack that belongs to an object of another module");
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+                // Two of them in one store have their objects at the same places. What the first one lets go says nothing about the stacks of the second, which stands in the middle of its work.
+                Instance other = new Instance(module, Lowered.AddTo(stacks.AddTo(new Imports())), one.Store);
+                one.Store.AnyOrder = true;
+                Execution half = other.Begin("many", 3000);
+                for (int i = 0; i < 20; i++)
+                {
+                    half.Run(5000);
+                    result("many", 100);
+                    one.Call("lower.collect");
+                }
+                bool isHalf = !half.IsDone;
+                while (!half.Run(slice)) { }
+                Check(isHalf && half.Result == 3000, "the stacks of another instance: " + half.Result);
+#endif
             }
             Check(result("many", 1000) == 1000, "after a collection between two calls");
             stacks.Stop();

@@ -8,7 +8,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <Core Condition="'$(Core)' == ''">../..</Core>
-    <IntermediateOutputPath>obj/$(Part)/</IntermediateOutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)$(Part)/</IntermediateOutputPath>
     <DefineConstants>$(DefineConstants);WASM_SIGNATURES;UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER</DefineConstants>
     <NoWarn>$(NoWarn);0649;0067;0169;0414;0618</NoWarn>
   </PropertyGroup>

@@ -1,4 +1,4 @@
-// The code of the models as a program, for disk.py: play|bag|keep|newest|hold|walk|race FOLDER ... It says each thing as soon as it is true, for it may end at any call.
+// The code of the models as a program, for disk.py: play|bag|keep|newest|hold|walk|share|race FOLDER ... It says each thing as soon as it is true, for it may end at any call.
 using System;
 using System.IO;
 using System.Reflection;
@@ -167,6 +167,8 @@ static class Play
                 return 0;
             case "walk":
                 return Walk.All(a[1], int.Parse(a[2]), int.Parse(a[3]));
+            case "share":
+                return Share.All(a[1], int.Parse(a[2]), int.Parse(a[3]));
             case "race":
                 int both = Race(int.Parse(a[1]));
                 Say("race: both were first " + both + " times of " + a[1]);

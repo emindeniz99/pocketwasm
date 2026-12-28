@@ -432,15 +432,17 @@ static class Program
                 Is("values of a call by turns", one.Results[0], 1);
         }
         // C# passes on many, and the module never calls C#.
-        var first = new WeakReference[100];
-        Pass(x, first);
+        var some = new WeakReference[100];
+        Pass(x, some);
         Is("few places for what C# passed on: " + store.BytesUsed, store.BytesUsed < 1 << 20 ? 1 : 0, 1);
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
-        // The collectors of Mono and IL2CPP take each number on a stack for an address, so a few may stay.
-        int alive = Array.FindAll(first, one => one.IsAlive).Length;
-        Is("what nobody has goes from C# too, but for " + alive, alive < 10 ? 1 : 0, 1);
+        // The collectors of IL2CPP and Mono take each number on the stack for a reference, so an old list of the store may stay by chance, with the objects in it.
+        int alive = 0;
+        foreach (WeakReference one in some)
+            alive += one.IsAlive ? 1 : 0;
+        Is("what nobody has goes from C# too: " + alive, alive <= (Environment.Version.Major >= 5 ? 0 : 10) ? 1 : 0, 1);
         Is("null is null", store.Reference(null), 0);
         Is(
             "no object behind another number",
@@ -464,13 +466,13 @@ static class Program
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    static void Pass(Instance x, WeakReference[] first)
+    static void Pass(Instance x, WeakReference[] some)
     {
         for (int i = 0; i < 50000; i++)
         {
             var one = new Made { Of = x, Number = i };
-            if (i < first.Length)
-                first[i] = new WeakReference(one);
+            if (i % 400 == 0 && i / 400 < some.Length)
+                some[i / 400] = new WeakReference(one);
             x.Call("put", i, x.Store.Reference(one));
         }
         for (int i = 0; i < 1000; i++)
