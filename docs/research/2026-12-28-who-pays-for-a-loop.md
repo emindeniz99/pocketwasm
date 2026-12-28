@@ -34,6 +34,10 @@ Three things are too long for a step: what a module makes in large numbers (stac
 
 **`Tasks.Helper` can call itself through `Ready`.** A thread that waits for a component which waits for another component asks the threads of that one, and each of those asks again. All of them count, but `Loop` takes the steps off when the look is over. Whether a component can make this long, with many threads in each of several components, was **only read and not tried**. It needs `WASM_COMPONENTS`; *Tiny* and *Full* have no `Tasks.cs`.
 
+## What it costs
+
+All repairs of this day for findings 3 and 12 to 15 of the review make *Tiny* 1.6 KB larger, 173.8 KB and not 172.2, and *Full* 1.3 KB, with the stripping level Minimal (`tools/sizes.py try FULL TINY` for the commits `ceb3abec0` and `ada5b535f`).
+
 ## How to try it
 
 `test/Stacks/run.sh` has the numbers above as tests, in *Tiny* too, and [the program of the review](2026-12-28-second-review/run.sh) is `./run.sh stk 20000`.

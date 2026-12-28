@@ -26,7 +26,7 @@ proof/test/faults.py     # takes each repair out again, and looks whether the te
 - **[steps.txt](steps.txt) has the line of C# for each step of each model.** `run.py` stops when one is gone.
 - **The real C# goes the same ways.** [disk.c](test/disk.c) ends the program at each call that changes the disk, takes back what was not flushed, holds files and fails calls: 1,500 ways, on .NET and as IL2CPP code. [Walk.cs](test/Walk.cs) does the steps of the calls 7 million times at random, with the model as the judge. [Share.cs](test/Share.cs) plays 20,000 games with up to eight calls that share their tasks, on a small copy of the scheduler of [tasks.c](../plugins/components/join/tasks.c). [Again.cs](../test/Guests/Again.cs) goes 2,500 steps of the scripts at random in each of the three engines.
 - **That was needed.** The first model of a reward left one step out, and the real program lost a reward there. Now both show it.
-- **Each model breaks with each fault that is planted,** 44 of them, and the test in C# notices its 18.
+- **Each model breaks with each fault that is planted,** 44 of them, and the test in C# notices its 18. One of these needs a runtime that says when a flush fails; on another the script says that it was not tried.
 
 ## What was wrong
 

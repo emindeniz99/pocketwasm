@@ -442,7 +442,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         }
     };
     let mut called: HashSet<(u32, u32)> = HashSet::new();
-    let mut circle: HashSet<u32> = HashSet::new();
+    // In order, as everything that the file is made of: the same file each time and on each device.
+    let mut circle: std::collections::BTreeSet<u32> = Default::default();
     let mut raw: Vec<(Vec<u32>, Vec<u32>, bool, Vec<u32>, Vec<u32>, bool)> = vec![];
     let mut grows = false;
     // Whether calls of the module can wait, or wake those that others of its store left waiting.
@@ -880,7 +881,8 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         old_places.insert(inner[me as usize], places);
     }
 
-    // What goes on with a tail call, for each list of results.
+    // What goes on with a tail call, for each list of results. It has the arguments of 32 bits as its own, because any of them may be a reference: a call can stand still before the next function begins, and the game's collector looks into its variables, not into these globals.
+    let held: Vec<u32> = (0..).map_while(|k| m.arguments.get(&(V::I32, k)).copied()).collect();
     let mut bouncers: HashMap<Vec<V>, u32> = HashMap::new();
     let tail_table = if m.tail.is_some() { Some(m.own_table("tails", Ref::FUNCREF)) } else { None };
     for (k, f) in made.iter_mut().enumerate() {
@@ -895,13 +897,14 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
                 let (bp, br) = m.plan.types[t as usize].clone();
                 if br != r { continue }
                 c.extend([I::GlobalGet(which), I::I32Const(n as i32), I::I32Eq, I::If(wasm_encoder::BlockType::Empty)]);
-                for k in 0..bp.len() { let g = m.argument(&bp, k); c.push(I::GlobalGet(g)) }
+                for k in 0..bp.len() { let g = m.argument(&bp, k); c.push(match held.iter().position(|&h| h == g) { Some(h) => I::LocalGet(h as u32), None => I::GlobalGet(g) }) }
                 c.extend([I::GlobalGet(to), I::I32Const(1), I::I32Sub, I::I32Const(0), I::GlobalSet(to), I::CallIndirect { type_index: t, table_index: table }, I::GlobalGet(to), I::I32Eqz, I::BrIf(2)]);
                 c.extend(r.iter().map(|_| I::Drop));
+                for (k, &g) in held.iter().enumerate() { c.extend([I::GlobalGet(g), I::LocalSet(k as u32)]) }
                 c.extend([I::Br(1), I::End]);
             }
             c.extend([I::Unreachable, I::End, I::Unreachable]);
-            let b = m.small(&[], &r, &[], c);
+            let b = m.small(&vec![V::I32; held.len()], &r, &[], c);
             bouncers.insert(r.clone(), b);
             b
         } };
@@ -910,6 +913,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
         c.extend((0..p.len() as u32).map(I::LocalGet));
         c.extend([I::Call(inner[me as usize]), I::GlobalGet(to), I::I32Eqz, I::BrIf(0)]);
         c.extend(r.iter().map(|_| I::Drop));
+        c.extend(held.iter().map(|&g| I::GlobalGet(g)));
         c.push(I::Call(b));
         *f = Some(plain(&[], c));
     }
@@ -1106,8 +1110,7 @@ fn make<'w>(wasm: &'w [u8], options: &Options, objects: bool) -> Option<Lowered>
     out.section(&DataCountSection { count: d.len() }).section(&code).section(&d);
     let mut names: std::collections::BTreeMap<u32, String> = m.names.iter().filter(|(n, _)| !old_names.is_empty() || *n == "uncaught_exception").map(|(n, &f)| (f, format!("lower.{n}"))).collect();
     if !names.is_empty() || !old_names.is_empty() {
-        let around: HashMap<u32, u32> = m.game.iter().map(|(&(f, _), &w)| (f, w)).collect();
-        for &(f, n) in &old_names { if let Some(&to) = direct.get(f as usize) { names.insert(to, n.to_string()); if inner[f as usize] != to { names.insert(inner[f as usize], n.to_string()); } if let Some(&w) = around.get(&f) { names.insert(w, n.to_string()); } } }
+        for &(f, n) in &old_names { if let Some(&to) = direct.get(f as usize) { names.insert(to, n.to_string()); if inner[f as usize] != to { names.insert(inner[f as usize], n.to_string()); } for table in [false, true] { if let Some(&w) = m.game.get(&(f, table)) { names.insert(w, n.to_string()); } } } }
         let mut map = wasm_encoder::NameMap::new();
         for (f, n) in &names { map.append(*f, n) }
         let mut section = wasm_encoder::NameSection::new();

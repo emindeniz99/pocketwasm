@@ -29,6 +29,14 @@ def faults():
         yield name, file, old[2:], new[2:]
 
 
+def places(code, file, old):
+    """Where a fault goes. Exactly one place is right."""
+    if file.endswith(".cs"):
+        return list(find(code, old))
+    at = code.find(old)
+    return [(at, at + len(old))] * code.count(old)
+
+
 def notice(fault, folder, filled):
     """None when the tests see nothing wrong, else what they said."""
     name, file, old, new = fault
@@ -41,14 +49,8 @@ def notice(fault, folder, filled):
     if old:
         path = copy / file
         code = path.read_text(encoding="utf-8")
-        if file.endswith(".cs"):
-            places = [(a, b) for a, b in find(code, old)]
-        else:
-            at = code.find(old)
-            places = [(at, at + len(old))] * (code.count(old))
-        if len(places) != 1:
-            return "MISPLACED: stands there %d times" % len(places)
-        path.write_text(code[:places[0][0]] + new + code[places[0][1]:], encoding="utf-8")
+        (a, b), = places(code, file, old)
+        path.write_text(code[:a] + new + code[b:], encoding="utf-8")
     modules = copy / "modules"
     shutil.copytree(filled, modules)
     # A fault in what stands in the repository for Kotlin: only what the plugin does then can tell.
@@ -134,6 +136,9 @@ def attack2(copy, modules, file):
 
 def main():
     only = sys.argv[2] if len(sys.argv) > 2 else ""
+    gone = [name for name, file, old, _ in faults() if len(places((project / file).read_text(encoding="utf-8"), file, old)) != 1]
+    if gone:
+        sys.exit("the code has changed, and these faults have no place any more: " + "; ".join(gone))
     filled = subprocess.run([project / "test/Guests/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.strip().split("\n")[-1]
     subprocess.run([TOOLS["WASM_TOOLS"], "parse", project / "test/AttackGuests/run/plug.wat", "-o", Path(filled) / "plug.wasm"], check=True)
     subprocess.run([project / "test/AttackGuests2/run.sh"], env={**os.environ, "ONLY": "plug"}, capture_output=True, check=True)

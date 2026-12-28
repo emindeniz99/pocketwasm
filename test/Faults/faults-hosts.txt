@@ -294,3 +294,8 @@ unity: a request that is over can be stopped
 unity/Components/UnityHttp.cs
 < q.Stop = null;
 > ;
+
+unity: the requests of a network go on when its object is gone
+unity/Components/UnityHttp.cs
+< Http?.Clear();
+> ;
