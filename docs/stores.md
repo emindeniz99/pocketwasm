@@ -12,6 +12,7 @@ A `Store` has the memory and the limits of what runs in it. Your game has a shop
 | One waits for the player | An earlier call of another one waits too, though its answer is there | Each has its own answer |
 | One stands in the middle of a long call | A call of another one is an error | The others play on |
 | The game lets go of one | It stays until the store goes | Its memory is free |
+| One is hostile, and was made by `tools/lower` or says so | It can find out numbers that others hold in their variables: secrets, scores, places in their memory. It cannot change them, and gets no object | It sees only itself |
 
 A frame takes as long either way: 1.35 ms with a store each and 1.32 in one, for five partners in C, Rust, JavaScript, Lua and Kotlin, as an IL2CPP program on a server's processor.
 

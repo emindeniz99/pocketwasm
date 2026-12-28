@@ -492,6 +492,31 @@ namespace WasmCore
             }
         }
 
+        // The results of C# that a call or a stack did not take yet, for the collectors: other calls may come before it goes on. An empty list where there are none, and null after the last.
+        long[] ResultsOf(int i)
+        {
+            Pending p;
+#if !WASM_NO_STACKS
+            if (i < stackCount)
+                p = stacks[i].Waits;
+            else
+#endif
+            {
+#if !WASM_NO_STACKS
+                i -= stackCount;
+#endif
+                Execution x = i < apartCount ? apart[i] : paused;
+                for (i -= apartCount; i > 0 && x != null; i--)
+                    x = x.Below;
+                if (x == null)
+                    return null;
+                p = x.Waits;
+            }
+            return p?.Results ?? NoResults;
+        }
+
+        static readonly long[] NoResults = new long[0];
+
         // Puts the results where the function that waits wants them. at: the first register of what waited.
         void Give(Pending p, int at)
         {

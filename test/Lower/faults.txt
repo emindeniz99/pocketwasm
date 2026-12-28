@@ -1,4 +1,4 @@
-# Faults in tools/lower and in Lowered.cs, which faults.py plants. A name, the file, "< " and what stands there once, "> " and the fault.
+# Faults in tools/lower and in the core, which faults.py plants. A name, the file, "< " and what stands there once, "> " and the fault. "with all parts: " is one for a core that has objects of its own.
 
 a cell is given twice
 runtime.wat
@@ -12,8 +12,8 @@ LoweredHeap.cs
 
 globals are no roots
 LoweredHeap.cs
-< MarkAt(m, Word(m, at + VariablesAt + 4 * (uint)i));
-> _ = i;
+< if (IsPlace(m, at, heap, top, (int)Globals[one.Address]))
+> if (IsPlace(m, at, heap, 0, (int)Globals[one.Address]))
 
 marks of a collection that was cut off stay
 LoweredHeap.cs
@@ -225,8 +225,8 @@ runtime.wat
 
 another function of the module does the slow steps
 Lowered.cs
-< if (!c.HasTypeOf(f))
-> if (!c.HasTypeOf(f) && n > 2)
+< if (f.Home != c.Caller || !c.HasTypeOf(f))
+> if (f.Home != c.Caller)
 
 paused calls beside the stack hold nothing
 LoweredHeap.cs
@@ -270,8 +270,8 @@ Store.cs
 
 a saved state has values of the game
 Snapshot.cs
-<                     && Store.Object(reference) == null
->                     || reference == 0
+< (uint)reference < Store.First)
+> (uint)reference < uint.MaxValue)
 
 values of the game in stacks that stand still go
 LoweredHeap.cs
@@ -607,3 +607,126 @@ a file of which the app runs a half has no map
 module.rs
 < if made.places.is_empty() { made
 > if false { made
+
+a function of the game does the slow steps
+Lowered.cs
+< if (f.Home != c.Caller || !c.HasTypeOf(f))
+> if (!c.HasTypeOf(f))
+
+a boxed number is the number itself
+Lowered.cs
+< return i << 1 | int.MinValue | 1;
+> return place;
+
+an object of a module is one for all modules
+Lowered.cs
+< i < boxes && boxedBy[i] == of ? boxed[i] : 0;
+> i < boxes ? boxed[i] : 0;
+
+one object is two values
+Lowered.cs
+< for (i = 1; i < boxes && (boxed[i] != place || boxedBy[i] != of); i++) { }
+> i = boxes;
+
+two modules share a number
+Lowered.cs
+< (boxed[i] != place || boxedBy[i] != of)
+> boxed[i] != place
+
+with all parts: the game gets what the core made
+Heap.cs
+< if (x is Boxed)
+> if (x is Boxed && reference == 1)
+
+with all parts: an object of a module is one for all modules
+Lowered.cs
+< is Boxed one && one.Of == of ?
+> is Boxed one ?
+
+with all parts: a result that waits goes
+Heap.cs
+< foreach (long one in results)
+> foreach (long one in new long[0])
+
+a result that waits goes
+LoweredHeap.cs
+< size = results?.Length ?? 0;
+> size = 0;
+
+a result that waits for a stack goes
+Pause.cs
+< p = stacks[i].Waits;
+> p = null;
+
+a result that waits for a call on the stack goes
+Pause.cs
+< for (i -= apartCount; i > 0 && x != null; i--)
+> x = i < apartCount ? x : null;
+> for (i -= apartCount; i > 0 && x != null; i--)
+
+a result that waits for a call beside the stack goes
+Pause.cs
+<                 p = x.Waits;
+<             }
+>                 p = x.Apart < 0 ? x.Waits : null;
+>             }
+
+a state keeps the number of the store
+Snapshot.cs
+< return Store.Placed(this, reference);
+> return reference;
+
+a state gives a number of the store
+Snapshot.cs
+< return (int)Store.Box(this, number);
+> return number;
+
+a state names an object of the game
+Snapshot.cs
+< number < Store.First)
+> number < int.MaxValue)
+
+a number of pages below 0 gives steps
+LoweredHeap.cs
+< if ((uint)top > 1 << 18)
+> if (top > 1 << 18)
+
+more pages than a memory has
+LoweredHeap.cs
+< if ((uint)top > 1 << 18)
+> if (top < 0)
+
+the cells of a page cost nothing
+LoweredHeap.cs
+< cells += 4032 / size;
+> cells += 0;
+
+a page that a call just took goes
+LoweredHeap.cs
+< (live || Word(m, list) == 0))
+> live)
+
+arguments of a tail call are only in globals
+module.rs
+< c.extend(held.iter().map(|&g| I::GlobalGet(g)));
+> c.extend(held.iter().map(|_| I::I32Const(0)));
+
+arguments of the next tail call are only in globals
+module.rs
+< c.extend([I::GlobalGet(g), I::LocalSet(k as u32)])
+> { let _ = (g, k); }
+
+the table keeps the objects of the game
+Lowered.cs
+< var kept = new object[given.Length];
+> var kept = (object[])given.Clone();
+
+the list for older apps leaves globals out
+module.rs
+< if !g.outer { list.extend(
+> if g.outer { list.extend(
+
+the same module becomes another file each time
+module.rs
+< let mut circle: std::collections::BTreeSet<u32> = Default::default();
+> let mut circle: HashSet<u32> = HashSet::new();

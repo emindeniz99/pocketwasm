@@ -228,6 +228,8 @@ X after: the game's function saw the wallet of the player
 
 With garbage collection the same state is `Malformed`. Tiny has no snapshots, so this is a build between the two. **Shown.**
 
+**Repaired** (2026-12-28) for cores with the part for translated modules: see finding 16. Without that part a reference of C# is only a number of the game, and `Store.Object` is not there.
+
 ### 10. To keep a version that is kept already takes the version before it away
 
 **What goes wrong.** `Loader.Keep("m", 2, file)` a second time writes over the place of version 1 and then deletes the other version 2: the file to fall back to is gone, against "the two newest good files of a name stay" (`Loader.cs:11`).
@@ -369,6 +371,8 @@ default:  the game was handed: WasmCore.Call+Boxed
 
 **Shown**, default and Tiny.
 
+**Repaired** (2026-12-28): `box` gives the place in a list of the store, a number that no object of C# has, and `unbox` gives the module its own number back and 0 to every other module. `Store.Object` gives null for one of the core's own. A state writes the module's number, and refuses one of an object of C#, which was finding 9.
+
 ### 17. In one store a module reads the register values of other modules through `lower.clean`
 
 **What goes wrong.** `Clean` marks every register of the store that looks like a place in the module's heap (`MarkAll` over `RegistersOf`). A module says that 2 MB of its own memory are cells of 8 bytes, calls `clean`, and reads the mark bits back: each marked cell stands where a register of another module held a number of the same shape. The first mark in the program is the secret the game gave to the victim.
@@ -387,6 +391,8 @@ the spy answers 0xFFFFFFFF ...
 
 **Shown.** It needs two modules in one store that both use the collector.
 
+**Not repaired**, but said (2026-12-28): [docs/stores.md](../stores.md) has a row for it, and [decisions.md](../decisions.md) the reason. Nothing writes down whose the registers are where C# stands between two calls, and one missed register is a lost object.
+
 ### 18. A translated module with a circle of tail calls loses a live object when a pause falls between its calls
 
 **What goes wrong.** `tools/lower` passes the arguments of a bounced tail call in globals it writes itself, which the collector's root set does not hold (`own.variables` names only the module's first globals, tables and segments). A pause on the bouncer's loop head leaves the newest object only in such a global; a collection then frees it.
@@ -404,6 +410,8 @@ Tiny:       434 runs, 434 wrong results
 ```
 
 **Shown**, default and Tiny.
+
+**Repaired** (2026-12-28), on both sides: the core looks at every global of the module, so files of the older tool are right too, and the tool hands the arguments on as arguments, so a new file is right on an older app. [Every other place of this kind](2026-12-28-where-references-lie.md): one more was wrong, a result of `Pending.Done` that nobody took yet.
 
 ### 19. A translated module run as C# of `tools/to-csharp` loses live objects
 
@@ -442,6 +450,8 @@ Limits.Fuel 17179869300, 1000 collections: = 0; Store.Fuel after: 51556787414199
 
 **Shown.** Needs `Limits.Fuel` above the default.
 
+**Repaired** (2026-12-28): a heap with a number of pages below 0, or with more than a memory has, is a trap.
+
 ### 21. A paused call never ends when the game collects between slices shorter than about 6,100 steps
 
 **What goes wrong.** Taking a new page of cells inside `lower.whole` cannot pause and costs about 6,100 steps, so a slice shorter than that ends at the loop head before a cell is used; `lower.collect` then frees the empty page, and the next slice builds it again. The lowering report tells a game to call `lower.collect` after each frame.
@@ -461,6 +471,8 @@ slices of 7000, lower.collect after each:   run(100) = 100 after 3 slices
 
 `Execution.RunFor` uses slices of 20,000 and does not meet it. **Shown.**
 
+**Repaired** (2026-12-28): one page without an object stays for each size of cells that has no free one.
+
 ### 22. A translated module makes the core call a game function with `Caller == null`
 
 **What goes wrong.** `lower.whole` calls whatever the module exports as `lower.slow`, from C#. If that is a re-exported game import, the game function runs with `Caller == null`; one that reads `c.Caller` throws `NullReferenceException`, which leaves `Instance.Call` as no `WasmTrap`.
@@ -478,6 +490,8 @@ go: !!! ESCAPED NullReferenceException: Object reference not set to an instance 
 
 **Shown.**
 
+**Repaired** (2026-12-28): `lower.slow` has to be a function of the module itself, else the call ends in a `WasmTrap` of the kind `Unlinkable`.
+
 ### 23. A step of the sweep costs about 45 times a step of the module
 
 **What goes wrong.** `Free` charges 32 steps for a page and then writes to up to 2,016 cells of it; a module that leaves one mark in each of many pages makes the fuel of `Limits` stand for 18 minutes of sweeping instead of about 24 seconds of running.
@@ -494,6 +508,8 @@ a loop of the module:          390 thousand steps for each ms; all of Limits.Fue
 ```
 
 **Shown**, .NET JIT on the review machine.
+
+**Repaired** (2026-12-28): each cell that the sweep looks at costs a step. The same program gives 355 thousand steps for each ms, and the loop of the module 383.
 
 ## Where nothing was found
 

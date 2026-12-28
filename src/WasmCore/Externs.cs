@@ -138,7 +138,7 @@ namespace WasmCore
         }
 
 #if !WASM_NO_PAUSE
-        /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
+        /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>, and until then nobody sees references among the arguments: let no other call run before it.</summary>
         public Execution Begin(params long[] arguments)
         {
             Store.Check(this, arguments);

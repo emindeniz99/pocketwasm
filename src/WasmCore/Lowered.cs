@@ -36,17 +36,13 @@ namespace WasmCore
             if (n == 2)
             {
                 // A call from C# into the module is never paused, so what its collector may not leave half done comes through here.
+                // One of the module itself: a function of the game would hear from nobody who calls it.
                 Function f = c.Caller.Function("lower.slow");
-                if (!c.HasTypeOf(f))
-                    Fail.Unlinkable("lower.slow has another type");
+                if (f.Home != c.Caller || !c.HasTypeOf(f))
+                    Fail.Unlinkable("lower.slow is no function of tools/lower");
                 return f.Call(c.Int(0), c.Int(1));
             }
-            // The place of an object in a list of the module, as a value of the game and back.
-#if WASM_NO_GC
-            return c.Int(0);
-#else
             return c.Box();
-#endif
         }
     }
 
@@ -74,41 +70,78 @@ namespace WasmCore
         // The reference of the module's heap that a value stands for, or 0. Objects of C# have none.
         internal int PlaceOf(int i)
         {
-#if WASM_NO_GC
-            return store.Object(Int(i)) == null ? Int(i) : 0;
-#else
-            return store.Object(Long(i)) is Boxed one ? one.Place : 0;
-#endif
+            return store.Placed(Caller, Long(i));
         }
 #endif
 
         internal void Clean()
         {
-            store.Clean(Memory, (uint)Int(0), (uint)Int(1), Int(2), at);
+            store.Clean(Caller, (uint)Int(0), (uint)Int(1), at);
         }
 
-#if !WASM_NO_GC
-        sealed class Boxed
-        {
-            public int Place;
-        }
-
+        // A number of the module for one of its objects, as a value of the game and back. Any other value is 0, which no list has.
         internal long Box()
         {
-            // A value of the game that is none of these is place 0, which no list has.
-            return type.Key[0] == Type.I32 ? store.Reference(new Boxed { Place = Int(0) })
-                : store.Object(Long(0)) is Boxed one ? one.Place
-                : 0;
+            return type.Key[0] == Type.I32 ? store.Box(Caller, Int(0)) : store.Placed(Caller, Long(0));
         }
-#endif
     }
+
+#if !WASM_NO_GC
+    // An object of a translated module, for the game and other modules: only the module that made it knows more.
+    sealed class Boxed
+    {
+        public Instance Of;
+        public int Place;
+    }
+#endif
 
     partial class Store
     {
-#if WASM_NO_GC
+#if !WASM_NO_GC
+        internal long Box(Instance of, int place)
+        {
+            return Outside(new Boxed { Of = of, Place = place });
+        }
+
+        internal int Placed(Instance of, long reference)
+        {
+            return Outsider(reference) is Boxed one && one.Of == of ? one.Place : 0;
+        }
+#else
+        // Objects of modules that went out: whose, and its number there. The game and other modules get the place in this list, below 0 and odd, which no object of C# has. So no module can name what it never got.
+        Instance[] boxedBy = new Instance[1];
+        int[] boxed = new int[1];
+        int boxes = 1;
+
+        internal long Box(Instance of, int place)
+        {
+            // Above 0 it is where an object stands, for "own" of stacks-1, which asks at once. The others stay as long as the module, and each has one number.
+            int i = 0;
+            if (place < 0)
+                for (i = 1; i < boxes && (boxed[i] != place || boxedBy[i] != of); i++) { }
+            Spend(i >> 2);
+            if (i == boxed.Length)
+            {
+                Room(i * 12L, "objects of a module");
+                Array.Resize(ref boxedBy, i * 2);
+                Array.Resize(ref boxed, i * 2);
+                Take(i * 12L);
+            }
+            boxedBy[i] = of;
+            boxed[i] = place;
+            boxes = Ints.Max(boxes, i + 1);
+            return i << 1 | int.MinValue | 1;
+        }
+
+        internal int Placed(Instance of, long reference)
+        {
+            int r = (int)reference,
+                i = (r & int.MaxValue) >> 1;
+            return r < 0 && (r & 1) != 0 && i < boxes && boxedBy[i] == of ? boxed[i] : 0;
+        }
+
         // Objects of C# that a module got as an externref, for the languages that take their texts from the game: Dart and Java. Without the core's own objects such a reference is any number of 32 bits, and these are the numbers from First on.
-        // The lowest numbers of all are those that a module gives out for objects of its own.
-        const int First = 0x60000000;
+        internal const int First = 0x60000000;
         object[] given = new object[0];
 
         // Where to look for a free place, and how many more objects until a collection is worth it.

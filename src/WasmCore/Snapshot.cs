@@ -182,12 +182,16 @@ namespace WasmCore
             if (reference == 0 || type != Type.Func && (reference & 1) != 0)
                 return reference;
 #else
-            if (reference == 0 || type == Type.Extern
 #if !WASM_NO_LOWERED && !WASM_NO_PIECES
-                    && Store.Object(reference) == null
-#endif
-            )
+            // An object of the module is the number that it has there.
+            if (type == Type.Extern && Store.Placed(this, reference) != 0)
+                return Store.Placed(this, reference);
+            if (reference == 0 || type == Type.Extern && (uint)reference < Store.First)
                 return reference;
+#else
+            if (reference == 0 || type == Type.Extern)
+                return reference;
+#endif
 #endif
             if (type == Type.Func)
             {
@@ -228,8 +232,16 @@ namespace WasmCore
             if (number == 0)
                 return number;
 #else
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+            // Those from First on are objects of C#, which are in no state.
+            if (type == Type.Extern && number < 0)
+                return (int)Store.Box(this, number);
+            if (number == 0 || type == Type.Extern && number < Store.First)
+                return number;
+#else
             if (number == 0 || type == Type.Extern)
                 return number;
+#endif
 #endif
             if (type != Type.Func || (uint)(number - 1) >= (uint)Items[0].Length)
                 Fail.Malformed("the state is damaged");
