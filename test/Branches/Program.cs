@@ -664,8 +664,12 @@ static class Program
 #if WASM_NO_FUNCTION_REFERENCES
         foreach (int one in new[] { 0x6A, 0x6E, 0x77 })
             says(without("WASM_NO_GC"), "a value of the type " + one, type(one));
+#if WASM_NO_EXCEPTIONS
         says(without("WASM_NO_EXCEPTIONS"), "an exception", type(0x69));
+#endif
+#if WASM_NO_SIMD
         says(without("WASM_NO_SIMD"), "a vector", type(0x7B));
+#endif
         const string references = "WASM_NO_FUNCTION_REFERENCES";
         says(
             without(references),
@@ -703,11 +707,17 @@ static class Program
             body(without(references), "the instruction " + op, op);
         foreach (int op in new[] { 0xD3, 0xFB })
             body(without("WASM_NO_GC"), "the instruction " + op, op);
+#if WASM_NO_EXCEPTIONS
         foreach (int op in new[] { 0x08, 0x0A, 0x1F })
             body(without("WASM_NO_EXCEPTIONS"), "the instruction " + op, op);
+#endif
+#if WASM_NO_TAIL_CALLS
         foreach (int op in new[] { 0x12, 0x13 })
             body(without("WASM_NO_TAIL_CALLS"), "the instruction " + op, op);
+#endif
+#if WASM_NO_SIMD
         body(without("WASM_NO_SIMD"), "a vector", 0xFD);
+#endif
         foreach (int one in new[] { 0x63, 0x64 })
             says(without(references), "a value of the type " + one, type(one));
 #endif
