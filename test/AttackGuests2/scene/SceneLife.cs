@@ -175,14 +175,20 @@ public class SceneLife : MonoBehaviour
         }
         int alive = 0;
         foreach (WeakReference w in all)
-            alive += w.IsAlive ? 1 : 0;
+            alive += w.IsAlive && w.Target is Instance ? 1 : 0;
+        // The copies of an asset share one module, which stays as long as the asset does.
+        var modules = new HashSet<object>();
+        foreach (WeakReference w in all)
+            if (w.Target is WasmCore.Module one)
+                modules.Add(one);
         Say(
             "a scene 200 times: each one runs",
             errors == 0 && all.Count == 400 && frames == 200,
             errors + " errors, " + all.Count / 2 + " started, " + frames + " had a frame"
         );
         // Mono and IL2CPP take any number on the stack for a reference, so some can stay.
-        Say("a scene 200 times: nothing stays", alive <= 10, alive + " of " + all.Count + " are alive");
+        Say("a scene 200 times: nothing stays", alive <= 5, alive + " of " + all.Count / 2 + " are alive");
+        Say("a scene 200 times: one module", modules.Count <= 1, modules.Count + " modules are alive");
     }
 
     // ---- two scenes with the same plugin
