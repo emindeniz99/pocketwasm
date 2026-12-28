@@ -20,6 +20,8 @@ The third one was in Tiny and in the core for two hours. The random programs of 
 
 "Tried" means that a build with the old condition beside the new one said when the two differed. It ran `test/check.sh` with the parts core, spec, components, guests, lower, safety and compiled, and 740,000 functions at random, most of them dead code, with and without the validator, in seven builds. The two never differed, but for one test that calls `TwoPlaces.Write` by itself.
 
+None of the seven builds was without tail calls and with exceptions, so the trial said nothing about `Row`. The same evening the lines of the first clean-up, aeb247cf, were tried again in the 11 builds of `test/pairs.sh`, which have each two parts together, one without the other, and neither. 20 comparisons of old and new were reached, and none differed. The rest of that commit is what the compiler of C# decides, or stands in a row below that says "read".
+
 | Line that went | Why it decides nothing in any build | |
 |---|---|---|
 | **Compiler.cs, Cells.cs** | | |
