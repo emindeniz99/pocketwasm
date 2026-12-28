@@ -108,6 +108,27 @@ asks|lower pause|app
 END
   # In an app with objects stack switching keeps those of the module, and a map leads back from it all the same.
   one switches > "$out/for.wasm"; node "$out/tool/lower.mjs" -for "$full" -map "$out/for.wasm" "$out/for2.wasm"; wasm-tools validate --features all,-stack-switching "$out/for2.wasm" && [ "$(wasm-tools print "$out/for2.wasm" | grep -c "struct.new")" -gt 0 ] && [ -s "$out/for2.wasm.map" ] || { echo "WRONG stack switching in an app with objects"; code=1; }
+  # What a file wants of an app, for the plan of samples/live-game: lines of a module, and the words.
+  while IFS="|" read -r text want; do
+    wasm-tools parse - -o "$out/no.wasm" <<< "(module $text)"
+    got="$(node --input-type=module - "$here/../../tools/scripts/lower.mjs" "$out/tool/lower.wasm" "$out/no.wasm" <<< 'const { needs } = await import(process.argv[2]), { readFileSync: f } = await import("node:fs"); console.log(needs(f(process.argv[3]), f(process.argv[4])).join(", "))' 2>&1)"
+    [ "$got" = "$want" ] || { echo "WRONG \"$text\" wants \"$got\", not \"$want\""; code=1; }
+  done <<'END'
+(func (export "f") (param externref))|
+(import "game" "gift" (func (param i32 i64) (result f64))) (import "game" "gift" (func (param i32 i64) (result f64))) (import "game" "more" (func (param f32 funcref externref)))|game gift il:d, game more fre:
+(import "game" "m" (memory 1)) (import "game" "g" (global i32)) (import "game" "f" (func (result i32)))|game m, game g, game f :i
+(import "app" "log" (func)) (import "http" "x" (func)) (import "wasi" "thread-spawn" (func (param i32) (result i32))) (import "stacks-1" "a" (func)) (import "lower" "b" (func))|app, wasi_snapshot_preview1, stacks-1, lower
+(import "wasi_snapshot_preview1" "fd_write" (func)) (import "a b" "c" (func)) (import "a" "b c" (func)) (import "" "a" (func))|wasi_snapshot_preview1
+(type $s (struct (field i32))) (import "g" "a" (func (param (ref null $s)))) (func (drop (struct.new $s (i32.const 1))))|gc, g a
+(func (param anyref) (result i31ref) (ref.i31 (i32.const 1)))|gc
+(tag $t) (func (try_table (catch_all 0) (throw $t)))|exceptions
+(tag $t) (func (result exnref) (block (result exnref) (try_table (catch_all_ref 0) (throw $t)) unreachable))|exceptions
+(type $f (func)) (func $a (type $f)) (elem declare func $a) (func (call_ref $f (ref.func $a)))|function-references
+(func $a) (func return_call $a)|tail-calls
+(memory 1) (memory i64 1)|memories
+(import "g" "a" (func (param v128))) (func (param v128 v128) (result v128) (i8x16.relaxed_swizzle (local.get 0) (local.get 1)))|simd, relaxed-simd, g a v:
+(memory 1 2 shared) (func (result i32) (i32.atomic.load (i32.const 0)))|atomics
+END
   # What only another module could use goes with -hide.
   local strange='(module (func (export "f") (param exnref)) (table (export "t") 1 anyref) (global (export "g") exnref (ref.null exn)) (func (export "h") (result i32) (i32.const 1)))'
   refused "reference to an exception" <<< "$strange"; wasm-tools parse - -o "$out/no.wasm" <<< "$strange"; "$lower" -hide "$out/no.wasm" "$out/x.wasm"; [ "$(wasm-tools print "$out/x.wasm" | grep -o 'export "[a-z]*"' | sort | tr '\n' ' ')" = 'export "h" ' ] || { echo "WRONG -hide leaves $(wasm-tools print "$out/x.wasm" | grep export)"; code=1; }
