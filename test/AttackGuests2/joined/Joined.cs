@@ -358,29 +358,32 @@ static class Program
         Instance b = new Instance(module, game(one, 6), one);
         t.Check("a second instance has its own", says(b) != five && says(b) == reads(b), says(b));
         t.Same("and the first one keeps its", says(a), five);
-        // The next version of the game gives other values, and a state of before comes back.
+        // The next version of the game gives other values: a state of before is refused, and nothing changes. What it computed from the old values would be wrong now.
         var two = new Store();
         Imports seven = game(two, 7);
         Instance c = new Instance(module, seven, two);
-        string before = says(c);
-        c.Restore(state);
-        t.Same("a restored state: the code has what C# reads", says(c), reads(c));
-        t.Check("which is the state's", says(c) == five && before != five, says(c));
-        t.Same("a loop that ran before", c.Call("loop", 10), a.Call("loop", 10));
-        // Two modules of one store share the globals of the game: the state of one changes them for both.
+        string before = says(c),
+            loop = c.Call("loop", 10) + "";
+        t.Check(
+            "a state with other constants is refused",
+            End(() => c.Restore(state)).Contains("never changes"),
+            End(() => c.Restore(state))
+        );
+        t.Same("the code has what C# reads after that", says(c), reads(c));
+        t.Check("which is the game's", says(c) == before && before != five, says(c));
+        t.Same("a loop that ran before", c.Call("loop", 10) + "", loop);
+        // Two modules of one store share the globals of the game: a state of one changes them for neither.
         var three = new Store();
         Imports shared = game(three, 8);
         Instance d = new Instance(module, shared, three),
             e = new Instance(module, shared, three);
         says(d);
         says(e);
-        d.Restore(state);
-        t.Same("another instance with the same globals", says(e), reads(e));
-        t.Same(
-            "Continue in a new store",
-            says(Instance.Continue(state, module, game(three, 9), new Store() is Store s && false ? s : three)),
-            five
-        );
+        string eight = says(e);
+        End(() => d.Restore(state));
+        t.Same("another instance with the same globals", says(e) + says(d), eight + eight);
+        // With the values of before it comes back.
+        t.Same("Continue in a new store", says(Instance.Continue(state, module, game(three, 5), three)), five);
         // A state that ends in the middle: whatever stands in the globals then, the code has the same.
         var four = new Store();
         Instance g = new Instance(module, game(four, 10), four);
@@ -401,7 +404,7 @@ static class Program
             End(() => c.Restore(state)).Contains("Invalid"),
             End(() => c.Restore(state))
         );
-        t.Same("and the call ends as before", x1.Run(1000000000) + "" + x1.Result, "True" + a.Call("loop", 1000000));
+        t.Same("and the call ends as before", x1.Run(1000000000) + "" + x1.Result, "True" + c.Call("loop", 1000000));
     }
 
     static int Main(string[] a)

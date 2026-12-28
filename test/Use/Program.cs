@@ -1401,6 +1401,12 @@ static class Program
         Same(which(), "plugin 7, plugin 6, ", "the same file once more leaves the version before");
         both.Keep("plugin", 7, newer);
         Same(which() + Directory.GetFiles(two).Length, "plugin 7, , 1", "the same number again is another file");
+        // With a section of a name behind it.
+        byte[] longer = new byte[good.Length + 4];
+        good.CopyTo(longer, 0);
+        new byte[] { 0, 2, 1, 120 }.CopyTo(longer, good.Length);
+        both.Keep("plugin", 7, longer);
+        Same(which() + Directory.GetFiles(two).Length, "plugin 7, , 1", "a longer file under the same number");
         Same(
             End(() => loader.Find("nul")) + End(() => loader.Find("com1")) + End(() => loader.Find("comb")),
             "ArgumentExceptionArgumentException",
