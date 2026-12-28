@@ -146,6 +146,16 @@ static partial class Program
             bodies += (raw.Sent[0].Body == null ? "none" : raw.Sent[0].Body.Length + "") + " ";
         }
         Same(bodies, "none none 0 ", "an empty body");
+        bodies = "";
+        foreach (bool isWanted in new[] { true, false })
+        {
+            raw = new Raw(module, all);
+            raw.Write(raw.I.Call("open"), 3);
+            raw.Send(1, "GET" + rest + "/\n", -5, isWanted);
+            bodies +=
+                (raw.Sent[0].Body == null ? "none" : raw.Sent[0].Body.Length + "") + " " + raw.Sent[0].Seconds + " ";
+        }
+        Same(bodies, "3 0 none 0 ", "a question with a body, one that says it has none, and a time below 0");
         // Nobody listens to what is refused.
         raw = new Raw(module, all);
         raw.Http.Refused = null;
@@ -195,7 +205,16 @@ static partial class Program
         {
             return new HttpRules
             {
-                Hosts = new[] { "api.example.com", "Api.example.com:8443", "http://localhost:8080", "[::1]:99" },
+                Hosts = new[]
+                {
+                    "api.example.com",
+                    "Api.example.com:8443",
+                    "http://localhost:8080",
+                    "[::1]:99",
+                    "http://plain.example.com",
+                    "a|b",
+                    "a;b",
+                },
                 RequestsInMinute = 1000,
             };
         }
@@ -215,12 +234,17 @@ static partial class Program
                 "GET https api.example.com //evil.com/x > https://api.example.com//evil.com/x",
                 "GET https api.example.com @evil.com/x > https://api.example.com/@evil.com/x",
                 "GET https api.example.com :1/x > https://api.example.com/:1/x",
+                "GET http plain.example.com:80 / > http://plain.example.com/",
+                "GET http plain.example.com:443 / > Denied",
                 "GET https localhost:8080 / > Denied",
                 "GET http api.example.com / > Denied",
                 "GET http api.example.com:443 / > Denied",
                 "GET https api.example.com:80 / > Denied",
                 "GET https api.example.com:444 / > Denied",
                 "GET https evil.com / > Denied",
+                // Also when the list has such a name by mistake.
+                "GET https a|b / > Denied",
+                "GET https a;b / > Denied",
                 "GET https api.example.com.evil.com / > Denied",
                 "GET https api.example.com. / > Denied",
                 "GET https xapi.example.com / > Denied",
@@ -444,6 +468,41 @@ static partial class Program
         for (int i = 0; i < 1010; i++)
             many = raw.I.Call("open").ToString();
         Same(many, "-12", "requests that nobody closes");
+        raw.I.Call("close", 500);
+        Same(raw.I.Call("open") + " " + raw.I.Call("open"), "500 -12", "one that was closed makes room for one");
+
+        // The next minute, without waiting for it.
+        typeof(WasiHttp)
+            .GetField("minute", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .SetValue(raw.Http, 0L);
+        Same(raw.Send(500, good) + "", "0", "a minute later");
+
+        // An answer for a request that the program let go of takes nothing of what bodies may have together.
+        raw = new Raw(module, new HttpRules { Hosts = New().Hosts, BytesHeld = 1000 });
+        for (int i = 0; i < 3; i++)
+        {
+            id = raw.I.Call("open");
+            raw.Send(id, good);
+            raw.I.Call("close", id);
+            raw.Answers[i](new HttpAnswer { Status = 200, Body = new byte[600] });
+            raw.Http.Update();
+        }
+        id = raw.I.Call("open");
+        raw.Send(id, good);
+        raw.Answers[3](new HttpAnswer { Status = 200, Body = new byte[600] });
+        raw.Http.Update();
+        Same(raw.I.Call("state", id) + "", "200", "bodies that nobody waits for");
+
+        // Frames pass while the program writes its request: its time begins when it is sent. And after an answer no time counts.
+        raw = new Raw(module, new HttpRules { Hosts = New().Hosts, Seconds = 0.02 });
+        id = raw.I.Call("open");
+        raw.Http.Update();
+        string late = raw.Send(id, good) + " " + raw.I.Call("state", id);
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Http.Update();
+        System.Threading.Thread.Sleep(30);
+        raw.Http.Update();
+        Same(late + " " + raw.I.Call("state", id), "0 0 200", "no time before it is sent, and none after its answer");
 
         // Time, another thread, and an answer that nobody waits for any more.
         raw = new Raw(module, new HttpRules { Hosts = New().Hosts, Seconds = 0.03 });
