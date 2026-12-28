@@ -157,7 +157,7 @@ def back(id, x): return helper(id, x)";
             }
             tests.Check("100 scripts at once" + of, wrong == 0, shown);
 
-            // 40 scripts wait when the game remembers the engine. Others run on, one of them for ever, and the 40 go on from there.
+            // 40 scripts wait when the game remembers the engine. Others run on, one of them for ever. Of the 40 those go on from there that had no answer yet: what the others did for their answer stays done, so they do not do it again.
             wrong = 0;
             for (int seed = 0; seed < 6; seed++)
             {
@@ -196,6 +196,7 @@ def back(id, x): return helper(id, x)";
                 g.Said.Clear();
                 g.Asked.Clear();
                 g.Questions.Clear();
+                int open = asked.Count(x => !x.Item1.Task.IsCompleted);
                 foreach ((TaskCompletionSource<string> one, string what) in asked)
                     if (!one.Task.IsCompleted)
                     {
@@ -213,10 +214,15 @@ def back(id, x): return helper(id, x)";
                     }
                     t.Update();
                 }
-                if (g.Said.Count != 40 || !g.Said.All(want.Contains))
+                if (g.Said.Count != open || !g.Said.All(want.Contains))
                 {
                     wrong++;
-                    shown = g.Said.Count + " lines, such as " + g.Said.FirstOrDefault(x => !want.Contains(x));
+                    shown =
+                        g.Said.Count
+                        + " lines and not "
+                        + open
+                        + ", such as "
+                        + g.Said.FirstOrDefault(x => !want.Contains(x));
                 }
             }
             tests.Check("scripts that waited, after another one was stopped" + of, wrong == 0, shown);

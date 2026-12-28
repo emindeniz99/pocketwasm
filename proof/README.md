@@ -2,10 +2,10 @@
 
 This page is about what can happen in which order. [numbers.md](numbers.md) has the proofs about numbers, memory and translated code, for all inputs.
 
-**Four things that stay in apps for years were checked in every order in which they can happen:** saving, calls that wait, the loader, and scripts that go back after a stop. Tests try some orders. [TLC](https://github.com/tlaplus/tlaplus), the checker for TLA+, goes through all of them for small numbers, 5.3 million states in four minutes, and shows the shortest way to a fault. Ten faults of the code came to light on the way, and all are repaired.
+**Four things that stay in apps for years were checked in every order in which they can happen:** saving, calls that wait, the loader, and scripts that go back after a stop. Tests try some orders. [TLC](https://github.com/tlaplus/tlaplus), the checker for TLA+, goes through all of them for small numbers, 10.5 million states in five minutes, and shows the shortest way to a fault. Ten faults of the code came to light on the way, a review found one more, and all are repaired.
 
 ```sh
-proof/run.py             # all models, four minutes. Needs Java 11 and Python
+proof/run.py             # all models, five minutes. Needs Java 11 and Python
 proof/test/run.sh        # the same C#, for real: ended, dark, busy and failing at each call, four minutes
 proof/test/faults.py     # takes each repair out again, and looks whether the test above notices. Fifteen minutes
 ```
@@ -24,9 +24,9 @@ proof/test/faults.py     # takes each repair out again, and looks whether the te
 ## Why a model says something about the C#
 
 - **[steps.txt](steps.txt) has the line of C# for each step of each model.** `run.py` stops when one is gone.
-- **The real C# goes the same ways.** [disk.c](test/disk.c) ends the program at each call that changes the disk, takes back what was not flushed, holds files and fails calls: 1,500 ways, on .NET and as IL2CPP code. [Walk.cs](test/Walk.cs) does the steps of the calls 7 million times at random, with the model as the judge. [Share.cs](test/Share.cs) plays 20,000 games with up to eight calls that share their tasks, on a small copy of the scheduler of [tasks.c](../plugins/components/join/tasks.c).
+- **The real C# goes the same ways.** [disk.c](test/disk.c) ends the program at each call that changes the disk, takes back what was not flushed, holds files and fails calls: 1,500 ways, on .NET and as IL2CPP code. [Walk.cs](test/Walk.cs) does the steps of the calls 7 million times at random, with the model as the judge. [Share.cs](test/Share.cs) plays 20,000 games with up to eight calls that share their tasks, on a small copy of the scheduler of [tasks.c](../plugins/components/join/tasks.c). [Again.cs](../test/Guests/Again.cs) goes 1,500 steps of the scripts at random in each of the three engines.
 - **That was needed.** The first model of a reward left one step out, and the real program lost a reward there. Now both show it.
-- **Each model breaks with each fault that is planted,** 35 of them, and the test in C# notices its 18.
+- **Each model breaks with each fault that is planted,** 41 of them, and the test in C# notices its 18.
 
 ## What was wrong
 

@@ -43,12 +43,13 @@ scripts.Update(); // in each frame: answers that came
 
 The engine goes back to `Remember()`, and your game does not. So this holds, for any number of stops:
 
-- **Each answer reaches a script once.** A script that got its answer after `Remember()` never gets it again, so it gives no reward twice. That is also so when the script was stopped behind its `await`: what stood there after the stop is lost, and the answer with it. The engine takes such a script for one that still waits, and it waits for ever.
+- **Each answer reaches a script once.** A script that got its answer after `Remember()` never gets it again, so it gives no reward twice. That is also so when the script was stopped behind its `await`.
+- **The price: such a script stands at that `await` again, and for ever,** also when it had gone on for long. Nothing says so, for `IsWaiting` counts only questions that are open. It keeps the objects in its variables. So call `Remember()` again after an `Update()` that gave answers, and the next stop finds each script where it was.
 - **Who waited at `Remember()` and had no answer yet still gets it,** also when it came while the engine was stopped.
 - **What scripts did since then is gone:** their variables, and the questions that they asked. The player may still see such a question, and the answer reaches nobody.
 - **A number means the same object as before.** Scripts have the objects that they held at `Remember()`, and those that came later are free.
 
-What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#, and call `Remember()` again after each important step; it takes about a millisecond. After `Use` with a saved state nobody waits: the questions of the last start are gone.
+What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. `Remember()` takes about a millisecond. After `Use` with a saved state nobody waits: the questions of the last start are gone.
 
 [A model of this](../proof/README.md) was checked in every order of steps, and a test goes such ways at random in all three languages.
 

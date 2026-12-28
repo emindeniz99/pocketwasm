@@ -226,6 +226,9 @@ static class Chaos
         try
         {
             int left = -1;
+            // A script that had its answer before the engine went back waits for ever, with the objects in its variables.
+            bool waitsOn = false;
+            var open = new TaskCompletionSource<string>[0];
             for (int i = 0; i < 400; i++)
             {
                 Do();
@@ -233,6 +236,7 @@ static class Chaos
                 {
                     s.Remember();
                     left = s.Objects;
+                    open = game.Asked.ToArray();
                 }
                 if (goesBack && i % 50 == 45)
                 {
@@ -248,6 +252,7 @@ static class Chaos
                         );
                     }
                     catch (ScriptError) { }
+                    waitsOn |= open.Any(x => x.Task.IsCompleted);
                     if (s.Objects != left)
                         return "a state came back with " + s.Objects + " objects in place of " + left;
                 }
@@ -278,7 +283,7 @@ static class Chaos
                 s.Run(Script.Of(l, "1", "g = {}", "g = {}"));
                 engine.Function("guest_collect").Call();
             }
-            if (s.Objects > 1)
+            if (s.Objects > 1 && !waitsOn)
                 bad += " objects are left: " + (s.Objects - 1);
             object two = s.Run(Script.Of(l, "1 + 1", "return 1 + 1", "1 + 1"));
             if (Convert.ToDouble(two) != 2)
