@@ -1,6 +1,6 @@
 # Ideas from xLua-NG, MoonSharp and sqlitehost
 
-2026-12-28. We went through the feature lists of [xLua-NG](https://github.com/emindeniz99/xlua-ng/blob/main/Assets/XLua/Doc/features.md), of [the fork of MoonSharp](https://github.com/emindeniz99/moonsharp/blob/master/docs/features.md) and through the pages of [sqlitehost](https://github.com/emindeniz99/sqlitehost), which runs scripts written in SQL on the SQLite that a game ships. This page says what each idea would bring here. **Nothing on it is decided or built.** Each idea of the first table gets a design with measurements before that.
+2026-12-28. We went through the feature lists of [xLua-NG](https://github.com/emindeniz99/xlua-ng/blob/main/Assets/XLua/Doc/features.md), of [the fork of MoonSharp](https://github.com/emindeniz99/moonsharp/blob/master/docs/features.md) and through the pages of [sqlitehost](https://github.com/emindeniz99/sqlitehost), which runs scripts written in SQL on the SQLite that a game ships. This page says what each idea would bring here, and [what was decided](#decided-the-same-evening).
 
 One question sorts them: **does it have to be in the app on the day of its release?** An app does not change afterwards, so these ideas cannot wait. A tool on a computer can come in any later version.
 
@@ -23,6 +23,17 @@ One question sorts them: **does it have to be in the app on the day of its relea
 | A script that you save goes on in the running game of the editor | MoonSharp | we found no page that promises it |
 | Which function of a script takes the time | both | `WASM_PROFILE` for modules, nothing for scripts |
 | A test for the game's own class for guests, that a game calls in its tests | sqlitehost's conformance suite | nothing |
+
+## Decided the same evening
+
+Before the release, each with a short design and its cost in KB:
+
+- **The skip, a start without a stutter, and the last calls in the report of a failure.** Of the second only the start: a long script stops by itself with `await`.
+- **C# by name, as a file that a game copies.** Without the file there is no such door. What it adds to an app is looked at before it is joined.
+- **Repairs of C# functions, small:** one line at the start of a function that matters.
+- **SQL as an example** on a page.
+
+After the release, all four: a debugger for scripts, a saved script that goes on in the running game of the editor, the slow functions of a script, and a player's failure played again on a computer. The last one may need something in the app that records, so this is looked at now.
 
 ## Not here, and why
 
