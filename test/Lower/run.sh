@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # run.sh [official|random|objects|damaged|module|where|programs]...: modules that tools/lower has translated, on a core that has none of the parts of 3.0. Without arguments all.
 #   official: the tests of 3.0, of exceptions as they were before, and of three proposals. known.txt says which may fail, and why. random: modules of test/Random, against V8. objects: what a game can do to the collector (Program.cs). damaged: the tool says no and does not crash.
+#   fill: only translates some of them, for test/coverage.sh, and prints the folder: objects-lowered.wasm, values.wasm, random modules and lowered-3.0.
 #   module: the tool in Node and on the smallest core makes the same file. where: a trap leads back to the module before. programs: those of test/Languages that need objects, when they were built.
 # COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
 set -euo pipefail
@@ -36,6 +37,13 @@ objects() {
   play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
   # The same on a core that has objects of its own.
   ticks= program Lower; play Lower "$out/objects-lowered.wasm" "$out/values.wasm" || code=1
+}
+fill() {
+  wasm-tools parse "$here/values.wat" -o "$out/values.wasm"; wasm-tools parse "$here/objects.wat" -o "$out/objects.wasm"; "$lower" "$out/objects.wasm" "$out/objects-lowered.wasm"
+  node --experimental-wasm-exnref "$here/../Random/objects.js" 91005 400 > "$out/objects.txt"; node --experimental-wasm-exnref "$here/../Random/make.js" 91006 300 "simd tail exceptions memories" > "$out/all.txt"
+  for one in objects all; do python3 "$here/modules.py" "$lower" "$out/$one.txt" > "$out/lowered-$one.modules"; done
+  python3 "$here/../Spec/prepare.py" 3.0 >&2; python3 "$here/prepare.py" "$lower" "$cache/tests-3.0" "$out/lowered-3.0" >&2
+  echo "$out"
 }
 damaged() {
   node --experimental-wasm-exnref "$here/../Random/objects.js" $((seed * 1000 + 800)) $((count * 4)) "simd exceptions damage" > "$out/damaged.txt"

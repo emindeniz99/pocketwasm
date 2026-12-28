@@ -940,8 +940,50 @@ static class Program
         Make("alone", "", "_start");
         Frames(1);
         Is("a program that a server brings", Lines(), "alone: one | alone: two");
+        Make("speaks", "", "words");
+        Frames(1);
+        Is("words without the end of a line", Lines(), "speaks: last words");
+        const string file =
+            " | Warning: WebAssembly: speaks: did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how";
+        Make("speaks", "", "ends");
+        Frames(1);
+        Is(
+            "the last words come before the error",
+            Lines(),
+            "speaks: last words | Error: WebAssembly: speaks: could not call ends: Exit: the program ended itself with 1"
+                + Field(file)
+        );
+        Make("ends", "", "_start");
+        Frames(1);
+        const string ended = "could not call _start: Exit: the program ended itself with 1";
+        Is("a program that cannot ask for a file", Lines(), "Error: WebAssembly: ends: " + ended);
+        // One of WASI, for which the game brings the functions.
+        WasmBehaviour b = Make("nofile", "", "_start");
+        b.Imports.Add("wasi_snapshot_preview1", "path_open", "iiiiillii:i", c => 44);
+        b.Imports.Add("wasi_snapshot_preview1", "proc_exit", "i:", c =>
+            throw new WasmTrap(TrapKind.Exit, "the program ended itself", null, c.Int(0))
+        );
+        Frames(1);
+        Is(
+            "a program of WASI that wanted a file",
+            Lines(),
+            "Error: WebAssembly: nofile: " + ended + Field(file.Replace("speaks", "nofile"))
+        );
+        Make("speaks", "", "lines").LinesPerFrame = 1;
+        Frames(2);
+        Is(
+            "one line in a frame",
+            Lines(),
+            "speaks: a | Warning: speaks: 2 more lines in one frame are not shown. Lines Per Frame of the component is the limit"
+        );
+        Make("speaks", "", "error");
+        Frames(1);
+        Is("an error of a program", Lines(), "Warning: speaks: bad");
+        Make("speaks", "", "long");
+        Frames(1);
+        Is("a line without an end", Lines(), "speaks: " + new string('x', 10000) + " | speaks: x");
         // The game's own function goes before that of the component.
-        WasmBehaviour b = Make("alone", "", "_start");
+        b = Make("alone", "", "_start");
         string own = "";
         b.Imports.Add("app", "move", "iiiil:i", c => (own += c.Text(1)).Length);
         Frames(1);

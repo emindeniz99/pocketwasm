@@ -91,6 +91,14 @@ static class Program
                     Values,
                     Pieces,
                     Tables,
+                    Thrown,
+#if !WASM_NO_TRACES
+                    Traces,
+#endif
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+                    Translated,
+#endif
+
                     Linked,
                     Prepared,
                     Grows,
@@ -386,6 +394,20 @@ static class Program
             string said = End(() => new Instance(new Module(first)).Call("f", 9));
             if (said != "9")
                 Same(said, 9, "the variable " + x + " first, of " + (x + behind + 1));
+        }
+        // A number of 64 bits from a place that is a sum: in one piece of the memory, and across the edge of two.
+        byte[] sum = new Build()
+            .Type("i", "l")
+            .Add(5, 1, 2, 2)
+            .Function(0, null, 0x20, 0, 0x41, 16, 0x6A, 0x29, 0, 0)
+            .Export("f", 0, 0)
+            .Export("m", 2, 0)
+            .Bytes();
+        var summed = new Instance(new Module(sum));
+        foreach (int at in new[] { 0, 8, 65520, 65524, 65528, 65532, 65535, 65536 })
+        {
+            summed.Memory.Write(at, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 });
+            Same(summed.Call("f", at - 16), 0x0807060504030201, "64 bits at " + at);
         }
         // The size of a table is an instruction of two cells, and the second one is the number of the table: it can look like any instruction, such as a comparison just before a jump.
         byte[] sizes = new Build()
@@ -1188,6 +1210,184 @@ static class Program
         Same(one.Call("resume", number) + " " + one.Call("sum"), "1 222", "and comes to its end");
     }
 
+    // What the device says while a function of C# runs is no matter of that function.
+    static void Thrown()
+    {
+        byte[] asks = new Build().Type().Add(2, "h", "f", 0, 0).Function(0, null, 0x10, 0).Export("f", 0, 1).Bytes();
+        Exception now = null;
+        var one = new Instance(new Module(asks), new Imports().Add("h", "f", ":", c => throw now));
+        foreach (bool inSlices in new[] { false, true })
+        {
+            Action call = () => one.Call("f");
+#if !WASM_NO_PAUSE
+            if (inSlices)
+                call = () => one.Begin("f").Run(1000);
+#endif
+            now = new OutOfMemoryException();
+            Same(
+                End(call),
+                "Limit: the device has no more memory",
+                "no memory for a function of C#, in slices " + inSlices
+            );
+            now = new InvalidCastException("mine");
+            Same(End(call), "InvalidCastException: mine", "an exception of the game, in slices " + inSlices);
+        }
+    }
+
+#if !WASM_NO_TRACES
+    static void Traces()
+    {
+        byte[] section(string name, params object[] parts)
+        {
+            byte[] all = Join(name, Join(parts));
+            return Join(0, U(all.Length), all);
+        }
+        // $f ends, $g calls it, and the game's function calls $f. The names are those of a stranger.
+        byte[] names = Join(3, 0, "h", 1, "a\u2028b\u2029c\nd", 2, "g"),
+            plain = new Build()
+                .Type()
+                .Add(2, "h", "f", 0, 0)
+                .Function(0, null, 0x01, 0x00)
+                .Export("f", 0, 1)
+                .Function(0, null, 0x01, 0x10, 1)
+                .Export("g", 0, 2)
+                .Function(0, null, 0x10, 0)
+                .Export("asks", 0, 3)
+                .Function(0, Join(1, U(3000), I32), 0x10, 4)
+                .Export("deep", 0, 4)
+                .Bytes(),
+            named = Join(plain, section("about", 1, 2, 3), section("name", 1, U(names.Length), names));
+        WasmTrap ends(Action f)
+        {
+            try
+            {
+                f();
+            }
+            catch (WasmTrap e)
+            {
+                return e;
+            }
+            return null;
+        }
+        Instance one = null;
+        WasmTrap inside = null;
+        string early = "";
+        var imports = new Imports().Add("h", "f", ":", c =>
+        {
+            inside = ends(() => one.Call("f"));
+            early = inside.Report();
+            throw inside;
+        });
+        one = new Instance(new Module(named), imports, new Store(new Limits { Registers = 100000 }));
+        int at = 0;
+        while (named[at] != 0x01 || named[at + 1] != 0x00 || named[at + 2] != 0x0B)
+            at++;
+        string f = "    at a?b?c?d (wasm:wasm-function[1]:0x" + (at + 1).ToString("x") + ")\n",
+            g = "    at g (wasm:wasm-function[2]:0x" + (at + 6).ToString("x") + ")\n";
+        WasmTrap trap = ends(() => one.Call("g"));
+        Same(trap.Calls, f + g, "the calls of a trap");
+        Same(trap.ToString().EndsWith("\n" + trap.Calls), true, "and in the text of the exception");
+        string report = trap.Report();
+        Begins(report, "Trap: unreachable\nsteps: ", "a report");
+        Same(report.EndsWith("\n" + f + g), true, "with its calls");
+        Same(report.Contains("module: "), false, "a module without a name");
+#if !WASM_NO_LOADER
+        Module event_ = new Loader(Folder(), null).Read("event", 3, named);
+        Same(
+            ends(() => new Instance(event_, imports).Call("g")).Report().Contains("\nmodule: event 3\n"),
+            true,
+            "a module of the loader"
+        );
+#endif
+        // Caught by C# in the middle of a call of the module: nobody knows the steps yet.
+        trap = ends(() => one.Call("asks"));
+        Same(early.Contains("steps: ") + " " + early.Contains("bytes: "), "False True", "a report from the middle");
+        string asks = "    at wasm:wasm-function[3]:0x";
+        Begins(trap.Calls, f + "    at a function of C#\n" + asks, "the calls on both sides of a function of C#");
+        // A trap of a file, before any function ran.
+        trap = ends(() => new Module(new byte[4]));
+        Same(trap.Calls, "", "no calls");
+        Same(trap.Report(), trap.Kind + ": " + trap.Message + "\n", "a report without calls");
+        Same(trap.ToString().Contains(" at wasm"), false, "a text without calls");
+        // The start of a function that finds no registers, and many calls.
+        trap = ends(() => one.Call("deep"));
+        string calls = trap.Calls;
+        Begins(calls, "    at wasm:wasm-function[4]:0x", "a function that did not begin");
+        Same(calls.Split('\n').Length > 25 && calls.Length < 5000, true, "a recursion");
+        // A function that cannot be translated has no cells.
+        byte[] wrong_ = new Build().Type("", "i").Function(0, null, 0x6A).Export("f", 0, 0).Bytes();
+        trap = ends(() => new Instance(new Module(wrong_, false)).Call("f"));
+        Begins(trap.Calls, "    at wasm:wasm-function[0]:0x", "a function that nobody can translate");
+        // Its cells are others now, or the limit is: the trace says less, and does not end in another trap.
+        byte[] many = new Build()
+            .Type()
+            .Function(0, null, Repeat(300, 0x41, 1, 0x41, 2, 0x6A), 0x00)
+            .Export("f", 0, 0)
+            .Bytes();
+        const string noPlace = "    at wasm:wasm-function[0]\n";
+        var limits = new Limits();
+        one = new Instance(new Module(many), null, new Store(limits));
+        trap = ends(() => one.Call("f"));
+        limits.Registers = 10;
+        Same(trap.Calls, noPlace, "a function that is too large now");
+        one = new Instance(new Module(many));
+        trap = ends(() => one.Call("f"));
+        Function made = one.Function("f");
+        made.Code = made.Code.Concat(new long[1]).ToArray();
+        Same(trap.Calls, noPlace, "a function with other cells");
+#if !WASM_NO_STACKS && !WASM_NO_PAUSE
+        // On a stack: the function that resumed it stands there too, and nobody wrote its code.
+        one = WithStacks(new Store(), c => throw new WasmTrap(TrapKind.Trap, "mine"), out Stacks stacks);
+        long number = one.Call("make", 2, 1);
+        Same(ends(() => one.Call("resume", number)).Calls.Split('\n').Length > 3, true, "the calls of a stack");
+#endif
+    }
+#endif
+
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+    // What modules of tools/lower ask of the store. Their heap: test/Lower.
+    static void Translated()
+    {
+        var store = new Store();
+        Memory memory = store.MemoryFor(
+            new Module(new Build().Type().Add(2, "m", "f", 0, 0).Add(2, "m", "m", 2, 1, 3, 5).Bytes())
+        );
+        Same(memory.Pages + " " + memory.Grow(3) + " " + memory.Grow(2), "3 -1 3", "a memory as a module wants it");
+        Same(store.MemoryFor(new Module(new Build().Type().Bytes())) == null, true, "a module that wants none");
+#if WASM_NO_FUNCTION_REFERENCES
+        byte[] calls = new Build()
+            .Type("r", "i")
+            .Type("", "i")
+            .Type("")
+            .Add(2, "h", "f", 0, 2)
+            .Add(4, Func, 0, 1)
+            .Function(0, null, 0x41, 0, 0x20, 0, 0x26, 0, 0x41, 0, 0x11, 1, 0)
+            .Export("f", 0, 1)
+            .Function(1, null, 0x41, 9)
+            .Export("nine", 0, 2)
+            .Function(2, null, 0x10, 0)
+            .Export("asks", 0, 3)
+            .Bytes();
+        Instance one = null;
+        int given = 0;
+        one = new Instance(new Module(calls), new Imports().Add("h", "f", ":", c =>
+            {
+                // So many that a look for those that nobody needs is due. Inside of a call it waits.
+                object[] all = new object[5000];
+                for (int i = 0; i < all.Length; i++)
+                    one.Store.Reference(all[i] = new object());
+                given = (int)one.Call("nine");
+                return 0;
+            }));
+        Same(one.Call("f", one.Function("nine").Address), 9, "a function that C# passes on");
+        foreach (long bad in new[] { 99999, -1 })
+            Same(End(() => one.Call("f", bad)), "Trap: not a reference to a function", "a number that is none: " + bad);
+        one.Call("asks");
+        Same(given, 9, "a call from the middle of one that gave out many things");
+#endif
+    }
+#endif
+
     // Calls in slices of time, and what a call that is over leaves behind.
     static void Slices()
     {
@@ -1558,6 +1758,12 @@ static class Program
         string own = Folder();
         byte[] module = new Build().Type().Bytes();
         var loader = new Loader(own, null);
+        // The check of a game may end in a trap for an older file: the game does not take that one.
+        string strict = Folder();
+        new Loader(strict, null).Keep("a", 5, module);
+        var asks = new Loader(strict, (n, version, b) => version != 5 ? true : throw new WasmTrap(TrapKind.Trap, "no"));
+        asks.Keep("a", 4, module);
+        Same(asks.Find("a") != null, true, "a check that ends in a trap");
         // Names that only look like those of devices.
         foreach (string name in new[] { "lpta", "coma", "lpt", "lpt12" })
             Same(loader.Find(name) == null, true, name);

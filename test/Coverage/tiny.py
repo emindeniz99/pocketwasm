@@ -69,7 +69,7 @@ make(core, TICKS)
 make(twice, TICKS + ";WASM_SECOND_SWITCH")
 
 PROGRAMS = {"random": ["Random/Program.cs", "Slices.cs"], "spec": ["Spec/Program.cs", "Slices.cs", "Safety/Build.cs"], "safety": ["Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "stacks": ["Stacks/Program.cs", "Stacks/Official.cs"],
-            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"]}
+            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "lower": ["Lower/Program.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"]}
 
 
 def program(name):
@@ -103,8 +103,8 @@ def random_modules():
     return made
 
 
-def fill(name):
-    return done(test / name / "run.sh", env={**os.environ, "FILL": "1", "TICKS": TICKS}).split()
+def fill(name, *more):
+    return done(test / name / "run.sh", *more, env={**os.environ, "FILL": "1", "TICKS": TICKS}).split()
 
 
 VERSIONS = ("2.0", "3.0", "own", "custom-page-sizes", "lime1")
@@ -112,10 +112,12 @@ with ThreadPoolExecutor(os.cpu_count()) as pool:
     jobs = [pool.submit(program, name) for name in PROGRAMS]
     unity, modules = pool.submit(package), pool.submit(random_modules)
     wasi, use, stacks, branches = pool.submit(fill, "Wasi"), pool.submit(fill, "Use"), pool.submit(fill, "Stacks"), pool.submit(fill, "Branches")
+    lower = pool.submit(fill, "Lower", "fill")
     official = [pool.submit(done, sys.executable, test / "Spec/prepare.py", v) for v in VERSIONS]
-    failed = [job.exception() for job in jobs + official + [unity, modules, wasi, use, stacks, branches] if job.exception()]
+    failed = [job.exception() for job in jobs + official + [unity, modules, wasi, use, stacks, branches, lower] if job.exception()]
     if failed:
         sys.exit("\n".join(map(str, failed)))
+    lower = Path(lower.result()[-1])
     modules, wasi, use, stacks, branches = modules.result(), wasi.result(), use.result(), stacks.result(), branches.result()
 say("built")
 
@@ -134,6 +136,10 @@ RUNS = [
     ("branches", "branches", [branches[-1], test / "Branches/cells.txt"], {"DOTNET_GCHeapHardLimit": "0x200000000"}),
     ("branches-memory", "branches", [branches[-1], test / "Branches/cells.txt", "memory"], {"DOTNET_GCHeapHardLimit": "0x20000000"}),
     ("wasi", "wasi", wasi, {}),
+    # Modules that tools/lower translated: their objects live in their memory, and the core cleans it.
+    ("lower", "lower", [lower / "objects-lowered.wasm", lower / "values.wasm"], {}),
+    *(("lower-" + m, "random", [lower / ("lowered-%s.modules" % m), "", "-lowered"], {}) for m in ("objects", "all")),
+    ("lower-spec", "spec", [lower / "lowered-3.0", "-lowered", "-known", test / "Lower/known.txt"], {}),
     *(("attack-" + p, "attack", [p, known], {}) for p in ("hosts", "slow", "memory", "steps", "repairs", "new")),
     *(("twice-spec-" + v, "spec", [cache / ("tests-" + v), "-known", work / "known.txt"], {"TWICE": "1"}) for v in ("2.0", "3.0", "own")),
     *(("twice-random-" + m.stem, "random", [m], {"TWICE": "1"}) for m in modules if m.stem != "damage"),

@@ -320,8 +320,11 @@ static class Program
         var tight = new Limits();
         Instance t = Make(tight);
         t.Call("wide", 132000);
+        t.Call("churn", 20);
         long most = tight.Bytes;
         tight.Bytes = t.Store.BytesUsed + 1000;
+        t.Call("lower.collect");
+        // Now pages that are free stand between the full ones.
         t.Call("lower.collect");
         tight.Bytes = most;
         t.Call("churn", 10000);
@@ -536,6 +539,47 @@ static class Program
                 m.WriteInt(0x104000 + 4 * (k % 50), Any());
             }
             Stands(() => x.Call("clean", 0, heap, random.Next(50), Any()));
+        }
+        // An array of references over two pieces that nobody wrote to, the second one in the middle: to look at them makes none, and what stands behind them is found.
+        var empty = new Instance(new Module(text), Lowered.AddTo(new Imports()), new Store());
+        Memory e = empty.Memory;
+        e.WriteInt(128, 13);
+        e.WriteInt(1024, 64 + 256 * 12);
+        for (int k = 1; k < 12; k++)
+            e.WriteInt(1024 + 4 * k, 65);
+        e.WriteInt(1024 + 4 * 12, 2);
+        e.WriteInt(0x144004, 1);
+        e.WriteInt(heap + 256, 0);
+        e.WriteInt(heap + 260, 45000);
+        e.WriteInt(heap + 264 + 4 * 44999, heap + (12 << 14) + 256 + 160 - 1);
+        e.WriteInt(heap + (12 << 14) + 256 + 160, 1);
+        long before = empty.Store.BytesUsed;
+        empty.Call("clean", 0, heap, 0, heap + 256 - 1);
+        Is("an object behind a piece that is not there", e.ReadInt(heap + (12 << 14) + 4) >> 20 & 1, 1);
+        Is("a piece that is not there", empty.Store.BytesUsed - before < 65536 ? 1 : 0, 1);
+        // One page of each kind, and a register that means the last cell of it, or the piece behind that, which is too short for one. Only the cell gets a mark. No kind has cells of values here.
+        for (int kind = 1; kind < 29; kind++)
+        {
+            Memory m = x.Memory;
+            int size = kind <= 8 ? kind * 8 : (kind - 1) % 4 + 5 << (kind - 1) / 4 + 2,
+                last = 256 + 0x3F00 / size * size;
+            m.WriteInt(128, 1);
+            m.WriteInt(164, 0);
+            m.WriteInt(176, 0);
+            m.WriteInt(1024, kind);
+            m.WriteInt(0x144000, 0);
+            foreach (int inside in new[] { last - size, last })
+            {
+                if (inside > 0x3FF8)
+                    continue;
+                m.WriteInt(heap + inside, 0);
+                x.Call("clean", 0, heap, 0, heap + inside - 1);
+                Is(
+                    "kind " + kind + ", a register with " + inside,
+                    m.ReadInt(heap + (inside >> 8 << 2)) >> (inside >> 3 & 31) & 1,
+                    inside < last ? 1 : 0
+                );
+            }
         }
         Is("the same number comes back", x.Call("unbox", x.Call("box", 23)), 23);
 #if !WASM_NO_GC

@@ -23,6 +23,13 @@ wasm-tools parse -o "$out/calls.wasm" - <<< '(module (import "game" "ask" (func 
 wasm-tools parse -o "$out/alone.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "stacks-1" "new" (func $new (param i32 i32) (result i32))) (import "stacks-1" "resume" (func $resume (param i32) (result i32))) (import "stacks-1" "suspend" (func $suspend))
   (memory (export "memory") 1) (data (i32.const 0) "one\ntwo\n") (table 1 funcref) (elem (i32.const 0) $task) (func $say (param i32) (drop (call $move (i32.const 1) (local.get 0) (i32.const 4) (i32.const 1) (i64.const -1))))
   (func $task (param i32) (call $say (local.get 0)) (call $suspend) (call $say (i32.add (local.get 0) (i32.const 4)))) (func (export "_start") (local $s i32) (local.set $s (call $new (i32.const 0) (i32.const 0))) (loop $l (br_if $l (i32.eqz (call $resume (local.get $s)))))))'
+# One that prints in other ways: without an end of the line, many lines, an error, 10,001 letters. The other one can only end.
+wasm-tools parse -o "$out/speaks.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (import "app" "open" (func (param i32 i32 i32 i32) (result i32))) (import "app" "exit" (func $exit (param i32)))
+  (memory (export "memory") 1) (data (i32.const 0) "last wordsa\nb\nc\nbad\n") (func $say (param i32 i32 i32) (drop (call $move (local.get 0) (local.get 1) (local.get 2) (i32.const 1) (i64.const -1))))
+  (func (export "words") (call $say (i32.const 1) (i32.const 0) (i32.const 10))) (func (export "ends") (call $say (i32.const 1) (i32.const 0) (i32.const 10)) (call $exit (i32.const 1)))
+  (func (export "lines") (call $say (i32.const 1) (i32.const 10) (i32.const 6))) (func (export "error") (call $say (i32.const 2) (i32.const 16) (i32.const 4)))
+  (func (export "long") (memory.fill (i32.const 100) (i32.const 120) (i32.const 10001)) (call $say (i32.const 1) (i32.const 100) (i32.const 10001))))'
+wasm-tools parse -o "$out/ends.wasm" - <<< '(module (import "app" "exit" (func $exit (param i32))) (memory (export "memory") 1) (func (export "_start") (call $exit (i32.const 1))))'
 # A program that is over at once, without _initialize, and a module with 40 long names.
 wasm-tools parse -o "$out/program.wasm" - <<< '(module (func (export "_start")))'
 wasm-tools parse -o "$out/names.wasm" - <<< "(module (func \$f) $(for i in {10..49}; do echo "(export \"a name of twenty $i\" (func \$f))"; done))"
