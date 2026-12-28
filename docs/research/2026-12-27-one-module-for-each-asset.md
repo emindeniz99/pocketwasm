@@ -48,3 +48,5 @@ A phone has not measured this.
 ## How it was checked
 
 `unity/Check/Program.cs` has the cases of the table, but for the unloaded asset and play without a domain reload: those are read from the code, because nothing here has a Unity editor. [faults.py](2026-12-27-one-module-for-each-asset/faults.py) plants six wrong ways to share, and the tests notice each: a new module for each copy, an import that changes nothing, one module for all assets, one for equal bytes, a wrong file that stays, and a `Make` that takes the browser's engine for all.
+
+On the core of the same night: `unity/check.sh`, `unity/Trial/check.sh` (23 parts), `test/check.sh core pages`, the host for events (504 tests, twice), the simulated world, and the attacks on events, orders and scripts. In `core` only `fuzz` ends with 1, because this machine has no C compiler for 32 bits; its other five targets are right.
