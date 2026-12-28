@@ -6,6 +6,36 @@ The programs are in [2026-12-28-second-review](2026-12-28-second-review): `./run
 
 Four parts were read by helpers that the reviewer started, each alone and without the earlier reports: saved files, HTTP with the Unity components, `WasmCore.Guests`, and the collector for translated modules. The reviewer ran each of their programs again before a finding came into this page.
 
+## In order of severity
+
+The findings below are grouped by the part they are in and numbered in the order they were written. This is the reviewer's ranking of them, worst first. A module means a plugin from a server; "in a shared store" means several of them in one `Store`, which the Unity component does not do by itself but a game may.
+
+**A module reaches or changes what the game did not give it (point 1, the worst class).**
+1. **#16** — `lower.box` hands a module a reference to a C# object of the store, or to another plugin's value; in Tiny too. Shown.
+2. **#17** — a module in a shared store reads the register values of other modules through `lower.clean`. Shown.
+3. **#6** — restoring one module's state changes a global of another that can never change, and shrinks its memory and table. Shown.
+4. **#11** — a file that passes for the packaged Lua engine writes to a global of another module. The write is shown; that a file can meet the 64-bit sum is only argued.
+5. **#13** — a blank line in the `Servers` list lets a module name any server. Shown with curl; needs the blank line.
+6. **#9** — with `WASM_NO_GC`, a forged saved state hands a module a C# object it never got. Shown.
+
+**A valid module gives a wrong result, or loses the player's things (points 5 and 6).**
+7. **#1** — after a script was stopped, an answer given before arrives again, and its reward with it. Shown.
+8. **#18** — a translated module loses a live object when a pause falls between its tail calls. Shown.
+9. **#19** — a translated module that is then compiled by `tools/to-csharp` loses live objects. Shown.
+
+**An accepted file makes a later start fail (point 7).**
+10. **#2** — a saved start this version wrote cannot be read back, and the read empties another module's memory. Shown.
+11. **#10** — keeping a version that is already kept deletes the one before it. Shown.
+
+**A module brings out an exception that is no `WasmTrap` (point 2).**
+12. **#5** — a script engine with other shapes than `guest.h`. **#7** — `SavedStart.Start` while a call is paused. **#8** — a script that keeps 12,500 objects. **#22** — a translated module re-exports a game import as `lower.slow`. All shown.
+
+**A module runs past its fuel, or holds memory the limits do not count (point 3).**
+13. **#3** — resuming a stack walks all stacks and barely pays. **#20** — a collection hands fuel back when `Limits.Fuel` is set high. **#12** — four million refused requests become four million warnings in a frame. **#14** — `RequestsAtOnce` counts only open requests. **#23** — a sweep step is 45 times a module step. All shown.
+
+**Smaller.**
+14. **#4** — the loader's mark stands for one of seven validator files, so two apps whose validators differ elsewhere share it. **#15** — after a stopped `wait`, each later `wait` traps. Both shown.
+
 ## Findings, the worst first
 
 ### 1. After a script was stopped, an answer that was given before arrives once more, and the reward with it
