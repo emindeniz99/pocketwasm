@@ -6,7 +6,7 @@
     <AssemblyName>fixes</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);WASM_SIGNATURES;WASM_GUESTS;UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER</DefineConstants>
+    <DefineConstants>$(DefineConstants);WASM_SIGNATURES;WASM_GUESTS;UNITY_5_3_OR_NEWER;GUEST_FILES;$(More);UNITY_2022_3_OR_NEWER</DefineConstants>
     <NoWarn>$(NoWarn);0649;0067;0414;0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>

@@ -10,7 +10,7 @@ for one in old repairs; do wasm-tools component wit "$out/files/$one.wit" > /dev
 cp -r "$here/rust" "$out/rust"; mkdir "$out/rust/wit"; cp "$out"/files/{old,repairs}.wit "$out/rust/wit/"
 RUSTFLAGS="-C link-arg=--export=__stack_pointer" CARGO_TARGET_DIR="$cache/repairs-rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$out/rust/Cargo.toml" >&2
 cp "$cache/repairs-rust/wasm32-unknown-unknown/release/repair.wasm" "$core"/plugins/guests/engines/{quickjs,lua}.wasm "$out/modules/"
-for one in later wrong; do wasm-tools parse "$here/$one.wat" -o "$out/modules/$one.wasm"; done
+for one in later wrong one; do wasm-tools parse "$here/$one.wat" -o "$out/modules/$one.wasm"; done
 "$core/test/Guests/python.sh" "$out/modules"; cp "$here"/repair.* "$out/modules/"
 [ -z "${FILL:-}" ] || { echo "$out/modules"; exit; }
 code=0; dotnet "$out/program/repairs.dll" "$out/modules" || code=1
@@ -25,6 +25,20 @@ sed -n '/^```js$/,/^```$/{/^```/!p}' "$core/docs/repairs.md" > "$out/one.js"; [ 
 echo 'repair("Shop.Price", (item, level) => item.worht.x)' > "$out/two.js"; pack two.js; live fixes 2 "$out/two.js.wasm" --percent 100; keep 2; live fixes --off; keep 3; live fixes --on; live fixes --back
 wasm-tools parse -o "$out/else.wasm" - <<< '(module (memory (export "memory") 1))'; live fixes 3 "$out/else.wasm" --percent 100; keep 4
 dotnet build "$here/live" "-p:Page=$page" -c Release -v q -nologo -clp:NoSummary -o "$out/fixes" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
+# The plugin in Rust of the page, for this game: repairs.wit has only the line of what it repairs, as the page says. And the Prepare that belongs to it.
+mkdir "$out/lines"; dotnet "$out/fixes/fixes.dll" files "$out/lines"; mkdir -p "$out/plugin/src" "$out/plugin/wit"; cp "$here"/rust/Cargo.* "$out/plugin/"; cp "$out"/lines/{old,repairs}.wit "$out/plugin/wit/"
+{ awk '/wit_bindgen::generate/ { on = 1 } on; /^}\);/ { exit }' "$here/rust/src/lib.rs"; echo 'use exports::guest::repairs::repairs::Guest; use guest::old::old; struct Plugin;'; sed -n '/^```rust$/,/^```$/{/^```/!p}' "$core/docs/repairs.md"; echo 'export!(Plugin);'; } > "$out/plugin/src/lib.rs"
+RUSTFLAGS="-C link-arg=--export=__stack_pointer" CARGO_TARGET_DIR="$cache/repairs-rust-page" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$out/plugin/Cargo.toml" >&2
+cp -r "$out/kit/live3" "$out/live5"; live() { node "$core/samples/live-game/publish.mjs" "$out/live5" "$@" > /dev/null; }; live fixes --on; live fixes 9 "$cache/repairs-rust-page/wasm32-unknown-unknown/release/repair.wasm" --percent 100; mv "$out/live5" "$out/kit/live5"
+mkdir "$out/page2"; cp "$page/Shop.cs" "$out/page2/"
+python3 - "$page/Fixes.cs" "$core/docs/repairs.md" > "$out/page2/Fixes.cs" <<'P'
+import re, sys
+fixes, page = (open(f, encoding="utf-8").read() for f in sys.argv[1:])
+new = re.search(r"```csharp\n(void Prepare.*?\n\}\n)```", page, re.S)[1]
+print(re.sub(r"\tvoid Prepare\(.*?\n\t\}\n", lambda m: new, fixes, flags=re.S))
+P
+dotnet build "$here/live" "-p:Page=$out/page2" "-p:More=PLUGIN" -c Release -v q -nologo -clp:NoSummary -o "$out/fixes2" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
+mkdir -p "$out/phone2/persistent"; (cd "$out/phone2" && dotnet "$out/fixes2/fixes.dll" "$out/kit") || code=1
 mkdir -p "$out/phone/persistent"; (cd "$out/phone" && dotnet "$out/fixes/fixes.dll" "$out/kit") || code=1
 # What the compiler says of marks that cannot be.
 dotnet build "$here/wrong" -c Release -v q -nologo -clp:NoSummary -o "$out/wrong" | sed -nE 's/.*(error|warning) (GUEST[0-9]+: .*) \[.*/\2/p' | LC_ALL=C sort -u > "$out/wrong.txt" || true

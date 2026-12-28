@@ -74,7 +74,27 @@ static class Tests
 
     static int Main(string[] a)
     {
+        if (a[0] == "files")
+        {
+            WasmCore.Generated.GuestFiles.Write(a[1]);
+            return 0;
+        }
         top = a[0];
+#if PLUGIN
+        // The same with the plugin in Rust of the page, and its Prepare.
+        Serve(5);
+        Begin();
+        Begin();
+        Is("a plugin repairs it", shop.Price(sword, 5), 1);
+        Is("and leaves what was right", shop.Price(sword, 1), 20);
+        Is("no report", Sent(), "");
+        Serve(3);
+        live.Look();
+        Frames();
+        Is("off", shop.Price(sword, 5), -20);
+        Console.WriteLine("a plugin with the kit: " + good + " right, " + bad + " wrong");
+        return bad == 0 ? 0 : 1;
+#else
         Is("the code of the app", shop.Price(sword, 5), -20);
         Serve(1);
         Begin();
@@ -105,5 +125,6 @@ static class Tests
         Is("is a fault of that version", Sent().Contains("\"version\":3"), true);
         Console.WriteLine("repairs with the kit: " + good + " right, " + bad + " wrong");
         return bad == 0 ? 0 : 1;
+#endif
     }
 }

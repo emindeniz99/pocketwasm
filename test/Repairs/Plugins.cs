@@ -90,6 +90,14 @@ static partial class Program
         Is("without that", repairs.Use("l", passed, last), false);
         Is("it is no repair here", Heard(), "l : this app has no method that a plugin calls shop-cost");
         Clean();
+        // It has one of the functions, as when its author left the other lines out of repairs.wit.
+        Module few = new Module(File.ReadAllBytes(Path.Combine(modules, "one.wasm")));
+        Is("a plugin for one method", repairs.Use("o", Plugin(few, last), last), true);
+        Is("has that one", repairs.By("Rules.Start") + repairs.By("Shop.Price"), "o");
+        var rules = new Rules();
+        rules.Begin();
+        Is("which does nothing", rules.Starts, 0);
+        Clean("o");
         // With other registers than the app has.
         Module wrong = new Module(File.ReadAllBytes(Path.Combine(modules, "wrong.wasm")));
         Is("a plugin with another form", repairs.Use("w", Plugin(wrong, last), last), false);
