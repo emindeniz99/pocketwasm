@@ -237,6 +237,7 @@ static partial class Program
                 "localhost:65535 > https://localhost:65535",
                 "3com > https://3com",
                 "1.example > https://1.example",
+                "a.0b > https://a.0b",
                 "127.0.0.1:8080 > https://127.0.0.1:8080",
                 "255.0.10.200 > https://255.0.10.200",
                 "[::1]:99 > https://[::1]:99",
