@@ -7,6 +7,8 @@
 1. **Who gets the gain.** A faster core reaches only apps that are built after it. A faster `quickjs.wasm`, or a script that a server prepares better, also reaches the apps that are on phones already, and adds nothing to them. So the core comes before the release, and the guests have time.
 2. **Who feels it.** In an event [the main loop had 14 to 37 % of the time](2026-12-27-where-an-event-goes.md), so 5 % fewer cells are 1 or 2 % there. Speed of the loop is for scripts that work in each frame. For those [Fast JavaScript](../script-host.md#make-scripts-fast) exists, 4.5 times as fast for 201 KB. wasm3, the fastest other interpreter that we measured, takes [0.76 of our time](2026-12-27-speed.md) for scripts.
 
+**Later the same evening:** Fast JavaScript and Fast Lua go out of the package before the first release, because the C# in the app and a file from a server have to be the very same engine. So the speed of the interpreter itself counts for more than this page says, and trials 1 and 2 are worth more too.
+
 ## The list
 
 | Idea | What we know | Judgement |
