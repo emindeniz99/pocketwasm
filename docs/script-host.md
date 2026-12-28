@@ -17,8 +17,7 @@
 
 ```csharp
 var scripts = new ScriptHost().Give(game);
-Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module); // QuickJS and Python ask WASI for the time
-var engine = new Instance(module, imports);
+var engine = new Instance(module, scripts.AddTo(new Imports())); // the engines ask for nothing else
 engine.Call("_initialize"); // not for Python, which comes started
 scripts.First(engine);
 
@@ -100,13 +99,15 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 | | JavaScript | Lua | Python |
 |---|---|---|---|
 | Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
-| File | 813 KB, 308 zipped | 260 KB, 103 zipped. `LUA_OPT=-Os` makes 206, 92 zipped | 8,614 KB, 2,994 zipped |
-| Needs | WASI, for the time | the part *Exceptions* | WASI |
+| File | 813 KB, 308 zipped | 276 KB, 108 zipped | 8,621 KB, 2,994 zipped |
+| Parts of the core that it needs | none | none | none |
 | Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
 | Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
-| the same, [its busy functions as C#](#make-scripts-fast) | 8.1 ms, 205 KB more in the app | 4.3 ms, 178 KB | 8.8 ms, 450 KB |
+| the same, [its busy functions as C#](#make-scripts-fast) | 8.1 ms, 205 KB more in the app | 4.3 ms, 181 KB | 8.8 ms, 450 KB |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
+
+**They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, give your own function after `AddTo`: `imports.Add("guest", "time", "i:l", c => nanoseconds)`. An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
 
@@ -144,7 +145,7 @@ A record costs as much as four to eleven calls with numbers, for each field cros
 | **99 %** | 201 | 4.5 | 2.8 | 176 | 4.9 | 3.4 |
 | 100 % | 482 | 4.4 | 2.7 | 336 | 4.9 | 3.5 |
 
-Times as fast, IL2CPP on a PC, and KB of the download. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md#with-the-faster-quickjs).
+Times as fast, IL2CPP on a PC, and KB of the download. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md#with-the-faster-quickjs). The Lua of 2026-12-28 needs no exceptions, and its row of 99 % is [171 KB and as fast](research/2026-12-28-a-new-project-with-scripts.md#speed); nobody measured its other rows again.
 
 **Your own scripts may keep other functions busy.** Then build with `WASM_PROFILE`, play, write `instance.Profile()` into a file, and give it to [tools/to-csharp](../tools/to-csharp/README.md) with the engine. Attach your class before the instance is made, and the tick's one stays away. Scripts have to call your class in that time: a profile without calls leaves the way to C# interpreted.
 

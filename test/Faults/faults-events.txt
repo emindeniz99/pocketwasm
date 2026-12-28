@@ -9,3 +9,18 @@ an address may not have a z
 samples/scripts/host/EventHost.cs
 < c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0'
 > c >= 'a' && c < 'z' || c >= 'A' && c <= 'Z' || c >= '0'
+
+a player shares a picture that is not there
+samples/scripts/host/EventOutside.cs
+< if (picture != null && !Has(picture))
+> if (false)
+
+a touch on a thing in the scene is no touch
+samples/scripts/host/EventStage.cs
+< return; Touch(); var answer = new Answer
+> return; var answer = new Answer
+
+a thing in the scene can be touched only once
+samples/scripts/host/EventStage.cs
+< touches--; isPressed = false;
+> touches--;

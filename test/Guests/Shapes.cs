@@ -61,7 +61,10 @@ namespace Tests
             Module[] both = { new Module(file), new Module(spoiled) };
             for (int i = 0; i < 400; i++)
             {
-                Imports imports = new Wasi().AddTo(new Kinds().AddTo(new Imports()), both[i % 2]);
+                Imports imports = new Kinds().AddTo(new Imports());
+#if !WASM_NO_WASI
+                new Wasi().AddTo(imports, both[i % 2]);
+#endif
 #if !WASM_NO_LOWERED && !WASM_NO_PIECES
                 WasmCore.Lowered.AddTo(imports);
 #endif

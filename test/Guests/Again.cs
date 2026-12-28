@@ -276,8 +276,10 @@ namespace Tests
                 {
                     if (partner == null)
                     {
+#if !WASM_NO_SNAPSHOTS
                         state = play.Engine.Save();
                         disk = now.Copy();
+#endif
                     }
                 }
                 else if (what < 98)

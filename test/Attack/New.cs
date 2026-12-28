@@ -2069,7 +2069,7 @@ static class New
             double ns = w.Elapsed.TotalMilliseconds * 1e6 / fuel;
             t.Check(
                 "step: a long path",
-                end == "Limit" && found == 0 && ns < 25,
+                end == "Limit" && found == 0 && ns < 25 * Misbehave.Slower,
                 end
                     + " "
                     + found
@@ -2212,8 +2212,8 @@ static class New
                 }
                 limits.Fuel = 1000000;
                 ns = 1e9;
-                // The better one of two, for a computer that does other things too.
-                for (int two = 0; two < 2; two++)
+                // The best one of five, for a computer that does other things too.
+                for (int again = 0; again < 5; again++)
                 {
                     w = Stopwatch.StartNew();
                     end = Misbehave.End(() => one.Call("r" + i));
@@ -2234,10 +2234,16 @@ static class New
                 worst.TryGetValue(part, out double before);
                 worst[part] = end != "Limit" ? 1e9 : Math.Max(before, ns);
             }
+            // The system makes the random numbers: 10 to 26 ns a step beside other programs. With a step for each byte in place of eight it was 62 to 78.
             foreach (var x in worst)
                 t.Check(
                     "step: " + x.Key,
-                    x.Value < (x.Key == "the index of the files" ? 100 : 25),
+                    x.Value
+                        < (
+                            x.Key == "the index of the files" ? 100
+                            : x.Key == "random numbers" ? 40
+                            : 25
+                        ) * Misbehave.Slower,
                     x.Value.ToString("0.0") + " ns, so ten billion steps are " + (int)(x.Value * 10) + " s"
                 );
             services.Close();

@@ -9,7 +9,9 @@ case "${1:-}" in ''|-*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; e
 here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../.." && pwd)"; test="$project/test"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"
 "$test/needs.sh" clang wasm-ld ninja llvm-size llvm-strip ld.lld wasm-tools cargo
 [ ! -e "$1" ] || { echo "$1 is there already" >&2; exit 1; }
-mkdir -p "$1/Assets/Trial/Editor" "$1/Assets/StreamingAssets" "$1/Assets/Resources/trial" "$1/Assets/Resources/events" "$1/Packages" "$cache"; to="$(cd "$1" && pwd)"; work="$(mktemp -d "$cache/trial.XXXX")"
+mkdir -p "$1/ProjectSettings" "$1/Assets/Trial/Editor" "$1/Assets/StreamingAssets" "$1/Assets/Resources/trial" "$1/Assets/Resources/events" "$1/Packages" "$cache"; to="$(cd "$1" && pwd)"; work="$(mktemp -d "$cache/trial.XXXX")"
+# The package gives a new project the ticks of Tiny. With this file it leaves them to defines.txt.
+echo "The ticks are those of Assets/Trial/defines.txt." > "$to/ProjectSettings/WebAssembly.txt"
 commit="$(git -C "$project" log -1 --format='%h of %cs' 2> /dev/null || echo unknown)"; [ -z "$(git -C "$project" status --porcelain -- "$project" 2> /dev/null)" ] || commit="$commit, with changes"
 
 if [ -n "${TINY:-}" ]; then

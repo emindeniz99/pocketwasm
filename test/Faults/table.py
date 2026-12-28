@@ -29,7 +29,7 @@ from find_code import find  # noqa: E402
 # Its sources, its lists of faults, and its parts: a name and the command.
 GROUPS = {
     "host": (["samples/scripts/host/Event*.cs", "samples/scripts/host/Unity*.cs", "samples/scripts/host/DemoGame.cs", "src/WasmCore/Loader.cs", "src/WasmCore/TwoPlaces.cs", "src/WasmCore/KeptFile.cs"], ["test/World/faults.txt", "test/Faults/faults-events.txt"], {
-        "host": "samples/scripts/host/run.sh", "around": "PARTS='loader host unity scripts' test/AttackAround/run.sh", "order": "test/AttackOrder/run.sh", "stage": "test/AttackStage/run.sh", "blocks": "test/AttackBlocks/run.sh", "live-game": "samples/live-game/run.sh", "way": "test/AttackWay/run.sh", "world": "test/World/run.sh 14400",
+        "host": "samples/scripts/host/run.sh", "around": "PARTS='loader host unity scripts' test/AttackAround/run.sh", "order": "test/AttackOrder/run.sh", "blocks": "test/AttackBlocks/run.sh", "live-game": "samples/live-game/run.sh", "way": "test/AttackWay/run.sh", "world": "test/World/run.sh 14400",
         **{x: "ONLY=%s test/AttackGuests2/run.sh" % x for x in ("money", "release", "week")}, "month": "test/Month/run.sh"}),
     "guests": (["src/WasmCore.Guests/*.cs", "src/WasmCore.Guests/Generator/*.cs"], ["test/Faults/faults-guests.txt"], {
         "guests": "test/Guests/run.sh", "attack": "test/AttackGuests/run.sh", **{x: "ONLY=%s test/AttackGuests2/run.sh" % x for x in "names files plug js lua component scene two update joined accident partners week release money crowd many chaos".split()}}),

@@ -39,7 +39,7 @@ namespace Tests
             var module = new Module(file);
             var scripts = new ScriptHost().Give(new Kinds());
             var store = new Store(new Limits { Bytes = 64 << 20 });
-            var engine = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module), store);
+            var engine = new Instance(module, scripts.AddTo(new Imports()), store);
             if (engine.Export("_initialize") != null)
                 engine.Call("_initialize");
             scripts.First(engine);

@@ -193,7 +193,11 @@ namespace Tests
         static Instance Start(Module module, Scene scene, byte[]? state = null)
         {
             Imports imports = scene.AddTo(new Imports(), new GuestHost { MostObjects = 300 });
-            return state == null ? new Instance(module, imports) : Instance.Continue(state, module, imports);
+#if !WASM_NO_SNAPSHOTS
+            if (state != null)
+                return Instance.Continue(state, module, imports);
+#endif
+            return new Instance(module, imports);
         }
 
         public static void Plugins(byte[] file)
@@ -248,10 +252,13 @@ namespace Tests
                 typeof(Hero).GetMethod("GuestAlive") == null,
                 "a class whose objects cannot be destroyed has a look for that"
             );
+#if !WASM_NO_SNAPSHOTS
             Numbers(module);
+#endif
         }
 
         // A number means the object that it was given for, or nobody: after a drop, after a state is brought back, and in the next game.
+#if !WASM_NO_SNAPSHOTS
         static void Numbers(Module module)
         {
             var scene = new Scene();
@@ -380,5 +387,6 @@ namespace Tests
                 Same(guest.Call("hp", one.Key), (long)one.Value, "a foe that stayed");
             Is(held.Count > 100, "foes that stayed: " + held.Count);
         }
+#endif
     }
 }

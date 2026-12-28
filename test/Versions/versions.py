@@ -48,7 +48,7 @@ def make(out, name, ticks, changes):
     to = out / name.replace(" ", "-").replace("'", "")
     copy = to / "core"
     for one in ["src", "plugins/guests", "plugins/files", "bench", "tools"]:
-        shutil.copytree(core / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "node_modules", "target", "to-csharp", "scripts", "lower"))
+        shutil.copytree(core / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "node_modules", "target", "to-csharp", "scripts"))
     (copy / "test/Versions").mkdir(parents=True)
     shutil.copytree(core / "tools/scripts/csharp", copy / "tools/scripts/csharp")
     for one in ["App.cs", "versions.csproj"]:

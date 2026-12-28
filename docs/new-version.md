@@ -104,7 +104,7 @@ ScriptHost Start(string file)
 {
     var scripts = new ScriptHost().Give(game);
     var store = new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 });
-    var instance = new Instance(engine, new Wasi().AddTo(scripts.AddTo(new Imports()), engine), store);
+    var instance = new Instance(engine, scripts.AddTo(new Imports()), store);
     instance.Call("_initialize");
     scripts.First(instance);
     scripts.Remember();

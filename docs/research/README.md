@@ -4,11 +4,13 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 ## 2026-12-28
 
+- [A new project with scripts](2026-12-28-a-new-project-with-scripts.md)
 - [A night on a phone](2026-12-28-a-night-on-a-phone.md)
 - [What the 69 KB of the bare core are](2026-12-28-inside-the-core.md)
 - [Which lines went, and what they decided in other builds](2026-12-28-lines-that-went.md)
 - [A second independent review](2026-12-28-second-review.md)
 - [The first second of an event, and what stays in memory](2026-12-28-the-first-second.md)
+- [The last run on two devices](2026-12-28-the-last-run-on-two-devices.md)
 - [What other platforms give a module, and what we leave out](2026-12-28-what-others-give.md)
 - [Where a translated module's references lie](2026-12-28-where-references-lie.md)
 - [Which file it is](2026-12-28-which-file-it-is.md)
@@ -85,6 +87,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A stranger follows the guides](2026-12-26-a-stranger-follows-the-guides.md)
 - [One app that tries the engine on a phone](2026-12-26-app-for-phones.md)
 - [Programs for threads, on one: what works, and what it costs](2026-12-26-atomics.md)
+- [Attacks on groups 7 and 8 of the building blocks, 2026-12-26](2026-12-26-attack-on-the-stage.md)
 - [Attacks on what stands around the core](2026-12-26-attacks-around.md)
 - [Attacks on the building blocks for events](2026-12-26-attacks-on-the-building-blocks.md)
 - [Attacks on the converters of components](2026-12-26-attacks-on-the-converters.md)
