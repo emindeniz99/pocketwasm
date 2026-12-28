@@ -1,0 +1,46 @@
+;; Several calls that share one Stacks, for Share.cs: "goes" of plugins/components/join/tasks.c, as small as it can be. Each call makes a task and lets all tasks go on until its own is over.
+(module
+  (import "stacks-1" "new" (func $new (param i32 i32) (result i32)))
+  (import "stacks-1" "resume" (func $resume (param i32) (result i32)))
+  (import "stacks-1" "suspend" (func $suspend))
+  (import "stacks-1" "wait" (func $wait))
+  (import "" "ask" (func $ask (param i32 i32) (result i32)))
+  (import "" "lets" (func $lets (param i32) (result i32)))
+  (table funcref (elem $task))
+  ;; 16 bytes for each task: its state, its stack and its two answers. 0: none, 1: ready, 2: waits for the game, 3: over, 4: it runs, or a trap took it.
+  (memory (export "memory") 1)
+  (global $most i32 (i32.const 16))
+  (func $task (param $t i32) (local $at i32)
+    (local.set $at (i32.shl (local.get $t) (i32.const 4)))
+    (if (call $lets (local.get $t)) (then (call $suspend)))
+    (i32.store offset=8 (local.get $at) (call $ask (local.get $t) (i32.const 1)))
+    (if (call $lets (local.get $t)) (then (call $suspend)))
+    (i32.store offset=12 (local.get $at) (call $ask (local.get $t) (i32.const 2)))
+    (i32.store (local.get $at) (i32.const 3)))
+  ;; Goes on with one. Whether it did.
+  (func $go (param $t i32) (result i32) (local $at i32) (local $how i32)
+    (local.set $at (i32.shl (local.get $t) (i32.const 4)))
+    (i32.store (local.get $at) (i32.const 4))
+    (local.set $how (call $resume (i32.load offset=4 (local.get $at))))
+    (if (i32.eqz (local.get $how)) (then (i32.store (local.get $at) (i32.const 1))))
+    (if (i32.eq (local.get $how) (i32.const 2)) (then (i32.store (local.get $at) (i32.const 2))))
+    (i32.ne (local.get $how) (i32.const 2)))
+  ;; The first one that is ready, or else all that wait for the game. Whether anybody could.
+  (func $turn (result i32) (local $t i32) (local $went i32)
+    (loop $l
+      (if (i32.eq (i32.load (i32.shl (local.get $t) (i32.const 4))) (i32.const 1)) (then (return (call $go (local.get $t)))))
+      (br_if $l (i32.lt_u (local.tee $t (i32.add (local.get $t) (i32.const 1))) (global.get $most))))
+    (local.set $t (i32.const 0))
+    (loop $l
+      (if (i32.eq (i32.load (i32.shl (local.get $t) (i32.const 4))) (i32.const 2)) (then (local.set $went (i32.or (local.get $went) (call $go (local.get $t))))))
+      (br_if $l (i32.lt_u (local.tee $t (i32.add (local.get $t) (i32.const 1))) (global.get $most))))
+    (local.get $went))
+  (func (export "goes") (param $t i32) (result i32 i32) (local $at i32)
+    (local.set $at (i32.shl (local.get $t) (i32.const 4)))
+    (i32.store offset=4 (local.get $at) (call $new (i32.const 0) (local.get $t)))
+    (i32.store (local.get $at) (i32.const 1))
+    (block $over (loop $l
+      (br_if $over (i32.eq (i32.load (local.get $at)) (i32.const 3)))
+      (if (i32.eqz (call $turn)) (then (call $wait)))
+      (br $l)))
+    (i32.load offset=8 (local.get $at)) (i32.load offset=12 (local.get $at))))

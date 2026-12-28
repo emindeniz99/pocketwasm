@@ -10,6 +10,10 @@ sealed class Tests
         wrong,
         expected;
 
+    // SLOW=1: names each test before which more than 0.3 seconds went by.
+    readonly System.Diagnostics.Stopwatch clock =
+        Environment.GetEnvironmentVariable("SLOW") == null ? null : System.Diagnostics.Stopwatch.StartNew();
+
     // Each line of the file: the part, the name of the test up to the first " | ", and the cause.
     public Tests(string file, string part)
     {
@@ -44,6 +48,12 @@ sealed class Tests
     public void Check(string name, bool good, string what = "")
     {
         count++;
+        if (clock != null)
+        {
+            if (clock.ElapsedMilliseconds > 300)
+                Console.WriteLine("SLOW " + clock.ElapsedMilliseconds / 1000.0 + " s: " + name);
+            clock.Restart();
+        }
         bool isKnown = known.Remove(name);
         if (good && !isKnown)
             return;

@@ -4,6 +4,7 @@
   (import "stacks-1" "resume" (func $resume (param i32) (result i32)))
   (import "stacks-1" "suspend" (func $suspend))
   (import "stacks-1" "wait" (func $wait))
+  (import "stacks-1" "end" (func $end (param i32)))
   (table 2 funcref)
   (elem (i32.const 0) $sleeps $wakes)
   (memory (export "memory") 1 1 shared)
@@ -12,6 +13,12 @@
     (i32.store (i32.add (i32.const 16) (i32.mul (local.get 0) (i32.const 4)))
       (i32.add (i32.const 10) (memory.atomic.wait32 (i32.const 0) (i32.const 0) (if (result i64) (i32.eq (local.get 0) (i32.const 2)) (then (i64.const 5000)) (else (i64.const -1)))))))
   (func $wakes (param i32) (i32.store (i32.const 32) (memory.atomic.notify (i32.const 0) (local.get 0))))
+  ;; Two sleep, and the first ends. So one wake-up is for the second: 10 for it, and 1 when it came to its end.
+  (func (export "ends") (result i32) (local $a i32) (local $b i32)
+    (local.set $a (call $new (i32.const 0) (i32.const 5))) (local.set $b (call $new (i32.const 0) (i32.const 6)))
+    (drop (call $resume (local.get $a))) (drop (call $resume (local.get $b)))
+    (call $end (local.get $a))
+    (i32.add (i32.mul (memory.atomic.notify (i32.const 0) (i32.const 1)) (i32.const 10)) (call $resume (local.get $b))))
   ;; Three sleep, the third for a time. One wakes the first of them, a later one the next. The turns that each took, as digits.
   (func (export "f") (result i32) (local $a i32) (local $b i32) (local $c i32) (local $r i32)
     (local.set $a (call $new (i32.const 0) (i32.const 0))) (local.set $b (call $new (i32.const 0) (i32.const 1))) (local.set $c (call $new (i32.const 0) (i32.const 2)))

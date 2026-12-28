@@ -1,0 +1,7 @@
+<Project>
+  <!-- WASM_OBJ: a folder for what .NET builds between, instead of obj beside the source. test/check.sh gives each of its parts one, so that they build side by side and a second run builds nothing again. -->
+  <PropertyGroup Condition="'$(WASM_OBJ)' != ''">
+    <BaseIntermediateOutputPath>$(WASM_OBJ)/$(MSBuildProjectName)-$([MSBuild]::StableStringHash('$(MSBuildProjectDirectory)'))/</BaseIntermediateOutputPath>
+    <DefaultItemExcludes>$(DefaultItemExcludes);obj/**;bin/**</DefaultItemExcludes>
+  </PropertyGroup>
+</Project>

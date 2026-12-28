@@ -7,7 +7,7 @@
     <LangVersion>9.0</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
     <DefineConstants>$(DefineConstants);$(Ticks);TRANSLATED</DefineConstants>
-    <IntermediateOutputPath Condition="'$(Ticks)' != ''">obj/$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
+    <IntermediateOutputPath Condition="'$(Ticks)' != ''">$(BaseIntermediateOutputPath)$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <!-- What waits: the tests of the core itself, with translated modules. -->

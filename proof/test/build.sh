@@ -6,8 +6,8 @@ out="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/proof/$(echo "$core" | sha256
 clang -shared -fPIC -O1 -Wall -Werror "$here/disk.c" -o "$out/disk.so" -ldl
 [ -d "$own/tools/scripts/node_modules/jz" ] || npm ci --prefix "$own/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
 cp "$own/samples/scripts/game.d.ts" "$around/modules/host/greedy.ts" "$out/"; node "$own/tools/scripts/build.mjs" "$out/greedy.ts" -o "$out/greedy.wasm" > "$out/log.txt" 2>&1 || { cat "$out/log.txt" >&2; exit 1; }
-wasm-tools parse "$here/asks.wat" -o "$out/asks.wasm"
-host="$core/samples/scripts/host"; printf '%s\n' "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs "$core/unity/Components/WasmFile.cs" "$host"/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$around/HostStub.cs" "$here"/{Play,Walk}.cs > "$out/sources.txt"
+for one in asks share; do wasm-tools parse "$here/$one.wat" -o "$out/$one.wasm"; done
+host="$core/samples/scripts/host"; printf '%s\n' "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs "$core/unity/Components/WasmFile.cs" "$host"/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$around/HostStub.cs" "$here"/{Play,Walk,Share}.cs > "$out/sources.txt"
 cat > "$out/play.csproj" <<P
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
