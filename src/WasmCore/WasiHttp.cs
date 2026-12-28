@@ -497,7 +497,8 @@ namespace WasmCore
                     news = false;
                     return 0;
                 }
-                if (waits != null)
+                // One whose call was stopped waits no more.
+                if (waits != null && !waits.IsOver)
                     throw new WasmTrap(TrapKind.Trap, "one program waits twice");
                 waitsUntil = After(c.Long(0) / 1e9);
                 waits = c.Wait();

@@ -330,6 +330,8 @@ without close: accepted 4
 
 ### 15. After the game stopped a call that stood in `wait`, each later `wait` traps
 
+**Repaired:** a `Pending` knows when its call is over, stopped, trapped or given up as a stack, and then `wait` lets the next one in.
+
 **What goes wrong.** `waits` stays set when the paused call is stopped. Each `wait` after it ends with "one program waits twice", until an answer comes, the time of the first one is over or the game calls `Clear`.
 
 **Point 4**, small: a stopped call harms what runs later. A game that uses `WasiHttp` itself and calls `Execution.Stop()` gets there; no way through `WasmBehaviour` was found.

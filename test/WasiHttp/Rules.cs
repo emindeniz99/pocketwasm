@@ -176,6 +176,22 @@ static partial class Program
             "WasmTrap one program waits twice",
             "two that wait for all"
         );
+        // The game stops the first one, and later ones wait as if it had never been there: a time that is short, and an answer.
+        var last = new Raw(module, rules());
+        Execution stopped = last.I.Begin("wait", long.MaxValue);
+        stopped.Run(1000);
+        stopped.Stop();
+        Execution next = last.I.Begin("wait", 1000);
+        string went = next.Run(1000) + " " + next.IsWaiting;
+        System.Threading.Thread.Sleep(2);
+        last.Http.Update();
+        went += " " + next.Run(1000);
+        last.Send(last.I.Call("open"), "GET" + rest + "/\n");
+        next = last.I.Begin("wait", long.MaxValue);
+        went += " " + next.Run(1000);
+        last.Answers[0](null);
+        last.Http.Update();
+        Same(went + " " + next.Run(1000), "False True True False True", "waiting behind a call that was stopped");
         // One that waits for a single request goes on when somebody else closes that.
         id = raw.I.Call("open");
         Execution single = raw.I.Begin("answer", id);

@@ -190,6 +190,11 @@ WasmCore/WasiHttp.cs
 < one.Until <= now
 > one.Until < 0
 
+http: a call that was stopped waits on
+WasmCore/WasiHttp.cs
+< waits != null && !waits.IsOver
+> waits != null
+
 http: a wait misses an answer that came before it
 WasmCore/WasiHttp.cs
 < news || c.Long(0) <= 0
