@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# il2cpp.sh [spec|random|safety|phones|stacks|use|wasi|components|programs|http|more|converter|tasks|guests|open-door|lower|later|extism|languages|web...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, languages, which runs what test/Languages/run.sh built, and web: the official tests of 3.0 in Chromium, built with Unity's own emscripten and without the checks, as a game for WebGL, the limits of the stack there, what a page has room for (Page/run.sh), and modules in the browser's own engine (Browser/web.sh). It needs Playwright, and for the stack of an iPhone jsc (Ubuntu: libjavascriptcoregtk-bin).
+# il2cpp.sh [spec|random|safety|phones|stacks|use|wasi|components|programs|http|more|converter|tasks|guests|repairs|open-door|lower|later|extism|languages|web...]: the tests as programs that Unity's il2cpp makes, for Linux: faults that .NET hides show there. Without a name: all but extism, which needs cargo and go, languages, which runs what test/Languages/run.sh built, and web: the official tests of 3.0 in Chromium, built with Unity's own emscripten and without the checks, as a game for WebGL, the limits of the stack there, what a page has room for (Page/run.sh), and modules in the browser's own engine (Browser/web.sh). It needs Playwright, and for the stack of an iPhone jsc (Ubuntu: libjavascriptcoregtk-bin).
 # What it needs and where it writes: bench/README.md. TICKS: the parts of the core, all of them without it. OPT: -O3 or -Os. ARCH: x64, or arm64, which qemu runs, some 20 times slower.
 # SAFETY: the parts of safety, "callbacks edges attacks" without it.
 # CHECKS=off: as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is, without the checks of arrays and of null that a class does not ask for. Then a fault is a write outside of an array, so it also looks through the C++.
@@ -9,10 +9,10 @@ here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../bench/common.sh"; "$bench/uni
 [ "${ARCH:-x64}" = x64 ] || export SLOWER=20
 cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; export OPT="${OPT:--O3}"
 ticks="${TICKS-WASM_SIGNATURES}"
-[ $# -gt 0 ] || set -- spec random safety phones stacks use wasi components programs http more converter tasks guests lower later open-door
+[ $# -gt 0 ] || set -- spec random safety phones stacks use wasi components programs http more converter tasks guests repairs lower later open-door
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
 program() { # NAME FOLDER: prints the folder of the program
-  { echo "-define:$ticks"; sources "$here/$2" | grep -v -e /programs/ -e /wrong/ -e /page/; case $1 in objects) echo "-define:TRANSLATED"; echo "$here/Safety/Atomics.cs"; echo "$here/Safety/Build.cs" ;; use | together) echo "$here/Safety/Build.cs" ;; wasi) echo "$here/Safety/Build.cs"; echo "$here/../plugins/files/RealFolder.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" ;; more) sources "$here/../plugins/components/host" ;; guests) generator ;; programs) echo "$here/Wasi/Raw.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
+  { echo "-define:$ticks"; sources "$here/$2" | grep -v -e /programs/ -e /wrong/ -e /page/; case $1 in objects) echo "-define:TRANSLATED"; echo "$here/Safety/Atomics.cs"; echo "$here/Safety/Build.cs" ;; use | together) echo "$here/Safety/Build.cs" ;; wasi) echo "$here/Safety/Build.cs"; echo "$here/../plugins/files/RealFolder.cs" ;; extism) echo "$here/Safety/Build.cs"; sources "$here/../plugins/extism" ;; languages) echo "$here/Safety/Build.cs"; sources "$here/../plugins/languages" ;; http) echo "$here/Safety/Build.cs"; sources "$here/../plugins/components/host" ;; more) sources "$here/../plugins/components/host" ;; guests) generator ;; repairs) generator; echo "$here/../samples/repairs/Repairs.cs"; ls "$made"/*.cs ;; programs) echo "$here/Wasi/Raw.cs" ;; random) echo "$here/Slices.cs" ;; spec) echo "$here/Slices.cs"; echo "$here/Safety/Build.cs" ;; esac; } > "$dll/$1.rsp"
   il2cpp "test-$1" "$dll" "@$dll/$1.rsp" Experimental
 }
 # The main loop that phones have: LoopTwice.cs.
@@ -57,6 +57,8 @@ one() { # NAME: one kind of test
       [[ "$ticks" = *WASM_NO_GC* || "$ticks" = *WASM_NO_EXCEPTIONS* ]] || run "$app" official "$(FILL=1 env -u FLAGS "$here/Stacks/proposal.sh" 2> /dev/null)" || code=1 ;;
     use) app="$(program use Use)"; run "$app" "$(FILL=1 env -u FLAGS "$here/Use/run.sh")" || code=1 ;;
     components | programs | http | more) ticks="$ticks;WASM_COMPONENTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" ;;&
+    # TIME=time: what a call costs, with MANY marked functions.
+    repairs) ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; made="$(FILL=1 "$here/Repairs/run.sh")"; app="$(program repairs Repairs)"; run "$app" "$made" ${TIME:-} || code=1 ;;
     # Then once more with the engines for JavaScript and Lua as C#.
     guests) all="$(FILL=1 env -u FLAGS "$here/Guests/run.sh" | tail -1)"; for more in "" ";WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; do (ticks="$ticks;WASM_GUESTS$more"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$all") || code=1; done
       # As a new project of Unity has them.

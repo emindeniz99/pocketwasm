@@ -121,12 +121,11 @@ What is settled and why. Change this page before the code that it describes.
 - **Saving, calls that wait and the loader have a model in TLA+** (2026-12-27), [proof](../proof/README.md), because an app in a shop cannot be repaired from a server. A model says nothing about the C# by itself. So each step names its line, and the real program goes the same ways: that found a fault that the model did not have.
 - **What is read is flushed before anything rests on it** (2026-12-27). A file that can be read is not on the disk for certain when the app before this one was ended. `Write` flushes the good file before the other place goes. A second flush in each save costs 5 % of its time on ext4; to remember which files are certain would cost more code and could be wrong with two copies of a game.
 
-- **The door to the whole game is a file to copy, `unity/Samples/OpenDoor`** (2026-12-28), and no tick. Whoever has it gives a guest all rights of the app, so nobody shall have it by a tick set one day. [What was measured](research/2026-12-28-the-open-door.md).
-  - *A class with `[Guest]`,* and not functions by hand: scripts and compiled plugins have it with one text, and the generator writes the checks.
-  - *A list of what is open.* A list of what is closed forgets the next assembly. Members count by the type that made them, so `GetType()` leads nowhere.
-  - *A value is a record with five fields, one of them set.* A type of its own for each kind would be faster and would make ten methods of three. For something in each frame there is `[Guest]`.
-  - *`link.xml` names types of Unity one by one.* All of the core module is 2.1 MB more, zipped.
-  - *A callback has exactly the arguments that the game's delegate has.* .NET refuses another one, il2cpp takes it and ends the app at its first call.
+- **A function that can be repaired has a line for it in the game's code** (2026-12-28), and the class behind it is a file to copy, some 190 lines with their comments. A larger form was built first, with an attribute, typed arguments and `old(...)`, and taken out again: 1,000 lines to keep for years, for a rare day. [Three forms, measured](research/2026-12-28-repairs.md). xLua changes the assemblies in Unity's build in place of the line, which no part of ours does. [What is left out](repairs.md#left-out)
+- **The door to classes of the game by their names is a file to copy, `unity/Samples/OpenDoor`** (2026-12-28), and no tick, so that nobody has it by a tick set one day. It is for your own plugins alone.
+  - *The small one of two.* A larger one was built first, with lists, callbacks, private members and UnityEngine by name, and taken out again: 165 KB in place of LARGE with *Minimal*, 901 lines, and a `link.xml` that has to be right on the day of the release. [Both, measured](research/2026-12-28-the-open-door.md).
+  - *The game's own assemblies are open, and nothing else.* A member counts by the type that made it, so `GetType()` leads nowhere. What an event needs of Unity, a method of the game gives.
+  - *Two methods with one name and as many arguments are an error.* The order in which reflection names them is not ours, and the wrong one would run without a word.
 
 ## Not built, and why
 

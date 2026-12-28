@@ -1,5 +1,6 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
 docs/ask-for-a-review.md | You review an engine | a text to paste, for a reviewer from outside
+docs/ask-for-a-review.md | Read src/WasmCore of this engine again | the second text to paste, for simpler code
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
 docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.sh takes it from the page and plays it with both engines
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
@@ -82,6 +83,8 @@ docs/live-game.md | using LiveGame; | samples/live-game/run.sh plays this class
 docs/live-game.md | node samples/live-game/publish.mjs LIVE | the same test does each of these
 docs/live-game.md | node tools/scripts/reports.mjs | the same test reads its reports with it
 docs/live-game.md | 41 times: shop | an example of what it says; tools/scripts/mcp/test.mjs looks at the form
+docs/repairs.md | using LiveGame; | test/Repairs/run.sh takes it from the page and plays it
+docs/repairs.md | function price(item, level) | the same
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages
 docs/open-door.md | An event three years later. | test/OpenDoor/run.sh runs it: unity/Samples/OpenDoor/later.js.txt
 docs/open-door.md | var door = new OpenDoor(); | test/OpenDoor/Program.cs gives the door in these ways
