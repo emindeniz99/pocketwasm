@@ -124,6 +124,8 @@ if part safety; then
   start review "$here/Review/run.sh"
   # From a server to the phone: the loader, the component and the sample.
   AFTER=components-attack start around env PARTS="loader unity examples" "$here/AttackAround/run.sh"
+  # The host of events: its own tests, and attacks on its building blocks. tools/scripts/test/run.sh has them too, with the panel.
+  start host "$here/../samples/scripts/host/run.sh"; start blocks "$here/AttackBlocks/run.sh"
   start way "$here/AttackWay/run.sh"; start order "$here/AttackOrder/run.sh"; start tools "$here/AttackTools/run.sh"; start stage "$here/AttackStage/run.sh"; start month "$here/Month/run.sh"; start world "$here/World/run.sh" 14400; start files-attack "$here/AttackFiles/run.sh"
 fi
 if part coverage; then start coverage "$here/coverage.sh"; fi
