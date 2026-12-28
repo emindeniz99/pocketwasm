@@ -33,7 +33,7 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 "$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
 "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
 if "$here/../../plugins/guests/kotlin.sh" "$out/kotlin.wasm" "$here/expected"/{guest,kinds,echo}.kt "$here"/kotlin/*.kt; then "$here/../../tools/lower/build.sh" "$out/lower" >&2; node "$out/lower/lower.mjs" "$out/kotlin.wasm" "$out/kotlin-lowered.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; exit 1; }; else [ $? = 3 ]; fi
-for one in lies liar mute offers partner words gone; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
+for one in lies liar mute changes offers partner words gone; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
 "$here/shapes.sh" "$out/shapes" "$WASM_TOOLS"
 "$here/../../plugins/guests/build.sh" quickjs "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
 # The committed ones are what build.sh makes of the sources of today.
@@ -59,6 +59,8 @@ if [ -f "$out/kotlin.wasm" ]; then
   for k in 1 2; do "$here/../../plugins/guests/kotlin.sh" "$out/page$k.wasm" "$out/page-files"/{game,market,guest}.kt "$out/lines/$k.kt"; done; dotnet "$out/page/page.dll" "$out/page1.wasm" "$out/page2.wasm" > "$out/page.txt" || { cat "$out/page.txt"; exit 1; }
 fi
 dotnet "$out/program/guests.dll" "$out"
+# The scripts as a new project of Unity has them, without WASI, exceptions and saved states: an engine goes back in another way then.
+mv "$out/program" "$out/full"; TICKS="$(python3 "$here/../../unity/parts.py" tiny)" build; for one in changes JavaScript Lua Python; do dotnet "$out/program/guests.dll" "$out" $one; done
 # All of it once more with JavaScript and Lua as C#, as the ticks Fast JavaScript and Fast Lua have them.
 "$here/../../plugins/guests/fast.sh" -check || exit 1
 TICKS="${TICKS:+$TICKS;}WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; mv "$out/program" "$out/interpreted"; build; dotnet "$out/program/guests.dll" "$out" | grep -v "^WasmCore: a plugin holds"

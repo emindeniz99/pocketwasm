@@ -4,6 +4,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 ## 2026-12-28
 
+- [A new project with scripts](2026-12-28-a-new-project-with-scripts.md)
 - [A night on a phone](2026-12-28-a-night-on-a-phone.md)
 - [What the 69 KB of the bare core are](2026-12-28-inside-the-core.md)
 - [Which lines went, and what they decided in other builds](2026-12-28-lines-that-went.md)

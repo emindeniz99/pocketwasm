@@ -34,7 +34,8 @@ There is no release yet. The first one will have:
 - `plugins/languages/alone` puts WASI and what Java, Dart, MoonBit and OCaml want of their host into a plugin. The game needs no C# for the language.
 - A program that opens files needs the tick *Files for programs* in Unity. The component says in a development build when a program ended and wanted a file. [A script that gives it a folder](unity/settings.md#files-of-a-program).
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
-- [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript or Lua, without a compiler.
+- [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript, Lua or Python, without a compiler. It needs one tick in a new project.
+- The engines for scripts need no part of the core: no WASI for JavaScript and Python, no *Exceptions* for Lua. `scripts.AddTo(new Imports())` is all that they ask for, and `new Wasi()` around it does no harm. `Remember()` works without *Saved states*. An engine from before asks for what it asked before; take the new files.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
 - QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. QuickJS runs scripts in half the time that the file of npm needs. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game two to five times as fast.
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.

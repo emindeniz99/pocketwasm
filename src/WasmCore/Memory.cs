@@ -319,7 +319,7 @@ namespace WasmCore
             return was;
         }
 
-#if !WASM_NO_SNAPSHOTS
+#if !WASM_NO_SNAPSHOTS || WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
         // For a state: another memory of this kind with so many bytes, all 0. It counts when it changes its place with this one. more: what is taken beside, and then with it.
         internal Memory Another(long size, ref long more)
         {

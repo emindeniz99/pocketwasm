@@ -13,13 +13,13 @@ namespace WasmCore
 	[Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, false)]
 	public sealed class FastQuickJs : Compiled
 	{
-		/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: 813066 bytes. Otherwise they are interpreted, and this returns false.</summary>
-		public static bool Attach(Module module) { return Use(module, 813066, "\u00CB\u0047\u0082\u0091\u006C\u004C\u00B4\u00F7\u000A\u00CA\u0099\u00E5\u00D9\u0041\u00B7\u00C9\u002B\u00F1\u00BB\u00F5\u008D\u005B\u004A\u0028\u00B4\u0018\u00E4\u00B7\u0047\u0024\u00B9\u00B7", i => new FastQuickJs(i)); }
+		/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: 813040 bytes. Otherwise they are interpreted, and this returns false.</summary>
+		public static bool Attach(Module module) { return Use(module, 813040, "\u0026\u00E4\u00E8\u0009\u00D6\u0016\u0089\u001C\u0075\u0069\u00CC\u0061\u00CD\u000A\u00EC\u0026\u0079\u0027\u0009\u00F1\u0083\u0093\u00FD\u00E5\u00F5\u0087\u00D2\u00E4\u00A3\u009F\u0065\u0085", i => new FastQuickJs(i)); }
 
 		const int form = Form2; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.
-		internal readonly int i0;
-		internal readonly int i3;
+		internal readonly int i1;
 		internal readonly int i4;
+		internal readonly int i5;
 		internal readonly int i10;
 		internal readonly int i12;
 		internal readonly int i16;
@@ -200,10 +200,10 @@ namespace WasmCore
 		internal readonly int i1195;
 		internal readonly int i1218;
 		internal readonly int i1221;
-		internal readonly int i1229;
-		internal readonly int i1234;
-		internal readonly int i1243;
+		internal readonly int i1230;
+		internal readonly int i1235;
 		internal readonly int i1244;
+		internal readonly int i1245;
 		internal readonly int i1251;
 		internal readonly int i1285;
 		internal readonly int i1288;
@@ -257,11 +257,11 @@ namespace WasmCore
 		readonly int t79;
 		readonly int t103;
 
-		FastQuickJs(Instance instance) : base(instance, "\0\0\0\0\0\u0009\0\u0004\0\u0004\0\0\u0003\0\u0002\0\0\u0004\0\0\0\0\0\0\0\0\u0017\0\0\0\0\u0012\0\0\u0033\u0017\u0049\0\0\u000B\u0010\0\0\0\0\0\u000B\0\0\0\0\0\u0003\0\0\0\0\u0010\0\0\u0028\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0024\0\0\0\0\0\0\0\0\0\0\0\0\0\u0050\u0001\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0002\u0002\u0011\u0004\0\0\0\u0002\0\u0011\u0004\u0002\0\u0011\0\u0003\0\u001A\0\u0019\0\0\u0002\0\0\u0010\0\u0003\0\0\u001C\u0005\u000A\u0029\u001B\u0011\u0002\0\0\u001B\0\0\0\0\0\0\0\0\0\u0028\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0012\0\u000C\0\0\u0025\0\0\0\0\0\0\0\0\0\0\0\u0015\0\u0002\0\0\0\0\u0005\0\0\0\0\0\u0016\u0014\u000A\0\0\0\0\0\u0026\0\0\0\0\0\0\0\0\u0010\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0004\0\0\0\0\0\0\0\0\0\0\u0020\0\0\0\0\0\0\0\0\0\0\0\0\u0025\0\0\0\0\u0011\u0006\0\0\0\0\0\0\0\0\0\0\0\u0002\u000E\0\0\0\0\0\0\0\0\0\0\u0006\u0010\0\0\0\u0014\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0015\0\0\0\0\0\0\u0009\0\0\u001C\0\0\0\0\u0006\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0007\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u000B\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0007\u0021\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0001\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0006\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0005\0\0\0\u0018\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u002C\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0007\u0013\0\0\0\0\0\u0006\u0010\u0032\0\u0068\u0022\0\0\u0022\u0004\u001B\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u001D\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0002\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0007\0\u0013\0\0\u0004\0\0", 1)
+		FastQuickJs(Instance instance) : base(instance, "\0\0\0\0\0\u0009\0\u0004\0\u0004\0\0\u0003\0\u0002\0\0\u0004\0\0\0\0\0\0\0\0\u0017\0\0\0\0\u0012\0\0\u0033\u0017\u0049\0\0\u000B\u0010\0\0\0\0\0\u000B\0\0\0\0\0\u0003\0\0\0\0\u0010\0\0\u0028\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0024\0\0\0\0\0\0\0\0\0\0\0\0\0\u0050\u0001\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0002\u0002\u0011\u0004\0\0\0\u0002\0\u0011\u0004\u0002\0\u0011\0\u0003\0\u001B\0\u0019\0\0\u0002\0\0\u0010\0\u0003\0\0\u001C\u0005\u000A\u0029\u001A\u0011\u0002\0\0\u001A\0\0\0\0\0\0\0\0\0\u0028\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0012\0\u000C\0\0\u0025\0\0\0\0\0\0\0\0\0\0\0\u0015\0\u0002\0\0\0\0\u0005\0\0\0\0\0\u0016\u0014\u000A\0\0\0\0\0\u0026\0\0\0\0\0\0\0\0\u0010\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0004\0\0\0\0\0\0\0\0\0\0\u0020\0\0\0\0\0\0\0\0\0\0\0\0\u0025\0\0\0\0\u0011\u0006\0\0\0\0\0\0\0\0\0\0\0\u0002\u000E\0\0\0\0\0\0\0\0\0\0\u0006\u0010\0\0\0\u0014\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0015\0\0\0\0\0\0\u0009\0\0\u001C\0\0\0\0\u0006\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0007\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u000B\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0007\u0021\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0001\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0006\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0005\0\0\0\u0018\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u002C\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0007\u0013\0\0\0\0\0\u0006\u0010\u0032\0\0\u0068\u0022\0\0\u0022\u0004\u001A\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u001D\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0002\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\u0007\0\u0013\0\0\u0004\0\0", 1)
 		{
-			i0 = Import(0);
-			i3 = Import(3);
+			i1 = Import(1);
 			i4 = Import(4);
+			i5 = Import(5);
 			i10 = Import(10);
 			i12 = Import(12);
 			i16 = Import(16);
@@ -442,10 +442,10 @@ namespace WasmCore
 			i1195 = Import(1195);
 			i1218 = Import(1218);
 			i1221 = Import(1221);
-			i1229 = Import(1229);
-			i1234 = Import(1234);
-			i1243 = Import(1243);
+			i1230 = Import(1230);
+			i1235 = Import(1235);
 			i1244 = Import(1244);
+			i1245 = Import(1245);
 			i1251 = Import(1251);
 			i1285 = Import(1285);
 			i1288 = Import(1288);
@@ -528,8 +528,8 @@ namespace WasmCore
 				case 22: r[at] = d22(o, (int)r[at], r[at + 1], r[at + 2], (int)r[at + 3], (int)r[at + 4], (int)r[at + 5], address); break;
 				case 23: r[at] = d23(o, (int)r[at], (int)r[at + 1], (int)r[at + 2], (int)r[at + 3], (int)r[at + 4], (int)r[at + 5], address); break;
 				case 24: r[at] = d24(o, r[at], address); break;
-				case 25: r[at] = d25(o, (int)r[at], (int)r[at + 1], r[at + 2], (int)r[at + 3], address); break;
-				case 26: r[at] = d26(o, (int)r[at], address); break;
+				case 25: r[at] = d25(o, (int)r[at], address); break;
+				case 26: r[at] = d26(o, (int)r[at], (int)r[at + 1], r[at + 2], (int)r[at + 3], address); break;
 				case 27: r[at] = d27(o, (int)r[at], (int)r[at + 1], (int)r[at + 2], (int)r[at + 3], address); break;
 				case 28: r[at] = N.I(d28(o, N.D(r[at]), N.D(r[at + 1]), address)); break;
 				case 31: r[at] = d31(o, r[at], (int)r[at + 1], address); break;
@@ -598,7 +598,7 @@ namespace WasmCore
 				case 141: return f141(this, o - Way, a0, a1);
 				case 148: return f148(this, o - Way, a0, a1);
 				case 271: return f271(this, o - Way, a0, a1);
-				case 1231: return f1231(this, o - Way, a0, a1);
+				case 1232: return f1232(this, o - Way, a0, a1);
 				case 1332: return f1332(this, o - Way, a0, a1);
 			}
 			return o3(o, a0, a1, S.Callee(x, t3));
@@ -781,23 +781,23 @@ namespace WasmCore
 			}
 			return o24(o, a0, S.Callee(x, t24));
 		}
-		internal int d25(int o, int a0, int a1, long a2, int a3, int x)
-		{
-			switch (x - F0)
-			{
-				case 155: return f155(this, o - Way, a0, a1, a2, a3);
-			}
-			return o25(o, a0, a1, a2, a3, S.Callee(x, t25));
-		}
-		internal long d26(int o, int a0, int x)
+		internal long d25(int o, int a0, int x)
 		{
 			switch (x - F0)
 			{
 				case 172: return f172(this, o - Way, a0);
 				case 177: return f177(this, o - Way, a0);
-				case 1232: return f1232(this, o - Way, a0);
+				case 1233: return f1233(this, o - Way, a0);
 			}
-			return o26(o, a0, S.Callee(x, t26));
+			return o25(o, a0, S.Callee(x, t25));
+		}
+		internal int d26(int o, int a0, int a1, long a2, int a3, int x)
+		{
+			switch (x - F0)
+			{
+				case 155: return f155(this, o - Way, a0, a1, a2, a3);
+			}
+			return o26(o, a0, a1, a2, a3, S.Callee(x, t26));
 		}
 		internal long d27(int o, int a0, int a1, int a2, int a3, int x)
 		{
@@ -836,8 +836,8 @@ namespace WasmCore
 		{
 			switch (x - F0)
 			{
-				case 1227: f1227(this, o - Way); return;
-				case 1230: f1230(this, o - Way); return;
+				case 1228: f1228(this, o - Way); return;
+				case 1231: f1231(this, o - Way); return;
 			}
 			o33(o, S.Callee(x, t33));
 		}
@@ -941,7 +941,7 @@ namespace WasmCore
 		{
 			switch (x - F0)
 			{
-				case 1226: return f1226(this, o - Way, a0, a1, a2);
+				case 1227: return f1227(this, o - Way, a0, a1, a2);
 			}
 			return o103(o, a0, a1, a2, S.Callee(x, t103));
 		}
@@ -1182,7 +1182,15 @@ namespace WasmCore
 			s.Out(f, o, I);
 			return (int)r[at];
 		}
-		internal int o25(int o, int a0, int a1, long a2, int a3, Function f)
+		internal long o25(int o, int a0, Function f)
+		{
+			Store s = S;
+			int at = s.Top; long[] r = s.Registers(1);
+			r[at] = a0;
+			s.Out(f, o, I);
+			return r[at];
+		}
+		internal int o26(int o, int a0, int a1, long a2, int a3, Function f)
 		{
 			Store s = S;
 			int at = s.Top; long[] r = s.Registers(4);
@@ -1192,14 +1200,6 @@ namespace WasmCore
 			r[at + 3] = a3;
 			s.Out(f, o, I);
 			return (int)r[at];
-		}
-		internal long o26(int o, int a0, Function f)
-		{
-			Store s = S;
-			int at = s.Top; long[] r = s.Registers(1);
-			r[at] = a0;
-			s.Out(f, o, I);
-			return r[at];
 		}
 		internal long o27(int o, int a0, int a1, int a2, int a3, Function f)
 		{
@@ -2965,7 +2965,7 @@ namespace WasmCore
 				if (a35 != 25769803776L) goto L42;
 				goto L28;
 				L321:; s.Fuel -= 5;
-				k1 = q.o26(o, a18, s.Functions[q.i299]);
+				k1 = q.o25(o, a18, s.Functions[q.i299]);
 				a35 = k1;
 				N.PLL(m, a21, 0u, a35);
 				a7 = (a7 + 8);
@@ -11046,7 +11046,7 @@ namespace WasmCore
 				j1 = N.L(m, a8, 0u);
 				N.PL(m, a8, 0u, (j1 + 1));
 				L14:;
-				j0 = q.o25(o, a0, (a7 + 8), a3, 0, s.Functions[q.i258]);
+				j0 = q.o26(o, a0, (a7 + 8), a3, 0, s.Functions[q.i258]);
 				if (j0 == 0) goto L15;
 				a8 = (-1);
 				goto L0;
@@ -11479,7 +11479,7 @@ namespace WasmCore
 				j1 = N.L(m, a8, 0u);
 				N.PL(m, a8, 0u, (j1 + 1));
 				L70:; s.Fuel -= 2;
-				j0 = q.o25(o, a0, a16, a3, a6, s.Functions[q.i263]);
+				j0 = q.o26(o, a0, a16, a3, a6, s.Functions[q.i263]);
 				a8 = j0;
 				L69:; s.Fuel -= 10;
 				if ((a6 & 514) != 512) goto L0;
@@ -11737,7 +11737,7 @@ namespace WasmCore
 				j1 = N.L(m, a7, 0u);
 				N.PL(m, a7, 0u, (j1 + 1));
 				a1 = ((long)(uint)a6 | (-4294967296L));
-				j0 = q.d25(o, a0, a5, a1, a2, s.Item(q.b0, a11));
+				j0 = q.d26(o, a0, a5, a1, a2, s.Item(q.b0, a11));
 				a11 = j0;
 				j1 = N.L(m, a7, 0u);
 				a10 = j1;
@@ -13996,7 +13996,7 @@ namespace WasmCore
 				goto L0;
 				L16:; s.Fuel -= 4;
 				if ((a11 & 536870912) == 0) goto L18;
-				j0 = q.o25(o, a0, a7, a3, a5, s.Functions[q.i263]);
+				j0 = q.o26(o, a0, a7, a3, a5, s.Functions[q.i263]);
 				a8 = j0;
 				goto L0;
 				L18:; s.Fuel -= 2;
@@ -14113,7 +14113,7 @@ namespace WasmCore
 				j1 = N.L(m, a10, 0u);
 				N.PL(m, a10, 0u, (j1 + 1));
 				a14 = ((long)(uint)a8 | (-4294967296L));
-				j0 = q.d25(o, a0, (a6 + 48), a14, a2, s.Item(q.b0, a9));
+				j0 = q.d26(o, a0, (a6 + 48), a14, a2, s.Item(q.b0, a9));
 				a9 = j0;
 				j1 = N.L(m, a10, 0u);
 				a12 = j1;
@@ -21197,7 +21197,7 @@ namespace WasmCore
 				if (a7 > 1) goto L26;
 				f45(q, o, a11, a1);
 				L26:;
-				k0 = q.o26(o, (a5 + 20), s.Functions[q.i393]);
+				k0 = q.o25(o, (a5 + 20), s.Functions[q.i393]);
 				a1 = k0;
 				goto L0;
 				L2:; s.Fuel -= 6;
@@ -23368,7 +23368,7 @@ namespace WasmCore
 				if ((o -= 208 + 5 * Compiled.Argument) < 0) { s.Deep(); return 0; }
 				long k0;
 				if ((s.Fuel -= 2) < 0) { s.Dry(); return 0; }
-				k0 = f1242(q, o, a1, a2, a3, a4);
+				k0 = f1243(q, o, a1, a2, a3, a4);
 				return k0;
 			}
 		}
@@ -23380,7 +23380,7 @@ namespace WasmCore
 				if ((o -= 184 + 3 * Compiled.Argument) < 0) { s.Deep(); return 0; }
 				long k0;
 				if ((s.Fuel -= 2) < 0) { s.Dry(); return 0; }
-				k0 = f1242(q, o, a1, 0, 0, a2);
+				k0 = f1243(q, o, a1, 0, 0, a2);
 				return k0;
 			}
 		}
@@ -23399,13 +23399,13 @@ namespace WasmCore
 				a4 = (j0 - 16);
 				s.Globals[q.G0 + 0] = a4;
 				N.PLL(m, a4, 8u, a2);
-				k0 = f1242(q, o, a1, 1, (a4 + 8), a3);
+				k0 = f1243(q, o, a1, 1, (a4 + 8), a3);
 				a2 = k0;
 				s.Globals[q.G0 + 0] = (a4 + 16);
 				return a2;
 			}
 		}
-		public static int f1226(FastQuickJs q, int o, long a0, int a1, int a2)
+		public static int f1227(FastQuickJs q, int o, long a0, int a1, int a2)
 		{
 			unchecked
 			{
@@ -23417,7 +23417,7 @@ namespace WasmCore
 				int j0, j1;
 				long k0, k1;
 				if ((s.Fuel -= 18) < 0) { s.Dry(); return 0; }
-				f1227(q, o);
+				f1228(q, o);
 				j0 = f428(q, o, a0);
 				if (j0 != 0) goto L1;
 				a3 = a0;
@@ -23497,7 +23497,7 @@ namespace WasmCore
 				j1 = N.L(m, 0, 1151900u);
 				N.PL(m, 0, 1151900u, (j1 + 5));
 				if ((a3 & (-4294967296L)) == 25769803776L) goto L13;
-				j0 = f1228(q, o, a3, 0);
+				j0 = f1229(q, o, a3, 0);
 				a6 = j0;
 				N.PB(m, 0, 1152004u, (a5 & 1));
 				if (a6 > (-1)) goto L11;
@@ -23505,7 +23505,7 @@ namespace WasmCore
 				if (a2 == 0) goto L12;
 				j0 = N.L(m, 0, 1151936u);
 				a5 = j0;
-				k1 = q.o26(o, a5, s.Functions[q.i179]);
+				k1 = q.o25(o, a5, s.Functions[q.i179]);
 				f52(q, o, a5, k1);
 				f1216(q, o, 1);
 				j1 = N.L(m, 0, 1151900u);
@@ -23525,12 +23525,12 @@ namespace WasmCore
 				j1 = N.L(m, 0, 1151896u);
 				N.PB(m, (a5 + j1), 0u, 1);
 				j0 = N.L(m, 0, 1151936u);
-				k0 = q.o26(o, j0, s.Functions[q.i179]);
-				q.o104(o, k0, s.Functions[q.i1229]);
+				k0 = q.o25(o, j0, s.Functions[q.i179]);
+				q.o104(o, k0, s.Functions[q.i1230]);
 				L11:; s.Fuel -= 7;
 				j0 = N.L(m, 0, 1151936u);
 				f52(q, o, j0, a3);
-				f1230(q, o);
+				f1231(q, o);
 				j0 = N.L(m, 0, 1151896u);
 				a5 = (j0 + a1);
 				j1 = N.L(m, 0, 1151900u);
@@ -23539,7 +23539,7 @@ namespace WasmCore
 				return a5;
 			}
 		}
-		public static void f1227(FastQuickJs q, int o)
+		public static void f1228(FastQuickJs q, int o)
 		{
 			unchecked
 			{
@@ -23563,16 +23563,16 @@ namespace WasmCore
 				L1: if ((s.Fuel -= 14) < 0) { s.Dry(); return; }
 				if (a1 > (-1)) goto L2;
 				j0 = N.L(m, 0, 1151936u);
-				k0 = q.o26(o, j0, s.Functions[q.i179]);
+				k0 = q.o25(o, j0, s.Functions[q.i179]);
 				a3 = k0;
 				j0 = N.L(m, 0, 1151900u);
 				a1 = j0;
-				q.o104(o, a3, s.Functions[q.i1229]);
+				q.o104(o, a3, s.Functions[q.i1230]);
 				j0 = N.L(m, 0, 1151900u);
 				a2 = j0;
 				N.PL(m, 0, 1151900u, a1);
 				j1 = N.L(m, 0, 1151896u);
-				q.o2(o, ((a1 + j1) + 5), ((a2 - a1) + (-5)), s.Functions[q.i0]);
+				q.o2(o, ((a1 + j1) + 5), ((a2 - a1) + (-5)), s.Functions[q.i1]);
 				L2:;
 				j0 = N.L(m, 0, 1151940u);
 				j0 = f51(q, o, j0, (a0 + 12));
@@ -23583,7 +23583,7 @@ namespace WasmCore
 				return;
 			}
 		}
-		public static int f1228(FastQuickJs q, int o, long a0, int a1)
+		public static int f1229(FastQuickJs q, int o, long a0, int a1)
 		{
 			unchecked
 			{
@@ -23655,7 +23655,7 @@ namespace WasmCore
 				N.PL(m, 0, 1151900u, (a1 + 9));
 				goto L0;
 				L7:; s.Fuel -= 2;
-				j0 = f1245(q, o, a0);
+				j0 = f1246(q, o, a0);
 				a3 = j0;
 				goto L0;
 				L6:; s.Fuel -= 4;
@@ -23754,7 +23754,7 @@ namespace WasmCore
 				k0 = q.o15(o, j0, a0, a3, s.Functions[q.i241]);
 				a7 = k0;
 				if ((a7 & (-4294967296L)) == 25769803776L) goto L21;
-				j0 = f1228(q, o, a7, a4);
+				j0 = f1229(q, o, a7, a4);
 				a1 = j0;
 				j0 = N.L(m, 0, 1151936u);
 				f52(q, o, j0, a7);
@@ -23778,7 +23778,7 @@ namespace WasmCore
 				a1 = j0;
 				if (a1 == 0) goto L4;
 				j2 = N.L(m, a2, 8u);
-				f1246(q, o, 7, a1, j2);
+				f1247(q, o, 7, a1, j2);
 				goto L0;
 				L23:; s.Fuel -= 6;
 				j0 = N.L(m, 0, 1151936u);
@@ -23834,9 +23834,9 @@ namespace WasmCore
 				a4 = 0;
 				j0 = N.L(m, a2, 8u);
 				j0 = N.L(m, (j0 + a3), 0u);
-				j0 = f1247(q, o, j0);
+				j0 = f1248(q, o, j0);
 				if (j0 < 0) goto L29;
-				j0 = f1228(q, o, a7, a6);
+				j0 = f1229(q, o, a7, a6);
 				a4 = (j0 > (-1) ? 1 : 0);
 				L29:;
 				j0 = N.L(m, 0, 1151936u);
@@ -23912,7 +23912,7 @@ namespace WasmCore
 				return a3;
 			}
 		}
-		public static void f1230(FastQuickJs q, int o)
+		public static void f1231(FastQuickJs q, int o)
 		{
 			unchecked
 			{
@@ -23942,12 +23942,12 @@ namespace WasmCore
 				f52(q, o, j0, k1);
 				j0 = N.L(m, 0, 1151900u);
 				a1 = j0;
-				q.o104(o, a2, s.Functions[q.i1229]);
+				q.o104(o, a2, s.Functions[q.i1230]);
 				j0 = N.L(m, 0, 1151900u);
 				a0 = j0;
 				N.PL(m, 0, 1151900u, a1);
 				j1 = N.L(m, 0, 1151896u);
-				q.o2(o, ((a1 + j1) + 5), ((a0 - a1) + (-5)), s.Functions[q.i0]);
+				q.o2(o, ((a1 + j1) + 5), ((a0 - a1) + (-5)), s.Functions[q.i1]);
 				j0 = N.L(m, 0, 1151984u);
 				a1 = j0;
 				if (a1 != 0) goto L1;
@@ -23958,7 +23958,7 @@ namespace WasmCore
 				return;
 			}
 		}
-		public static int f1231(FastQuickJs q, int o, int a0, int a1)
+		public static int f1232(FastQuickJs q, int o, int a0, int a1)
 		{
 			unchecked
 			{
@@ -24086,7 +24086,7 @@ namespace WasmCore
 				f52(q, o, j0, a14);
 				j0 = N.L(m, 0, 1151936u);
 				a1 = j0;
-				k1 = q.o26(o, a1, s.Functions[q.i179]);
+				k1 = q.o25(o, a1, s.Functions[q.i179]);
 				f52(q, o, a1, k1);
 				N.PL(m, a2, 0u, a0);
 				j0 = N.L(m, 0, 1151936u);
@@ -24109,7 +24109,7 @@ namespace WasmCore
 				a10 = j0;
 				if (a10 == 0) goto L2;
 				L19:;
-				k1 = f1232(q, o, (a2 + 12));
+				k1 = f1233(q, o, (a2 + 12));
 				a17 = k1;
 				N.PLL(m, (a10 + a1), 0u, a17);
 				a1 = (a1 + 8);
@@ -24144,7 +24144,7 @@ namespace WasmCore
 				f52(q, o, j0, a15);
 				j0 = N.L(m, 0, 1151936u);
 				f52(q, o, j0, a13);
-				j0 = f1226(q, o, a17, a3, 0);
+				j0 = f1227(q, o, a17, a3, 0);
 				a0 = j0;
 				s.Globals[q.G0 + 0] = (a2 + 16);
 				return a0;
@@ -24153,7 +24153,7 @@ namespace WasmCore
 				return 0;
 			}
 		}
-		public static long f1232(FastQuickJs q, int o, int a0)
+		public static long f1233(FastQuickJs q, int o, int a0)
 		{
 			unchecked
 			{
@@ -24257,7 +24257,7 @@ namespace WasmCore
 				a4 = 0;
 				L19: if ((s.Fuel -= 6) < 0) { s.Dry(); return 0; }
 				a2 = (a2 + 8);
-				k1 = f1232(q, o, a0);
+				k1 = f1233(q, o, a0);
 				a9 = k1;
 				N.PLL(m, a2, 0u, a9);
 				a4 = (a4 + 1);
@@ -24308,7 +24308,7 @@ namespace WasmCore
 				j2 = N.L(m, 0, 1151996u);
 				j3 = N.L(m, a6, 8u);
 				j2 = N.L(m, ((j2 + (j3 << 2)) + a2), 0u);
-				k3 = f1232(q, o, a0);
+				k3 = f1233(q, o, a0);
 				j0 = f66(q, o, j0, a9, j2, k3, 7);
 				a3 = j0;
 				goto L23;
@@ -24327,7 +24327,7 @@ namespace WasmCore
 				j0 = f138(q, o, j0, (a8 + a3), a5);
 				a5 = j0;
 				j0 = N.L(m, 0, 1151936u);
-				k3 = f1232(q, o, a0);
+				k3 = f1233(q, o, a0);
 				j0 = f66(q, o, j0, a9, a5, k3, 7);
 				a3 = j0;
 				j0 = N.L(m, 0, 1151936u);
@@ -24350,7 +24350,7 @@ namespace WasmCore
 				return a9;
 			}
 		}
-		public static long f1242(FastQuickJs q, int o, long a0, int a1, int a2, int a3)
+		public static long f1243(FastQuickJs q, int o, long a0, int a1, int a2, int a3)
 		{
 			unchecked
 			{
@@ -24385,7 +24385,7 @@ namespace WasmCore
 				j1 = N.L(m, a5, 4u);
 				if (j0 == j1) goto L1;
 				L2:;
-				j0 = q.o31(o, a0, a5, s.Functions[q.i1243]);
+				j0 = q.o31(o, a0, a5, s.Functions[q.i1244]);
 				a7 = j0;
 				if (a7 >= 0) goto L1;
 				a0 = 25769803776L;
@@ -24429,7 +24429,7 @@ namespace WasmCore
 				N.PL(m, 0, 1151900u, (a9 + 5));
 				goto L10;
 				L11:;
-				j0 = f1228(q, o, a0, 0);
+				j0 = f1229(q, o, a0, 0);
 				if (j0 > (-1)) goto L10;
 				N.PL(m, 0, 1151900u, a6);
 				a0 = 25769803776L;
@@ -24462,14 +24462,14 @@ namespace WasmCore
 				f1216(q, o, 256);
 				j2 = N.L(m, 0, 1151896u);
 				j4 = N.L(m, 0, 1151968u);
-				j0 = q.o20(o, a7, a1, (j2 + a6), (a2 - a6), (j4 - a6), s.Functions[q.i3]);
+				j0 = q.o20(o, a7, a1, (j2 + a6), (a2 - a6), (j4 - a6), s.Functions[q.i4]);
 				a1 = j0;
 				N.PL(m, 0, 1151900u, a6);
 				if (a1 > (-1)) goto L13;
 				a1 = (0 - a1);
 				f1216(q, o, a1);
 				j0 = N.L(m, 0, 1151896u);
-				q.o18(o, (j0 + a6), s.Functions[q.i4]);
+				q.o18(o, (j0 + a6), s.Functions[q.i5]);
 				L13:; s.Fuel -= 6;
 				N.PL(m, 0, 1151900u, (a1 + a6));
 				a9 = (a6 + 1);
@@ -24506,13 +24506,13 @@ namespace WasmCore
 				a0 = ((ulong)(a0 & 9223372036854775807L) > (ulong)9218868437227405312L ? (-42949672960L) : (a0 + (-9221120279990763520L)));
 				goto L18;
 				L22:; s.Fuel -= 3;
-				k0 = f1232(q, o, (a4 + 12));
+				k0 = f1233(q, o, (a4 + 12));
 				a0 = k0;
 				goto L18;
 				L20:; s.Fuel -= 4;
 				j0 = N.L(m, 0, 1151896u);
 				j0 = N.L(m, (j0 + a9), 0u);
-				k0 = q.o26(o, j0, s.Functions[q.i1244]);
+				k0 = q.o25(o, j0, s.Functions[q.i1245]);
 				a0 = k0;
 				N.PL(m, 0, 1151900u, a6);
 				goto L0;
@@ -24526,7 +24526,7 @@ namespace WasmCore
 				if (j0 != 97) goto L0;
 				goto L16;
 				L17:; s.Fuel -= 7;
-				k0 = q.o12(o, a2, (a4 + 12), s.Functions[q.i1234]);
+				k0 = q.o12(o, a2, (a4 + 12), s.Functions[q.i1235]);
 				a0 = k0;
 				N.PL(m, 0, 1151900u, a6);
 				j0 = N.B(m, a5, 0u);
@@ -24547,7 +24547,7 @@ namespace WasmCore
 				return a0;
 			}
 		}
-		public static int f1245(FastQuickJs q, int o, long a0)
+		public static int f1246(FastQuickJs q, int o, long a0)
 		{
 			unchecked
 			{
@@ -24569,7 +24569,7 @@ namespace WasmCore
 				goto L0;
 				L1:;
 				j2 = N.L(m, a1, 12u);
-				f1246(q, o, 6, a3, j2);
+				f1247(q, o, 6, a3, j2);
 				j0 = N.L(m, 0, 1151936u);
 				f165(q, o, j0, a3);
 				L0:;
@@ -24577,7 +24577,7 @@ namespace WasmCore
 				return a2;
 			}
 		}
-		public static void f1246(FastQuickJs q, int o, int a0, int a1, int a2)
+		public static void f1247(FastQuickJs q, int o, int a0, int a1, int a2)
 		{
 			unchecked
 			{
@@ -24608,7 +24608,7 @@ namespace WasmCore
 				return;
 			}
 		}
-		public static int f1247(FastQuickJs q, int o, int a0)
+		public static int f1248(FastQuickJs q, int o, int a0)
 		{
 			unchecked
 			{
@@ -24692,7 +24692,7 @@ namespace WasmCore
 				k0 = q.o12(o, j0, a0, s.Functions[q.i152]);
 				a10 = k0;
 				if ((a10 & (-4294967296L)) == 25769803776L) goto L11;
-				j0 = f1245(q, o, a10);
+				j0 = f1246(q, o, a10);
 				a6 = j0;
 				L11:;
 				j0 = N.L(m, 0, 1151936u);
@@ -24706,7 +24706,7 @@ namespace WasmCore
 				a4 = (j1 + (a4 * 20));
 				j1 = N.L(m, a4, 16u);
 				j2 = N.L(m, a4, 12u);
-				f1246(q, o, 6, j1, j2);
+				f1247(q, o, 6, j1, j2);
 				return 0;
 			}
 		}

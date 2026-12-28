@@ -29,7 +29,7 @@
     },
     {
       "displayName": "JavaScript",
-      "description": "Runs JavaScript as text with QuickJS, gives it a class of the game, and saves the started engine on the device. Needs the tick One class for all guests. Add JavaScriptSample to an empty object and press Play twice.",
+      "description": "Runs JavaScript as text with QuickJS, and gives it a class of the game. Needs the tick One class for all guests. With the tick Saved starts too, the second Play goes on from the first one. Add JavaScriptSample to an empty object and press Play twice.",
       "path": "Samples~/JavaScript"
     },
     {

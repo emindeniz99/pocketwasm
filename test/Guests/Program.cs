@@ -1,4 +1,4 @@
-// FOLDER [PART], which run.sh fills. PART: only plugins, kotlin, kotlin-lowered, others, shapes, offers, fast, JavaScript, Lua or Python, for a page, which gives no memory back before the end of the program. "FOLDER time": what a call costs. "files FOLDER": writes the files for who writes guests.
+// FOLDER [PART], which run.sh fills. PART: only plugins, kotlin, kotlin-lowered, others, shapes, offers, changes, fast, JavaScript, Lua or Python, for a page, which gives no memory back before the end of the program. "FOLDER time": what a call costs. "files FOLDER": writes the files for who writes guests.
 using System;
 using System.IO;
 using Tests;
@@ -36,6 +36,8 @@ static class Program
             Shapes.All(Path.Combine(a[0], "shapes"));
         if (part("offers"))
             Offers(file);
+        if (part("changes"))
+            Damaged.Changes(file("changes.wasm"));
 #if WASM_FAST_JAVASCRIPT && WASM_FAST_LUA && !ENABLE_MONO
         if (part("fast"))
             Fast.All(a[0]);

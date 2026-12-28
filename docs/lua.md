@@ -1,6 +1,6 @@
 # You have MoonSharp or xLua: what do you win here, and what do you lose?
 
-Lua 5.5 runs on this engine as a module of 103 KB, with [your classes in it](script-host.md). [MoonSharp](https://www.moonsharp.org) is a Lua in C#, and it has [a fork](https://github.com/emindeniz99/moonsharp) with Lua 5.5 and an engine of its own. [xLua](https://github.com/Tencent/xLua) brings the Lua in C to Unity.
+Lua 5.5 runs on this engine as a module of 108 KB, with [your classes in it](script-host.md). [MoonSharp](https://www.moonsharp.org) is a Lua in C#, and it has [a fork](https://github.com/emindeniz99/moonsharp) with Lua 5.5 and an engine of its own. [xLua](https://github.com/Tencent/xLua) brings the Lua in C to Unity.
 
 **You need Lua and nothing else, in pure C#? Take the fork of MoonSharp, not this engine.** It is 20 times as fast as Lua interpreted here and 2.7 times as fast as Lua here at its best. A script calls C# in 0.1 µs, without garbage. It has limits for time and memory, and a debugger. It has no release yet, and by its own README nobody has opened its package in a Unity editor.
 
@@ -11,7 +11,7 @@ Lua 5.5 runs on this engine as a module of 103 KB, with [your classes in it](scr
 
 **What you win here:**
 
-- **A small app.** 119 KB, and the module of 103 KB can come from your server. The fork adds 1,310 KB, 103 more than the original.
+- **A small app.** 119 KB, and the module of 108 KB can come from your server. The fork adds 1,310 KB, 103 more than the original.
 - **More than Lua.** The same class of your game serves [JavaScript and Python](scripts.md) and plugins in Rust, C and Go, and the engine runs [other ready programs](ready-programs.md).
 - **A limit in steps**, `Fuel`, that is the same on each device, and a limit for all memory. A script that is stopped, and all that it did, [can be taken back](use.md#states-and-starts).
 - **Lua itself,** the C of lua.org: texts are bytes, and `__gc` and weak tables work.

@@ -20,7 +20,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
-- **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package; the started engine stays on the device. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks).
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks). When the project has the part *Saved starts* too, the started engine stays on the device, and the second Play goes on from there.
 - **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings. Programs that open files need more: [Files of a program](settings.md#files-of-a-program).
 
 ## Go on
@@ -59,7 +59,7 @@ back. For a float write `Bits.Of(3f)`: a plain 3 is a wrong value there, and no 
 
 A script engine with a library of the game has much to do before the first script. **Do that on your computer, if you can:** [tools/started](../tools/started/README.md) makes a module of the started engine. It is fast at the first start too, you can sign it, and the app needs nothing for it.
 
-When the start needs the player's device, or the tool refuses the module, add the component *Scripts > WebAssembly Saved Start* beside the first one: the first start does it and saves the state on the device, and the next ones go on
+When the start needs the player's device, or the tool refuses the module, take the tick *Saved starts*, which a new project does not have, and add the component *Scripts > WebAssembly Saved Start* beside the first one: the first start does it and saves the state on the device, and the next ones go on
 from there. On a server's processor QuickJS with a library of 52 KB was ready after 5 ms instead of 173. On a phone, a Moto, QuickJS without a library took 9 ms from a saved state and 47 without.
 
 ```csharp
@@ -78,7 +78,7 @@ saved.Again = scripts.Use;
 
 ## Saved states, and pausing
 
-`b.Instance.Save()` gives the state of a module as bytes. To go on from one, set `Make` before the component starts:
+With the tick *Saved states*, which a new project does not have, `b.Instance.Save()` gives the state of a module as bytes. To go on from one, set `Make` before the component starts:
 
 ```csharp
 b.Make = (module, imports, store) => Instance.Continue(state, module, imports, store);

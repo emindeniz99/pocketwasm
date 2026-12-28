@@ -6,6 +6,9 @@
 #define GUEST_REALLOC realloc
 #include "guest.h"
 
+// The one function of WASI that QuickJS uses. With another one the linker takes that of the library too, and says that there are two.
+uint16_t __wasi_clock_time_get(uint32_t clock, uint64_t precision, uint64_t *time) { *time = guest_time(clock != 0); return 0; }
+
 static JSContext *ctx;
 static JSRuntime *rt;
 static JSClassID class;
