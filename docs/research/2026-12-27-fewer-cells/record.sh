@@ -7,7 +7,7 @@ mkdir -p "$1"; out="$(cd "$1" && pwd)"; from="$(cd "${2:-$project}" && pwd)"; mk
 cp "$from"/src/WasmCore/*.cs "$copy/app/"; cp "$bench/programs/Work.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$copy/app/"
 put() { python3 "$project/tools/find_code.py" "$copy/app/$1" "$2" "$3"; }
 put Interpreter.cs "long i = Cell.At(c, pc++);" "f.Hits[pc]++; long i = Cell.At(c, pc++);"
-put Compiler.cs "f.Code = made;" "f.Code = made; Record.Made(f, made);"
+put Compiler.cs "f.Take(made);" "f.Take(made); Record.Made(f, made.Code);"
 put Externs.cs "Code = new long[] { Op.GoOn };" "Code = new long[] { Op.GoOn }; Hits = new long[1];"
 put Stacks.cs "Code = code;" "Code = code; Hits = new long[code.Length];"
 cat > "$copy/app/Record.cs" <<'C'

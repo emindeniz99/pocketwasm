@@ -9,6 +9,8 @@
 
 **Later the same evening:** Fast JavaScript and Fast Lua go out of the package before the first release, because the C# in the app and a file from a server have to be the very same engine. So the speed of the interpreter itself counts for more than this page says, and trials 1 and 2 are worth more too.
 
+**Then the trials:** ideas 1, 2 and 3 and the two small cells of 4 [were tried and stopped](2026-12-28-two-trials-in-the-loop.md).
+
 ## The list
 
 | Idea | What we know | Judgement |
