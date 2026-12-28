@@ -109,7 +109,7 @@ namespace Tests
 #endif
             Cut(l);
             Again.All(l);
-            Steps.All(l);
+            Starts.All(l);
 #endif
             Gone.Scripts(l);
         }

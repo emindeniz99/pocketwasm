@@ -602,8 +602,8 @@ src/WasmCore.Guests/GuestHost.cs
 
 an array of texts is the list of arguments
 src/WasmCore.Guests/ScriptHost.cs
-- return arguments == null || arguments.GetType() == typeof(object[]) ? arguments : new object[] { arguments };
-+ return arguments;
+- if (arguments != null && arguments.GetType() != typeof(object[]))
++ if (arguments != null && arguments.Length < 0)
 
 the name of an enum ends in the next one
 src/WasmCore.Guests/Packed.cs
@@ -1226,107 +1226,47 @@ src/WasmCore.Guests/Moment.cs
 - Store.Count((one.Tables[i].Length - t.Items.Length) * 4L);
 + ;
 
-frames, an answer comes in while another module has the store
-src/WasmCore.Guests/ScriptRun.cs
-- if (!store.IsOpen) return false;
-+ ;
-
-frames, a call ends nothing of the row
+a start over many frames, what is left of an answer goes with the frame
 src/WasmCore.Guests/ScriptHost.cs
-- if (depth == 0) EndRow();
-+ ;
+- if (stands) depth = 0;
++ if (stands) { depth = 1; End(); }
 
-frames, what is left of an answer goes with the frame
-src/WasmCore.Guests/ScriptRun.cs
-- depth = 0; return;
-+ End(); return;
-
-frames, each frame has the steps of a whole call
-src/WasmCore.Guests/ScriptRun.cs
-- if (one.Call.Steps >= store.MostSteps)
-+ if (one.Call.Steps < 0)
-
-frames, a script that was given up stands on
-src/WasmCore.Guests/ScriptRun.cs
-- one.Call.Stop(); depth = 1;
-+ depth = 1;
-
-frames, the engine does not go back after one that was given up
-src/WasmCore.Guests/ScriptRun.cs
-- error = (ScriptError)Stopped(new WasmTrap(TrapKind.Limit, "the game gave it up"));
-+ error = new ScriptError("the script was stopped: ");
-
-frames, an answer stands behind what was begun
-src/WasmCore.Guests/ScriptRun.cs
-- row.Insert(0, new ScriptRun(this, done, () => Given(number, task, end)));
-+ row.Add(new ScriptRun(this, done, () => Given(number, task, end)));
-
-frames, an answer in a method that a script called waits in the row
+a start over many frames, each frame has the steps of a whole call
 src/WasmCore.Guests/ScriptHost.cs
-- if (inSteps && depth == 0)
-+ if (inSteps)
+- if (starting.Steps >= engine.Store.MostSteps)
++ if (starting.Steps < 0)
 
-frames, an answer to a script that was begun holds its frame
+a start over many frames, a script runs in the middle
 src/WasmCore.Guests/ScriptHost.cs
-- if (inSteps && depth == 0)
-+ if (inSteps && depth < 0)
+- if (starting != null && depth == 0) Fail.State(
++ if (starting == null && depth < 0) Fail.State(
 
-frames, what an error did is not remembered before the next answer
-src/WasmCore.Guests/ScriptRun.cs
-- Back(); Answers(until);
-+ Answers(until);
+a start over many frames, scripts run in an engine that did not start
+src/WasmCore.Guests/ScriptHost.cs
+- Take(instance); isStopped = true; late = null;
++ Take(instance); late = null;
 
-frames, a script that asks and asks has the whole frame
-src/WasmCore.Guests/ScriptRun.cs
-- Back(); Answers(until);
-+ Back(); Answers(long.MaxValue);
+a start over many frames, an exception of a listener is lost
+src/WasmCore.Guests/ScriptHost.cs
+- Answer((int)starting.Result); Rested();
++ Answer((int)starting.Result);
 
-frames, short scripts take no heed of the time
-src/WasmCore.Guests/ScriptRun.cs
-- Over(one, error, true); if (watch.Elapsed.TotalMilliseconds >= milliseconds) return;
-+ Over(one, error, true);
+a start over many frames, a library without an end leaves the engine as it was
+src/WasmCore.Guests/ScriptHost.cs
+- catch (WasmTrap e) when (!isStopped)
++ catch (WasmTrap e) when (depth < 0)
 
-frames, scripts run in an engine that has not started
-src/WasmCore.Guests/ScriptRun.cs
-- isStopped = true; return Add(
-+ return Add(
+a start over many frames, a mistake in the library blocks the engine
+src/WasmCore.Guests/ScriptHost.cs
+- else { starting = null; End(); }
++ else End();
 
-frames, an error of a script that was begun is told to nobody
-src/WasmCore.Guests/ScriptRun.cs
-- if (error != null && tells)
-+ if (error != null && !tells)
-
-frames, an exception of a listener is lost
-src/WasmCore.Guests/ScriptRun.cs
-- Exception e = late; late = null; one.End();
-+ Exception e = null; late = null; one.End();
-
-frames, a fault of the game ends nothing
-src/WasmCore.Guests/ScriptRun.cs
-- error = e as ScriptError ?? new ScriptError(e.Message, "", e); packed.Clear();
-+ error = e == null ? error : null; packed.Clear();
-
-fast frames, C# that stands in for a function holds the frame
-src/WasmCore.Guests/ScriptRun.cs
-- one.Call.InSteps = true;
-+ one.Call.InSteps = false;
-
-frames, what an end does waits for all of the row
-src/WasmCore.Guests/ScriptRun.cs
-- if (ends > 0 && !Stands) return;
-+ ;
-
-frames, what an end does enters the next one
-src/WasmCore.Guests/ScriptRun.cs
-- if (ends > 0 && !Stands) return;
-+ if (ends > 0) return;
-
-frames, a state that was refused is read and asked once more
+a start over many frames, a state that was refused is read and asked once more
 src/WasmCore/SavedStart.cs
 - else if (!Goes(instance, again)) instance = null;
 + else if (!Goes(instance, again)) { Find(module, imports, store, again); instance = ready; ready = null; }
 
-frames, a state that was refused runs all the same
+a start over many frames, a state that was refused runs all the same
 src/WasmCore/SavedStart.cs
 - instance.Leave(had); return false;
 + instance.Leave(had); return true;

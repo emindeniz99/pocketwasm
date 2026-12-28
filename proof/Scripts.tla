@@ -1,7 +1,6 @@
 ----------------------------- MODULE Scripts -----------------------------
 \* Scripts that wait for answers of the game and hold objects of it, in an engine that goes back to a moment before when one of them was stopped.
-\* A script that Begin has begun stands in the middle of its work between two frames. Then the game does what it likes, and nothing of it may enter the engine.
-\* The code: ScriptHost.cs (Remember, Back, Stopped, Use, Await, Send, Drop), ScriptRun.cs (GoOn, Stop) and GuestHost.cs (Update, Leave, Tasks, ForgetTasks). steps.txt says which step is which line.
+\* The code: ScriptHost.cs (Remember, Back, Stopped, Use, Await, Send, Drop) and GuestHost.cs (Update, Leave, Tasks, ForgetTasks). steps.txt says which step is which line.
 \* The engine and C# each keep a list of the questions and a row of the objects. When the engine goes back, C# has to go back with it, but the game does not: a script that got its answer may have given a reward.
 \* A question is <<its number, which one it is>>: the numbers begin anew with each start of the app, and which one it is stays its own for ever.
 EXTENDS Integers, FiniteSets
@@ -15,7 +14,7 @@ CONSTANTS
 
 Nobody == 0
 Empty == [p \in Places |-> Nobody]
-None == [is |-> FALSE, waits |-> {}, holds |-> Empty, list |-> {}, things |-> Empty, middle |-> FALSE]
+None == [is |-> FALSE, waits |-> {}, holds |-> Empty, list |-> {}, things |-> Empty]
 
 VARIABLES
     asked, number,      \* how many questions there were, and the number that the last one of this start got
@@ -25,7 +24,7 @@ VARIABLES
     done,               \* the questions whose task has ended
     got, told,          \* of a question: how often a script got its answer, and how often the error
     wrong,              \* whether an answer reached the script of another question
-    phase, at,          \* "rest", "runs", "stands" between two frames, "gives": the answer to the question at, or the error, is on its way into the engine, or "stopped"
+    phase, at,          \* "rest", "runs", "gives": the answer to the question at, or the error, is on its way into the engine, or "stopped"
     busy,               \* a call of another module stands in the middle of its work in this store
     kept,               \* what Remember kept
     disk,               \* a state that SavedStart or the game wrote
@@ -51,10 +50,6 @@ Rests ==
     /\ phase = "runs" /\ phase' = "rest" /\ at' = <<0, 0>>
     /\ given' = IF "over at the end" \in Broken /\ at[2] /= 0 THEN [given EXCEPT ![at[2]] = @ + 1] ELSE given
     /\ UNCHANGED <<engine, host, asked, done, got, told, wrong, busy, kept, disk, starts, late>>
-
-\* The time of this frame is over, and it goes on in the next one. Also a call for an answer, of a script that was begun like this.
-Pauses == phase = "runs" /\ phase' = "stands" /\ UNCHANGED <<engine, host, fate, at, busy, kept, disk, starts, late>>
-GoesOn == phase = "stands" /\ phase' = "runs" /\ UNCHANGED <<engine, host, fate, at, busy, kept, disk, starts, late>>
 
 \* A script calls a method whose answer comes later, and waits.
 Asks ==
@@ -106,9 +101,9 @@ Gives ==
     /\ UNCHANGED <<holds, host, asked, given, done, at, busy, kept, disk, starts, late>>
 
 \* ---------------------------------------------------------------- a stop, and the way back
-\* A limit or a trap ends the script anywhere in its work, also on the way of an answer. The game gives up one that stands.
+\* A limit or a trap ends the script anywhere in its work, also on the way of an answer.
 Stop ==
-    /\ phase \in {"runs", "gives", "stands"} /\ phase' = "stopped" /\ at' = <<0, 0>>
+    /\ phase \in {"runs", "gives"} /\ phase' = "stopped" /\ at' = <<0, 0>>
     /\ list' = IF "none forgotten" \in Broken THEN list ELSE {}
     /\ late' = [late EXCEPT !.stopped = @ \/ (late.is /\ (busy \/ (at[2] /= 0 /\ given[at[2]] = 2)))]
     /\ UNCHANGED <<engine, number, things, fate, busy, kept, disk, starts>>
@@ -125,23 +120,19 @@ Back ==
     /\ UNCHANGED <<fate, at, busy, kept, disk, starts>>
 
 \* The game calls it, and Back does after errors.
-Whole == phase = "rest" \/ ("in the middle" \in Broken /\ phase = "stands")
 Remember ==
-    /\ Whole /\ ~busy /\ late' = [late EXCEPT !.is = FALSE]
+    /\ phase = "rest" /\ ~busy /\ late' = [late EXCEPT !.is = FALSE]
     /\ "never remembers" \in Broken => ~late.is
-    /\ kept' = [is |-> TRUE, waits |-> waits, holds |-> holds, list |-> list, things |-> things, middle |-> phase = "stands"]
+    /\ kept' = [is |-> TRUE, waits |-> waits, holds |-> holds, list |-> list, things |-> things]
     /\ UNCHANGED <<engine, host, fate, phase, at, busy, disk, starts>>
 
-\* A call of another plugin of the store that waits, or its end. One that ends while a script stands leaves no moment to remember what errors did before that script.
-Other ==
-    /\ phase \in {"rest", "stopped", "stands"} /\ busy' = ~busy
-    /\ late' = [late EXCEPT !.stopped = @ \/ (late.is /\ phase = "stands")]
-    /\ UNCHANGED <<engine, host, fate, phase, at, kept, disk, starts>>
+\* A call of another plugin of the store that waits, or its end.
+Other == phase \in {"rest", "stopped"} /\ busy' = ~busy /\ UNCHANGED <<engine, host, fate, phase, at, kept, disk, starts, late>>
 
 \* ---------------------------------------------------------------- the next start of the app
 Save ==
-    /\ Whole /\ ~busy
-    /\ disk' = [None EXCEPT !.is = TRUE, !.waits = waits, !.holds = holds, !.middle = phase = "stands"]
+    /\ phase = "rest" /\ ~busy
+    /\ disk' = [None EXCEPT !.is = TRUE, !.waits = waits, !.holds = holds]
     /\ UNCHANGED <<engine, host, fate, phase, at, busy, kept, starts, late>>
 \* The app ends at any moment and goes on from the state. The engine forgets whom it waited for and what it held, for C# begins with nothing.
 Use ==
@@ -152,7 +143,7 @@ Use ==
     /\ UNCHANGED <<fate, disk, late>>
 
 Next ==
-    \/ Run \/ Rests \/ Pauses \/ GoesOn \/ Asks \/ Gives \/ Stop \/ Back \/ Remember \/ Other \/ Save \/ Use
+    \/ Run \/ Rests \/ Asks \/ Gives \/ Stop \/ Back \/ Remember \/ Other \/ Save \/ Use
     \/ \E q \in waits \cup list : GivesUp(q) \/ Update(q)
     \/ \E q \in 1..Questions : Ends(q)
     \/ \E t \in Things : Hands(t)
@@ -170,14 +161,11 @@ RightAnswer == ~wrong
 ErrorOnce == \A q \in 1..Questions : told[q] <= 1
 
 \* Whoever waits is in the list and gets the answer, or the error when the answer was given, or it had both. And nobody is there for whom no script waits.
-NoneLost == phase \in {"rest", "runs", "stands"} => list = {x \in waits : given[x[2]] < 2}
+NoneLost == phase \in {"rest", "runs"} => list = {x \in waits : given[x[2]] < 2}
 
 \* So nobody waits for ever, but when a script was stopped in the middle of its error, or while a call of another plugin kept the engine from being remembered behind the errors.
-NoneHangs == phase \in {"rest", "runs", "stands"} /\ ~late.stopped => \A x \in waits : given[x[2]] < 2
+NoneHangs == phase \in {"rest", "runs"} /\ ~late.stopped => \A x \in waits : given[x[2]] < 2
 
 \* A number means the same object for a script and for C#.
-RightObject == phase \in {"rest", "runs", "stands"} => holds = things
-
-\* Nobody goes back to an engine that stood in the middle of a script: its stack would be of a call that is gone.
-AtRest == ~kept.middle /\ ~disk.middle
+RightObject == phase \in {"rest", "runs"} => holds = things
 ===========================================================================

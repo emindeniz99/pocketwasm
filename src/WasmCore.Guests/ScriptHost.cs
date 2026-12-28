@@ -27,7 +27,7 @@ namespace WasmCore
     /// Scripts in an engine that comes as WebAssembly: QuickJS, Lua, or another one that has the functions of plugins/guests/guest.h. C# is the same for all.
     /// <para><see cref="Give"/> what scripts may use, make the instance with the imports of <see cref="AddTo"/>, then <see cref="First"/>. In each frame call <see cref="GuestHost.Update"/>.</para>
     /// </summary>
-    public sealed partial class ScriptHost : GuestHost
+    public sealed class ScriptHost : GuestHost
     {
         readonly List<IGuest> roots = new List<IGuest>();
 
@@ -430,7 +430,8 @@ namespace WasmCore
             Begin();
             try
             {
-                Began(start.Call(Beginnings()));
+                Begins();
+                Began(start.Call(three));
             }
             finally
             {
@@ -439,10 +440,12 @@ namespace WasmCore
         }
 
         // The arguments of guest_start.
-        long[] Beginnings()
+        void Begins()
         {
             byte[] bytes = Beginning();
-            return new[] { Put(bytes, bytes.Length) + 4, bytes.Length - 4, BitConverter.ToInt32(bytes, 0) };
+            three[0] = Put(bytes, bytes.Length) + 4;
+            three[1] = bytes.Length - 4;
+            three[2] = BitConverter.ToInt32(bytes, 0);
         }
 
         void Began(long result)
@@ -451,6 +454,92 @@ namespace WasmCore
                 Fail.Limit("the script engine has too little memory to start");
             isStopped = false;
         }
+
+#if !WASM_NO_PAUSE
+        // guest_start, or guest_run for the library, while the engine starts over many frames.
+        Execution starting;
+
+        /// <summary>As the other <see cref="First(Instance)"/>, over many frames: call it in each frame with the same arguments, until it says true. It goes on for about so many milliseconds. Then no script can run before it is done.
+        /// One step can take longer, when the engine calls a large function for the first time: some milliseconds on a cheap phone.</summary>
+        /// <param name="library">A script that belongs to the start, or null. It runs to its end or to its first await, as in <see cref="Run"/>.</param>
+        /// <exception cref="ScriptError">A mistake in the library. The engine has started all the same.</exception>
+        public bool First(Instance instance, double milliseconds, string library = null, string name = "library")
+        {
+            if (depth > 0)
+                Fail.State(
+                    "the engine starts, and a method of the game that its library called wants to go on with that"
+                );
+            var watch = Stopwatch.StartNew();
+            bool isNew = starting == null,
+                stands = false;
+            if (isNew)
+            {
+                Take(instance);
+                isStopped = true;
+                late = null;
+            }
+            depth = 1;
+            try
+            {
+                if (isNew)
+                {
+                    Function start = Of(instance, "guest_start", "iii:i");
+                    Begins();
+                    starting = start.Begin(three);
+                }
+                // Until the engine has started, the call is guest_start.
+                if (isStopped)
+                {
+                    if (stands = !Goes(milliseconds, watch))
+                        return false;
+                    Began(starting.Result);
+                    starting = null;
+                    if (library == null)
+                        return true;
+                    last = null;
+                    Pack(name, Plain(library), null);
+                    starting = run.Begin(two);
+                }
+                if (stands = !Goes(milliseconds, watch))
+                    return false;
+                Answer((int)starting.Result);
+                Rested();
+            }
+            catch (WasmTrap e) when (!isStopped)
+            {
+                throw Stopped(e);
+            }
+            finally
+            {
+                // What the engine did not fetch of an answer stays for it.
+                if (stands)
+                    depth = 0;
+                else
+                {
+                    starting = null;
+                    End();
+                }
+            }
+            return true;
+        }
+
+        // As Execution.RunFor, and with the limit of a call for all frames together.
+        bool Goes(double milliseconds, Stopwatch watch)
+        {
+            // Some hundredths of a millisecond.
+            while (!starting.Run(20000))
+            {
+                if (starting.Steps >= engine.Store.MostSteps)
+                {
+                    starting.Stop();
+                    Fail.Limit(Fail.NoFuel);
+                }
+                if (starting.IsWaiting || watch.Elapsed.TotalMilliseconds >= milliseconds)
+                    return false;
+            }
+            return true;
+        }
+#endif
 
         /// <summary>Takes an instance that goes on from a saved state, in which the same things were given in the same order. Objects of the game that scripts held then are gone. As the last argument of SavedStart.Start it is called for each state that was saved.</summary>
         /// <exception cref="WasmTrap">A class with [Guest] has other members than the one of the state. Its scripts would call the wrong ones, for they know each by its number.</exception>
@@ -480,6 +569,9 @@ namespace WasmCore
         // As before First: with the objects that Give brought, and no others.
         void Leave()
         {
+#if !WASM_NO_PAUSE
+            starting = null;
+#endif
             engine = null;
             broken = null;
             isStopped = false;
@@ -494,9 +586,6 @@ namespace WasmCore
             }
             used = roots.Count + 1;
             freeCount = 0;
-#if !WASM_NO_PAUSE
-            row.Clear();
-#endif
         }
 
         void Take(Instance instance)
@@ -531,11 +620,6 @@ namespace WasmCore
         public void Remember()
         {
             Ready();
-            Remembers();
-        }
-
-        void Remembers()
-        {
             state = engine.Copy();
             objectsThen = (object[])objects.Clone();
             freeThen = (int[])free.Clone();
@@ -546,26 +630,15 @@ namespace WasmCore
             isOutdated = false;
         }
 
-        void Started()
+        void Ready()
         {
             if (engine == null)
                 Fail.State("the engine has not started: call First or Use");
-        }
-
-        void Ready()
-        {
-            Started();
 #if !WASM_NO_PAUSE
-            if (depth == 0)
-                EndRow();
+            if (starting != null && depth == 0)
+                Fail.State("the engine is on its way: call First in each frame until it says true");
 #endif
             Back();
-            Right();
-        }
-
-        // Whether the engine can run a script.
-        void Right()
-        {
             if (isStopped || broken != null)
                 throw new ScriptError(
                     CanGoBack
@@ -610,13 +683,13 @@ namespace WasmCore
         /// <exception cref="ScriptError"/>
         public object Run(string code, string name = "script")
         {
+            Fail.IfNull(code, nameof(code));
             return Ask(run, name, Plain(code), null);
         }
 
+        // Editors of Windows put this in front of a file, and Lua takes it for a part of the script.
         static string Plain(string code)
         {
-            Fail.IfNull(code, nameof(code));
-            // Editors of Windows put this in front of a file, and Lua takes it for a part of the script.
             return code.Length > 0 && code[0] == '\uFEFF' ? code.Substring(1) : code;
         }
 
@@ -625,15 +698,10 @@ namespace WasmCore
         public object Call(string function, params object[] arguments)
         {
             Fail.IfNull(function, nameof(function));
-            return Ask(call, function, null, List(arguments));
-        }
-
-        // C# takes each array of a class for the list itself. One of texts or heroes is meant as one argument.
-        static object[] List(object[] arguments)
-        {
-            return arguments == null || arguments.GetType() == typeof(object[])
-                ? arguments
-                : new object[] { arguments };
+            // C# takes each array of a class for the list itself. One of texts or heroes is meant as one argument.
+            if (arguments != null && arguments.GetType() != typeof(object[]))
+                arguments = new object[] { arguments };
+            return Ask(call, function, null, arguments);
         }
 
         object Ask(Function f, string name, string code, object[] arguments)
@@ -660,13 +728,14 @@ namespace WasmCore
         // What Ask does. Not inside of its try, where clang makes more code of it.
         object Asks(Function f, string name, string code, object[] arguments)
         {
-            object r = Answer((int)f.Call(Questioned(name, code, arguments)));
+            Pack(name, code, arguments);
+            object r = Answer((int)f.Call(two));
             Rested();
             return r;
         }
 
-        // The arguments of guest_run and guest_call.
-        long[] Questioned(string name, string code, object[] arguments)
+        // The arguments of guest_run and guest_call, in two.
+        void Pack(string name, string code, object[] arguments)
         {
             packed.Give(name ?? "script");
             if (code != null)
@@ -675,7 +744,6 @@ namespace WasmCore
                 foreach (object x in arguments)
                     packed.GiveAny(x);
             two[0] = Send(out two[1]);
-            return two;
         }
 
         // Gives the engine what is packed.
@@ -769,7 +837,7 @@ namespace WasmCore
                 if (isOutdated)
                 {
                     isOutdated = false;
-                    Remembers();
+                    Remember();
                 }
                 return;
             }
@@ -792,19 +860,8 @@ namespace WasmCore
         internal int Await(AnyTask task, Action<Packed, AnyTask> end)
         {
             int number = ++nextTask;
-#if !WASM_NO_PAUSE
-            bool inSteps = Stands;
-#endif
             Wait(engine.Store, number, task, t =>
             {
-#if !WASM_NO_PAUSE
-                // Within a method that a script called it cannot stop in the middle.
-                if (inSteps && depth == 0)
-                {
-                    Comes(number, t, end);
-                    return;
-                }
-#endif
                 Begin();
                 try
                 {
@@ -825,13 +882,6 @@ namespace WasmCore
         // An answer goes to the engine.
         void Came(int number, AnyTask task, Action<Packed, AnyTask> end)
         {
-            done.Call(Given(number, task, end));
-            Rested();
-        }
-
-        // The arguments of guest_done.
-        long[] Given(int number, AnyTask task, Action<Packed, AnyTask> end)
-        {
             try
             {
                 if (task == null)
@@ -850,7 +900,8 @@ namespace WasmCore
             }
             three[1] = Send(out three[2]);
             three[0] = number;
-            return three;
+            done.Call(three);
+            Rested();
         }
     }
 }

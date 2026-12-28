@@ -142,41 +142,23 @@ public sealed class Frames : MonoBehaviour
         b.Source = from == "file" ? WasmSource.File : WasmSource.Asset;
         b.StartMilliseconds = many ? Milliseconds : 0;
         var host = new ScriptHost().Give(new FramesGame());
-        host.MillisecondsPerFrame = Milliseconds;
         host.Failed += e => wrong = e.Message;
         host.AddTo(b.Imports);
-        WasmSavedStart saved = null;
+        // The library belongs to the start, and a kept start has it behind it.
+        b.Starts = (x, left) => host.First(x, left, script, "first");
         if (from == "kept")
         {
-            saved = o.AddComponent<WasmSavedStart>();
+            var saved = o.AddComponent<WasmSavedStart>();
             saved.FileName = engine + (many ? "-many" : "-one");
             saved.Again = host.Use;
-            saved.KeepLater = many;
-            if (!many)
-                saved.First = host.First;
         }
         b.Started += x =>
         {
             scripts = host;
-            if (!many)
-            {
-                if (saved == null)
-                    host.First(x.Instance);
-                host.Remember();
-                host.Run(script, "first");
-                isDone = true;
-                return;
-            }
-            if (saved == null || !saved.WasSaved)
-                host.Begin(x.Instance).Ended += r =>
-                {
-                    host.Remember();
-                    if (saved != null)
-                        saved.Keep();
-                };
-            else
-                host.Remember();
-            host.Begin(script, "first").Ended += r => isDone = true;
+            host.Remember();
+            // The first thing that a game asks of it.
+            host.Call("buy", "potion");
+            isDone = true;
         };
         now = new double[3];
         while (!isDone && wrong == null && b.Error == null)

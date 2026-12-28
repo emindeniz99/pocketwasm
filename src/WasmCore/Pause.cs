@@ -25,10 +25,6 @@ namespace WasmCore
         internal Execution Before,
             Behind;
         internal Pending Waits;
-#if WASM_COMPILED
-        // Functions that are C# are interpreted in it, for they cannot stop.
-        internal bool InSteps;
-#endif
 #if WASM_COMPONENTS
         // Components set nesting to 0 while a call runs, to go on with others: Store.EnterInside.
         internal bool Runs;
@@ -473,7 +469,7 @@ namespace WasmCore
                 if (begins)
                 {
                     begins = false;
-                    if (IsOutside(f))
+                    if (f.Host != null)
                         CallHost(f, x.At, null);
                     else
                         Turns(f, x.At);

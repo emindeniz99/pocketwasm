@@ -71,7 +71,7 @@ saved.Again = scripts.Use;
 
 *Functions* of the component calls functions of the module without any C#. *Version* is for what the start uses: `SavedStart.VersionOf` makes it of the text of the library, so nobody has to raise a number. When a class with `[Guest]` has other members after an update of the app, `scripts.Use` refuses the state, and the start is a first one by itself. A new module needs no new version, and a damaged file is written again.
 
-- **Without a long frame:** with *Start Milliseconds* above 0 another thread reads the state. The first start of all still does its work in one frame. When it is long, tick *Keep Later*, leave `First` away, begin the scripts in `Started` when `saved.WasSaved` is false, and call `saved.Keep()` when they are done.
+- **Without a long frame:** set *Start Milliseconds* to 2 and give the component `Starts` in place of `First`, as in [your first script](first-script.md#without-a-stutter). Another thread reads the state, and the first start is saved when all of it is done. That one frame writes the file.
 - What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
 - Unity does not copy a function, so a copy of a template or prefab has no `First` and no `Again`. Set them in an `Awake` of the same object. A start without `First` has a file of its own.
 - The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.

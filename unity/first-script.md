@@ -115,26 +115,29 @@ def buy(item, price):
 
 ## Without a stutter
 
-The start of an engine holds one frame: 20 ms on a fast phone, up to 134 on a cheap one. Behind a loading screen nobody sees it. In the middle of a game let it take many frames:
+The start of an engine holds one frame: 20 ms on a PC, and more than 100 on a cheap phone. Behind a loading screen nobody sees it. In the middle of a game let it take many frames:
 
-1. Set ***Start Milliseconds*** of the component **WebAssembly** to 2. It is the time that the start may take in each frame. An engine from a file or from your server is then read on another thread.
-2. Begin what takes long, in place of `First`, `Run` and `Call`:
+1. Set ***Start Milliseconds*** of the component **WebAssembly** to 2, the time that the start may take in each frame. Another thread reads the engine then.
+2. In `Awake` say what belongs to the start, with your script as its library:
 
 ```csharp
-	void Begin(WasmBehaviour engine)
-	{
-		scripts.Begin(engine.Instance).Ended += start => scripts.Remember();
-		scripts.Begin(Script.text, Script.name);
-		scripts.BeginCall("buy", "sword", 30).Ended += call => { if (call.Error == null) Debug.Log(call.Result); };
-		scripts.BeginCall("buy", "castle", 500).Ended += call => { if (call.Error == null) Debug.Log(call.Result); };
-	}
+engine.Starts = (x, milliseconds) => scripts.First(x, milliseconds, Script.text, Script.name);
 ```
 
-They run one after the other, for 2 milliseconds in each `scripts.Update()`. The Console says the same as before.
+3. Take `First` and `Run` out of `Begin`. `Started` comes when all is done, and the first `Call` finds the functions of your script:
 
-**`Run` and `Call` still work at any time.** They end first what you have begun, all in that frame, so a script never misses what came before it. Wait for `Ended` when that would be too long. [All rules](../docs/script-host.md#over-many-frames).
+```csharp
+void Begin(WasmBehaviour engine)    // all is there
+{
+	scripts.Remember();
+	Debug.Log(scripts.Call("buy", "sword", 30));
+	Debug.Log(scripts.Call("buy", "castle", 500));
+}
+```
 
-**In WebGL** there is no other thread. An engine of the project is as smooth there, and one from a server is read in one frame.
+**In WebGL** there is no other thread. An engine of the project is as smooth there, and one from a server is read and checked in one frame.
+
+**A script that works long** later can wait for the next frame by itself: [how](../docs/script-host.md#a-script-that-has-much-to-do).
 
 ## Go on
 

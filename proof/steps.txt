@@ -101,23 +101,18 @@ Shared Asks | src/WasmCore/Stacks.cs | Stands(d, With.TailCalls && depth == d ? 
 Shared Suspends | src/WasmCore/Stacks.cs | Stands(d, fp + f.Frame, 4);
 Shared IsOver | plugins/components/join/tasks.c | static int resolved(Task *t) { return t->seen >= RETURNED; }
 
-Scripts Run | src/WasmCore.Guests/ScriptHost.cs | object r = Answer((int)f.Call(Questioned(name, code, arguments)));
-Scripts Run | src/WasmCore.Guests/ScriptRun.cs | one.Call = one.Function.Begin(one.Arguments());
+Scripts Run | src/WasmCore.Guests/ScriptHost.cs | Pack(name, code, arguments); object r = Answer((int)f.Call(two));
 Scripts Rests | src/WasmCore.Guests/ScriptHost.cs | depth--; packed.Discard();
-Scripts Pauses | src/WasmCore.Guests/ScriptRun.cs | if (one.Call.IsWaiting || watch.Elapsed.TotalMilliseconds >= milliseconds) return false;
-Scripts GoesOn | src/WasmCore.Guests/ScriptRun.cs | while (!one.Call.Run(steps))
-Scripts Asks | src/WasmCore.Guests/ScriptHost.cs | Wait(engine.Store, number, task, t =>
+Scripts Asks | src/WasmCore.Guests/ScriptHost.cs | int number = ++nextTask; Wait(engine.Store, number, task, t =>
 Scripts GivesUp | src/WasmCore.Guests/GuestHost.cs | for (; one != null && one.Number != number; one = one.Before) looked++;
 Scripts Hands | src/WasmCore.Guests/ScriptHost.cs | places.Add(o, number = Keep(o));
 Scripts Drops | src/WasmCore.Guests/ScriptHost.cs | places.Remove(o); times[number] = 0; objects[number] = null;
 Scripts Ends | - | the game sets the result of its task
 Scripts Update | src/WasmCore.Guests/GuestHost.cs | if (!one.Task.IsCompleted || !store.IsOpen) continue; if (isError && one.Given == 0) return; Remove(one); isError = one.Given++ > 0;
-Scripts Gives | src/WasmCore.Guests/ScriptHost.cs | three[0] = number; return three;
-Scripts Gives | src/WasmCore.Guests/ScriptRun.cs | row.Insert(0, new ScriptRun(this, done, () => Given(number, task, end)));
+Scripts Gives | src/WasmCore.Guests/ScriptHost.cs | three[0] = number; done.Call(three);
 Scripts Stop | src/WasmCore.Guests/ScriptHost.cs | ForgetTasks();
-Scripts Stop | src/WasmCore.Guests/ScriptRun.cs | one.Call.Stop(); depth = 1;
 Scripts Back | src/WasmCore.Guests/ScriptHost.cs | engine.GoBack(state); objects = (object[])objectsThen.Clone();
-Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | if (isOutdated) { isOutdated = false; Remembers(); }
+Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | if (isOutdated) { isOutdated = false; Remember(); }
 Scripts Remember | src/WasmCore.Guests/ScriptHost.cs | state = engine.Copy(); objectsThen = (object[])objects.Clone();
 Scripts Other | - | a call of another plugin in the store begins to wait, or ends
 Scripts Save | - | the game or SavedStart writes the state of the engine

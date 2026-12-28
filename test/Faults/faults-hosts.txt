@@ -340,7 +340,12 @@ unity/Components/WasmBehaviour.cs
 < one.IsInitialized = true;
 > ;
 
-unity: a start is saved before the game says so
+unity: a start is saved before all of it is done
 unity/Components/WasmSavedStart.cs
-< if (!KeepLater) Save(instance);
+< if (behaviour.Starts == null) Save(instance);
 > Save(instance);
+
+unity: what a saved start has behind it is done once more
+unity/Components/WasmBehaviour.cs
+< if (Starts != null && !IsKept && !Starts(
+> if (Starts != null && !Starts(

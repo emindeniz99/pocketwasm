@@ -6,9 +6,9 @@
 |---|---|
 | what `Run` and `Call` give, and how numbers come over | [Run and call](#run-and-call) |
 | what happens with a mistake in a script, or one that never ends | [Errors and limits](#errors-and-limits) |
-| how scripts and their engine start without a long frame | [Over many frames](#over-many-frames) |
 | how a script waits for the player | [Answers that come later](#answers-that-come-later) |
 | how your editor knows the game's functions | [In an editor](#in-an-editor) |
+| how to start without a long frame | [Start over many frames](#start-over-many-frames) |
 | how to start faster | [Save the start](#save-the-start) |
 | which engine to take | [The three engines](#the-three-engines) |
 | how to make scripts four to five times as fast, with one tick | [Make scripts fast](#make-scripts-fast) |
@@ -35,7 +35,7 @@ scripts.Update(); // in each frame: answers that came
 
 **Errors.** A script's error is a `ScriptError`. Its message begins with the place, such as `shop:2:8: TypeError: not a function`, and `Calls` has the functions on the way there. *Out of memory* means the store's `Bytes`, *Megabytes* in Unity. A member that your class does not have is `undefined` in JavaScript and no error, so let [your editor](#in-an-editor) check the names. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
-**With `Run` and `Call` a script runs to its end** or to its first `await`, and your frame waits. Set the store's `Fuel` to what a frame can bear, or let the script go on [over many frames](#over-many-frames).
+**A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear. A script that has much to do [waits for the next frame](#a-script-that-has-much-to-do) by itself.
 
 **After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. [What comes back and what does not](#what-a-stop-takes-back). While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
 
@@ -51,7 +51,7 @@ The engine goes back to `Remember()`, and your game does not. So this holds, for
 
 Behind such errors `ScriptHost` calls `Remember()` by itself, so the next stop does not take the engine back in front of them. One case is left in which a script waits for ever, with the objects in its variables: it was stopped once more in the middle of that error, or while a call of another plugin in the same store waited.
 
-What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. The later your last `Remember()`, the less is lost: it copies the engine's memory, which takes well under a millisecond on a PC for JavaScript and Lua. After `Use` with a saved state nobody waits: the questions of the last start are gone.
+What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. The later your last `Remember()`, the less is lost: it takes less than a millisecond for JavaScript and Lua. After `Use` with a saved state nobody waits: the questions of the last start are gone.
 
 [A model of this](../proof/README.md) was checked in every order of steps, and a test goes such ways at random in all three languages.
 
@@ -63,35 +63,6 @@ What scripts or their engine do wrong is never another exception than these two:
 - **`WasmTrap`** out of `First` and `Use`: a file that is no script engine, or a state of another version of your game. `First` with another instance works after such a `Use`.
 
 An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#, such as a script before `First`.
-
-## Over many frames
-
-An engine needs some milliseconds on a PC to start, and a cheap phone up to 100: a player sees that as a jerk. So begin it, and it goes on for 2 milliseconds in each `Update`:
-
-```csharp
-scripts.Begin(engine).Ended += start => scripts.Remember(); // in place of First
-scripts.Begin(library, "library.js");
-ScriptRun run = scripts.BeginCall("solve", 42);
-run.Ended += r => { if (r.Error == null) Show(r.Result); };
-
-scripts.Update(); // in each frame, as always
-```
-
-- **They stand in a row** and run one after the other, in the order in which you began them. `MillisecondsPerFrame` is the time for the row in a frame, 2 at first.
-- **`Run`, `Call` and `Remember` end the row first,** all in that frame, and then do their work. So a script always finds what was begun before it, on a fast phone and on a slow one. When you want no long frame, begin all of them, or wait for `Ended`.
-- **In `Ended`** they come right behind the script that ended, and the rest of the row goes on in its time.
-- **`Result`** is what `Run` or `Call` would have given. When the script failed, `Error` has the `ScriptError`, `Result` throws it, and `Failed` hears of it too.
-- **`run.RunFor(5)`** goes on for 5 milliseconds now, with those in front of it, and says whether it is done. `run.Run(10000)` counts steps, the same on each device. With `MillisecondsPerFrame` at 0 each `Update` takes one small step.
-- **The limit** is the store's `Fuel` for all frames of one script together. After it, or after `run.Stop()`, the engine goes back to `Remember()`, [as after `Run`](#what-a-stop-takes-back). Those behind it in the row run then. Without a `Remember()` each of them is an error.
-- **Answers wait** while a script stands in the middle, and then come before the next of the row. A script that you began goes on over many frames behind its `await` too.
-- **A method of your class that such a script calls** can use `Run` and `Call` as always. What it begins comes later.
-- **Arguments of `BeginCall`** are read when their turn comes. Do not change a list or a dictionary until then.
-
-**One step can be longer than you asked,** for the engine turns each of its functions into code when it is called for the first time. The largest takes about a millisecond on a PC. The second start of the same `Module` does not have that.
-
-With *Fast JavaScript* and *Fast Lua*, a script that you begin runs at the speed that it has without them: C# cannot stop in the middle. Begin the start and the libraries, and call with `Call` what your game needs in each frame.
-
-[What it brings](research/2026-12-28-a-start-without-a-stutter.md), measured. In Unity the component does its part of the start over many frames too: [without a stutter](../unity/first-script.md#without-a-stutter).
 
 ## Answers that come later
 
@@ -107,6 +78,55 @@ A method of your class that gives a `Task<T>` is a question to the player or the
 
 For Python put `game.pyi` and `__builtins__.pyi` into the first folder of the project. pyright takes the second one for what all files know, so scripts import nothing. It also warns when `await` is missing before a call that answers later. It does not know `await` outside of a function, which works here. Write `async def main():` and `create_task(main())` when you want no wrong line there. The names of the types are there for annotations; a script that runs does not have them.
 
+## Start over many frames
+
+QuickJS needs some 10 milliseconds on a PC to start and to run a first library, and up to 100 on a cheap phone. A player sees that as a jerk. Give `First` a time and call it in each frame, until it says true:
+
+```csharp
+bool isReady = scripts.First(engine, 2, library, "library.js"); // for 2 milliseconds
+```
+
+- **The library** is a script that belongs to the start, or `null`. A mistake in it is a `ScriptError`, and the engine runs all the same.
+- **Until it is ready** `Run`, `Call` and `Remember` are an error that says so. `Update` does no harm.
+- **The limit** for all frames together is the store's `Fuel`.
+- **One step can take longer than you asked,** for the engine makes code of each of its functions when it is called for the first time. The largest takes a millisecond on a PC.
+- **Reading and checking the file** takes as long as the rest. `new Module(file)` can run on another thread, and with [`SavedStart`](#save-the-start) so can the state.
+
+In Unity the component does all of it: [without a stutter](../unity/first-script.md#without-a-stutter).
+
+### A script that has much to do
+
+It waits for the next frame by itself. Your class gives it a method for that:
+
+```csharp
+[Guest("stage")]
+public sealed partial class Stage
+{
+    TaskCompletionSource<bool> next = new TaskCompletionSource<bool>();
+
+    public Task NextFrame() => next.Task;
+
+    [GuestHidden]
+    public void Frame() // in each frame, in front of scripts.Update()
+    {
+        TaskCompletionSource<bool> now = next;
+        next = new TaskCompletionSource<bool>();
+        now.SetResult(true);
+    }
+}
+```
+
+```js
+async function solve() {
+  for (let i = 0; i < 100000; i++) {
+    if (i % 1000 == 0) await stage.nextFrame()
+    look(i)
+  }
+}
+```
+
+In Python it is `await stage.next_frame()`, and in Lua the plain call `stage.nextFrame()` waits. Other scripts run in between, so look again at what may have changed.
+
 ## Save the start
 
 When your libraries take long, start them once and go on from there:
@@ -120,19 +140,19 @@ Instance engine = new SavedStart(path, 1).Start(module, imports, () => new Store
 }, scripts.Use);
 ```
 
-**Without a long frame,** also at the first start: `Prepare` reads the file on another thread, `Continue` takes what it found, and `Keep` saves when all is done.
+**Without a long frame** take its halves. `Prepare` reads the file, on another thread if you like. `Continue` gives the engine, or null at the first start, and `Keep` saves it when it is ready:
 
 ```csharp
 var saved = new SavedStart(path, 1);
 await Task.Run(() => saved.Prepare(module, imports, () => new Store()));
-
 Instance engine = saved.Continue(module, imports, () => new Store(), scripts.Use);
-if (engine == null) // the first start, or a file that is of no use today
+if (engine == null)
 {
     engine = new Instance(module, imports);
     engine.Call("_initialize"); // not for Python
-    scripts.Begin(engine);
-    scripts.Begin(library, "library.js").Ended += r => { if (r.Error == null) saved.Keep(engine); };
+    while (!scripts.First(engine, 2, library, "library.js"))
+        await NextFrame();
+    saved.Keep(engine);
 }
 ```
 

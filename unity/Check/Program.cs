@@ -2353,26 +2353,30 @@ static class Program
 #endif
 
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
-        // The first start is saved when the game says so, for a part of it can take many frames after Started.
-        for (int i = 0; i < 2; i++)
-        {
-            WasmBehaviour b = slow("", 0.2f);
-            var s = b.gameObject.AddComponent<WasmSavedStart>();
-            s.KeepLater = true;
-            Is("too early to keep", Message(s.Keep), "slow has not started yet: use Started");
-            goes(b);
-            Is(
-                "a start that is kept later",
-                s.WasSaved + " " + Directory.GetFiles("cache", "wasm-slow.*").Length,
-                i == 0 ? "False 0" : "True 1"
-            );
-            if (i == 0)
+        // The first start goes on over many frames and is saved behind them, and the next one has them behind it.
+        foreach (float milliseconds in new[] { 0.2f, 0 })
+            for (int i = 0; i < 2; i++)
             {
-                b.Call("start");
-                s.Keep();
+                WasmBehaviour b = slow("start", milliseconds);
+                var s = b.gameObject.AddComponent<WasmSavedStart>();
+                s.FileName = milliseconds == 0 ? "at-once" : "slowly";
+                int steps = 0;
+                b.Starts = (x, left) =>
+                {
+                    Is("nothing is saved before", Directory.GetFiles("cache", "wasm-" + s.FileName + ".*").Length, 0);
+                    Is("its time", left < 0.21 || milliseconds == 0 && left > 1e9, "True");
+                    x.Call("frame");
+                    return ++steps == 3 || milliseconds == 0;
+                };
+                goes(b);
+                Is(
+                    "a start that goes on in C#, " + milliseconds + " " + i,
+                    s.WasSaved + " " + steps + " " + (b.Call("count") - steps) + Lines(),
+                    i == 0
+                        ? "False " + (milliseconds == 0 ? 1 : 3) + " 1101"
+                        : "True 0 " + (1101 + (milliseconds == 0 ? 1 : 3))
+                );
             }
-            Is("what it had done", b.Call("count") + Lines(), 1101 + i);
-        }
 #endif
         Scene.Clear();
     }

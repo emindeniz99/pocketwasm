@@ -579,17 +579,6 @@ namespace WasmCore
             return gives.Length > 0 ? Bits.Clean(Stack[at], gives[0]) : 0;
         }
 
-        // Whether the main loop has no code for it: C#. One that tools/to-csharp wrote has both, and a script that goes on over many frames takes the code, for C# cannot stop in the middle.
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        bool IsOutside(Function f)
-        {
-#if WASM_COMPILED && !WASM_NO_PAUSE
-            return f.Host != null && !(f.Native != null && CanStop && running.InSteps);
-#else
-            return f.Host != null;
-#endif
-        }
-
         // The arguments stand from at on, and the results go there.
         void CallHost(Function f, int at, Instance caller)
         {

@@ -151,6 +151,13 @@ namespace WasmCore
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.Continue</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
 
+        /// <summary>What else belongs to the start and can go on over many frames, such as <c>(x, milliseconds) => scripts.First(x, milliseconds, library)</c>: called in each frame until it says true, behind _initialize and before Start Function. With Start Milliseconds at 0 it gets the time for all in one frame. A module that goes on from a saved start has it behind it.</summary>
+        public Func<Instance, double, bool> Starts;
+
+        // Of WasmSavedStart: whether the module goes on from the file, and what saves it when the first start is done.
+        internal bool IsKept;
+        internal Action<Instance> Keep;
+
         // What Make can do before on another thread: WasmSavedStart.
         internal Func<Module, Imports, Store, Action> Ahead;
 
@@ -860,6 +867,7 @@ namespace WasmCore
             public Instance Made;
             public bool IsReady, // Ahead has done what it can
                 IsInitialized,
+                HasStarted, // Starts is done
                 Rests; // until the next frame, for Unity calls Start and Update in the same one
 #if !WASM_NO_PAUSE
             public Execution Call;
@@ -874,6 +882,8 @@ namespace WasmCore
             module.Name = ModuleName;
 #endif
             starting = new Starting { Module = module };
+            IsKept = false;
+            Keep = null;
             GoOnStart();
         }
 
@@ -977,6 +987,13 @@ namespace WasmCore
                     return false;
                 one.IsInitialized = true;
             }
+            if (!one.HasStarted)
+            {
+                if (Starts != null && !IsKept && !Starts(made, StartMilliseconds > 0 ? Left(watch) : double.MaxValue))
+                    return false;
+                one.HasStarted = true;
+                Keep?.Invoke(made);
+            }
             if (StartFunction.Length > 0)
             {
                 one.Doing = "call " + StartFunction;
@@ -1025,6 +1042,11 @@ namespace WasmCore
             return true;
         }
 
+        double Left(System.Diagnostics.Stopwatch watch)
+        {
+            return Math.Max(0, StartMilliseconds - watch.Elapsed.TotalMilliseconds);
+        }
+
         // A function of the start, and whether it is done.
         bool Goes(Starting one, Function f, System.Diagnostics.Stopwatch watch)
         {
@@ -1033,8 +1055,7 @@ namespace WasmCore
             {
                 one.Call = one.Call ?? f.Begin();
                 limits.Fuel = Steps(MillionSteps);
-                double left = Math.Max(0, StartMilliseconds - watch.Elapsed.TotalMilliseconds);
-                if (!one.Call.RunFor(left))
+                if (!one.Call.RunFor(Left(watch)))
                 {
                     if (one.Call.Steps < Steps(MillionSteps))
                         return false;

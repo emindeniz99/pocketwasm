@@ -26,13 +26,8 @@ namespace WasmCore
         [Tooltip("Functions of the module to call at the first start, after _initialize")]
         public string[] Functions = new string[0];
 
-        /// <summary>What else to do at the first start, such as to load a library. Set it before the first frame of this component. What belongs to every start, such as the time or random numbers, comes in <see cref="WasmBehaviour.Started"/>.</summary>
+        /// <summary>What else to do at the first start, such as to load a library. All in one frame: <see cref="WasmBehaviour.Starts"/> takes many, and then the state is saved when that is done. Set it before the first frame of this component. What belongs to every start, such as the time or random numbers, comes in <see cref="WasmBehaviour.Started"/>.</summary>
         public Action<Instance> First;
-
-        [Tooltip(
-            "The first start does not save by itself: a script calls Keep() when all is done. For a start that takes many frames"
-        )]
-        public bool KeepLater;
 
         /// <summary>What looks at a module that goes on from the file, before anybody else has it. For scripts: ScriptHost.Use. A <see cref="WasmTrap"/> of it says that the state is of no use, and the module starts from its beginning.</summary>
         public Action<Instance> Again;
@@ -94,24 +89,11 @@ namespace WasmCore
                     + "/wasm-"
                     + (FileName.Length > 0 ? FileName : behaviour.ModuleName)
                     // Unity copies no delegate, so a copy of a template has no First. Its start is another one, and has a file of its own.
-                    + (First != null ? ".first" : ".state"),
+                    + (First != null || behaviour.Starts != null ? ".first" : ".state"),
                 Version
             );
         }
-#endif
 
-        /// <summary>With <see cref="KeepLater"/>: saves the state now, for the next start. Call it when the first start is done, also what it did over many frames, and before scripts do what belongs to this day.</summary>
-        public void Keep()
-        {
-#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
-            var behaviour = GetComponent<WasmBehaviour>();
-            if (saved == null || behaviour.Instance == null)
-                throw new InvalidOperationException(behaviour.ModuleName + " has not started yet: use Started");
-            Save(behaviour.Instance);
-#endif
-        }
-
-#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         void Save(Instance instance)
         {
             saved.Keep(instance);
@@ -134,13 +116,17 @@ namespace WasmCore
             Func<Store> its = stores;
             stores = null;
             Instance instance = saved.Continue(module, imports, its, Again);
-            WasSaved = instance != null;
+            var behaviour = GetComponent<WasmBehaviour>();
+            behaviour.IsKept = WasSaved = instance != null;
             if (WasSaved)
                 return instance;
             instance = new Instance(module, imports, its());
             Begin(instance);
-            if (!KeepLater)
+            // What it does over many frames comes first.
+            if (behaviour.Starts == null)
                 Save(instance);
+            else
+                behaviour.Keep = Save;
 #else
             var instance = new Instance(module, imports, store);
             Begin(instance);
