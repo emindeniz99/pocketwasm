@@ -1,5 +1,35 @@
 namespace WasmCore
 {
+    // The parts that are asked for in the middle of a condition. C# leaves out what a false decides.
+    static class With
+    {
+#if !WASM_NO_EXCEPTIONS
+        public const bool Exceptions = true;
+#else
+        public const bool Exceptions = false;
+#endif
+#if !WASM_NO_TAIL_CALLS
+        public const bool TailCalls = true;
+#else
+        public const bool TailCalls = false;
+#endif
+#if !WASM_NO_MEMORIES
+        public const bool Memories = true;
+#else
+        public const bool Memories = false;
+#endif
+#if !WASM_NO_SNAPSHOTS
+        public const bool Snapshots = true;
+#else
+        public const bool Snapshots = false;
+#endif
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        public const bool SavedStarts = true;
+#else
+        public const bool SavedStarts = false;
+#endif
+    }
+
     // The operations as the core numbers them: those of the standard with one byte as they are, those after 0xFC from 0x100 on, those after 0xFD from 0x200 on.
     static partial class Op
     {

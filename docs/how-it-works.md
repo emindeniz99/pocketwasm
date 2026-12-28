@@ -115,7 +115,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | Memory 0 is in use, whenever nothing else was said | `Compiler.Reach` and `Compiler.Reached` around each access to another one | `Store.Run` keeps the list of pieces in a variable | reads and writes another memory of the module |
 | An address of 64 bits, or a memory with pages of 1 byte, gets its check before the access | `Compiler.Reach`: `Narrow`, `CheckPlace` | the loads and stores | another place, still in a piece of this memory |
 | A function with a vector is marked | `wide` in `Compiler.Compile` | copies of registers take the upper halves only then | half a vector |
-| The code belongs to this store and these imports | `Compiler.Compile` writes numbers of the store into it | `Instance.Link` throws old code away with `Store.Drop`, and `Instance.Restore` with `Store.Remake` when a global that never changes gets another number | calls the old function |
+| The code belongs to this store and these imports | `Compiler.Compile` writes numbers of the store into it | `Instance.Link` throws old code away with `Store.Drop`. `Instance.Restore` refuses a state with another number for a global that never changes, for code has it as a constant | calls the old function |
 
 **From il2cpp to everybody.** Whatever stands in an array is safe only as long as il2cpp writes the check of it. For WebGL it does not, unless a game changes *Enable Exceptions*, and then a module wrote outside of its memory. So `Checks.cs` asks for the checks of arrays and of null for the whole assembly, in each build.
 
@@ -137,7 +137,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 **From the game to the core**
 
 - The array of a module does not change after `new Module`. The compiler reads the code in it at the first call of each function, long after the validator.
-- `Loader` skips the validator for a file that carries its mark. The sum in `KeptFile` finds damage, not an attack: only the check that the game gives to the `Loader` tells who made a file. The same is true for a state in `Instance.Restore`; it cannot leave the limits, but it is the memory of the module.
+- `Loader` skips the validator for a file that carries its mark. The sum in `KeptFile` finds damage, not an attack: only the check that the game gives to the `Loader` tells who made a file. The same is true for a state in `Instance.Restore`; it cannot leave the limits or give the module something of others, but it is the memory of the module.
 - A store belongs to one thread at a time.
 
 ## Where the limits are counted
@@ -160,17 +160,18 @@ A count that is taken first and a check that throws after it was the most common
 - **A trap** or an end at a limit is a `WasmTrap`. `Store.Call` puts `top`, `depth` and `nesting` back, so the store works on. The memory, globals and tables of the module stay as they were in the middle of its work. Go on with a saved state when that matters.
 - **Where a trap was** is known because the main loop calls `Store.At` before it does something that can trap, and `Store.Trap` where it finds one itself. `Store.Call`, `Store.Go` and `Store.Enter` give the calls to the trap in the filter of a `catch` (`Store.Note`). .NET runs all filters before the first `finally`, IL2CPP one after the other, so the filter puts `depth` back itself.
 - **An exception of the module** (`throw`) goes through waiting functions in `Store.Unwind`, and through C# functions between them as a `WasmTrap` with the exception in it (`Store.Called`). When nobody catches it, it reaches the game with the kind `Exception`.
-- **An exception of a C# function** passes the module unchanged. No module can catch it.
+- **An exception of a C# function** passes the module unchanged. No module can catch it. Only an `OutOfMemoryException` becomes a `WasmTrap`, as everywhere else: the module chose how much C# had to make.
+- **When the device has no memory for an array,** the call ends in a `WasmTrap` of the kind `Limit`, and the store is as good as before. So a list grows first and is counted then, and two lists that belong together change when both are there. `test/NoMemory` lets the n-th array fail, for each n.
 - **Registers that grow** (`Store.Need`, and `Store.Reach` for the places of calls). The main loop keeps the array in a variable and never looks at the field again: a second assignment there cost all programs 13 percent as IL2CPP code. So it ends when a new array came (`Store.again`), and `Store.Further` begins it anew at the function that stands at `depth`. Whoever writes behind the registers of the last function calls `Need` first.
 - **A pause** leaves everything where it is: registers in `Store.Stack`, places in `Store.frames`. `Store.Pause` adds the last place, and `Store.Go` begins there. Other calls work above it. When another paused call begins or goes on, `Store.MakeRoom` moves the registers and frames of the first one to arrays (`Execution.Registers`, `Frames`) and brings them back later, at another place too: then it adds the difference to each `fp`. So at most one paused call lies on the stack, and `Store.apart` has the others, where the collector, `Joiner` and `Store.Notify` have to look as well. `Store.IsTurnOf` says who may go on, by the pile that begins at `Store.standing`. Until the call ends or `Execution.Stop` gives it up, `Instance.Save`, `Instance.Restore` and `Instance.Link` refuse (`Store.Idle`).
-- **A saved state** has memory, globals, tables and which segments are gone. It has no objects, no C# objects and no functions of others: `Instance.Save` refuses then. `SavedStart` keeps one in a file. What C# functions did at the first start does not happen again, and random numbers that the module drew stay the same.
+- **A saved state** has memory, globals, tables and which segments are gone. It has no objects, no C# objects, no functions of others and nothing that another module has too: `Instance.Save` refuses then. `Extern.Holder` says whose a thing is. `Restore` makes a `State` beside the instance, and `Swap` changes the two; `Instance.Leave` gives back what a start took that then begins from the front. `SavedStart` keeps one in a file. What C# functions did at the first start does not happen again, and random numbers that the module drew stay the same.
 - **A joined module that left** leaves functions that trap at its numbers (`Store.Part`), and the next one of the same caller and type gets the number. So `Store.Runs` has to know each place where one of its functions can still go on: waiting frames, paused calls, stacks, and the function that calls the joiner right now, which is in no frame.
 
 ## Modules that were compiled to C#
 
 `tools/to-csharp` writes functions of a known module as C# (`Writer`), and `Compiled.cs` is their place in the core, with `WASM_COMPILED`. The example becomes `L0: if ((s.Fuel -= 6) < 0) ...; j1 = N.L(m, a0, 0u); a2 = (a2 + j1); ... if (a1 != 0) goto L0;`. What is different:
 
-- **The promises are the writer's.** It reads a module that the validator took, and nobody checks its C#. `Compiled.Use` compares the length and a sum of the file: that stops mistakes, not attackers.
+- **The promises are the writer's.** It reads a module that the validator took, and nobody checks its C#. They take as given which memory, tables, variables and types the module has. So `Compiled.Use` compares the length and half of a SHA-512 of the file.
 - **Variables are variables of C#**, on the stack of the thread. Each function takes an estimate of its bytes off `o`, against `Limits.NativeStack`. The estimate covers all 2,234 functions of QuickJS and Lua on x64 and ARM64; `bench/stack.py` compares. In a build with -O0 it would not hold, so there `Compiled.Use` leaves them interpreted (`Frame`).
 - **Fuel is paid for whole pieces of code** at their start, small ones at the start of their loop. So a compiled function costs other numbers of steps than an interpreted one, and very short ones cost nothing.
 - **It cannot pause**, and a call through it cannot either (`Store.CanStop`).
@@ -195,11 +196,11 @@ A count that is taken first and a check that throws after it was the most common
 | `WASM_NO_GC` | `Heap.cs` and `Objects.cs` go. Exceptions stand in a list of their own, and a reference of C# is any number |
 | `WASM_NO_PIECES` | memory is one `int[]` that grows by copying |
 | `WASM_NO_MEMORIES` | one memory, 32 bits, pages of 64 KB: `Memories.cs` goes |
-| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_FILES`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_STACKS`, `WASM_NO_TRACES` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
+| `WASM_NO_PAUSE`, `WASM_NO_JOIN`, `WASM_NO_SERVICES`, `WASM_NO_FILES`, `WASM_NO_HTTP`, `WASM_NO_WASI`, `WASM_NO_LOADER`, `WASM_NO_SNAPSHOTS`, `WASM_NO_SAVED_START`, `WASM_NO_STACKS`, `WASM_NO_TRACES`, `WASM_NO_LOWERED` | their files, and a few lines in `Store.cs` and `Interpreter.cs` |
 | `WASM_NO_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_RELAXED_SIMD` | their operations |
 | `WASM_BROWSER` | in a browser modules can run in its own engine: `Browser.cs`, `Counter.cs`, `Glue.cs`, and a few lines in `Memory.cs`. [How](browser.md) |
 | `WASM_NO_SECOND_SWITCH`, `WASM_SECOND_SWITCH` | which of two main loops is in the build. Phones have `LoopTwice.cs`, all others the one in `Interpreter.cs`: on x64 the one of phones takes [9 % longer](research/2026-12-27-speed.md#the-second-switch-stays-with-the-phones). The first is made from the second by `tools/twice.py`, and `tools/checks.py` fails when it is an old one: read only the second |
-| `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_SWITCHING`, `WASM_LOWERED`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Switching.cs`, `Lowered.cs` with `LoweredHeap.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
+| `WASM_PROPOSALS`, `WASM_ATOMICS`, `WASM_SWITCHING`, `WASM_COMPILED`, `WASM_SIGNATURES`, `WASM_PROFILE` | add something: `NewCode.cs` and more, `Atomics.cs`, `Switching.cs`, `Compiled.cs`, `Signature.cs`, `Profile.cs` |
 
 ## Read in this order
 

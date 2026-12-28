@@ -261,19 +261,28 @@ namespace WasmCore
             return Grow(pages, Store.IsBusy);
         }
 
+        // The most pages that the core can hold.
+        long Most
+        {
+            get
+            {
+#if WASM_NO_PIECES
+                // An array of C# has less than 2^31 bytes here.
+                return 32767L << 16 - PageLog;
+#elif !WASM_NO_MEMORIES
+                return (Wide || PageLog != 16 ? 65535L << 16 : 1L << 32) >> PageLog;
+#else
+                return 1L << 32 - PageLog;
+#endif
+            }
+        }
+
         // The size before in pages, or -1. pay: a module asks, so its fuel pays for the work.
         internal long Grow(long by, bool pay)
         {
-            long was = Pages;
-#if WASM_NO_PIECES
-            // An array of C# has less than 2^31 bytes here.
-            const long most = 32767L << 16;
-#elif !WASM_NO_MEMORIES
-            long most = Wide || PageLog != 16 ? 65535L << 16 : 1L << 32;
-#else
-            const long most = 1L << 32;
-#endif
-            if (by < 0 || by > most >> PageLog || was + by > Ints.Min(Max, most >> PageLog))
+            long was = Pages,
+                most = Most;
+            if (by < 0 || by > most || was + by > Ints.Min(Max, most))
                 return -1;
             if (by == 0)
                 return was;
@@ -310,17 +319,38 @@ namespace WasmCore
             return was;
         }
 
-#if !WASM_NO_SNAPSHOTS
-        // For a state that is smaller: everything is 0 after it, and it has so many bytes.
-        internal void Clear(long size)
+#if !WASM_NO_SNAPSHOTS || WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+        // For a state: another memory of this kind with so many bytes, all 0. It counts when it changes its place with this one. more: what is taken beside, and then with it.
+        internal Memory Another(long size, ref long more)
         {
-            Store.Take(-Counted(Size));
-            Words = NoWords.List;
-            this.size = 0;
-            if ((size & (1L << PageLog) - 1) != 0)
+            if (size < Least || (size & (1L << PageLog) - 1) != 0)
                 Fail.Malformed("the state is damaged");
-            if (Grow(size >> PageLog) < 0)
+            more += Counted(size) - Counted(Size);
+            if (size >> PageLog > Ints.Min(Max, Most) || !Store.Has(more))
                 Fail.Limit("memory too large");
+#if !WASM_NO_MEMORIES
+            var one = new Memory(Store, 0, Max, Wide, PageLog);
+#else
+            var one = new Memory(Store, 0L, Max);
+#endif
+#if !WASM_NO_PIECES
+            one.Words = new int[(int)(size + Piece - 1 >> Log)][];
+#else
+            one.Words = new int[(int)(size + 3 >> 2)];
+#endif
+            one.size = size;
+            return one;
+        }
+
+        internal void Swap(Memory other)
+        {
+            Store.Count(Counted(other.size) - Counted(size));
+            var words = Words;
+            Words = other.Words;
+            other.Words = words;
+            long had = size;
+            size = other.size;
+            other.size = had;
         }
 #endif
 
@@ -338,8 +368,6 @@ namespace WasmCore
             long r = (uint)At(m, e);
             if (bits > 32)
                 r |= (long)At(m, e + 4) << 32;
-            if (k == 0)
-                return r;
             r = (long)((ulong)r >> k);
             return bits > 64 ? r | (long)At(m, e + 8) << 64 - k : r;
         }
@@ -473,8 +501,7 @@ namespace WasmCore
                 for (int i = at >> 2; i < end >> 2; i++)
                     words[i] = all;
             at = end & ~3;
-            if (at < end)
-                Fill(words, at, end - at, value);
+            Fill(words, at, end - at, value);
         }
 
         // ---- for C#
@@ -510,7 +537,7 @@ namespace WasmCore
             {
                 part = Part(e + i, length - i, false);
                 part.CopyTo(r.AsSpan(i));
-                i += part.Length > 0 ? part.Length : (int)Ints.Min(length - i, Piece - (e + i & Piece - 1));
+                i += (int)Ints.Min(length - i, Piece - (e + i & Piece - 1));
             }
             return r;
 #else
@@ -580,7 +607,7 @@ namespace WasmCore
         }
     }
 
-#if WASM_ATOMICS || WASM_LOWERED
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
     partial class Store
     {
         /// <summary>A new memory as large as the first one that a module imports, or null when it imports none. A program for threads never brings its own, and some of tools/lower are larger than their language says: give it this one, under the names that <see cref="Module.ImportNames"/> has.</summary>

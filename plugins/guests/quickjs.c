@@ -1,12 +1,13 @@
-// quickjs.c: the game's classes in QuickJS. build.sh makes a module of a few KB of it that calls the C functions which quickjs.wasm of the npm package quickjs-wasi exports, and joins the two.
+// quickjs.c: the game's classes in QuickJS. build.sh compiles it with the source of QuickJS-ng and quickjs.patch.
 #include "quickjs.h"
+#include <malloc.h>
 #include <stdlib.h>
 #include <string.h>
 #define GUEST_REALLOC realloc
 #include "guest.h"
 
-int qjs_init(void);
-JSContext *qjs_get_context_ptr(void);
+// The one function of WASI that QuickJS uses. With another one the linker takes that of the library too, and says that there are two.
+uint16_t __wasi_clock_time_get(uint32_t clock, uint64_t precision, uint64_t *time) { *time = guest_time(clock != 0); return 0; }
 
 static JSContext *ctx;
 static JSRuntime *rt;
@@ -14,7 +15,7 @@ static JSClassID class;
 static JSValue *protos;   // of each type that is a class
 static JSAtom *atoms;     // of each member
 static int depth;
-enum { STACK = 200000 };
+enum { STACK = 228000 };
 
 // The script's object for each object of the game that it holds, without a count: the finalizer takes it out.
 static JSValue *live;
@@ -351,14 +352,17 @@ static void rejected(JSContext *c, JSValueConst promise, JSValueConst reason, bo
     }
 }
 
+// QuickJS collects garbage when it holds half as much again as after the last time. It knows how large a block is only from these: its own way has no answer for WASI.
+static void *of_calloc(void *o, size_t n, size_t size) { return calloc(n, size); }
+static void *of_malloc(void *o, size_t size) { return malloc(size); }
+static void of_free(void *o, void *p) { free(p); }
+static void *of_realloc(void *o, void *p, size_t size) { return realloc(p, size); }
+static size_t of_size(const void *p) { return malloc_usable_size((void *)p); }
+
 static int engine_begin(void) {
-    if (qjs_init() < 0) return 0;
-    ctx = qjs_get_context_ptr(); rt = JS_GetRuntime(ctx);
-    // Written here and not as data, so that nothing has to be moved when the module is joined.
-    JSClassDef def;
-    memset(&def, 0, sizeof def);
-    def.class_name = "GameObject";
-    def.finalizer = finalize;
+    static const JSMallocFunctions memory = { of_calloc, of_malloc, of_free, of_realloc, of_size };
+    static const JSClassDef def = { "GameObject", .finalizer = finalize };
+    if (!(rt = JS_NewRuntime2(&memory, NULL)) || !(ctx = JS_NewContext(rt))) return 0;
     JS_NewClassID(rt, &class);
     if (JS_NewClass(rt, class, &def) < 0) return 0;
     // A function that calls itself without end is a RangeError then, which a script can catch. The limits of the store would stop the whole engine.
@@ -590,11 +594,3 @@ GUEST_EXPORT("guest_forget") int guest_forget(void) {
     waiting_dead = 0;
     return g_sum;
 }
-
-// What quickjs-wasi wants of its host. No script needs them here: there are no modules to load, the time zone is UTC, and fuel stops what runs too long.
-GUEST_EXPORT("host_call") void *host_call(const char *name, int length, void *self, int count, void *values) { return NULL; }
-GUEST_EXPORT("host_interrupt") int host_interrupt(void) { return 0; }
-GUEST_EXPORT("host_get_timezone_offset") int host_get_timezone_offset(int high, int low) { return 0; }
-GUEST_EXPORT("host_promise_rejection") void host_promise_rejection(void *promise, void *reason, int is_handled) { }
-GUEST_EXPORT("host_module_normalize") void *host_module_normalize(const char *base, const char *name) { return NULL; }
-GUEST_EXPORT("host_module_load") void *host_module_load(const char *name, void *length) { return NULL; }

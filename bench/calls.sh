@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # calls.sh [NAME]: what a call between a script and C# costs, as IL2CPP code for x64 with -O3 and High. Without NAME: nanoseconds and steps of each kind of call in QuickJS and Lua, the best of 3 processes with 20 rounds of 2,000 calls. Two minutes; leave the machine alone meanwhile. With one, such as number: where the machine instructions of that call go, by callgrind of valgrind.
 # COMPILED=99: the functions of both engines in which 99 percent of the steps ran run as C# of tools/to-csharp, by plugins/guests/engines/*.profile. SIZES=1 with it: only what that C# adds to a game, zipped, for ARM64 with -Os and Minimal.
+# GAMES=1: also milliseconds of nine small games in each engine, best of 9.
 # ENGINES: a folder with another quickjs.wasm and lua.wasm, and with their profiles. Nothing that it builds may be published.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"; "$bench/unity.sh" >&2; engines="$(realpath "${ENGINES:-$project/plugins/guests/engines}")"; out="$(mktemp -d "$BENCH/build/calls.XXXX")"; ticks="WASM_GUESTS;WASM_NO_GUEST_PLUGINS"; core="$project/src/WasmCore"
@@ -27,6 +28,8 @@ app="$(build calls Experimental)"; cd "$app"
 for engine in quickjs lua; do
   if [ -z "${1:-}" ]; then
     for _ in 1 2 3; do taskset -c "${CPU:-$(($(nproc) - 1))}" ./app "$engines/$engine.wasm" 2000 20; done | awk -v e=$engine '{ if (!($1 in ns)) o[++n] = $1; if (!($1 in ns) || $2 < ns[$1]) ns[$1] = $2; s[$1] = $4 } END { for (i = 2; i <= n; i++) printf "%-8s %-8s %6d ns %6d steps\n", e, o[i], ns[o[i]], s[o[i]] }'
+    [ -z "${GAMES:-}" ] || { games="$project/docs/research/scripts/engines"; case $engine in lua) cat "$games/games.lua" ;; *) echo -n "const GAMES = "; cat "$bench/programs/games.js" "$games/driver.js" ;; esac > "$out/games"
+      for _ in 1 2 3; do taskset -c "${CPU:-$(($(nproc) - 1))}" ./app "$engines/$engine.wasm" games "$out/games"; done | awk -v e=$engine '{ if (!($1 in ms)) o[++n] = $1; if (!($1 in ms) || $2 < ms[$1]) ms[$1] = $2 } END { for (i = 1; i <= n; i++) printf "%-8s %-10s %8.3f ms\n", e, o[i], ms[o[i]] }'; }
   else
     for n in 100 1100; do for one in empty "$1"; do valgrind --tool=callgrind --callgrind-out-file="$out/$engine.$one.$n" ./app "$engines/$engine.wasm" "$n" 1 "$one" > /dev/null 2>&1 & done; done; wait
     for one in "$out/$engine".*; do callgrind_annotate --threshold=100 "$one" > "$one.txt"; done

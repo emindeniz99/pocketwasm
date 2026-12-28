@@ -104,7 +104,7 @@ ScriptHost Start(string file)
 {
     var scripts = new ScriptHost().Give(game);
     var store = new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 });
-    var instance = new Instance(engine, new Wasi().AddTo(scripts.AddTo(new Imports()), engine), store);
+    var instance = new Instance(engine, scripts.AddTo(new Imports()), store);
     instance.Call("_initialize");
     scripts.First(instance);
     scripts.Remember();
@@ -225,7 +225,7 @@ Players keep files that the package before wrote, and your server has modules fo
 | plugins in Rust, C, C++ or Go, and scripts as text | run as before | nothing |
 | events on your server | run as before | nothing |
 | plugins in Kotlin, and modules that `tools/lower` or `tools/scripts` made | run, or end at their start with an error that names what is missing | in the second case make them anew with the tools of the new package |
-| a script engine on your server, `quickjs.wasm` or `lua.wasm` | the same | put the engine of the new package into [the folder for the new app](#a-new-version-of-the-app). The old app keeps the old one |
+| a script engine on your server, `quickjs.wasm` or `lua.wasm` | the same, and slower than it could be with *Fast JavaScript* or *Fast Lua*, which are for the new engine only | put the engine of the new package into [the folder for the new app](#a-new-version-of-the-app). The old app keeps the old one |
 | modules that phones keep | are read, or loaded once more. The second needs a network | nothing |
 | saved starts | are made anew by themselves | nothing |
 | what events note on a phone: rewards, their own saves | is read | nothing |

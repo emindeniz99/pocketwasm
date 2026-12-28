@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using WasmCore;
-using WasmCore.Components;
 #if WASM_CONVERTED
 using WasmCore.Converted;
 #endif
@@ -68,14 +67,18 @@ static partial class Program
         public readonly WasiHttp Http;
         public readonly Instance I;
 
-        public Raw(Module module, HttpRules rules)
+        // How often the network was told that it can end one.
+        public int Stops;
+
+        public Raw(Module module, HttpRules rules, long fuel = 10000000)
         {
             Http = new WasiHttp(rules, (q, answer) =>
             {
+                q.Stop = () => Stops++;
                 Sent.Add(q);
                 Answers.Add(answer);
             }) { Refused = Log.Add };
-            I = new Instance(module, Http.AddTo(new Imports()), new Store(new Limits { Fuel = 10000000 }));
+            I = new Instance(module, Http.AddTo(new Imports()), new Store(new Limits { Fuel = fuel }));
         }
 
         public int Write(long id, int length)
@@ -97,10 +100,330 @@ static partial class Program
             int before = Sent.Count,
                 r = Send(id, head);
             I.Call("close", id);
+            // The network is done with it.
+            if (Sent.Count > before)
+                Answers[before](null);
+            Http.Update();
             return r < 0 ? ((HttpError)(-r)).ToString()
                 : Sent.Count == before + 1 ? Sent[before].Url
                 : "nothing";
         }
+    }
+
+    static string Thrown(Action act)
+    {
+        try
+        {
+            act();
+        }
+        catch (Exception e)
+        {
+            return e.GetType().Name + " " + e.Message.Split('\n')[0];
+        }
+        return "nothing";
+    }
+
+    // The ways that a program in a usual language does not take.
+    static void Rest(Module module, Func<HttpRules> rules)
+    {
+        Same(
+            Thrown(() => new WasiHttp(null, (q, answer) => { })).Split(' ')[0]
+                + " "
+                + Thrown(() => new WasiHttp(rules(), null)).Split(' ')[0],
+            "ArgumentNullException ArgumentNullException",
+            "neither rules nor a network"
+        );
+        HttpRules all = rules();
+        all.Methods = new[] { "CONNECT", "TRACE", "GET", "HEAD", "POST" };
+        var raw = new Raw(module, all);
+        const string rest = "\nhttps\napi.example.com\n";
+        Same(
+            raw.Try("CONNECT" + rest + "/\n") + " " + raw.Try("TRACE" + rest + "/\n"),
+            "WrongMethod WrongMethod",
+            "two that no list allows"
+        );
+        Same(raw.Try("GET" + rest + "\n"), "https://api.example.com/", "without a path");
+        Same(raw.Try("GET" + rest + "/\x7f\n"), "WrongUrl", "a letter that nobody sees");
+        Same(raw.Try("GET" + rest + "/\nx_a1\nb\n"), "https://api.example.com/", "a name with a sign in it");
+        // A body without a byte: some libraries send one with each question.
+        string bodies = "";
+        foreach (string method in new[] { "GET", "HEAD", "POST" })
+        {
+            raw = new Raw(module, all);
+            raw.Send(raw.I.Call("open"), method + rest + "/\n", long.MaxValue, true);
+            bodies += (raw.Sent[0].Body == null ? "none" : raw.Sent[0].Body.Length + "") + " ";
+        }
+        Same(bodies, "none none 0 ", "an empty body");
+        bodies = "";
+        foreach (bool isWanted in new[] { true, false })
+        {
+            raw = new Raw(module, all);
+            raw.Write(raw.I.Call("open"), 3);
+            raw.Send(1, "GET" + rest + "/\n", -5, isWanted);
+            bodies +=
+                (raw.Sent[0].Body == null ? "none" : raw.Sent[0].Body.Length + "") + " " + raw.Sent[0].Seconds + " ";
+        }
+        Same(bodies, "3 0 none 0 ", "a question with a body, one that says it has none, and a time below 0");
+        // Nobody listens to what is refused.
+        raw = new Raw(module, all);
+        raw.Http.Refused = null;
+        Same(raw.Try("GET\nhttps\nevil.com\n/\n"), "Denied", "a log that nobody reads");
+
+        // Waiting: not at all, for one that is there, and two programs at once.
+        raw.I.Call("wait", 0);
+        long id = raw.I.Call("open");
+        raw.Send(id, "GET" + rest + "/\n");
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.I.Call("answer", id);
+        Same(raw.I.Call("state", id) + "", "200", "an answer that is there");
+        raw.I.Call("wait", 0);
+#if !WASM_NO_PAUSE
+        Execution first = raw.I.Begin("wait", long.MaxValue);
+        Same(first.Run(1000) + " " + first.IsWaiting, "False True", "it waits");
+        var other = new Instance(module, raw.Http.AddTo(new Imports()));
+        Same(
+            Thrown(() => other.Begin("wait", long.MaxValue).Run(1000)),
+            "WasmTrap one program waits twice",
+            "two that wait for all"
+        );
+        // The game stops the first one, and later ones wait as if it had never been there: a time that is short, and an answer.
+        var last = new Raw(module, rules());
+        Execution stopped = last.I.Begin("wait", long.MaxValue);
+        stopped.Run(1000);
+        stopped.Stop();
+        Execution next = last.I.Begin("wait", 1000);
+        string went = next.Run(1000) + " " + next.IsWaiting;
+        System.Threading.Thread.Sleep(2);
+        last.Http.Update();
+        went += " " + next.Run(1000);
+        last.Send(last.I.Call("open"), "GET" + rest + "/\n");
+        next = last.I.Begin("wait", long.MaxValue);
+        went += " " + next.Run(1000);
+        last.Answers[0](null);
+        last.Http.Update();
+        Same(went + " " + next.Run(1000), "False True True False True", "waiting behind a call that was stopped");
+        // One that waits for a single request goes on when somebody else closes that.
+        id = raw.I.Call("open");
+        Execution single = raw.I.Begin("answer", id);
+        bool isDone = single.Run(1000);
+        raw.I.Call("close", id);
+        Same(isDone + " " + single.Run(1000), "False True", "a request that is closed while one waits for it");
+        // The next program: the old one hears nothing any more, and its requests are gone.
+        raw.Send(raw.I.Call("open"), "GET" + rest + "/\n");
+        raw.Http.Clear();
+        raw.Answers[1](new HttpAnswer { Status = 200 });
+        raw.Http.Update();
+        Same(
+            first.IsWaiting + " " + Thrown(() => new Instance(module, raw.Http.AddTo(new Imports())).Call("state", 1)),
+            "True WasmTrap no request has this number",
+            "Clear"
+        );
+        Same(new Instance(module, raw.Http.AddTo(new Imports())).Call("open") + "", "1", "numbers begin again");
+#endif
+    }
+
+    // Which lines of the list are servers, and what each becomes. An empty line is what Unity's Inspector makes of a new one.
+    static void Servers(Module module)
+    {
+        foreach (
+            string line in new[]
+            {
+                "api.example.com > https://api.example.com",
+                "API.example.com:443 > https://api.example.com",
+                "https://api.example.com > https://api.example.com",
+                "http://api.example.com:80 > http://api.example.com",
+                "http://api.example.com:443 > http://api.example.com:443",
+                "api.example.com:80 > https://api.example.com:80",
+                "localhost:65535 > https://localhost:65535",
+                "3com > https://3com",
+                "1.example > https://1.example",
+                "a.0b > https://a.0b",
+                "my-api.example.com > https://my-api.example.com",
+                "127.0.0.1:8080 > https://127.0.0.1:8080",
+                "255.0.10.200 > https://255.0.10.200",
+                "[::1]:99 > https://[::1]:99",
+                "[::ffff:127.0.0.1] > https://[::ffff:127.0.0.1]",
+                " > none",
+                "  > none",
+                "http:// > none",
+                "https:// > none",
+                "http://https:// > none",
+                ":443 > none",
+                "/ > none",
+                "http:///evil.com > none",
+                "api.example.com/ > none",
+                " api.example.com > none",
+                "api.example.com  > none",
+                "*.example.com > none",
+                "* > none",
+                "api..example.com > none",
+                ".example.com > none",
+                "example.com. > none",
+                ". > none",
+                "api.example.com: > none",
+                "api.example.com:0 > none",
+                "api.example.com:0443 > none",
+                "api.example.com:65536 > none",
+                "api.example.com:99999999999999999999 > none",
+                "api.example.com:80:80 > none",
+                "api.example.com:8a > none",
+                "me@api.example.com > none",
+                "api.example.com?a > none",
+                "api.example.com#a > none",
+                "api.example.com\\a > none",
+                "bücher.example > none",
+                "a_b.example > none",
+                "127.1 > none",
+                "2130706433 > none",
+                "0x7f.1 > none",
+                "a.0x7f > none",
+                "010.0.0.1 > none",
+                "127.0.0.256 > none",
+                "127.0.0.0.1 > none",
+                "example.1 > none",
+                "[ > none",
+                "[] > none",
+                "[1] > none",
+                "[::1 > none",
+                "[::1]] > none",
+                "[::1]a > none",
+                "[::1%25eth0] > none",
+                "[evil.com] > none",
+            }
+        )
+        {
+            int at = line.LastIndexOf(" > ", StringComparison.Ordinal);
+            string one = line.Substring(0, at);
+            // It goes out as the list has it, and as nothing when the list has nothing.
+            var raw = new Raw(module, new HttpRules { Hosts = new[] { null, one }, RequestsInMinute = 1000 });
+            bool isPlain = one.StartsWith("http://", StringComparison.Ordinal);
+            string goes = raw.Try(
+                "GET\n"
+                    + (isPlain ? "http" : "https")
+                    + "\n"
+                    + one.Substring(isPlain ? 7 : 0).Replace("https://", "")
+                    + "\n/!\n"
+            );
+            Same(goes.Replace("/!", ""), line.Substring(at + 3).Replace("none", "Denied"), "the server " + one);
+            Same(
+                HttpRules.IsServer(one) + "",
+                !line.EndsWith("none", StringComparison.Ordinal) + "",
+                "IsServer " + one
+            );
+            // Whatever is in the list, a module that names no server gets none.
+            foreach (string how in new[] { "http", "https" })
+            foreach (string empty in new[] { "", ":80", ":443", "/", "[]" })
+                Same(raw.Try("GET\n" + how + "\n" + empty + "\n/evil.com/x\n"), "Denied", "no server, with " + one);
+        }
+        var none = new Raw(module, new HttpRules { Hosts = null });
+        Same(none.Try("GET\nhttps\napi.example.com\n/\n") + HttpRules.IsServer(null), "DeniedFalse", "no list");
+    }
+
+    // A request that the program gave up is under way until the network says that it is over, and the network hears of it once.
+    static void UnderWay(Module module, Func<HttpRules> rules)
+    {
+        const string head = "GET\nhttps\napi.example.com\n/\n";
+        var raw = new Raw(module, rules());
+        // Send and close, again and again.
+        string many = "";
+        for (int i = 0; i < 6; i++)
+        {
+            long id = raw.I.Call("open");
+            many += raw.Send(id, head) + " ";
+            raw.I.Call("close", id);
+        }
+        Same(many + raw.Sent.Count + " " + raw.Stops, "0 0 0 0 -12 -12 4 4", "given up, and still under way");
+        // The answer counts once.
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        many = "";
+        raw.Http.Update();
+        for (int i = 0; i < 2; i++)
+            many += raw.Send(raw.I.Call("open"), head) + " ";
+        Same(many + raw.Stops, "0 -12 4", "one is over");
+        // For the next program the network is as full as before, until the answers come.
+        raw.Http.Clear();
+        raw.Http.Clear();
+        many = raw.Stops + " " + raw.Send(raw.I.Call("open"), head);
+        foreach (Action<HttpAnswer> answer in raw.Answers)
+            answer(null);
+        raw.Http.Update();
+        Same(many + " " + raw.Send(raw.I.Call("open"), head), "5 -12 0", "Clear");
+        // Its time is over: the program hears that now, and the network ends it.
+        raw = new Raw(module, rules());
+        long slow = raw.I.Call("open");
+        raw.Send(slow, head, 0);
+        System.Threading.Thread.Sleep(2);
+        raw.Http.Update();
+        many = raw.Stops + "";
+        raw.I.Call("close", slow);
+        Same(many + raw.Stops, "11", "a request whose time is over");
+        // One that is answered is not stopped any more.
+        raw = new Raw(module, rules());
+        slow = raw.I.Call("open");
+        raw.Send(slow, head);
+        raw.Answers[0](null);
+        raw.Http.Update();
+        raw.I.Call("close", slow);
+        Same(raw.Stops + "", "0", "a request that is over");
+
+        // At random: when nothing is open or under way, all the room is there again, and not a byte more.
+        var random = new Random(7);
+        HttpRules few = rules();
+        few.BytesHeld = 60000;
+        few.BytesReceived = 30000;
+        few.RequestsInMinute = int.MaxValue;
+        raw = new Raw(module, few, long.MaxValue);
+        for (int i = 0; i < 20000; i++)
+        {
+            long id = random.Next(1, 12);
+            try
+            {
+                switch (random.Next(8))
+                {
+                    case 0:
+                        raw.I.Call("open");
+                        break;
+                    case 1:
+                    case 2:
+                        raw.Write(id, random.Next(9000));
+                        break;
+                    case 3:
+                        raw.Send(id, head.Replace("GET", "POST"), random.Next(3) == 0 ? 0 : long.MaxValue, true);
+                        break;
+                    case 4:
+                        raw.I.Call("close", id);
+                        break;
+                    case 5:
+                        raw.I.Call("read", id, 1, 0, 40000, 40000);
+                        break;
+                    case 6:
+                        if (random.Next(200) == 0)
+                            raw.Http.Clear();
+                        raw.Http.Update();
+                        break;
+                    default:
+                        if (raw.Answers.Count == 0)
+                            break;
+                        int most = random.Next(raw.Answers.Count);
+                        raw.Answers[most](new HttpAnswer { Status = 200, Body = new byte[random.Next(35000)] });
+                        if (random.Next(3) > 0)
+                            raw.Answers.RemoveAt(most);
+                        break;
+                }
+            }
+            catch (WasmTrap) { }
+            if (raw.Sent.Count > 100)
+                raw.Sent.Clear();
+        }
+        foreach (Action<HttpAnswer> answer in raw.Answers)
+            answer(null);
+        raw.Http.Update();
+        raw.Http.Clear();
+        many = "";
+        for (int i = 0; i < 4; i++)
+            many += raw.Write(raw.I.Call("open"), i < 3 ? 16000 : 12000) + " ";
+        Same(many + raw.Write(raw.I.Call("open"), 1), "0 0 0 0 -18", "the room for bodies in the end");
     }
 
     static int Rules()
@@ -110,7 +433,16 @@ static partial class Program
         {
             return new HttpRules
             {
-                Hosts = new[] { "api.example.com", "Api.example.com:8443", "http://localhost:8080", "[::1]:99" },
+                Hosts = new[]
+                {
+                    "api.example.com",
+                    "Api.example.com:8443",
+                    "http://localhost:8080",
+                    "[::1]:99",
+                    "http://plain.example.com",
+                    "a|b",
+                    "a;b",
+                },
                 RequestsInMinute = 1000,
             };
         }
@@ -130,12 +462,17 @@ static partial class Program
                 "GET https api.example.com //evil.com/x > https://api.example.com//evil.com/x",
                 "GET https api.example.com @evil.com/x > https://api.example.com/@evil.com/x",
                 "GET https api.example.com :1/x > https://api.example.com/:1/x",
+                "GET http plain.example.com:80 / > http://plain.example.com/",
+                "GET http plain.example.com:443 / > Denied",
                 "GET https localhost:8080 / > Denied",
                 "GET http api.example.com / > Denied",
                 "GET http api.example.com:443 / > Denied",
                 "GET https api.example.com:80 / > Denied",
                 "GET https api.example.com:444 / > Denied",
                 "GET https evil.com / > Denied",
+                // Also when the list has such a name by mistake.
+                "GET https a|b / > Denied",
+                "GET https a;b / > Denied",
                 "GET https api.example.com.evil.com / > Denied",
                 "GET https api.example.com. / > Denied",
                 "GET https xapi.example.com / > Denied",
@@ -234,6 +571,17 @@ static partial class Program
             "-36 -36 0",
             "nothing goes behind it"
         );
+        // The network has the 1,000 bytes until its answer is there.
+        long late = raw.I.Call("open"),
+            more = raw.I.Call("open");
+        string some = raw.Write(late, 1000) + " " + raw.Write(more, 501);
+        raw.I.Call("close", id);
+        some += " " + raw.Write(more, 501);
+        raw.Answers[0](null);
+        raw.Http.Update();
+        Same(some + " " + raw.Write(more, 501), "0 -18 -18 0", "a body that the network has");
+        raw.I.Call("close", late);
+        raw.I.Call("close", more);
         long two = raw.I.Call("open"),
             three = raw.I.Call("open"),
             four = raw.I.Call("open");
@@ -250,6 +598,16 @@ static partial class Program
         );
         raw.I.Call("close", two);
         Same(raw.Write(four, 500).ToString(), "0", "a closed one is free");
+#if !WASM_NO_PAUSE
+        // Each refusal is a sentence for the log, so it takes steps like the work that it is: too long, and too much together.
+        foreach (var (what, length) in new[] { (two = raw.I.Call("open"), 1001), (two, 1000) })
+        {
+            raw.Log.Clear();
+            Execution one = raw.I.Begin("write", what, 1000, length);
+            one.Run(100000);
+            Same(raw.Log.Count + " " + (one.Steps > 1000), "1 True", "a refusal takes steps, " + length);
+        }
+#endif
 
         // Answers.
         string Answer(HttpAnswer answer, HttpRules rules = null)
@@ -318,6 +676,17 @@ static partial class Program
             "too much"
         );
 
+        Same(
+            Answer(
+                new HttpAnswer { Status = 200, Headers = new[] { "a", "\t", "b", "\x7f", "c", "\u0100", "d_e", "f" } }
+            ) + Answer(new HttpAnswer { Status = 200, Headers = null }),
+            "200|a;\t;d_e;f;|0200|0",
+            "which letters a value has"
+        );
+        Rest(module, New);
+        Servers(module);
+        UnderWay(module, New);
+
         // How many.
         raw = new Raw(
             module,
@@ -350,6 +719,41 @@ static partial class Program
         for (int i = 0; i < 1010; i++)
             many = raw.I.Call("open").ToString();
         Same(many, "-12", "requests that nobody closes");
+        raw.I.Call("close", 500);
+        Same(raw.I.Call("open") + " " + raw.I.Call("open"), "500 -12", "one that was closed makes room for one");
+
+        // The next minute, without waiting for it.
+        typeof(WasiHttp)
+            .GetField("minute", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .SetValue(raw.Http, 0L);
+        Same(raw.Send(500, good) + "", "0", "a minute later");
+
+        // An answer for a request that the program let go of takes nothing of what bodies may have together.
+        raw = new Raw(module, new HttpRules { Hosts = New().Hosts, BytesHeld = 1000 });
+        for (int i = 0; i < 3; i++)
+        {
+            id = raw.I.Call("open");
+            raw.Send(id, good);
+            raw.I.Call("close", id);
+            raw.Answers[i](new HttpAnswer { Status = 200, Body = new byte[600] });
+            raw.Http.Update();
+        }
+        id = raw.I.Call("open");
+        raw.Send(id, good);
+        raw.Answers[3](new HttpAnswer { Status = 200, Body = new byte[600] });
+        raw.Http.Update();
+        Same(raw.I.Call("state", id) + "", "200", "bodies that nobody waits for");
+
+        // Frames pass while the program writes its request: its time begins when it is sent. And after an answer no time counts.
+        raw = new Raw(module, new HttpRules { Hosts = New().Hosts, Seconds = 0.02 });
+        id = raw.I.Call("open");
+        raw.Http.Update();
+        string timed = raw.Send(id, good) + " " + raw.I.Call("state", id);
+        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Http.Update();
+        System.Threading.Thread.Sleep(30);
+        raw.Http.Update();
+        Same(timed + " " + raw.I.Call("state", id), "0 0 200", "no time before it is sent, and none after its answer");
 
         // Time, another thread, and an answer that nobody waits for any more.
         raw = new Raw(module, new HttpRules { Hosts = New().Hosts, Seconds = 0.03 });

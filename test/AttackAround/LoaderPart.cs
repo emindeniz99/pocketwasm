@@ -204,6 +204,7 @@ static class LoaderPart
     static void Synced(Tests t, string[] lines)
     {
         string steps = "";
+        // Two in a row: the good file once more before the next one, for the app that wrote it may have ended before its flush. proof/Loader.tla.
         foreach (string l in lines)
             if (l.Contains("fsync(") || l.Contains("fdatasync("))
                 steps += "disk ";
@@ -217,7 +218,7 @@ static class LoaderPart
         t.Same(
             "each file is on the disk before the one in the other place goes",
             steps,
-            "write 0 disk write 1 disk write 0 disk write 1 disk delete 0 "
+            "write 0 disk disk write 1 disk disk write 0 disk disk write 1 disk delete 0 "
         );
     }
 
@@ -281,7 +282,7 @@ static class LoaderPart
         int states = 0;
         new Loader(start, null).Keep("plugin", 1, File_(1));
         Action<string, int, int> step = null;
-        // cut: so many bytes were written, or -1 for all, or -2 for all and then the same number again.
+        // cut: so many bytes were written, or -1 for all, or -2 for all and then the same file again, which changes nothing.
         step = (folder, version, last) =>
         {
             foreach (int cut in new[] { 0, 1, 20, 40, -1, -2 })
@@ -291,7 +292,7 @@ static class LoaderPart
                 if (cut == -2)
                     new Loader(here, null).Keep("plugin", version, File_(version));
                 int newest = cut < 0 ? version : last;
-                string want = newest + ", before it " + (cut == -1 ? last + "" : "none"),
+                string want = newest + ", before it " + (cut < 0 ? last + "" : "none"),
                     got = Find(here) + ", before it " + Find(here, last: newest - 1);
                 states++;
                 if (got != want)
@@ -378,11 +379,16 @@ static class LoaderPart
         f = New();
         new Loader(f, null).Keep("plugin", 1, File_(1));
         using (File.Open(Place(f, 0), FileMode.Open, FileAccess.Read, FileShare.Read))
-            t.Same(
+        {
+            // On Windows, and in Unity, nobody can flush a file then. Keep says so, or it has done its work.
+            string said = Tests.End(() => new Loader(f, null).Keep("plugin", 1, File_(2))),
+                there = Find(f);
+            t.Check(
                 "while another one reads the old one",
-                Tests.End(() => new Loader(f, null).Keep("plugin", 1, File_(2))) + Find(f),
-                "2"
+                said == "" ? there == "2" : said.StartsWith("IOException") && there == "1",
+                said + there
             );
+        }
     }
 
     static void Names(Tests t)

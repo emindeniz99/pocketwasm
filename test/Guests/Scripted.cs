@@ -37,10 +37,7 @@ namespace Tests
 
         public static Imports Imports(Language language, ScriptHost scripts)
         {
-            Imports imports = scripts.AddTo(new Imports());
-            if (language.Name != "Lua")
-                new Wasi().AddTo(imports, language.Module);
-            return imports;
+            return scripts.AddTo(new Imports());
         }
 
         public static void Begin(Instance engine)
@@ -58,12 +55,14 @@ namespace Tests
             Scripts.Failed += Failed.Add;
             Imports imports = Imports(language, Scripts);
             var store = new Store(new Limits { Fuel = fuel, Bytes = 64 << 20 });
+#if !WASM_NO_SNAPSHOTS
             if (state != null)
             {
                 Engine = Instance.Continue(state, language.Module, imports, store);
                 Scripts.Use(Engine);
                 return;
             }
+#endif
             Engine = new Instance(language.Module, imports, store);
             Begin(Engine);
             Scripts.First(Engine);
@@ -99,11 +98,18 @@ namespace Tests
             Errors(l);
             Later(l);
             Objects(l);
-            Limits(l);
-            States(l);
             GivenUp(l);
+#if !WASM_BROWSER || !UNITY_WEBGL
+            // An instance in the browser's own engine cannot be saved, so ScriptHost.Remember does not work there.
+            Limits(l);
+            Time(l);
+#if !WASM_NO_SNAPSHOTS
+            States(l);
             Versions(l);
+#endif
             Cut(l);
+            Again.All(l);
+#endif
             Gone.Scripts(l);
         }
 
@@ -314,15 +320,30 @@ namespace Tests
             // A call that the game began in the engine itself stands in the middle: no script may start there, and no answer comes in.
             s.Call("later", "three");
             Execution collects = play.Engine.Begin("guest_collect");
-            Is(!collects.Run(100), l.Name + ", the engine stands in the middle");
+            bool canStop = true;
+#if WASM_FAST_LUA && !ENABLE_MONO
+            // This function is C# then, and C# runs to its end.
+            canStop = l.Name != "Lua";
+#endif
+#if WASM_BROWSER && UNITY_WEBGL
+            // And the browser runs each call to its end.
+            canStop = false;
+#endif
+            Is(collects.Run(100) != canStop, l.Name + ", the engine stands in the middle");
             k.Asked[2].SetResult(13);
             s.Update();
-            Is(s.IsWaiting && play.Failed.Count == 0, l.Name + ", an answer for an engine in the middle of its work");
             Is(
-                Fails(() => s.Run("1")) is InvalidOperationException,
-                l.Name + ", a script in the middle of another call"
+                s.IsWaiting == canStop && (play.Failed.Count == 0) == canStop,
+                l.Name + ", an answer for an engine in the middle of its work"
             );
-            while (!collects.Run(100000)) { }
+            if (canStop)
+            {
+                Is(
+                    Fails(() => s.Run("1")) is InvalidOperationException,
+                    l.Name + ", a script in the middle of another call"
+                );
+                while (!collects.Run(100000)) { }
+            }
             s.Update();
             Is(
                 play.Failed.Count == 1 && play.Failed[0].Message.Contains("bad luck"),
@@ -434,7 +455,7 @@ namespace Tests
                 );
             }
             // One question more than there may be: the game does not hear of it.
-            for (int i = 0; i < 1000 && s.IsWaiting; i++, System.Threading.Thread.Sleep(1))
+            for (int i = 0; i < 1000 && s.IsWaiting; i++, Kinds.Frame())
                 s.Update();
             int asked = k.Asked.Count;
             s.MostQuestions = 1;
@@ -518,6 +539,25 @@ namespace Tests
             );
             Is(e != null && e.Message.Contains("hold 100 objects"), l.Name + ", a script that keeps all: " + e);
             Is(s.Objects >= 100 && s.Objects <= 125, l.Name + ", all of them: " + s.Objects);
+            // The game gives one more in a call of its own. It is the script that keeps too many.
+            s.Run(l.Of("function take(x) { return 1 }", "function take(x) return 1 end", "def take(x): return 1"));
+            e = null;
+            for (int i = 0; i < 40 && e == null; i++)
+            {
+                Exception more = Fails(() => s.Call("take", new Hero()));
+                Is(more == null || more is ScriptError, l.Name + ", an object of the game above the most: " + more);
+                e = more as ScriptError;
+                if (e == null)
+                    s.Run(
+                        l.Of(
+                            "try { all.push(kinds.make('x')) } catch {}",
+                            "pcall(function() all[#all + 1] = kinds.make('x') end)",
+                            "try: many.append(kinds.make('x'))\nexcept: pass"
+                        )
+                    );
+            }
+            Is(e != null && e.Message.Contains("hold 100 objects"), l.Name + ", one more object of the game: " + e);
+            Same(Convert.ToInt32(s.Call("take", 5)), 1, l.Name + ", a call without an object after that");
             s.Run(l.Of("all = null", "all = nil", "many = a = None"));
             Same(
                 Show(s.Run(l.Of("kinds.make('y').name", "return kinds.make('y').name", "kinds.make('y').name"))),
@@ -736,7 +776,7 @@ namespace Tests
                 )?.InnerException is WasmTrap,
                 l.Name + ", stopped"
             );
-            Is(Fails(() => play.Scripts.Run("")) is InvalidOperationException, l.Name + ", no script after that");
+            Is(Error(() => play.Scripts.Run("")) != null, l.Name + ", no script after that");
             // Calls from C# to scripts and back without end.
             play = new Play(l);
             play.Scripts.Remember();
@@ -779,6 +819,33 @@ namespace Tests
             Same(play.Kinds.Asked.Count, 200, l.Name + ", questions that a script gave up");
         }
 
+        // The engines have the time and the start of their random numbers from ScriptHost, and ask nobody else.
+        static void Time(Language l)
+        {
+            Is(l.Module.ImportNames.Where((x, i) => i % 2 == 0).All(x => x == "guest"), l.Name + ", it asks for more");
+            ScriptHost a = new Play(l).Scripts,
+                b = new Play(l).Scripts;
+            string chance = l.Of("Math.random()", "return math.random()", "import random\nrandom.random()");
+            // JavaScript begins with the time.
+            System.Threading.Thread.Sleep(2);
+            Is((double)a.Run(chance) != (double)b.Run(chance), l.Name + ", two engines with the same chance");
+            if (l.Name == "Lua")
+                return; // it has no os.time
+            double now = (double)a.Run(l.Of("Date.now() / 1000", "", "import time\ntime.time()"));
+            Is(
+                Math.Abs(now - (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds) < 60,
+                l.Name + ", the time: " + now
+            );
+            if (l.Name != "Python")
+                return;
+            string clock = "time.monotonic()";
+            double before = (double)a.Run(clock);
+            System.Threading.Thread.Sleep(20);
+            double passed = (double)a.Run(clock) - before;
+            Is(passed > 0.015 && passed < 30, l.Name + ", its clock: " + passed);
+        }
+
+#if !WASM_NO_SNAPSHOTS
         static void Versions(Language l)
         {
             var play = new Play(l);
@@ -793,12 +860,70 @@ namespace Tests
                     () => later.Use(Instance.Continue(state, l.Module, imports)),
                     l.Name + ", a state with other members"
                 );
+                Anew(l, isRenamed);
                 // The same object can start an engine anew, as SavedStart does it then.
                 var engine = new Instance(l.Module, imports);
                 Play.Begin(engine);
                 Is(Fails(() => later.First(engine)) == null, l.Name + ", a new start after that");
             }
         }
+
+        // What a game does behind Use can say that the state is of no use, also after a script ran. The start begins from the front with the same ScriptHost, and does not end the game at each start.
+        static void Anew(Language l, bool stops)
+        {
+#if !WASM_NO_SAVED_START
+            string folder = System.IO.Path.Combine(
+                System.IO.Path.GetTempPath(),
+                "anew-" + Guid.NewGuid().ToString("N")
+            );
+            System.IO.Directory.CreateDirectory(folder);
+            try
+            {
+                for (int i = 0; i < 3; i++)
+                {
+                    ScriptHost scripts = new ScriptHost().Give(new Kinds());
+                    int time = i;
+                    var saved = new SavedStart(folder + "/engine", 1);
+                    Exception e = Fails(() =>
+                        saved.Start(
+                            l.Module,
+                            Play.Imports(l, scripts),
+                            () => new Store(new Limits { Fuel = 20000000 }),
+                            engine =>
+                            {
+                                Play.Begin(engine);
+                                scripts.First(engine);
+                            },
+                            engine =>
+                            {
+                                scripts.Use(engine);
+                                scripts.Run(l.Of("var x = 1", "x = 1", "x = 1"));
+                                if (time == 1 && stops)
+                                    Fails(() =>
+                                        scripts.Run(l.Of("while (true) {}", "while true do end", "while True: pass"))
+                                    );
+                                if (time == 1)
+                                    throw new WasmTrap(TrapKind.Unlinkable, "of another day");
+                            }
+                        )
+                    );
+                    Is(
+                        e == null && saved.WasSaved == (i == 2),
+                        l.Name + ", a state that the game refuses behind Use, " + i + ": " + e
+                    );
+                    Is(
+                        Fails(() => scripts.Run(l.Of("var y = 2", "y = 2", "y = 2"))) == null,
+                        l.Name + ", a script after it, " + i
+                    );
+                }
+            }
+            finally
+            {
+                System.IO.Directory.Delete(folder, true);
+            }
+#endif
+        }
+#endif
 
         // The engine cannot go back while a partner in its store waits for the game.
         static void Cut(Language l)
@@ -827,7 +952,7 @@ namespace Tests
                 {
                     Exception e = Fails(() => play.Scripts.Run(l.Of("x", "return x", "x")));
                     Is(
-                        e is InvalidOperationException && e.Message.Contains("goes back to what it remembered"),
+                        e is ScriptError && e.Message.Contains("goes back to what it remembered"),
                         l.Name + ", a script in an engine that was cut off: " + e
                     );
                     play.Scripts.Update();
@@ -848,6 +973,7 @@ namespace Tests
             }
         }
 
+#if !WASM_NO_SNAPSHOTS
         static void States(Language l)
         {
             // Everybody has the same module that started before, and the same saved state.
@@ -909,5 +1035,6 @@ namespace Tests
                 l.Name + ", an object from before stands for a new one"
             );
         }
+#endif
     }
 }

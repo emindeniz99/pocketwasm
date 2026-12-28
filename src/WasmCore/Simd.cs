@@ -313,8 +313,9 @@ namespace WasmCore
         {
             if (high == null)
             {
+                var made = new long[Stack.Length];
                 Take(Ints.Max(0, Stack.Length - Cell.Window - 1024) * 8L, "registers");
-                high = new long[Stack.Length];
+                high = made;
             }
             return high;
         }

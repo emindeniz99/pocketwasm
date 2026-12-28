@@ -61,6 +61,20 @@ namespace WasmCore
             instances[instanceCount++] = one;
         }
 
+#if !WASM_NO_JOIN || !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        // A collection does not go through its segments any more.
+        internal void Remove(Instance one)
+        {
+            for (int i = 0; i < instanceCount; i++)
+                if (instances[i] == one)
+                {
+                    instances[i] = instances[--instanceCount];
+                    instances[instanceCount] = null;
+                    break;
+                }
+        }
+#endif
+
         // ---- making objects
 
         // The place of a new object of so many words. used: registers above it hold nothing that counts; -1 when references stand anywhere else, so that nothing may be collected.
@@ -617,8 +631,9 @@ namespace WasmCore
         {
             if (n == open.Length)
             {
-                Take(n * 4L, "objects");
+                Room(n * 4L, "objects");
                 Array.Resize(ref open, n * 2);
+                Take(n * 4L);
             }
             open[n++] = r;
         }
@@ -639,6 +654,10 @@ namespace WasmCore
                 for (int k = 0; k < x.Size; k++)
                     Mark((int)x.Registers[k], ref n);
             }
+            long[] results;
+            for (int i = 0; (results = ResultsOf(i)) != null; i++)
+                foreach (long one in results)
+                    Mark((int)one, ref n);
 #endif
             for (int i = 0; i < globalCount; i++)
                 Mark((int)Globals[i], ref n);
@@ -750,11 +769,15 @@ namespace WasmCore
             {
                 // The more objects a collection goes through, the more room.
                 int size = Ints.Max(Ints.Max(1024, nextOutside * 2), heap.Length >> 8);
-                Take((size - nextOutside) * 32L, "objects of C#");
+                long bytes = (size - nextOutside) * 32L;
+                Room(bytes, "objects of C#");
+                // Both or none: a collection goes through the two side by side.
+                var other = new object[size];
+                Array.Resize(ref outside, size);
+                spare = other;
+                Take(bytes);
                 crowded = nextOutside > 0;
                 chance = size / 4 * 3;
-                Array.Resize(ref outside, size);
-                spare = new object[size];
             }
             if (nextOutside >= chance)
             {
@@ -776,9 +799,7 @@ namespace WasmCore
         /// <summary>The object of C# that a reference means, or null when it means something of a module.</summary>
         public object Object(long reference)
         {
-            int r = (int)reference,
-                i = (r & int.MaxValue) >> 1;
-            object x = r < 0 && (r & 1) == 0 && i < outside.Length ? outside[i] : null;
+            object x = Outsider(reference);
 #if !WASM_NO_EXCEPTIONS
             if (x is Thrown)
                 return null;
@@ -787,7 +808,18 @@ namespace WasmCore
             if (x is Suspended)
                 return null;
 #endif
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+            if (x is Boxed)
+                return null;
+#endif
             return x;
+        }
+
+        object Outsider(long reference)
+        {
+            int r = (int)reference,
+                i = (r & int.MaxValue) >> 1;
+            return r < 0 && (r & 1) == 0 && i < outside.Length ? outside[i] : null;
         }
 
         /// <summary>Keeps what a reference means for as long as C# has the result.</summary>

@@ -1,0 +1,31 @@
+;; Async functions for a game that knows them: Known.cs.
+(component
+  (import "test:game/host@1.0.0" (instance $h (export "ask" (func (param "a" u32) (result u32))) (export "say" (func (param "a" u32)))))
+  (core func $ask (canon lower (func $h "ask"))) (core func $say (canon lower (func $h "say")))
+  (core func $one (canon task.return (result u32)))
+  (core func $three (canon task.return (result (tuple u32 u64 f32))))
+  (core func $yield (canon thread.yield))
+  (core module $M
+    (import "" "ask" (func $ask (param i32) (result i32))) (import "" "say" (func $say (param i32)))
+    (import "" "one" (func $one (param i32))) (import "" "three" (func $three (param i32 i64 f32))) (import "" "yield" (func $yield (result i32)))
+    (memory (export "m") 1)
+    (func (export "add") (param i32 i32) (call $one (i32.add (local.get 0) (local.get 1))))
+    (func (export "three") (call $three (i32.const 7) (i64.const 0x10000000000) (f32.const 1.5)))
+    (func (export "late") (param i32) (call $one (i32.add (call $ask (local.get 0)) (i32.const 1))))
+    ;; Gives its result and goes on.
+    (func (export "leaves") (param i32) (local $i i32)
+      (call $one (local.get 0))
+      (loop $l (call $say (call $ask (local.get $i))) (br_if $l (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (local.get 0)))))
+    (func (export "yields") (local $i i32)
+      (call $one (i32.const 1))
+      (loop $l (drop (call $yield)) (call $say (local.get $i)) (br_if $l (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (i32.const 3)))))
+    ;; Without async: two numbers in the memory, until the game says that it has read them.
+    (func (export "two") (param i32) (result i32) (i32.store (i32.const 64) (local.get 0)) (i32.store (i32.const 68) (i32.const 9)) (i32.const 64))
+    (func (export "read") (param i32) (i64.store (local.get 0) (i64.const 0))))
+  (core instance $i (instantiate $M (with "" (instance (export "ask" (func $ask)) (export "say" (func $say)) (export "one" (func $one)) (export "three" (func $three)) (export "yield" (func $yield))))))
+  (func (export "add") async (param "a" u32) (param "b" u32) (result u32) (canon lift (core func $i "add") async))
+  (func (export "three") async (result (tuple u32 u64 f32)) (canon lift (core func $i "three") async))
+  (func (export "late") async (param "a" u32) (result u32) (canon lift (core func $i "late") async))
+  (func (export "leaves") async (param "n" u32) (result u32) (canon lift (core func $i "leaves") async))
+  (func (export "yields") async (result u32) (canon lift (core func $i "yields") async))
+  (func (export "two") (param "a" u32) (result (tuple u32 u32)) (canon lift (core func $i "two") (memory (core memory $i "m")) (post-return (core func $i "read")))))

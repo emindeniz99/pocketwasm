@@ -285,9 +285,18 @@ namespace UnityEngine
         public T AddComponent<T>()
             where T : Component, new()
         {
+            return AddComponent<T>(null);
+        }
+
+        // Not in Unity: fields, as the Inspector fills them before Awake.
+        public T AddComponent<T>(Action<T> fields)
+            where T : Component, new()
+        {
             var c = new T { home = this };
+            fields?.Invoke(c);
             Scene.All.Add(c);
             Scene.Send(c, "Awake");
+            Scene.Send(c, "OnEnable");
             return c;
         }
 
@@ -337,12 +346,53 @@ namespace UnityEngine
         {
             get { return "2.1"; }
         }
+
+#if !TRIAL
+        public static SystemLanguage systemLanguage = SystemLanguage.Turkish;
+#endif
+        public static NetworkReachability internetReachability = NetworkReachability.ReachableViaCarrierDataNetwork;
+
+        public static void OpenURL(string url)
+        {
+            Debug.Log("opens " + url);
+        }
     }
+
+#if !TRIAL
+    public enum SystemLanguage
+    {
+        English,
+        Turkish,
+    }
+#endif
+
+    public enum NetworkReachability
+    {
+        NotReachable,
+        ReachableViaCarrierDataNetwork,
+        ReachableViaLocalAreaNetwork,
+    }
+
+    public static class Handheld
+    {
+        public static void Vibrate()
+        {
+            Debug.Log("vibrates");
+        }
+    }
+
+#if !TRIAL
+    public static class GUIUtility
+    {
+        public static string systemCopyBuffer { get; set; }
+    }
+#endif
 
     public static class SystemInfo
     {
         public static string deviceModel = "motorola moto g play",
             operatingSystem = "Android OS 14";
+        public static float batteryLevel = 0.5f;
     }
 
     public static class PlayerPrefs
@@ -709,6 +759,10 @@ namespace UnityEngine.Networking
 
     public class DownloadHandlerScript : DownloadHandler
     {
+        public DownloadHandlerScript() { }
+
+        public DownloadHandlerScript(byte[] buffer) { }
+
         protected virtual bool ReceiveData(byte[] data, int length)
         {
             return true;
@@ -805,15 +859,52 @@ namespace UnityEngine.Networking
         public static int LastTimeout;
         public static bool IsDown; // no server answers
         public static readonly List<string> Sent = new List<string>(); // what was sent with POST
-        readonly UploadHandlerRaw upload;
+        public UploadHandlerRaw uploadHandler { get; set; }
         byte[] rest;
 
-        public void SetRequestHeader(string name, string value) { }
+        public static readonly List<string> Cookies = new List<string>(); // whose cookies were forgotten
+        readonly List<string> headers = new List<string>();
+        public static string LastHeaders;
+
+        public void SetRequestHeader(string name, string value)
+        {
+            if (value.Contains("("))
+                throw new InvalidOperationException("Header value contains invalid characters");
+            headers.Add(name + ": " + value);
+        }
+
+        public static void ClearCookieCache(Uri domain)
+        {
+            Cookies.Add(domain.Host);
+        }
+
+        public Dictionary<string, string> GetResponseHeaders()
+        {
+            return Headers.Count == 0 ? null : Headers;
+        }
+
+        public static int Code; // in place of the usual one
+
+        public long responseCode
+        {
+            get
+            {
+                return Code != 0 ? Code
+                    : result == Result.Success ? 200
+                    : result == Result.ProtocolError ? 404
+                    : 0;
+            }
+        }
 
         bool isAborted;
 
+        public static int Aborted;
+
         public void Abort()
         {
+            if (isDisposed)
+                throw new ArgumentNullException("_unity_self");
+            Aborted++;
             isAborted = true;
         }
 
@@ -846,15 +937,21 @@ namespace UnityEngine.Networking
             return true;
         }
 
-        public DownloadHandler downloadHandler { get; private set; } = new DownloadHandler();
+        public DownloadHandler downloadHandler { get; set; } = new DownloadHandler();
 
         public UnityWebRequest() { }
+
+        public UnityWebRequest(string url, string method)
+        {
+            // Unity's C# reads it here, and throws for what .NET takes for no address.
+            this.url = new Uri(url).OriginalString;
+        }
 
         public UnityWebRequest(string url, string method, DownloadHandler downloadHandler, object uploadHandler)
         {
             this.url = url;
             this.downloadHandler = downloadHandler;
-            upload = uploadHandler as UploadHandlerRaw;
+            this.uploadHandler = uploadHandler as UploadHandlerRaw;
         }
 
         public static UnityWebRequest Get(string uri)
@@ -870,8 +967,9 @@ namespace UnityEngine.Networking
             Asked++;
             LastTimeout = timeout;
             LastRedirects = redirectLimit;
-            if (upload != null && !IsDown)
-                Sent.Add(System.Text.Encoding.UTF8.GetString(upload.Data));
+            LastHeaders = string.Join(", ", headers);
+            if (uploadHandler != null && !IsDown)
+                Sent.Add(System.Text.Encoding.UTF8.GetString(uploadHandler.Data));
             if (IsDown)
             {
                 result = Result.ConnectionError;
@@ -889,7 +987,12 @@ namespace UnityEngine.Networking
             return operation;
         }
 
-        public void Dispose() { }
+        bool isDisposed;
+
+        public void Dispose()
+        {
+            isDisposed = true;
+        }
     }
 }
 #else
@@ -1080,6 +1183,14 @@ namespace UnityEditor
     public static class AssetDatabase
     {
         public static readonly Dictionary<string, string> Known = new Dictionary<string, string>();
+
+#if !TRIAL
+        public static T LoadAssetAtPath<T>(string path)
+            where T : UnityEngine.Object
+        {
+            return File.Exists(path) ? (T)UnityEngine.Scene.Import(path) : null;
+        }
+#endif
 
         public static void RegisterCustomDependency(string dependency, UnityEngine.Hash128 hashOfValue)
         {

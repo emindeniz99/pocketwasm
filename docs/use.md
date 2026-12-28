@@ -30,7 +30,7 @@ long sum = instance.Call("add", 2, 3);                                          
 |---|---|
 | the file is damaged, the module wrong or hostile, a limit is reached, `Call` has a name that is not there | a `WasmTrap`. Its `Kind` says which of these |
 | too few or too many arguments | an `ArgumentException` |
-| your own C# function threw | your exception. It passes through the module unchanged |
+| your own C# function threw | your exception. It passes through the module unchanged, but an `OutOfMemoryException` becomes a `WasmTrap` |
 | `Call("half", 3)`, and `half` takes a float | a wrong result and no error. `Bits.Of(3f)` is a float, `Bits.Of(3.0)` a double |
 | the module exports no memory | `Memory` is null |
 
@@ -46,13 +46,15 @@ long sum = instance.Call("add", 2, 3);                                          
 
 ## States and starts
 
-**A state** is all that an instance has in its memory: `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
+**A state** is all that an instance has in its memory, its variables and its tables: `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
+
+A state that is damaged, too large for the store or of another module ends in a `WasmTrap`, and the instance is as it was. A module that shares a memory, a table or a changing global with another module has no state: `Save` says so. What you made for it alone, as with `store.MemoryFor(module)`, is in it.
 
 **A start that takes long**, such as a script engine with a library of the game: do it once on your computer. [tools/started](../tools/started/README.md) writes a module that stands where the start ended, and the game downloads it as any other.
 QuickJS with a library of 52 KB is ready after 5 ms instead of 160, at the first start on a device too, and the app has nothing for it.
 
 **Saved starts** are for what only the device can do, and for modules that the tool refuses. `new SavedStart(path, version).Start(module, imports, () => new Store(), first)` does `first` once, saves the state in a file and goes on from it at the next starts. A function behind `first` gets the instance that goes on from the file; when it ends in a `WasmTrap`, the state is of no use and the module starts from its beginning. [Scripts](script-host.md) need it.
-A damaged file, or one of another module or version, is not used. [What a file can do and what it brings along](research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
+A damaged file, or one of another module or version, is not used. Neither is a good one that does not fit today: too little room in the store, another call that waits, or a memory that the module now shares. The module starts from its beginning then. [What a file can do and what it brings along](research/2026-12-25-saved-start.md). `WASM_NO_SAVED_START` takes it out.
 
 ## Calls over many frames
 
@@ -112,7 +114,7 @@ if (file != null)
 A module can also end the game itself, such as with too much memory on an old phone. For that write down what you start, and clear it afterwards. [The component for Unity](../unity/server.md#a-version-that-does-not-start) does all this.
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](../tools/started/README.md).
-`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
+`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. **The `Module` keeps the translated code** for its next instance in another store, so keep the module when you start it again; it holds that memory until nobody has the module. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
 
 **To take a version back,** say the highest one too: `loader.Find("quickjs", 3, 3) ?? loader.Keep("quickjs", 3, file, 3)` goes from 4 to 3. With a SHA-256 of your configuration that is not needed: the game takes no other file.
 

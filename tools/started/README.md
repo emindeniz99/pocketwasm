@@ -41,8 +41,7 @@ The library may use the game in its functions, and not while it loads. In the ga
 
 ```csharp
 var scripts = new ScriptHost().Give(game);
-Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), started);
-scripts.Use(new Instance(started, imports));
+scripts.Use(new Instance(started, scripts.AddTo(new Imports())));
 ```
 
 Run the tool again when your classes have other members. `Use` ends in a `WasmTrap` when you forgot it, before a script calls the wrong one.

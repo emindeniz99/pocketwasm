@@ -10,15 +10,14 @@
 | how your editor knows the game's functions | [In an editor](#in-an-editor) |
 | how to start faster | [Save the start](#save-the-start) |
 | which engine to take | [The three engines](#the-three-engines) |
-| how to make scripts and their calls four times as fast | [Make scripts fast](#make-scripts-fast) |
+| how to make scripts four to five times as fast, with one tick | [Make scripts fast](#make-scripts-fast) |
 | what is special in Python | [Python](#python) |
 
 ## Run and call
 
 ```csharp
 var scripts = new ScriptHost().Give(game);
-Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module); // QuickJS and Python ask WASI for the time
-var engine = new Instance(module, imports);
+var engine = new Instance(module, scripts.AddTo(new Imports())); // the engines ask for nothing else
 engine.Call("_initialize"); // not for Python, which comes started
 scripts.First(engine);
 
@@ -37,7 +36,32 @@ scripts.Update(); // in each frame: answers that came
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
 
-**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. Scripts that waited for an answer then still get it. While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
+**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. [What comes back and what does not](#what-a-stop-takes-back). While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
+
+### What a stop takes back
+
+The engine goes back to `Remember()`, and your game does not. So this holds, for any number of stops:
+
+- **Who waited at `Remember()` and had no answer yet still gets it,** also when it came while the engine was stopped.
+- **Each answer reaches a script once.** So no reward behind an `await` comes twice. A script that had its answer after `Remember()` stands at that `await` again, and gets an error there: *the answer to this question came before that and does not come again*. That is also so when the script was stopped right behind its answer.
+- **That error comes once,** in the next `Update()` and before all answers. A script that catches it can go on, such as by asking your class how far the player is. One that does not catch it ends, and `Failed` tells you which one it was. Give nothing in such a `catch`: the script may have given its reward already.
+- **What scripts did since then is gone:** their variables, and the questions that they asked. The player may still see such a question, and the answer reaches nobody. Those scripts say nothing, for the engine does not know them any more. A `ScriptError` whose `InnerException` is a `WasmTrap` is the sign for it: start your event again.
+- **A number means the same object as before.** Scripts have the objects that they held at `Remember()`, and those that came later are free.
+
+Behind such errors `ScriptHost` calls `Remember()` by itself, so the next stop does not take the engine back in front of them. One case is left in which a script waits for ever, with the objects in its variables: it was stopped once more in the middle of that error, or while a call of another plugin in the same store waited.
+
+What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. The later your last `Remember()`, the less is lost: it takes about a millisecond for JavaScript and Lua. After `Use` with a saved state nobody waits: the questions of the last start are gone.
+
+[A model of this](../proof/README.md) was checked in every order of steps, and a test goes such ways at random in all three languages.
+
+### Whose fault it is
+
+What scripts or their engine do wrong is never another exception than these two:
+
+- **`ScriptError`** out of `Run`, `Call` and `Update`: an error of a script, a stop, scripts that hold more than `MostObjects` objects of your game, also when it is your call that gives one more, and each script after a stop without `Remember()`.
+- **`WasmTrap`** out of `First` and `Use`: a file that is no script engine, or a state of another version of your game. `First` with another instance works after such a `Use`.
+
+An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#, such as a script before `First`.
 
 ## Answers that come later
 
@@ -74,39 +98,58 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| Engine | QuickJS-ng 0.18, as `quickjs-wasi` 3.11 on npm has it, with our 19 KB joined to it | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
-| File | 620 KB, 276 zipped | 260 KB, 103 zipped. `LUA_OPT=-Os` makes 206, 92 zipped | 8,614 KB, 2,994 zipped |
-| Needs | WASI | the part *Exceptions* | WASI |
-| Read, then started, on a PC | 7 and 6 ms | 4 and 2 ms | 41 and 14 ms |
+| Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
+| File | 813 KB, 308 zipped | 276 KB, 108 zipped | 8,621 KB, 2,994 zipped |
+| Parts of the core that it needs | none | none | none |
+| Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
-| Nine small games, geometric mean of their times | 122 ms | 32 ms | 59 ms |
-| the same, [its busy functions as C#](#make-scripts-fast) | 13 ms, 168 KB more in the app | 4.3 ms, 172 KB | 8.8 ms, 450 KB |
+| Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
+| the same, [its busy functions as C#](#make-scripts-fast) | 8.1 ms, 205 KB more in the app | 4.3 ms, 181 KB | 8.8 ms, 450 KB |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
+
+**They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, give your own function after `AddTo`: `imports.Add("guest", "time", "i:l", c => nanoseconds)`. An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
 
 ## Make scripts fast
 
-As C#, an engine runs scripts seven to ten times as fast and lets them call your class three to nine times as fast. Scripts stay text. For JavaScript, and for Lua with its names:
+**Take it when scripts work in each frame. For an event now and then it is not worth its KB.** The engine runs as C# of your game then: scripts run 4 to 5 times as fast, and their calls into your class 2 to 5 times. Scripts stay text, and nothing in your code changes.
 
-1. Take `quickjs.wasm` and `quickjs.profile` from `plugins/guests/engines`, and ship this very `.wasm`. The profile names the functions that are busy, so the rest of the engine adds nothing to your app.
-2. `dotnet run -c Release --project tools/to-csharp -- quickjs.wasm FastQuickJs.cs -class FastQuickJs -profile quickjs.profile`
-3. Put `FastQuickJs.cs` into a folder with an Assembly Definition Reference to `WasmCore`, and set the define `WASM_COMPILED`.
-4. `FastQuickJs.Attach(module);` before you make the instance. It gives `false` for another file, which then runs as before.
+In Unity: *Project Settings > WebAssembly*, tick *Fast JavaScript* or *Fast Lua* below *One class for all guests*, *Apply*. Each says there how many KB it adds. Give the component `Engines/quickjs.wasm` or `Engines/lua.wasm` of the package.
+
+- **It is for that very file.** `ScriptHost` compares the SHA-512 of the engine with that of the one that the C# was made of, 2 ms on a PC. When your server sent another one, it is interpreted as without the tick, and the Console says so in the editor and in development builds. `module.WhySlow` has the same line for a log of your own.
+- **An update of the package** brings the engine and its C# together. A server that sends the engine needs the new file for the new app: [which file for which app](new-version.md#a-new-version-of-the-app).
+- **In a WebGL game take [the browser's engine](browser.md#scripts) instead:** 10 to 22 times as fast, for 24 KB.
+- **The editor stays slow,** as do builds with Mono and those with the C++ configuration *Debug*. Such functions would take more of the thread's stack there than any limit knows. Measure on the device.
+- **Steps stay about the same,** 0.9 to 1.3 times, so the limit that you found in the editor fits the phone.
+
+Without Unity, compile `src/WasmCore` and `src/WasmCore.Guests` with the symbols `WASM_GUESTS`, `WASM_COMPILED` and `WASM_FAST_JAVASCRIPT` or `WASM_FAST_LUA`.
 
 | One call from a script, IL2CPP on a PC | JavaScript | as C# | Lua | as C# |
 |---|---:|---:|---:|---:|
-| two numbers there, one back | 1.6 µs | 0.42 µs | 2.0 µs | 0.48 µs |
-| a short text there and back | 2.9 µs | 0.86 µs | 2.4 µs | 0.69 µs |
-| read a property | 1.2 µs | 0.33 µs | 1.0 µs | 0.29 µs |
-| a record with three fields there | 21 µs | 2.3 µs | 6.8 µs | 1.7 µs |
-| C# calls a function of the script | 2.4 µs | 0.81 µs | 3.6 µs | 1.3 µs |
+| two numbers there, one back | 0.83 µs | 0.32 µs | 1.6 µs | 0.46 µs |
+| a short text there and back | 1.7 µs | 0.69 µs | 1.9 µs | 0.71 µs |
+| read a property | 0.65 µs | 0.25 µs | 0.88 µs | 0.30 µs |
+| a record with three fields there | 9.0 µs | 1.7 µs | 6.6 µs | 1.8 µs |
+| C# calls a function of the script | 1.7 µs | 0.70 µs | 3.2 µs | 1.3 µs |
 
-A record costs as much as four to thirteen calls with numbers, for each field crosses with its name. In a loop, give numbers.
+A record costs as much as four to eleven calls with numbers, for each field crosses with its name. In a loop, give numbers.
 
-Your own profile serves better when you have it: build with `WASM_PROFILE`, play, and write `instance.Profile()` into a file. Scripts have to call your class in that time. A profile without calls leaves the way to C# interpreted, and calls are 1.2 to 1.9 times as fast then in the place of four.
+**How much of the engine is C#.** The functions in which 99 % of the steps ran, in nine small games and in calls into a class. The last percent would double the size for nothing, and less than 99 saves few KB for much speed:
 
-One thing differs as C#: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`. [How this was measured](research/2026-12-27-what-a-script-call-costs.md).
+| Of the steps | JavaScript: KB | games | calls | Lua: KB | games | calls |
+|---|---:|---:|---:|---:|---:|---:|
+| 90 % | 117 | 3.5 | 2.2 | 127 | 3.7 | 3.0 |
+| 95 % | 152 | 3.9 | 2.3 | 143 | 4.2 | 3.3 |
+| 98 % | 189 | 4.1 | 2.7 | 166 | 4.6 | 3.4 |
+| **99 %** | 201 | 4.5 | 2.8 | 176 | 4.9 | 3.4 |
+| 100 % | 482 | 4.4 | 2.7 | 336 | 4.9 | 3.5 |
+
+Times as fast, IL2CPP on a PC, and KB of the download. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md#with-the-faster-quickjs). The Lua of 2026-12-28 needs no exceptions, and its row of 99 % is [171 KB and as fast](research/2026-12-28-a-new-project-with-scripts.md#speed); nobody measured its other rows again.
+
+**Your own scripts may keep other functions busy.** Then build with `WASM_PROFILE`, play, write `instance.Profile()` into a file, and give it to [tools/to-csharp](../tools/to-csharp/README.md) with the engine. Attach your class before the instance is made, and the tick's one stays away. Scripts have to call your class in that time: a profile without calls leaves the way to C# interpreted.
+
+One thing differs as C#: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`. [How this was measured](research/2026-12-27-what-a-script-call-costs.md), and [again with the faster QuickJS](research/2026-12-27-quickjs-in-half-the-time.md#on-the-core-of-the-same-evening).
 
 ## Python
 

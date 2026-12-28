@@ -110,8 +110,6 @@ static partial class Program
         repairs.Give(scripts);
         scripts.Give(shop);
         Imports imports = scripts.AddTo(new Imports());
-        if (language != "lua")
-            new Wasi().AddTo(imports, module);
         var engine = new Instance(module, imports, new Store(new Limits { Fuel = fuel }));
         if (language != "py")
             engine.Call("_initialize");
@@ -219,15 +217,6 @@ static partial class Program
             Is(what + ", the old code ran", shop.Said.Count(x => x == "old price"), calls);
             Is(what + ", it is out", repairs.By("Shop.Price"), null);
             Is(what + ", and then", shop.Price(sword, 1), 20);
-#if WASM_NO_SNAPSHOTS
-            // Without saved states an engine that was stopped stays so.
-            if (heard == Stopped)
-            {
-                Is(what + ", the engine is of no use", Load(js, "repair('Shop.Price', () => 1)"), false);
-                Is(what + ", and says why", Heard(), "s : a script was stopped before, and Remember was never called");
-                js = Engine("js");
-            }
-#endif
         }
         One(
             "an error",

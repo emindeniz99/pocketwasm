@@ -20,12 +20,19 @@ lowered-3.0 imports:244 a tag that is imported is as good as an own one
 lowered-3.0 imports:248 a tag that is imported is as good as an own one
 lowered-3.0 imports:252 a tag that is imported is as good as an own one
 lowered-3.0 imports:256 a tag that is imported is as good as an own one
+lowered-3.0 linking:112 a global with a reference is another one for other modules, and one that changes
 lowered-3.0 linking:182 types that are different look the same now
 lowered-3.0 linking:186 types that are different look the same now
 lowered-3.0 linking:190 types that are different look the same now
 lowered-3.0 linking:199 types that are different look the same now
 lowered-3.0 linking:203 types that are different look the same now
 lowered-3.0 linking:207 types that are different look the same now
+lowered-3.0 linking:216 types that are different look the same now
+lowered-3.0 linking:220 types that are different look the same now
+lowered-3.0 linking:224 types that are different look the same now
+lowered-3.0 linking:233 types that are different look the same now
+lowered-3.0 linking:237 types that are different look the same now
+lowered-3.0 linking:241 types that are different look the same now
 lowered-3.0 linking:459 types that are different look the same now
 lowered-3.0 linking:468 types that are different look the same now
 lowered-3.0 linking:642 a global with a reference is another one for other modules, and one that changes
@@ -88,6 +95,12 @@ lowered-3.0 table:115 a global with a reference is another one for other modules
 lowered-3.0 table:116 a global with a reference is another one for other modules, and one that changes
 lowered-3.0 type-rec:149 types that are different look the same now
 lowered-3.0 type-rec:157 types that are different look the same now
+lowered-own functions:74 a global with a reference is another one for other modules, and one that changes
+lowered-own functions:76 types that are different look the same now
+lowered-own functions:77 types that are different look the same now
+lowered-own functions:78 types that are different look the same now
+lowered-own functions:79 types that are different look the same now
+lowered-own kinds:23 one kind of memory is left, and 32 and 64 bits look the same
 lowered-legacy no_standard_eh:89 an exception of another module does not come in
 lowered-legacy no_standard_eh:105 an exception of another module does not come in
 lowered-legacy try_catch:214 an exception of another module does not come in

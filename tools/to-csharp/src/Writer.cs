@@ -42,12 +42,16 @@ sealed class Writer
         for (int i = 0; i < typeOf.Length; i++)
             typeOf[i] = types[functions[i].Function.Id];
 
+        // Its references are plain numbers, in any variable, and the collector of the core looks for them in the registers of the interpreter only.
+        bool translated = m.Imports.Any(x => x.Module == "lower" && x.Name == "clean");
         var scans = new Scan?[functions.Length];
         for (int i = imported; i < functions.Length; i++)
         {
-            if (only != null && !only.Contains(i))
+            if (translated || only != null && !only.Contains(i))
             {
-                Left[i] = "not chosen";
+                Left[i] = translated
+                    ? "tools/lower translated its objects, and the collector does not see them in C#"
+                    : "not chosen";
                 continue;
             }
             var scan = scans[i] = new Scan(m, i);
@@ -202,8 +206,12 @@ sealed class Writer
 
     int TypeNumber(FuncType f) => types[f.Id];
 
+    /// <summary>What Compiled.Mark gives for a file, as a text of C#.</summary>
+    public static string Mark(byte[] file) => string.Concat(Compiled.Mark(file).Select(c => $"\\u{(int)c:X4}"));
+
     /// <summary>The whole file.</summary>
-    public string Write(string space)
+    /// <param name="when">Symbols of C#: the file is empty without them. Null: it asks for WASM_COMPILED.</param>
+    public string Write(string space, string? when = null)
     {
         var body = new StringBuilder();
         var parts = new List<StringBuilder> { new() };
@@ -265,7 +273,9 @@ sealed class Writer
         int most = m.Types.Length == 0 ? 0 : m.Types.Max(t => t.Results.Length);
 
         all.Append(
-            "// Made by tools/to-csharp. Do not change it by hand.\n#if !WASM_COMPILED\n#error Add WASM_COMPILED to the scripting define symbols of the game: without it the core has no place for the functions of this file.\n#else\n#pragma warning disable\nusing System;\n"
+            "// Made by tools/to-csharp. Do not change it by hand.\n"
+                + (when == null ? "" : "#if " + when + "\n")
+                + "#if !WASM_COMPILED\n#error Add WASM_COMPILED to the scripting define symbols of the game: without it the core has no place for the functions of this file.\n#else\n#pragma warning disable\nusing System;\n"
         );
         for (int i = 0; i < parts.Count; i++)
             all.Append($"using static {space}.{name}_{i};\n");
@@ -277,10 +287,10 @@ sealed class Writer
             $"\t\t/// <summary>Makes instances of the module use the functions here, if it is the file that they were made from: {m.Bytes.Length} bytes. Otherwise they are interpreted, and this returns false.</summary>\n"
         );
         all.Append(
-            $"\t\tpublic static bool Attach(Module module) {{ return Use(module, {m.Bytes.Length}, 0x{Compiled.Sum(m.Bytes):X}, i => new {name}(i)); }}\n\n"
+            $"\t\tpublic static bool Attach(Module module) {{ return Use(module, {m.Bytes.Length}, \"{Mark(m.Bytes)}\", i => new {name}(i)); }}\n\n"
         );
         all.Append(
-            "\t\tconst int form = Form1; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.\n"
+            "\t\tconst int form = Form2; // Is there no such name? This file is for another version of the core: run tools/to-csharp again.\n"
         );
         foreach (int i in usedImports)
             all.Append($"\t\tinternal readonly int i{i};\n");
@@ -318,7 +328,7 @@ sealed class Writer
                 )
                 .Append(parts[i])
                 .Append("\t}\n");
-        all.Append("}\n#endif\n");
+        all.Append(when == null ? "}\n#endif\n" : "}\n#endif\n#endif\n");
         return all.ToString();
     }
 
@@ -417,7 +427,7 @@ sealed class Writer
             Pay();
 
             // .NET sets them all to 0 at each call, and clang the ones that it keeps. The interpreter pays the same.
-            starts[0] += locals.Count + slots.Count >> 3;
+            int variables = locals.Count + slots.Count >> 3;
             // At least what clang takes on x64 and ARM64, with -O3 and -Os: bench/stack.py compares. In a long function it keeps more than the variables, such as places in the memory and what it took over from functions that it calls.
             int frame = WasmCore.Store.Least + 12 * (locals.Count + slots.Count);
             frame += Math.Min(600, 2 * total);
@@ -448,12 +458,19 @@ sealed class Writer
             foreach (var group in slots.GroupBy(x => x[0]))
                 Line($"{Sharp("ilfd"["jkuv".IndexOf(group.Key)])} {string.Join(", ", group)};");
             foreach (string x in lines)
-                Line(Start.Replace(x, m => starts[int.Parse(m.Groups[1].Value)].ToString()));
+                Line(Start.Replace(x, m =>
+                    {
+                        int i = int.Parse(m.Groups[1].Value);
+                        return (Half(starts[i]) + (i == 0 ? variables : 0)).ToString();
+                    }));
             r.Append("\t\t\t}\n\t\t}\n");
             Text = r.ToString();
         }
 
         // ---- fuel: the instructions from here to the next label, all at once
+
+        // Two instructions are one step. The interpreter does most of them in pairs, so a script takes about as many steps in Unity's editor, which interprets it, as on a phone that has it as C#, and one limit fits both.
+        static int Half(int instructions) => instructions + 1 >> 1;
 
         // What a start costs is known at the end of the loop.
         static readonly System.Text.RegularExpressions.Regex Start = new("#(\\d+)#");
@@ -486,7 +503,7 @@ sealed class Writer
                 payer.Small += pay;
             }
             else
-                lines[payAt] += $" s.Fuel -= {pay};";
+                lines[payAt] += $" s.Fuel -= {Half(pay)};";
             lines[payAt] = lines[payAt].Trim();
             pay = 0;
         }

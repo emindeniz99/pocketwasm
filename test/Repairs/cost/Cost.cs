@@ -102,8 +102,6 @@ static class Cost
             var scripts = new ScriptHost();
             repairs.Give(scripts);
             Imports imports = scripts.AddTo(new Imports());
-            if (language == "js")
-                new Wasi().AddTo(imports, module);
             var engine = new Instance(module, imports);
             engine.Call("_initialize");
             scripts.First(engine);

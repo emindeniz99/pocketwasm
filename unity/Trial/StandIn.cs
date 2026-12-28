@@ -14,6 +14,8 @@ static class StandIn
     // PROJECT: the folder that make.sh wrote. Runs until the report is at its end; the app may end it before.
     static int Main(string[] a)
     {
+        UnityEngine.SystemInfo.deviceModel = RuntimeInformation.ProcessArchitecture.ToString();
+        UnityEngine.SystemInfo.operatingSystem = "Linux";
         UnityEngine.Resources.Project = a[0];
         typeof(WasmTrial.Trial).GetMethod("Begin", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         string state = Path.Combine(UnityEngine.Application.persistentDataPath, "trial/state.txt");
@@ -168,7 +170,10 @@ namespace UnityEngine
             Time.Next();
             foreach (Networking.UnityWebRequest one in Loading.ToArray())
                 if (one.Next())
+                {
                     Loading.Remove(one);
+                    one.Operation.End();
+                }
             var all = new List<MonoBehaviour>();
             foreach (Component c in All)
                 if (c is MonoBehaviour b && b.enabled)
@@ -201,6 +206,10 @@ namespace UnityEngine
         static readonly Stopwatch watch = Stopwatch.StartNew();
         static double last;
         public static float unscaledDeltaTime { get; private set; }
+        public static float deltaTime
+        {
+            get { return unscaledDeltaTime; }
+        }
         public static float realtimeSinceStartup
         {
             get { return (float)watch.Elapsed.TotalSeconds; }
@@ -229,7 +238,6 @@ namespace UnityEngine
     {
         public static int targetFrameRate;
         public static bool runInBackground;
-        public static string version = "1.0";
         public static SystemLanguage systemLanguage = SystemLanguage.English;
         public static RuntimePlatform platform = RuntimePlatform.LinuxPlayer;
         public static string buildGUID
@@ -255,18 +263,6 @@ namespace UnityEngine
         }
 
         public static void SetStackTraceLogType(LogType type, StackTraceLogType what) { }
-    }
-
-    public static class SystemInfo
-    {
-        public static string deviceModel
-        {
-            get { return RuntimeInformation.ProcessArchitecture.ToString(); }
-        }
-        public static string operatingSystem
-        {
-            get { return "Linux"; }
-        }
     }
 
     public static class SleepTimeout
@@ -515,11 +511,20 @@ namespace UnityEngine.Networking
 
     public class DownloadHandler : IDisposable
     {
-        public byte[] data { get; internal set; }
+        byte[] whole;
+        public byte[] data
+        {
+            get { return GetData(); }
+        }
+
+        protected virtual byte[] GetData()
+        {
+            return whole;
+        }
 
         internal virtual bool Take(byte[] all)
         {
-            data = all;
+            whole = all;
             return true;
         }
 
@@ -535,7 +540,10 @@ namespace UnityEngine.Networking
 
     public class DownloadHandlerScript : DownloadHandler
     {
-        readonly byte[] part;
+        // Without an array of its own Unity makes one.
+        readonly byte[] part = new byte[65536];
+
+        public DownloadHandlerScript() { }
 
         public DownloadHandlerScript(byte[] part)
         {
@@ -592,7 +600,7 @@ namespace UnityEngine.Networking
         readonly string method;
         readonly List<string> headers = new List<string>();
         readonly Dictionary<string, string> answered = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        UnityWebRequestAsyncOperation operation;
+        internal UnityWebRequestAsyncOperation Operation { get; private set; }
         float end;
         volatile byte[] all;
         volatile string failed;
@@ -609,6 +617,23 @@ namespace UnityEngine.Networking
         {
             uri = new Uri(url);
             this.method = method;
+        }
+
+        public UnityWebRequest(
+            string url,
+            string method,
+            DownloadHandler downloadHandler,
+            UploadHandlerRaw uploadHandler
+        )
+            : this(url, method)
+        {
+            this.downloadHandler = downloadHandler;
+            this.uploadHandler = uploadHandler;
+        }
+
+        public void Abort()
+        {
+            failed = "Request aborted";
         }
 
         public static UnityWebRequest Get(string url)
@@ -663,14 +688,14 @@ namespace UnityEngine.Networking
                 IsBackground = true,
             }.Start();
             Scene.Loading.Add(this);
-            return operation = new UnityWebRequestAsyncOperation();
+            return Operation = new UnityWebRequestAsyncOperation();
         }
 
         internal bool Next()
         {
             if (all == null && failed == null && Time.realtimeSinceStartup < end)
                 return false;
-            operation.IsDone = true;
+            Operation.IsDone = true;
             result = Result.ConnectionError;
             if (all == null)
             {

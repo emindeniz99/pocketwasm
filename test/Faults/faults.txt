@@ -292,7 +292,7 @@ Validator.cs
 
 the validator mixes up the types of select
 Validator.cs
-< || x != y && x != Any && y != Any) Mismatch();
+< || x != y && y != Any) Mismatch();
 > ) Mismatch();
 
 the validator forgets that an if without else has to leave what it took
@@ -327,7 +327,7 @@ Store.cs
 
 an exception of C# becomes one of the module
 Store.cs
-< catch (Exception e) when (!inHost && !(e is WasmTrap))
+< catch (Exception e) when ((!inHost || e is OutOfMemoryException) && !(e is WasmTrap))
 > catch (Exception e) when (!(e is WasmTrap))
 
 C# and the module call each other without end
@@ -362,7 +362,7 @@ Visit.cs
 
 a store that calls itself through another one pays twice
 Visit.cs
-< Fuel = was.Level > 0 ? was.Fuel : was.Fuel - used;
+< Fuel = was.Fuel;
 > Fuel = was.Fuel - used;
 
 a thread keeps the store that ran last on it
@@ -435,11 +435,6 @@ Snapshot.cs
 < for (; from < i; from++) w.Int(Memory.At(m, from << 2));
 > for (; from < i; from++) w.Int(from == i - 1 && i - 1 > 4 ? 0 : Memory.At(m, from << 2));
 
-a state keeps what was in the memory
-Memory.cs
-< Words = NoWords.List; this.size = 0;
-> this.size = 0;
-
 a state keeps functions by their number in the store
 Snapshot.cs
 < if (i >= Module.Imported[0] && i <= last) return i + 1;
@@ -447,8 +442,8 @@ Snapshot.cs
 
 a state brings dropped segments back
 Snapshot.cs
-< DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
-> { r.Fixed(4); DataLengths[i] = Module.Data[i].Length; }
+< to.DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
+> { r.Fixed(4); to.DataLengths[i] = Module.Data[i].Length; }
 
 the state of another module
 Snapshot.cs
@@ -457,7 +452,7 @@ Snapshot.cs
 
 a new instance from a state starts again
 Instance.cs
-< Function start = begin && module.Start >= 0 ?
+< Function start = (!With.Snapshots || begin) && module.Start >= 0 ?
 > Function start = module.Start >= 0 ?
 
 a program of WASI writes for nothing
@@ -572,18 +567,18 @@ Loader.cs
 
 the version before goes when a new one is kept
 TwoPlaces.cs
-< if (!keepsOlder || good < 0 || there >= version)
+< if (With.SavedStarts && !keepsOlder || good < 0 || there >= version)
 > 
 
 a file of the same or a higher number stays beside a new one
 TwoPlaces.cs
-< if (!keepsOlder || good < 0 || there >= version)
+< if (With.SavedStarts && !keepsOlder || good < 0 || there >= version)
 > if (!keepsOlder)
 
 two files of one name stay
 TwoPlaces.cs
 < File.Delete(path + "." + (1 - place));
-> 
+> ;
 
 the state of an old version
 SavedStart.cs
@@ -602,8 +597,8 @@ SavedStart.cs
 
 a wrong state ends the game
 SavedStart.cs
-< catch (WasmTrap) { instance = null; return false; }
-> catch (FormatException) { instance = null; return false; }
+< catch (WasmTrap) { instance.Leave(had);
+> catch (FormatException) { instance.Leave(had);
 
 only the first place is read
 TwoPlaces.cs
@@ -612,8 +607,8 @@ TwoPlaces.cs
 
 WASI in the place of what the game gave
 Wasi.cs
-< if (names[i] != Name || imports.Has(Name, names[i + 1])) continue;
-> if (names[i] != Name) continue;
+< if (names[i] != name || imports.Has(name, names[i + 1])) continue;
+> if (names[i] != name) continue;
 
 a comparison takes a constant although a jump brings something else
 Compiler.cs
@@ -702,7 +697,7 @@ Pause.cs
 
 a file that cannot be read now
 TwoPlaces.cs
-< catch (Exception e) when (KeptFile.IsOfFiles(e)) { return null; }
+< catch (Exception e) when (!writes && KeptFile.IsOfFiles(e)) { return null; }
 > catch (FormatException) { return null; }
 
 a new file over the one that the game takes
@@ -712,7 +707,7 @@ Loader.cs
 
 two threads that write
 TwoPlaces.cs
-< lock (turn)\n\t\t\t\tusing (new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
+< lock (turn) using (var held = new FileStream(path + ".lock", FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose))
 > 
 
 a joined module that is gone keeps the bytes of its code
@@ -828,11 +823,6 @@ Memory.cs
 a memory grows and loses what it takes
 Memory.cs
 < if (!Store.Has(more)) { Store.Refused = true; return -1; }
-> 
-
-a smaller state keeps the count of the larger one
-Memory.cs
-< Store.Take(-Counted(Size));
 > 
 
 an address of 64 bits loses its upper half
@@ -1082,13 +1072,13 @@ Snapshot.cs
 
 a state with less than the smallest table
 Snapshot.cs
-< if (length < t.Least) Fail.Malformed("the state is damaged");
-> 
+< if (length > (state.Length - r.P) / 4 || length < t.Least)
+> if (length > (state.Length - r.P) / 4)
 
 a state with less than the smallest memory
-Snapshot.cs
-< if (size < memory.Least) Fail.Malformed("the state is damaged");
-> if (size < 0) Fail.Malformed("the state is damaged");
+Memory.cs
+< if (size < Least || (size & (1L << PageLog) - 1) != 0)
+> if (size < 0 || (size & (1L << PageLog) - 1) != 0)
 
 an offset of 33 bits loses the highest
 Reader.cs
@@ -1172,7 +1162,7 @@ Interpreter.cs
 
 a call of C# is not in the calls
 Store.cs
-< where = pc == 0 ? 0 : f.Address;
+< where = With.TailCalls && pc == 0 ? 0 : f.Address;
 > ;
 
 the module below a C# function loses its place
@@ -1407,8 +1397,8 @@ Compiler.cs
 
 a paused call stays where another one runs
 Pause.cs
-< if (y != null && y != x && !y.Runs)
-> if (y != null && y != x && y.Runs)
+< if (y != null && y != x)
+> if (y != null && y != x && nesting > 0)
 
 the registers of a paused call do not come back
 Pause.cs
@@ -1462,13 +1452,13 @@ Interpreter.cs
 
 after a call that is handed over another function goes on
 Interpreter.cs
-< if (pc > 0) Stay(f, pc, fp);
-> if (pc > 0) { }
+< #endif\n                        Stay(f, pc, fp);
+> #endif\n                        { }
 
 a tail call that is handed over returns to its own function
 Interpreter.cs
-< else if (depth == bottom) return; else depth--;
-> else if (depth == bottom) return;
+< if (depth == bottom) return; depth--;
+> if (depth == bottom) return;
 
 a function that goes on has the first waiting function of another
 Interpreter.cs
@@ -1497,7 +1487,12 @@ Stacks.cs
 
 a stack counts nothing when it is made
 Stacks.cs
-< store.Take(Bytes, "a stack");
+< store.Take(Bytes); next = i + 1;
+> next = i + 1;
+
+a call that waits does not hear of the turns in another one
+Stacks.cs
+< group.Turns++;
 > ;
 
 a turn costs nothing
@@ -1562,8 +1557,8 @@ Store.cs
 
 the registers of a stack that stood still do not count
 Stacks.cs
-< Take(bytes - c.Bytes, "a stack");
-> ;
+< Take(bytes - c.Bytes); c.Bytes = bytes;
+> c.Bytes = bytes;
 
 a stack that ended still counts
 Stacks.cs
@@ -1632,13 +1627,13 @@ Memory.cs
 
 an older download goes over a newer file
 TwoPlaces.cs
-< if (good >= 0 && there > version && there <= last) return;
-> 
+< if (good >= 0 && (there > version && there <= last ||
+> if (good >= 0 && (false ||
 
 a version that was taken back stays
 TwoPlaces.cs
-< if (good >= 0 && there > version && there <= last) return;
-> if (good >= 0 && there > version) return;
+< if (good >= 0 && (there > version && there <= last ||
+> if (good >= 0 && (there > version ||
 
 a game that wants one version gets a newer one
 Loader.cs
@@ -2279,8 +2274,8 @@ Stacks.cs
 
 a stack that waits says that it suspended itself
 Stacks.cs
-< Stands(d, depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
-> Stands(d, depth == d ? fp + 1 : fp + f.Frame, 4).Waits = p;
+< Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9);
+> Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 4);
 
 a wait of a stack holds up the whole call
 Stacks.cs
@@ -2300,7 +2295,7 @@ Stacks.cs
 a wait does not see the answer
 Stacks.cs
 < return 2;
-> came = 1;
+> return 1;
 
 a wait for nothing never ends
 Stacks.cs
@@ -2309,12 +2304,62 @@ Stacks.cs
 
 a wait of a wait is an answer of the game
 Stacks.cs
-< if (one != null && one.Waits != null && one.Waits.Group == null)
-> if (one != null && one.Waits != null)
+< if (p == null || p.Group != null)
+> if (p == null)
 
-a wait goes over all stacks for nothing
+a wait goes over the stacks that wait for nothing
 Stacks.cs
-< c.Spend(all.Length);
+< c.Spend(Waiting);
+> ;
+
+a stack that waits for any looks for nothing
+Stacks.cs
+< Spend(p.Group.Waiting);
+> ;
+
+a wait goes over all stacks
+Stacks.cs
+< for (One one = waiting; one != null; one = one.Behind) if (one.Waits.IsHere(store))
+> foreach (One one in all) if (one != null && one.Waits != null && one.Waits.Group == null && one.Waits.IsHere(store))
+
+a stack that was given up still waits
+Stacks.cs
+< Set(one, null);
+> ;
+
+the one behind a stack that waits no more is lost
+Stacks.cs
+< one.Before.Behind = one.Behind;
+> one.Before.Behind = null;
+
+the one before a stack that waits no more points at it
+Stacks.cs
+< one.Behind.Before = one.Before;
+> ;
+
+a wait below many calls costs nothing
+Stacks.cs
+< Fuel -= pc; Spend(depth - d); Fuel += pc;
+> ;
+
+the price of a wait is taken while the steps have the place too
+Stacks.cs
+< Fuel -= pc; Spend(depth - d); Fuel += pc;
+> Spend(depth - d);
+
+registers that are made empty cost nothing
+Stacks.cs
+< Spend(most - at >> 3);
+> Spend(c.Size >> 3);
+
+a stack that was given up keeps the wait of the network
+Stacks.cs
+< one.Waits?.End();
+> ;
+
+a paused call that ends leaves the one before it in the row
+Pause.cs
+< x.Before.Behind = x.Behind;
 > ;
 
 the end of a stack costs nothing
@@ -2414,8 +2459,8 @@ Pause.cs
 
 one that was given up below others stays in the pile
 Pause.cs
-< y.Before = x.Before;
-> y.Before = y.Before;
+< x.Behind.Before = x.Before;
+> ;
 
 a jump does not look whether it stays in the code
 Interpreter.cs
@@ -2459,8 +2504,8 @@ Interpreter.cs
 
 a function with a loop pays twice for its translation
 Compiler.cs
-< store.Spend(f.End - f.Start);
-> store.Spend(2 * (f.End - f.Start));
+< Spend(f.End - f.Start);
+> Spend(2 * (f.End - f.Start));
 
 a jump out of the code pauses and never ends
 Interpreter.cs
@@ -2469,8 +2514,8 @@ Interpreter.cs
 
 a function does not end in a cell that stays
 Compiler.cs
-< var made = new long[cn + 1];
-> var made = new long[cn];
+< Code = new long[cn + 1],
+> Code = new long[cn],
 
 a jump that took a sum looks like a sum to the next one
 Cells.cs
@@ -2509,18 +2554,18 @@ Store.cs
 
 a function that waits for C# far down is lost
 Interpreter.cs
-< if (pc > 0) Pause(f, pc, fp);\n\t\t\t\t\t\treturn;
+< if (!With.TailCalls || pc > 0) Pause(f, pc, fp);\n\t\t\t\t\t\treturn;
 > return;
 
 the main loop goes on with the old registers after a function of C#
 Store.cs
-< if (had == Stack || pc == 0)
+< if (had == Stack || With.TailCalls && pc == 0)
 > if (true)
 
 registers that grew do not count
 Store.cs
-< Take((size - had) * (high == null ? 8L : 16L), "registers");
-> Take(0, "registers");
+< Array.Resize(ref Stack, size + Cell.Window); Take(bytes);
+> Array.Resize(ref Stack, size + Cell.Window);
 
 places for calls do not count
 Store.cs
@@ -2622,20 +2667,10 @@ Compiler.cs
 < if (g.Mutable || Type.IsReference(g.Type))
 > if (Type.IsReference(g.Type))
 
-a restored state takes the code of resume and suspend away
-Store.cs
-< if (Functions[i].Home?.Group == null)
-> if (true)
-
-a restored state leaves the code that has another number for a global
-Snapshot.cs
-< Store.Remake();
-> ;
-
 a call takes a copy that a jump goes around
 Compiler.cs
-< if (op == Op.Call && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
-> if (op == Op.Call && copyAt == cn - 1 && !far && c < 1 << 20)
+< if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
+> if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && !far && c < 1 << 20)
 
 the next copy goes into the call that took one
 Compiler.cs
@@ -2716,3 +2751,138 @@ a memory that is too large says fewer megabytes than it needs
 Memory.cs
 < ((min - 1 >> 20 - PageLog) + 1)
 > (min >> 20 - PageLog)
+
+the next instance takes code with another number for a global that never changes
+KeptCode.cs
+< sees[n++] = one.Mutable ? 0 : Store.Globals[address];
+> n++;
+
+the next instance takes code with the numbers of another store
+KeptCode.cs
+< to[n++] = one.Address;
+> n++;
+
+the next instance takes code with other numbers for types
+KeptCode.cs
+< sees[n++] = Types[i].Id;
+> n++;
+
+the next instance takes handlers with the tags of another store
+Compiler.cs
+< alone |= regionCount > 0;
+> ;
+
+code that is there costs no steps
+Interpreter.cs
+< Spend(made.Steps);
+> ;
+
+code that is there counts no bytes
+Interpreter.cs
+< Take(made.Code.Length * 8L, "code");
+> ;
+
+the longest code that is there is not known
+KeptCode.cs
+< Store.Longest = Ints.Max(Store.Longest, made.Code.Length - 1);
+> ;
+
+an instance with a changed import shares its code
+Instance.cs
+< Kept = null;
+> ;
+
+nobody finds the code that is there
+Interpreter.cs
+< KeptCode kept = f.Home.Kept;
+> KeptCode kept = null;
+
+an instance has the code of a function beside it
+Instance.cs
+< Number = body >> 1,
+> Number = 0,
+
+constants of a module of many parts get no room
+Module.cs
+< Array.Resize(ref r.Values, n * 2);
+> ;
+
+a name that is no text goes through
+Reader.cs
+< Strict = new UTF8Encoding(false, true)
+> Strict = new UTF8Encoding(false, false)
+
+a small number loses its sign
+Reader.cs
+< return one << 25 >> 25;
+> return one;
+
+a number of one byte is read behind the end
+Reader.cs
+< if (P < End && (one = b[P]) < 128)
+> if ((one = b[P]) < 128)
+
+a state has what another module has too
+Snapshot.cs
+< if (one.Holder != this && !(one is Global g && !g.Mutable))
+> if (false)
+
+a memory that the game gives to two stays with the first
+Snapshot.cs
+< one.Holder = one;
+> ;
+
+a state gives a global that never changes another number
+Snapshot.cs
+< else if (!g.Mutable && (x != now || high != wide))
+> else if (false)
+
+a state that is refused leaves its globals
+Snapshot.cs
+< to.Globals[i] = x;
+> to.Globals[i] = x; Store.Globals[g.Address] = x;
+
+a memory that a state brings is not counted
+Memory.cs
+< Store.Count(Counted(other.size) - Counted(size));
+> ;
+
+a start that a state could not give leaves the memory of the game changed
+Snapshot.cs
+< if (had != null) Swap(had, true);
+> ;
+
+a start that a state could not give keeps its room
+Snapshot.cs
+< m.Swap(new Memory(Store, 0L, 0L));
+> ;
+
+a start that a state could not give keeps its table
+Snapshot.cs
+< Store.Count(-t.Items.Length * 4L);
+> ;
+
+a saved start stops the game when no state is possible just now
+SavedStart.cs
+< catch (Exception e) when (e is WasmTrap || e is InvalidOperationException)
+> catch (WasmTrap)
+
+a state takes away an object that the game gave before
+Snapshot.cs
+< if (reference != 0 && Type.IsReference(type) && type != Type.Func)
+> if (false)
+
+to keep a file that is there takes the version before away
+TwoPlaces.cs
+< there == version && keepsOlder && IsSame(old, file)
+> false
+
+another file under the same version is not kept
+TwoPlaces.cs
+< there == version && keepsOlder && IsSame(old, file)
+> there == version && keepsOlder
+
+a start takes the exception of the game for its own
+SavedStart.cs
+< catch (OutOfMemoryException) when (instance == null) { }
+> catch (OutOfMemoryException) { }

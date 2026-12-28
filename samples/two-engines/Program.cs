@@ -68,7 +68,6 @@ static class Sample
     {
         ScriptHost scripts = new ScriptHost().Give(game);
         Imports imports = scripts.AddTo(new Imports());
-        new Wasi().AddTo(imports, module);
         // Fuel: some tenths of a second. It is the same on each device, a time in milliseconds is not.
         var store = new Store(new Limits { Fuel = 200000000, Bytes = 64 << 20 });
         if (state != null)

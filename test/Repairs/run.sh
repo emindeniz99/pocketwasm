@@ -14,8 +14,7 @@ for one in later wrong; do wasm-tools parse "$here/$one.wat" -o "$out/modules/$o
 "$core/test/Guests/python.sh" "$out/modules"; cp "$here"/repair.* "$out/modules/"
 [ -z "${FILL:-}" ] || { echo "$out/modules"; exit; }
 code=0; dotnet "$out/program/repairs.dll" "$out/modules" || code=1
-# Lua needs exceptions and QuickJS needs WASI, which Tiny leaves out. With them it is the smallest app that has scripts.
-tiny="$(python3 "$core/unity/parts.py" tiny | tr ';' '\n' | grep -v -e EXCEPTIONS -e WASM_NO_WASI | paste -sd';')"
+tiny="$(python3 "$core/unity/parts.py" tiny)"
 build "$tiny" "$out/tiny"; echo "with Tiny:"; dotnet "$out/tiny/repairs.dll" "$out/modules" || code=1
 for half in WASM_NO_GUEST_SCRIPTS WASM_NO_GUEST_PLUGINS; do build "$half" "$out/$half"; echo "with $half:"; dotnet "$out/$half/repairs.dll" "$out/modules" || code=1; done
 # The lines of the page, with the kit that brings a repair to players.

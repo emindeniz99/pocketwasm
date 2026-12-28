@@ -35,7 +35,9 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 |---|---|
 | `call(object, member, at, length, room)` | uses a member. The answer stands in the place of the arguments. A length below zero: the engine makes room for so many bytes and fetches the answer with `answer(at)` |
 | `drop(object, times)` | the engine lets go of an object that it got so many times. C# keeps it when it has sent it more often: then it is on its way again |
-| `print`, `failed`, `seed` | a line, an error that no call of C# can give, a beginning for random numbers |
+| `leave(number)` | a script gave up this question, and nobody waits for its answer |
+| `print`, `failed` | a line, an error that no call of C# can give |
+| `time(clock)`, `seed()` | nanoseconds, of clock 0 since 1970, of 1 since some moment. Four random bytes. With these two an engine needs no WASI |
 
 ## Tests
 

@@ -22,17 +22,17 @@ static class CompiledModules
     {
         const long fuel = 1000000000;
         Func<Store> store = () => new Store(new Limits { Fuel = fuel });
-        // 1000 ifs of six steps in each of 100 rounds.
+        // 1000 ifs of six instructions in each of 100 rounds. Two instructions are one step.
         long cost = Cost(Make(folder, "pieces", store()), fuel, 100, 1);
-        t.Check("steps in small pieces", cost > 300000, "700,000 steps cost " + cost);
+        t.Check("steps in small pieces", cost > 150000, "700,000 instructions cost " + cost);
         long idle = Cost(Make(folder, "pieces", store()), fuel, 100, 0);
         t.Check("steps in pieces that do not run", idle < cost * 0.6, "they cost " + idle + " and with them " + cost);
         // Three ifs in each of 100,000 rounds.
         cost = Cost(Make(folder, "few", store()), fuel, 100000, 1);
         t.Check(
             "steps in few small pieces",
-            cost > 1200000,
-            "1,500,000 steps, without those that only move something, cost " + cost
+            cost > 600000,
+            "1,500,000 instructions, without those that only move something, cost " + cost
         );
         // Each round throws once: it costs some steps, and gives none.
         cost = Cost(Make(folder, "throws", store()), fuel, 1000);

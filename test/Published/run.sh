@@ -10,7 +10,7 @@ if [ "${1:-}" = made ]; then shift; list="$here/made/list.txt"; files="$cache/pu
 [ -z "${IL2CPP:-}" ] || { . "$core/bench/common.sh"; "$bench/unity.sh" >&2; export OPT=-O3; }
 for way in ${ONLY:-loader converted}; do
   sources=("$here/Program.cs" "$core"/plugins/components/host/Wasi*.cs)
-  if [ $way = loader ]; then ticks=WASM_COMPONENTS; else ticks=WASM_CONVERTED; sources+=("$core"/plugins/components/host/{ConvertedComponent,ComponentTasks,ComponentConverter}.cs); fi
+  if [ $way = loader ]; then ticks=WASM_COMPONENTS; else ticks=WASM_CONVERTED; sources+=("$core"/plugins/components/host/{ConvertedComponent,ComponentConverter}.cs); fi
   if [ -n "${IL2CPP:-}" ]; then
     dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" $ticks; { echo "-define:$ticks"; printf '%s\n' "${sources[@]}"; } > "$dll/main.rsp"; app=("$(il2cpp published-$way "$dll" "@$dll/main.rsp" Experimental)/app")
   else
@@ -26,10 +26,10 @@ says() { # NAME WHAT [-known]: the lines behind the size
   local got; [ -f "$files/$1.wasm" ] || return 0
   got="$(node "$core/plugins/components/publish.mjs" ${3:-} test 1 "$files/$1.wasm" "$out/published.wasm" | sed -n 2,3p | tr '\n' ';')"; [ "$got" = "plugins in it: $2;" ] || { echo "WRONG publish.mjs says of $1 ${3:-}: $got"; code=1; }
 }
-says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs, ComponentTasks.cs, ConvertedComponent.cs"
-says kv-store "wasi2;C# beside the core: WasiKeyValue.cs, ComponentTasks.cs, ConvertedComponent.cs"
-says logging-to-stdout "wasi2, wasi3;C# beside the core: ComponentTasks.cs, ConvertedComponent.cs"
-says fetch-rs "wasi2http;C# beside the core: WasiHttp.cs" -known
+says fetch-rs "wasi2http;C# beside the core: ConvertedComponent.cs"
+says kv-store "wasi2;C# beside the core: WasiKeyValue.cs, ConvertedComponent.cs"
+says logging-to-stdout "wasi2, wasi3;C# beside the core: ConvertedComponent.cs"
+says fetch-rs "wasi2http;C# beside the core: none" -known
 says zed-html "wasi2;C# beside the core: none" -known
 # Some of them with a class of the game and nothing of components.
 if [ -f "$files/eval-py.wasm" ] && [ -z "${IL2CPP:-}" ] && [ $# = 0 ]; then

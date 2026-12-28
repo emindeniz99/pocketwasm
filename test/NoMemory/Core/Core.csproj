@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- All that a game can take, in one assembly, which Rewrite then changes. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>WasmCore</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS;WASM_COMPONENTS;$(Ticks)</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Inside.cs;../../Safety/Build.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs;../../../src/WasmCore.Components/*.cs" />
+    <Compile Include="../../../plugins/components/host/ConvertedComponent.cs" />
+  </ItemGroup>
+</Project>

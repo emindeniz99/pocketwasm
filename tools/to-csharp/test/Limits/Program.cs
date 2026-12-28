@@ -1,4 +1,4 @@
-// Limits, traps and changes between interpreted and compiled functions: limits limits.wasm plain.wasm late.wasm linked.wasm. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
+// Limits, traps and changes between interpreted and compiled functions: limits limits.wasm plain.wasm late.wasm linked.wasm forged.wasm. Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
 using System;
 using System.IO;
 using System.Threading;
@@ -101,6 +101,15 @@ static class Program
             fuel = "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?";
         var few = new Limits { Fuel = 10000000 };
         Instance i = Make(few);
+        i.Prepare();
+#if !ENABLE_IL2CPP
+        // The core is a library of its own there, and does not show this.
+        int twice = 0;
+        foreach (Extern one in i.Items[0])
+            if (one is Function { Host: not null, Code: not null })
+                twice++;
+        Is("functions that are C# and that Prepare translated", twice, 0);
+#endif
         Is("endless", Try(i, "endless"), fuel);
         Is("endless2", Try(i, "endless2", 1), fuel);
         Is("endless3", Try(i, "endless3"), fuel);
@@ -317,6 +326,10 @@ static class Program
                 Console.WriteLine(way + ": " + e);
             }
         }
+        way = "another file";
+        byte[] forged = File.ReadAllBytes(a[4]);
+        Is("its length", forged.Length, file.Length);
+        Is("with the same sum, made to pass for the right one", Whole.Attach(new Module(forged)), false);
         way = "linked late";
         var late = new Module(File.ReadAllBytes(a[2]));
         Is("attached", Late.Attach(late), true);
@@ -353,7 +366,7 @@ static class Program
             Is(one.Item1, q.Call(one.Item1, one.Item2), p.Call(one.Item1, one.Item2));
             double r = (double)Used(q, one.Item1, one.Item2) / Used(p, one.Item1, one.Item2);
             Console.WriteLine("fuel of " + one.Item1 + ": " + r.ToString("F2") + " of what the interpreter takes");
-            Is(one.Item1 + " takes about as much fuel", r > 0.5 && r < 2.2, true);
+            Is(one.Item1 + " takes about as much fuel", r > 0.45 && r < 1.4, true);
         }
         Console.WriteLine(right + " right, " + wrong + " wrong");
         return wrong > 0 ? 1 : 0;

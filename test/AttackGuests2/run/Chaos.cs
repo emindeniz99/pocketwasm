@@ -1,6 +1,8 @@
 // Small pieces of scripts in any order, that call each other through C#, wait, fail and forget, with an engine that goes back to a saved state now and then. At the end nothing may be left: no object, no question, and the engine works.
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
 using WasmCore;
 
 static class Chaos
@@ -118,15 +120,18 @@ static class Chaos
     {
         var tests = new Tests(known, "chaos");
         Script.From(folder);
+        // Of 55 faults in the engines and in ScriptHost this notices 15, the last one of them at seed 9.
+        int seeds = Environment.GetEnvironmentVariable("LONG") == "1" ? 40 : 12;
         foreach (string l in Script.Languages)
         foreach (bool goesBack in new[] { false, true })
         {
             int wrong = 0,
-                pieces = 0;
+                pieces = 0,
+                compared = 0;
             string shown = "";
-            for (int seed = 0; seed < 40 && wrong == 0; seed++)
+            for (int seed = 0; seed < seeds && wrong == 0; seed++)
             {
-                string bad = One(seed, l, goesBack, ref pieces);
+                string bad = One(seed, l, goesBack, ref pieces, ref compared);
                 if (bad != "")
                 {
                     wrong++;
@@ -134,12 +139,23 @@ static class Chaos
                 }
             }
             tests.Check(l + (goesBack ? ", with states that come back" : ""), wrong == 0, shown);
+            if (goesBack)
+                tests.Check(l + ", states that were compared", compared * 2 > seeds * 7, compared + " of " + seeds * 8);
             tests.Note(pieces + " pieces");
         }
         return tests.Done();
     }
 
-    static string One(int seed, string l, bool goesBack, ref int pieces)
+    static void Fails(Action f)
+    {
+        try
+        {
+            f();
+        }
+        catch (ScriptError) { }
+    }
+
+    static string One(int seed, string l, bool goesBack, ref int pieces, ref int compared)
     {
         var random = new Random(seed);
         string[] all =
@@ -162,7 +178,8 @@ static class Chaos
         string bad = "",
             last = "";
         int deep = 0,
-            done = 0;
+            done = 0,
+            left = -1;
         object Do()
         {
             done++;
@@ -194,8 +211,11 @@ static class Chaos
                         return s.Run(last);
                 }
             }
-            catch (ScriptError)
+            catch (ScriptError e)
             {
+                // Stopped by itself: the engine went back, and will be remembered anew behind the errors that follow.
+                if (e.InnerException is WasmTrap)
+                    left = -1;
                 return null;
             }
             catch (ArgumentException)
@@ -225,7 +245,6 @@ static class Chaos
         };
         try
         {
-            int left = -1;
             for (int i = 0; i < 400; i++)
             {
                 Do();
@@ -248,8 +267,15 @@ static class Chaos
                         );
                     }
                     catch (ScriptError) { }
-                    if (s.Objects != left)
-                        return "a state came back with " + s.Objects + " objects in place of " + left;
+                    if (left >= 0)
+                    {
+                        compared++;
+                        if (s.Objects != left)
+                            return "a state came back with " + s.Objects + " objects in place of " + left;
+                    }
+                    // The errors for scripts that had their answer, and then the engine is remembered.
+                    for (int k = 0; k < 3; k++)
+                        Fails(s.Update);
                 }
             }
             // Nothing new from here on, also from functions of the collector.
@@ -262,7 +288,7 @@ static class Chaos
                 foreach (var one in game.Asked)
                     one.TrySetResult("end");
             }
-            if (s.IsWaiting && !goesBack)
+            if (s.IsWaiting)
                 bad = "questions are left";
             s.Run(
                 Script.Of(

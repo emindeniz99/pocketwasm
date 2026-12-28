@@ -115,7 +115,7 @@ static class Program
 #if WASM && !ALONE
     static void Use(Module module, Imports imports)
     {
-#if WASM_LOWERED
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
         Lowered.AddTo(imports);
 #endif
 #if !WASM_NO_WASI

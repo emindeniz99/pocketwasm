@@ -20,6 +20,8 @@ For somebody who has to say yes or no. It lists what tests show, what the pages 
 
 AI agents that had not written the part before them: one on the core, line by line, one on what stands around it, an independent reader, and more for components, events and signed orders. They found dozens of faults, and the reports say each. All that a module can use are repaired. [The core](research/2026-12-26-repairs-after-the-attack.md), [around it](research/2026-12-26-attacks-around.md), [the review](research/2026-12-26-review.md), [async components](../test/AttackTasks/2026-12-26-report.md) and [their repair](research/2026-12-26-between-two-turns.md), [signed orders](../test/AttackOrder/2026-12-26-report.md).
 
+Sanitizers, fuzzers led by coverage and a device without memory: [what they found](../proof/tools.md).
+
 **Not yet:** a person, a company, a reward for faults, a fuzzer that runs for weeks, Windows, macOS, and a finished game.
 
 **Nobody looked at time as a leak.** A module runs in your process. Whether it can guess secrets of that process from how long things take is not studied. Without a clock among your functions it is harder; a process of its own is the answer.
@@ -54,4 +56,4 @@ This is the list of 2026-12-27. Each folder of attacks has a `known.txt` with th
 | your customers, on a server | [limits, turns and logs](net.md#a-server-with-plugins-of-customers), in a process or container without your secrets, with a limit of the system on memory and time |
 | anybody, on a player's device | no secrets in the app, and values that matter on your server: [what it has to do](../tools/scripts/docs/your-server.md). A player can change the app anyway |
 
-A hole? [SECURITY.md](../SECURITY.md) says what counts and where to send it.
+A hole? [SECURITY.md](../SECURITY.md) says what counts and where to send it. You want somebody else to look for a day? [A text to give them](ask-for-a-review.md).

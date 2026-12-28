@@ -1,0 +1,51 @@
+# What goes wrong when the device has no memory for an array: a name, the file, what stands there, what stands there instead, as in faults.txt, with \n for a new line. memory.py plants them. Two lists that belong together have to grow both or not at all, and memory counts when it is there.
+
+registers count before they are there
+src/WasmCore/Store.cs
+< Room(bytes, "registers"); if (high != null)
+> Take(bytes, "registers"); if (high != null)
+
+globals of 128 bits grow behind the list that says when
+src/WasmCore/Store.cs
+< Array.Resize(ref GlobalsHigh, globalCount * 2);\n#endif\nArray.Resize(ref Globals, globalCount * 2);
+> Array.Resize(ref Globals, globalCount * 2); Array.Resize(ref GlobalsHigh, globalCount * 2);\n#endif
+
+the list of a collection grows behind the one that it goes through
+src/WasmCore/Heap.cs
+< var other = new object[size]; Array.Resize(ref outside, size); spare = other;
+> Array.Resize(ref outside, size); spare = new object[size];
+
+a stack is in the list of its group before the store has it
+src/WasmCore/Stacks.cs
+< store.Add(one); all[i] = one;
+> all[i] = one; store.Add(one);
+
+C# that finds no memory ends the call as OutOfMemoryException
+src/WasmCore/Store.cs
+< catch (Exception e) when ((!inHost || e is OutOfMemoryException) && !(e is WasmTrap))
+> catch (Exception e) when (!inHost && !(e is WasmTrap))
+
+the code of a function counts before it is there
+src/WasmCore/Compiler.cs
+< store.Room(bytes);
+> store.Take(bytes);
+
+the objects of a guest grow before their numbers
+src/WasmCore.Guests/GuestMemory.cs
+< var more = new object[were.Length * 2];
+> var more = objects = new object[were.Length * 2];
+
+a guest holds an object that it never got
+src/WasmCore.Guests/GuestMemory.cs
+< places.Add(o, number); objects[number & objects.Length - 1] = o;
+> objects[number & objects.Length - 1] = o; count++; places.Add(o, number); count--;
+
+what a component keeps grows before the list of free numbers
+src/WasmCore.Components/Tasks.cs
+< Array.Resize(ref free, i * 2); Array.Resize(ref items, i * 2);
+> Array.Resize(ref items, i * 2); Array.Resize(ref free, i * 2);
+
+a start without memory for its file ends the game
+src/WasmCore/SavedStart.cs
+- catch (OutOfMemoryException) when (instance == null) { }
++ catch (NotSupportedException) { }

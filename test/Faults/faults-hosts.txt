@@ -86,57 +86,122 @@ signatures/StandardSignature.cs
 > Text(file, ref at, sectionEnd) != null
 
 http: a server of the list with something behind it
-components/host/WasiHttp.cs
-< known |= allowed.ToLowerInvariant() == (scheme == "http" ? "http://" : "") + host;
-> known |= host.StartsWith(allowed.ToLowerInvariant(), StringComparison.Ordinal);
+WasmCore/WasiHttp.cs
+< port = s[i] >= '0' && s[i] <= '9' ? port * 10 + s[i] - '0' : 65536;
+> port = s[i] >= '0' && s[i] <= '9' ? port * 10 + s[i] - '0' : 1;
 
 http: a server without TLS counts as the one with it
-components/host/WasiHttp.cs
-< (scheme == "http" ? "http://" : "") + host
-> host
+WasmCore/WasiHttp.cs
+< if (s.StartsWith("http://", StringComparison.Ordinal)) how = "http://";
+> if (s.StartsWith("http://", StringComparison.Ordinal)) s = s.Substring(7);
 
 http: a header of the connection goes through
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < !IsToken(name) || !IsValue(value) || IsOfConnection(name)
 > !IsToken(name) || !IsValue(value)
 
 http: a value with a line end goes through
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < !IsToken(name) || !IsValue(value) || IsOfConnection(name)
 > !IsToken(name) || IsOfConnection(name)
 
+http: a line without a server allows one
+WasmCore/WasiHttp.cs
+< if (i == from) return false;
+> if (i == from) { parts++; from = i + 1; continue; }
+
+http: an address in another form is a name
+WasmCore/WasiHttp.cs
+< !isNumber || parts == 4 && numbers == 4
+> true
+
+http: a port may be anything
+WasmCore/WasiHttp.cs
+< s[end] != ':' || port == 0 || port > 65535 || s[end + 1] == '0'
+> s[end] != ':'
+
+http: the server goes out as the module wrote it
+WasmCore/WasiHttp.cs
+< new StringBuilder(server)
+> new StringBuilder(scheme + "://" + lines[2])
+
+http: a refusal costs nothing
+WasmCore/WasiHttp.cs
+< if (isTooLong || more.Length > rules.BytesHeld - held - sending) c.Spend(1000);
+> ;
+
 http: requests in a minute have no limit
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < inMinute++;
 > ;
 
 http: requests at once have no limit
-components/host/WasiHttp.cs
-< waiting++;
+WasmCore/WasiHttp.cs
+< underWay++;
+> ;
+
+http: a request that was given up does not count
+WasmCore/WasiHttp.cs
+< LetGo(one); Stop(one);
+> LetGo(one); Stop(one); if (one.Request != null) { underWay--; one.Request = null; }
+
+http: a request that was given up goes on
+WasmCore/WasiHttp.cs
+< LetGo(one); Stop(one);
+> LetGo(one);
+
+http: a request whose time is over goes on
+WasmCore/WasiHttp.cs
+< Set(one, new HttpAnswer { Error = HttpError.Timeout }); Stop(one);
+> Set(one, new HttpAnswer { Error = HttpError.Timeout });
+
+http: the requests of the program before go on
+WasmCore/WasiHttp.cs
+< if (one != null) Stop(one);
+> ;
+
+http: the network is told twice
+WasmCore/WasiHttp.cs
+< one.Request.Stop = null;
+> ;
+
+http: a body that the network has does not count
+WasmCore/WasiHttp.cs
+< sending += Sent(request);
 > ;
 
 http: an answer may have any length
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < r.Body.Length > rules.BytesReceived
 > r.Body.Length < 0
 
 http: a second answer counts too
-components/host/WasiHttp.cs
-< next.To.Answer == null && open.Contains(next.To)
-> open.Contains(next.To)
+WasmCore/WasiHttp.cs
+< if (one.Request == null) continue;
+> if (one.Request == null) one.Request = new HttpRequest();
+
+http: an answer behind the end of the time counts
+WasmCore/WasiHttp.cs
+< one.Answer == null && Place(one) >= 0
+> Place(one) >= 0
 
 http: the time never ends
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < one.Until <= now
 > one.Until < 0
 
+http: a call that was stopped waits on
+WasmCore/WasiHttp.cs
+< waits != null && !waits.IsOver
+> waits != null
+
 http: a wait misses an answer that came before it
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < news || c.Long(0) <= 0
 > c.Long(0) <= 0
 
 http: a body that was read stays
-components/host/WasiHttp.cs
+WasmCore/WasiHttp.cs
 < if (c.Int(1) != 0 && from + count == all.Length) LetGo(one);
 > ;
 
@@ -199,3 +264,38 @@ log: a minute has no limit
 components/host/WasiLogging.cs
 < inMinute++ < LinesInMinute
 > inMinute < LinesInMinute
+
+unity: an address that Unity refuses throws in the call of a module
+unity/Components/UnityHttp.cs
+< UnityWebRequest ask = null;
+> UnityWebRequest ask = new UnityWebRequest(q.Url, q.Method);
+
+unity: nobody says that a line of Servers is no server
+unity/Components/WasmBehaviour.cs
+< !HttpRules.IsServer(one)
+> one == null
+
+unity: refused requests write without an end
+unity/Components/WasmBehaviour.cs
+< if (HasLine(why.Length)) Warn("the module may not send this: " + why);
+> Warn("the module may not send this: " + why);
+
+unity: UnityHttp writes refused requests without an end
+unity/Components/UnityHttp.cs
+< if (lines < 100)
+> if (lines >= 0)
+
+unity: a request that nobody wants goes on
+unity/Components/UnityHttp.cs
+< q.Stop = ask.Abort;
+> ;
+
+unity: a request that is over can be stopped
+unity/Components/UnityHttp.cs
+< q.Stop = null;
+> ;
+
+unity: the requests of a network go on when its object is gone
+unity/Components/UnityHttp.cs
+< Http?.Clear();
+> ;

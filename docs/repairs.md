@@ -6,7 +6,7 @@ A player finds a sword for 0 coins, and the store takes three days for a new app
 
 ## Which methods are worth a mark
 
-The first mark costs 15 to 20 KB in the app, zipped, and each one more 0.8. A call that nobody repairs takes 1 to 4 ns more. So mark dozens or a hundred, and not each method.
+The first mark costs 13 to 21 KB in the app, zipped, and each one more 0.8. A call that nobody repairs takes 1 to 5 ns more. So mark dozens or a hundred, and not each method.
 
 | Mark | For the day when |
 |---|---|
@@ -20,11 +20,11 @@ The first mark costs 15 to 20 KB in the app, zipped, and each one more 0.8. A ca
 
 **Mark small methods that decide something** and give an answer. One that does ten things can only be replaced as a whole. When a decision stands in the middle of a long method, take it out into one of its own.
 
-**Do not mark** what runs thousands of times in a frame: a repaired call takes 15 to 36 µs in a script and 0.2 µs in a plugin, on a PC.
+**Do not mark** what runs thousands of times in a frame: a repaired call takes 18 to 33 µs in a script and 0.2 µs in a plugin, on a PC.
 
 ## Mark a method
 
-1. Turn on *One class for all guests* in *Project Settings > WebAssembly*. For scripts, take [what their engine needs](script-host.md#the-three-engines) too: *Exceptions* for Lua, *WASI* for JavaScript.
+1. Turn on *One class for all guests* in *Project Settings > WebAssembly*.
 2. Copy [`samples/repairs/Repairs.cs`](../samples/repairs/Repairs.cs) into the game, and `src/WasmCore/Checks.cs` once.
 3. Write the head of the method alone, with the mark. Its code goes below it under the name with `Old` in front, and the class becomes `partial`:
 
@@ -120,8 +120,7 @@ public class Fixes : MonoBehaviour
 		var made = new ScriptHost();
 		repairs.Give(made);
 		var module = new Module(QuickJs.Bytes, false);
-		Imports imports = new Wasi().AddTo(made.AddTo(new Imports()), module);
-		var engine = new Instance(module, imports, new Store(new Limits { Fuel = 5000000, Bytes = 16 << 20 }));
+		var engine = new Instance(module, made.AddTo(new Imports()), new Store(new Limits { Fuel = 5000000, Bytes = 16 << 20 }));
 		engine.Call("_initialize");
 		made.First(engine);
 		return made;

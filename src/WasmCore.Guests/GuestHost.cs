@@ -43,6 +43,9 @@ namespace WasmCore
             // Who came later has a higher one.
             public long Order;
             public bool IsOut;
+
+            // 1: Update took its answer. A guest that goes back to a moment before never gets it again, and an error in its place. 2: it had that too.
+            public int Given;
             public AnyTask Task;
             public Action<AnyTask> End;
             public Store Store;
@@ -109,6 +112,7 @@ namespace WasmCore
             long until = orders,
                 spent = 0;
             // One that goes out keeps its Next, so the way on is there whatever an answer does.
+            bool isError = false;
             for (Waiting one = first; one != null && one.Order <= until; one = one.Next)
             {
                 if (one.IsOut)
@@ -123,12 +127,16 @@ namespace WasmCore
                 Store store = one.Store;
                 if (!one.Task.IsCompleted || !store.IsOpen)
                     continue;
+                // First the errors alone: what they did is remembered before a script can be stopped again.
+                if (isError && one.Given == 0)
+                    return;
                 Remove(one);
+                isError = one.Given++ > 0;
                 // Within a call its fuel is that of all.
                 bool isFirst = !store.IsBusy;
                 if (isFirst)
                     store.Fuel = store.MostSteps;
-                one.End(one.Task);
+                one.End(isError ? null : one.Task);
                 if (isFirst && (spent += Ints.Max(0, store.MostSteps - store.Fuel)) >= store.MostSteps)
                     return;
             }
@@ -141,6 +149,8 @@ namespace WasmCore
         {
             one.Order = ++orders;
             one.Before = last;
+            // One that comes back after a stop has the one that stood behind it then.
+            one.Next = null;
             if (last == null)
                 first = one;
             else
@@ -208,7 +218,7 @@ namespace WasmCore
             return looked;
         }
 
-        // The questions that wait, for a guest that goes back to this moment. Their answers can have come since.
+        // The questions that wait, for a guest that goes back to this moment. Who got the answer since may have a reward already, and the game does not go back: it comes first, for an error.
         internal object Tasks
         {
             get
@@ -221,8 +231,13 @@ namespace WasmCore
             }
             set
             {
-                foreach (Waiting one in (Waiting[])value)
-                    Wait(one.Store, one.Number, one.Task, one.End);
+                for (int given = 2; --given >= 0; )
+                    foreach (Waiting one in (Waiting[])value)
+                        if (one.Given == given)
+                        {
+                            one.IsOut = false;
+                            Add(one);
+                        }
             }
         }
 

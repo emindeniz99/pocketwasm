@@ -9,7 +9,7 @@ namespace WasmCore
     public abstract class Compiled
     {
         // The form of what tools/to-csharp writes. Another form has another name: then a file of before is an error of the compiler, and no wrong number in a game. tools/forms.py asks for it.
-        internal const int Form1 = 1;
+        internal const int Form2 = 2;
 
         internal readonly Store S;
         internal readonly Instance I;
@@ -90,26 +90,40 @@ namespace WasmCore
         }
 
         // For the file that the functions were made from, and no other: with it, instances of the module use them.
-        // Not in a build that clang did not optimize. A function takes up to 100 times as much of the stack there as the writer can know, and no limit would hold.
-        internal static bool Use(Module module, int length, ulong sum, Func<Instance, Compiled> make)
+        // They take as given what the validator found in that file: which types there are, that the module has a memory, a table, and so many variables and segments of its own. In another file they would write to the variables of other modules. So a sum that somebody can forge is not enough.
+        internal static bool Use(Module module, int length, string mark, Func<Instance, Compiled> make)
         {
-#if ENABLE_IL2CPP
-            if (Frame.IsLarge)
+            if (module.Bytes.Length != length || Mark(module.Bytes) != mark)
                 return false;
-#endif
-            if (module.Bytes.Length != length || Sum(module.Bytes) != sum)
+            module.IsKnown = true;
+            if (HasLargeFrames)
                 return false;
             module.Native = make;
             return true;
         }
 
-        // Against mistakes, not against attacks: a module that has the sum of another one gets wrong results, and nothing worse.
-        internal static ulong Sum(byte[] bytes)
+        // Where a function takes many times as much of the stack as the writer can know, no limit would hold: in a build that clang did not optimize up to 100 times, and on Mono more than 16 times. There an endless recursion ended Unity's editor.
+        internal static bool HasLargeFrames
         {
-            ulong h = 0xCBF29CE484222325;
-            foreach (byte b in bytes)
-                h = (h ^ b) * 0x100000001B3;
-            return h;
+#if UNITY_EDITOR || ENABLE_MONO
+            get { return true; }
+#elif ENABLE_IL2CPP
+            get { return Frame.IsLarge; }
+#else
+            get { return false; }
+#endif
+        }
+
+        // The first half of its SHA-512, a letter for each byte. Nobody can make another file with the same.
+        internal static string Mark(byte[] file)
+        {
+            var h = new Sha512();
+            h.Add(file, 0, file.Length);
+            byte[] all = h.Done();
+            var r = new char[32];
+            for (int i = 0; i < r.Length; i++)
+                r[i] = (char)all[i];
+            return new string(r);
         }
     }
 

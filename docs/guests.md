@@ -28,7 +28,7 @@ This page is about the class itself. [samples/one-game](../samples/one-game) has
 - **Unity:** tick *One class for all guests* in *Project Settings > WebAssembly*. The generator is in the package.
 - **.NET:** reference `src/WasmCore.Guests` in place of `src/WasmCore`, and the generator as `samples/one-game/one-game.csproj` does.
 
-Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts. Plugins alone cost 25 KB zipped, scripts alone 33, both 54, and each further class with eight members about 1 KB.
+Both set the define `WASM_GUESTS`. A game without it has nothing of this. With `WASM_NO_GUEST_PLUGINS` a game leaves out the half for compiled plugins, and with `WASM_NO_GUEST_SCRIPTS` the half for scripts. Plugins alone cost 24 KB zipped, scripts alone 33, both 51, and each further class with eight members about 1 KB.
 
 ## Write the class
 
@@ -105,6 +105,8 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 | a struct with `[Guest]` | `record` | object, a copy | table, a copy | an object with fields, a copy. For C# a dict or a dataclass does too |
 | a class with `[Guest]` | `resource` | object of the game | userdata of the game | object of the game |
 | `Task<T>`, `ValueTask<T>` | the plain `T`, and the plugin waits | promise | the line waits | `await` |
+
+**In a WebGL build `Task.Delay` and `Task.Run` never end,** for a page has no second thread, and the guest waits for ever. Answer with a `TaskCompletionSource` from a frame, as `Window` above.
 
 **An object in a struct.** `Hit { Hero Who; int Points; }` works. When only guests give the struct, they lend the hero, `borrow<hero>` in the `.wit` file. When C# gives it too, the hero in it belongs to the guest, and a guest that gives such a struct back gives its hero away. Scripts notice nothing of this.
 

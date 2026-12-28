@@ -33,7 +33,14 @@ namespace WasmCore
         public Action<Instance> Again;
 
         /// <summary>Whether the module went on from the file.</summary>
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         public bool WasSaved { get; private set; }
+#else
+        public bool WasSaved
+        {
+            get { return false; }
+        }
+#endif
 
         void Awake()
         {

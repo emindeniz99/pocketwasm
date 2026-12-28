@@ -24,7 +24,7 @@ VERSIONS = {
     "without SIMD": ("WASM_NO_SIMD;WASM_NO_RELAXED_SIMD", []),
     "without the core's own objects": ("WASM_NO_GC", []),
     "without the validator": ("WASM_NO_VALIDATOR", []),
-    "translated modules": ("WASM_LOWERED;WASM_NO_GC", []),
+    "translated modules": ("WASM_NO_GC", []),
     "the smallest": (SMALLEST, []),
     "a game with one member more": ("", [("test/Versions/App.cs", "public int Heal(int by) => Hp += by;", "public int Mana() => 5; public int Heal(int by) => Hp += by;")]),
     "another build of the engines": ("", []),
@@ -48,7 +48,7 @@ def make(out, name, ticks, changes):
     to = out / name.replace(" ", "-").replace("'", "")
     copy = to / "core"
     for one in ["src", "plugins/guests", "plugins/files", "bench", "tools"]:
-        shutil.copytree(core / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "node_modules", "target", "to-csharp", "scripts", "lower"))
+        shutil.copytree(core / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "node_modules", "target", "to-csharp", "scripts"))
     (copy / "test/Versions").mkdir(parents=True)
     shutil.copytree(core / "tools/scripts/csharp", copy / "tools/scripts/csharp")
     for one in ["App.cs", "versions.csproj"]:
@@ -71,7 +71,7 @@ def make(out, name, ticks, changes):
     changed = {file for file, _, _ in changes}
     made = []
     if "plugins/guests/guest.h" in changed:
-        made += [run(copy / "plugins/guests/build.sh", "quickjs", os.environ["QUICKJS"], to / "modules/quickjs.wasm"), run(copy / "plugins/guests/build.sh", "lua", to / "modules/lua.wasm")]
+        made += [run(copy / "plugins/guests/build.sh", "quickjs", to / "modules/quickjs.wasm"), run(copy / "plugins/guests/build.sh", "lua", to / "modules/lua.wasm")]
     if "plugins/files/files.c" in changed:
         made += [run(copy / "plugins/files/build.sh", to / "modules/files.wasm")]
     made += [run("dotnet", "build", copy / "test/Versions", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-p:Ticks=\"" + ticks + "\"", "-o", to / "bin")]
@@ -119,7 +119,7 @@ def main():
     with ThreadPoolExecutor(3) as pool:
         first = make(out, "this one", "", [])
         chosen = {name: one for name, one in VERSIONS.items() if not only or name in only}
-        lowered = make(out, "this one with translated modules", "WASM_LOWERED;WASM_NO_GC", [])
+        lowered = make(out, "this one with translated modules", "WASM_NO_GC", [])
         others = dict(zip(chosen, pool.map(lambda x: make(out, x[0], *x[1]), chosen.items())))
         count, wrong = before(out, lowered)
         pairs = [("this one", first, first, "itself")] + [p for name, one in others.items() for p in [(name, one, first, "this one"), ("this one", first, one, name)]]

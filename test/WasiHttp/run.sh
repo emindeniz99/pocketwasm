@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh [js]: wasi:http 0.2 and 0.3 with the plugins of plugins/components and host/WasiHttp.cs: what the rules stop, damaged files, the official tests that need no server, and a Rust program with the crate wstd for both versions, once with a server on this machine.
+# run.sh [js]: wasi:http 0.2 and 0.3 with the plugins of plugins/components and src/WasmCore/WasiHttp.cs: what the rules stop, damaged files, the official tests that need no server, and a Rust program with the crate wstd for both versions, once with a server on this machine.
 # js: also a program in JavaScript with fetch, which ComponentizeJS makes (npm, 150 MB). FILL=1: only makes the files, and prints their folder. WASMTIME: the program of that name, to compare what it says.
 # Needs clang with lld, wasm-tools, and for the Rust program cargo with the targets wasm32-wasip2 and wasm32-wasip3. What cannot be built is NOT TRIED.
 set -euo pipefail
@@ -26,6 +26,7 @@ if [ -d "$UNITY/Managed/UnityEngine" ]; then
   echo "http: the parts for Unity compile"
 fi
 APP="dotnet $out/program/wasihttp.dll" NOT="${not[*]}" REAL=real "$here/each.sh" "$out"
+"$here/addresses.sh" "$out/program/wasihttp.dll" "$out"
 if [ -n "${WASMTIME:-}" ] && [ -f "$out/asks2.wasm" ]; then
   dotnet "$out/program/wasihttp.dll" serve > "$out/serve.txt" & server=$!; until [ -s "$out/serve.txt" ]; do sleep 0.1; done; at="$(cat "$out/serve.txt")"
   "$WASMTIME" run -S http "$out/asks2.wasm" "$at" "${at/127.0.0.1/localhost}" > "$out/wasmtime.txt" 2>&1 || true; kill $server

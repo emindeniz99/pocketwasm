@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# converter.sh: what the C# of the component converter (plugins/components/host/ComponentTasks.cs and ConvertedComponent.cs) adds to a Unity game that already runs modules with WASI in slices and has stacks, zipped. The whole files, also what the game does not call: the linker takes nothing out of code that stands in the game. ARCH: arm64 (without it) or x64. LEVELS: "High Minimal". OPT: -Os.
+# converter.sh: what the C# of the component converter (plugins/components/host/ConvertedComponent.cs) adds to a Unity game that already runs modules with WASI in slices and has stacks, zipped. The whole file, also what the game does not call: the linker takes nothing out of code that stands in the game. ARCH: arm64 (without it) or x64. LEVELS: "High Minimal". OPT: -Os.
 set -euo pipefail
 . "$(dirname "$0")/common.sh"
 LEVELS="${LEVELS:-High Minimal}"; export ARCH="${ARCH:-arm64}" OPT="${OPT:--Os}"; "$bench/unity.sh"; [ "$ARCH" = x64 ] || "$bench/arm64.sh"
@@ -11,7 +11,7 @@ one() { # LEVEL DEFINE FILES...
   read -r _ _ zipped metadata <<< "$(size_of "$(il2cpp convert "$dll" "@$dll/main.rsp" "$level")")"; echo $((zipped + metadata))
 }
 for level in $LEVELS; do
-  one "$level" NONE > "$out/$level.NONE" & one "$level" KNOWN "$host/ComponentTasks.cs" > "$out/$level.KNOWN" & one "$level" VALUES "$host/ComponentTasks.cs" "$host/ConvertedComponent.cs" > "$out/$level.VALUES" & wait
+  one "$level" NONE > "$out/$level.NONE" & one "$level" VALUES "$host/ConvertedComponent.cs" > "$out/$level.VALUES" & wait
 done
 echo "| $ARCH, $OPT, bytes | $(sed 's/ / | /g' <<< "$LEVELS") |"; echo "|---|---:|---:|"
-for row in "ComponentTasks.cs, for known types|KNOWN" "with ConvertedComponent.cs, for any type|VALUES"; do echo "| ${row%|*} |$(for level in $LEVELS; do printf ' %s |' $(($(cat "$out/$level.${row#*|}") - $(cat "$out/$level.NONE"))); done)"; done
+echo "| ConvertedComponent.cs |$(for level in $LEVELS; do printf ' %s |' $(($(cat "$out/$level.VALUES") - $(cat "$out/$level.NONE"))); done)"

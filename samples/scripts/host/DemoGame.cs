@@ -1,6 +1,6 @@
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// A whole small game for one event: put it on an object, give it NAME.VERSION.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone.
+// A whole small game for one event: put it on an object, give it NAME.VERSION.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone: the first one after a start holds a small phone for 0.8 seconds, so make those of your game with something else (docs/live-game.md).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -136,14 +136,28 @@ namespace EventSample
         {
             if (Array.IndexOf(owned.given, giving) >= 0)
                 return;
+            string[] given = owned.given,
+                bag = owned.bag;
+            int coins = owned.coins;
             // All of them stay: an older file of an event, or another phone, may ask for one again.
-            owned.given = More(owned.given, giving);
+            owned.given = More(given, giving);
             foreach (Item item in items)
                 if (item.kind == "gold")
                     owned.coins += item.count;
                 else
                     owned.bag = More(owned.bag, item.count + " " + item.kind);
-            Keep();
+            try
+            {
+                Keep();
+            }
+            catch
+            {
+                // The event asks again. A name that only the memory knows would let it note this one as given.
+                owned.given = given;
+                owned.bag = bag;
+                owned.coins = coins;
+                throw;
+            }
         }
 
         public override void Sold(string offer)
@@ -385,18 +399,23 @@ namespace EventSample
 
         void Start()
         {
-            Try(() =>
-            {
-                string kept = Load("demo.player");
-                if (kept != null)
-                    owned = Read<Owned>(kept);
-                else
-                    owned.coins = coins;
-                isRead = true;
-            });
+            Try(ReadBag);
             // Without a file, another script calls Begin when it has one from the server.
             if (module != null && about != null)
-                Try(() => Begin(new Module(module.Bytes), about.text));
+                Try(() => Begin(module.Module, about.text));
+        }
+
+        // When another program has the file just now, no event begins: it would save a bag with nothing but its own things over it.
+        void ReadBag()
+        {
+            if (isRead)
+                return;
+            string kept = Load("demo.player");
+            if (kept != null)
+                owned = Read<Owned>(kept);
+            else
+                owned.coins = coins;
+            isRead = true;
         }
 
         /// <summary>Begins an event: NAME.VERSION.wasm, and the text of NAME.json.</summary>
@@ -410,6 +429,7 @@ namespace EventSample
         {
             Try(() =>
             {
+                ReadBag();
                 if (!anyTime && !what.IsOn(Now))
                 {
                     wrong = notNow;

@@ -30,32 +30,42 @@ namespace WasmCore.Samples
 #endif
 
     /// <summary>
-    /// Add it to an empty object and press Play twice: scripts in JavaScript that nobody compiled, run by QuickJS, which lies beside this file.
-    /// The first start brings QuickJS up, loads the library heroes.txt and saves the state on the device. The second one goes on from there.
-    /// Needs the tick "One class for all guests".
+    /// Add it to an empty object and press Play twice: scripts in JavaScript that nobody compiled, run by QuickJS, which is Engines/quickjs.wasm of the package.
+    /// Needs the tick "One class for all guests". The first start brings QuickJS up and loads the library heroes.txt. With the tick "Saved starts" it saves the state on the device, and the second one goes on from there.
     /// </summary>
     public sealed class JavaScriptSample : MonoBehaviour
     {
-        [Tooltip("The engine. Empty: quickjs.wasm of this sample")]
+        [Tooltip("The engine: Engines/quickjs.wasm of the package, which the editor puts here")]
         public WasmFile Engine;
 
         [TextArea]
         public string Script =
             "for (const hero of heroes) hire(hero); game.log('A die: ' + (1 + Math.floor(Math.random() * 6)));";
 
+#if UNITY_EDITOR
+        // Unity calls it when somebody adds the component.
+        void Reset()
+        {
+            Engine = UnityEditor.AssetDatabase.LoadAssetAtPath<WasmFile>(
+                "Packages/com.emindeniz99.csharp-wasm-core/Engines/quickjs.wasm"
+            );
+        }
+#endif
+
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
         ScriptHost scripts;
 
         void Start()
         {
-            scripts = new ScriptHost().Give(new ScriptedGame());
+#if UNITY_EDITOR
+            if (Engine == null)
+                Reset();
+#endif
+            scripts = new ScriptHost().Give(new ScriptedGame()).Give(new Phone());
             scripts.Failed += Show;
 
             // The same in the Inspector: a component WebAssembly and a component WebAssembly Saved Start.
-            WasmBehaviour quickjs = WasmBehaviour.Create(
-                gameObject,
-                Engine != null ? Engine : Resources.Load<WasmFile>("quickjs")
-            );
+            WasmBehaviour quickjs = WasmBehaviour.Create(gameObject, Engine);
             scripts.AddTo(quickjs.Imports);
             string library = Resources.Load<TextAsset>("heroes").text;
             var saved = gameObject.AddComponent<WasmSavedStart>();
@@ -72,9 +82,7 @@ namespace WasmCore.Samples
             quickjs.Started += x =>
             {
                 Debug.Log(saved.WasSaved ? "QuickJS goes on from the device" : "QuickJS starts for the first time");
-#if !WASM_NO_SNAPSHOTS
                 scripts.Remember();
-#endif
                 try
                 {
                     scripts.Run(Script);

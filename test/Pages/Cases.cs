@@ -557,17 +557,18 @@ static class Pages
             Directory.Delete("persistent", true);
             Directory.CreateDirectory("persistent");
         }
-        // The first script, with the engine that the sample brings and with the one of the repository.
+        // The first script, with the engines of the package.
         foreach (string language in new[] { "js", "lua" })
         {
             Scene.Clear();
             var made = new GameObject();
             var engine = made.AddComponent<WasmBehaviour>();
-            string sample = "Packages/com.emindeniz99.csharp-wasm-core/Samples~/JavaScript/Resources/quickjs.wasm";
             engine.Asset = Asset(
-                language == "js"
-                    ? Path.Combine(walk, sample)
-                    : Path.Combine(Environment.GetEnvironmentVariable("WASM"), "plugins/guests/engines/lua.wasm")
+                Path.Combine(
+                    walk,
+                    "Packages/com.emindeniz99.csharp-wasm-core/Engines",
+                    language == "js" ? "quickjs.wasm" : "lua.wasm"
+                )
             );
             string name = "shop." + language;
             made.AddComponent<ShopScripts>().Script = new TextAsset
@@ -604,6 +605,23 @@ static class Pages
             Is("what it kept", all.Split(new[] { "120 Ada" }, StringSplitOptions.None).Length - 1, i + 1);
             Scene.Return(true);
             Scene.Send(scores, "OnDestroy");
+        }
+        // The script that a game has before anybody knows what comes: a program of a server that waits and keeps a file.
+        for (int i = 0; i < 2; i++)
+        {
+            Scene.Clear();
+            Debug.Lines.Clear();
+            var ready = new GameObject().AddComponent<Ready>(one =>
+            {
+                one.Plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "program.wasm")));
+                one.Files = Asset(Path.Combine(walk, "Packages/com.emindeniz99.csharp-wasm-core/Files/files.wasm"));
+            });
+            Scene.Frame();
+            Is("a program that sleeps", Debug.Lines.Count, 0);
+            for (int k = 0; k < 100 && Debug.Lines.Count == 0; k++)
+                Scene.Frame();
+            Is("a program that came later", string.Join("|", Debug.Lines).Trim(), "start " + (i + 1));
+            Scene.Send(ready, "OnDestroy");
         }
         // A saved state, and a call over frames.
         Scene.Clear();

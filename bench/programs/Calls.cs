@@ -1,4 +1,5 @@
 // calls ENGINE.wasm COUNT ROUNDS [NAME]: what a call between a script and C# costs: nanoseconds as the best of so many rounds, and steps, less an empty loop. calls.sh starts it.
+// calls ENGINE.wasm games GAMES: milliseconds of each of the nine small games in the script GAMES, the best of three.
 // With WASM_PROFILE: calls ENGINE.wasm GAMES OUT, for plugins/guests/profile.sh: in which functions of the engine the steps ran, half of them in the script GAMES and half in the calls.
 using System;
 using System.Collections.Generic;
@@ -109,7 +110,11 @@ static class Calls
     static void Main(string[] a)
     {
         var module = new Module(File.ReadAllBytes(a[0]));
-#if WASM_COMPILED
+#if WASM_BROWSER
+        if (!Browser.Use(module, out string why))
+            Console.WriteLine("interpreted: " + why);
+#endif
+#if WASM_COMPILED && !WASM_FAST_JAVASCRIPT
         // calls.sh makes these classes.
         if (!Fastquickjs.Attach(module) && !Fastlua.Attach(module))
             Console.WriteLine("as C#: this is another file");
@@ -169,10 +174,24 @@ static class Calls
                 (to.TryGetValue(one.Key, out double had) ? had : 0)
                 + (one.Value - (from.TryGetValue(one.Key, out double old) ? old : 0)) * 1e6 / all;
 #else
+        if (a[1] == "games")
+        {
+            Games(File.ReadAllText(a[2]));
+            return;
+        }
         int count = int.Parse(a[1]),
             rounds = int.Parse(a[2]);
         double empty = 0,
             emptySteps = 0;
+#if UNITY_WEBGL
+        // A browser compiles what is busy once more, and better, while it runs.
+        foreach (string line in lines)
+        {
+            Prepare(line.Contains("|") ? line.Split('|')[1] : "");
+            for (int i = 0; i < rounds; i++)
+                Run(line.Split('|')[0], count);
+        }
+#endif
         foreach (string line in lines)
         {
             string name = line.Split('|')[0];
@@ -200,4 +219,27 @@ static class Calls
         }
 #endif
     }
+
+#if !WASM_PROFILE
+    // The script prints "go", and then the name of the game with its result.
+    static void Games(string script)
+    {
+        var best = new Dictionary<string, double>();
+        long at = 0;
+        scripts.Printed += line =>
+        {
+            double took = (Stopwatch.GetTimestamp() - at) * 1e3 / Stopwatch.Frequency;
+            if (line != "go")
+                best[line] = best.TryGetValue(line, out double had) ? Math.Min(had, took) : took;
+            at = Stopwatch.GetTimestamp();
+        };
+        scripts.Run(script);
+#if UNITY_WEBGL
+        for (int i = 0; i < 2; i++)
+            scripts.Run(isLua ? "do " + script + " end" : "{ " + script + " }");
+#endif
+        foreach (KeyValuePair<string, double> one in best)
+            Console.WriteLine(one.Key.Split(' ')[0] + " " + one.Value.ToString("0.000") + " ms " + one.Key);
+    }
+#endif
 }

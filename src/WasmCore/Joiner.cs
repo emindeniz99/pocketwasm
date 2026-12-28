@@ -58,8 +58,8 @@ namespace WasmCore
                 next++;
             if (next == all.Length)
             {
-                store.Take(next * 16L, "a joined module");
                 Array.Resize(ref all, next * 2);
+                store.Take(next * 16L, "a joined module");
             }
 #if !WASM_NO_GC
             store.Tidy();
@@ -257,13 +257,7 @@ namespace WasmCore
             one.Count = 0;
             one.Bytes = 0;
 #if !WASM_NO_GC
-            for (int i = 0; i < instanceCount; i++)
-                if (instances[i] == one.Made)
-                {
-                    instances[i] = instances[--instanceCount];
-                    instances[instanceCount] = null;
-                    break;
-                }
+            Remove(one.Made);
 #endif
         }
 

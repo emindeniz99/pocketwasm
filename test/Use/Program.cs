@@ -60,16 +60,25 @@ static class Program
         foreach (
             var part in new (string, Action)[]
             {
+#if !WASM_NO_SNAPSHOTS
                 ("snapshots", Snapshots),
                 ("damaged states", Damaged),
+                ("shared states", Shared),
+#endif
+#if !WASM_NO_SAVED_START
                 ("saved starts", SavedStarts),
+#endif
                 ("plugin", Plugin),
+#if !WASM_NO_WASI
                 ("WASI", Program_),
                 ("hostile WASI", Hostile),
+#endif
                 ("signatures", Signatures),
                 ("loader", Loading),
+#if !WASM_NO_WASI && !WASM_NO_SNAPSHOTS
                 ("QuickJS", QuickJs),
                 ("Lua", Lua),
+#endif
             }
         )
         {
@@ -99,6 +108,7 @@ static class Program
         return wrong > 0 ? 1 : 0;
     }
 
+#if !WASM_NO_SNAPSHOTS
     // ---- snapshots
 
     // A module with everything that has a state: a memory of 1 to 9 pages, two variables, one more that holds a function, a table that can grow, a data segment and an element segment that it can use or drop.
@@ -343,7 +353,7 @@ static class Program
         var second = new Instance(module, null, store);
         second.Restore(state);
         right(Instance.Continue(second.Save(), module), "from the second one of a store");
-        // Code has a global that never changes as a number. A state from a host that gave another one brings that, into code that ran before and into the code of another module that imports it from there.
+        // Code has a global that never changes as a number, also the code of another module that imports it from there. A state from a host that gave another one is no state for this one.
         var fixedOne = new Module(
             new Build()
                 .Type("", "i")
@@ -364,8 +374,12 @@ static class Program
         from.Add("e", slow);
         var reads = new Instance(fixedOne, from, slow.Store);
         string before = slow.Call("get") + " " + reads.Call("get");
-        slow.Restore(fast.Save());
-        Same(before + " " + slow.Call("get") + " " + reads.Call("get"), "5 5 7 7", "a global that never changes");
+        string refused = End(() => slow.Restore(fast.Save()));
+        Same(
+            before + " " + refused + " " + slow.Call("get") + " " + reads.Call("get"),
+            "5 5 Malformed 5 5",
+            "a global that never changes"
+        );
 
         // The same but for one number in the code.
         byte[] changed = State().Bytes();
@@ -511,7 +525,319 @@ static class Program
                 Check(false, "a damaged state ends with " + end);
         }
         Check(ends.ContainsKey("") && ends.ContainsKey("Malformed"), "damaged states end in both ways");
+
+        // One that is refused changes nothing, wherever it is wrong. The third number, the last one for an object of the game, only ever goes up.
+        one.Call("put", 8, 77);
+        one.Call("drop");
+        one.Call("count");
+        byte[] now = one.Save();
+        long used = one.Store.BytesUsed;
+        for (int i = 0; i < rounds; i++)
+        {
+            var bad = (byte[])state.Clone();
+            if (i % 3 == 0)
+                Array.Resize(ref bad, random.Next(bad.Length));
+            else
+                BitConverter
+                    .GetBytes(random.Next(2) == 0 ? -1 : random.Next(200000))
+                    .CopyTo(bad, random.Next(3, bad.Length / 4) * 4);
+            string end = End(() => one.Restore(bad));
+            if (end == "")
+                one.Restore(now);
+            else if (!one.Save().AsSpan().SequenceEqual(now))
+                Check(false, "half a state is there after " + end + ", " + i);
+            if (one.Store.BytesUsed != used)
+                Check(
+                    false,
+                    "a state that ends with \"" + end + "\" leaves " + (one.Store.BytesUsed - used) + " bytes"
+                );
+        }
+        // A page more and three places in the table, and not a byte less.
+        var few = new Limits { Bytes = 1 << 20 };
+        var little = new Instance(module, null, new Store(few));
+        little.Call("put", 8, 78);
+        byte[] small = little.Save();
+        few.Bytes = little.Store.BytesUsed + 65536 + 12 - 1;
+        Check(
+            End(() => little.Restore(state)) == "Limit" && little.Save().AsSpan().SequenceEqual(small),
+            "a state without room changes nothing"
+        );
+        few.Bytes++;
+        string fits = End(() => little.Restore(state));
+        few.Bytes += 10000;
+        Same(fits + little.Call("get", 70000), "5", "a state with just enough room");
     }
+
+    // ---- what a module shares with others
+
+    // Another module has these, and a function for each: a memory of 1 to 10 pages, a table of 2 to 20, a number that never changes and one that does.
+    static readonly byte[] Lends = new Build()
+        .Add(4, 0x70, 1, 2, 20)
+        .Add(5, 1, 1, 10)
+        .Add(6, 0x7F, 0, 0x41, 7, 0x0B)
+        .Add(6, 0x7F, 1, 0x41, 3, 0x0B)
+        .Export("table", 1, 0)
+        .Export("memory", 2, 0)
+        .Export("fixed", 3, 0)
+        .Export("number", 3, 1)
+        .Bytes();
+
+    // grow(pages), put(at, x), get(at) over a memory that it imports. It has a page and a table of its own beside it.
+    static Module Borrows()
+    {
+        return new Module(
+            new Build()
+                .Type("i", "i")
+                .Type("ii", "")
+                .Add(2, "a", "memory", 2, 0, 1)
+                .Add(4, 0x70, 0, 3)
+                .Function(0, null, 0x20, 0, 0x40, 0)
+                .Function(1, null, 0x20, 0, 0x20, 1, 0x36, 2, 0)
+                .Function(0, null, 0x20, 0, 0x28, 2, 0)
+                .Add(11, 0, 0x41, 16, 0x0B, 4, 9, 0, 0, 0)
+                .Export("grow", 0, 0)
+                .Export("put", 0, 1)
+                .Export("get", 0, 2)
+                .Bytes()
+        );
+    }
+
+    static void Shared()
+    {
+        var store = new Store();
+        var lends = new Instance(new Module(Lends), null, store);
+        var memory = (Memory)lends.Export("memory");
+        var user = Borrows();
+        // Its state would be that of the other module too.
+        var one = new Instance(user, new Imports().Add("a", lends), store);
+        Same(End(() => one.Save()), "InvalidOperationException", "a state with the memory of another module");
+        foreach (string name in new[] { "table", "number", "fixed" })
+        {
+            var build = new Build();
+            if (name == "table")
+                build.Add(2, "a", name, 1, 0x70, 0, 2);
+            else
+                build.Add(2, "a", name, 3, 0x7F, name == "number" ? 1 : 0);
+            var other = new Instance(new Module(build.Bytes()), new Imports().Add("a", lends), store);
+            Same(
+                End(() => other.Restore(other.Save())),
+                name == "fixed" ? "" : "InvalidOperationException",
+                "a state with the " + name + " of another module"
+            );
+        }
+        // What the game made for it alone is its own.
+        var alone = new Store();
+        var made = new Memory(alone, 1, 10);
+        var its = new Instance(user, new Imports().Add("a", "memory", made), alone);
+        its.Call("grow", 1);
+        its.Call("put", 70000, 5);
+        byte[] state = its.Save();
+        its.Call("grow", 1);
+        its.Call("put", 70000, 6);
+        long used = alone.BytesUsed;
+        its.Restore(state);
+        used -= alone.BytesUsed;
+        Same(
+            its.Call("get", 70000) + " " + made.Pages + " " + used,
+            "5 2 65536",
+            "a state with the memory that the game made"
+        );
+        // An honest state, such as one from a time when nobody shared: not over the memory of the other module.
+        memory.WriteInt(8, 1234);
+        Same(
+            End(() => one.Restore(state)) + " " + memory.ReadInt(8) + " " + memory.Pages,
+            "InvalidOperationException 1234 1",
+            "a state over the memory of another module"
+        );
+        // From the second module on it is the memory of both.
+        var second = new Instance(user, new Imports().Add("a", "memory", made), alone);
+        Same(
+            End(() => its.Save()) + End(() => second.Restore(state)) + made.ReadInt(70000),
+            "InvalidOperationExceptionInvalidOperationException5",
+            "a state with a memory that the game gave to two"
+        );
+        // Whoever made it saves it, whoever uses it.
+        memory.WriteInt(8, 1);
+        byte[] whole = lends.Save();
+        memory.WriteInt(8, 2);
+        lends.Restore(whole);
+        Same(memory.ReadInt(8) + "", "1", "a state of the module that lends its memory");
+#if WASM_NO_SAVED_START
+    }
+#else
+
+        string folder = Path.Combine(Path.GetTempPath(), "shared-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            SharedStarts(user, folder);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // Starts in a store that has others, over and over with the same file.
+    static void SharedStarts(Module user, string folder)
+    {
+        // pages: what others take of the 16 pages of the store. again: whether what uses the state refuses it. asks: whether a call of another module waits.
+        Func<string, int, bool, bool, string> start = (name, pages, refuses, asks) =>
+        {
+            var store = new Store(new Limits { Bytes = 1 << 20 });
+            var memory = new Memory(store, 1, 10);
+            // What the game put there before the module began is there for each start.
+            memory.WriteInt(4, 44);
+            if (pages > 0)
+                new Memory(store, pages);
+#if !WASM_NO_PAUSE
+            if (asks)
+            {
+                var waits = new Module(
+                    new Build()
+                        .Type("", "i")
+                        .Add(2, "h", "f", 0, 0)
+                        .Function(0, null, 0x10, 0)
+                        .Export("f", 0, 1)
+                        .Bytes()
+                );
+                new Instance(waits, new Imports().Add("h", "f", ":i", c =>
+                    {
+                        c.Wait();
+                        return 0;
+                    }), store).Begin("f").Run(1000);
+            }
+#endif
+            long before = store.BytesUsed;
+            var saved = new SavedStart(Path.Combine(folder, name), 1);
+            Instance one = saved.Start(
+                user,
+                new Imports().Add("a", "memory", memory),
+                () => store,
+                x =>
+                {
+                    x.Call("grow", 6);
+                    x.Call("put", 8, 5);
+                },
+                x =>
+                {
+                    x.Call("put", 12, 6);
+                    if (refuses)
+                        throw new WasmTrap(TrapKind.Unlinkable, "of another game");
+                }
+            );
+            return saved.WasSaved
+                + " "
+                + (saved.NotSaved?.GetType().Name ?? "saved")
+                + " "
+                + memory.Pages
+                + " "
+                + one.Call("get", 4)
+                + " "
+                + one.Call("get", 8)
+                + " "
+                + one.Call("get", 12)
+                + " "
+                + one.Call("get", 16)
+                + " "
+                + (store.BytesUsed - before);
+        };
+        Func<string, string> but = said => said.Substring(0, said.LastIndexOf(' '));
+        // Whatever is with the file, the module begins as without one, and takes as much.
+        string fresh = start("a", 0, false, false),
+            tight = start("none", 10, false, false);
+        Same(but(fresh), "False saved 7 44 5 0 9", "a first start with the game's memory");
+        Same(but(tight), "False saved 1 44 5 0 9", "one with too little room to grow");
+        Same(but(start("a", 0, false, false)), "True saved 7 44 5 6 9", "a second start with the game's memory");
+        Same(start("a", 10, false, false), tight, "a good file and too little room for it");
+        Same(but(start("a", 10, false, false)), "True saved 1 44 5 6 9", "and the next one, with what that left");
+        foreach (string one in Directory.GetFiles(folder))
+            File.Delete(one);
+        start("a", 0, false, false);
+        Same(but(start("a", 0, true, false)), but(fresh), "a state that its user refuses, in a store with others");
+#if !WASM_NO_PAUSE
+        Same(
+            but(start("a", 0, false, true)),
+            "False InvalidOperationException 7 44 5 0 9",
+            "a start while a call of another module waits"
+        );
+#endif
+        // Only the file may be too much for the device. What the game throws while it takes the state is its own.
+        var simple = new Module(new Build().Type("", "i").Function(0, null, 0x41, 1).Export("f", 0, 0).Bytes());
+        var own = new SavedStart(Path.Combine(folder, "own"), 1);
+        own.Start(simple, null, () => new Store(), x => { });
+        Same(
+            End(() => own.Start(simple, null, () => new Store(), x => { }, x => throw new OutOfMemoryException())),
+            "OutOfMemoryException",
+            "an exception of the game behind a good file"
+        );
+        // An object of the game stands in a variable that it made for the module. No state has it, and the module finds it there.
+        var wants = new Module(
+            new Build()
+                .Type("", "e")
+                .Add(2, "a", "thing", 3, 0x6F, 1)
+                .Function(0, null, 0x23, 0)
+                .Export("thing", 0, 0)
+                .Bytes()
+        );
+        string things = "";
+#if !WASM_NO_GC || !WASM_NO_LOWERED && !WASM_NO_PIECES
+        foreach (object thing in new object[] { null, "a sword", null })
+        {
+            var place = new Store();
+            var saved = new SavedStart(Path.Combine(folder, "thing"), 1);
+            Instance one = saved.Start(
+                wants,
+                new Imports().Add("a", "thing", new Global(place, 'e', place.Reference(thing), true)),
+                () => place,
+                x => { },
+                x => { }
+            );
+            things += (place.Object(one.Call("thing")) ?? "nothing") + " " + saved.WasSaved + ", ";
+        }
+        Same(things, "nothing False, a sword False, nothing True, ", "an object that the game gives before the start");
+#endif
+        // A module that begins with 6 pages of its own and had 12 on that day, beside 5 of others: 17 are too many, and so are 6 of an instance that is gone and 6 more.
+        var large = new Module(
+            new Build().Type("i", "i").Add(5, 0, 6).Function(0, null, 0x20, 0, 0x40, 0).Export("grow", 0, 0).Bytes()
+        );
+        string sizes = "";
+        foreach (int others in new[] { 0, 5, 0 })
+        {
+            var place = new Store(new Limits { Bytes = 1 << 20 });
+            if (others > 0)
+                new Memory(place, others);
+            var saved = new SavedStart(Path.Combine(folder, "large"), 1);
+            sizes +=
+                saved.Start(large, null, () => place, x => x.Call("grow", 6)).Memory.Pages
+                + " "
+                + saved.WasSaved
+                + ", ";
+        }
+        Same(sizes, "12 False, 6 False, 6 True, ", "a store with room for one of the two instances");
+        // The game lends the memory of another module today, and made one for it on the day of the file.
+        var its = new Store();
+        var lends = new Instance(new Module(Lends), null, its);
+        ((Memory)lends.Export("memory")).WriteInt(4, 45);
+        for (int i = 0; i < 2; i++)
+        {
+            var saved = new SavedStart(Path.Combine(folder, "a"), 1);
+            string end = End(() =>
+                saved.Start(user, new Imports().Add("a", lends), () => its, x => x.Call("put", 8, 5))
+            );
+            Same(
+                end
+                    + saved.WasSaved
+                    + saved.NotSaved?.GetType().Name
+                    + ((Memory)lends.Export("memory")).ReadInt(4)
+                    + Directory.GetFiles(folder, "a.*").Length,
+                "FalseInvalidOperationException451",
+                "a start with the memory of another module, " + i
+            );
+        }
+    }
+#endif
+#endif
 
     // ---- a plugin in Rust
 
@@ -534,16 +860,21 @@ static class Program
             return plugin.Call("score", at, text.Length, points);
         };
         score("Ada", 10);
+#if !WASM_NO_SNAPSHOTS
         byte[] state = plugin.Save();
+#endif
         score("Grüße", 20);
         Same(string.Join("|", said), "Ada 15|Grüße 25, Ada 15", "what the plugin says");
         Same(Bits.Double(plugin.Call("mean", Bits.Of(1.5f), Bits.Of(2.0))).ToString("R"), "1.75", "float and double");
+#if !WASM_NO_SNAPSHOTS
         plugin.Restore(state);
         Same(score("Bob", 1) + " " + said[2], "2 Ada 15, Bob 6", "after going back");
+#endif
     }
 
     // ---- WASI
 
+#if !WASM_NO_WASI
     static void Program_()
     {
         var module = new Module(Bytes("hello.wasm"));
@@ -782,6 +1113,7 @@ static class Program
         );
 #endif
     }
+#endif
 
     // ---- the loader
 
@@ -821,6 +1153,24 @@ static class Program
             good + " good and " + bad + " bad signatures, the slowest check took " + most.ToString("F1") + " ms"
         );
     }
+
+    // The name with the version of a module that a loader with the check Every found. A core without traces keeps no names: there Every, which takes each file too, was asked about the one that was found last.
+#if WASM_NO_TRACES
+    static int askedLast;
+    static readonly FileCheck Every = (name, version, file) => (askedLast = version) >= 0;
+
+    static string NameOf(Module found)
+    {
+        return found == null ? null : "plugin " + askedLast;
+    }
+#else
+    static readonly FileCheck Every = null;
+
+    static string NameOf(Module found)
+    {
+        return found?.Name;
+    }
+#endif
 
     static void Loading()
     {
@@ -1002,14 +1352,14 @@ static class Program
         // The slower of two downloads is the older one. And a team that takes 6 back asks for 5 and nothing newer.
         string own = cache + "-own";
         Directory.CreateDirectory(own);
-        var plain = new Loader(own, null);
+        var plain = new Loader(own, Every);
         plain.Keep("plugin", 6, newer);
         plain.Keep("plugin", 5, good);
-        Same(plain.Find("plugin").Name, "plugin 6", "an older one leaves the newer one");
+        Same(NameOf(plain.Find("plugin")), "plugin 6", "an older one leaves the newer one");
         Check(plain.Find("plugin", 5, 5) == null, "not the newer one, when the game says so");
         plain.Keep("plugin", 5, good, 5);
-        Same(plain.Find("plugin").Name, "plugin 5", "the way back to an older one");
-        Same(plain.Find("plugin", 5, 5).Name, "plugin 5", "that one");
+        Same(NameOf(plain.Find("plugin")), "plugin 5", "the way back to an older one");
+        Same(NameOf(plain.Find("plugin", 5, 5)), "plugin 5", "that one");
 
         // The newer one is whole and the game takes it no longer: the next one goes over it, and not over the good one.
         File.WriteAllBytes(first, five);
@@ -1032,20 +1382,40 @@ static class Program
         // The write that failed took the refused one away. Here it is again.
         File.WriteAllBytes(second, six);
         picky.Keep("plugin", 7, good);
-        Check(File.Exists(first) && File.Exists(second), "a new one goes over the refused one, and the good one stays");
+        Same(
+            picky.Find("plugin")?.Name + ", " + picky.Find("plugin", 0, 6)?.Name,
+            "plugin 7, plugin 5",
+            "a new one goes over the refused one, and the good one stays"
+        );
+        File.WriteAllBytes(first, six);
+        File.Delete(second);
+        picky.Keep("plugin", 5, good);
+        Same(picky.Find("plugin")?.Name, "plugin 5", "a refused newer one keeps no older one out");
         // A newer one that does not start: the one before is still there. The next one goes over the older of the two.
         string two = cache + "-two";
         Directory.CreateDirectory(two);
-        var both = new Loader(two, null);
+        var both = new Loader(two, Every);
         Func<string> which = () =>
-            both.Find("plugin")?.Name + ", " + both.Find("plugin", 0, 6)?.Name + ", " + both.Find("plugin", 0, 5)?.Name;
+            NameOf(both.Find("plugin"))
+            + ", "
+            + NameOf(both.Find("plugin", 0, 6))
+            + ", "
+            + NameOf(both.Find("plugin", 0, 5));
         both.Keep("plugin", 5, good);
         both.Keep("plugin", 6, good);
         Same(which(), "plugin 6, plugin 6, plugin 5", "the version before stays");
         both.Keep("plugin", 7, good);
         Same(which(), "plugin 7, plugin 6, ", "and not the one before that");
+        both.Keep("plugin", 7, good);
+        Same(which(), "plugin 7, plugin 6, ", "the same file once more leaves the version before");
         both.Keep("plugin", 7, newer);
         Same(which() + Directory.GetFiles(two).Length, "plugin 7, , 1", "the same number again is another file");
+        // With a section of a name behind it.
+        byte[] longer = new byte[good.Length + 4];
+        good.CopyTo(longer, 0);
+        new byte[] { 0, 2, 1, 120 }.CopyTo(longer, good.Length);
+        both.Keep("plugin", 7, longer);
+        Same(which() + Directory.GetFiles(two).Length, "plugin 7, , 1", "a longer file under the same number");
         Same(
             End(() => loader.Find("nul")) + End(() => loader.Find("com1")) + End(() => loader.Find("comb")),
             "ArgumentExceptionArgumentException",
@@ -1150,6 +1520,7 @@ static class Program
         }
     }
 
+#if !WASM_NO_SAVED_START
     // ---- saved starts
 
     static void SavedStarts()
@@ -1333,6 +1704,7 @@ static class Program
         );
         Same(End(() => new SavedStart(null, 1)), "ArgumentNullException", "no path");
     }
+#endif
 
     // As Reader.Sum of the core, over all but the last four bytes.
     static int Reader_Sum(byte[] b)
@@ -1343,6 +1715,7 @@ static class Program
         return h;
     }
 
+#if !WASM_NO_WASI && !WASM_NO_SNAPSHOTS
     // ---- QuickJS
 
     static double Eval(Instance js, string s)
@@ -1726,4 +2099,5 @@ static class Program
         );
         Check(more.Contains("overflow"), "Lua itself allows 200: " + more);
     }
+#endif
 }

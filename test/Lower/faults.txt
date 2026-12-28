@@ -1,4 +1,4 @@
-# Faults in tools/lower and in Lowered.cs, which faults.py plants. A name, the file, "< " and what stands there once, "> " and the fault.
+# Faults in tools/lower and in the core, which faults.py plants. A name, the file, "< " and what stands there once, "> " and the fault. "with all parts: " is one for a core that has objects of its own.
 
 a cell is given twice
 runtime.wat
@@ -12,8 +12,8 @@ LoweredHeap.cs
 
 globals are no roots
 LoweredHeap.cs
-< MarkAt(m, Word(m, at + VariablesAt + 4 * (uint)i));
-> _ = i;
+< if (IsPlace(m, at, heap, top, (int)Globals[one.Address]))
+> if (IsPlace(m, at, heap, 0, (int)Globals[one.Address]))
 
 marks of a collection that was cut off stay
 LoweredHeap.cs
@@ -178,11 +178,6 @@ module.rs
 <         next = (next + most + 0xffff) >> 16 << 16;
 >         next = (next + first.min(65536) + 0xffff) >> 16 << 16;
 
-a module for threads comes out as it is
-module.rs
-< features.remove(WasmFeatures::THREADS);
-> 
-
 a module that needs nothing is made anew
 module.rs
 < .validate_all(wasm).is_ok()
@@ -230,8 +225,8 @@ runtime.wat
 
 another function of the module does the slow steps
 Lowered.cs
-< if (!c.HasTypeOf(f))
-> if (!c.HasTypeOf(f) && n > 2)
+< if (f.Home != c.Caller || !c.HasTypeOf(f))
+> if (f.Home != c.Caller)
 
 paused calls beside the stack hold nothing
 LoweredHeap.cs
@@ -275,13 +270,16 @@ Store.cs
 
 a saved state has values of the game
 Snapshot.cs
-<                     && Store.Object(reference) == null
->                     || reference == 0
+<             if (reference == 0)
+<                 return 0;
+>             if (reference == 0 || type == Type.Extern)
+>                 return reference;
 
 values of the game in stacks that stand still go
 LoweredHeap.cs
-< size = one.IsOpen ? 0 : one.Size;
-> size = 0;
+< : one.IsOpen ? 0
+<                 : one.Size;
+> : 0;
 
 nobody says that it was an exception
 module.rs
@@ -300,8 +298,8 @@ LoweredHeap.cs
 
 an array that a paused call fills is freed
 LoweredHeap.cs
-< IsObject(m, at, heap, (uint)x + 1))
-> IsObject(m, at, heap, (uint)x + 1) && Memory.At(m, x + 1L) != 0)
+< IsObject(m, at, heap, (uint)x + 1);
+> IsObject(m, at, heap, (uint)x + 1) && Memory.At(m, x + 1L) != 0;
 
 a place in the middle of a cell is an object
 LoweredHeap.cs
@@ -357,3 +355,382 @@ an exception that nobody catches has no words
 module.rs
 < c.extend([I::Call(self.functions[words as usize]), I::Call(again)])
 > let _ = (again, words);
+
+an address of an atomic access may be anywhere
+body.rs
+< let at = self.aligned(m, 1 << log);
+> let at = self.place(m, 1 << log);
+
+the offset of an atomic access is not looked at
+body.rs
+< if more > 0 { self.n(more as i32); self.i(I::I32Add) }
+> let _ = more;
+
+a wait looks for less than its place
+body.rs
+< let at = self.aligned(&m, size);
+> let at = self.aligned(&m, size.min(4));
+
+a narrow comparison compares all bits
+body.rs
+< if form > 1 { let mask
+> if form > 9 { let mask
+
+an exchange gives the new value
+body.rs
+< self.i(store);
+<         self.get(old);
+> self.i(store);
+>         self.put(&new);
+
+a difference the other way round
+body.rs
+< (3, false) => self.i(I::I32Sub)
+> (3, false) => self.i(I::I32Add)
+
+a wait on a memory of one alone goes on
+body.rs
+< self.i(I::Drop); self.n(1); self.trap_if();
+<             return self.n(0)
+> self.i(I::Drop); self.n(0); self.trap_if();
+>             return self.n(0)
+
+a wait does not look what stands there
+body.rs
+< self.put(&x); self.i(if size == 8 { I::I64Ne } else { I::I32Ne });
+> self.put(&x); self.i(if size == 8 { I::I64Ne } else { I::I32Ne }); self.i(I::Drop); self.n(0);
+
+a wait without time sleeps
+body.rs
+< self.put(&time); self.i(I::I64Eqz);
+> self.put(&time); self.i(I::I64Eqz); self.i(I::Drop); self.n(0);
+
+the place of a wait has no offset
+body.rs
+< self.put(&at); self.n(a.offset as i32); self.i(I::I32Add);
+<         self.put(&time);
+> self.put(&at);
+>         self.put(&time);
+
+a memory that others see wakes nobody
+module.rs
+< plan.waits |= seen && shared
+> plan.waits |= false && shared
+
+a notify wakes all
+Lowered.cs
+< (uint)Int(2));
+> uint.MaxValue);
+
+a memory loses its maximum
+module.rs
+< t.maximum.map(|m| m.min(65536))
+> t.maximum.map(|m| m.min(65536)).filter(|_| t.shared == false)
+
+no thread starts, and nobody says so
+Wasi.cs
+<                     return -1;
+>                     return 0;
+
+C# may call what only a module can
+Lowered.cs
+< if (c.Caller == null)
+> if (c.Count > 9)
+
+a stack does not know its object
+Stacks.cs
+< one.Heap = (one.Held & 7) == 7 ? c.Memory : null;
+> one.Heap = null;
+
+a stack ends though its object is there
+LoweredHeap.cs
+< if (!one.IsOpen && !IsReached(m, at, heap, top, one.Held))
+> if (!one.IsOpen)
+
+the registers of a stack with an object are nobody's
+LoweredHeap.cs
+< MarkAll(m, at, heap, top, registers, size);
+<                             FollowAll
+> FollowAll
+
+one stack holds another, and nobody looks again
+LoweredHeap.cs
+< for (int before = -1; before != kept; )
+> for (int before = -1; before < 0; )
+
+a stack ends that waits for another one
+LoweredHeap.cs
+< if (!one.IsOpen && !IsReached
+> if (!IsReached
+
+an object that a stack belongs to goes out for ever
+module.rs
+< if of_stacks("own") && k == 1 && hp[1] != p[1]
+> if of_stacks("own") && k == 9 && hp[1] != p[1]
+
+stacks do not make a collection
+module.rs
+< if of_stacks("new") &&
+> if of_stacks("new?") &&
+
+stacks begin in a table that became an array
+module.rs
+< { outer_tables.insert(0); }
+> { }
+
+no exception is minus one
+module.rs
+< m.plan.kind(r.heap_type()) != Kind::Exception) { I::I32Const(-1) }
+> m.plan.kind(r.heap_type()) != Kind::Function || true) { I::I32Const(-1) }
+
+an exception in an object does not hold what it carries
+module.rs
+< flat_map(|f| m.plan.references(f.storage).into_iter().map(|k| f.at
+> filter(|f| m.plan.is_reference(f.storage)).flat_map(|f| m.plan.references(f.storage).into_iter().map(|k| f.at
+
+an exception in a variable does not hold what it carries
+module.rs
+< if !g.outer { list.extend
+> if !g.outer && !matches!(g.ty, ValType::Ref(r) if m.plan.kind(r.heap_type()) == Kind::Exception) { list.extend
+
+numbers and references of exceptions share places
+module.rs
+< && plan.payload_references[s] == reference)
+> )
+
+table.init leaves the tail calls behind
+module.rs
+< O::TableInit { table, .. } => { filled_tables.insert(table); }
+> O::TableInit { .. } => {}
+
+table.copy leaves the tail calls behind
+module.rs
+< filled_tables.insert(dst_table); copies
+> copies
+
+a table with a first value leaves the tail calls behind
+module.rs
+< filled_tables.insert(table_imports + k as u32);
+> let _ = k;
+
+elements at a sum leave the tail calls behind
+module.rs
+< if given || !easy(offset_expr) {
+> if given {
+
+elements that are expressions are null for tail calls
+module.rs
+< ConstExpr::ref_func(part(function_index))
+> ConstExpr::ref_func(direct[function_index as usize])
+
+a variable of both keeps what the module had
+body.rs
+< if let (true, ValType::Ref(r)) = (g.outer, g.ty) { self.inside(r) }
+> let _ = g;
+
+a copy between two kinds of tables looks at one side
+body.rs
+< self.put(i); self.put(i); self.put(&n); self.i(I::TableCopy { src_table: table, dst_table: table });
+> let _ = 0;
+
+a copy between two kinds of tables leaves out the last one
+body.rs
+< self.put(&n); self.i(I::LocalSet(k));
+<                     let r
+> self.put(&n); self.n(1); self.i(I::I32Sub); self.i(I::LocalSet(k));
+>                     let r
+
+a discard takes only what it names
+body.rs
+< self.i(I::LocalTee(from)); self.n(-page);
+> self.i(I::LocalTee(from)); self.n(-1);
+
+a global that begins with a vector is one
+module.rs
+< (&ops[0], ops.len())
+> (&ops[0], 2)
+
+the glue's table is not the first
+switching.rs
+< Ok(t + self.linked.is_some() as u32)
+> Ok(t)
+
+the glue's variables are those of the module
+switching.rs
+< Ok(self.globals + g)
+> Ok(g)
+
+the first handler takes everything
+switching.rs
+< I::I32Const(i as i32 + 1), I::Return]
+> I::I32Const(1), I::Return]
+
+a module that brings its memory keeps the import of threads
+module.rs
+< if let Some((alone, from)) = no_threads(wasm)
+> if let Some((alone, from)) = None::<(Vec<u8>, Vec<(u64, u64)>)>
+
+imports behind the start of a thread keep their numbers
+module.rs
+< if f > self.spawn && f < self.imported { f - 1 }
+> if f > self.spawn && f < self.imported { f }
+
+the start of a thread gives a thread
+module.rs
+< to.function(&plain(&[], vec![I::I32Const(-1)]));
+> to.function(&plain(&[], vec![I::I32Const(1)]));
+
+each import with the name of threads is taken away
+module.rs
+< (f.params(), f.results()) == (&[ValType::I32], &[ValType::I32])
+> f.params() == &[ValType::I32]
+
+the memory is imported still
+module.rs
+< imports.retain(|i| !matches!(i.ty, TypeRef::Memory(_)));
+> let _ = ();
+
+nobody asks what the app runs itself
+module.rs
+< least | options.has
+> least
+
+atomics count as a part of 3.0 that Full has
+module.rs
+< ("memories", WasmFeatures::MULTI_MEMORY
+> ("memories", WasmFeatures::THREADS.union(WasmFeatures::MULTI_MEMORY)
+
+an app with other memories is taken for one without pages of 1 byte
+module.rs
+< .union(WasmFeatures::CUSTOM_PAGE_SIZES).union(WasmFeatures::MEMORY_CONTROL)),
+> .union(WasmFeatures::MEMORY_CONTROL)),
+
+a file of which the app runs a half has no map
+module.rs
+< if made.places.is_empty() { made
+> if false { made
+
+a function of the game does the slow steps
+Lowered.cs
+< if (f.Home != c.Caller || !c.HasTypeOf(f))
+> if (!c.HasTypeOf(f))
+
+a boxed number is the number itself
+Lowered.cs
+< return i << 1 | int.MinValue | 1;
+> return place;
+
+an object of a module is one for all modules
+Lowered.cs
+< i < boxes && boxedBy[i] == of ? boxed[i] : 0;
+> i < boxes ? boxed[i] : 0;
+
+one object is two values
+Lowered.cs
+< for (i = 1; i < boxes && (boxed[i] != place || boxedBy[i] != of); i++) { }
+> i = boxes;
+
+two modules share a number
+Lowered.cs
+< (boxed[i] != place || boxedBy[i] != of)
+> boxed[i] != place
+
+with all parts: the game gets what the core made
+Heap.cs
+< if (x is Boxed)
+> if (x is Boxed && reference == 1)
+
+with all parts: an object of a module is one for all modules
+Lowered.cs
+< is Boxed one && one.Of == of ?
+> is Boxed one ?
+
+with all parts: a result that waits goes
+Heap.cs
+< foreach (long one in results)
+> foreach (long one in new long[0])
+
+a result that waits goes
+LoweredHeap.cs
+< size = results?.Length ?? 0;
+> size = 0;
+
+a result that waits for a stack goes
+Pause.cs
+< p = stacks[i].Waits;
+> p = null;
+
+a result that waits for a call on the stack goes
+Pause.cs
+< for (i -= apartCount; i > 0; i--)
+> x = i < apartCount ? x : null;
+> for (i -= apartCount; i > 0; i--)
+
+a result that waits for a call beside the stack goes
+Pause.cs
+<                 p = x.Waits;
+<             }
+>                 p = x.Apart < 0 ? x.Waits : null;
+>             }
+
+a number of pages below 0 gives steps
+LoweredHeap.cs
+< if ((uint)top > 1 << 18)
+> if (top > 1 << 18)
+
+more pages than a memory has
+LoweredHeap.cs
+< if ((uint)top > 1 << 18)
+> if (top < 0)
+
+the cells of a page cost nothing
+LoweredHeap.cs
+< cells += 4032 / size;
+> cells += 0;
+
+a page that a call just took goes
+LoweredHeap.cs
+< (live || Word(m, list) == 0))
+> live)
+
+arguments of a tail call are only in globals
+module.rs
+< c.extend(held.iter().map(|&g| I::GlobalGet(g)));
+> c.extend(held.iter().map(|_| I::I32Const(0)));
+
+arguments of the next tail call are only in globals
+module.rs
+< c.extend([I::GlobalGet(g), I::LocalSet(k as u32)])
+> { let _ = (g, k); }
+
+the table keeps the objects of the game
+Lowered.cs
+< var kept = new object[given.Length];
+> var kept = (object[])given.Clone();
+
+the list for older apps leaves globals out
+module.rs
+< if !g.outer { list.extend(
+> if g.outer { list.extend(
+
+the same module becomes another file each time
+module.rs
+< let mut circle: std::collections::BTreeSet<u32> = Default::default();
+> let mut circle: HashSet<u32> = HashSet::new();
+
+a changed state gives an object of the game
+Snapshot.cs
+<             if (number == 0)
+<                 return 0;
+>             if (number == 0 || type == Type.Extern)
+>                 return number;
+
+a number behind all objects is looked up
+Lowered.cs
+< i < boxes && boxedBy[i] == of
+> boxedBy[i] == of
+
+an even number means the object beside it
+Lowered.cs
+< return r < 0 && (r & 1) != 0 && i < boxes
+> return r < 0 && i < boxes

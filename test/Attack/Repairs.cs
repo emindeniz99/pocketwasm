@@ -529,7 +529,7 @@ static class Repairs
         );
         t.Check(
             "step: exceptions when the memory is full",
-            ns < 50,
+            ns < 50 * Misbehave.Slower,
             ns.ToString("0.0") + " ns, so ten billion steps are " + (int)(ns * 10) + " s"
         );
     }

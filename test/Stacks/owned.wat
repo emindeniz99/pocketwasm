@@ -8,13 +8,15 @@
   (type $task (struct (field $number i32) (field $id i32) (field $turns (mut i32))))
   (type $tasks (array (mut (ref null $task))))
   (type $box (struct (field i32)))
-  (table (export "table") 3 funcref)
+  (table 3 funcref)
   (elem (i32.const 0) $work $outer $churn)
   (global $seed (mut i32) (i32.const 1)) (global $said (mut i32) (i32.const 0)) (global $good (mut i32) (i32.const 0))
   (global $highest (export "highest") (mut i32) (i32.const 0)) (global $made (mut i32) (i32.const 0))
   (func $random (param $below i32) (result i32)
     (global.set $seed (i32.add (i32.mul (global.get $seed) (i32.const 1103515245)) (i32.const 12345)))
     (i32.rem_u (i32.shr_u (global.get $seed) (i32.const 8)) (local.get $below)))
+  ;; Nobody calls it. tools/lower makes an array of a table that somebody writes to, but not of the first one, in which "new" looks.
+  (func (export "put") (table.set (i32.const 2) (ref.func $churn)))
   (func $work (param $id i32) (local $me (ref $box)) (local $turns i32)
     (local.set $me (struct.new $box (local.get $id)))
     (loop $l
@@ -46,16 +48,30 @@
       (local.set $right (i32.add (local.get $right) (call $turn (local.get $t))))
       (br_if $l (local.tee $rounds (i32.sub (local.get $rounds) (i32.const 1)))))
     (local.get $right))
-  ;; Stacks that nobody has, one after the other, so that their number makes the collections.
-  (func $churn (param $n i32)
-    (loop $l (drop (call $turn (call $make))) (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
+  ;; Stacks that nobody has, one after the other, so that their number makes the collections. The one with the lowest number stays.
+  (global $lowest (mut (ref null $task)) (ref.null $task))
+  (func $churn (param $n i32) (local $t (ref $task))
+    (global.set $lowest (ref.null $task))
+    (loop $l
+      (local.set $t (call $make))
+      (drop (call $turn (local.get $t)))
+      (if (if (result i32) (ref.is_null (global.get $lowest)) (then (i32.const 1)) (else (i32.lt_u (struct.get $task $number (local.get $t)) (struct.get $task $number (global.get $lowest)))))
+        (then (global.set $lowest (local.get $t))))
+      (br_if $l (local.tee $n (i32.sub (local.get $n) (i32.const 1))))))
+  ;; A stack that belongs to an object of the game, and one more turn of it.
+  (func (export "owns") (param $x externref) (result i32) (local $n i32)
+    (local.set $n (call $new (i32.const 0) (i32.const 77)))
+    (call $own (local.get $n) (local.get $x)) (drop (call $resume (local.get $n))) (local.get $n))
+  (func (export "goes") (param $n i32) (result i32) (drop (call $resume (local.get $n))) (global.get $said))
   ;; Waits for another stack while that makes collections. Nobody has its owner.
   (func $outer (param $n i32) (local $me (ref $box))
     (local.set $me (struct.new $box (i32.const 77)))
     (drop (call $resume (call $new (i32.const 2) (local.get $n))))
     (global.set $good (struct.get $box 0 (local.get $me))))
-  ;; A function of its own with some variables, so that no register of the one below still has the owner.
-  (func $give (param $s i32) (local i64 i64 i64 i64 i64 i64) (call $own (local.get $s) (extern.convert_any (struct.new $box (i32.const 0)))))
+  ;; A function of its own with some variables, so that no register of the one below still has the owner. The first object of all has a number such as 2, which stands in many a register, so this one is not the first.
+  (func $give (param $s i32) (local i64 i64 i64 i64 i64 i64)
+    (drop (array.new_default $tasks (i32.const 3000)))
+    (call $own (local.get $s) (extern.convert_any (struct.new $box (i32.const 0)))))
   ;; A small whole number is no object that could go.
   (func (export "number") (param i32) (result i32) (local $s i32)
     (local.set $s (call $new (i32.const 0) (i32.const 9)))
@@ -63,9 +79,13 @@
     (call $churn (i32.const 300))
     (drop (call $resume (local.get $s)))
     (call $end (local.get $s))
+    (global.set $lowest (ref.null $task))
     (global.get $said))
   (func (export "waits") (param $n i32) (result i32) (local $s i32)
     (local.set $s (call $new (i32.const 1) (local.get $n)))
     (call $give (local.get $s))
     (drop (call $resume (local.get $s)))
-    (global.get $good)))
+    ;; The lowest one goes on: it did not get the number of the one that waited, which would have ended it too.
+    (local.set $s (call $turn (global.get $lowest)))
+    (global.set $lowest (ref.null $task))
+    (i32.add (global.get $good) (local.get $s))))

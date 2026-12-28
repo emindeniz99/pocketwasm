@@ -5,7 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../.."; cache="$HOME/.cach
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 mkdir "$out/files"; dotnet "$out/program/one-game.dll" files "$out/files"
 for one in game.wit game.kt guest.kt game.d.ts game.d.lua game.pyi __builtins__.pyi; do [ -z "${UPDATE:-}" ] || cp "$out/files/$one" "$here/"; diff "$here/$one" "$out/files/$one" || { echo "$one is older than Game.cs: UPDATE=1 $0"; exit 1; }; done
-"$project/plugins/guests/build.sh" quickjs "$("$project/bench/modules.sh")/quickjs.wasm" "$out/quickjs.wasm" >&2; "$project/plugins/guests/build.sh" lua "$out/lua.wasm" >&2
+"$project/plugins/guests/build.sh" quickjs "$out/quickjs.wasm" >&2; "$project/plugins/guests/build.sh" lua "$out/lua.wasm" >&2
 CARGO_TARGET_DIR="$cache/one-game-rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$here/plugin/Cargo.toml"
 cp "$cache/one-game-rust/wasm32-unknown-unknown/release/shop.wasm" "$out/rust.wasm"
 . "$project/plugins/guests/tools.sh"

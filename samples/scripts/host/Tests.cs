@@ -158,7 +158,11 @@ static class Tests
         first(500, "again");
         e.Host.Advance(0);
         Same("an answer counts once", e.Script.Call("said"), "200 x");
-        Same("then another one", e.Try("request /events/d"), "ok");
+        Same(
+            "then another one, with each letter that an address may have at the ends",
+            e.Try("request /events/azAZ09-_.?=&"),
+            "ok"
+        );
         Same("but one", e.Try("request /events/e").StartsWith("too many"), true);
         e = new Event("wants");
         for (int i = 0; i < 10; i++)
@@ -1355,6 +1359,9 @@ static class Tests
         e.Host.Advance(30001);
         Do("share Hello");
         Same("not half a minute later", Heard(), "false");
+        Touch();
+        Do("shows gem");
+        Same("a picture that is not there", e.Game.Look() + Heard(), "load the picture first: gem");
 
         e = new Event("blocks");
         Do("rate");
@@ -1487,6 +1494,13 @@ static class Tests
         touch();
         touch();
         Same("touched, once in a frame", Heard(), "a=");
+        touch();
+        Same("and again in the next one", Heard(), "a=");
+        e.Game.Look();
+        Do("ad gift");
+        Same("an ad after a touch in the scene", e.Game.Look() + Heard(), "ad gift");
+        e.Game.Ad("closed");
+        Heard();
         touch();
         Do("away a");
         Same("a touch that is too late", Heard() + There(), "");

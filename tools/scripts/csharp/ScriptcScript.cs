@@ -72,6 +72,11 @@ namespace WasmCore.Scripts
                     throw Strange(name + " is " + wasm.Function(name).Signature);
         }
 
+        public override bool Prepare(double milliseconds = double.MaxValue)
+        {
+            return wasm.Prepare(milliseconds);
+        }
+
         protected override void RunTop()
         {
             bool ended = false;

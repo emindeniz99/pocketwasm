@@ -14,7 +14,7 @@ unity/Trial/make.sh ~/wasm-trial/project        # a Unity project, 60 MB of test
 
 `ONLY="speed ready-code" unity/Trial/make.sh ...` makes an app that tries only these parts, in a few minutes. The report on [the form of the register code](../docs/research/2026-12-26-is-our-fast-form-right.md#on-the-phone) asks for it twice: once with the core as it is and once with the trial of that report.
 
-**Python on a phone** [starts in 0.2 s on the Moto and in 0.03 on an iPad](../docs/research/2026-12-27-on-an-ipad.md). This app measured it: QuickJS, Lua and Python with one class of the game, their starts, nine small games and a call into C#.
+**Python on a phone** [starts in 0.2 s on the Moto and in 0.03 on an iPad](../docs/research/2026-12-27-on-an-ipad.md). This app measured it: QuickJS, Lua and Python with one class of the game, their starts, nine small games and a call into C#. **QuickJS is new since then** and wants the same run once more, on both: [it takes half the time on a PC](../docs/research/2026-12-27-quickjs-in-half-the-time.md), and the Moto had 370 ms on the mean of the games and 799 for "events".
 
 ```sh
 ONLY=engines WITH_PYTHON=1 unity/Trial/make.sh ~/wasm-trial/engines        # on Linux x64
@@ -49,7 +49,7 @@ These lines are new knowledge, whatever they say. Write them into `docs/research
 | went on from the file | does a saved start help on this device: compare `first-start` with `second-start` |
 | with an event, without | what an event costs in a frame |
 | loop of 1,000,000 to JS 20,000 objects | compare with a first measurement of 2026-12-26: a Moto G Play 2024 51.5, 4.5, 168 and 1,008 ms, iPad 7.2, 0.62, 17 and 97 ms. This build has more in it, compiled modules and proposals, so some percent are no news |
-| the three lines of engines | how long a player waits for a script in Python: on a PC the module took 41 ms and the start 14, and a game 59 ms where Lua takes 32. Memory: it wrote to 9 MB |
+| the three lines of engines | how long a player waits for a script in Python: on a PC the module took 41 ms and the start 14, and a game 41 ms where QuickJS takes 35 and Lua 22. Memory: it wrote to 9 MB |
 | the table of ready-code | what a start costs on this device, and whether a file with translated code would help: compare `known` with `with ready code` |
 | the app ended between ... calls into C# and back | `Limits.Nesting` is 250. On Linux with 1 MB it goes to 1,500 |
 | the app ended between ... bytes for compiled functions | `Limits.NativeStack` is 512 KB. On Linux with 1 MB it goes to 4.5 million, because the engine counts more than clang takes |
@@ -68,7 +68,7 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 2. The Inspector of `orbit` shows its size, four exports and two imports. *Scripts > WebAssembly* on an object has tooltips, and fields in an order that makes sense.
 3. *OrbitSample*, Play: an **orange** cube flies along a flower. In a build from an empty scene too, with the Built-in and the Universal Render Pipeline: pink is wrong.
 4. *EventSample* with *Forget*, Play: a blue window with a time that runs down. Buy it: the window goes, the player has 600 coins, and no error follows. Turn the phone: title, items, time, price and player stay readable. Touch the buttons also in a project with only the new Input System.
-5. *Project Settings > WebAssembly*: is the page clear? Choose Tiny, Apply: one compile. The *event.wasm* of the sample Event is an import error then, because it needs exceptions, and so is a module with SIMD. Each names its tick, and with the tick it goes.
+5. *Project Settings > WebAssembly*: is the page clear? A new project has *Tiny*, and no file of the package or of its samples is a red line. Choose Full, Apply: one compile, and none is red either. With *Tiny* a module with SIMD is an import error that names its tick, and with the tick it goes.
 6. A component without its functions: one red line that names the missing one, and a click on it selects the object.
 
 **In a browser.** WebGL: the cube flies. Leave *Enable Exceptions* as it is, for the official tests of the trial have to be right with it: 0 wrong. If not, the core got no checks of arrays ([why](../docs/research/2026-12-26-checks-in-webgl.md)).

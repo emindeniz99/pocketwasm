@@ -6,7 +6,6 @@
 // Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -67,7 +66,7 @@ static class Program
                 step = "read";
             long before = GC.GetTotalMemory(true),
                 most;
-            var w = Stopwatch.StartNew();
+            var w = Watch.StartNew();
             long read = 0;
             object keep = null;
             bool good = kind == null;
@@ -921,6 +920,7 @@ static class Program
     {
         Texts();
         States();
+        Kept();
         Turns();
         // A module with the import h and the functions: call(i) = h(i) + 1; loop() for ever; bad() has an unreachable; grow() grows the memory; get(at) reads a byte; deep(n) calls itself n times, then h.
         byte[] b = new Build()
@@ -1407,6 +1407,28 @@ static class Program
         limits.Bytes = used + 65536;
         Check(m.Grow(2) == -1 && store.BytesUsed == used && m.Grow(1) == 4, "past the limit of the store");
         Check(store.BytesUsed == used + 65536, "a page counts whole: " + (store.BytesUsed - used));
+
+        // f(n) calls itself n times: its registers grow, and a game that asks sees them. The calls themselves take 12 bytes each, 98,304 at most here. With WASM_COMPILED and WASM_SWITCHING they are there from the start.
+#if !WASM_COMPILED && !WASM_SWITCHING
+        var deep = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Function(0, null, 0x20, 0, 0x04, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x10, 0, 0x1A, 0x0B, 0x20, 0)
+                    .Export("f", 0, 0)
+                    .Bytes()
+            ),
+            null,
+            new Store()
+        );
+        deep.Call("f", 1);
+        used = deep.Store.BytesUsed;
+        deep.Call("f", 5000);
+        Check(
+            deep.Store.BytesUsed - used >= 150000,
+            "registers for 5,000 calls count: " + (deep.Store.BytesUsed - used)
+        );
+#endif
 
         // The work grows with the memory, so a module pays for it.
         limits = new Limits { Bytes = 1L << 30, Fuel = 5000 };
@@ -2609,7 +2631,7 @@ static class Program
 #endif
         byte[] m1 = Adds(5, 7);
         one.Memory.Write(1000, m1);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Watch.StartNew();
         Check(End(() => one.Call("twice", 1000, m1.Length, 7)) == "Limit", "a module that joins without end");
         Check(
             clock.ElapsedMilliseconds < 3000,
@@ -3782,6 +3804,140 @@ static class Program
 #endif
     }
 
+    // The code of a module that its last instance made, and what must not come along with it: test/Random does the same with AGAIN=1.
+    static void Kept()
+    {
+        // Imports: the function h, and the number g, which never changes. Own: a number that is g. f(i) = h(i) + g + the own number + t[0](), which gives 1; far(i) calls f.
+        byte[] b = new Build()
+            .Type("i", "i")
+            .Type("", "i")
+            .Type("i", "")
+            .Add(2, "e", "h", 0, 0)
+            .Add(2, "e", "g", 3, I32, 0)
+            .Add(5, 0, 1)
+            .Add(4, 0x70, 0, 1)
+            .Add(6, I32, 0, 0x23, 0, 0x0B)
+            .Function(0, null, 0x20, 0, 0x10, 0, 0x23, 0, 0x6A, 0x23, 1, 0x6A, 0x41, 0, 0x11, 1, 0, 0x6A)
+            .Function(1, null, 0x41, 1)
+            .Function(0, null, 0x20, 0, 0x10, 1)
+            .Add(9, 0, 0x41, 0, 0x0B, 1, 2)
+            .Export("f", 0, 1)
+            .Export("far", 0, 3)
+            .Bytes();
+        Instance Of(Module m, int g, Limits limits = null, int before = 0, int times = 2)
+        {
+            var store = new Store(limits);
+            // Numbers that the store gives to somebody else first.
+            for (int i = 0; i < before; i++)
+                new Instance(new Module(b), Given(store, 1, 1), store);
+            // Only types: then functions have the same numbers and their types have not.
+            if (before < 0)
+                new Instance(new Module(new Build().Type("dd", "d").Type("l", "l").Bytes()), null, store);
+            return new Instance(m, Given(store, g, times), store);
+        }
+        Imports Given(Store store, int g, int times)
+        {
+            return new Imports().Add("e", "h", "i:i", c => c.Int(0) * times).Add("e", "g", new Global(store, 'i', g));
+        }
+        var module = new Module(b);
+        Instance first = Of(module, 5),
+            second = Of(module, 5);
+        Check(first.Call("far", 10) == 31 && second.Call("far", 10) == 31, "two instances with the same code");
+        Check(first.Store.Fuel == second.Store.Fuel, "the second one takes the same steps");
+        Check(first.Store.BytesUsed == second.Store.BytesUsed, "and counts the same bytes");
+        Check(Of(module, 7).Call("far", 10) == 35, "another number for a global that never changes");
+        Check(Of(module, 5).Call("far", 10) == 31, "and the first number again");
+        Check(Of(module, 5, null, 3).Call("far", 10) == 31, "other numbers in the store");
+        Check(Of(module, 5, null, -1).Call("far", 10) == 31, "other numbers for types");
+        Check(Of(module, 5, null, 0, 3).Call("far", 10) == 41, "another function of C#");
+#if !WASM_NO_SNAPSHOTS
+        // A state cannot bring other constants. Who made its instance before or after keeps its own too.
+        byte[] state = Of(module, 9).Save();
+        first = Of(module, 5);
+        first.Call("far", 10);
+        Check(End(() => first.Restore(state)) == "Malformed", "a restored state with other constants");
+        Check(first.Call("far", 10) == 31, "and the instance has those of before");
+        Check(Of(module, 5).Call("far", 10) == 31, "and an instance after it");
+        Check(second.Call("far", 10) == 31, "and the one before it");
+#endif
+        // A change of an import gives the function another number. What is made after it is for this instance alone.
+        first = Of(module, 5);
+        var other = new Instance(
+            new Module(new Build().Type("i", "i").Function(0, null, 0x41, 7).Export("h", 0, 0).Bytes()),
+            null,
+            first.Store
+        );
+        first.Link("e", other);
+        long linked = first.Call("far", 10),
+            next = Of(module, 5).Call("far", 10);
+        Check(linked == 18 && next == 31, "an import that changed: " + linked + " and " + next);
+#if !WASM_NO_EXCEPTIONS
+        // It throws its number and catches it: a handler knows the tag of its own store.
+        var throws = new Module(
+            new Build()
+                .Type("i", "i")
+                .Type("i", "")
+                .Add(13, 0, 1)
+                .Function(0, null, 2, I32, 0x1F, 0x40, 1, 0, 0, 0, 0x20, 0, 8, 0, 0x0B, 0, 0x0B)
+                .Export("f", 0, 0)
+                .Bytes()
+        );
+        Check(
+            new Instance(throws).Call("f", 7) == 7 && new Instance(throws).Call("f", 8) == 8,
+            "a handler in two stores"
+        );
+#endif
+        // However little fuel there is: with the code of before it ends as without it.
+        string differs = "";
+        for (int fuel = 1; fuel < 400 && differs == ""; fuel++)
+        {
+            var few = new Limits();
+            Instance alone = Of(new Module(b), 5, few),
+                with = Of(module, 5, few);
+            few.Fuel = fuel;
+            if (
+                End(() => alone.Call("far", 10)) != End(() => with.Call("far", 10))
+                || alone.Store.Fuel >= 0 && alone.Store.Fuel != with.Store.Fuel
+            )
+                differs = fuel + " steps";
+        }
+        Check(differs == "", "fuel with and without the code of before: " + differs);
+        // Several threads, each with a store of its own.
+        int bad = 0;
+        for (int round = 0; round < 50; round++)
+        {
+            var shared = new Module(b);
+            var threads = new System.Threading.Thread[4];
+            for (int i = 0; i < threads.Length; i++)
+            {
+                int g = i & 1;
+                threads[i] = new System.Threading.Thread(() =>
+                {
+                    for (int k = 0; k < 20; k++)
+                        if (Of(shared, g).Call("far", k) != k * 2 + g * 2 + 1)
+                            System.Threading.Interlocked.Increment(ref bad);
+                });
+                threads[i].Start();
+            }
+            foreach (System.Threading.Thread one in threads)
+                one.Join();
+        }
+        Check(bad == 0, "one module on four threads: " + bad);
+#if NET
+        // The point of it: the second one makes no code.
+        module = new Module(b);
+        long Bytes(Instance one)
+        {
+            long had = GC.GetAllocatedBytesForCurrentThread();
+            one.Prepare();
+            return GC.GetAllocatedBytesForCurrentThread() - had;
+        }
+        long made = Bytes(Of(module, 5)),
+            found = Bytes(Of(module, 5));
+        Check(found * 4 < made, "code that is there is not made again: " + made + " and " + found + " bytes");
+#endif
+    }
+
     // ---- edges
 
     static string Start(byte[] b, Limits limits = null)
@@ -4916,6 +5072,17 @@ static class Program
         Check(!y.IsWaiting && x.IsWaiting && z.Run(100000) && !x.IsWaiting, "without the middle one");
         Check(x.Run(100000) && x.Result == 11, "the oldest one");
 
+        // The two below are given up, the upper one first. The third must not find either when it ends.
+        x = one.Begin("asks", 10);
+        x.Run(1000);
+        y = one.Begin("asks", 10);
+        y.Run(1000);
+        z = one.Begin("work", 1000);
+        z.Run(100);
+        y.Stop();
+        x.Stop();
+        Check(z.Run(100000) && End(() => one.Call("work", 5)) == "returned", "below it nobody stands any more");
+
         x = one.Begin("work", 1000);
         x.Run(100);
         x.Stop();
@@ -5130,7 +5297,7 @@ static class Program
         );
 #if WASM_PROPOSALS && !WASM_NO_GC
         byte[] names = Join(0, U(400000), Repeat(400000, 5, 0));
-        var reading = Stopwatch.StartNew();
+        var reading = Watch.StartNew();
         string listed = End(() => new Module(Join(new Build().Type().Bytes(), 14, U(names.Length), names)));
         Check(
             listed == "returned" && reading.ElapsedMilliseconds < MostMilliseconds,
@@ -5636,7 +5803,7 @@ static class Program
         for (int n = 0; n < count; n++)
         {
             byte[] b = Hurt((byte[])modules[random.Next(modules.Count)].Clone(), random);
-            var w = Stopwatch.StartNew();
+            var w = Watch.StartNew();
             string step = "read";
             try
             {

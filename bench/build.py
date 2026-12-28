@@ -3,7 +3,7 @@
 
 IL2CPP_DIR: Unity's Editor/Data/il2cpp. CPP_DIR: what `il2cpp --convert-to-cpp` wrote. RUNTIME: the folder for the compiled libil2cpp,
 which all programs with the same flags share. CROSS_ROOT, for arm64: a folder with the unpacked packages of the arm64 cross compiler (arm64.sh).
-OPT: -O3 or Android's -Os. ORDER: a number, for the functions in another order. JOBS: compilers at once, all cores without it. FLAGS, LINK: more for the compiler and for the linker, as a game can give them in PlayerSettings.SetAdditionalIl2CppArgs.
+OPT: -O3 or Android's -Os. ORDER: a number, for the functions in another order. JOBS: compilers at once, all cores without it. HEAP: a file of C in the place of the garbage collector (test/Sanitizers). FLAGS, LINK: more for the compiler and for the linker, as a game can give them in PlayerSettings.SetAdditionalIl2CppArgs.
 What il2cpp made of .NET and UnityEngine is the same file in many programs, so its object stays in the folder objects beside RUNTIME, under the hash of all that goes into it. That is four fifths of the time.
 The flags are those that Unity 6000.0.85f1 gives clang for a Release build on Linux x64 with the incremental collector, its default. Needs ninja, clang, lld.
 
@@ -50,20 +50,22 @@ flags = {
           "-DGC_VERSION_MICRO=0 -DGC_THREADS=1 -DUSE_MMAP=1 -DUSE_MUNMAP=1 -I%s/libatomic_ops/src -I%s/include" % (gc, gc),
     "zlib": "",
 }
+# Unity has baselib for x64 only as machine code, and ThreadSanitizer has to see its locks.
+own_baselib = arch == "arm64" or "-fsanitize=thread" in common
 sources = {
     "libil2cpp": sorted(f for s in ("*.cpp", "*.c") for f in lib.rglob(s) if "pch" not in f.parts)
-                 + ([here / "hosts/Baselib.cpp"] if arch == "arm64" else []),
-    "gc": [gc / "extra/gc.c", gc / "extra/krait_signal_handler.c"],
+                 + ([here / "hosts/Baselib.cpp"] if own_baselib else []),
+    "gc": [Path(os.environ["HEAP"])] if os.environ.get("HEAP") else [gc / "extra/gc.c", gc / "extra/krait_signal_handler.c"],
     "zlib": sorted((il2cpp / "external/zlib").glob("*.c")),
 }
 order = os.environ.get("ORDER", "0")
 shuffle = "-Wl,--shuffle-sections=il2cpp=%s -Wl,--shuffle-sections=.text*=%s" % (order, order) if order != "0" else ""
-baselib = "" if arch == "arm64" else il2cpp / "build/baselib/release_linux64/baselib.a"
+baselib = "" if own_baselib else il2cpp / "build/baselib/release_linux64/baselib.a"
 rules = ["rule cc\n  command = clang -c -MD -MF $out.d $flags $in -o $out\n  depfile = $out.d\n  deps = gcc",
          "rule cxx\n  command = clang++ -std=c++17 -fno-rtti -c -MD -MF $out.d $flags $in -o $out\n  depfile = $out.d\n  deps = gcc",
          "rule header\n  command = clang++ -std=c++17 -fno-rtti -x c++-header -MD -MF $out.d $flags $in -o $out\n  depfile = $out.d\n  deps = gcc",
          "rule link\n  command = clang++ %s -rdynamic -fuse-ld=lld %s -pie -pthread -Wl,--gc-sections -Wl,--no-undefined %s "
-         "-Wl,--exclude-libs,ALL @$out.rsp %s -ldl -lm -lrt -o $out\n  rspfile = $out.rsp\n  rspfile_content = $in" % (machine, shuffle, os.environ.get("LINK", ""), baselib)]
+         "%s @$out.rsp %s -ldl -lm -lrt -o $out\n  rspfile = $out.rsp\n  rspfile_content = $in" % (machine, shuffle, os.environ.get("LINK", ""), "" if "-fsanitize" in common else "-Wl,--exclude-libs,ALL", baselib)]
 
 
 def compiled(folder, files_by_kind):

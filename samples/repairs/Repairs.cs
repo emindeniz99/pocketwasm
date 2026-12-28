@@ -156,7 +156,7 @@ namespace LiveGame
                 one.HasSaid = true;
                 return;
             }
-            // A trap can leave a plugin in the middle of its work, and an engine that was stopped may not come back.
+            // A trap can leave a plugin in the middle of its work. What goes wrong in a script is a ScriptError, and its engine goes back.
             if (one.IsBeyondRepair(e))
                 foreach (Repair other in all.ToArray())
                     if (other.IsOf(one))
@@ -214,10 +214,8 @@ namespace LiveGame
                     ready.Add(scripts);
                 }
                 scripts.Run(code, by);
-#if !WASM_NO_SNAPSHOTS
                 // A script that never ends stops the engine. Then it goes back to here.
                 scripts.Remember();
-#endif
                 return true;
             }
             catch (Exception e)
@@ -450,14 +448,6 @@ namespace LiveGame
 
         internal bool IsBeyondRepair(Exception e)
         {
-#if !WASM_NO_GUEST_SCRIPTS
-            if (plugin is ScriptHost)
-#if WASM_NO_SNAPSHOTS
-                return e is WasmTrap || e.InnerException is WasmTrap;
-#else
-                return false;
-#endif
-#endif
             return e is WasmTrap;
         }
     }

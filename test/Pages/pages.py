@@ -20,9 +20,13 @@ import sys
 import tempfile
 import time
 
+import project
+
 here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(os.path.dirname(here))
 os.chdir(root)
+# Who copies a line of a page has no such folder: test/check.sh.
+os.environ.pop("WASM_OBJ", None)
 cache = os.environ.get("TESTS", os.path.expanduser("~/.cache/csharp-wasm-core-tests"))
 os.makedirs(cache, exist_ok=True)
 out = tempfile.mkdtemp(prefix="pages.", dir=cache)
@@ -162,6 +166,9 @@ if only in "unity":
     said = [walk("unity/%s.md" % page, folder) for page in ("first-plugin", "server", "first-script", "settings")]
     key = re.search(r"base64: (\S+)", "".join(said[1]))
     open(os.path.join(folder, "key.txt"), "w").write(key[1] if key else "")
+    # The same pages and the samples, each in a new project with the ticks that it names.
+    for what, problem in project.play(folder):
+        tell(what, problem)
 
 if not only:
     unity = os.path.join(out, "unity/MyGame")
@@ -191,6 +198,9 @@ if not only:
     made = [
         ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/scores.wasm", "samples/files/scores.rs"],
         ["plugins/wasi/build.sh", f"{folder}/wasi.wasm"],
+        ["rustc", "-C", "opt-level=s", "-C", "strip=symbols", "--target", "wasm32-wasip1", "-o", f"{folder}/plain.wasm", "test/Pages/later.rs"],
+        ["plugins/languages/alone/build.sh", f"{folder}/alone"],
+        ["node", f"{folder}/alone/alone.mjs", f"{folder}/plain.wasm", f"{folder}/program.wasm"],
         ["node", "--no-warnings", "tools/scripts/build.mjs", "samples/scripts/offer.ts", "-o", f"{folder}/offer.wasm"],
         ["clang", "--target=wasm32", "-O1", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/plugin.wasm"],
         ["clang", "--target=wasm32", "-O1", "-DLATER", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/later.wasm"],
@@ -243,4 +253,7 @@ if not only:
     r = run([sys.executable, "tools/sizes.py", "words", "check"])
     tell("the sizes in the pages", None if r.returncode == 0 else r.stdout)
 print(f"pages: {len(good)} right, {len(bad)} wrong")
+# 300 to 600 MB. When something is wrong they stay, to look at.
+if not bad:
+    shutil.rmtree(out)
 sys.exit(1 if bad else 0)

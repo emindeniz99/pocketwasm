@@ -121,6 +121,11 @@ namespace WasmCore.Scripts
             get { return limits.Fuel; }
         }
 
+        public override bool Prepare(double milliseconds = double.MaxValue)
+        {
+            return wasm.Prepare(milliseconds);
+        }
+
         // Each call from C# has all the steps again.
         long Paid(long result)
         {

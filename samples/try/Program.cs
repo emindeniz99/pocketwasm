@@ -78,7 +78,7 @@ static class Program
         var module = new Module(file);
         var scripts = new ScriptHost().Give(game);
         var store = new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 });
-        var engine = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module), store);
+        var engine = new Instance(module, scripts.AddTo(new Imports()), store);
         engine.Call("_initialize");
         scripts.First(engine);
         scripts.Run(Encoding.UTF8.GetString(Bytes("shop.js")), "shop.js");

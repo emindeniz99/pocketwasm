@@ -25,6 +25,14 @@ namespace WasmCore
 
         public readonly ExternKind Kind;
 
+#if !WASM_NO_SNAPSHOTS
+        // Whose state it belongs to: the instance that made it, or the only one that has what the game made. What the game made and nobody has yet: null. What several have: itself.
+        internal object Holder;
+
+        // Whether the game made what an instance holds.
+        internal bool IsLent;
+#endif
+
         // Whether this can stand for what a module asks for, which is of the same kind.
         internal abstract bool Fits(Item wanted);
 
@@ -63,6 +71,9 @@ namespace WasmCore
         // Where its code stands in the file.
         internal int Start,
             End;
+
+        // Which one it is of those that the file has code for.
+        internal int Number;
 
         // After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
         internal long[] Code;
@@ -135,7 +146,7 @@ namespace WasmCore
         }
 
 #if !WASM_NO_PAUSE
-        /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
+        /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>, and until then nobody sees references among the arguments: let no other call run before it.</summary>
         public Execution Begin(params long[] arguments)
         {
             Store.Check(this, arguments);

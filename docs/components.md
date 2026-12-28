@@ -13,13 +13,13 @@ A module of WebAssembly knows numbers and its own memory. A component is a file 
 
 ## The loader
 
-It runs a component as it is, without a converter. In Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 100 KB more, zipped:
+It runs a component as it is, without a converter. In Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 103 KB more, zipped:
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
-| none | 100 KB | everything on this page |
+| none | 103 KB | everything on this page |
 | `WASM_NO_ASYNC` | 78 KB | no `async func`, streams, futures and threads. WASI 0.2 needs none of them, WASI 0.3 does. Your own functions can still give their results later. In Unity it is the tick *Async in components* |
-| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 68 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
+| `WASM_NO_ASYNC` and `WASM_NO_VALIDATOR` | 69 KB | for files that you checked yourself, such as with `wasm-tools validate`. A wrong one can give wrong results, and still cannot leave its memory |
 
 For ARM64, with `-Os` and the stripping level Minimal, Unity's own choice ([docs/sizes.md](sizes.md)).
 
@@ -29,8 +29,8 @@ For ARM64, with `-Os` and the stripping level Minimal, Unity's own choice ([docs
 
 | | [a converter from your server](../plugins/components/join/README.md) | the loader, `WASM_COMPONENTS` |
 |---|---|---|
-| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 20 KB for C# that reads any value by itself, async and streams with it | 68 to 78 KB |
-| the same with async | 5 KB for programs of WASI 0.3 and functions whose types you know, 20 for functions with any values | 90 to 100 KB |
+| in the app | 0, [with C# for functions that you know when you build](../plugins/components/join/README.md#without-this-class). 20 KB for C# that reads any value by itself, async and streams with it | 69 to 78 KB |
+| the same with async | 0 for programs of WASI 0.3 and functions whose types you know, 20 for functions with any values | 94 to 103 KB |
 | from the server, once | 32 KB, and [the plugins for WASI](#programs-that-need-wasi) as with the loader | the plugins for WASI |
 | first start of a component of 77 KB | 37 ms, of them 30 in slices | 14 ms |
 | later starts | as an ordinary module, 7 ms | 14 ms |
@@ -183,7 +183,7 @@ A program that ends itself early throws a `WasmTrap` with `Kind == TrapKind.Exit
 
 ## Ask a server
 
-Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. Copy [WasiHttp.cs](../plugins/components/host/WasiHttp.cs) into the game, and for Unity [UnityHttp.cs](../plugins/components/host/UnityHttp.cs) and [Checks.cs](../src/WasmCore/Checks.cs).
+Libraries such as `wstd` for Rust, and `fetch` in a component that ComponentizeJS made, ask servers through `wasi:http`. Your game says which servers, and sends the requests itself. The classes `WasiHttp` and, for Unity, `UnityHttp` are in the package, in *Tiny* too. A module that [the converter made](publish-component.md) needs no C#: write the names into *Servers* of the component *WebAssembly*, and call the module with `Begin`.
 
 ```csharp
 UnityHttp net = UnityHttp.Make(gameObject, new HttpRules { Hosts = new[] { "api.example.com" } });
@@ -191,7 +191,7 @@ ComponentInstance program = net.Http.Start(services, new ComponentFile(file), ne
 ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in each Update, until it says true
 ```
 
-- **`Hosts` is a list of whole names**, `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows a server without TLS. No name stands for others, and without a list nothing goes out. `Refused` gets a sentence for your log when a rule stops something.
+- **`Hosts` is a list of whole names**, `"api.example.com"` or `"api.example.com:8443"`. `"http://"` in front allows a server without TLS. No name stands for others, and without a list nothing goes out. A line that is no server, such as an empty one, allows nothing: `HttpRules.IsServer(line)` says which. A name has ASCII letters, digits, hyphens and points, so write `xn--bcher-kva.example` for `bücher.example`, and all four numbers of an address. `Refused` gets a sentence for your log when a rule stops something.
 - **The other rules** are sizes, seconds, requests at once and in a minute, methods. A program that breaks one gets the matching error of `wasi:http`, such as `HTTP-request-denied`, and goes on.
 - **A redirect is an answer.** The program sees the 302 and asks again, and the rules look at the new server. Your own `send` must not follow redirects.
 - **Keys stay with you.** Add them to the request in `UnityHttp.Before` or in your `send`. The program sees what the server answers, so pick a server that does not repeat them.
@@ -202,7 +202,7 @@ ComponentCall run = program.Begin(program.RunName);    // and run.RunFor(2) in e
 - **A program gets no cookies.** Unity has one store of cookies for all requests of a game. `UnityHttp` forgets those for the URL of a request before it goes out and after the answer, so nothing leaks from the game or from another plugin. The game's own cookies for that URL are gone too, and it keeps those for other servers. A cookie that the answer sets for another path of the server stays until somebody asks there. `KeepsCookies` turns this off, and in a browser it does nothing.
 - A component cannot be a server here.
 
-Outside of Unity, `new WasiHttp(rules, send)` takes your own function. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
+Outside of Unity, `new WasiHttp(rules, send)` takes your own function. It answers each request once, also one that failed, and sets `Stop` of the request to what ends it: a request that the program gave up counts among those at once until its answer came. [test/WasiHttp/Real.cs](../test/WasiHttp/Real.cs) has one for `HttpClient`.
 
 ## Settings, values and lines for the log
 

@@ -252,6 +252,7 @@ static class Host
         box = (ComponentResource)one.Call("[constructor]box", 5u);
         one.Call("[static]box.eat", box);
         Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");
+        Same(Error(() => one.Drop(box)).Split(':')[0], "InvalidOperationException", "it is no more ours");
     }
 
     static void Mistakes(ComponentFile component)
@@ -349,8 +350,8 @@ static class Host
             // The function that calls the one of the component is one more.
             "True 3",
 #elif WASM_CONVERTED
-            // Also those of the task: its first function, who resumed it, and the scheduler.
-            "True 6",
+            // Also those of the task: its first function, who resumed it, whose turn it is, and the scheduler.
+            "True 7",
 #else
             "True 2",
 #endif

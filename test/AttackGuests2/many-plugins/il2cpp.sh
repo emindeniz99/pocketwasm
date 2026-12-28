@@ -3,6 +3,6 @@
 # STACK: KB of the stack of each thread. IL2CPP for Linux does not look at the size that new Thread gets.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"
-dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "WASM_GUESTS;WASM_SIGNATURES;WASM_LOWERED"
-{ echo "-define:MONO;WASM_GUESTS;WASM_LOWERED"; generator; ls "$here"/*.cs; echo "$here/../../AttackAround/Tests.cs"; echo "$here/../../AttackAround/Cost.cs"; } > "$dll/partners.rsp"
+dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "WASM_GUESTS;WASM_SIGNATURES"
+{ echo "-define:MONO;WASM_GUESTS"; generator; ls "$here"/*.cs; echo "$here/../../AttackAround/Tests.cs"; echo "$here/../../AttackAround/Cost.cs"; } > "$dll/partners.rsp"
 app="$(il2cpp partners "$dll" "@$dll/partners.rsp" Experimental)"; run "$app" "$@"

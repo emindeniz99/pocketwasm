@@ -1,11 +1,13 @@
 // What the plugins for wasi:http 0.2 and 0.3 share: headers, the parts of a request, and the functions of WasiHttp.cs.
 #define HTTPIN(name) __attribute__((import_module("app:services/http"), import_name(#name))) extern
-HTTPIN(open) int httpOpen(void);
+HTTPIN(open) int httpOpen_(void);
 HTTPIN(write) int httpWrite(int id, const void *from, u32 length);
 HTTPIN(send) int httpSend(int id, const void *head, u32 length, i64 nanoseconds, int body);
 HTTPIN(state) int httpState(int id);
 HTTPIN(read) int httpRead(int id, int what, u32 from, void *to, u32 room);
 HTTPIN(close) void httpClose(int id);
+// An app that cannot ask servers answers with -52, as for each function that it has not: denied.
+static int httpOpen(void) { int id = httpOpen_(); return id == -52 ? -16 : id; }
 
 #define HTTP "wasi:http/types" V
 #define T_(name) EXPORT(HTTP, name)

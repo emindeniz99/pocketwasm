@@ -21,8 +21,14 @@ namespace Tests
         {
             var module = new Module(file);
             // Kotlin asks for the start of its hashes, and has a main.
-            Imports imports = new Wasi().AddTo(kinds.AddTo(new Imports(), host), module);
-#if WASM_LOWERED
+            Imports imports = kinds.AddTo(new Imports(), host);
+#if !WASM_NO_WASI
+            new Wasi().AddTo(imports, module);
+#else
+            // plugins/languages/alone has put WASI into the plugin, and that asks this class.
+            new Services().AddTo(imports);
+#endif
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(imports);
 #endif
             var guest = new Instance(module, imports, new Store(limits));
@@ -128,7 +134,12 @@ namespace Tests
             host.Update();
             Is(!run.Run(1000000), name + ", it still waits");
             // Another thread ends the task, but the guest hears of it in Update.
+#if UNITY_WEBGL
+            // A page has no other one.
+            kinds.Asked[0].SetResult(1);
+#else
             System.Threading.Tasks.Task.Run(() => kinds.Asked[0].SetResult(1)).Wait();
+#endif
             Is(!run.Run(1000000), name + ", it waits for Update");
             host.Update();
             Is(!run.Run(1000000) && kinds.Asked.Count == 2, name + ", the second question");
@@ -136,7 +147,7 @@ namespace Tests
             kinds.Text2.SetResult("a page");
             for (int i = 0; i < 1000 && !run.Run(1000000); i++)
             {
-                System.Threading.Thread.Sleep(1);
+                Kinds.Frame();
                 host.Update();
             }
             Same(run.IsDone ? run.Result : -1, 0L, name + ", the line of the check after waiting");
@@ -363,7 +374,9 @@ namespace Tests
                 begun = 0,
                 turns = 0,
                 answered = 0;
-            for (; ended < 100 && turns < 10000000; turns++)
+            // Ten million empty turns are a second, and on a busy machine a timer comes later than that.
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            for (; ended < 100 && (turns < 10000000 || clock.ElapsedMilliseconds < 30000); turns++)
             {
                 if (begun < 100 && open.Count < 10 && random.Next(20) == 0)
                     open.Add(guest.Begin(begun++ % 2 == 0 ? "ask" : "values"));
@@ -371,6 +384,7 @@ namespace Tests
                     kinds.Asked[answered++].SetResult(answered % 2 == 1 ? 1 : (int?)null);
                 if (random.Next(3) == 0)
                     host.Update();
+                Kinds.Due();
                 if (open.Count == 0)
                     continue;
                 Execution one = open[random.Next(open.Count)];

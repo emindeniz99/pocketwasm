@@ -10,7 +10,7 @@ This core runs one small program that 22 tools compiled from 19 languages. Each 
 |---|---|---|
 | Rules, events or a plugin, written by your own team | **Rust** | 82 KB with its library, less without; no garbage collector; exact types. It needs no optional part of the core |
 | The same, and your team writes C or C++ | **C or C++** with [wasi-sdk](https://github.com/WebAssembly/wasi-sdk) or Emscripten | 18 to 30 KB for C, 170 to 280 KB for C++ with exceptions. Read about [old exceptions](#old-exceptions) |
-| Mods from players who know JavaScript or Lua | **[QuickJS or Lua as one download](scripts.md)**, and scripts as text | 276 KB and 103 KB zipped with [the game's classes](guests.md), once for all scripts. A script starts without a compiler. Only Lua, or you come from MoonSharp or xLua: [lua.md](lua.md) names a faster one |
+| Mods from players who know JavaScript or Lua | **[QuickJS or Lua as one download](scripts.md)**, and scripts as text | 308 KB and 108 KB zipped with [the game's classes](guests.md), once for all scripts. A script starts without a compiler. Only Lua, or you come from MoonSharp or xLua: [lua.md](lua.md) names a faster one |
 | Mods from players who know Python | **[CPython as one download](scripts.md)**, and scripts as text | 3.0 MB zipped, starts in 14 ms on a PC, and has the whole language. [The small Pythons](research/2026-12-26-python.md) lack too much of it |
 | Known scripts in JavaScript, fast | **[JZ](../tools/scripts/README.md)** | it compiles the script itself: 42 KB, and the fastest of all here |
 | A language like TypeScript, small files | **AssemblyScript** | 13 KB. Looks like TypeScript and is another language: no closures, for example |
@@ -63,6 +63,19 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 | Python 3.15, as published | 7,903 | 2,352 | 1,103 | none | its library as a file, 3 to 10 MB |
 | Ruby 4.0 | 16,619 | 4,910 | 2,014 | none | |
 
+### What each needs in your app
+
+The two columns on the right are the one list of it. "Parts of the core" is about the module, and "Beside WASI" about functions that the language wants from somebody.
+
+| In the table | An app with *Full* | An app with *Tiny* |
+|---|---|---|
+| parts: none | publish the file as it is | the same |
+| parts: any others | publish the file as it is | [`lower.mjs`](../tools/lower/README.md) makes ordinary instructions of them |
+| a file of C# beside WASI | copy it into the game before the release, or let [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) put the same into the plugin | `alone.mjs`, then `lower.mjs` |
+| a program built for threads, in any language | `lower.mjs -memory`, unless the app has the tick *Programs for threads* | `lower.mjs -memory` |
+
+**You need not look it up.** `lower.mjs -for "$PARTS"` knows what the app has and what the file uses. A file that the app runs comes out as it was, another one is translated, and when the app lacks something that nothing replaces, the error names it. `$PARTS` is [what the app says of itself](doors.md#what-the-app-says-of-itself).
+
 ### On a cheap phone
 
 Kotlin on a Moto G Play 2024: monsters in a list, 100 of them move in each frame, and each one makes four small objects.
@@ -99,7 +112,7 @@ The same small plugin in five languages with garbage collection. It exports `dam
 | OCaml | 25 | 33 | WASI |
 | MoonBit | 3 | 5 | `MoonBit.cs` |
 
-The C# files are in [plugins/languages](../plugins/languages/README.md).
+The C# files are in [plugins/languages](../plugins/languages/README.md). **A plugin that comes after the release needs none of them:** [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts the same functions into it, and WASI too. The files are 1 to 15 KB larger then.
 
 A plugin in Kotlin can also take [a class of your game](compiled-plugins.md) with texts, lists, structs and objects. A generated file makes the functions, and you write none of the lines below for them.
 
@@ -151,7 +164,7 @@ node lower.mjs plugin.wasm small.wasm
 
 ### 3. Call it
 
-`Lowered.AddTo` is for the translated file and needs the define `WASM_LOWERED`; leave it out for the other one. Kotlin:
+`Lowered.AddTo` is for the translated file; leave it out for the other one. Kotlin:
 
 ```csharp
 var store = new Store(new Limits { Fuel = 50000000, Bytes = 64 << 20 });
@@ -190,7 +203,7 @@ MoonBit.AddTo(imports, line => Debug.Log(line));
 
 ## Components
 
-A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 100 KB to a game's download, zipped, 78 without async and 68 without the check too. The same program there, measured in the same way:
+A component is a file with modules in it that says which texts, lists and records its functions take. C# makes nothing else, and Go and Python can. The core runs them with [its part for the Component Model](components.md) and the plugin for WASI 0.2. That part adds 103 KB to a game's download, zipped, 78 without async and 69 without the check too. The same program there, measured in the same way:
 
 | | File, KB | Zipped, KB | Time, ms | Memory, MB |
 |---|---:|---:|---:|---:|
@@ -229,7 +242,7 @@ Binaryen translated eight published files, among them MuPDF, Pyodide and DuckDB,
 We looked at the 213 `.wasm` files of 83 packages on npm. The core reads 166 of them as they are.
 
 - 13 have old exceptions: translate them.
-- 25 want threads. Most of these packages have a second file for one thread; take that. With the define `WASM_ATOMICS` the core loads these 25 as well: [atomics.md](atomics.md).
-- 9 have both. Translated, they load with `WASM_ATOMICS`.
+- 25 want threads. Most of these packages have a second file for one thread; take that. With the define `WASM_ATOMICS` the core loads these 25 as well, and in a small app those that `tools/lower` translated: [atomics.md](atomics.md).
+- 9 have both. Translate them.
 
 A file that the core can read may still want functions of its JavaScript. `new Module(file).ImportNames` lists them.

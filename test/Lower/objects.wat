@@ -7,10 +7,15 @@
   (type $numbers (array (mut i64)))
   (type $leaf (func (param i32) (result i32)))
   (import "guest" "again" (func $said))
+  ;; It stands before the other one, whose reference may not get the place of this number.
+  (tag $number (param i32))
   (tag $t (param (ref null $node)))
   (global $kept (mut (ref null $node)) (ref.null $node))
+  (global $exception (mut exnref) (ref.null exn))
   (global $wide (mut (ref null $list)) (ref.null $list))
   (global $texts (mut (ref null $texts)) (ref.null $texts))
+  ;; The game sees and changes this one.
+  (global $shown (export "shown") (mut externref) (ref.null extern))
   (table $table 10 (ref null $node))
   (memory (export "memory") 1)
 
@@ -63,6 +68,9 @@
       (unreachable))
     (call $sum) (call $churn (i32.const 20)) (drop)
     (i32.add (call $sum (local.get $a))))
+  ;; An exception that stays in a global, and what it carries.
+  (func (export "keep_exception") (param $n i32) (global.set $exception (block $caught (result exnref) (try_table (catch_all_ref $caught) (throw $t (call $chain (local.get $n)))) (unreachable))))
+  (func (export "exception_sum") (result i32) (call $sum (block $caught (result (ref null $node)) (try_table (catch $t $caught) (throw_ref (global.get $exception))) (unreachable))))
   (func (export "in_table") (param $n i32) (result i32)
     (table.set $table (i32.const 3) (call $chain (local.get $n))) (drop (call $churn (i32.const 50))) (call $sum (table.get $table (i32.const 3))) (table.set $table (i32.const 3) (ref.null $node)))
   ;; An object in each of n functions that wait for each other.
@@ -83,7 +91,8 @@
   (func (export "nulls") (param $n i32) (global.set $wide (array.new_default $list (local.get $n))))
   ;; An array of so many references.
   (func (export "huge") (param $n i32) (result i32) (array.len (array.new_default $list (local.get $n))))
-  (func (export "throws") (throw $t (ref.null $node)))
+  (func $throws (export "throws") (throw $t (ref.null $node)))
+  (table (export "seen") funcref (elem $throws))
   ;; An exception that nobody catches comes once more here, for its words: how long its chain is.
   (func (export "throws_chain") (param $n i32) (throw $t (call $chain (local.get $n))))
   (func (export "guest_words") (result i32)
@@ -102,6 +111,14 @@
     (if (ref.is_null (global.get $texts)) (then (global.set $texts (array.new_default $texts (i32.const 1000)))))
     (array.set $texts (global.get $texts) (i32.rem_u (local.get $i) (i32.const 1000)) (local.get $x)))
   (func (export "text_at") (param $i i32) (result externref) (array.get $texts (global.get $texts) (local.get $i)))
+  (func (export "show") (param $n i32) (global.set $shown (extern.convert_any (call $chain (local.get $n)))))
+  (func (export "shown_sum") (result i32) (call $sum (ref.cast (ref null $node) (any.convert_extern (global.get $shown)))))
+  ;; A chain that only the arguments of tail calls in a circle have.
+  (func $ping (param $n i32) (param $l (ref null $node)) (result i32)
+    (if (i32.eqz (local.get $n)) (then (return (call $sum (local.get $l)))))
+    (return_call $pong (i64.extend_i32_u (local.get $n)) (struct.new $node (local.get $l) (local.get $n) (struct.new $node (ref.null $node) (local.get $n) (ref.null $node)))))
+  (func $pong (param $n i64) (param $l (ref null $node)) (result i32) (return_call $ping (i32.sub (i32.wrap_i64 (local.get $n)) (i32.const 1)) (local.get $l)))
+  (func (export "circle") (param $n i32) (result i32) (call $ping (local.get $n) (ref.null $node)))
   (func $even (export "even") (param $n i32) (result i32) (if (result i32) (local.get $n) (then (return_call $odd (i32.sub (local.get $n) (i32.const 1)))) (else (i32.const 1))))
   (func $odd (param $n i32) (result i32) (if (result i32) (local.get $n) (then (return_call $even (i32.sub (local.get $n) (i32.const 1)))) (else (i32.const 0))))
 )
