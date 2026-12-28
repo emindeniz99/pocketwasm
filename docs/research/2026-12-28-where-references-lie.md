@@ -28,3 +28,16 @@ The tail calls have two repairs that hide each other. So the test shows the core
 ## Faults that seemed to be noticed
 
 `test/Lower/faults.py` builds the tool with a planted fault again and again in one folder. Cargo took a `build.rs` with a planted fault for the one of the next copies, because theirs was older. So each fault that came later in that folder was "noticed", whatever it was. The tests did not see eight of 142: what a cut-off tail call leaves for the next call, three ways to fill a table that hid each other in one test module, a copy between two kinds of tables that does not fit, stacks that begin in a table that the module changes, and two about exceptions in globals. Each has a test now, and `faults.py` gives each copy a new `build.rs`.
+
+## What it costs
+
+Measured on 2026-12-28 with `tools/sizes.py try FULL TINY`, against the core before it:
+
+| | Minimal | High |
+|---|---:|---:|
+| Tiny | +2,084 | +1,612 |
+| Full | +1,577 | +2,414 |
+
+These are bytes of a download, machine code and metadata, each zipped, for ARM64 with `-Os`. Zip makes each line uncertain by about 3 KB.
+
+A tail call in a circle takes 26 steps and not 24. Its time did not change beyond the noise on .NET, 49 to 55 ns. Nothing in the main loop changed.

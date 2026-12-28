@@ -68,8 +68,10 @@
     (local.set $me (struct.new $box (i32.const 77)))
     (drop (call $resume (call $new (i32.const 2) (local.get $n))))
     (global.set $good (struct.get $box 0 (local.get $me))))
-  ;; A function of its own with some variables, so that no register of the one below still has the owner.
-  (func $give (param $s i32) (local i64 i64 i64 i64 i64 i64) (call $own (local.get $s) (extern.convert_any (struct.new $box (i32.const 0)))))
+  ;; A function of its own with some variables, so that no register of the one below still has the owner. The first object of all has a number such as 2, which stands in many a register, so this one is not the first.
+  (func $give (param $s i32) (local i64 i64 i64 i64 i64 i64)
+    (drop (array.new_default $tasks (i32.const 3000)))
+    (call $own (local.get $s) (extern.convert_any (struct.new $box (i32.const 0)))))
   ;; A small whole number is no object that could go.
   (func (export "number") (param i32) (result i32) (local $s i32)
     (local.set $s (call $new (i32.const 0) (i32.const 9)))
