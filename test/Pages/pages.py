@@ -248,4 +248,7 @@ if not only:
     r = run([sys.executable, "tools/sizes.py", "words", "check"])
     tell("the sizes in the pages", None if r.returncode == 0 else r.stdout)
 print(f"pages: {len(good)} right, {len(bad)} wrong")
+# 300 to 600 MB. When something is wrong they stay, to look at.
+if not bad:
+    shutil.rmtree(out)
 sys.exit(1 if bad else 0)
