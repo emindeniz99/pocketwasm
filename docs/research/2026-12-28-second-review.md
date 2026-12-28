@@ -206,3 +206,106 @@ Keep 2 once more:    m.0(v2,mark checked)  Find(last=1)=none
 ```
 
 **Shown.**
+
+### 11. A script engine that passes for the one of the package changes a global of another module
+
+**What goes wrong.** `Compiled.Use` takes a file for `lua.wasm` when its length and its FNV-1a sum of 64 bits are right, and the comment there says that a file with the sum of another one "gets wrong results, and nothing worse". It gets more: the C# of `FastLua.cs` writes its stack pointer to `s.Globals[q.G0 + 0]`, and `G0` stays 0 when the module has no global of its own (`Compiled.cs:40-42`). The global with the number 0 of the store belongs to whoever made one first.
+
+**Point 1**, and point 4: a module changes what the game gave to another one.
+
+**Where.** `src/WasmCore/Compiled.cs:93-101` and `:116`, `src/WasmCore.Guests/ScriptHost.cs:274-299`. `ScriptHost.Faster` calls `Attach` for each engine, and its comment says that a server can send one.
+
+**What was not done.** No file with the sum of `lua.wasm` was made. The program calls `Compiled.Use` with the length and the sum of its own module, so it shows what follows after the sum, not that the sum can be met. FNV-1a was not made to withstand that: each step can be undone, so two halves of eight free bytes meet after about 2^32 steps each.
+
+**Program.** `guests/run.sh f FILE.wat _initialize:0` (`guests/f/F.cs`). `guests/f/mk.py` writes the module: the types, imports, table, exports and count of functions of `lua.wasm`, a memory without a page, no global, each body `unreachable`, and `_initialize` calls function 127 with zeros. The other module of the store is
+
+```wat
+(module (global $gold (mut i32) (i32.const 1000)) (func (export "gold") (result i32) global.get $gold))
+```
+
+```text
+victim's gold before: 1000
+FastLua.Attach on the file as it is: False
+Compiled.Use with its own length and sum: True
+instance made
+_initialize:0: WasmTrap: out of bounds memory access
+victim's gold after: 984
+```
+
+**Shown** for what follows, **only read** for the sum. Builds with `WASM_COMPILED` and `WASM_FAST_LUA` or `WASM_FAST_JAVASCRIPT`.
+
+### 12. A module makes the game write four million warnings in one frame
+
+**What goes wrong.** Each request that the rules refuse calls `WasiHttp.Refused`, and `WasmBehaviour` makes a `Debug.LogWarning` of each. A `write` to a body that is full is refused for about five steps, so the 20 million steps of one frame give four million lines. The `http` imports are there in each project, also with no server in `Servers`.
+
+**Point 3**: the game is kept busy, and the log grows without an end. `WasmBehaviour.cs:1097-1111` holds the module's own lines to `LinesPerFrame` for this reason; these lines go around it.
+
+**Where.** `src/WasmCore/WasiHttp.cs:286-292`, `unity/Components/WasmBehaviour.cs:816` and `:1033`, `unity/Components/UnityHttp.cs:28`.
+
+**Program.** `http/run.sh a noservers` (`http/a/R.cs`, module `http/a/through.wat`), Tiny:
+
+```text
+Hosts is empty. A request: Denied, sent 0, last line: the server https://api.example.com
+one slice of 20,000,000 steps (Million Steps Per Frame = 20): done False, steps 20000002, Refused called 3999993 times, 398 ms with an empty callback; the line: a body of more than 16000 bytes
+```
+
+**Shown** for the count of calls. What four million `Debug.LogWarning` cost in Unity is **only read**.
+
+### 13. An empty line in the list of servers lets a module name any server
+
+**What goes wrong.** With `""` or `"http://"` in `HttpRules.Hosts`, `Check` takes an empty host and hands `http:///127.0.0.1:18765/secret` on. curl and the parsers of browsers read the first part of the path as the server.
+
+**Point 1**, under a condition: the list must hold an empty entry. Unity's Inspector makes one when a line is added to `Servers` and left blank.
+
+**Where.** `src/WasmCore/WasiHttp.cs:457-463`: nothing asks whether the host has a character.
+
+**Program.** `http/run.sh a empty` (`http/a/Q.cs`), with a server of its own on port 18765 that is on no list:
+
+```text
+transport HttpClient:
+   transport threw UriFormatException: Invalid URI: The hostname could not be parsed.
+   send: 0  url: http:///127.0.0.1:18765/secret
+   state: -4
+transport curl:
+   the server 127.0.0.1:18765, which is on no list, got: GET /secret Host: 127.0.0.1:18765
+   send: 0  url: http:///127.0.0.1:18765/secret
+   state: 200
+   the module read: "secret of another server"
+```
+
+**Shown** with curl 8.5; with .NET's `HttpClient` the request does not leave. In Unity **only read**: `new UnityWebRequest(q.Url, …)` at `UnityHttp.cs:42` stands outside the `try` of `:107`, so if Unity refuses the address as .NET does, the exception comes out of the module's call (point 2), and if it reads it as curl does, the request leaves.
+
+### 14. `RequestsAtOnce` holds for requests that are open, not for requests that are under way
+
+**What goes wrong.** `close` takes a request that was sent out of the count, and nothing tells the transport to stop it. Send, close and send again goes on until `RequestsInMinute`: 30 are under way where the rules say 4.
+
+**Point 3**, small. In Unity each of them can hold up to `BytesReceived`, 1 MB, outside of `BytesHeld` and of `Limits.Bytes` (only read).
+
+**Where.** `src/WasmCore/WasiHttp.cs:362-369` and `:509-516`.
+
+**Program.** `http/run.sh a atonce`:
+
+```text
+RequestsAtOnce = 4. sendclose(100): accepted 30, the transport holds 30 requests without an answer, none was told to stop
+without close: accepted 4
+```
+
+**Shown.**
+
+### 15. After the game stopped a call that stood in `wait`, each later `wait` traps
+
+**What goes wrong.** `waits` stays set when the paused call is stopped. Each `wait` after it ends with "one program waits twice", until an answer comes, the time of the first one is over or the game calls `Clear`.
+
+**Point 4**, small: a stopped call harms what runs later. A game that uses `WasiHttp` itself and calls `Execution.Stop()` gets there; no way through `WasmBehaviour` was found.
+
+**Where.** `src/WasmCore/WasiHttp.cs:380-383`.
+
+**Program.** `http/run.sh a waits`:
+
+```text
+first wait(1 h): done False, waiting True
+  a later wait(1 microsecond), after Update: WasmTrap: one program waits twice
+  a later wait(1 microsecond), after Update: WasmTrap: one program waits twice
+```
+
+**Shown.**
