@@ -5,7 +5,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <App Condition="'$(App)' == ''">1</App>
-    <IntermediateOutputPath>obj/app$(App)/</IntermediateOutputPath>
+    <IntermediateOutputPath>$(BaseIntermediateOutputPath)app$(App)/</IntermediateOutputPath>
     <AssemblyName>joined</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>

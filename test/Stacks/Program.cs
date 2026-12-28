@@ -65,7 +65,7 @@ static class Program
 
     static int Main(string[] a)
     {
-#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS
+#if !WASM_NO_GC && !WASM_NO_EXCEPTIONS || TRANSLATED
         if (a[0] == "official")
         {
             int bad = 0;
@@ -79,6 +79,11 @@ static class Program
                     bad += Official.Run(a[1], slice, a.Length > 2 && a[2] == "why", native);
                 bad += Official.Damage(a[1], a.Length > 2 && a[2] != "why" ? int.Parse(a[2]) : 200, native);
             }
+#if TRANSLATED
+            Owned(new Module(File.ReadAllBytes(Path.Combine(a[1], "owned.wasm"))), true);
+            Console.WriteLine("stacks that belong to objects of a translated module: " + wrong + " wrong");
+            bad += wrong;
+#endif
             return bad > 0 ? 1 : 0;
         }
 #endif
@@ -171,7 +176,11 @@ static class Program
     {
         var store = new Store(limits);
         stacks = new Stacks(store);
-        return new Instance(module, stacks.AddTo(new Imports()), store);
+        Imports imports = stacks.AddTo(new Imports());
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+        Lowered.AddTo(imports);
+#endif
+        return new Instance(module, imports, store);
     }
 
     static void Groups(byte[] file, byte[] relay)
@@ -289,6 +298,11 @@ static class Program
         for (int i = 0; i < 5; i++)
             got += " " + one.Memory.ReadInt(16 + i * 4);
         Check(got == "2222111 10 10 12 0 1", "who wakes up, and why: " + got);
+        call = one.Begin("ends");
+        Check(
+            call.Run(100000) && call.Result == 11 && one.Memory.ReadInt(36) == 0 && one.Memory.ReadInt(40) == 10,
+            "a stack that ended takes no wake-up: " + call.Result
+        );
     }
 #endif
 
@@ -654,29 +668,46 @@ static class Program
         Check(other.Result == 500500, "the other call");
     }
 
-#if !WASM_NO_GC
-    static void Owned(Module module)
+#if !WASM_NO_GC || TRANSLATED
+    // small: the module is one of tools/lower, whose collector lets more stacks wait.
+    static void Owned(Module module, bool small = false)
     {
         foreach (long slice in new[] { long.MaxValue / 4, 7 })
         {
-            Instance one = Make(module, out Stacks stacks, new Limits { Bytes = 2 << 20, Fuel = 1L << 40 });
+            Instance one = Make(
+                module,
+                out Stacks stacks,
+                new Limits { Bytes = small ? 16 << 20 : 2 << 20, Fuel = 1L << 40 }
+            );
             long result(string name, int n)
             {
                 Execution call = one.Begin(name, n);
                 while (!call.Run(slice)) { }
                 return call.Result;
             }
+            // The first one of all, so it has the number that a new stack would get.
+            Check(result("waits", small ? 9000 : 1000) == 78, "one that waits for another");
             Check(result("many", 100000) == 100000, "stacks that live as long as an object");
             Check(
-                ((Global)one.Export("highest")).Value < 200,
+                ((Global)one.Export("highest")).Value < (small ? 5000 : 200),
                 "stacks that nobody has: " + ((Global)one.Export("highest")).Value
             );
             Check(result("number", 0) == 9001, "one that belongs to a number");
-            Check(result("waits", 1000) == 77, "one that waits for another");
+#if !WASM_NO_GC
             one.Store.Collect();
+#endif
+            if (small)
+            {
+                // The collector of a translated module knows its own objects only, so this stack stays.
+                int number = (int)one.Call("owns", one.Store.Reference("an object of C#"));
+                one.Call("lower.collect");
+                Check(one.Call("goes", number) == 77002, "a stack that belongs to an object of C#");
+            }
             Check(result("many", 1000) == 1000, "after a collection between two calls");
             stacks.Stop();
+#if !WASM_NO_SNAPSHOTS
             Check(one.Save().Length > 0, "all are gone");
+#endif
         }
     }
 #endif

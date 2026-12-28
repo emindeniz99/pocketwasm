@@ -1,4 +1,4 @@
-// smith SEED COUNT [plain|objects|memories|every]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, without the optional ones, or with garbage collection too, or with that and all kinds of memories. One line each: the module in base64, its imports, its exported functions.
+// smith SEED COUNT [plain|first|objects|memories|every]: random valid modules of wasm-smith with all parts of WebAssembly that the core has, without the optional ones, of version 1.0 only, or with garbage collection too, or with that and all kinds of memories. One line each: the module in base64, its imports, its exported functions.
 // Imports, with ";" between: f:PARAMS:RESULTS, g:TYPE:MUTABLE, t:TYPE:MIN:MAX, m:MIN:MAX, x:PARAMS. Exports: PARAMS:RESULTS. The letters are those of the core: i l f d v r e x.
 use base64::Engine;
 use wasmparser::*;
@@ -60,7 +60,9 @@ fn main() {
         }
         return;
     }
-    let (seed, count, plain) = (a[1].parse::<u64>().unwrap(), a[2].parse::<usize>().unwrap(), a.get(3).map_or(false, |x| x == "plain"));
+    let (seed, count, plain) = (a[1].parse::<u64>().unwrap(), a[2].parse::<usize>().unwrap(), a.get(3).map_or(false, |x| x == "plain" || x == "first"));
+    // first: only what WebAssembly 1.0 has, and several results, for the interpreter that is proven.
+    let first = a.get(3).map_or(false, |x| x == "first");
     // every: also what only wasmtime has and V8 does not, relaxed SIMD, wide arithmetic, pages of one byte and compact imports.
     let every = a.get(3).map_or(false, |x| x == "every");
     let memories = every || a.get(3).map_or(false, |x| x == "memories");
@@ -72,8 +74,8 @@ fn main() {
         let bytes: Vec<u8> = (0..size).map(|_| random.next() as u8).collect();
         let c = wasm_smith::Config {
             simd_enabled: !plain, exceptions_enabled: !plain, tail_call_enabled: !plain, relaxed_simd_enabled: every, threads_enabled: false, memory64_enabled: memories, gc_enabled: objects, custom_page_sizes_enabled: every,
-            wide_arithmetic_enabled: every, shared_everything_threads_enabled: false, compact_imports_enabled: every, extended_const_enabled: true, reference_types_enabled: true, multi_value_enabled: true, bulk_memory_enabled: true,
-            sign_extension_ops_enabled: true, saturating_float_to_int_enabled: true, canonicalize_nans: true, max_memories: if memories { 4 } else { 1 }, max_memory64_bytes: 1 << 20, max_memory32_bytes: 1 << 20, memory_max_size_required: true, max_table_elements: 200, table_max_size_required: true,
+            wide_arithmetic_enabled: every, shared_everything_threads_enabled: false, compact_imports_enabled: every, extended_const_enabled: !first, reference_types_enabled: !first, multi_value_enabled: true, bulk_memory_enabled: !first,
+            sign_extension_ops_enabled: !first, saturating_float_to_int_enabled: !first, canonicalize_nans: true, max_memories: if memories { 4 } else { 1 }, max_memory64_bytes: 1 << 20, max_memory32_bytes: 1 << 20, memory_max_size_required: true, max_table_elements: 200, table_max_size_required: true,
             max_imports: 8, min_funcs: 4, max_funcs: 16, max_instructions: 3000, export_everything: random.next() % 8 != 0, disallow_traps: random.next() % 2 == 0, ..Default::default()
         };
         let mut u = arbitrary::Unstructured::new(&bytes);

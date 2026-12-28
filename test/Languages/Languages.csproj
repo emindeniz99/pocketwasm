@@ -6,7 +6,7 @@
     <AssemblyName>languages</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
-    <IntermediateOutputPath Condition="'$(Ticks)' != ''">obj/$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
+    <IntermediateOutputPath Condition="'$(Ticks)' != ''">$(BaseIntermediateOutputPath)$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
   </PropertyGroup>
   <ItemGroup>
     <Compile Remove="programs/**" />

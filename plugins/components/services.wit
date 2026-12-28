@@ -24,7 +24,7 @@ interface async-raw {
     sleep: async func(nanoseconds: s64);
 }
 
-// The functions of host/WasiHttp.cs. An error is a number below 0: the place in the error-code of wasi:http, plus one.
+// The functions of src/WasmCore/WasiHttp.cs. An error is a number below 0: the place in the error-code of wasi:http, plus one.
 interface http {
     open: func() -> s32;
     write: func(request: s32, bytes: list<u8>) -> s32;

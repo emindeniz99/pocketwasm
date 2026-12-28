@@ -8,7 +8,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <!-- Only this program, as csc.rsp of a Unity project does it: the engine has its own assembly. -->
     <CheckForOverflowUnderflow>$(Checked)</CheckForOverflowUnderflow>
-    <IntermediateOutputPath Condition="'$(Checked)' != ''">obj/checked/</IntermediateOutputPath>
+    <IntermediateOutputPath Condition="'$(Checked)' != ''">$(BaseIntermediateOutputPath)checked/</IntermediateOutputPath>
     <NoWarn>$(NoWarn);GUEST002</NoWarn>
   </PropertyGroup>
   <ItemGroup>

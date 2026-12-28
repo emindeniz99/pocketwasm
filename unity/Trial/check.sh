@@ -20,7 +20,7 @@ echo "compiles with Unity's assemblies, as a player and in the editor"
 
 # The app and its stand-in as one program, with the package as a DLL beside it, as in a game.
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; csc "$dll" -target:library "-define:$defines" "-out:$dll/WasmCore.dll" $(sources "$package/Runtime")
-{ echo "-define:$defines;TRIAL"; echo "-main:StandIn"; echo "-analyzer:$package/Runtime/Analyzers/WasmCore.Guests.Generator.dll"; echo "$package/Components/WasmFile.cs"; echo "$here/StandIn.cs"; echo "$here/../Check/UnityStub.cs"; sources "$app" | grep -v /Editor/; } > "$dll/app.rsp"
+{ echo "-define:$defines;TRIAL"; echo "-main:StandIn"; echo "-analyzer:$package/Runtime/Analyzers/WasmCore.Guests.Generator.dll"; sources "$package/Components" | grep -v -e /Checks.cs -e /Tooltip.cs; echo "$here/StandIn.cs"; echo "$here/../Check/UnityStub.cs"; sources "$app" | grep -v /Editor/; } > "$dll/app.rsp"
 program="$(OPT=-O3 il2cpp trial "$dll" "@$dll/app.rsp" Experimental)"; mkdir "$work/run"; cp -r "$program/Data" "$work/run/"
 report="$work/run/persistent/trial"
 # As much stack as the main thread of iOS has. A thread gets the same: IL2CPP asks for another size on iOS only.

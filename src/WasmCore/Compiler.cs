@@ -165,6 +165,9 @@ namespace WasmCore
 #if !WASM_NO_SIMD
                 wide |= t == Type.V128;
 #endif
+                // Before the next group, which can be wrong when nobody asked the validator.
+                if (all > 50000)
+                    break;
             }
             if (all > 50000)
                 Fail.Limit("more than 50,000 variables");
@@ -395,7 +398,8 @@ namespace WasmCore
                     case Op.LocalTee:
                         if ((uint)X >= (uint)count)
                             Fail.Invalid("unknown local");
-                        if (X >= Cell.Far)
+                        // Not in the attempt that finds out that there are so many: its lists end before.
+                        if (far && X >= Cell.Far)
                             X += 4;
                         if (op == Op.LocalGet)
                             Variable(X);

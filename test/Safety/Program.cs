@@ -6,7 +6,6 @@
 // Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only. Ends with 1 when something is wrong.
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Threading;
@@ -67,7 +66,7 @@ static class Program
                 step = "read";
             long before = GC.GetTotalMemory(true),
                 most;
-            var w = Stopwatch.StartNew();
+            var w = Watch.StartNew();
             long read = 0;
             object keep = null;
             bool good = kind == null;
@@ -1409,6 +1408,28 @@ static class Program
         Check(m.Grow(2) == -1 && store.BytesUsed == used && m.Grow(1) == 4, "past the limit of the store");
         Check(store.BytesUsed == used + 65536, "a page counts whole: " + (store.BytesUsed - used));
 
+        // f(n) calls itself n times: its registers grow, and a game that asks sees them. The calls themselves take 12 bytes each, 98,304 at most here. With WASM_COMPILED and WASM_SWITCHING they are there from the start.
+#if !WASM_COMPILED && !WASM_SWITCHING
+        var deep = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Function(0, null, 0x20, 0, 0x04, 0x40, 0x20, 0, 0x41, 1, 0x6B, 0x10, 0, 0x1A, 0x0B, 0x20, 0)
+                    .Export("f", 0, 0)
+                    .Bytes()
+            ),
+            null,
+            new Store()
+        );
+        deep.Call("f", 1);
+        used = deep.Store.BytesUsed;
+        deep.Call("f", 5000);
+        Check(
+            deep.Store.BytesUsed - used >= 150000,
+            "registers for 5,000 calls count: " + (deep.Store.BytesUsed - used)
+        );
+#endif
+
         // The work grows with the memory, so a module pays for it.
         limits = new Limits { Bytes = 1L << 30, Fuel = 5000 };
         store = new Store(limits);
@@ -2610,7 +2631,7 @@ static class Program
 #endif
         byte[] m1 = Adds(5, 7);
         one.Memory.Write(1000, m1);
-        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var clock = Watch.StartNew();
         Check(End(() => one.Call("twice", 1000, m1.Length, 7)) == "Limit", "a module that joins without end");
         Check(
             clock.ElapsedMilliseconds < 3000,
@@ -5265,7 +5286,7 @@ static class Program
         );
 #if WASM_PROPOSALS && !WASM_NO_GC
         byte[] names = Join(0, U(400000), Repeat(400000, 5, 0));
-        var reading = Stopwatch.StartNew();
+        var reading = Watch.StartNew();
         string listed = End(() => new Module(Join(new Build().Type().Bytes(), 14, U(names.Length), names)));
         Check(
             listed == "returned" && reading.ElapsedMilliseconds < MostMilliseconds,
@@ -5771,7 +5792,7 @@ static class Program
         for (int n = 0; n < count; n++)
         {
             byte[] b = Hurt((byte[])modules[random.Next(modules.Count)].Clone(), random);
-            var w = Stopwatch.StartNew();
+            var w = Watch.StartNew();
             string step = "read";
             try
             {

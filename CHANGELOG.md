@@ -21,8 +21,11 @@ There is no release yet. The first one will have:
 - `Load()` of the Unity component starts it from the front, also after an error. A download ends with its object, keeps to its limit while the object is off, and is asked for again when the app comes back to the front.
 - The message of a `ScriptError` begins with the place in the script, in JavaScript too: `shop:2:8: TypeError: not a function`. Code that compares the whole message has to look for its end.
 - [A live game](docs/live-game.md): what can go wrong, check lists, and a kit to copy for plugins. A switch on your server turns one or all off, a new version goes to 1, 10 and 100 percent, a version that fails twice is left alone, and reports come home.
-- *Tiny* has all that a game can miss only after its release: files for programs, modules that `tools/lower` translated, and the place of an error. [What a server can bring later, part by part](unity/settings.md#what-a-server-can-bring-later). *Full* runs translated modules too; `WASM_NO_LOWERED` takes them out.
+- A new project gets *Tiny*. *Tiny* has all that a game can miss only after its release: files for programs, modules that `tools/lower` translated, and the place of an error. [What a server can bring later, part by part](unity/settings.md#what-a-server-can-bring-later). *Full* runs translated modules too; `WASM_NO_LOWERED` takes them out.
 - The Unity component gives each module what a program wants of any game: the Console, the time, random bytes and stacks.
+- A plugin asks a server by itself over `wasi:http`, and only the servers that the game lists: *Servers* of the Unity component, or `HttpRules.Hosts`. It is in the package now, with a tick of its own, *Requests of modules*.
+- A function that an app does not have answers with -52 for the modules `app` and `http`, and for your own with `Imports.AddUnknown`. A plugin of a later day can try and take another way. [What stays for the life of an app](docs/doors.md).
+- `Module.Parts` says what an app can run, and `tools/lower -for` makes the file for it.
 - `plugins/languages/alone` puts WASI and what Java, Dart, MoonBit and OCaml want of their host into a plugin. The game needs no C# for the language.
 - A program that opens files needs the tick *Files for programs* in Unity. The component says in a development build when a program ended and wanted a file. [A script that gives it a folder](unity/settings.md#files-of-a-program).
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
@@ -43,6 +46,8 @@ There is no release yet. The first one will have:
 - A hero that Unity has destroyed is null for scripts and plugins, as in C#, and a guest that still has it hears that the game has destroyed it.
 - A saved state of a script engine knows the classes of the game: after an update of the app with other members, `SavedStart` starts anew by itself. A whole number of a Lua or Python script is a `long` in C#.
 - A tool that changes modules with garbage collection, exceptions or SIMD into ones that an app without these parts runs, for plugins in Kotlin, Java, Dart, OCaml and MoonBit too, with a tick in the Unity package.
+- The same tool takes programs that were built for threads, modules with stack switching, and `memory.discard`. A small app runs them on one thread, waits included, without the define `WASM_ATOMICS`.
+- The Unity component gives a plugin the functions of `Stacks` when it imports them, so one that brings tasks needs no code in the game.
 - C# for ready programs from npm: SQLite, HarfBuzz, Yoga, Rapier, Recast, zstd, Markdown. `Memory.Grow` gives a module more memory, which programs of Emscripten ask their host for.
 - Events in TypeScript, with a panel for designers: windows made of parts, prices on their buttons, things in the scene, ads and reminders behind a touch, and signed orders that nobody on the way can change. Each event runs also on the smallest build of the engine, and a team can see what failed on phones and take an event back.
 - Each template asks who gets the event: level, days since the first start, bought before or not, countries. The treasure is there once.

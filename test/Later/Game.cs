@@ -15,6 +15,11 @@ namespace LaterTests
     {
         readonly Store store = new Store(new Limits { Fuel = 20000000000, Bytes = 400 << 20 });
         readonly Services services;
+
+        // Whom a plugin may ask, and who answers. In a game of Unity the component does it, with the field Servers.
+        readonly WasiHttp http = new WasiHttp(new HttpRules { Hosts = new[] { "later.example" } }, (request, answer) =>
+            answer(new HttpAnswer { Status = 200, Body = Encoding.UTF8.GetBytes(request.Method + " " + request.Url) })
+        );
         readonly StringBuilder said = new StringBuilder();
         readonly Stopwatch clock = Stopwatch.StartNew();
 
@@ -32,7 +37,16 @@ namespace LaterTests
         /// <param name="between">Another module of the server that stands between the plugin and the game, or null.</param>
         /// <param name="files">The file system, which comes from the server too.</param>
         /// <param name="folder">Where the plugin may keep files.</param>
-        public Game(byte[] file, string name, byte[] between, byte[] files, string folder, string[] arguments)
+        /// <param name="asks">Whether it may ask servers. Without it the game is one that has no requests.</param>
+        public Game(
+            byte[] file,
+            string name,
+            byte[] between,
+            byte[] files,
+            string folder,
+            string[] arguments,
+            bool asks
+        )
         {
             Directory.CreateDirectory(folder);
             services = new Services
@@ -45,6 +59,8 @@ namespace LaterTests
             };
             var imports = new Imports { MissingFunctionsTrap = true };
             services.AddTo(imports);
+            if (asks)
+                http.AddTo(imports);
             new Stacks(store).AddTo(imports);
             Lowered.AddTo(imports);
             Own(imports);
@@ -118,10 +134,14 @@ namespace LaterTests
                     numbers.Add((long)one);
             Execution call = plugin.Begin(name, numbers.ToArray());
             // A frame has a million steps, and what waits gets its answer in the next one.
+            int idle = 0;
             while (!call.Run(1000000))
                 if (call.IsWaiting)
                 {
-                    if (waits.Count == 0)
+                    http.Update();
+                    if (!call.IsWaiting)
+                        continue;
+                    if (clock.Elapsed.TotalSeconds > 60)
                         throw new InvalidOperationException("it waits for nothing");
                     // The time until the next frame.
                     Thread.Sleep(1);

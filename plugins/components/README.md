@@ -2,7 +2,7 @@
 
 Each of the two is a component that stands between a program and the class `Services` of the game. The program gets the interfaces of `wasi:cli`, `wasi:clocks`, `wasi:random` and `wasi:filesystem`, and with 0.2 `wasi:io`. A game can download them with the first program that needs them. [docs/components.md](../../docs/components.md) shows the C#.
 
-`wasi2http.wasm` is `wasi2.wasm` with `wasi:http`, because a body there is a stream of the same `wasi:io`. `http3.wasm` stands beside `wasi3.wasm` and is for `wasi:http` 0.3. Both need [host/WasiHttp.cs](host/WasiHttp.cs) in the game.
+`wasi2http.wasm` is `wasi2.wasm` with `wasi:http`, because a body there is a stream of the same `wasi:io`. `http3.wasm` stands beside `wasi3.wasm` and is for `wasi:http` 0.3. Both need the class `WasiHttp` of the package, and get `HTTP-request-denied` from an app without it.
 
 All four lie in [made](made), with the converter. `./build.sh wasi2 wasi2.wasm` makes the first one; `wasi3`, `wasi2http` and `http3` are the other names. You need clang with lld and [wasm-tools](https://github.com/bytecodealliance/wasm-tools) 1.264. The script fetches the official interfaces from [WebAssembly/WASI](https://github.com/WebAssembly/WASI) at versions 0.2.12 and 0.3.3.
 

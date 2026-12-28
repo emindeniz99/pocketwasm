@@ -7,16 +7,37 @@ known = {l.split(" | ")[0][6:]: l for l in open(known_file) if l.startswith("fil
 cases = sorted(c for c in os.listdir(folder) if os.path.isdir(f"{folder}/{c}") and os.environ.get("CASE", "") in c and any(f.endswith(".wit") for f in os.listdir(f"{folder}/{c}")))
 run = lambda *a, **k: subprocess.run(a, capture_output=True, text=True, **k)
 
+def types_of_typescript():
+    """All cases in as many processes as there are cores."""
+    parts = [cases[i::4] for i in range(4)]
+    with ThreadPoolExecutor(4) as pool:
+        all_of_them = pool.map(lambda part: run("node", os.path.dirname(os.path.abspath(__file__)) + "/types.mjs", folder, *part), parts)
+        return {case: lines for r in all_of_them for case, lines in json.loads(r.stdout or sys.exit(r.stderr)).items()}
+
+def types_of_python():
+    """All cases at once: each folder is a root of its own, with its own names that all files know."""
+    if "PYRIGHT" not in os.environ: return {}
+    said = {}
+    for case in cases:
+        here = f"{folder}/{case}"
+        files = os.listdir(here)
+        os.makedirs(f"{folder}.py/{case}", exist_ok=True)
+        for f in files:
+            if f.endswith(".pyi"): open(f"{folder}.py/{case}/{f}", "w").write(open(f"{here}/{f}").read())
+        # A script takes the root and each type by its name.
+        names = [m for f in files if f.endswith(".pyi") for m in re.findall(r"^(class )?([^\W_]\w*)(?:: (typing\.TypeAlias|TypeAlias)|: _|\(|:$)", open(f"{here}/{f}").read(), re.M)]
+        open(f"{folder}.py/{case}/use.py", "w").write("".join(f"def f{i}(x: {n}): return x\n" if is_class or is_type else f"print({n})\n" for i, (is_class, n, is_type) in enumerate(names)))
+    json.dump({"executionEnvironments": [{"root": case} for case in cases]}, open(f"{folder}.py/pyrightconfig.json", "w"))
+    r = run("node", os.environ["PYRIGHT"], "-p", f"{folder}.py", "--outputjson")
+    for one in json.loads(r.stdout)["generalDiagnostics"]:
+        said.setdefault(os.path.relpath(one["file"], f"{folder}.py").split("/")[0], []).append(os.path.basename(one["file"]) + ":" + str(one["range"]["start"]["line"] + 1) + " " + one["message"].split("\n")[0])
+    return said
+
 def of(case):
     here, said = f"{folder}/{case}", {}
     files = os.listdir(here)
-    ts = [f"{here}/{f}" for f in files if f.endswith(".d.ts")]
-    for name, libs in ("TypeScript", "es2022"), ("TypeScript with a browser's types", "es2022,dom"):
-        config = f"{here}/{libs.replace(',', '-')}.json"
-        json.dump({"compilerOptions": {"strict": True, "noEmit": True, "target": "es2022", "lib": libs.split(","), "types": []}, "files": ts}, open(config, "w"))
-        r = run("node", os.environ["TSC"], "-p", config)
-        lines = [re.sub(r"^.*?/([^/]*\.d\.ts)", r"\1", l) for l in r.stdout.split("\n") if "error TS" in l]
-        # The second one only says what the first one did not.
+    # The second one only says what the first one did not.
+    for name, lines in zip(("TypeScript", "TypeScript with a browser's types"), typescript[case]):
         if lines and "TypeScript" not in said: said[name] = "; ".join(lines[:3])
     if "LUALS" in os.environ:
         os.makedirs(f"{here}/lua", exist_ok=True)
@@ -28,16 +49,7 @@ def of(case):
             found = json.load(open(f"{here}/lua-log/check.json"))
             lines = [str(one["range"]["start"]["line"] + 1) + " " + one["message"].split("\n")[0] for v in (found.values() if isinstance(found, dict) else []) for one in v]
             if lines: said["Lua"] = "; ".join(lines[:3])
-    if "PYRIGHT" in os.environ:
-        os.makedirs(f"{here}/py", exist_ok=True)
-        for f in files:
-            if f.endswith(".pyi"): open(f"{here}/py/{f}", "w").write(open(f"{here}/{f}").read())
-        # A script takes the root and each type by its name.
-        names = [m for f in files if f.endswith(".pyi") for m in re.findall(r"^(class )?([^\W_]\w*)(?:: (typing\.TypeAlias|TypeAlias)|: _|\(|:$)", open(f"{here}/{f}").read(), re.M)]
-        open(f"{here}/py/use.py", "w").write("".join(f"def f{i}(x: {n}): return x\n" if is_class or is_type else f"print({n})\n" for i, (is_class, n, is_type) in enumerate(names)))
-        r = run("node", os.environ["PYRIGHT"], "-p", f"{here}/py", "--outputjson")
-        lines = [os.path.basename(one["file"]) + ":" + str(one["range"]["start"]["line"] + 1) + " " + one["message"].split("\n")[0] for one in json.loads(r.stdout)["generalDiagnostics"]]
-        if lines: said["Python"] = "; ".join(lines[:3])
+    if python.get(case): said["Python"] = "; ".join(python[case][:3])
     if os.path.exists(f"{here}/c/guest.c"):
         r = run(os.environ["WASI"] + "/bin/clang", "--target=wasm32-wasip1", "-w", "-c", "-o", f"{here}/c/guest.o", f"{here}/c/guest.c")
         lines = [l.split("error: ", 1)[1] for l in r.stderr.split("\n") if "error: " in l]
@@ -65,7 +77,7 @@ def kotlin():
     if r.returncode and not said: said[cases[0]] = ["the compiler ends with " + r.stderr[-300:]]
     return {c: "; ".join(l[:3]) for c, l in said.items()}
 
-kotlin_said = kotlin()
+typescript, python, kotlin_said = types_of_typescript(), types_of_python(), kotlin()
 wrong = expected = count = 0
 with ThreadPoolExecutor(4) as pool:
     for case, said in pool.map(of, cases):

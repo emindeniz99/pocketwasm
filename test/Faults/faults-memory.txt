@@ -41,6 +41,6 @@ src/WasmCore.Guests/GuestMemory.cs
 > objects[number & objects.Length - 1] = o; count++; places.Add(o, number); count--;
 
 what a component keeps grows before the list of free numbers
-plugins/components/host/ComponentTasks.cs
-< Array.Resize(ref next, i * 2); Array.Resize(ref things, i * 2);
-> Array.Resize(ref things, i * 2); Array.Resize(ref next, i * 2);
+src/WasmCore.Components/Tasks.cs
+< Array.Resize(ref free, i * 2); Array.Resize(ref items, i * 2);
+> Array.Resize(ref items, i * 2); Array.Resize(ref free, i * 2);

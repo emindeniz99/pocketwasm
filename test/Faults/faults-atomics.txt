@@ -127,12 +127,12 @@ Atomics.cs
 
 notify wakes the last one first
 Atomics.cs
-< p.Turn < first.Turn
-> p.Turn > first.Turn
+< Pending last = asleep;
+> Pending last = null; p.Next = asleep;
 
-notify does not see a waiting call whose place another one took
+only one call can wait
 Atomics.cs
-< first = Sooner(first, apart[i].Waits, memory, at);
+< last.Next = p;
 > ;
 
 notify takes places outside of the memory
@@ -147,8 +147,8 @@ Atomics.cs
 
 notify wakes who waits at another place
 Atomics.cs
-< && p.Place == at && p.Results
-> && p.Results
+< && p.Place == at && (uint)woken
+> && (uint)woken
 
 a wait never times out
 Atomics.cs
@@ -182,8 +182,8 @@ Atomics.cs
 
 a wait without time waits
 Atomics.cs
-< if (time == 0)
-> if (time == -2)
+< return time == 0 ? 2
+> return time == -2 ? 2
 
 a wait in a call that cannot stop goes on
 Atomics.cs
@@ -227,12 +227,17 @@ Pause.cs
 
 a call whose time is over takes a wake-up
 Atomics.cs
-< Look(p); bool sleeps
-> bool sleeps
+< Look(p);
+> ;
 
-a stack that sleeps is not woken
-Atomics.cs
-< first = Sooner(first, stacks[i].Waits, memory, at);
+a call that was stopped is woken
+Pause.cs
+< x.Waits?.End();
+> ;
+
+a stack that ended is woken
+Stacks.cs
+< one.Waits?.End();
 > ;
 
 the next instance takes the code that calls the waiter of another store

@@ -201,7 +201,7 @@ impl<'m, 'a> Body<'m, 'a> {
         (f, places)
     }
 
-    pub fn set_globals(&mut self, g: usize) { for g in self.m.plan.globals[g].to.clone().into_iter().rev() { self.i(I::GlobalSet(g)) } }
+    pub fn set_globals(&mut self, g: usize) { if let (true, ValType::Ref(r)) = (self.m.plan.globals[g].outer, self.m.plan.globals[g].ty) { self.outside(r) } for g in self.m.plan.globals[g].to.clone().into_iter().rev() { self.i(I::GlobalSet(g)) } }
     pub fn show(&mut self, g: u32) {
         let Some(&to) = self.m.plan.shown.get(&g) else { return };
         let g = &self.m.plan.globals[g as usize];
@@ -680,7 +680,12 @@ impl<'m, 'a> Body<'m, 'a> {
                 }
             }
             O::Throw { tag_index } => {
-                for s in self.m.plan.tag_slots[tag_index as usize].clone().into_iter().rev() { let g = self.m.payload(s); self.i(I::GlobalSet(g)) }
+                let own = self.m.plan.tag_slots[tag_index as usize].clone();
+                for &s in own.iter().rev() { let g = self.m.payload(s); self.i(I::GlobalSet(g)) }
+                if self.m.plan.keeps {
+                    // What stands there from another exception may be gone long ago, and the collector would follow it.
+                    for s in 0..self.m.plan.payload.len() { if self.m.plan.payload_references[s] && !own.contains(&s) { let g = self.m.payload(s); self.n(0); self.i(I::GlobalSet(g)) } }
+                }
                 let n = self.m.tag_number(tag_index);
                 self.i(n);
                 let t = self.m.tag();
@@ -767,7 +772,11 @@ impl<'m, 'a> Body<'m, 'a> {
             O::LocalGet { local_index } => self.variables(local_index as usize, 0),
             O::LocalSet { local_index } => self.variables(local_index as usize, 1),
             O::LocalTee { local_index } => self.variables(local_index as usize, 2),
-            O::GlobalGet { global_index } => for g in self.m.plan.globals[global_index as usize].to.clone() { self.i(I::GlobalGet(g)) },
+            O::GlobalGet { global_index } => {
+                for g in self.m.plan.globals[global_index as usize].to.clone() { self.i(I::GlobalGet(g)) }
+                let g = &self.m.plan.globals[global_index as usize];
+                if let (true, ValType::Ref(r)) = (g.outer, g.ty) { self.inside(r) }
+            }
             O::GlobalSet { global_index } => { self.set_globals(global_index as usize); self.show(global_index) }
 
             O::RefNull { hty } => self.nothing(hty),
@@ -1003,7 +1012,27 @@ impl<'m, 'a> Body<'m, 'a> {
                     self.range(&I::GlobalGet(dg), &di, &n, 2); self.range(&I::GlobalGet(sg), &si, &n, 2); self.shifted(&n, 2);
                     self.i(I::MemoryCopy { src_mem: 0, dst_mem: 0 });
                 }
-                _ => fail("a copy between two kinds of tables is not known here"),
+                (to, from) => {
+                    // One is an array of the module, and the other one the engine's.
+                    let (table, array) = (to.0.or(from.0).unwrap(), to.1.or(from.1).unwrap());
+                    let n = self.take(V::I32); let si = self.take(V::I32); let di = self.take(V::I32);
+                    let (i, j) = if to.0.is_some() { (&di, &si) } else { (&si, &di) };
+                    // A copy onto itself looks only whether the places are there.
+                    self.put(i); self.put(i); self.put(&n); self.i(I::TableCopy { src_table: table, dst_table: table });
+                    let (at, k) = (self.spare(V::I32), self.spare(V::I32));
+                    self.range(&I::GlobalGet(array), j, &n, 2); self.i(I::LocalSet(at));
+                    self.put(&n); self.i(I::LocalSet(k));
+                    let r = self.m.plan.tables[dst_table as usize].ty.element_type;
+                    let empty = wasm_encoder::BlockType::Empty;
+                    self.i(I::Block(empty)); self.i(I::Loop(empty));
+                    self.get(k); self.i(I::I32Eqz); self.i(I::BrIf(1));
+                    self.get(k); self.n(1); self.i(I::I32Sub); self.i(I::LocalSet(k));
+                    if to.0.is_some() { self.put(i); self.get(k); self.i(I::I32Add) }
+                    self.get(at); self.get(k); self.n(2); self.i(I::I32Shl); self.i(I::I32Add);
+                    if to.0.is_some() { self.i(I::I32Load(mem(0, 2))); self.outside(r); self.i(I::TableSet(table)) }
+                    else { self.put(i); self.get(k); self.i(I::I32Add); self.i(I::TableGet(table)); self.inside(r); self.i(I::I32Store(mem(0, 2))) }
+                    self.i(I::Br(0)); self.i(I::End); self.i(I::End);
+                }
             },
             O::TableInit { elem_index, table } => match self.table(table) {
                 (Some(t), _) => self.i(I::TableInit { elem_index: elem_index + self.m.element_shift, table: t }),
@@ -1039,6 +1068,19 @@ impl<'m, 'a> Body<'m, 'a> {
                 self.moved(mem, &d); self.put(&x); self.short(&n, long);
                 self.i(I::MemoryFill(0));
             }
+            O::MemoryDiscard { mem } => {
+                // Whole pages: the first one from its start, the last one to its end. Memories have whole pages, so there is room.
+                let long = self.wide(mem);
+                let n = self.take(self.address(mem)); let d = self.take(self.address(mem));
+                self.part(mem, &d, &n, long);
+                let page = 1i32 << self.m.plan.memories[mem as usize].ty.page_size_log2.unwrap_or(16);
+                let from = self.spare(V::I32);
+                self.moved(mem, &d); self.i(I::LocalTee(from)); self.n(-page); self.i(I::I32And);
+                self.n(0);
+                self.get(from); self.short(&n, long); self.i(I::I32Add); self.n(page - 1); self.i(I::I32Add); self.n(-page); self.i(I::I32And);
+                self.get(from); self.n(-page); self.i(I::I32And); self.i(I::I32Sub);
+                self.i(I::MemoryFill(0));
+            }
             O::MemoryInit { data_index, mem } => {
                 let n = self.take(V::I32); let x = self.take(V::I32); let d = self.take(self.address(mem));
                 self.part(mem, &d, &n, false);
@@ -1057,9 +1099,90 @@ impl<'m, 'a> Body<'m, 'a> {
             O::I64Sub128 => self.function("sub128"),
             O::I64MulWideS => self.function("mul_wide_s"),
             O::I64MulWideU => self.function("mul_wide_u"),
+            O::AtomicFence { .. } => {}
+            O::MemoryAtomicNotify { .. } | O::MemoryAtomicWait32 { .. } | O::MemoryAtomicWait64 { .. } => self.wait(op),
             _ if self.vector.is_some() => self.vector(op),
-            _ => if access(op).is_some() { self.access(op) } else { self.plain(op) },
+            _ => if access(op).is_some() { self.access(op) } else if let Some((kind, form, m)) = atomic(op) { self.atomic(kind, form, &m) } else { self.plain(op) },
         }
+    }
+
+    /// The place of an atomic access, which traps when it is not a multiple of its size. The memories of the module begin at multiples of 65,536.
+    fn aligned(&mut self, m: &wasmparser::MemArg, size: u32) -> I<'a> {
+        let at = self.place(m, size);
+        if size > 1 {
+            self.put(&at);
+            let more = m.offset as u32 & (size - 1);
+            if more > 0 { self.n(more as i32); self.i(I::I32Add) }
+            self.n(size as i32 - 1); self.i(I::I32And); self.trap_if()
+        }
+        at
+    }
+
+    /// An atomic load, store or change. A store of the core runs one thing at a time, so it is as good as the ordinary ones in a row.
+    fn atomic(&mut self, kind: u32, form: usize, m: &wasmparser::MemArg) {
+        // Whole, and then as many bits as the name says, without sign.
+        let (t, log) = [(V::I32, 2), (V::I64, 3), (V::I32, 0), (V::I32, 1), (V::I64, 0), (V::I64, 1), (V::I64, 2)][form];
+        let long = t == V::I64;
+        let new = if kind > 0 { Some(self.take(t)) } else { None };
+        let expected = if kind == 8 { Some(self.take(t)) } else { None };
+        let at = self.aligned(m, 1 << log);
+        let a = self.piece(m, 0, log);
+        let load = match form { 0 => I::I32Load(a), 1 => I::I64Load(a), 2 => I::I32Load8U(a), 3 => I::I32Load16U(a), 4 => I::I64Load8U(a), 5 => I::I64Load16U(a), _ => I::I64Load32U(a) };
+        let store = match form { 0 => I::I32Store(a), 1 => I::I64Store(a), 2 => I::I32Store8(a), 3 => I::I32Store16(a), 4 => I::I64Store8(a), 5 => I::I64Store16(a), _ => I::I64Store32(a) };
+        let Some(new) = new else { self.put(&at); return self.i(load) };
+        if kind == 1 { self.put(&at); self.put(&new); return self.i(store) }
+        let old = self.spare(t);
+        self.put(&at); self.i(load); self.i(I::LocalSet(old));
+        if let Some(e) = expected {
+            self.put(&e);
+            if form > 1 { let mask = (1u64 << (8 << log)) - 1; if long { self.i(I::I64Const(mask as i64)); self.i(I::I64And) } else { self.n(mask as i32); self.i(I::I32And) } }
+            self.get(old); self.i(if long { I::I64Eq } else { I::I32Eq });
+            self.i(I::If(wasm_encoder::BlockType::Empty)); self.put(&at); self.put(&new); self.i(store); self.i(I::End);
+            return self.get(old)
+        }
+        self.put(&at);
+        if kind < 7 { self.get(old) }
+        self.put(&new);
+        match (kind, long) {
+            (2, false) => self.i(I::I32Add), (3, false) => self.i(I::I32Sub), (4, false) => self.i(I::I32And), (5, false) => self.i(I::I32Or), (6, false) => self.i(I::I32Xor),
+            (2, true) => self.i(I::I64Add), (3, true) => self.i(I::I64Sub), (4, true) => self.i(I::I64And), (5, true) => self.i(I::I64Or), (6, true) => self.i(I::I64Xor),
+            _ => {}
+        }
+        self.i(store);
+        self.get(old);
+    }
+
+    /// Only the game can stop a call and wake it: its function lower.wait gets the place, how long, how many to wake, and whether it is a wait. All that can be said without it the module says itself.
+    fn wait(&mut self, op: &O<'a>) {
+        let (m, size, time) = match *op { O::MemoryAtomicWait32 { memarg: m } => (m, 4, true), O::MemoryAtomicWait64 { memarg: m } => (m, 8, true), O::MemoryAtomicNotify { memarg: m } => (m, 4, false), _ => unreachable!() };
+        let shared = self.m.plan.memories[target(&m) as usize].ty.shared;
+        let time = if time { Some(self.take(V::I64)) } else { None };
+        let x = self.take(if size == 8 { V::I64 } else { V::I32 });
+        if time.is_some() && !shared {
+            // It is a trap in any case.
+            self.i(I::Drop); self.n(1); self.trap_if();
+            return self.n(0)
+        }
+        let at = self.aligned(&m, size);
+        let a = self.piece(&m, 0, size.ilog2());
+        // The engine looks whether the place is in the memory.
+        self.put(&at); self.i(if size == 8 { I::I64Load(a) } else { I::I32Load(a) });
+        let number = wasm_encoder::BlockType::Result(V::I32);
+        let Some(time) = time else {
+            self.i(I::Drop);
+            if !self.m.plan.waits || !shared { return self.n(0) }
+            self.put(&at); self.n(a.offset as i32); self.i(I::I32Add);
+            self.i(I::I64Const(0)); self.put(&x); self.n(0);
+            return self.function("wait")
+        };
+        self.put(&x); self.i(if size == 8 { I::I64Ne } else { I::I32Ne });
+        self.i(I::If(number)); self.n(1); self.i(I::Else);
+        self.put(&time); self.i(I::I64Eqz);
+        self.i(I::If(number)); self.n(2); self.i(I::Else);
+        self.put(&at); self.n(a.offset as i32); self.i(I::I32Add);
+        self.put(&time); self.n(0); self.n(1);
+        self.function("wait");
+        self.i(I::End); self.i(I::End);
     }
 
     /// A vector is two numbers of 64 bits, the lower lanes first.
@@ -1255,7 +1378,7 @@ impl<'m, 'a> Body<'m, 'a> {
     }
 
     fn plain(&mut self, op: &O<'a>) {
-        let i = RoundtripReencoder.instruction(op.clone()).unwrap_or_else(|_| fail("an instruction is not known here: atomic ones and stack switching stay as they are"));
+        let i = RoundtripReencoder.instruction(op.clone()).unwrap_or_else(|_| fail("an instruction is not known here"));
         self.i(i);
     }
 }
@@ -1270,7 +1393,23 @@ pub fn class(size: u32) -> u32 {
     (e << 2) + (n >> e) - 12
 }
 
-fn target(m: &wasmparser::MemArg) -> u32 { match m.target { wasmparser::MemArgTarget::Memory(k) => k, _ => fail("this kind of access is not known here") } }
+pub fn target(m: &wasmparser::MemArg) -> u32 { match m.target { wasmparser::MemArgTarget::Memory(k) => k, _ => fail("this kind of access is not known here") } }
+
+/// The atomic ones: the kind, 0 for a load, 1 for a store, 2 to 6 for a change by an operation, 7 for an exchange and 8 for one with a comparison, and which of the seven forms.
+fn atomic(op: &O) -> Option<(u32, usize, wasmparser::MemArg)> {
+    macro_rules! list { ($($k:expr => $a:ident $b:ident $c:ident $d:ident $e:ident $f:ident $g:ident;)*) => { match op { $(O::$a { memarg } => Some(($k, 0, *memarg)), O::$b { memarg } => Some(($k, 1, *memarg)), O::$c { memarg } => Some(($k, 2, *memarg)), O::$d { memarg } => Some(($k, 3, *memarg)), O::$e { memarg } => Some(($k, 4, *memarg)), O::$f { memarg } => Some(($k, 5, *memarg)), O::$g { memarg } => Some(($k, 6, *memarg)),)* _ => None } } }
+    list!(
+        0 => I32AtomicLoad I64AtomicLoad I32AtomicLoad8U I32AtomicLoad16U I64AtomicLoad8U I64AtomicLoad16U I64AtomicLoad32U;
+        1 => I32AtomicStore I64AtomicStore I32AtomicStore8 I32AtomicStore16 I64AtomicStore8 I64AtomicStore16 I64AtomicStore32;
+        2 => I32AtomicRmwAdd I64AtomicRmwAdd I32AtomicRmw8AddU I32AtomicRmw16AddU I64AtomicRmw8AddU I64AtomicRmw16AddU I64AtomicRmw32AddU;
+        3 => I32AtomicRmwSub I64AtomicRmwSub I32AtomicRmw8SubU I32AtomicRmw16SubU I64AtomicRmw8SubU I64AtomicRmw16SubU I64AtomicRmw32SubU;
+        4 => I32AtomicRmwAnd I64AtomicRmwAnd I32AtomicRmw8AndU I32AtomicRmw16AndU I64AtomicRmw8AndU I64AtomicRmw16AndU I64AtomicRmw32AndU;
+        5 => I32AtomicRmwOr I64AtomicRmwOr I32AtomicRmw8OrU I32AtomicRmw16OrU I64AtomicRmw8OrU I64AtomicRmw16OrU I64AtomicRmw32OrU;
+        6 => I32AtomicRmwXor I64AtomicRmwXor I32AtomicRmw8XorU I32AtomicRmw16XorU I64AtomicRmw8XorU I64AtomicRmw16XorU I64AtomicRmw32XorU;
+        7 => I32AtomicRmwXchg I64AtomicRmwXchg I32AtomicRmw8XchgU I32AtomicRmw16XchgU I64AtomicRmw8XchgU I64AtomicRmw16XchgU I64AtomicRmw32XchgU;
+        8 => I32AtomicRmwCmpxchg I64AtomicRmwCmpxchg I32AtomicRmw8CmpxchgU I32AtomicRmw16CmpxchgU I64AtomicRmw8CmpxchgU I64AtomicRmw16CmpxchgU I64AtomicRmw32CmpxchgU;
+    )
+}
 
 /// The accesses that are no vectors, and the type of what they write.
 fn access(op: &O) -> Option<(wasmparser::MemArg, Option<V>)> {

@@ -114,12 +114,21 @@ namespace WasmCore
         // Of a function without a signature, see Function.
         internal bool Loose;
 
-#if WASM_ATOMICS
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
         // Of memory.atomic.wait: where it waits, and until when.
         internal Memory Memory;
         internal long Place,
-            Until,
-            Turn;
+            Until;
+
+        // Who came to wait after this one.
+        internal Pending Next;
+
+        // The call is over, so nobody can wake it.
+        internal void End()
+        {
+            if (Memory != null)
+                Results = new long[0];
+        }
 #endif
 
 #if !WASM_NO_STACKS
@@ -139,7 +148,7 @@ namespace WasmCore
 
         internal bool IsHere(Store store)
         {
-#if WASM_ATOMICS
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
             store.Look(this);
 #endif
 #if !WASM_NO_STACKS
@@ -510,6 +519,9 @@ namespace WasmCore
             x.Held = 0;
             x.Registers = x.High = null;
             x.Frames = null;
+#if WASM_ATOMICS || !WASM_NO_LOWERED && !WASM_NO_PIECES
+            x.Waits?.End();
+#endif
             x.Waits = null;
             x.isDone = true;
             if (standing == x)

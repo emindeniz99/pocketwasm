@@ -144,7 +144,8 @@ namespace WasmTrial
             )
             {
                 a = null;
-                yield return net.Ask(
+                yield return Send(
+                    net,
                     new HttpRequest
                     {
                         Method = method,
@@ -224,6 +225,15 @@ namespace WasmTrial
         }
 
         // A component with an async function that comes from the server becomes a module here, is kept, and asks for two things at the same time, which come over the network some frames later.
+        static IEnumerator Send(UnityHttp net, HttpRequest q, Action<HttpAnswer> answer)
+        {
+            HttpAnswer came = null;
+            net.Send(q, x => came = x);
+            while (came == null)
+                yield return null;
+            answer(came);
+        }
+
         IEnumerator FromServer(string home, UnityHttp net)
         {
             HttpRequest Get(string path)
@@ -238,7 +248,7 @@ namespace WasmTrial
                 };
             }
             HttpAnswer came = null;
-            yield return net.Ask(Get("/component"), x => came = x);
+            yield return Send(net, Get("/component"), x => came = x);
             byte[] tool = File.ReadAllBytes(In("plugins/join.wasm")),
                 file = came?.Body ?? new byte[0];
             string folder = New("from-server");
@@ -254,9 +264,7 @@ namespace WasmTrial
                 new Converted.ComponentImports().Add("app:shop/host@1.0.0", "ask", c =>
                 {
                     Converted.HostCall later = c.Later();
-                    StartCoroutine(
-                        net.Ask(Get((string)c[0]), x => later.Done(x.Status + " " + Encoding.UTF8.GetString(x.Body)))
-                    );
+                    net.Send(Get((string)c[0]), x => later.Done(x.Status + " " + Encoding.UTF8.GetString(x.Body)));
                     return null;
                 })
             );

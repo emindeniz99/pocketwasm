@@ -1,0 +1,18 @@
+(module
+  (type $u (func (param i32) (result i32)))
+  (import "e" "f" (func $f (type $u)))
+  (import "e" "g" (global $g i32))
+  (import "e" "m" (global $m (mut i32)))
+  (import "e" "t" (table 2 funcref))
+  (global $own i32 (global.get $g))
+  (func (export "run") (param i32) (result i32)
+    (i32.add (i32.add (i32.add (i32.add
+      (i32.mul (global.get $g) (i32.const 1000000))
+      (i32.mul (global.get $own) (i32.const 100000)))
+      (i32.mul (global.get $m) (i32.const 10000)))
+      (call $f (local.get 0)))
+      (call_indirect (type $u) (local.get 0) (i32.const 0))))
+  (func (export "big") (result i32) (local i32)
+    (loop $l (local.set 0 (i32.add (local.get 0) (global.get $g))) (br_if $l (i32.lt_u (local.get 0) (i32.const 1000))))
+    local.get 0)
+)
