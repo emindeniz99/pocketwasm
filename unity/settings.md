@@ -74,7 +74,7 @@ public class Ready : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 			Sleep = (call, nanoseconds) => StartCoroutine(After(nanoseconds / 1e9f, call.Wait())),
@@ -180,12 +180,12 @@ public class Scores : MonoBehaviour
 		Directory.CreateDirectory(folder);
 		services = new Services
 		{
-			Files = new Module(Files.Bytes),
+			Files = Files.Module,
 			Folder = folder,    // a folder of its own for each program
 			Arguments = new[] { "scores", "Ada", "120" },
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
 		};
-		int code = Services.Run(services.Start(new Module(Program.Bytes), new Module(Wasi.Bytes)));
+		int code = Services.Run(services.Start(Program.Module, Wasi.Module));
 		Debug.Log("it ended with " + code + " and has " + string.Join(", ", services.FileNames()));
 	}
 
@@ -250,5 +250,6 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
   ```
 
   On other platforms `Use` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
+- **No `Task.Delay` and no `Task.Run`.** A page has no second thread, so they never end, and a plugin that asks such a function waits for ever. Count the frames, and answer with a `TaskCompletionSource`.
 - **Memory comes back between two frames only.** Whatever C# throws away in a frame stays until its end, and a page has 2 GB or less. So a call into a module ends in "more than 256 MB of garbage in one call" before that. Each call has its own 256 MB: spread work that reads many texts or opens many modules over several frames. [What was measured](../docs/research/2026-12-27-a-module-may-not-end-the-page.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.

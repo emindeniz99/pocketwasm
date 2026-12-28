@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$1"; mkdir -p "$out"
 cc() { local name="$1"; shift; clang --target=wasm32 -O2 -ffreestanding -fno-builtin -nostdlib -Wl,--no-entry -Wl,--strip-all "$@" -o "$out/$name.wasm"; }
-cc test "$here/test.c"; cc wasi -DWASI=1 "$here/test.c"; cc exit3 -DWASI=4 "$here/test.c"
+cc test "$here/test.c"; cc newer -DNEWER "$here/test.c"; cc wasi -DWASI=1 "$here/test.c"; cc exit3 -DWASI=4 "$here/test.c"
 # A program that found no file and ends with 1.
 wasm-tools parse -o "$out/nofile.wasm" - <<< '(module (import "wasi_snapshot_preview1" "path_open" (func (param i32 i32 i32 i32 i32 i64 i64 i32 i32) (result i32))) (import "wasi_snapshot_preview1" "proc_exit" (func $exit (param i32))) (func (export "_start") i32.const 1 call $exit))'
 echo '__attribute__((import_module("guest:shop/shop"), import_name("gold"))) int gold(void); __attribute__((export_name("twice"))) int twice(void) { return 2 * gold(); }' > "$out/guest.c"; cc guest "$out/guest.c"

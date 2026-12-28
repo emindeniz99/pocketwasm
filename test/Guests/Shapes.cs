@@ -91,7 +91,13 @@ namespace Tests
             var random = new Random(11);
             int began = 0,
                 refused = 0;
-            for (int i = 0; i < 20000; i++)
+#if UNITY_WEBGL
+            // What these leave behind has to fit into one page.
+            const int rounds = 2000;
+#else
+            const int rounds = 20000;
+#endif
+            for (int i = 0; i < rounds; i++)
             {
                 var file = (byte[])files[random.Next(files.Length)].Clone();
                 int from = Place(file);
@@ -110,7 +116,7 @@ namespace Tests
                     Is(false, "a damaged section: " + e);
             }
             Is(
-                began > 2000 && refused > 2000,
+                began > rounds / 10 && refused > rounds / 10,
                 "damaged sections: " + began + " plugins began, " + refused + " did not"
             );
         }
