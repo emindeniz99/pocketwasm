@@ -53,6 +53,20 @@ d. What lies between C# and a plugin: src/WasmCore.Guests, and the code
 e. unity/Components and unity/Editor: what a game gets by default, and
    whether a default is unsafe.
 
+QUESTIONS TO ASK IN EACH OF THESE PLACES
+- What must stay as it is after the check, and who could still change it:
+  the file, the translated code that two instances or threads share, the
+  constants, a restored state?
+- When this stops in the middle, by a trap, a full memory or a player who
+  leaves: is something half done, and does the next call still work? Look
+  at what runs afterwards, not only at the exception.
+- What does a small file make the engine do outside of the main loop:
+  reading, checking, translating, collecting, copying? Is it paid for in
+  fuel, and is a number near 2^31, 2^63 or below zero right there?
+- Which two define symbols together leave a check out, or a way without an
+  owner?
+- Which check would you take out as useless, and in which build is it not?
+
 HOW TO WORK
 - Try to break each promise yourself before you believe it. Take one, ask
   who makes it, and follow every way on which it could be false.
@@ -79,6 +93,26 @@ Then three lists: what you looked at and found right, what you did not look
 at, and which part you would rewrite because nobody can be sure of it.
 Say it plainly when you found nothing in a part. Style, names and speed are
 not of interest.
+```
+
+## A second text, for a day after that
+
+Simpler code is a wish of its own, and it gets in the way of a search for faults. So ask for it only when the first report is there, and best in a new session.
+
+```text
+Read src/WasmCore of this engine again, now for what is not needed. What
+an app carries for years should be as small and as plain as it can be.
+Look for code that nothing reaches in any build, the same rule written
+twice, a field that another one says already, a function that does two
+things, and a transformation in Compiler.cs that saves less than it costs
+to understand. The define symbols make many builds of one source: a line
+that is useless in one can be the only check in another, and
+docs/decisions.md tells of five such lines.
+For each proposal: the file and line, why it is the same in every build,
+what gets shorter, in lines and in KB if you can measure it, and the test
+that would notice a mistake. The ten best ones, the best first, and no
+more. Say also what looks useless and has to stay, with the reason. Change
+nothing, and propose no new part, no new layer and no new library.
 ```
 
 ## When the report is there
