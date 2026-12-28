@@ -61,7 +61,7 @@ one() { # NAME: one kind of test
     repairs) ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; made="$(FILL=1 "$here/Repairs/run.sh")"; app="$(program repairs Repairs)"; run "$app" "$made" ${TIME:-} || code=1 ;;
     guests) all="$(FILL=1 env -u FLAGS "$here/Guests/run.sh" | tail -1)"; (ticks="$ticks;WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; run "$app" "$all") || code=1
       # As a new project of Unity has them.
-      (ticks="$(python3 "$here/../unity/parts.py" tiny);WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; bad=0; for part in changes JavaScript Lua Python; do run "$app" "$all" $part || bad=1; done; [ ! -d "$all/new" ] || run "$app" "$all/new" kotlin-lowered || bad=1; exit $bad) || code=1 ;;
+      (ticks="$(python3 "$here/../unity/parts.py" tiny);WASM_GUESTS"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"; app="$(program guests Guests)"; bad=0; for part in changes JavaScript Lua $([ ! -f "$all/python.wasm" ] || echo Python); do run "$app" "$all" $part || bad=1; done; [ ! -d "$all/new" ] || run "$app" "$all/new" kotlin-lowered || bad=1; exit $bad) || code=1 ;;
     components) tests="$(python3 "$here/Components/prepare.py")"; app="$(program components Components)"
       run "$app" bombs | grep -E "WRONG|did harm" || code=1; run "$app" host "$tests-own/host.wasm" || code=1; run "$app" "$tests-own" -words || code=1
       for steps in "" 7; do SLICES=$steps run "$app" "$tests" -known "$here/Components/known.txt" || code=1; done ;;

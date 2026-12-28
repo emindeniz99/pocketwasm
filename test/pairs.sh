@@ -79,7 +79,7 @@ one() { # NUMBER TICK...
   ! has VALIDATOR || for name in callbacks edges; do run "safety-$name" dotnet "$at/safety.dll" $name; done
   run use dotnet "$at/use.dll" "$use" short
   if has STACKS && has PAUSE; then program stacks NET "$here/Stacks/Program.cs" "$here/Stacks/Official.cs" && run stacks dotnet "$at/stacks.dll" "$(TICKS="$(IFS=';'; echo "${all[*]}")" FILL=1 "$here/Stacks/run.sh")" 10000 || code=1; fi
-  if is GUESTS && has GUEST_SCRIPTS; then program guests NET "-analyzer:$out/generator/WasmCore.Guests.Generator.dll" "$here"/Guests/*.cs && for name in $(! has GUEST_PLUGINS || echo changes) JavaScript Lua; do run "guests-$name" dotnet "$at/guests.dll" "$out/guests" $name; done || code=1; fi
+  if is GUESTS && has GUEST_SCRIPTS; then program guests NET "-analyzer:$out/generator/WasmCore.Guests.Generator.dll" "$here"/Guests/*.cs && for name in changes JavaScript Lua; do run "guests-$name" dotnet "$at/guests.dll" "$out/guests" $name; done || code=1; fi
   return $code
 }
 export -f one; export out csc here project cache use

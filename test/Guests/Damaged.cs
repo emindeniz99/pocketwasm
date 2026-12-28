@@ -7,9 +7,9 @@ using static Tests.Checks;
 
 namespace Tests
 {
-#if !WASM_NO_GUEST_PLUGINS
     static class Damaged
     {
+#if !WASM_NO_GUEST_PLUGINS
         static void Int(List<byte> to, int x)
         {
             for (int i = 0; i < 4; i++)
@@ -239,8 +239,8 @@ namespace Tests
                 engine.Call("drop", number, 1);
             Same(scripts.Objects, 1, "what scripts begin with");
         }
+#endif
 
-        // An engine whose functions have other types than those of guest.h: each export stands for each other one in turn.
         // A stop takes back all that an engine changed since Remember, each time, and the store has the room again.
         public static void Changes(byte[] file)
         {
@@ -272,6 +272,8 @@ namespace Tests
             }
         }
 
+#if !WASM_NO_GUEST_PLUGINS
+        // An engine whose functions have other types than those of guest.h: each export stands for each other one in turn.
         public static void Shapes(byte[] liar, byte[] mute)
         {
             string[] names =
@@ -397,6 +399,6 @@ namespace Tests
             // Mono does not count.
             return Environment.Version.Major >= 5 ? GC.GetAllocatedBytesForCurrentThread() : 0;
         }
-    }
 #endif
+    }
 }

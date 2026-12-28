@@ -30,6 +30,8 @@ static class Program
 #endif
         bool part(string name) => a.Length < 2 || a[1] == name;
         Compiled.Partner = new WasmCore.Module(file("partner.wasm"));
+        if (part("changes"))
+            Damaged.Changes(file("changes.wasm"));
 #if !WASM_NO_GUEST_PLUGINS
         if (part("plugins"))
             Plugins(file);
@@ -39,8 +41,6 @@ static class Program
             Shapes.All(Path.Combine(a[0], "shapes"));
         if (part("offers"))
             Offers(file);
-        if (part("changes"))
-            Damaged.Changes(file("changes.wasm"));
         foreach (
             string name in new[]
             {
