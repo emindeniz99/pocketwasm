@@ -72,7 +72,7 @@ Update: ok
 
 **Build.** .NET, `WASM_GUESTS`, snapshots in (`Remember` is not there with `WASM_NO_SNAPSHOTS`, so not in Tiny). **Shown.**
 
-**Repaired** (2026-12-28): an answer is over when `Update` takes it, and `Back` brings only questions that are not over. [proof/Scripts.tla](../../proof/Scripts.tla) is the model of `Remember`, `Back`, `Use` and `Update`, with six planted faults; `test/Guests/Again.cs` goes its ways at random in the three real engines. [What holds after a stop](../script-host.md#what-a-stop-takes-back).
+**Repaired** (2026-12-28): an answer is given when `Update` takes it. After a stop its script gets an error in its place, once, and who had no answer still gets it. [proof/Scripts.tla](../../proof/Scripts.tla) is the model of `Remember`, `Back`, `Use` and `Update`, with nine planted faults; `test/Guests/Again.cs` goes its ways at random in the three real engines, and `test/AttackGuests2/run/Crowd.cs` looks at 40 scripts at once. [What holds after a stop](../script-host.md#what-a-stop-takes-back).
 
 ### 2. A saved start that this version wrote itself makes every later start fail, and empties the memory of another module
 
@@ -98,6 +98,8 @@ and the one after:                     Start: WasmTrap(Unlinkable): incompatible
 
 
 ### 3. A module with stacks and one function that waits makes a step take four milliseconds
+
+**Repaired:** the stacks that wait for the game stand in a list of their own, and `resume` and `wait` pay a step for each of those. `./run.sh stk 20000` takes 0.3 s and not 83, in *Tiny* too. Three more loops of `Stacks.cs` and `Pause.cs` cost too little and are repaired: [who pays for which loop](2026-12-28-who-pays-for-a-loop.md).
 
 **What goes wrong.** A module makes 700,000 stacks, lets one wait for the game and one for "any of them", and resumes the second one again and again: each `resume` costs 28 steps of fuel and walks through all stacks, so the fuel of `Limits` stands for days and one slice of `RunFor(2)` for seconds.
 
@@ -276,6 +278,8 @@ victim's gold after: 984
 
 ### 12. A module makes the game write four million warnings in one frame
 
+**Repaired:** the lines count with the module's own, so *Lines Per Frame* holds for both and one line says how many more there were. `UnityHttp.Make` writes at most 100 in a frame. A `write` that is refused takes 1,000 steps for its sentence: the program above calls `Refused` 19,901 times in its slice, and not 4 million times.
+
 **What goes wrong.** Each request that the rules refuse calls `WasiHttp.Refused`, and `WasmBehaviour` makes a `Debug.LogWarning` of each. A `write` to a body that is full is refused for about five steps, so the 20 million steps of one frame give four million lines. The `http` imports are there in each project, also with no server in `Servers`.
 
 **Point 3**: the game is kept busy, and the log grows without an end. `WasmBehaviour.cs:1097-1111` holds the module's own lines to `LinesPerFrame` for this reason; these lines go around it.
@@ -292,6 +296,8 @@ one slice of 20,000,000 steps (Million Steps Per Frame = 20): done False, steps 
 **Shown** for the count of calls. What four million `Debug.LogWarning` cost in Unity is **only read**.
 
 ### 13. An empty line in the list of servers lets a module name any server
+
+**Repaired:** one function, `HttpRules.Server`, reads the lines of the list and what a module names. It takes a name, or an address in its one usual form, and a port, and nothing else. An empty line allows nothing, and the editor names it. The address that goes out begins with what that function gave, not with the text of the module. `test/WasiHttp/addresses.sh` asks .NET, the C# of `UnityWebRequest` out of Unity's own DLL, curl 8.5, the parser of browsers and Java for the server of thousands of odd addresses: each reads the one of the list, or refuses. What Unity's C++ and iOS read is not tested here. An address that Unity refuses is an error of the request now, and no exception of the module's call: all that Unity can refuse stands in one `try` of `UnityHttp.Send`.
 
 **What goes wrong.** With `""` or `"http://"` in `HttpRules.Hosts`, `Check` takes an empty host and hands `http:///127.0.0.1:18765/secret` on. curl and the parsers of browsers read the first part of the path as the server.
 
@@ -317,6 +323,8 @@ transport curl:
 
 ### 14. `RequestsAtOnce` holds for requests that are open, not for requests that are under way
 
+**Repaired:** a request counts, with its body, until the network has answered, whoever let go of it. `close`, the end of its time, `Clear` and the end of the Unity component stop it: `WasiHttp` calls `HttpRequest.Stop`, which the function of the game sets, and `UnityHttp` sets `Abort`. The program above gets 4 of its 100 requests through, and four are told to stop. An answer on its way is not in `BytesHeld`, because nobody knows its length: the rules allow `RequestsAtOnce` times `BytesReceived` beside it, 4 MB, and the page of `HttpRules` says so.
+
 **What goes wrong.** `close` takes a request that was sent out of the count, and nothing tells the transport to stop it. Send, close and send again goes on until `RequestsInMinute`: 30 are under way where the rules say 4.
 
 **Point 3**, small. In Unity each of them can hold up to `BytesReceived`, 1 MB, outside of `BytesHeld` and of `Limits.Bytes` (only read).
@@ -333,6 +341,8 @@ without close: accepted 4
 **Shown.**
 
 ### 15. After the game stopped a call that stood in `wait`, each later `wait` traps
+
+**Repaired:** a `Pending` knows when its call is over, stopped, trapped or given up as a stack, and then `wait` lets the next one in.
 
 **What goes wrong.** `waits` stays set when the paused call is stopped. Each `wait` after it ends with "one program waits twice", until an answer comes, the time of the first one is over or the game calls `Clear`.
 
@@ -563,4 +573,6 @@ Only read, never run, because no Unity was there: `unity/Components/UnityHttp.cs
 2. **The root set of the collector for translated modules** (`LoweredHeap.cs:84-93`). Findings 18 and 19 are both "a live reference lies where `Clean` does not look", and both came from reading, not from the fuzz. Any other place the tool or a host keeps a reference outside `Store.Stack` and the `own.variables` list — an exception payload across a pause, a stack owned by a heap object, an exported mutable global the game sets — is another such case, and was not tried.
 3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part. (2026-12-28: [Scripts.tla](../../proof/Scripts.tla) is that model.)
 4. **`UnityHttp` on real platforms.** The core checks an address as text. What leaves the device is decided by Unity's parser, by how it follows a redirect in a browser, and by its cookies, and no test here sees them (finding 13).
+   **Since then:** `test/WasiHttp/addresses.sh` asks the C# of `UnityWebRequest` too, out of Unity's DLL. The JavaScript of Unity 6000.0 ends each redirect in a browser with an error when the limit is 0, as `UnityHttp` sets it (read in `WebRequest.js`). Unity's C++ on a phone is still not seen.
 5. **`Stacks.cs`**, which is days old: finding 3 is a loop that the rule about fuel names, and the same file pays for it at another place.
+   **Since then:** [each loop of it was read](2026-12-28-who-pays-for-a-loop.md), and those of `Pause.cs` and `Tasks.cs`.

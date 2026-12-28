@@ -103,7 +103,7 @@ The functions of your own game belong here too. A plugin can do later only what 
 
 ### Plugins that ask a server
 
-Write the names of your servers into *Servers* of the component before the release, such as `api.example.com`. The module can ask those over `wasi:http`, in ordinary Rust, C or JavaScript, and no others. Without a list nothing goes out. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
+Write the names of your servers into *Servers* of the component before the release, such as `api.example.com`. The module can ask those over `wasi:http`, in ordinary Rust, C or JavaScript, and no others. Without a list nothing goes out. An empty line allows nothing, and the Console of the editor names a line that is no server. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
 
 This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away. Then the app is 550 to 620 KB smaller, and *Tiny* adds 144 KB and not 172. A plugin that asks a server then hears that it is denied.
 

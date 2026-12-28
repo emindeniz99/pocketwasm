@@ -62,6 +62,8 @@ static partial class Program
         if (a[0] == "damage")
             return Damage(a);
 #if NET
+        if (a[0] == "addresses")
+            return Addresses(a);
         if (a[0] == "serve")
         {
             Console.WriteLine(Serve(out _));

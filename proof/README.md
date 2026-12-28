@@ -2,10 +2,10 @@
 
 This page is about what can happen in which order. [numbers.md](numbers.md) has the proofs about numbers, memory and translated code, for all inputs.
 
-**Four things that stay in apps for years were checked in every order in which they can happen:** saving, calls that wait, the loader, and scripts that go back after a stop. Tests try some orders. [TLC](https://github.com/tlaplus/tlaplus), the checker for TLA+, goes through all of them for small numbers, 5.3 million states in four minutes, and shows the shortest way to a fault. Ten faults of the code came to light on the way, and all are repaired.
+**Four things that stay in apps for years were checked in every order in which they can happen:** saving, calls that wait, the loader, and scripts that go back after a stop. Tests try some orders. [TLC](https://github.com/tlaplus/tlaplus), the checker for TLA+, goes through all of them for small numbers, 9.2 million states in five minutes, and shows the shortest way to a fault. Ten faults of the code came to light on the way, a review found one more, and all are repaired.
 
 ```sh
-proof/run.py             # all models, four minutes. Needs Java 11 and Python
+proof/run.py             # all models, five minutes. Needs Java 11 and Python
 proof/test/run.sh        # the same C#, for real: ended, dark, busy and failing at each call, four minutes
 proof/test/faults.py     # takes each repair out again, and looks whether the test above notices. Fifteen minutes
 ```
@@ -18,15 +18,15 @@ proof/test/faults.py     # takes each repair out again, and looks whether the te
 | **[The loader](Loader.tla).** When `Keep` came back, that version or a newer one is there at each later start. An older download that comes late changes nothing. What runs came whole, and the validator of this app took it. The version before stays beside the new one | three versions, three or four calls of `Keep`, three starts, also with another version of the app, two copies at a time |
 | **[Calls that wait](Waiting.tla).** Each answer reaches the call that asked, once. Without `AnyOrder` nobody goes in while another one stands in the middle. Each call that began comes to its end when its answers come | three calls with two questions each, answers from two threads, late, twice or never, a trap or a stop at any step, a C# function that stops another call |
 | **[Stacks](Stacks.tla).** The same for the tasks that a module keeps itself. Whoever gets the number of a task that is over does not get its answer | three tasks with two questions, or four tasks and three numbers |
-| **[Scripts that go back](Scripts.tla).** After a stop the engine of the scripts goes back to `Remember`, and the game does not. Each answer reaches a script once, and that of its own question. Who still waits gets one. A number means the same object for scripts and for C# | three questions, or two objects with two numbers; two starts of the app; a stop at any step, also on the way of an answer, any number of times, and with a call of another plugin that keeps the engine from going back |
+| **[Scripts that go back](Scripts.tla).** After a stop the engine of the scripts goes back to `Remember`, and the game does not. Each answer reaches a script once, and that of its own question. Who had it before the stop gets an error, once. Who still waits gets the answer. A number means the same object for scripts and for C# | three questions, or two with an object and two starts of the app, or two objects with two numbers; a stop at any step, also on the way of an answer, any number of times, and with a call of another plugin that keeps the engine from going back |
 | **[Calls that share their tasks](Shared.tla).** An async function of a component is a call with a scheduler of its own, which goes on with the tasks of all. A call whose task is over comes to its end, whoever finished it, also when no other answer ever comes. No call goes on when nothing happened, so two never wake each other for ever. A trap or a stop takes the task that it was in, and leaves the others right | three calls with one question each, or two calls with two, with `AnyOrder` and without; answers late or never, a trap or a stop at any step, `Stacks.Stop` |
 
 ## Why a model says something about the C#
 
 - **[steps.txt](steps.txt) has the line of C# for each step of each model.** `run.py` stops when one is gone.
-- **The real C# goes the same ways.** [disk.c](test/disk.c) ends the program at each call that changes the disk, takes back what was not flushed, holds files and fails calls: 1,500 ways, on .NET and as IL2CPP code. [Walk.cs](test/Walk.cs) does the steps of the calls 7 million times at random, with the model as the judge. [Share.cs](test/Share.cs) plays 20,000 games with up to eight calls that share their tasks, on a small copy of the scheduler of [tasks.c](../plugins/components/join/tasks.c).
+- **The real C# goes the same ways.** [disk.c](test/disk.c) ends the program at each call that changes the disk, takes back what was not flushed, holds files and fails calls: 1,500 ways, on .NET and as IL2CPP code. [Walk.cs](test/Walk.cs) does the steps of the calls 7 million times at random, with the model as the judge. [Share.cs](test/Share.cs) plays 20,000 games with up to eight calls that share their tasks, on a small copy of the scheduler of [tasks.c](../plugins/components/join/tasks.c). [Again.cs](../test/Guests/Again.cs) goes 2,500 steps of the scripts at random in each of the three engines.
 - **That was needed.** The first model of a reward left one step out, and the real program lost a reward there. Now both show it.
-- **Each model breaks with each fault that is planted,** 35 of them, and the test in C# notices its 18.
+- **Each model breaks with each fault that is planted,** 44 of them, and the test in C# notices its 18.
 
 ## What was wrong
 

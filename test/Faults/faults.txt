@@ -2284,8 +2284,8 @@ Stacks.cs
 
 a stack that waits says that it suspended itself
 Stacks.cs
-< Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9).Waits = p;
-> Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 4).Waits = p;
+< Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 9);
+> Stands(d, With.TailCalls && depth == d ? fp + 1 : fp + f.Frame, 4);
 
 a wait of a stack holds up the whole call
 Stacks.cs
@@ -2305,7 +2305,7 @@ Stacks.cs
 a wait does not see the answer
 Stacks.cs
 < return 2;
-> came = 1;
+> return 1;
 
 a wait for nothing never ends
 Stacks.cs
@@ -2314,12 +2314,62 @@ Stacks.cs
 
 a wait of a wait is an answer of the game
 Stacks.cs
-< if (one != null && one.Waits != null && one.Waits.Group == null)
-> if (one != null && one.Waits != null)
+< if (p == null || p.Group != null)
+> if (p == null)
 
-a wait goes over all stacks for nothing
+a wait goes over the stacks that wait for nothing
 Stacks.cs
-< c.Spend(all.Length);
+< c.Spend(Waiting);
+> ;
+
+a stack that waits for any looks for nothing
+Stacks.cs
+< Spend(p.Group.Waiting);
+> ;
+
+a wait goes over all stacks
+Stacks.cs
+< for (One one = waiting; one != null; one = one.Behind) if (one.Waits.IsHere(store))
+> foreach (One one in all) if (one != null && one.Waits != null && one.Waits.Group == null && one.Waits.IsHere(store))
+
+a stack that was given up still waits
+Stacks.cs
+< Set(one, null);
+> ;
+
+the one behind a stack that waits no more is lost
+Stacks.cs
+< one.Before.Behind = one.Behind;
+> one.Before.Behind = null;
+
+the one before a stack that waits no more points at it
+Stacks.cs
+< one.Behind.Before = one.Before;
+> ;
+
+a wait below many calls costs nothing
+Stacks.cs
+< Fuel -= pc; Spend(depth - d); Fuel += pc;
+> ;
+
+the price of a wait is taken while the steps have the place too
+Stacks.cs
+< Fuel -= pc; Spend(depth - d); Fuel += pc;
+> Spend(depth - d);
+
+registers that are made empty cost nothing
+Stacks.cs
+< Spend(most - at >> 3);
+> Spend(c.Size >> 3);
+
+a stack that was given up keeps the wait of the network
+Stacks.cs
+< one.Waits?.End();
+> ;
+
+a paused call that ends leaves the one before it in the row
+Pause.cs
+< x.Before.Behind = x.Behind;
 > ;
 
 the end of a stack costs nothing
@@ -2419,8 +2469,8 @@ Pause.cs
 
 one that was given up below others stays in the pile
 Pause.cs
-< y.Before = x.Before;
-> y.Before = y.Before;
+< x.Behind.Before = x.Before;
+> ;
 
 a jump does not look whether it stays in the code
 Interpreter.cs

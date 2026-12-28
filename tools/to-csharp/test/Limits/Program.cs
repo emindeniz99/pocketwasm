@@ -102,11 +102,14 @@ static class Program
         var few = new Limits { Fuel = 10000000 };
         Instance i = Make(few);
         i.Prepare();
+#if !ENABLE_IL2CPP
+        // The core is a library of its own there, and does not show this.
         int twice = 0;
         foreach (Extern one in i.Items[0])
             if (one is Function { Host: not null, Code: not null })
                 twice++;
         Is("functions that are C# and that Prepare translated", twice, 0);
+#endif
         Is("endless", Try(i, "endless"), fuel);
         Is("endless2", Try(i, "endless2", 1), fuel);
         Is("endless3", Try(i, "endless3"), fuel);

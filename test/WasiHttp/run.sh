@@ -26,6 +26,7 @@ if [ -d "$UNITY/Managed/UnityEngine" ]; then
   echo "http: the parts for Unity compile"
 fi
 APP="dotnet $out/program/wasihttp.dll" NOT="${not[*]}" REAL=real "$here/each.sh" "$out"
+"$here/addresses.sh" "$out/program/wasihttp.dll" "$out"
 if [ -n "${WASMTIME:-}" ] && [ -f "$out/asks2.wasm" ]; then
   dotnet "$out/program/wasihttp.dll" serve > "$out/serve.txt" & server=$!; until [ -s "$out/serve.txt" ]; do sleep 0.1; done; at="$(cat "$out/serve.txt")"
   "$WASMTIME" run -S http "$out/asks2.wasm" "$at" "${at/127.0.0.1/localhost}" > "$out/wasmtime.txt" 2>&1 || true; kill $server

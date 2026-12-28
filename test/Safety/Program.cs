@@ -5072,6 +5072,17 @@ static class Program
         Check(!y.IsWaiting && x.IsWaiting && z.Run(100000) && !x.IsWaiting, "without the middle one");
         Check(x.Run(100000) && x.Result == 11, "the oldest one");
 
+        // The two below are given up, the upper one first. The third must not find either when it ends.
+        x = one.Begin("asks", 10);
+        x.Run(1000);
+        y = one.Begin("asks", 10);
+        y.Run(1000);
+        z = one.Begin("work", 1000);
+        z.Run(100);
+        y.Stop();
+        x.Stop();
+        Check(z.Run(100000) && End(() => one.Call("work", 5)) == "returned", "below it nobody stands any more");
+
         x = one.Begin("work", 1000);
         x.Run(100);
         x.Stop();
