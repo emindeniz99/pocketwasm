@@ -81,8 +81,8 @@ MODELS = {
         ["OnlyGood", "KeptStays"],
         ["TwoStay"],
         [
-            (loader(keeps=4, fails=2), None, 400000),
-            (loader(apps=2), None, 400000),
+            (loader(keeps=5, fails=2), None, 400000),
+            (loader(apps=2, keeps=4), None, 400000),
             (loader(broken="uncertain"), "KeptStays", 0),
             (loader(broken="blind"), "KeptStays", 0),
             (loader(apps=2, broken="no lock"), "KeptStays", 0),
@@ -91,6 +91,7 @@ MODELS = {
             (loader(broken="takes all"), "KeptStays", 0),
             (loader(broken="no flush"), "KeptStays", 0),
             (loader(broken="one only"), "TwoStay", 0),
+            (loader(broken="once more"), "TwoStay", 0),
             (loader(names="FALSE"), "KeptStays", 0),
         ],
     ),

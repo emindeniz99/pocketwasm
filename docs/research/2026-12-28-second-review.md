@@ -96,6 +96,7 @@ and the one after:                     Start: WasmTrap(Unlinkable): incompatible
 
 **Needs.** A module that imports a memory of another instance, and a `SavedStart` whose `store` function gives that instance's store. The Unity component makes a store for each behaviour (`WasmBehaviour.cs:807`), so a game that only uses it is not touched. .NET, no defines; not in Tiny (`WASM_NO_SAVED_START`). **Shown.**
 
+**Repaired.** `Restore` reads the whole state first and changes nothing when it cannot be used, and a start that fails gives its room back. The module then begins from its front, in this case with a memory that nobody touched. A state has no memory of another module any more: finding 6. `test/Use`, *shared states*.
 
 ### 3. A module with stacks and one function that waits makes a step take four milliseconds
 
@@ -131,6 +132,8 @@ Without the resumes the second line takes 269 ms, so 2,000 resumes took 8.0 s fo
 **Program.** In a copy of the tree, `Validator.Fits` in `References.cs` was made `return true;`, so that every reference fits every type. `python3 tools/forms.py -check` printed `8 forms are those that somebody looked at` and ended with 0, and the number in `Loader.cs` stayed `0x3A9D8A`. The same change of a text in `Validator.cs` printed `WRONG: the validator changed: run tools/forms.py, so that phones check their modules again`.
 
 **Shown** for the number; the harm needs a fault of the validator in those files, which this review did not find.
+
+**Repaired.** `tools/forms.py` finds each part of `partial class Validator` by itself, with the members of other classes that it uses, such as `TypeList.Fits`. `test/Versions/validator.py` changes a rule in each of the seven files and looks for another number.
 
 ### 5. A script engine with other shapes than `guest.h` brings exceptions out that are no `WasmTrap`
 
@@ -175,6 +178,8 @@ Restore(B, its first state): ok
 
 The core stays sound: A's later accesses trap, and code with the old number of the global is made again (`Store.Remake`). **Shown.**
 
+**Repaired.** `Save` and `Restore` refuse a module that imports a memory, a table or a changing global that another module has too, and no state changes a global that never changes. What the game made for one module alone is in its state as before. So `disk/run.sh shared` ends at its first `Save` now, and `left` and `full` find no file.
+
 ### 7. With a file on the disk, `SavedStart.Start` throws `InvalidOperationException` while another call of the store is paused
 
 **What goes wrong.** At the first start the same case is caught and becomes `NotSaved`; from the second start on `Instance.Continue` calls `Restore`, `Store.Idle` throws, and `Start` catches only `WasmTrap`.
@@ -194,6 +199,8 @@ and again:                        !! InvalidOperationException: a call into the 
 ```
 
 **Shown.** Shared stores only.
+
+**Repaired.** The start goes on from its front, and `NotSaved` says why nothing was saved.
 
 ### 8. Scripts that keep 12,500 objects of the game make the game's own call throw `InvalidOperationException`
 
@@ -230,6 +237,8 @@ X after: the game's function saw the wallet of the player
 
 With garbage collection the same state is `Malformed`. Tiny has no snapshots, so this is a build between the two. **Shown.**
 
+**Repaired.** No state has an `externref`, in no build: `Save` refuses one that is not null, and `Restore` takes such a number for damage. `test/Lower` looks for it.
+
 ### 10. To keep a version that is kept already takes the version before it away
 
 **What goes wrong.** `Loader.Keep("m", 2, file)` a second time writes over the place of version 1 and then deletes the other version 2: the file to fall back to is gone, against "the two newest good files of a name stay" (`Loader.cs:11`).
@@ -244,6 +253,8 @@ Keep 2 once more:    m.0(v2,mark checked)  Find(last=1)=none
 ```
 
 **Shown.**
+
+**Repaired.** `Keep` writes nothing when this very file is the newest one that is there. The rule `TwoStay` of `proof/Loader.tla` holds for each version that `Keep` finds now, and breaks without the repair. Another file under the same number still takes the place of both: the comment of `Keep` says so.
 
 ### 11. A script engine that passes for the one of the package changes a global of another module
 
@@ -553,7 +564,7 @@ Only read, never run, because no Unity was there: `unity/Components/UnityHttp.cs
 
 ## The part trusted least
 
-1. **`Instance.Restore` and `SavedStart` where a module holds something that is not its own**: an imported memory, table or global. Three findings (2, 6, 7) came from one afternoon there, the model of `proof/` has no imports, and each fault of this kind is one that the app meets at every later start.
+1. **`Instance.Restore` and `SavedStart` where a module holds something that is not its own**: an imported memory, table or global. Three findings (2, 6, 7) came from one afternoon there, the model of `proof/` has no imports, and each fault of this kind is one that the app meets at every later start. *Repaired since, findings 2, 6 and 7, by a rule instead of case by case: a state has only what is the instance's alone, and comes back whole or not at all. A search for more of the kind went through each place that reads a file or a text of the device at a start, and found two: a `ScriptHost` whose state the game refuses behind `Use` could not begin another engine, so the start failed each time, and a device without memory for the file of a start ended the game. Both are repaired, `test/Guests` and `test/NoMemory` look.*
 2. **The root set of the collector for translated modules** (`LoweredHeap.cs:84-93`). Findings 18 and 19 are both "a live reference lies where `Clean` does not look", and both came from reading, not from the fuzz. Any other place the tool or a host keeps a reference outside `Store.Stack` and the `own.variables` list — an exception payload across a pause, a stack owned by a heap object, an exported mutable global the game sets — is another such case, and was not tried.
 3. **`ScriptHost` between `Remember`, `Back` and `Use`.** What the engine remembers and what the game did in between are two states that nothing holds together; finding 1 is one case of that, and no model has this part. (2026-12-28: [Scripts.tla](../../proof/Scripts.tla) is that model.)
 4. **`UnityHttp` on real platforms.** The core checks an address as text. What leaves the device is decided by Unity's parser, by how it follows a redirect in a browser, and by its cookies, and no test here sees them (finding 13).

@@ -258,24 +258,6 @@ namespace WasmCore
             return bytes;
         }
 
-#if !WASM_NO_SNAPSHOTS
-        // Lets the code of all functions go that a compiler made. That of resume and suspend stands in no file, and has no global.
-        internal void Remake()
-        {
-            for (int i = 1; i < functionCount; i++)
-            {
-                Function f = Functions[i];
-#if !WASM_NO_STACKS
-                if (f.Home?.Group != null)
-                    continue;
-#endif
-                Take(-Drop(f));
-                if (f.Home != null)
-                    f.Home.Kept = null;
-            }
-        }
-#endif
-
 #if !WASM_NO_SERVICES
         // The steps that a C# function may use which a module called: those of the next frames too.
         internal long Left
@@ -301,6 +283,37 @@ namespace WasmCore
                 all?.Invoke();
             }
             catch (System.IO.IOException) when (!isRight) { }
+        }
+#endif
+
+#if !WASM_NO_SNAPSHOTS
+        // For what was looked at before, or gives back.
+        internal void Count(long bytes)
+        {
+            taken += bytes;
+        }
+
+        // Lets go of a function, a global or a table that was the last one made, and that nobody has. Otherwise it stays.
+        internal void Forget(Extern one)
+        {
+            if (one is Function && one.Address == functionCount - 1)
+            {
+                Functions[--functionCount] = null;
+                taken -= 128;
+            }
+            else if (one is Global && one.Address == globalCount - 1)
+            {
+                Globals[--globalCount] = 0;
+#if !WASM_NO_SIMD
+                GlobalsHigh[globalCount] = 0;
+#endif
+                taken -= 64;
+            }
+            else if (one is Table && one.Address == tableCount - 1)
+            {
+                tables[--tableCount] = null;
+                taken -= 64;
+            }
         }
 #endif
 

@@ -270,8 +270,10 @@ Store.cs
 
 a saved state has values of the game
 Snapshot.cs
-<                     && Store.Object(reference) == null
->                     || reference == 0
+<             if (reference == 0)
+<                 return 0;
+>             if (reference == 0 || type == Type.Extern)
+>                 return reference;
 
 values of the game in stacks that stand still go
 LoweredHeap.cs
@@ -607,3 +609,10 @@ a file of which the app runs a half has no map
 module.rs
 < if made.places.is_empty() { made
 > if false { made
+
+a changed state gives an object of the game
+Snapshot.cs
+<             if (number == 0)
+<                 return 0;
+>             if (number == 0 || type == Type.Extern)
+>                 return number;

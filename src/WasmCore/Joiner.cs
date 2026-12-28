@@ -257,13 +257,7 @@ namespace WasmCore
             one.Count = 0;
             one.Bytes = 0;
 #if !WASM_NO_GC
-            for (int i = 0; i < instanceCount; i++)
-                if (instances[i] == one.Made)
-                {
-                    instances[i] = instances[--instanceCount];
-                    instances[instanceCount] = null;
-                    break;
-                }
+            Remove(one.Made);
 #endif
         }
 

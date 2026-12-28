@@ -261,19 +261,28 @@ namespace WasmCore
             return Grow(pages, Store.IsBusy);
         }
 
+        // The most pages that the core can hold.
+        long Most
+        {
+            get
+            {
+#if WASM_NO_PIECES
+                // An array of C# has less than 2^31 bytes here.
+                return 32767L << 16 - PageLog;
+#elif !WASM_NO_MEMORIES
+                return (Wide || PageLog != 16 ? 65535L << 16 : 1L << 32) >> PageLog;
+#else
+                return 1L << 32 - PageLog;
+#endif
+            }
+        }
+
         // The size before in pages, or -1. pay: a module asks, so its fuel pays for the work.
         internal long Grow(long by, bool pay)
         {
-            long was = Pages;
-#if WASM_NO_PIECES
-            // An array of C# has less than 2^31 bytes here.
-            const long most = 32767L << 16;
-#elif !WASM_NO_MEMORIES
-            long most = Wide || PageLog != 16 ? 65535L << 16 : 1L << 32;
-#else
-            const long most = 1L << 32;
-#endif
-            if (by < 0 || by > most >> PageLog || was + by > Ints.Min(Max, most >> PageLog))
+            long was = Pages,
+                most = Most;
+            if (by < 0 || by > most || was + by > Ints.Min(Max, most))
                 return -1;
             if (by == 0)
                 return was;
@@ -311,16 +320,37 @@ namespace WasmCore
         }
 
 #if !WASM_NO_SNAPSHOTS
-        // For a state that is smaller: everything is 0 after it, and it has so many bytes.
-        internal void Clear(long size)
+        // For a state: another memory of this kind with so many bytes, all 0. It counts when it changes its place with this one. more: what is taken beside, and then with it.
+        internal Memory Another(long size, ref long more)
         {
-            Store.Take(-Counted(Size));
-            Words = NoWords.List;
-            this.size = 0;
-            if ((size & (1L << PageLog) - 1) != 0)
+            if (size < Least || (size & (1L << PageLog) - 1) != 0)
                 Fail.Malformed("the state is damaged");
-            if (Grow(size >> PageLog) < 0)
+            more += Counted(size) - Counted(Size);
+            if (size >> PageLog > Ints.Min(Max, Most) || !Store.Has(more))
                 Fail.Limit("memory too large");
+#if !WASM_NO_MEMORIES
+            var one = new Memory(Store, 0, Max, Wide, PageLog);
+#else
+            var one = new Memory(Store, 0L, Max);
+#endif
+#if !WASM_NO_PIECES
+            one.Words = new int[(int)(size + Piece - 1 >> Log)][];
+#else
+            one.Words = new int[(int)(size + 3 >> 2)];
+#endif
+            one.size = size;
+            return one;
+        }
+
+        internal void Swap(Memory other)
+        {
+            Store.Count(Counted(other.size) - Counted(size));
+            var words = Words;
+            Words = other.Words;
+            other.Words = words;
+            long had = size;
+            size = other.size;
+            other.size = had;
         }
 #endif
 

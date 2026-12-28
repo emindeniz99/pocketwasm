@@ -462,6 +462,27 @@ static class Program
         Is("a state with values of the game is refused: " + said, said.Contains("outside of the module") ? 1 : 0, 1);
         x.Call("clear");
         x.Restore(x.Save());
+#if WASM_NO_GC
+        // Somebody who changes a state cannot have the values that the game gave to others. The first number of an object is 0x60000000, and it stands in the state where the module had null.
+        byte[] state = x.Save();
+        int had = 0;
+        for (int at = 12; at + 4 <= state.Length; at += 4)
+        {
+            if (BitConverter.ToInt32(state, at) != 0)
+                continue;
+            byte[] changed = (byte[])state.Clone();
+            BitConverter.GetBytes(0x60000000).CopyTo(changed, at);
+            try
+            {
+                x.Restore(changed);
+                for (int i = 0; i < 100; i++)
+                    had += store.Object(x.Call("at", i)) != null ? 1 : 0;
+            }
+            catch (WasmTrap) { }
+        }
+        x.Restore(state);
+        Is("a changed state gives a module no object of the game", had, 0);
+#endif
 #endif
     }
 
