@@ -16,13 +16,14 @@ node "$here/Check/stage.mjs" "$package" "$work/stage" || bad=1
 "$here/Check/make.sh" "$work/modules" || bad=1
 
 tiny="$(python3 "$here/parts.py" tiny)"; [ -n "$tiny" ] || { echo "no symbols of Tiny: parts.py"; exit 1; }
-sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS;WASM_GUESTS" "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_BROWSER" "$tiny" "$tiny;WASM_NO_LOWERED;WASM_NO_FILES;WASM_NO_TRACES" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES" "$tiny;WASM_GUESTS" "$tiny;WASM_GUESTS;WASM_NO_GUEST_SCRIPTS" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS" "$tiny;WASM_GUESTS;WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS;WASM_COMPILED;WASM_FAST_LUA")
+sets=("" "WASM_SIGNATURES;WASM_COMPONENTS;WASM_ATOMICS;WASM_GUESTS" "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_BROWSER" "$tiny" "$tiny;WASM_NO_LOWERED;WASM_NO_FILES;WASM_NO_TRACES" "WASM_NO_VALIDATOR;WASM_NO_URL;WASM_SIGNATURES" "$tiny;WASM_GUESTS" "$tiny;WASM_GUESTS;WASM_NO_GUEST_SCRIPTS" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS")
 play() { # as the editor or not, ticks
   local out; out="$(mktemp -d "$work/play.XXXX")"; mkdir "$out/run"
   dotnet build "$here/Check" -c Release -nologo -v q -clp:NoSummary "-p:Package=$package" "-p:Editor=$1" "-p:Ticks=${2//;/%3B}" "-p:BaseIntermediateOutputPath=$out/obj/" -o "$out/bin" > "$out/log" || { grep error "$out/log" | sort -u | head; return 1; }
   echo "editor: $1, symbols: ${2:-none}"; (cd "$out/run" && timeout 60 dotnet "$out/bin/check.dll" "$package" "$work/modules")
 }
 for editor in true false; do for ticks in "${sets[@]}"; do play $editor "$ticks" || bad=1; done; done
+play false "$tiny;UNITY_WEBGL" || bad=1
 
 data="${UNITY_DATA:-}"; bench="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}/unity"; [ -n "$data" ] || [ ! -d "$bench/Managed/UnityEngine" ] || data="$bench"
 for one in $data; do for ticks in "${sets[@]}"; do TICKS="$ticks" "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done; TICKS=UNITY_ANDROID KINDS=player ONLY=package "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; TICKS="WASM_NO_BEHAVIOUR;WASM_NO_URL" ONLY=package "$here/unity-csc.sh" "$one" "$package" "$work/unity" || bad=1; done

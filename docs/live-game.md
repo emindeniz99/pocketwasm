@@ -79,6 +79,7 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 
 `LIVE` is a folder on your computer. Upload the `.wasm` files first and `live.json` last. Leave out `--key` when you have none.
 
+- **Your testers first:** copy the whole `LIVE` folder as `TEST`, publish there, give it `--percent 100`, and upload it beside the other, such as `https://example.com/test/1/`. In the game, set `Address` to it for your own accounts in an `Awake`, before the kit starts. Then publish the same file in `LIVE` for 1 percent. It has to be the whole folder: at its first start with the new address, a phone still asks for the version that it had.
 - **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
 - **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
@@ -146,6 +147,8 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 - In an asset: `Resources.Load<WasmFile>("event").Module` is the same one each time, and all copies of a prefab share it. The second start of a sample event takes a sixth of the time ([measured](research/2026-12-27-one-module-for-each-asset.md)).
 - From your server: keep the `Module` that the `Loader` gave, in a field that outlives the scene.
 - Before the first start, on another thread: `var module = new Module(file); new JzScript(module, functions).Prepare();`. When it is done, `new JzScript(module, functions)` on the thread of the game finds all code ready. Unity's own objects belong to the thread of the game, so take `asset.Module` there and hand it over.
+
+**An engine for scripts** takes 100 ms of a cheap phone to start. In the middle of a game let it take [many frames](../unity/first-script.md#without-a-stutter). That is C# of your game, so have it in the app from the first day.
 
 **The first window after a start** costs Unity something too, whatever your event does. Get it behind your loading screen: show one window as your events have it for two frames, with its font, a picture and a button, and hide it. On a Moto G Play the first window of Unity UI took 67 ms in one frame, and the first one of `OnGUI` 0.8 seconds. The demo game of `samples/scripts` draws with `OnGUI`, so its first event stands still that long; your windows should not be made with it. The event itself takes 34 ms the first time and 4 ms later ([measured](research/2026-12-28-the-first-second.md)).
 

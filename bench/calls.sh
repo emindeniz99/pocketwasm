@@ -1,29 +1,15 @@
 #!/usr/bin/env bash
 # calls.sh [NAME]: what a call between a script and C# costs, as IL2CPP code for x64 with -O3 and High. Without NAME: nanoseconds and steps of each kind of call in QuickJS and Lua, the best of 3 processes with 20 rounds of 2,000 calls. Two minutes; leave the machine alone meanwhile. With one, such as number: where the machine instructions of that call go, by callgrind of valgrind.
-# COMPILED=99: the functions of both engines in which 99 percent of the steps ran run as C# of tools/to-csharp, by plugins/guests/engines/*.profile. SIZES=1 with it: only what that C# adds to a game, zipped, for ARM64 with -Os and Minimal.
 # GAMES=1: also milliseconds of nine small games in each engine, best of 9.
-# ENGINES: a folder with another quickjs.wasm and lua.wasm, and with their profiles. Nothing that it builds may be published.
+# ENGINES: a folder with another quickjs.wasm and lua.wasm. Nothing that it builds may be published.
 set -euo pipefail
-. "$(dirname "$0")/common.sh"; "$bench/unity.sh" >&2; engines="$(realpath "${ENGINES:-$project/plugins/guests/engines}")"; out="$(mktemp -d "$BENCH/build/calls.XXXX")"; ticks="WASM_GUESTS;WASM_NO_GUEST_PLUGINS"; core="$project/src/WasmCore"
-if [ -n "${COMPILED:-}" ]; then
-  mkdir "$out/src" "$out/fast"; cp "$core"/*.cs "$out/src/"; dotnet build "$project/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary >&2
-  for engine in quickjs lua; do dotnet "$project/tools/to-csharp/bin/Release/net10.0/to-csharp.dll" "$engines/$engine.wasm" "$out/fast/$engine.cs" -class "Fast$engine" -profile "$engines/$engine.profile" -share "$COMPILED" >&2; cp "$out/fast/$engine.cs" "$out/src/Fast$engine.cs"; done
-  ticks+=";WASM_COMPILED"; core="$out/src"
-fi
+. "$(dirname "$0")/common.sh"; "$bench/unity.sh" >&2; engines="$(realpath "${ENGINES:-$project/plugins/guests/engines}")"; out="$(mktemp -d "$BENCH/build/calls.XXXX")"; ticks="WASM_GUESTS;WASM_NO_GUEST_PLUGINS"
 build() { # NAME LEVEL: prints the folder of the program
   local dll; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"
   # shellcheck disable=SC2046 # one argument per file
-  csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.dll" $(sources "$core") $(sources "$project/src/WasmCore.Guests" | grep -v /Generator/) >&2
+  csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.dll" $(sources "$project/src/WasmCore") $(sources "$project/src/WasmCore.Guests" | grep -v /Generator/) >&2
   { echo "-define:$ticks"; generator; echo "$bench/programs/Calls.cs"; } > "$dll/main.rsp"; il2cpp "$1" "$dll" "@$dll/main.rsp" "$2"
 }
-if [ -n "${SIZES:-}" ]; then
-  export ARCH=arm64 OPT=-Os; "$bench/arm64.sh" >&2
-  only() { # ENGINE or none: the zipped bytes of a game with this engine alone as C#
-    for engine in quickjs lua; do if [ $engine = "$1" ]; then cp "$out/fast/$engine.cs" "$out/src/Fast$engine.cs"; else echo "public static class Fast$engine { public static bool Attach(WasmCore.Module m) { return false; } }" > "$out/src/Fast$engine.cs"; fi; done
-    size_of "$(build "calls-$1" Minimal)" | awk '{ print $3 + $4 }'
-  }
-  empty="$(only none)"; for engine in quickjs lua; do echo "$engine as C#: $(($(only $engine) - empty)) bytes zipped"; done; exit
-fi
 app="$(build calls Experimental)"; cd "$app"
 for engine in quickjs lua; do
   if [ -z "${1:-}" ]; then

@@ -16,7 +16,7 @@
 
 ## What is slower when it comes from a server
 
-IL2CPP on a PC. [Components](../components.md), [translated modules](../../tools/lower/README.md), [scripts](../script-host.md#make-scripts-fast).
+IL2CPP on a PC. [Components](../components.md), [translated modules](../../tools/lower/README.md), [scripts](2026-12-27-fast-scripts-with-one-tick.md).
 
 | | From a server | In the app | Worth it in the app? |
 |---|---|---|---|

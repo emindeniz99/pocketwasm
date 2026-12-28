@@ -339,7 +339,6 @@ A query without an end stops here at `Limits.Fuel`, without any brake of yours. 
 | 1,000 rows of two columns | 2.5 | 4.5 | |
 
 - **Ask for few rows.** SQLite counts and sorts for nothing, and each row on its way to the script takes 2.5 µs.
-- **With the tick *Fast JavaScript*** a row takes 1.2 µs, one hero 0.01 ms, and the script alone needs 38 ms for the ten best and 1.6 for the sum.
 - **SQLite as a plugin is interpreted too.** It wins where it has an index or has to sort. A plain sum over a list that the script has anyway is as fast without it.
 - SQLite 3.19.3 takes 1.1 ms for the ten best, and the same as the new one for the others.
 

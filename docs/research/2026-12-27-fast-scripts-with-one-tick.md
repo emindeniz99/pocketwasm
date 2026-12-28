@@ -1,5 +1,9 @@
 # Fast scripts with one tick
 
+> **Tried, and not in the package since 2026-12-28.** Two ticks of the package, *Fast JavaScript* and *Fast Lua*, brought the busy functions of QuickJS and Lua as C# into the game.
+> **Why it went:** the C# and the file of the engine had to be the same one, so a newer engine from a server ran five times slower and hardly anybody was told. Then 205 and 180 KB of the app were dead. 47,000 made lines came with it, and events do not need it.
+> **How to get it back:** revert the commit "refactor(csharp-wasm-core): take the engines as C# out of the package" of 2026-12-28. The last commit that has it is `b812cff18`, "test(csharp-wasm-core): fit the test of a start to the engines as C#", of 2026-12-28. There `plugins/guests/fast.sh` makes the two files again.
+
 QuickJS and Lua run many times as fast when their busy functions are C# that Unity compiles with the game. It took four steps by hand. This page says how it became a tick, what it costs, and what turned up on the way. Measured on 2026-12-27 on a PC with four cores at 2.1 GHz, IL2CPP of Unity 6000.0 for x64 with `-O3`, sizes for ARM64 with Android's `-Os` and the stripping level Minimal, zipped.
 
 ## What came out

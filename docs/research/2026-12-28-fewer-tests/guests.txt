@@ -1,0 +1,212 @@
+# The first part that notices each fault, in the order guests attack names files plug js lua component scene two update joined accident partners week release money crowd many chaos. table.py guests -rest
+js	a script that costs C# some milliseconds
+lua	a script with a BOM
+attack	a field that has the name of a variable
+attack	a hidden setter is there
+nobody	Python lets go of an object more often than it got it
+nobody	Python takes an object from before a saved state for a new one
+nobody	tasks of Python inside of each other
+nobody	Python gives the last value of the script before
+nobody	a script of Python changes the class of all
+nobody	chance is the same for all players
+plug	the stack of a call that was stopped stays
+attack	the question of a stopped call stays
+js	a name that is two names
+names	a type with the word of another one
+js	a method that a promise calls
+two	what the generator wrote is a member of the game
+nobody	a field with a word of Python keeps its _
+nobody	src/WasmCore.Guests/Generator/Shapes.cs:197:  -  ->  +  in: && (!char.IsUpper(name[i - 1]) || i + 1 < name.Length && char.IsLower(name[i + 1]));
+guests	no limit for what the arguments take
+guests	room by calling
+guests	a case below zero
+guests	an object below zero
+guests	an engine that does its start twice
+guests	a list outside of the memory
+guests	a dropped object stays
+guests	objects without end
+guests	objects without end for an engine
+guests	a task that is told twice
+guests	an answer that comes later has no value
+guests	a length below zero
+guests	a list longer than what came
+guests	half a number is a whole one
+guests	a name that only begins so
+guests	a field may be missing
+guests	goes on in the middle of an object
+guests	the answer goes to an old place
+guests	100 deep
+guests	scripts drop what they begin with
+guests	objects of an answer that nobody gets
+guests	an object on its way to the engine goes
+guests	an answer after the engine has collected
+guests	a script that catches a trap goes on
+guests	objects after going back
+guests	numbers after going back
+guests	nobody asks the engine to collect
+guests	values of two calls in one
+guests	a new number each time
+guests	the value of an option one place off
+guests	the exception behind an error
+guests	a class without its place among the types
+guests	17 registers
+guests	hidden members are there
+guests	the value of a result behind its byte
+guests	QuickJS keeps what a script forgot
+guests	an enum that does not count from 0
+guests	QuickJS keeps objects from before
+guests	QuickJS says nothing of a lost promise
+guests	QuickJS runs a setter of the script
+guests	QuickJS rounds a large number
+guests	QuickJS goes in circles
+guests	Lua drops the object that it has again
+guests	Lua does not count
+guests	QuickJS does not count
+guests	Lua takes a method for any class
+guests	Lua keeps objects from before
+guests	Lua takes compiled scripts
+guests	Lua uses a coroutine again that waits
+guests	Lua believes who resumes a coroutine
+guests	a call uses the bytes of the one around it
+guests	too little room
+guests	QuickJS lets go of an answer before C# has it
+guests	QuickJS keeps what C# has read
+guests	QuickJS does not read the objects for a function that is not there
+guests	QuickJS has no limit for its stack
+guests	QuickJS calls a function with a dot without this
+guests	a stopped list lets go of objects from before
+guests	Lua does not read the objects for a function that is not there
+guests	Lua loses an error after waiting
+guests	Lua loses names behind a list
+guests	a script goes on in an engine that was stopped
+attack	an exception of a handler goes through the engine
+attack	nobody hears of an exception of a handler
+attack	the questions of a saved state are forgotten
+attack	a plugin waits after its task has failed
+attack	an answer for a call that was stopped
+attack	an answer costs a plugin nothing
+guests	an object in a record stays
+guests	the trap of another plugin ends this one
+attack	half a letter is three signs
+guests	a class without a mark ends the line
+attack	two types with one name
+attack	casts are checked
+nobody	Python does not count an object that comes again
+nobody	Python lets go of its answer before C# has it
+nobody	Python does not look whose member it is
+nobody	Python says an error twice
+nobody	Python makes a whole number shorter
+nobody	Python waits for whatever a script gives
+guests	a guest is called while it makes room
+guests	an answer comes in the middle of a call
+guests	a guest never gets its room back
+guests	a guest offers a function with other registers
+guests	a guest without a function
+guests	an answer to a guest that runs is read for nothing
+guests	the error of a guest is a value
+guests	the arguments of a guest's function in memory lie close
+guests	the stack of a call that an exception ended stays
+plug	a guest lets go of an object as one of another class
+guests	questions without end
+guests	a question that a script gave up stays
+attack	a full table is looked through for each object
+guests	null is the default
+guests	compiled scripts by load
+guests	a question where nothing can wait
+guests	a coroutine that a script knows serves again
+guests	a script says of which class an object is
+guests	an object of an argument stays with the engine for ever
+guests	a script that the game let go of an object hears something else
+guests	a method takes anything before the dot
+guests	undefined at the end is an argument
+guests	an argument that cannot cross is let through
+guests	a Map is an empty list
+guests	the name of an enum ends in the next one
+js	one Update gives answers without end
+guests	QuickJS gives an answer to the next question
+js	an array of texts is the list of arguments
+guests	a struct of another assembly is always lent
+guests	a saved state of another version of the game goes on
+guests	the sum of the members knows only how many letters they have
+many	all types are walked through for each enum
+guests	a host takes a second plugin when it calls
+guests	a host takes a second plugin for its imports
+guests	the trap of a partner in the same store ends who asked
+guests	a whole number of Lua is a double
+guests	a number of JavaScript is a long now and then
+guests	a script inside of an answer changes the numbers behind it
+guests	the engine that was cut off runs the next script
+guests	an engine goes back only for the next script
+nobody	Python takes compiled code of a script
+nobody	Python shows the answers that wait to the module gc
+nobody	Python takes what a script put into the list of an answer
+nobody	a member with a word of Python keeps its name
+nobody	Python sends a class made of set as an empty list
+nobody	Python takes no question as a task
+guests	the file for Python forgets that an answer comes later
+guests	Kotlin: the plugin keeps the room of what it gets
+guests	Kotlin: an answer that comes later has its place among the arguments
+guests	Kotlin: the place of the arguments begins anew in each call
+guests	Kotlin: more arguments than there is room for
+guests	Kotlin: a closed object is given once more
+guests	Kotlin: closing lets nothing go
+guests	Kotlin: a text with letters beyond ASCII goes byte by byte
+guests	Kotlin: a text with letters beyond ASCII comes byte by byte
+guests	Kotlin: an error is no error
+guests	Kotlin: the text of an error stands in another place
+guests	a destroyed object is there for guests
+guests	each class pays for a look whether its objects are destroyed
+guests	a script uses a destroyed object
+guests	a plugin uses a destroyed object
+plug	a number of an earlier object finds the one at its place
+guests	a new game gives the numbers of a saved state again
+guests	a state that comes back brings its numbers back
+guests	a place in use is given again
+guests	the numbers end
+guests	more objects lose their numbers
+guests	a plugin starts whose structs have changed
+guests	nobody asks a class what its structs are
+guests	a struct that a plugin offers can be another one
+guests	a struct counts that the plugin does not use
+guests	a struct inside of a struct can be another one
+guests	an enum with a case more is another one
+guests	components inside of components end the process
+guests	a type with a longer name is another one
+guests	a damaged section keeps a plugin from its start with another error
+guests	a small section takes much memory
+guests	a type names one that is not there
+guests	Kotlin: half a pair takes the letter behind it
+guests	Kotlin: the second of three bytes is cut short
+guests	Kotlin: a pair that comes is one too low
+guests	Kotlin: an answer that comes later lies where other calls write
+guests	Kotlin: more pieces than the small room has
+guests	Kotlin: the small room does not begin anew
+guests	a struct with many fields of a long type takes much memory
+guests	the number of an object that is gone stays its own
+guests	the warning comes each time
+guests	C# takes only the room of Kotlin's library
+guests	the warning names the member that came last
+guests	an exception without words
+guests	Kotlin: the words without what stood behind them
+guests	Kotlin: words without an end
+guests	one exception and never another one
+guests	Kotlin: what gives an object is a value
+guests	no steps for the words, and the trap of the words comes
+guests	words that let the exception through ask for words
+guests	words that are as long as the memory
+guests	an object that a plugin got twice goes at once
+guests	how often a plugin got an object is lost when there are more
+guests	the patch, a script shortens a list that apply is using
+guests	an object that a plugin gets again has a new number
+guests	the patch, QuickJS takes the name of a symbol for the same as a text
+guests	the patch, QuickJS deletes a field by another hash
+guests	the patch, a script with deep brackets ends the engine
+guests	the patch, a deep chain ends the engine where the stack is looked at
+guests	the patch, for of does not ask whose next it is
+guests	the patch, QuickJS spreads by a next that a script has changed
+guests	the patch, QuickJS spreads by an iterator that a script has changed
+guests	the patch, a literal has a field twice
+guests	fast JavaScript is not attached
+guests	fast scripts have nothing to say of another engine
+nobody	fast Python is missed where there is none
+guests	src/WasmCore.Guests/Generator/Kotlin.cs:418:  +  ->  -  in: string result = m.Result == null ? "" : ": " + TypeOf(m.Result);

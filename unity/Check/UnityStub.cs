@@ -77,7 +77,25 @@ namespace UnityEngine
             return System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(this);
         }
 
-        public string name { get; set; } = "";
+        string called = "";
+        public string name
+        {
+            get
+            {
+                OnMain();
+                return called;
+            }
+            set { called = value; }
+        }
+
+        // Unity throws this for nearly all that another thread asks.
+        static readonly int main = Environment.CurrentManagedThreadId;
+
+        public static void OnMain()
+        {
+            if (Environment.CurrentManagedThreadId != main)
+                throw new InvalidOperationException("can only be called from the main thread");
+        }
 
         public static void Destroy(Object o)
         {
@@ -339,11 +357,19 @@ namespace UnityEngine
     {
         public static string persistentDataPath
         {
-            get { return Path.GetFullPath("persistent"); }
+            get
+            {
+                Object.OnMain();
+                return Path.GetFullPath("persistent");
+            }
         }
         public static string temporaryCachePath
         {
-            get { return Path.GetFullPath("cache"); }
+            get
+            {
+                Object.OnMain();
+                return Path.GetFullPath("cache");
+            }
         }
         public static string version
         {

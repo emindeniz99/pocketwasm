@@ -138,7 +138,9 @@ static class Program
             File.ReadAllBytes(Path.Combine(folder, "relay.wasm"))
         );
         Asks(new Module(File.ReadAllBytes(Path.Combine(folder, "asks.wasm"))));
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP
         Many(new Module(File.ReadAllBytes(Path.Combine(folder, "many.wasm"))));
+#endif
 #if WASM_ATOMICS
         Sleeps(new Module(File.ReadAllBytes(Path.Combine(folder, "sleeps.wasm"))));
 #endif
@@ -307,6 +309,7 @@ static class Program
     }
 #endif
 
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP
     // A module chooses how many stacks there are, how many wait, how deep it is and how wide a function. A step must not take longer for it.
     static void Many(Module module)
     {
@@ -382,6 +385,7 @@ static class Program
             store
         );
     }
+#endif
 
     static void Asks(Module module)
     {

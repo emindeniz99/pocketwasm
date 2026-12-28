@@ -11,7 +11,7 @@
 
 ## Times
 
-JavaScript in QuickJS, IL2CPP for Linux, x64, `-O3`, the best of 30 rounds in milliseconds, 10,000 heroes. `IL2CPP=1 test/Sql/run.sh time`, and the same with `TICKS="WASM_GUESTS;WASM_COMPILED;WASM_FAST_JAVASCRIPT"` for the last columns.
+JavaScript in QuickJS, IL2CPP for Linux, x64, `-O3`, the best of 30 rounds in milliseconds, 10,000 heroes. `IL2CPP=1 test/Sql/run.sh time`, and the same with `TICKS="WASM_GUESTS;WASM_COMPILED;WASM_FAST_JAVASCRIPT"` for the last columns. The tick *Fast JavaScript* [left the package](../decisions.md) on the same evening, so those two columns are for who makes C# of the engine with `tools/to-csharp`.
 
 | | 3.45.1 in C | 3.19.3 in C | ours, 3.55.0, as a plugin | the script alone | in C, Fast JavaScript | the script, Fast JavaScript |
 |---|---:|---:|---:|---:|---:|---:|

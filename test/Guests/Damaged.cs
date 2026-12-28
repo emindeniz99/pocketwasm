@@ -7,6 +7,7 @@ using static Tests.Checks;
 
 namespace Tests
 {
+#if !WASM_NO_GUEST_PLUGINS
     static class Damaged
     {
         static void Int(List<byte> to, int x)
@@ -397,4 +398,5 @@ namespace Tests
             return Environment.Version.Major >= 5 ? GC.GetAllocatedBytesForCurrentThread() : 0;
         }
     }
+#endif
 }

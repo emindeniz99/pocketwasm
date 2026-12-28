@@ -49,7 +49,7 @@ def unity_ready(folder):
 
 
 def notice_unity(fault, folder):
-    """The component of the package on the stand-in for Unity, with the parts of Tiny, as the editor."""
+    """The component of the package on the stand-in for Unity, as the editor, with the parts of Tiny, and with Full for saved starts."""
     _, file, old, new = fault
     copy = Path(tempfile.mkdtemp(dir=folder))
     package, modules = unity
@@ -61,7 +61,7 @@ def notice_unity(fault, folder):
         if len(places) != 1:
             return "stands there %d times" % len(places)
         path.write_text(code[:places[0][0]] + new + code[places[0][1]:], encoding="utf-8")
-    ticks = subprocess.run([sys.executable, project / "unity/parts.py", "tiny"], capture_output=True, text=True, check=True).stdout.strip()
+    ticks = subprocess.run([sys.executable, project / "unity/parts.py", "tiny"], capture_output=True, text=True, check=True).stdout.strip() if "SavedStart" not in file and "saved start" not in fault[0] else ""
     made = subprocess.run(["dotnet", "build", project / "unity/Check", "-c", "Release", "-v", "q", "-nologo", "-p:Package=%s" % (copy / "package"), "-p:Editor=true", "-p:Ticks=" + ticks.replace(";", "%3B"), "-p:BaseIntermediateOutputPath=%s/obj/" % copy, "-o", copy / "bin"], capture_output=True, text=True)
     if made.returncode:
         return "does not compile: " + next((l for l in made.stdout.split("\n") if "error" in l), "")

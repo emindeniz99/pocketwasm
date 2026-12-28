@@ -52,8 +52,6 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 | The browser's engine | `WASM_BROWSER` | 463 | 926 |
 | Signed modules | `WASM_SIGNATURES` | 7814 | 11953 |
 | One class for all guests | `WASM_GUESTS` | 51261 | 48915 |
-| Fast JavaScript | `WASM_FAST_JAVASCRIPT` | 205312 | 209641 |
-| Fast Lua | `WASM_FAST_LUA` | 180503 | 182470 |
 | Modules as C# | `WASM_COMPILED` | 11167 | 2738 |
 | Component Model | `WASM_COMPONENTS` | 103454 | 97456 |
 | Proposals that can still change | `WASM_PROPOSALS` | 5211 | 5847 |

@@ -1,0 +1,37 @@
+--- a/src/WasmCore/Interpreter.cs
++++ b/src/WasmCore/Interpreter.cs
+@@ -403,17 +403,27 @@
+             Count(f, Fuel);
+ #endif
+             c = f.Code;
+-            for (int k = f.Given; k < f.Locals; k++)
+-                s[fp + k] = 0;
+-            long[] constants = f.Constants;
+-            if (constants != null)
+-                for (int k = 0; k < constants.Length; k++)
+-                    s[fp + f.Locals - Compiler.MostKept + k] = constants[k];
++            r = new Span<long>(s, fp, Cell.Window);
++            {
++                // The variables get 0, through the window. The room for constants does not: a function with constants uses a part of it, and nobody reads the rest.
++                long[] constants = f.Constants;
++                int k = f.Given,
++                    end = f.Locals;
++                if (constants != null)
++                    end -= Compiler.MostKept;
++                if (end > Cell.Window)
++                    Array.Clear(s, fp + k, end - k);
++                else
++                    for (; k < end; k++)
++                        r[k & Cell.Most] = 0;
++                if (constants != null)
++                    for (k = 0; k < constants.Length; k++)
++                        r[end + k & Cell.Most] = constants[k];
++            }
+ #if !WASM_NO_SIMD
+             if (f.Wide)
+                 Array.Clear(High(), fp + f.Type.Params.Length, f.Locals - f.Type.Params.Length);
+ #endif
+-            r = new Span<long>(s, fp, Cell.Window);
+             m = f.Main.Words;
+             if ((Fuel -= f.Cost) < 0)
+             {

@@ -93,3 +93,4 @@ docs/sql.md | var sql = new Sql(new OwnSqlite( | the same test
 docs/repairs.md | using LiveGame; | test/Repairs/run.sh takes it from the page and plays it
 docs/repairs.md | function price(item, level) | the same
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages
+docs/script-host.md | async function solve() { | test/Guests/Starts.cs plays a script like it in JavaScript, Lua and Python

@@ -77,16 +77,16 @@ public sealed class Enemies : IDisposable
 
 ## Scripts
 
-**In WebGL give the script engine to the browser, and leave the ticks *Fast JavaScript* and *Fast Lua* off.** Call `Browser.Use(module, out why)` before you make the instance for a `ScriptHost`.
+**In WebGL give the script engine to the browser.** Call `Browser.Use(module, out why)` before you make the instance for a `ScriptHost`.
 
-| | Browser's engine | *Fast JavaScript* and *Fast Lua* |
-|---|---|---|
-| Scripts, times as fast as interpreted | 22 in Chromium, 10 to 22 in Safari's engine | 4 to 5.5 |
-| Calls between scripts and C# | 2 to 4 | 3 to 3.5 |
-| Larger with gzip, with Brotli | 24 KB, 13 KB | 273 KB, 194 KB for both |
-| `ScriptHost.Remember` | no: after a script hit a limit, make a new engine | yes |
+| | Browser's engine |
+|---|---|
+| Scripts, times as fast as interpreted | 22 in Chromium, 10 to 22 in Safari's engine |
+| Calls between scripts and C# | 2 to 4 |
+| Larger with gzip, with Brotli | 24 KB, 13 KB |
+| `ScriptHost.Remember` | no: after a script hit a limit, make a new engine |
 
-Results, errors and questions that wait are the same with both ([measured](research/2026-12-27-later-on-the-web.md)). A plugin or a script that comes from a server after the game was built runs in a browser too: 44 of 44, in 14 languages, on *Tiny*.
+Results, errors and questions that wait are the same ([measured](research/2026-12-27-later-on-the-web.md)). A plugin or a script that comes from a server after the game was built runs in a browser too: 44 of 44, in 14 languages, on *Tiny*.
 
 *Tiny* adds 129 KB to a WebGL build with gzip and 95 with Brotli, *Full* 172 and 129, and [the smallest app](../unity/settings.md#the-smallest-app) 77 and 59. A game that asks no server takes [one tick](../unity/settings.md#plugins-that-ask-a-server) away, and *Tiny* adds 109 and 80.
 
