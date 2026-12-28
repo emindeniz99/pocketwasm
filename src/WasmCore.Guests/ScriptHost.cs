@@ -457,13 +457,7 @@ namespace WasmCore
                 End();
                 // SavedStart takes this object for a new engine then.
                 if (!isSame)
-                {
-                    engine = null;
-                    broken = null;
-                    ForgetTasks();
-                    for (int i = used; --i > roots.Count; )
-                        Drop(i, int.MaxValue);
-                }
+                    Leave();
             }
             if (!isSame)
                 Fail.Unlinkable(
@@ -471,8 +465,34 @@ namespace WasmCore
                 );
         }
 
+        // As before First: with the objects that Give brought, and no others.
+        void Leave()
+        {
+            engine = null;
+            broken = null;
+            isStopped = false;
+#if !WASM_NO_SNAPSHOTS
+            state = null;
+#endif
+            ForgetTasks();
+            for (int i = roots.Count + 1; i < used; i++)
+            {
+                if (objects[i] != null)
+                    places.Remove(objects[i]);
+                objects[i] = null;
+                times[i] = 0;
+            }
+            used = roots.Count + 1;
+            freeCount = 0;
+        }
+
         void Take(Instance instance)
         {
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            // The state of a saved start was of no use after all, and the start begins from the front.
+            if (engine != null && engine.IsGone)
+                Leave();
+#endif
             if (engine != null)
                 Fail.State("these scripts have an engine; make a new object for another one");
             room = Of(instance, "guest_room", "i:i");

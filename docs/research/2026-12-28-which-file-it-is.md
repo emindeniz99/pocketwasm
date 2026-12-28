@@ -39,6 +39,6 @@ All but the last stand in front of the code of the file. So a comparison of thos
 
 **SHA-512 it is.** It says that the file is the very one, so nobody has to keep a list of what the C# relies on, and its size does not grow with the module. It costs 1.3 ms more at the start of the engine, once for each `Module`. A file of another length is refused before the hash. The first 32 of its 64 bytes are compared; to find a second file with the same takes 2^256 steps.
 
-In the whole package (`tools/sizes.py try`, ARM64, Minimal, before and after all repairs for scripts of this day) *Modules as C#* went from 240.1 to 243.4 KB, *Fast JavaScript* from 496.6 to 499.2 and *Fast Lua* from 470.1 to 473.1, each with the engine under it. Scripts without them take 1.1 KB more, for the look at the functions of the engine.
+In the whole package, for ARM64 at Minimal, `tools/sizes.py try` with the repairs for scripts of this day and without them, on the same core: *Modules as C#* takes 2.8 KB more, scripts alone 1.9 KB, scripts and plugins together 1.4 KB, and *Fast JavaScript* and *Fast Lua* 5.0 KB each with the scripts under them. Of that the hash is the largest part; the rest looks at the functions of an engine and gives scripts an error after a stop.
 
 A phone was not measured. A Moto G Play takes four to five times as long as this PC for other work of this kind, so some 10 ms for QuickJS.

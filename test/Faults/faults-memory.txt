@@ -44,3 +44,8 @@ what a component keeps grows before the list of free numbers
 src/WasmCore.Components/Tasks.cs
 < Array.Resize(ref free, i * 2); Array.Resize(ref items, i * 2);
 > Array.Resize(ref items, i * 2); Array.Resize(ref free, i * 2);
+
+a start without memory for its file ends the game
+src/WasmCore/SavedStart.cs
+- catch (OutOfMemoryException) when (instance == null) { }
++ catch (NotSupportedException) { }

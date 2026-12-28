@@ -1,6 +1,6 @@
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// A whole small game for one event: put it on an object, give it NAME.VERSION.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone.
+// A whole small game for one event: put it on an object, give it NAME.VERSION.wasm and NAME.json as the panel saved them. Windows and buttons are those of OnGUI, for a first try on a phone: the first one after a start holds a small phone for 0.8 seconds, so make those of your game with something else (docs/live-game.md).
 using System;
 using System.Collections.Generic;
 using System.IO;

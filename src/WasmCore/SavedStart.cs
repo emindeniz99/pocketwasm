@@ -5,7 +5,7 @@ namespace WasmCore
 {
     /// <summary>For a module that has much to do at its start, such as a script engine with the game's own library: the first start does it and saves the state in a file, and the next ones go on from there.</summary>
     /// <remarks>
-    /// A file that is cut off, damaged, of another version or of another module is not used: the module starts from its beginning and saves again.
+    /// A file that is cut off, damaged, of another version or of another module is not used: the module starts from its beginning and saves again. So it does when there is too little room for the state, while another call of the store waits, or when the game gives the module other numbers than on that day.
     /// What is in the file is the memory of the module, so whoever changes it changes what the module does, as somebody does who changes the module. It still cannot leave its memory or its limits.
     /// Take only files that this device wrote, and save no secrets. Random numbers that the module drew before stay the same at each start.
     /// </remarks>
@@ -51,22 +51,37 @@ namespace WasmCore
             WasSaved = false;
             NotSaved = null;
             Instance instance = null;
-            TwoPlaces.Find(path, (found, mark, state) =>
+            try
             {
-                if (found != version)
-                    return false;
-                try
+                TwoPlaces.Find(path, (found, mark, state) =>
                 {
-                    instance = Instance.Continue(state, module, imports, store());
-                    again?.Invoke(instance);
-                    return true;
-                }
-                catch (WasmTrap)
-                {
-                    instance = null;
-                    return false;
-                }
-            });
+                    if (found != version)
+                        return false;
+                    Instance.State had;
+                    try
+                    {
+                        instance = Instance.Continue(state, module, imports, store(), out had);
+                    }
+                    // The second: another call of the store waits, or the module shares something with others today, and no state is possible.
+                    catch (Exception e) when (e is WasmTrap || e is InvalidOperationException)
+                    {
+                        return false;
+                    }
+                    try
+                    {
+                        again?.Invoke(instance);
+                        return true;
+                    }
+                    catch (WasmTrap)
+                    {
+                        instance.Leave(had);
+                        instance = null;
+                        return false;
+                    }
+                });
+            }
+            // The device has no memory to read the file. While again runs there is an instance, and an exception of the game passes to it.
+            catch (OutOfMemoryException) when (instance == null) { }
             if (WasSaved = instance != null)
                 return instance;
             instance = new Instance(module, imports, store());

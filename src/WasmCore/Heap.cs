@@ -61,6 +61,20 @@ namespace WasmCore
             instances[instanceCount++] = one;
         }
 
+#if !WASM_NO_JOIN || !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        // A collection does not go through its segments any more.
+        internal void Remove(Instance one)
+        {
+            for (int i = 0; i < instanceCount; i++)
+                if (instances[i] == one)
+                {
+                    instances[i] = instances[--instanceCount];
+                    instances[instanceCount] = null;
+                    break;
+                }
+        }
+#endif
+
         // ---- making objects
 
         // The place of a new object of so many words. used: registers above it hold nothing that counts; -1 when references stand anywhere else, so that nothing may be collected.

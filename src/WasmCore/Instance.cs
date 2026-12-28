@@ -65,16 +65,15 @@ namespace WasmCore
 #endif
             if (start != null)
                 start.Call();
+#if !WASM_NO_SNAPSHOTS
+            Holds();
+#endif
         }
 
         // What the constructor does, and the start function if there is one. Not in the constructor itself: in a try clang gives each check of C# a jump and an entry of its own, 1 KB in this case.
         Function Fill(Module module, Imports imports, Store store, bool begin)
         {
-            // The lists of this instance, and about 500 bytes for itself. What they name counts where it is made.
-            long lists = 500 + module.Types.Length * 20L + module.Data.Length * 4L + module.Elements.Length * 32L;
-            foreach (Item[] one in module.Items)
-                lists += one.Length * 8L;
-            lists += (module.Items[2].Length - module.Imported[2]) * 128L + module.Imported[0] * 4L;
+            long lists = Lists(module);
             store.Take(lists, "an instance");
 #if !WASM_NO_JOIN
             store.Making(lists);
@@ -179,6 +178,15 @@ namespace WasmCore
             if (start != null && start.Type.Key != ":")
                 Fail.Trap("the start function has parameters or results");
             return start;
+        }
+
+        // The lists of an instance, and about 500 bytes for itself. What they name counts where it is made.
+        static long Lists(Module module)
+        {
+            long lists = 500 + module.Types.Length * 20L + module.Data.Length * 4L + module.Elements.Length * 32L;
+            foreach (Item[] one in module.Items)
+                lists += one.Length * 8L;
+            return lists + (module.Items[2].Length - module.Imported[2]) * 128L + module.Imported[0] * 4L;
         }
 
         // With WASM_BROWSER in a browser: gives the instance to the browser's own engine, when the module is one for it. Otherwise the compiler leaves out the calls of both.

@@ -435,11 +435,6 @@ Snapshot.cs
 < for (; from < i; from++) w.Int(Memory.At(m, from << 2));
 > for (; from < i; from++) w.Int(from == i - 1 && i - 1 > 4 ? 0 : Memory.At(m, from << 2));
 
-a state keeps what was in the memory
-Memory.cs
-< Words = NoWords.List; this.size = 0;
-> this.size = 0;
-
 a state keeps functions by their number in the store
 Snapshot.cs
 < if (i >= Module.Imported[0] && i <= last) return i + 1;
@@ -447,8 +442,8 @@ Snapshot.cs
 
 a state brings dropped segments back
 Snapshot.cs
-< DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
-> { r.Fixed(4); DataLengths[i] = Module.Data[i].Length; }
+< to.DataLengths[i] = r.Fixed(4) == 0 ? 0 : Module.Data[i].Length;
+> { r.Fixed(4); to.DataLengths[i] = Module.Data[i].Length; }
 
 the state of another module
 Snapshot.cs
@@ -602,8 +597,8 @@ SavedStart.cs
 
 a wrong state ends the game
 SavedStart.cs
-< catch (WasmTrap) { instance = null; return false; }
-> catch (FormatException) { instance = null; return false; }
+< catch (WasmTrap) { instance.Leave(had);
+> catch (FormatException) { instance.Leave(had);
 
 only the first place is read
 TwoPlaces.cs
@@ -828,11 +823,6 @@ Memory.cs
 a memory grows and loses what it takes
 Memory.cs
 < if (!Store.Has(more)) { Store.Refused = true; return -1; }
-> 
-
-a smaller state keeps the count of the larger one
-Memory.cs
-< Store.Take(-Counted(Size));
 > 
 
 an address of 64 bits loses its upper half
@@ -1082,13 +1072,13 @@ Snapshot.cs
 
 a state with less than the smallest table
 Snapshot.cs
-< if (length < t.Least) Fail.Malformed("the state is damaged");
-> 
+< if (length > (state.Length - r.P) / 4 || length < t.Least)
+> if (length > (state.Length - r.P) / 4)
 
 a state with less than the smallest memory
-Snapshot.cs
-< if (size < memory.Least) Fail.Malformed("the state is damaged");
-> if (size < 0) Fail.Malformed("the state is damaged");
+Memory.cs
+< if (size < Least || (size & (1L << PageLog) - 1) != 0)
+> if (size < 0 || (size & (1L << PageLog) - 1) != 0)
 
 an offset of 33 bits loses the highest
 Reader.cs
@@ -1637,13 +1627,13 @@ Memory.cs
 
 an older download goes over a newer file
 TwoPlaces.cs
-< if (good >= 0 && there > version && there <= last) return;
-> 
+< if (good >= 0 && (there > version && there <= last ||
+> if (good >= 0 && (false ||
 
 a version that was taken back stays
 TwoPlaces.cs
-< if (good >= 0 && there > version && there <= last) return;
-> if (good >= 0 && there > version) return;
+< if (good >= 0 && (there > version && there <= last ||
+> if (good >= 0 && (there > version ||
 
 a game that wants one version gets a newer one
 Loader.cs
@@ -2677,16 +2667,6 @@ Compiler.cs
 < if (g.Mutable || Type.IsReference(g.Type))
 > if (Type.IsReference(g.Type))
 
-a restored state takes the code of resume and suspend away
-Store.cs
-< if (f.Home?.Group != null) continue;
-> ;
-
-a restored state leaves the code that has another number for a global
-Snapshot.cs
-< Store.Remake();
-> ;
-
 a call takes a copy that a jump goes around
 Compiler.cs
 < if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
@@ -2807,11 +2787,6 @@ KeptCode.cs
 < Store.Longest = Ints.Max(Store.Longest, made.Code.Length - 1);
 > ;
 
-a restored state shares its code with other constants
-Store.cs
-< f.Home.Kept = null;
-> ;
-
 an instance with a changed import shares its code
 Instance.cs
 < Kept = null;
@@ -2846,3 +2821,68 @@ a number of one byte is read behind the end
 Reader.cs
 < if (P < End && (one = b[P]) < 128)
 > if ((one = b[P]) < 128)
+
+a state has what another module has too
+Snapshot.cs
+< if (one.Holder != this && !(one is Global g && !g.Mutable))
+> if (false)
+
+a memory that the game gives to two stays with the first
+Snapshot.cs
+< one.Holder = one;
+> ;
+
+a state gives a global that never changes another number
+Snapshot.cs
+< else if (!g.Mutable && (x != now || high != wide))
+> else if (false)
+
+a state that is refused leaves its globals
+Snapshot.cs
+< to.Globals[i] = x;
+> to.Globals[i] = x; Store.Globals[g.Address] = x;
+
+a memory that a state brings is not counted
+Memory.cs
+< Store.Count(Counted(other.size) - Counted(size));
+> ;
+
+a start that a state could not give leaves the memory of the game changed
+Snapshot.cs
+< if (had != null) Swap(had, true);
+> ;
+
+a start that a state could not give keeps its room
+Snapshot.cs
+< m.Swap(new Memory(Store, 0L, 0L));
+> ;
+
+a start that a state could not give keeps its table
+Snapshot.cs
+< Store.Count(-t.Items.Length * 4L);
+> ;
+
+a saved start stops the game when no state is possible just now
+SavedStart.cs
+< catch (Exception e) when (e is WasmTrap || e is InvalidOperationException)
+> catch (WasmTrap)
+
+a state takes away an object that the game gave before
+Snapshot.cs
+< if (reference != 0 && Type.IsReference(type) && type != Type.Func)
+> if (false)
+
+to keep a file that is there takes the version before away
+TwoPlaces.cs
+< there == version && keepsOlder && IsSame(old, file)
+> false
+
+another file under the same version is not kept
+TwoPlaces.cs
+< there == version && keepsOlder && IsSame(old, file)
+> there == version && keepsOlder
+
+a start takes the exception of the game for its own
+SavedStart.cs
+< catch (OutOfMemoryException) when (instance == null) { }
+> catch (OutOfMemoryException) { }

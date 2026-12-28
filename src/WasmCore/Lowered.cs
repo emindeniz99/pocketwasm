@@ -141,7 +141,7 @@ namespace WasmCore
         }
 
         // Objects of C# that a module got as an externref, for the languages that take their texts from the game: Dart and Java. Without the core's own objects such a reference is any number of 32 bits, and these are the numbers from First on.
-        internal const int First = 0x60000000;
+        const int First = 0x60000000;
         object[] given = new object[0];
 
         // Where to look for a free place, and how many more objects until a collection is worth it.

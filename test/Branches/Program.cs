@@ -2532,7 +2532,7 @@ static class Program
             types[14 + i] = (byte)(count >> i * 7 & 127 | (i < 4 ? 128 : 0));
         Same(End(() => new Module(types, true, long.MaxValue)), none, "a module whose lists do not fit");
 #if !WASM_NO_LOADER
-        // One of 520 MB on the disk. What is no matter of files comes to the game.
+        // One of 520 MB on the disk. The exception comes to the game: a player whose file does not fit is not one who has none.
         string own = Folder(),
             path = Path.Combine(own, "large");
         using (var file = new FileStream(path + ".0", FileMode.Create))

@@ -270,8 +270,10 @@ Store.cs
 
 a saved state has values of the game
 Snapshot.cs
-< (uint)reference < Store.First)
-> (uint)reference < uint.MaxValue)
+<             if (reference == 0)
+<                 return 0;
+>             if (reference == 0 || type == Type.Extern)
+>                 return reference;
 
 values of the game in stacks that stand still go
 LoweredHeap.cs
@@ -671,21 +673,6 @@ Pause.cs
 >                 p = x.Apart < 0 ? x.Waits : null;
 >             }
 
-a state keeps the number of the store
-Snapshot.cs
-< return Store.Placed(this, reference);
-> return reference;
-
-a state gives a number of the store
-Snapshot.cs
-< return (int)Store.Box(this, number);
-> return number;
-
-a state names an object of the game
-Snapshot.cs
-< number < Store.First)
-> number < int.MaxValue)
-
 a number of pages below 0 gives steps
 LoweredHeap.cs
 < if ((uint)top > 1 << 18)
@@ -730,3 +717,10 @@ the same module becomes another file each time
 module.rs
 < let mut circle: std::collections::BTreeSet<u32> = Default::default();
 > let mut circle: HashSet<u32> = HashSet::new();
+
+a changed state gives an object of the game
+Snapshot.cs
+<             if (number == 0)
+<                 return 0;
+>             if (number == 0 || type == Type.Extern)
+>                 return number;

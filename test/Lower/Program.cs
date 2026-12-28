@@ -174,17 +174,6 @@ static class Program
         x.Call("lower.collect");
         x.Call("churn", 500);
         Is("an object that the game put there", (int)x.Call("shown_sum"), 29 * 30);
-#if WASM_NO_GC && !WASM_NO_SNAPSHOTS
-        byte[] state = x.Save();
-        shown.Value = 0;
-        x.Restore(state);
-        Is("the object in a state", (int)x.Call("shown_sum"), 29 * 30);
-        Instance twin = Make();
-        // A call that ended without steps leaves none for what comes next.
-        twin.Store.Fuel = -1;
-        twin.Restore(state);
-        Is("the object in a state of another store", (int)twin.Call("shown_sum"), 29 * 30);
-#endif
 
 #if WASM_NO_GC
         x.Call("keep", 5);
@@ -565,15 +554,25 @@ static class Program
         x.Call("clear");
         x.Restore(x.Save());
 #if WASM_NO_GC
-        // A number is a value of the game here, but no object of C# comes out of a state.
-        x.Call("put", 0, 0x12345678);
+        // Somebody who changes a state cannot have the values that the game gave to others. The first number of an object is 0x60000000, and it stands in the state where the module had null.
         byte[] state = x.Save();
+        int had = 0;
+        for (int at = 12; at + 4 <= state.Length; at += 4)
+        {
+            if (BitConverter.ToInt32(state, at) != 0)
+                continue;
+            byte[] changed = (byte[])state.Clone();
+            BitConverter.GetBytes(0x60000000).CopyTo(changed, at);
+            try
+            {
+                x.Restore(changed);
+                for (int i = 0; i < 100; i++)
+                    had += store.Object(x.Call("at", i)) != null ? 1 : 0;
+            }
+            catch (WasmTrap) { }
+        }
         x.Restore(state);
-        Is("a number in a state", x.Call("at", 0), 0x12345678);
-        store.Reference("the key of another plugin");
-        int place = state.AsSpan().IndexOf(new byte[] { 0x78, 0x56, 0x34, 0x12 });
-        new byte[] { 0, 0, 0, 0x60 }.CopyTo(state, place);
-        Is("an object of C# in a state", Traps(() => x.Restore(state), TrapKind.Malformed) ? 1 : 0, 1);
+        Is("a changed state gives a module no object of the game", had, 0);
 #endif
 #endif
         // A result that is there, for a stack and for a call that go on when C# gave out many others.
