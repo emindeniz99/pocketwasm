@@ -113,7 +113,7 @@ WasmCore/WasiHttp.cs
 http: requests at once have no limit
 WasmCore/WasiHttp.cs
 < waiting++;
-> ;
+> waiting += 0;
 
 http: an answer may have any length
 WasmCore/WasiHttp.cs
@@ -122,8 +122,8 @@ WasmCore/WasiHttp.cs
 
 http: a second answer counts too
 WasmCore/WasiHttp.cs
-< next.To.Answer == null && open.Contains(next.To)
-> open.Contains(next.To)
+< next.To.Answer == null && Place(next.To) >= 0
+> Place(next.To) >= 0
 
 http: the time never ends
 WasmCore/WasiHttp.cs
