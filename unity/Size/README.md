@@ -5,41 +5,41 @@ code and metadata of a game for ARM64 with Android's `-Os`, each zipped, by the 
 
 | Part | Minimal | High |
 |---|---:|---:|
-| **Full**, which a new project has | 201.9 | 197.2 |
-| **Tiny**, for modules from a server | 138.4 | 127.4 |
-| Validator | 10.6 | 10.2 |
-| SIMD | 10.2 | 9.9 |
-| Relaxed SIMD | 1.1 | 0.7 |
-| Exceptions | 4.5 | 3.8 |
-| Tail calls | 0.5 | 0.2 |
-| Typed references | 24.5 | 23.2 |
-| Objects | 17.3 | 16.5 |
-| Other memories | 2.4 | 1.4 |
-| Memory in pieces | 4.9 | 4.7 |
-| Translated modules | 4.1 | 3.4 |
-| WASI | 3.7 | 3.9 |
-| Saved states | 6.1 | 6.4 |
-| Saved starts | 3.0 | 2.3 |
-| Pausing | 8.9 | 8.1 |
-| Stacks | 7.1 | 6.7 |
-| Joining | 5.6 | 5.2 |
-| Services | 15.1 | 14.9 |
-| Files for programs | 8.3 | 8.9 |
+| **Full**, which a new project has | 203.9 | 198.9 |
+| **Tiny**, for modules from a server | 139.4 | 129.6 |
+| Validator | 9.3 | 10.0 |
+| SIMD | 9.8 | 9.2 |
+| Relaxed SIMD | 1.0 | 1.0 |
+| Exceptions | 4.7 | 4.5 |
+| Tail calls | 0.7 | 0.6 |
+| Typed references | 24.6 | 22.8 |
+| Objects | 17.0 | 16.7 |
+| Other memories | 2.4 | 1.8 |
+| Memory in pieces | 5.1 | 4.8 |
+| Translated modules | 3.8 | 2.9 |
+| WASI | 3.8 | 3.7 |
+| Saved states | 7.3 | 6.9 |
+| Saved starts | 3.3 | 2.4 |
+| Pausing | 8.7 | 7.8 |
+| Stacks | 7.3 | 7.1 |
+| Joining | 5.3 | 5.2 |
+| Services | 14.6 | 14.5 |
+| Files for programs | 7.9 | 8.7 |
 | Calls of a trap | 4.5 | 3.6 |
-| Faster on phones | 1.4 | 0.4 |
-| Unity components | 20.8 | 24.8 |
-| Modules from a server | 6.2 | 5.9 |
-| Kept modules | 6.0 | 4.9 |
-| Programs for threads | 2.2 | 3.0 |
-| The browser's engine | 0.8 | 0.7 |
-| Signed modules | 6.1 | 9.7 |
-| One class for all guests | 51.6 | 47.0 |
-| Plugins for them | 20.8 | 18.6 |
-| Scripts for them | 26.3 | 26.2 |
-| Fast JavaScript | 172.9 | 173.7 |
-| Fast Lua | 176.8 | 182.3 |
-| Modules as C# | 8.0 | 3.3 |
-| Component Model | 101.2 | 93.2 |
+| Faster on phones | 1.1 | 1.0 |
+| Unity components | 21.1 | 25.2 |
+| Modules from a server | 5.8 | 6.6 |
+| Kept modules | 5.6 | 5.0 |
+| Programs for threads | 2.2 | 2.5 |
+| The browser's engine | 0.1 | 0.5 |
+| Signed modules | 6.7 | 9.9 |
+| One class for all guests | 51.3 | 47.5 |
+| Plugins for them | 21.3 | 18.9 |
+| Scripts for them | 26.3 | 25.7 |
+| Fast JavaScript | 204.3 | 206.5 |
+| Fast Lua | 175.3 | 181.6 |
+| Modules as C# | 9.9 | 3.0 |
+| Component Model | 101.3 | 93.8 |
 | Async in components | 23.0 | 18.3 |
 | `UnityWebRequest`, for a game that does not use it yet | 135.2 | 231.2 |
 
