@@ -63,6 +63,19 @@ The program counts 20,000 words in a map, sorts them, throws and catches an erro
 | Python 3.15, as published | 7,903 | 2,352 | 1,103 | none | its library as a file, 3 to 10 MB |
 | Ruby 4.0 | 16,619 | 4,910 | 2,014 | none | |
 
+### What each needs in your app
+
+The two columns on the right are the one list of it. "Parts of the core" is about the module, and "Beside WASI" about functions that the language wants from somebody.
+
+| In the table | An app with *Full* | An app with *Tiny* |
+|---|---|---|
+| parts: none | publish the file as it is | the same |
+| parts: any others | publish the file as it is | [`lower.mjs`](../tools/lower/README.md) makes ordinary instructions of them |
+| a file of C# beside WASI | copy it into the game before the release, or let [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) put the same into the plugin | `alone.mjs`, then `lower.mjs` |
+| a program built for threads, in any language | `lower.mjs -memory`, unless the app has the tick *Programs for threads* | `lower.mjs -memory` |
+
+**You need not look it up.** `lower.mjs -for "$PARTS"` knows what the app has and what the file uses. A file that the app runs comes out as it was, another one is translated, and when the app lacks something that nothing replaces, the error names it. `$PARTS` is [what the app says of itself](doors.md#what-the-app-says-of-itself).
+
 ### On a cheap phone
 
 Kotlin on a Moto G Play 2024: monsters in a list, 100 of them move in each frame, and each one makes four small objects.
