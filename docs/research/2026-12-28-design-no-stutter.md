@@ -34,4 +34,24 @@ The start alone has more in the component, because that drives the engine there.
 
 **What a script in the middle would bring for that 1.6 KB:** `Begin` and `BeginCall` for scripts that stop anywhere. Nothing else may enter the engine then. So others wait in a row, `Run` ends the row first, answers wait, and a stop takes all of it back. It works in three languages, with a model and a random walk, in commit `32d5c3f94`. **My advice: leave it.** A script that works long can write `await game.nextFrame()`, which the page about scripts shows, and then its author sees where others come in. Take it when scripts come from people who will not write that, such as players.
 
-**What is left:** the first start of all writes the kept state in one frame, 2.6 ms on a PC and the disk. In WebGL a file from a server is read and checked in one frame. No phone has run this yet: [make.sh](2026-12-28-design-no-stutter/make.sh) writes the project for one, and [Frames.cs](2026-12-28-design-no-stutter/Frames.cs) prints the second table there.
+**What is left:** the first start of all writes the kept state in one frame, 2.6 ms on a PC and the disk. In WebGL a file from a server is read and checked in one frame. No phone has run this yet.
+
+## Measure it on a phone or an iPad
+
+**One app has before and after:** the rows `one frame` start the engine as every version until now, and the rows `many frames` in the new way. No older commit is needed. Take any commit from `09955ca20` on.
+
+```sh
+M=docs/research/2026-12-28-design-no-stutter/make.sh; export FRAMES_TICKS="$($M ticks)"
+$M ~/frames    # writes the project; needs node and python3
+unity() { "/Applications/Unity/Hub/Editor/VERSION/Unity.app/Contents/MacOS/Unity" -batchmode -quit -projectPath ~/frames "$@"; }
+unity -buildTarget Android -executeMethod FramesEditor.Prepare
+FRAMES_ID=org.wasmtest.frames FRAMES_OUT=/tmp/frames.apk unity -buildTarget Android -executeMethod FramesEditor.Build
+adb install -r /tmp/frames.apk && adb shell monkey -p org.wasmtest.frames 1
+adb logcat -s Unity | grep -A 13 FRAMES    # Ctrl+C when the table is there
+```
+
+For the iPad write `-buildTarget iOS` in both lines, add `FRAMES_TEAM`, and give a folder as `FRAMES_OUT`. Open that in Xcode and press Run: the table is in its log.
+
+- **It takes about three minutes** once the app runs, and the screen has to stay on. The table is on the screen too, and in `frames.tsv` in the app's folder.
+- **The number is in the column `longest frame, median`,** in ms. `quickjs file one frame` is the one that was 100 to 134 on the Moto. `quickjs file many frames` stands beside it, and `asset` is the case of the first page.
+- **At 60 frames a second no frame is shorter than 16.7.** So 17 is as good as it gets, 33 is one frame lost, and all above is a jerk that a player can see.
