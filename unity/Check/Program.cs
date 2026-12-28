@@ -126,6 +126,7 @@ static class Program
                 Continues,
                 Anew,
                 Listeners,
+                Copies,
                 Versions,
                 Hints,
                 Changes,
@@ -1198,6 +1199,106 @@ static class Program
             Lines().StartsWith("Error: WebAssembly: test: could not call frame: System.InvalidCastException: mine"),
             true
         );
+    }
+
+    // All copies of an asset share one module, and nothing else.
+    static void Copies()
+    {
+        WasmFile file = Asset("test");
+        WasmBehaviour Copy(string frame = "frame", int by = 1)
+        {
+            WasmBehaviour made = WasmBehaviour.Create(new GameObject(), file);
+            made.FrameFunction = frame;
+            made.Imports.Add("game", "add", "ii:i", c => c.Int(0) + c.Int(1) * by);
+            return made;
+        }
+        WasmBehaviour a = Copy();
+        Frames(3);
+        WasmBehaviour b = Copy("frame", 10);
+        Frames(2);
+        Is(
+            "two copies have one module",
+            a.Instance.Module == b.Instance.Module && b.Instance.Module == file.Module,
+            true
+        );
+        Is(
+            "and each its own state and its own functions of the game",
+            a.Call("frames") + " " + b.Call("frames"),
+            "5 20"
+        );
+        // The same bytes in two assets: a trap says which one it was.
+        File.Copy("Assets/test.wasm", "Assets/other.wasm", true);
+        var other = (WasmFile)Import("Assets/other.wasm");
+        WasmBehaviour c = WasmBehaviour.Create(new GameObject(), other);
+        c.Imports.Add("game", "add", "ii:i", x => x.Int(0) + x.Int(1));
+        Frames(1);
+        Is("the same bytes in two assets", c.Instance.Module == a.Instance.Module, false);
+#if !WASM_NO_TRACES
+        foreach (WasmBehaviour one in new[] { c, a })
+            try
+            {
+                one.Call("frame_third");
+                one.Call("frame_third");
+                one.Call("frame_third");
+            }
+            catch (WasmTrap e)
+            {
+                Is("where it trapped", e.Calls.Contains("at " + one.ModuleName + ":"), true);
+            }
+#endif
+#if !WASM_NO_PAUSE
+        // One that ends in the middle of a call leaves nothing to the others.
+        WasmBehaviour d = Copy("");
+        Frames(1);
+        d.Begin("forever", null);
+        Frames(2);
+        UnityEngine.Object.Destroy(d.gameObject);
+        b = Copy();
+        Frames(2);
+        Is("after a copy that was stopped in the middle", b.Call("frames") + " " + b.Call("begun"), "2 100");
+#endif
+#if !WASM_NO_SNAPSHOTS
+        byte[] state = b.Instance.Save();
+        Frames(3);
+        a = Copy();
+        Frames(1);
+        a.Instance.Restore(state);
+        Frames(1);
+        c = Copy();
+        Frames(1);
+        Is(
+            "a copy whose state was restored, the one before it and the one after it",
+            a.Call("frames") + " " + b.Call("frames") + " " + c.Call("frames"),
+            "4 8 1"
+        );
+#endif
+        // An import in the editor puts other bytes into the same object. Who runs stays with the old ones.
+        a = Copy("");
+        Frames(1);
+        WasmCore.Module old = a.Instance.Module;
+        file.bytes = Asset("newer").bytes;
+        b = Copy("");
+        Frames(1);
+        Is("another version of the asset", b.Call("loop", 3) + " " + a.Call("loop", 3), "7 29824");
+        Is("who runs has its module", a.Instance.Module == old && b.Instance.Module != old, true);
+#if WASM_BROWSER
+        b = Copy("");
+        b.Make = (module, imports, store) => new Instance(module, imports, store);
+        Frames(1);
+        Is("a Make in a game with the browser's engine has its own", b.Instance.Module == file.Module, false);
+#endif
+        file.bytes = new byte[] { 1, 2, 3 };
+        file.isChecked = false;
+        foreach (int time in new[] { 1, 2 })
+            try
+            {
+                Is("a file that is no module, time " + time, file.Module, "an error");
+            }
+            catch (WasmTrap e)
+            {
+                Is("a file that is no module, time " + time, e.Kind, "Malformed");
+            }
+        Is("nothing in the Console", Lines(), "");
     }
 
     // Files say their version and their name, also without a signature.
