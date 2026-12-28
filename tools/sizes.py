@@ -67,6 +67,9 @@ LEAST = "WASM_COMPONENTS;WASM_NO_ASYNC;WASM_NO_VALIDATOR"
 SMALLEST = "Component Model without async, in a game without the validator"
 # What the first use of UnityWebRequest adds to this game, as C#. It has nothing of the engine, so nothing measures it again: the game with NONE less the game with NO_WEB, on 2026-12-26.
 WEB = {"Minimal": 135156, "High": 231151}
+# The package as a whole: the two choices of the page, and Tiny with less.
+PACKAGES = [("**Full**, all of WebAssembly 3.0", "FULL"), ("**Tiny**, which a new project has", "TINY"), ("Tiny, in a game that asks no server", "OFFLINE"), ("The smallest: that, without all that Tiny has for later", "LEAN")]
+FOR_LATER = "FILES LOWERED TRACES STACKS SERVICES"
 # Parts that have no tick on the page, because only a project with sources of the core uses them.
 MORE = [("Proposals that can still change", "WASM_PROPOSALS"), ("The instructions of the stack switching proposal", "WASM_SWITCHING")]
 
@@ -84,6 +87,9 @@ def totals(symbols, own={}):
             return own[symbol].replace("ALONE;", "")
         if symbol == "TINY":
             return ";".join(p["Symbol"] for p in all_parts if p["Symbol"].startswith("WASM_NO_") and not p["InTiny"] and not p["IsExtra"])
+        if symbol in ("OFFLINE", "LEAN"):
+            out = ["WASM_NO_URL", "WASM_NO_HTTP"] + ["WASM_NO_" + one for one in FOR_LATER.split() if symbol == "LEAN"]
+            return ";".join([defines("TINY")] + out + [p["Symbol"] for p in all_parts if p.get("Needs") in out and p["Symbol"] not in out and p["InTiny"]])
         if symbol == "WASM_NO_ASYNC":
             return "WASM_COMPONENTS;WASM_NO_ASYNC"
         if symbol.startswith("WASM_NO_GUEST_"):
@@ -137,12 +143,12 @@ def totals(symbols, own={}):
 
 def measure():
     """{(symbol, level): bytes that it adds or that a game saves without it}"""
-    symbols, r = ["FULL", "NONE", "TINY", "CORE", "CHECKED", "LEAST"] + [p["Symbol"] for p in parts()] + [s for _, s in MORE], {}
+    symbols, r = ["FULL", "NONE", "TINY", "OFFLINE", "LEAN", "CORE", "CHECKED", "LEAST"] + [p["Symbol"] for p in parts()] + [s for _, s in MORE], {}
     total = {key: sum(both) for key, both in totals(symbols).items()}
     for level in LEVELS:
         none, full = total["NONE", level], total["FULL", level]
         for s in symbols:
-            base = {"FULL": none, "TINY": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "WASM_NO_GUEST_PLUGINS": total["WASM_GUESTS", level], "WASM_NO_GUEST_SCRIPTS": total["WASM_GUESTS", level], "LEAST": total["WASM_NO_VALIDATOR", level]}.get(s, full)
+            base = {"FULL": none, "TINY": none, "OFFLINE": none, "LEAN": none, "CORE": none, "CHECKED": none, "WASM_NO_ASYNC": total["WASM_COMPONENTS", level], "WASM_NO_GUEST_PLUGINS": total["WASM_GUESTS", level], "WASM_NO_GUEST_SCRIPTS": total["WASM_GUESTS", level], "LEAST": total["WASM_NO_VALIDATOR", level]}.get(s, full)
             if s.startswith("WASM_FAST_"):  # with the classes for guests and the place for C#, which have lines of their own
                 base = total["WASM_GUESTS", level] + total["WASM_COMPILED", level] - full
             r[s, level] = abs(total[s, level] - base)
@@ -193,7 +199,11 @@ def sentences(r):
         ("docs/stacks.md", "Stacks add ", "%.1f KB (%.1f" % (usual("WASM_NO_STACKS") / 1000, high("WASM_NO_STACKS") / 1000), " with the stripping level High"),
         ("plugins/components/join/README.md", " of the core, which are ", both("WASM_NO_STACKS"), " KB more in a game"),
         ("tools/lower/README.md", "its download gets some ", "%d" % (round(lowered / 10000) * 10), " KB smaller"),
+        ("unity/settings.md", "and *Tiny* adds ", "%s KB and not %s" % (kb(usual("OFFLINE")), kb(usual("TINY"))), ". A plugin that asks"),
+        ("unity/settings.md", "*Tiny* adds ", "%s KB. Without all that it has for later it adds %s" % (kb(usual("TINY")), kb(usual("LEAN"))), ". Choose *Custom*"),
         ("tools/lower/README.md", "It is ", both("WASM_NO_LOWERED"), " KB of a download"),
+        ("unity/settings.md", "*Tiny* adds ", kb(usual("TINY")), " KB. Without all that it has for later"),
+        ("unity/settings.md", "*Tiny* adds 144 KB and not ", kb(usual("TINY")), ". A plugin that asks a server"),
     ]
 
 
@@ -223,7 +233,7 @@ def unknown():
 
 
 def write(r, measured):
-    names = [("**Full**, all of WebAssembly 3.0", "FULL"), ("**Tiny**, which a new project has", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
+    names = PACKAGES + [(p["Name"], p["Symbol"]) for p in parts()]
     row = lambda name, s: "| %s | %s | %d | %d |\n" % (name, "" if s == "LEAST" else "`%s`" % s, r[s, "Minimal"], r[s, "High"])
     page.write_text("""# What each part adds to a game
 
@@ -252,12 +262,12 @@ Read a line as good to about 3 KB: zip packs the whole program again each time. 
 
 `UnityWebRequest` adds %d bytes with Minimal and %d with High to a game that does not use it yet, and Unity's C++ behind it: in an APK 550 to 620 KB together. The tick *Modules from a server* brings it in. Without that tick a game that asks no server has none of it.
 
-In a WebGL build Full adds 149 KB with gzip, which Unity takes by itself, and 117 with Brotli; Tiny adds 106 and 82, and [the smallest app](../unity/settings.md#the-smallest-app) 76 and 58 ([measured](research/2026-12-27-later-on-the-web.md) on 2026-12-27 by `WEB=js tools/sizes.py try FULL TINY`).
+In a WebGL build Full adds 172 KB with gzip, which Unity takes by itself, and 129 with Brotli; Tiny adds 129 and 95, without a network 109 and 80, and [the smallest app](../unity/settings.md#the-smallest-app) 77 and 59 ([measured](research/2026-12-27-later-on-the-web.md#with-requests) on 2026-12-28 by `WEB=js tools/sizes.py try FULL TINY`).
 
 [features.md](features.md) has the parts by feature, with their tests. `bench/size.sh` compares two states of the core, also for x64 and with `-O3`, which made an earlier core some 14%% larger.
-""" % (measured, "".join(row(*x) for x in names[:2]),
-       "".join(row(*x) for x in names[2:] if x[1].startswith("WASM_NO_")),
-       "".join(row(*x) for x in names[2:] + MORE + [(SMALLEST, "LEAST")] if not x[1].startswith("WASM_NO_")),
+""" % (measured, "".join(row(*x) for x in PACKAGES),
+       "".join(row(*x) for x in names[len(PACKAGES):] if x[1].startswith("WASM_NO_")),
+       "".join(row(*x) for x in names[len(PACKAGES):] + MORE + [(SMALLEST, "LEAST")] if not x[1].startswith("WASM_NO_")),
        *(r[s, level] for s in ("CORE", "CHECKED") for level in LEVELS), r["WEB", "Minimal"], r["WEB", "High"]), encoding="utf-8", newline="\n")
 
 
@@ -274,9 +284,9 @@ def from_page():
 def words():
     """{page: its text} with the numbers of docs/sizes.md."""
     r, texts = from_page(), {}
-    names = [("**Full**, all of WebAssembly 3.0", "FULL"), ("**Tiny**, which a new project has", "TINY")] + [(p["Name"], p["Symbol"]) for p in parts()]
+    names = PACKAGES + [(p["Name"], p["Symbol"]) for p in parts()]
     kb = lambda s: "%.1f | %.1f" % tuple(r[s, level] / 1000 for level in LEVELS)
-    cases = "".join('                case "%s": return isHigh ? %d : %d;\n' % (s, r[s, "High"], r[s, "Minimal"]) for _, s in names + [("", "WEB")])
+    cases = "".join('                case "%s": return isHigh ? %d : %d;\n' % (s, r[s, "High"], r[s, "Minimal"]) for _, s in names + [("", "WEB")] if s not in ("OFFLINE", "LEAN"))
     put(texts, "unity/Editor/WasmSizes.cs", r'(^ +case "\w+": return .*\n)+', cases)
     put(texts, "unity/Size/README.md", r"(?<=\|---\|---:\|---:\|\n)(\|.*\n)+",
         "".join("| %s | %s |\n" % (name, kb(s)) for name, s in names + [("`UnityWebRequest`, for a game that does not use it yet", "WEB")]))

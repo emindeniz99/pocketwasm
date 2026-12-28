@@ -48,10 +48,6 @@ Compiler.cs Compiler.Compile: branch 2/2 jumps
     if (home.Kept != null && !alone)
     Only code with exceptions or atomic instructions belongs to one instance, and Tiny has neither.
 
-Store.cs Store.Called: branch 1/1 jumps
-    where = pc == 0 ? 0 : f.Address;
-    Only a tail call of a function of C# comes without a place, and Tiny has none.
-
 Store.cs Store.Call: value 1/1 true, branch 1/1 jumps
     catch (WasmTrap e) when (Note(e, was, isLast) || Below(hadWhere, hadPlace))
     A filter that only looks: both functions give false, so that .NET and IL2CPP keep no stack for each of 250 calls into each other.
@@ -67,26 +63,6 @@ Pause.cs Store.Go: value 1/1 true
 Pause.cs Store.Go: statement
     throw;
     Behind that filter.
-
-Trace.cs Store.Places: statement
-    catch (WasmTrap)
-    The function was translated once already, and this time with all the fuel and room that there is. If it fails all the same, an error has one place less, and no other error in its stead.
-
-Trace.cs Store.Places: statement
-    return null;
-    The same.
-
-Trace.cs Compiler.Places: branch 1/1 goes on
-    if (cn + 1 != f.Code.Length)
-    The same function gives the same cells. Should it ever not, a trace has no place and not a wrong one.
-
-Trace.cs Compiler.Places: statement
-    return null;
-    The same.
-
-Trace.cs Trace.ToString: branch 1/1 jumps
-    else if (offsets != null)
-    The same: there are always places.
 
 Trace.cs Trace.get_Outermost: branch 1/2 jumps, branch 2/2 goes on, statement
     for (long i = count - 1; i >= 0 && i >= count - Last; i--)
@@ -143,15 +119,3 @@ WasmBehaviour.cs WasmBehaviour.<Kept>b__67_0: value 1/1 false
 WasmBehaviour.cs WasmBehaviour.Kept: branch 1/1 jumps
     return SignedName.Length == 0 ? null : new Loader(Application.persistentDataPath, (name, version, file) =>
     Whoever calls it has looked for a name before.
-
-WasmBehaviour.cs WasmBehaviour.EndLine: branch 1/1 goes on
-    Debug.LogWarning(ModuleName + ": " + line, this);
-    The compiler asks whether the line is null before it makes a text of it. It is never null.
-
-WasmBehaviour.cs WasmBehaviour.EndLine: branch 1/1 goes on
-    Debug.Log(ModuleName + ": " + line, this);
-    The same.
-
-Trace.cs Trace.ToString: branch 2/2 goes on
-    offsets = f.Code != null && places[k] > 0 ? f.Store.Places(f) : null;
-    Place 0 is that of a function which has no code yet, because there was no room for it.
