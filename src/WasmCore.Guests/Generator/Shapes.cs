@@ -25,9 +25,6 @@ namespace WasmCore.Guests.Generator
         Enum,
         Record,
         Object,
-
-        // object: whatever a script has. Compiled guests have no such type.
-        Any,
     }
 
     sealed class Field
@@ -73,12 +70,6 @@ namespace WasmCore.Guests.Generator
                     || Of != null && Of.HasObject
                     || Fields != null && Fields.Any(f => f.Shape.HasObject);
             }
-        }
-
-        /// <summary>Whether only scripts can have it.</summary>
-        public bool IsForScripts
-        {
-            get { return Kind == Kind.Any || Of != null && Of.IsForScripts; }
         }
 
         // The place of the value behind the byte that says whether there is one.
@@ -301,16 +292,6 @@ namespace WasmCore.Guests.Generator
                     Align = 4,
                     Flat = "ii",
                 };
-            if (t.SpecialType == SpecialType.System_Object)
-                return new Shape
-                {
-                    Kind = Kind.Any,
-                    Symbol = t,
-                    Code = code,
-                    Word = "Any",
-                    Flat = "",
-                    Align = 1,
-                };
             var named = t as INamedTypeSymbol;
             if (named != null && named.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
             {
@@ -524,13 +505,6 @@ namespace WasmCore.Guests.Generator
                 Shape shape = Of(m is IFieldSymbol f ? f.Type : ((IPropertySymbol)m).Type, out string why);
                 if (shape == null)
                     reason = reason ?? "in the struct " + t.Name + " is " + m.Name + ": " + why;
-                else if (shape.IsForScripts)
-                    reason = reason
-                        ?? "in the struct "
-                            + t.Name
-                            + " is "
-                            + m.Name
-                            + " of the type object, which only a member of a class can have";
                 else if (!IsName(NameOf(m)))
                     reason = reason
                         ?? "the struct " + t.Name + " has the name " + m.Name + ", which guests cannot write";

@@ -454,7 +454,7 @@ namespace WasmCore.Guests.Generator
         {
             return string.Join(
                 "\n",
-                c.Compiled.Select(m =>
+                c.Members.Select(m =>
                 {
                     string flat = FlatOf(m, isObject);
                     return m.Kebab
@@ -476,12 +476,11 @@ namespace WasmCore.Guests.Generator
             {
                 Line("switch (member)");
                 Line("{");
-                Member[] members = c.Compiled;
-                for (int i = 0; i < members.Length; i++)
+                for (int i = 0; i < c.Members.Count; i++)
                 {
                     Line("case " + i + ":");
                     Line("{");
-                    Compiled(c, members[i], self, "GuestEnd" + (self != null ? "Object" : "") + i);
+                    Compiled(c, c.Members[i], self, "GuestEnd" + (self != null ? "Object" : "") + i);
                     Line("}");
                 }
                 // -1: the guest lets go of an object.
@@ -1170,11 +1169,6 @@ namespace WasmCore.Guests.Generator
             {
                 string v = Variable();
                 names.Add(v);
-                if (a.IsRest)
-                {
-                    Line("object[] " + v + " = p.Rest();");
-                    continue;
-                }
                 Line("p.Next();");
                 Line(
                     a.Shape.Code
@@ -1244,8 +1238,6 @@ namespace WasmCore.Guests.Generator
                     return p + ".Text()";
                 case Kind.Bytes:
                     return p + ".Bytes()";
-                case Kind.Any:
-                    return p + ".Any()";
                 case Kind.List:
                     return TakeList(s) + "(" + p + ")";
                 case Kind.Option:
@@ -1289,9 +1281,6 @@ namespace WasmCore.Guests.Generator
                 case Kind.Bytes:
                 case Kind.U64:
                     Line(p + ".Give(" + v + ");");
-                    break;
-                case Kind.Any:
-                    Line(p + ".GiveAny(" + v + ");");
                     break;
                 case Kind.List:
                     Line(GiveList(s) + "(" + p + ", " + v + ");");

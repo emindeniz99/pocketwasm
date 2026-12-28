@@ -404,7 +404,7 @@ namespace WasmCore.Guests.Generator
 
         void Members(Class c, string method)
         {
-            foreach (Member m in c.Compiled)
+            foreach (Member m in c.Members)
             {
                 Member other = c.Members.FirstOrDefault(o =>
                     o != m && o.Use != Use.Call && SymbolEqualityComparer.Default.Equals(o.Symbol, m.Symbol)

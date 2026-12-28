@@ -10,9 +10,6 @@ kinds.maybe();
 kinds.maybe(null);
 kinds.strength([kinds.make("Ada")]);
 kinds.optional("a");
-kinds.any({ a: [1] }).a.length; kinds.rest("a"); kinds.rest("a", 1, null, "b"); kinds.size([1, "a"]);
-// @ts-expect-error
-kinds.rest(1);
 kinds.optional("a", 1, null, "common");
 kinds.bytes(new Uint8Array(3)).byteLength;
 kinds.find("Ada")?.hit(5);

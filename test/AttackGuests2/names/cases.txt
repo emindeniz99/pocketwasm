@@ -216,6 +216,7 @@ public partial class Game
     public Guid Id;
     public decimal Money;
     public char Key;
+    public object Any;
     public Type Kind;
     public IntPtr Handle;
     public int[,] Map = new int[2, 2];
@@ -233,27 +234,13 @@ public partial class Game
 // says: Id
 // says: Money
 // says: Key
+// says: Any
 // says: Kind
 // says: Handle
 // says: Map
 // says: Old
 // says: Page
 // says: Error
-
-==== an object is for scripts only
-[Guest("game")]
-public partial class Game
-{
-    public object Any;
-    public object[] Rows(string sql, params object[] values) => values;
-    public List<object> All(object one = null) => null;
-}
-
-// has: rows(sql: string, ...values: any[]): any[];
-// has: function game.rows(sql, ...) end
-// has: def rows(self, sql: str, /, *values: Any) -> list[Any]
-// has not: rows: func
-// has not: fun rows
 
 ==== flags in places
 [Flags]

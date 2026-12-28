@@ -5,7 +5,6 @@ kinds.thing(thing)
 for _, one in ipairs(kinds.things { thing }) do print(#one.name + one.tiny) end
 kinds.best = "veryRare"
 kinds.gold = kinds.gold + 1
-print(kinds.any({ a = 1 }), kinds.any(nil), kinds.rest("a"), kinds.rest("a", 1, nil, "b"), kinds.size({ 1, "a" }))
 print(kinds.s64(5) + 1, kinds.maybe(), kinds.maybe(nil), kinds.optional("a"), kinds.optional("a", 1, nil, "common"))
 print(kinds.strength { kinds.make("Ada") }, #kinds.bytes("abc"))
 local hero = kinds.find("Ada")
@@ -14,7 +13,6 @@ local button = kinds.ask("Buy?", { "yes", "no" })
 if button then print(button + 1) end
 kinds.later()
 kinds.u8("1") -- wrong
-kinds.rest(1) -- wrong
 kinds.rarity("Rare") -- wrong
 kinds.thing({ tiny = 1 }) -- wrong
 local nobody = kinds.find("Ada")

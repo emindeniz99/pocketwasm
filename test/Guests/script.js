@@ -12,7 +12,7 @@ const fails = (f, message, what = message) => {
 	try { f(); wrong.push(`${what}: no error`); }
 	catch (e) { if (!`${e}`.includes(message)) wrong.push(`${what}: ${e}`); }
 };
-const k = kinds, ada0 = () => k.find("Ada");
+const k = kinds;
 
 for (const x of [true, false]) same(k.bool(x), x, "bool");
 for (const [name, least, most] of [["u8", 0, 255], ["s8", -128, 127], ["u16", 0, 65535], ["s16", -32768, 32767], ["u32", 0, 2 ** 32 - 1], ["s32", -(2 ** 31), 2 ** 31 - 1]]) {
@@ -61,10 +61,6 @@ try { k.pay(1000); } catch (e) { same([e instanceof Error, e instanceof TypeErro
 try { k.text(1); } catch (e) { same([e instanceof TypeError, e.stack.includes("script.js")], [true, true], "the TypeError"); }
 fails(() => k.none(), "not a function");
 
-for (const x of [null, true, 5, 0.5, 2n ** 60n, "ü", new Uint8Array([1, 0]), [1, [2], "a"], { a: 1, b: { c: [null] } }, [], {}]) same(k.any(x), x, "any");
-same(k.any(ada0()) === ada0(), true, "any object of the game"); same(k.any(), null, "any left out"); fails(() => k.any(() => 1), "a function cannot"); fails(() => k.any(deep), "100 deep");
-same(k.rest("n"), ["n0"], "rest of none"); same(k.rest("n", 1, null, [2], { a: "b" }, false), ["n5", 1, null, [2], { a: "b" }, false], "rest"); same(k.rest("n", undefined), ["n0"], "rest of undefined"); fails(() => k.rest(), "rest: argument 1 is missing"); fails(() => k.rest("n", 1, () => 1), "a function cannot");
-same([k.size([1, null, "a"]), k.size([]), k.size([1], 0)], [3, 0, 101], "size"); fails(() => k.size(1), "should be a list");
 k.gold = 50; same(k.gold, 50, "gold"); same(k.pay(20), 30, "pay"); k.best = "rare"; same(k.best, "rare", "best"); fails(() => { k.gold = "x"; }, "gold: argument 1 should be a number");
 fails(() => { "use strict"; k.count = 5; }, "setter"); same(k.count, 0, "count");
 

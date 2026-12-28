@@ -1245,13 +1245,3 @@ a start over many frames, a state that was refused runs all the same
 src/WasmCore/SavedStart.cs
 - instance.Leave(had); return false;
 + instance.Leave(had); return true;
-
-object: what a script gives at the end is lost
-src/WasmCore.Guests/Packed.cs
-- all.Add(Any());
-+ Any();
-
-object: all that is left is one list
-src/WasmCore.Guests/Generator/Members.cs
-- a.IsParams && shape.IsForScripts
-+ false
