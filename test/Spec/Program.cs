@@ -374,7 +374,9 @@ static class Program
                         absent[""] = absent[name] = missing;
                         if (missing != "")
                         {
-                            Lacks(f[2]);
+                            // tools/lower makes no file of what it cannot make simple.
+                            if (!lowered || File.Exists(Path.Combine(folder, file, f[2])))
+                                Lacks(f[2]);
                             LeaveOut(missing);
                             return;
                         }
