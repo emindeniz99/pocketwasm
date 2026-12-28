@@ -58,7 +58,7 @@ if [ -f "$out/kotlin.wasm" ]; then
 fi
 dotnet "$out/program/guests.dll" "$out"
 # The scripts as a new project of Unity has them, without WASI, exceptions and saved states: an engine goes back in another way then.
-mv "$out/program" "$out/full"; TICKS="$(python3 "$here/../../unity/parts.py" tiny)" build; for one in changes JavaScript Lua Python; do dotnet "$out/program/guests.dll" "$out" $one; done
+mv "$out/program" "$out/full"; TICKS="$(python3 "$here/../../unity/parts.py" tiny)" build; for one in changes JavaScript Lua $([ ! -f "$out/python.wasm" ] || echo Python); do dotnet "$out/program/guests.dll" "$out" $one; done
 [ ! -d "$out/new" ] || dotnet "$out/program/guests.dll" "$out/new" kotlin-lowered
 # ComponentConverter/guests.sh takes the program with all parts from here.
 mv "$out/program" "$out/tiny"; mv "$out/full" "$out/program"
