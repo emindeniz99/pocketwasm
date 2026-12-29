@@ -82,12 +82,47 @@ static class Program
         foreach (WasmBehaviour b in Scene.All.OfType<WasmBehaviour>())
             b.StartMilliseconds = spread;
         Scene.Frame();
-        for (int i = 0; i < 1000000 && isOnTheWay(); i++)
+        var watch = Stopwatch.StartNew();
+        while (isOnTheWay())
         {
+            if (watch.Elapsed.TotalSeconds > 20)
+                throw new TimeoutException(
+                    "after 20 seconds a start is still on its way: "
+                        + string.Join(
+                            ", ",
+                            Scene
+                                .All.OfType<WasmBehaviour>()
+                                .Select(b =>
+                                    b.enabled
+                                    + " starting "
+                                    + Inside(starting.GetValue(b))
+                                    + " away "
+                                    + Inside(away.GetValue(b))
+                                )
+                        )
+                        + ", threads "
+                        + System.Threading.ThreadPool.ThreadCount
+                        + ", work that waits "
+                        + System.Threading.ThreadPool.PendingWorkItemCount
+                );
             System.Threading.Thread.Sleep(away.GetValue(Scene.All.OfType<WasmBehaviour>().Last()) != null ? 1 : 0);
             Scene.Frame();
             spreadFrames++;
         }
+    }
+
+    // The fields that say how far a start is.
+    static string Inside(object o)
+    {
+        return o == null
+            ? "none"
+            : string.Join(
+                " ",
+                o.GetType()
+                    .GetFields()
+                    .Where(f => f.FieldType == typeof(bool) || f.FieldType == typeof(string))
+                    .Select(f => f.Name + "=" + f.GetValue(o))
+            );
     }
 
     // Load() without the field is done when it returns.
