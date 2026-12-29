@@ -21,4 +21,6 @@
 
 **What threads share now:** the module, which does not change after its check but for the code that it keeps, with `Volatile`; the files, behind a lock; and the numbers of `Limits`. A thread of a load that is over can read a limit while the component writes it. Its instance goes to nobody.
 
+**Two more came out of reading the rest of the new code for the same kind of fault.** `ScriptHost.First`, called for another engine in the middle of a start, went on with the first one and said that the start was done. Behind a start it had always refused another engine, and now it does so in the middle too. `LastCalls` counted in an `int`: behind 2,147,483,647 calls, which are days of a game that nobody closes, each function of the game would have thrown.
+
 Each repair has tests that fail on the code of the morning, and planted faults. The one for the wrong plugin took four tries until the old code failed it: only the comparison with the old code showed that the first three tested nothing.

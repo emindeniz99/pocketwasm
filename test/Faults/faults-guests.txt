@@ -1245,3 +1245,8 @@ a start over many frames, a state that was refused runs all the same
 src/WasmCore/SavedStart.cs
 - instance.Leave(had); return false;
 + instance.Leave(had); return true;
+
+another engine goes on with the start of the first
+src/WasmCore.Guests/ScriptHost.cs
+- bool isNew = starting == null || engine != instance,
++ bool isNew = starting == null,

@@ -121,6 +121,18 @@ namespace Tests
             Is(e != null && e.Message.StartsWith("shop:1"), l.Name + ", a mistake in a library: " + e);
             Same(s.Run(one) + "", "1", l.Name + ", a script behind it");
             Is(Fails(() => s.First(engine, 1)) is InvalidOperationException, l.Name + ", a second start");
+            // The game loads its component anew in the middle of a start: the other engine is refused as it is behind one, and the first one goes on.
+            s = new ScriptHost();
+            engine = New(l, s);
+            Instance another = New(l, s);
+            bool isDone = s.First(engine, 0, one, "shop");
+            Is(
+                Fails(() => s.First(another, 0, one, "shop")) is InvalidOperationException,
+                l.Name + ", another engine in the middle of a start"
+            );
+            if (!isDone)
+                Go(s, engine, one);
+            Same(s.Run(one) + "", "1", l.Name + ", the first engine goes on");
             // What a listener throws does not go through the engine.
             s = new ScriptHost();
             engine = New(l, s);

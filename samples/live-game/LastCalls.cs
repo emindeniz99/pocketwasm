@@ -26,7 +26,7 @@ namespace LiveGame
         readonly char[] kinds = new char[Most * Columns];
         readonly long[] values = new long[Most * Columns];
         readonly string[] hidden;
-        int count;
+        long count; // with an int a game that nobody closes would come to its end in some days
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
         readonly WasmCore.Generated.GuestType[] types = new WasmCore.Generated.GuestType[Most];
 #endif
@@ -68,7 +68,7 @@ namespace LiveGame
                 : '.';
             return c =>
             {
-                int me = Begin(said);
+                long me = Begin(said);
                 for (int i = 0; i < takes && i < Columns - 1; i++)
                     Note(me, i, type[i], type[i] == 'i' ? c.Int(i) : c.Long(i));
                 long answer = function(c);
@@ -77,20 +77,20 @@ namespace LiveGame
             };
         }
 
-        int Begin(string name)
+        long Begin(string name)
         {
-            int at = count++ % Most;
+            int at = (int)(count++ % Most);
             names[at] = name;
             Array.Clear(kinds, at * Columns, Columns);
             return count;
         }
 
         // me: the number of the call. A long call can end when another one has its place.
-        void Note(int me, int column, char kind, long value)
+        void Note(long me, int column, char kind, long value)
         {
             if (count - me >= Most)
                 return;
-            int at = (me - 1) % Most * Columns + column;
+            int at = (int)((me - 1) % Most) * Columns + column;
             kinds[at] = kind;
             values[at] = value;
         }
@@ -99,11 +99,12 @@ namespace LiveGame
         // docs/another-engine.md has the form of the values.
         long Script(ScriptHost scripts, HostFunction function, Call c)
         {
-            int me = Begin(null),
+            long me = Begin(null);
+            int place = (int)((me - 1) % Most),
                 at = c.Int(2),
                 length = Math.Max(0, Math.Min(c.Int(3), 200));
-            types[(me - 1) % Most] = scripts.TypeOf(c.Int(0));
-            members[(me - 1) % Most] = c.Int(1);
+            types[place] = scripts.TypeOf(c.Int(0));
+            members[place] = c.Int(1);
             ReadOnlySpan<byte> bytes = c.Memory.Read(at, length);
             for (int i = 0, from = 0; i < Columns - 1 && from < length; i++)
                 from = Value(me, i, bytes, from);
@@ -125,7 +126,7 @@ namespace LiveGame
         }
 
         // Notes the value and gives where the next one begins. Behind a list nobody looks.
-        int Value(int me, int column, ReadOnlySpan<byte> bytes, int at)
+        int Value(long me, int column, ReadOnlySpan<byte> bytes, int at)
         {
             int kind = bytes[at],
                 size = kind < 3 ? 0
@@ -151,9 +152,9 @@ namespace LiveGame
         public override string ToString()
         {
             string all = "";
-            for (int i = count; i > 0 && i > count - Most; i--)
+            for (long i = count; i > 0 && i > count - Most; i--)
             {
-                int at = (i - 1) % Most;
+                int at = (int)((i - 1) % Most);
                 string line = names[at];
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
                 if (line == null)

@@ -873,6 +873,16 @@ static class Tests
         catch (WasmTrap) { }
         Is("a function of any type", calls.ToString().Trim().Split('\n').Last(), "game.place = ...");
         Is("a long text ends", calls.ToString().Length < 1600, true);
+        // A game that runs for weeks: behind 2,147,483,647 calls it goes on.
+        System.Reflection.FieldInfo count = typeof(LastCalls).GetField(
+            "count",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+        );
+        count.SetValue(calls, Convert.ChangeType(int.MaxValue - 5, count.FieldType));
+        many.Call();
+        string last = calls.ToString();
+        many.Call();
+        Is("the calls behind two billion", calls.ToString(), last);
     }
 
     static string[] hides = new string[0];

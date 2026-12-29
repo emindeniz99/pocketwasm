@@ -436,7 +436,8 @@ namespace WasmCore
                     "the engine starts, and a method of the game that its library called wants to go on with that"
                 );
             var watch = Stopwatch.StartNew();
-            bool isNew = starting == null,
+            // Take refuses another instance in the middle of a start, as it does behind one.
+            bool isNew = starting == null || engine != instance,
                 stands = false;
             if (isNew)
             {
