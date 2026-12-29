@@ -214,18 +214,17 @@ namespace WasmCore
 #endif
             if (nesting > 1)
                 return true;
-#if !WASM_NO_STACKS
-            // For looking at each, also at one without a call.
-            Spend(apartCount + stackCount);
-#endif
             if (Among(one, frames, depth * 3))
                 return true;
 #if !WASM_NO_PAUSE
+            // For looking at each, also at one without a call.
+            Spend(apartCount);
             for (int i = 0; i < apartCount; i++)
                 if (Among(one, apart[i].Frames, apart[i].Calls))
                     return true;
 #endif
 #if !WASM_NO_STACKS
+            Spend(stackCount);
             for (int i = 0; i < stackCount; i++)
                 if (
                     stacks[i].First != null
