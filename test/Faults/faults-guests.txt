@@ -1,4 +1,4 @@
-Faults for guests.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in faults.txt; in C as it is. A name that begins with "fast" is for the engines as C#, one with "tiny" for the parts that a new project of Unity has.
+Faults for guests.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in faults.txt; in C as it is. A name that begins with "tiny" is for the parts that a new project of Unity has.
 
 room by calling
 src/WasmCore.Guests/GuestMemory.cs
@@ -32,13 +32,13 @@ plugins/guests/lua.c
 
 a script that costs C# some milliseconds
 src/WasmCore.Guests/ScriptHost.cs
-- if (code.Length > 0 && code[0] == '\uFEFF')
-+ System.Threading.Thread.SpinWait(300000); if (code.Length > 0 && code[0] == '\uFEFF')
+- Fail.IfNull(code, nameof(code));
++ Fail.IfNull(code, nameof(code)); System.Threading.Thread.SpinWait(300000);
 
 a script with a BOM
 src/WasmCore.Guests/ScriptHost.cs
-- if (code.Length > 0 && code[0] == '\uFEFF')
-+ if (code.Length < 0)
+- return code.Length > 0 && code[0] == '\uFEFF' ? code.Substring(1) : code;
++ return code;
 
 a dropped object stays
 src/WasmCore.Guests/ScriptHost.cs
@@ -1035,31 +1035,6 @@ plugins/guests/quickjs.patch
 - ? JS_VALUE_GET_INT(a) : JS_VALUE_GET_FLOAT64(a)
 + ? JS_VALUE_GET_INT(a) : (int)JS_VALUE_GET_FLOAT64(a)
 
-fast Lua is not attached
-src/WasmCore.Guests/ScriptHost.cs
-- if (isLua && !FastLua.Attach(module)) tick = "Fast Lua";
-+ ;
-
-fast JavaScript is not attached
-src/WasmCore.Guests/ScriptHost.cs
-- && !FastQuickJs.Attach(module)
-+ && module == null
-
-fast scripts have nothing to say of another engine
-src/WasmCore.Guests/ScriptHost.cs
-- if (tick != null && !module.IsKnown)
-+ if (tick == "" && !module.IsKnown)
-
-fast Python is missed where there is none
-src/WasmCore.Guests/ScriptHost.cs
-- !isLua && !module.ExportsByName.ContainsKey("python_start") &&
-+ !isLua &&
-
-fast C# of one engine is taken for another
-src/WasmCore/Compiled.cs
-- if (module.Bytes.Length != length || Mark(module.Bytes) != mark) return false;
-+ if (length == 0 || mark == "") return false;
-
 
 again, an answer that a script had comes once more after a stop
 src/WasmCore.Guests/GuestHost.cs
@@ -1225,3 +1200,48 @@ tiny the room of a table does not come back
 src/WasmCore.Guests/Moment.cs
 - Store.Count((one.Tables[i].Length - t.Items.Length) * 4L);
 + ;
+
+a start over many frames, what is left of an answer goes with the frame
+src/WasmCore.Guests/ScriptHost.cs
+- if (stands) depth = 0;
++ if (stands) { depth = 1; End(); }
+
+a start over many frames, each frame has the steps of a whole call
+src/WasmCore.Guests/ScriptHost.cs
+- if (starting.Steps >= engine.Store.MostSteps)
++ if (starting.Steps < 0)
+
+a start over many frames, a script runs in the middle
+src/WasmCore.Guests/ScriptHost.cs
+- if (starting != null && depth == 0) Fail.State(
++ if (starting == null && depth < 0) Fail.State(
+
+a start over many frames, scripts run in an engine that did not start
+src/WasmCore.Guests/ScriptHost.cs
+- Take(instance); isStopped = true; late = null;
++ Take(instance); late = null;
+
+a start over many frames, an exception of a listener is lost
+src/WasmCore.Guests/ScriptHost.cs
+- Answer((int)starting.Result); Rested();
++ Answer((int)starting.Result);
+
+a start over many frames, a library without an end leaves the engine as it was
+src/WasmCore.Guests/ScriptHost.cs
+- catch (WasmTrap e) when (!isStopped)
++ catch (WasmTrap e) when (depth < 0)
+
+a start over many frames, a mistake in the library blocks the engine
+src/WasmCore.Guests/ScriptHost.cs
+- else { starting = null; End(); }
++ else End();
+
+a start over many frames, a state that was refused is read and asked once more
+src/WasmCore/SavedStart.cs
+- else if (!Goes(instance, again)) instance = null;
++ else if (!Goes(instance, again)) { Find(module, imports, store, again); instance = ready; ready = null; }
+
+a start over many frames, a state that was refused runs all the same
+src/WasmCore/SavedStart.cs
+- instance.Leave(had); return false;
++ instance.Leave(had); return true;

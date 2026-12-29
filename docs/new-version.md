@@ -194,7 +194,7 @@ Version 2 of your app has a class with one more method. Players update for month
 
 So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the old one until no player has the old app.
 
-**Give each app its own folder on the server.** What needs the new method may not reach the old app:
+**What needs the new method may not reach the old app.** With [the kit for a live game](live-game.md#apps-of-different-ages) you do nothing: its plan says what each plugin wants, and an old app keeps the version before. Without the kit, or when the old app needs plugins of its own, give each app its own folder on the server:
 
 1. Write a number beside your class, and raise it with each app that adds something for guests: `const int Api = 2;`
 2. Put it into the address **and** into the name: *Place* `https://example.com/2/coins.wasm`, *Signed Name* `coins-2`. The first app goes on asking for `https://example.com/1/coins.wasm` and `coins-1`.
@@ -225,7 +225,7 @@ Players keep files that the package before wrote, and your server has modules fo
 | plugins in Rust, C, C++ or Go, and scripts as text | run as before | nothing |
 | events on your server | run as before | nothing |
 | plugins in Kotlin, and modules that `tools/lower` or `tools/scripts` made | run, or end at their start with an error that names what is missing | in the second case make them anew with the tools of the new package |
-| a script engine on your server, `quickjs.wasm` or `lua.wasm` | the same, and slower than it could be with *Fast JavaScript* or *Fast Lua*, which are for the new engine only | put the engine of the new package into [the folder for the new app](#a-new-version-of-the-app). The old app keeps the old one |
+| a script engine on your server, `quickjs.wasm` or `lua.wasm` | runs as before | nothing |
 | modules that phones keep | are read, or loaded once more. The second needs a network | nothing |
 | saved starts | are made anew by themselves | nothing |
 | what events note on a phone: rewards, their own saves | is read | nothing |

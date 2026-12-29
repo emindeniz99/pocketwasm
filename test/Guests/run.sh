@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, one in Kotlin with the generated .kt, plain and through tools/lower, a guest that lies, and scripts in JavaScript, Lua and Python (python.sh). UPDATE=1 writes the folder expected anew.
-# FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
+# OUT: the folder for it, a new one without it. FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/guests.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="${OUT:-$(mktemp -d "$cache/guests.XXXX")}"
 . "$here/../../plugins/guests/tools.sh"
 build() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; return 1; }; }
 if [ -z "${FILL:-}" ]; then
@@ -43,13 +43,6 @@ fi
 "$here/../../plugins/guests/build.sh" quickjs "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
 # The committed ones are what build.sh makes of the sources of today.
 for one in quickjs lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || { echo "WRONG plugins/guests/engines/$one.wasm is older than its source: cp $out/$one.wasm plugins/guests/engines/"; exit 1; }; done
-# And their profiles name functions of these files: what the old one takes has nearly all the steps of a new one.
-[ -n "${FILL:-}" ] || for one in quickjs lua; do
-  "$here/../../plugins/guests/profile.sh" "$out/$one.wasm" "$out/$one.profile"; share="$(awk '$1 == "module" { next } NR == FNR { now[$1] = $2; all += $2; next } { f[++n] = $1; was[n] = $2; total += $2 } END { for (i = 1; i <= n && got < total * 0.99; i++) { got += was[i]; sum += now[f[i]] } printf "%d", sum * 100 / all }' "$out/$one.profile" "$here/../../plugins/guests/engines/$one.profile")"
-  [ "$share" -ge 97 ] || { echo "WRONG plugins/guests/engines/$one.profile is of another engine, $share percent: cp $out/$one.profile plugins/guests/engines/"; exit 1; }
-  # to-csharp takes a profile only with the sum of its engine in the first line.
-  ! cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || [ "$(head -1 "$out/$one.profile")" = "$(head -1 "$here/../../plugins/guests/engines/$one.profile")" ] || { echo "WRONG plugins/guests/engines/$one.profile does not begin with $(head -1 "$out/$one.profile")"; exit 1; }
-done
 "$here/python.sh" "$out"; cp "$here"/script.* "$out/"; sed -n '/^```lua/,/^```/{/^```/!p}' "$here/../../docs/lua.md" > "$out/older.lua"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 # Objects in a struct, which only a class of its own has.
@@ -65,8 +58,7 @@ if [ -f "$out/kotlin.wasm" ]; then
 fi
 dotnet "$out/program/guests.dll" "$out"
 # The scripts as a new project of Unity has them, without WASI, exceptions and saved states: an engine goes back in another way then.
-mv "$out/program" "$out/full"; TICKS="$(python3 "$here/../../unity/parts.py" tiny)" build; for one in changes JavaScript Lua Python; do dotnet "$out/program/guests.dll" "$out" $one; done
+mv "$out/program" "$out/full"; TICKS="$(python3 "$here/../../unity/parts.py" tiny)" build; for one in changes JavaScript Lua $([ ! -f "$out/python.wasm" ] || echo Python); do dotnet "$out/program/guests.dll" "$out" $one; done
 [ ! -d "$out/new" ] || dotnet "$out/program/guests.dll" "$out/new" kotlin-lowered
-# All of it once more with JavaScript and Lua as C#, as the ticks Fast JavaScript and Fast Lua have them.
-"$here/../../plugins/guests/fast.sh" -check || exit 1
-TICKS="${TICKS:+$TICKS;}WASM_COMPILED;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA"; mv "$out/program" "$out/interpreted"; build; dotnet "$out/program/guests.dll" "$out" | grep -v "^WasmCore: a plugin holds"
+# ComponentConverter/guests.sh takes the program with all parts from here.
+mv "$out/program" "$out/tiny"; mv "$out/full" "$out/program"

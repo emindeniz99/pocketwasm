@@ -204,6 +204,45 @@ namespace WasmCore
         }
 #endif
 
+        /// <summary>Whether a module that wants this function would get it here. So a game can look before it loads one: a plan of a server says what each plugin wants (samples/live-game). What <see cref="Services"/> and the like add only when a module starts is not known here; <see cref="Module.Parts"/> names it.</summary>
+        /// <param name="signature">As for <see cref="Add(string, string, string, HostFunction)"/>. Null: with any.</param>
+        public bool Gives(string module, string name, string signature = null)
+        {
+            if (!items.TryGetValue(Key(module, name), out object found))
+                return MissingFunctionsTrap
+#if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
+                    || module == "guest" && name == "again"
+#endif
+                    || items.ContainsKey("?" + module);
+            FuncType type = found is Host host ? host.Type : (found as Function)?.Type;
+            return signature == null || type == null || Letters.Show(type) == signature;
+        }
+
+#if !WASM_NO_LOADER && !WASM_NO_URL
+        /// <summary>Puts another function in the place of each one of C# that was given until now: samples/live-game writes down the last calls of a plugin so. change gets module, name and the type, such as "ii:i" or null for any, and then the function.</summary>
+        public void Each(Func<string[], HostFunction, HostFunction> change)
+        {
+            foreach (var one in items)
+                if (one.Value is Host host)
+                {
+                    // Key made it: 4:gamepay.
+                    int length = 0,
+                        colon = 0;
+                    while (one.Key[colon] != ':')
+                        length = length * 10 + one.Key[colon++] - '0';
+                    host.Function = change(
+                        new[]
+                        {
+                            one.Key.Substring(colon + 1, length),
+                            one.Key.Substring(colon + 1 + length),
+                            host.Type == null ? null : Letters.Show(host.Type),
+                        },
+                        host.Function
+                    );
+                }
+        }
+#endif
+
         // made: whether it is a new function for this instance alone.
         internal Extern Find(Store store, Item wanted, out bool made)
         {

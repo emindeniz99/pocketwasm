@@ -24,7 +24,7 @@ namespace LiveGame
         public Line[] plugins = new Line[0];
     }
 
-    /// <summary>One version of a plugin. A phone takes the first line of a name that is for it and that has not failed there. So the version before stands below the new one.</summary>
+    /// <summary>One version of a plugin. A phone takes the first line of a name that is for it, whose needs its app has, and that has not failed there. So the version before stands below the new one.</summary>
     [Serializable]
     public sealed class Line
     {
@@ -35,6 +35,28 @@ namespace LiveGame
         /// <summary>For how many of a hundred players.</summary>
         public int percent = 100;
         public bool off;
+
+        /// <summary>What an app has to have for this version: words of Module.Parts, and "game gift i:" for a function that the game gives. publish.mjs reads it out of the file. A later plan may name what this app has never heard of, and that is something it lacks.</summary>
+        public string[] needs = new string[0];
+
+        /// <summary>The first of its needs that this app lacks, or null.</summary>
+        /// <param name="parts">Module.Parts.</param>
+        /// <param name="gives">Whether the game gives a function: module, name, and its type, or null.</param>
+        public string Lacks(string parts, Func<string, string, string, bool> gives)
+        {
+            // JsonUtility gives none for a plan from before.
+            foreach (string one in needs ?? new string[0])
+            {
+                string[] words = one.Split(' ');
+                if (
+                    words.Length == 1
+                        ? Array.IndexOf(parts.Split(' '), one) < 0
+                        : words.Length > 3 || !gives(words[0], words[1], words.Length > 2 ? words[2] : null)
+                )
+                    return one;
+            }
+            return null;
+        }
     }
 
     public sealed class LivePlan
@@ -102,7 +124,7 @@ namespace LiveGame
             return true;
         }
 
-        /// <summary>The version that this phone runs, or null: the game goes on without this plugin. tried: versions that failed since the game began.</summary>
+        /// <summary>The version that this phone runs, or null: the game goes on without this plugin. tried: versions that failed since the game began, or that want what this app lacks.</summary>
         public Line Choose(string name, ICollection<int> tried)
         {
             if (plan == null || plan.off || plan.plugins == null)

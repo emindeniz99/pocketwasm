@@ -31,6 +31,8 @@ WHAT MUST NEVER HAPPEN, whatever file somebody sends:
    samples/scripts/host/EventHost.cs with a host such as DemoGame).
 7. A file that this version accepts and keeps on the disk makes the app
    fail at every later start.
+8. A report of a failure says who plays: a text of the player, a number
+   that names them, or a secret (samples/live-game, LastCalls.cs).
 
 READ FIRST: SECURITY.md, then docs/how-it-works.md. Its part "What nobody
 checks again" lists every promise that one part relies on without looking.
@@ -49,9 +51,12 @@ c. What reads a file that somebody could have changed: Reader, Module,
    Loader, KeptFile, SavedStart, Services, ServicesFiles, plugins/files.
    And what goes out to a server: WasiHttp, unity/Components/UnityHttp.cs.
 d. What lies between C# and a plugin: src/WasmCore.Guests, and the code
-   that its generator writes.
+   that its generator writes. ScriptHost.First goes over many frames.
 e. unity/Components and unity/Editor: what a game gets by default, and
-   whether a default is unsafe.
+   whether a default is unsafe. A start there uses a second thread, while
+   the game may switch the object off, destroy it or load another module.
+f. The files that a game copies: samples/live-game and samples/repairs. A
+   repair that fails must leave the game as if it had not been there.
 
 QUESTIONS TO ASK IN EACH OF THESE PLACES
 - What must stay as it is after the check, and who could still change it:
@@ -66,6 +71,8 @@ QUESTIONS TO ASK IN EACH OF THESE PLACES
 - Which two define symbols together leave a check out, or a way without an
   owner?
 - Which check would you take out as useless, and in which build is it not?
+- Where does il2cpp do something else than .NET? Known: checked((int)n)
+  says nothing when n is too small. Is there more, and who relies on it?
 
 HOW TO WORK
 - Try to break each promise yourself before you believe it. Take one, ask
@@ -84,7 +91,7 @@ HOW TO WORK
 
 THE REPORT, one file, the worst first. For each finding:
 - what an attacker or a bad moment does, in one sentence
-- which of the seven points it breaks
+- which of the eight points it breaks
 - the file and line, and the promise that is false
 - the module or program that shows it, and what it printed
 - in which build: .NET, IL2CPP, with which defines
@@ -107,7 +114,7 @@ twice, a field that another one says already, a function that does two
 things, and a transformation in Compiler.cs that saves less than it costs
 to understand. The define symbols make many builds of one source: a line
 that is useless in one can be the only check in another, and
-docs/decisions.md tells of five such lines.
+docs/decisions.md tells of six such lines.
 For each proposal: the file and line, why it is the same in every build,
 what gets shorter, in lines and in KB if you can measure it, and the test
 that would notice a mistake. The ten best ones, the best first, and no

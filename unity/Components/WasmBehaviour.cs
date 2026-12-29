@@ -89,6 +89,11 @@ namespace WasmCore
         [Tooltip("For calls with Begin of this component: the time that they may take in each frame")]
         public float MillisecondsPerFrame = 2;
 
+        [Tooltip(
+            "The time that the start may take in each frame. A module of a file or a server is then read and checked on another thread, and _initialize and Start Function go on over many frames, so that nothing stands still. Started comes when all is done. 0: all in one frame. In WebGL there is no other thread, and the module is read in one frame"
+        )]
+        public float StartMilliseconds;
+
         [Tooltip("The most memory that the module may use, with what the engine keeps of it")]
         public int Megabytes = 64;
 
@@ -145,6 +150,18 @@ namespace WasmCore
 
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.Continue</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
+
+        /// <summary>What else belongs to the start and can go on over many frames, such as <c>(x, milliseconds) => scripts.First(x, milliseconds, library)</c>: called in each frame until it says true, behind _initialize and before Start Function. With Start Milliseconds at 0 it gets the time for all in one frame. A module that goes on from a saved start has it behind it.</summary>
+        public Func<Instance, double, bool> Starts;
+
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        // Of WasmSavedStart: whether the module goes on from the file, and what saves it when the first start is done.
+        internal bool IsKept;
+        internal Action<Instance> Keep;
+
+        // What Make can do before on another thread: WasmSavedStart.
+        internal Func<Module, Imports, Store, Action> Ahead;
+#endif
 
         /// <summary>Comes when the module has started, and at once for who listens later: a module of the project starts in Start, which can be before a Start of yours. Once, but for a module of a server whose first frame fails: then the version before starts in its place, and it comes again.</summary>
         public event Action<WasmBehaviour> Started
@@ -331,7 +348,7 @@ namespace WasmCore
 
         void Start()
         {
-            if (Error == null && Instance == null
+            if (Error == null && Instance == null && starting == null && away == null
 #if !WASM_NO_URL
                 && download == null
 #endif
@@ -367,39 +384,52 @@ namespace WasmCore
 #endif
             instance = null;
             failure = null;
-            if (Source == WasmSource.Url)
-            {
-#if !WASM_NO_URL
-                Download();
-#else
-                Fail(
-                    "load it",
-                    "modules from a server are not in this game: Project Settings > WebAssembly, tick \"Modules from a server\""
-                );
-#endif
-                return;
-            }
             try
             {
+                if (Source == WasmSource.Url)
+                {
+#if !WASM_NO_URL
+                    Download();
+#else
+                    Fail(
+                        "load it",
+                        "modules from a server are not in this game: Project Settings > WebAssembly, tick \"Modules from a server\""
+                    );
+#endif
+                    return;
+                }
+                Func<Module> read;
                 if (Source == WasmSource.Asset)
                 {
-                    if (Asset == null)
+                    WasmFile asset = Asset;
+                    if (asset == null)
                         throw new InvalidOperationException("the component has no file");
 #if WASM_BROWSER
                     // A Make can ask for the browser's engine, which is then that of all instances of the module.
-                    Begin(Make == null ? Asset.Module : new Module(Asset.bytes, !Asset.isChecked));
-#else
-                    Begin(Asset.Module);
+                    if (Make != null)
+                        read = () => new Module(asset.bytes, !asset.isChecked);
+                    else
 #endif
+                    read = () => asset.Module;
                 }
                 else
-                    Begin(Read(File.ReadAllBytes(Path.Combine(Application.persistentDataPath, Place))));
+                {
+                    string file = Path.Combine(Application.persistentDataPath, Place);
+                    read = () => Read(File.ReadAllBytes(file));
+                }
+                Module module = null;
+                Send("load it", () => module = read(), () => Begin(module));
             }
             catch (Exception e)
             {
-                // The module runs then, and the mistake is in what the game does with it, such as in a script.
-                Fail(Instance != null ? "end what the game does in Started" : "load it", e);
+                LoadFailed(e);
             }
+        }
+
+        void LoadFailed(Exception e)
+        {
+            // The module runs then, and the mistake is in what the game does with it, such as in a script.
+            Fail(Instance != null ? "end what the game does in Started" : "load it", e);
         }
 
         // A module from outside. A key without the part that checks it is an error: to take the module then would be worse than none.
@@ -623,33 +653,38 @@ namespace WasmCore
         {
 #if !WASM_NO_LOADER
             if (SignedName.Length > 0)
-                try
-                {
-                    Module kept = Kept().Find(KeptName(), LowestVersion, Highest);
-                    if (kept != null)
-                    {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                        Debug.Log(
-                            "WebAssembly: "
-                                + ModuleName
-                                + ": takes version "
-                                + found
-                                + ", which this device kept, and does not ask the server. A higher Lowest Version makes it ask",
-                            this
-                        );
+            {
+                Loader from = Kept();
+                string name = KeptName();
+                Module kept = null;
+                Send("load it", () => kept = from.Find(name, LowestVersion, Highest), () => Found(kept));
+            }
+            else
 #endif
-                        Try(kept, found);
-                        return;
-                    }
-                }
-                catch (Exception e)
-                {
-                    Fail("load it", e);
-                    return;
-                }
-#endif
-            Ask();
+                Ask();
         }
+
+#if !WASM_NO_LOADER
+        void Found(Module kept)
+        {
+            if (kept == null)
+            {
+                Ask();
+                return;
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Debug.Log(
+                "WebAssembly: "
+                    + ModuleName
+                    + ": takes version "
+                    + found
+                    + ", which this device kept, and does not ask the server. A higher Lowest Version makes it ask",
+                this
+            );
+#endif
+            Try(kept, found);
+        }
+#endif
 
         void Ask()
         {
@@ -702,17 +737,13 @@ namespace WasmCore
                     Fail("load it", request.error + ": " + Place);
                 return;
             }
-            Module module;
+            Module module = null;
             byte[] bytes = file.data;
-            try
-            {
-                module = Read(bytes);
-            }
-            catch (Exception e)
-            {
-                Fail("load it from " + Place, e);
-                return;
-            }
+            Send("load it from " + Place, () => module = Read(bytes), () => Came(module, bytes));
+        }
+
+        void Came(Module module, byte[] bytes)
+        {
 #if !WASM_NO_LOADER
             if (SignedName.Length > 0)
             {
@@ -732,7 +763,16 @@ namespace WasmCore
 
         void End(string why)
         {
+            away = null;
+            Starting one = starting;
+            starting = null;
 #if !WASM_NO_PAUSE
+            try
+            {
+                one?.Call?.Stop();
+            }
+            // It runs now, and asked the game for this end.
+            catch (InvalidOperationException) { }
             GoOnBegun(ModuleName + " " + why);
 #endif
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
@@ -759,52 +799,272 @@ namespace WasmCore
             return new Store(limits);
         }
 
-        void Begin(Module module)
+        // What another thread does now, and what comes after it.
+        sealed class Sent
         {
-            string doing = "start it";
-#if !WASM_NO_TRACES
-            module.Name = ModuleName;
+            public string Doing;
+            public Action Work,
+                Then;
+            public Exception Error;
+            public volatile bool IsDone;
+        }
+
+        Sent away;
+
+        // Work asks Unity for nothing.
+        void Send(string doing, Action work, Action then)
+        {
+            var one = away = new Sent
+            {
+                Doing = doing,
+                Work = work,
+                Then = then,
+            };
+#if !UNITY_WEBGL || UNITY_EDITOR
+            if (StartMilliseconds > 0)
+            {
+                System.Threading.ThreadPool.QueueUserWorkItem(Do, one);
+                return;
+            }
 #endif
+            Do(one);
+            Receive();
+        }
+
+        static void Do(object of)
+        {
+            var one = (Sent)of;
             try
             {
-                Launch(module, ref doing);
+                one.Work();
             }
             catch (Exception e)
             {
-                Fail(doing, e);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                if (e is WasmTrap && e.Message.Contains("ExportNames"))
-                {
-                    string names = string.Join(", ", module.ExportNames);
-                    Warn("it exports " + (names.Length > 500 ? names.Substring(0, 500) + " ..." : names));
-                }
-#if !WASM_NO_WASI || !WASM_NO_SERVICES
-                // The library of its language has said "No such file or directory", also of a file that it wanted to make.
-                if (
-                    Make == null
-                    && e is WasmTrap { Kind: TrapKind.Exit }
-                    && (
-                        Array.IndexOf(module.ImportNames, "path_open") >= 0
-                        || Array.IndexOf(module.ImportNames, "app") >= 0
-                            && Array.IndexOf(module.ImportNames, "open") >= 0
-                    )
-                )
-                    Warn(
-                        "did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
-                    );
+                one.Error = e;
+            }
+            one.IsDone = true;
+        }
+
+        void Receive()
+        {
+            Sent one = away;
+            away = null;
+            if (one.Error != null)
+                Fail(one.Doing, one.Error);
+            else
+                one.Then();
+        }
+
+        // A module on the way to its first frame.
+        sealed class Starting
+        {
+            public Module Module;
+            public string Doing = "start it";
+            public Store Store;
+            public Instance Made;
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            public bool IsReady; // Ahead has done what it can
 #endif
+            public bool IsInitialized,
+                HasStarted, // Starts is done
+                Rests; // until the next frame, for Unity calls Start and Update in the same one
+#if !WASM_NO_PAUSE
+            public Execution Call;
 #endif
-#if !WASM_NO_URL && !WASM_NO_LOADER
-                EndTrial(false);
+        }
+
+        Starting starting;
+
+        void Begin(Module module)
+        {
+#if !WASM_NO_TRACES
+            module.Name = ModuleName;
 #endif
+            starting = new Starting { Module = module };
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            IsKept = false;
+            Keep = null;
+#endif
+            GoOnStart();
+        }
+
+        void GoOnStart()
+        {
+            Starting one = starting;
+            try
+            {
+                if (!Launch(one))
+                    return;
+            }
+            // Another one is there, or none is wanted.
+            catch (Exception) when (starting != one)
+            {
                 return;
             }
+            catch (Exception e)
+            {
+                starting = null;
+                Refuse(one.Module, one.Doing, e);
+                return;
+            }
+            starting = null;
             started?.Invoke(this);
         }
 
-        // What Begin does. Not inside of its try, where clang makes more code of it. doing: for the message when it fails.
-        void Launch(Module module, ref string doing)
+        void Refuse(Module module, string doing, Exception e)
         {
+            Fail(doing, e);
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (e is WasmTrap && e.Message.Contains("ExportNames"))
+            {
+                string names = string.Join(", ", module.ExportNames);
+                Warn("it exports " + (names.Length > 500 ? names.Substring(0, 500) + " ..." : names));
+            }
+#if !WASM_NO_WASI || !WASM_NO_SERVICES
+            // The library of its language has said "No such file or directory", also of a file that it wanted to make.
+            if (
+                Make == null
+                && e is WasmTrap { Kind: TrapKind.Exit }
+                && (
+                    Array.IndexOf(module.ImportNames, "path_open") >= 0
+                    || Array.IndexOf(module.ImportNames, "app") >= 0 && Array.IndexOf(module.ImportNames, "open") >= 0
+                )
+            )
+                Warn(
+                    "did it want a file? This component gives a program none. settings.md of the package, Files of a program, says how"
+                );
+#endif
+#endif
+#if !WASM_NO_URL && !WASM_NO_LOADER
+            EndTrial(false);
+#endif
+        }
+
+        // What GoOnStart does, and whether it is done. Not inside of its try, where clang makes more code of it.
+        bool Launch(Starting one)
+        {
+            if (one.Store == null)
+                Prepare(one);
+            Module module = one.Module;
+            if (one.Made == null)
+            {
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+                if (Ahead != null && StartMilliseconds > 0 && !one.IsReady)
+                {
+                    one.IsReady = true;
+                    Send(one.Doing, Ahead(module, Imports, one.Store), GoOnStart);
+                    // In WebGL all of it is done by now.
+                    return false;
+                }
+#endif
+                one.Made = Make != null ? Make(module, Imports, one.Store) : new Instance(module, Imports, one.Store);
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+                one.HasStarted = IsKept;
+#endif
+                // That was enough for this frame: it makes the memory of the module.
+                if (StartMilliseconds > 0)
+                {
+                    one.Rests = true;
+                    return false;
+                }
+            }
+            Instance made = one.Made;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            if (!one.IsInitialized)
+            {
+                if (Make == null && made.Export("_initialize") is Function f && !Goes(one, f, watch))
+                    return false;
+                one.IsInitialized = true;
+            }
+            if (!one.HasStarted)
+            {
+                if (Starts != null && !Starts(made, StartMilliseconds > 0 ? Left(watch) : double.MaxValue))
+                    return false;
+                one.HasStarted = true;
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+                Keep?.Invoke(made);
+#endif
+            }
+            if (StartFunction.Length > 0)
+            {
+                one.Doing = "call " + StartFunction;
+                Function f = made.Function(StartFunction);
+                if (f.Signature[0] != ':')
+                    throw new InvalidOperationException(
+                        "it has the signature " + f.Signature + ". A start function takes nothing"
+                    );
+                try
+                {
+                    if (!Goes(one, f, watch))
+                        return false;
+                }
+                catch (WasmTrap e) when (e.Kind == TrapKind.Exit && e.Code == 0) { }
+#if !WASM_NO_WASI || !WASM_NO_SERVICES
+                if (line.Length > 0)
+                    EndLine(1);
+#endif
+            }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            else if (Make == null && started == null && FrameFunction != "_start" && made.Export("_start") is Function)
+                Warn("it is a program with a main, and nothing starts it. Write _start into Start Function");
+#endif
+            // It asked the game to load it anew, or to let it go.
+            if (starting != one)
+                return false;
+            if (FrameFunction.Length > 0)
+            {
+                one.Doing = "call " + FrameFunction;
+                Function f = made.Function(FrameFunction);
+                string takes = f.Signature.Split(':')[0];
+                if (takes.Length > 0 && takes != "f" && takes != "d")
+                    throw new InvalidOperationException(
+                        "it has the signature "
+                            + f.Signature
+                            + ". A function for each frame takes nothing, or the seconds as float or double"
+                    );
+                frameArguments = takes.Length == 0 ? nothing : seconds;
+                isDouble = takes == "d";
+                frame = f;
+            }
+            instance = made;
+#if UNITY_EDITOR
+            called = FrameFunction;
+#endif
+            return true;
+        }
+
+        double Left(System.Diagnostics.Stopwatch watch)
+        {
+            return Math.Max(0, StartMilliseconds - watch.Elapsed.TotalMilliseconds);
+        }
+
+        // A function of the start, and whether it is done.
+        bool Goes(Starting one, Function f, System.Diagnostics.Stopwatch watch)
+        {
+#if !WASM_NO_PAUSE
+            if (StartMilliseconds > 0)
+            {
+                one.Call = one.Call ?? f.Begin();
+                limits.Fuel = Steps(MillionSteps);
+                if (!one.Call.RunFor(Left(watch)))
+                {
+                    if (one.Call.Steps < Steps(MillionSteps))
+                        return false;
+                    one.Call.Stop();
+                    throw TooLong();
+                }
+                one.Call = null;
+                return true;
+            }
+#endif
+            f.Call();
+            return true;
+        }
+
+        // The store of a module that starts, and what the module may use.
+        void Prepare(Starting next)
+        {
+            Module module = next.Module;
             limits.Fuel = Steps(MillionSteps);
             limits.Bytes = (long)Megabytes << 20;
             Store store = NewStore();
@@ -845,54 +1105,7 @@ namespace WasmCore
 #if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(Imports);
 #endif
-            Instance made = Make != null ? Make(module, Imports, store) : new Instance(module, Imports, store);
-#if WASM_COMPILED && (UNITY_EDITOR || DEVELOPMENT_BUILD)
-            if (module.WhySlow != null)
-                Warn(module.WhySlow);
-#endif
-            if (Make == null && made.Export("_initialize") is Function)
-                made.Call("_initialize");
-            if (StartFunction.Length > 0)
-            {
-                doing = "call " + StartFunction;
-                Function f = made.Function(StartFunction);
-                if (f.Signature[0] != ':')
-                    throw new InvalidOperationException(
-                        "it has the signature " + f.Signature + ". A start function takes nothing"
-                    );
-                try
-                {
-                    f.Call();
-                }
-                catch (WasmTrap e) when (e.Kind == TrapKind.Exit && e.Code == 0) { }
-#if !WASM_NO_WASI || !WASM_NO_SERVICES
-                if (line.Length > 0)
-                    EndLine(1);
-#endif
-            }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            else if (Make == null && started == null && FrameFunction != "_start" && made.Export("_start") is Function)
-                Warn("it is a program with a main, and nothing starts it. Write _start into Start Function");
-#endif
-            if (FrameFunction.Length > 0)
-            {
-                doing = "call " + FrameFunction;
-                Function f = made.Function(FrameFunction);
-                string takes = f.Signature.Split(':')[0];
-                if (takes.Length > 0 && takes != "f" && takes != "d")
-                    throw new InvalidOperationException(
-                        "it has the signature "
-                            + f.Signature
-                            + ". A function for each frame takes nothing, or the seconds as float or double"
-                    );
-                frameArguments = takes.Length == 0 ? nothing : seconds;
-                isDouble = takes == "d";
-                frame = f;
-            }
-            instance = made;
-#if UNITY_EDITOR
-            called = FrameFunction;
-#endif
+            next.Store = store;
         }
 
 #if UNITY_EDITOR
@@ -915,6 +1128,8 @@ namespace WasmCore
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Update();
 #endif
+            if (away != null || starting != null)
+                GoOnLoad();
             if (frame != null)
                 CallFrame();
 #if !WASM_NO_URL && !WASM_NO_LOADER
@@ -925,6 +1140,23 @@ namespace WasmCore
             if (begun.Count > 0 || running != null)
                 GoOnBegun(null);
 #endif
+        }
+
+        void GoOnLoad()
+        {
+            try
+            {
+                if (away == null && !starting.Rests)
+                    GoOnStart();
+                else if (away != null && away.IsDone)
+                    Receive();
+            }
+            catch (Exception e)
+            {
+                LoadFailed(e);
+            }
+            if (starting != null)
+                starting.Rests = false;
         }
 
         void CallFrame()

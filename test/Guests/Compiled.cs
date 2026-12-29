@@ -9,6 +9,10 @@ namespace Tests
 {
     static class Compiled
     {
+        // partner.wat, which can live in the store of somebody else.
+        public static WasmCore.Module Partner;
+
+#if !WASM_NO_GUEST_PLUGINS
         static Kinds New()
         {
             var kinds = new Kinds();
@@ -24,7 +28,7 @@ namespace Tests
             Imports imports = kinds.AddTo(new Imports(), host);
 #if !WASM_NO_WASI
             new Wasi().AddTo(imports, module);
-#else
+#elif !WASM_NO_SERVICES
             // plugins/languages/alone has put WASI into the plugin, and that asks this class.
             new Services().AddTo(imports);
 #endif
@@ -68,9 +72,6 @@ namespace Tests
                 name + ", a null where the type has none: " + e
             );
         }
-
-        // partner.wat, which can live in the store of somebody else.
-        public static WasmCore.Module Partner;
 
         // What the first plugin holds, the second one could reach by its number.
         public static void Second(byte[] file)
@@ -442,5 +443,6 @@ namespace Tests
             Same(right.Call("true"), 1L, "a number for true");
             Same(right.Call("small"), 255L, "a small number with more bits");
         }
+#endif
     }
 }

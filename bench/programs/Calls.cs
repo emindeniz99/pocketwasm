@@ -1,6 +1,5 @@
 // calls ENGINE.wasm COUNT ROUNDS [NAME]: what a call between a script and C# costs: nanoseconds as the best of so many rounds, and steps, less an empty loop. calls.sh starts it.
 // calls ENGINE.wasm games GAMES: milliseconds of each of the nine small games in the script GAMES, the best of three.
-// With WASM_PROFILE: calls ENGINE.wasm GAMES OUT, for plugins/guests/profile.sh: in which functions of the engine the steps ran, half of them in the script GAMES and half in the calls.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -114,11 +113,6 @@ static class Calls
         if (!Browser.Use(module, out string why))
             Console.WriteLine("interpreted: " + why);
 #endif
-#if WASM_COMPILED && !WASM_FAST_JAVASCRIPT
-        // calls.sh makes these classes.
-        if (!Fastquickjs.Attach(module) && !Fastlua.Attach(module))
-            Console.WriteLine("as C#: this is another file");
-#endif
         isLua = Path.GetFileName(a[0]).StartsWith("lua");
         scripts = new ScriptHost().Give(new Game());
         instance = new Instance(
@@ -129,51 +123,6 @@ static class Calls
         if (instance.Export("_initialize") != null)
             instance.Call("_initialize");
         scripts.First(instance);
-#if WASM_PROFILE
-        scripts.Printed += line => { };
-        Dictionary<int, double> start = Profile();
-        scripts.Run(File.ReadAllText(a[1]));
-        Dictionary<int, double> games = Profile();
-        foreach (string line in lines)
-        {
-            Prepare(line.Contains("|") ? line.Split('|')[1] : "");
-            Run(line.Split('|')[0], 100000);
-        }
-        Dictionary<int, double> all = Profile();
-        var parts = new Dictionary<int, double>();
-        Part(parts, start, games);
-        Part(parts, games, all);
-        var order = new List<int>(parts.Keys);
-        order.Sort((x, y) => parts[x] != parts[y] ? parts[y].CompareTo(parts[x]) : x - y);
-        var r = new StringBuilder(instance.Profile().Split('\n')[0]).Append('\n');
-        foreach (int f in order)
-            if (parts[f] >= 1)
-                r.Append(f).Append(' ').Append((long)parts[f]).Append('\n');
-        File.WriteAllText(a[2], r.ToString());
-    }
-
-    static Dictionary<int, double> Profile()
-    {
-        var r = new Dictionary<int, double>();
-        string[] lines = instance.Profile().Split('\n');
-        // The first one says of which module the numbers are.
-        foreach (string line in lines.Skip(1))
-            if (line != "")
-                r[int.Parse(line.Split(' ')[0])] = double.Parse(line.Split(' ')[1]);
-        return r;
-    }
-
-    // What ran between two times, in millionths of it.
-    static void Part(Dictionary<int, double> to, Dictionary<int, double> from, Dictionary<int, double> until)
-    {
-        double all = 0;
-        foreach (var one in until)
-            all += one.Value - (from.TryGetValue(one.Key, out double old) ? old : 0);
-        foreach (var one in until)
-            to[one.Key] =
-                (to.TryGetValue(one.Key, out double had) ? had : 0)
-                + (one.Value - (from.TryGetValue(one.Key, out double old) ? old : 0)) * 1e6 / all;
-#else
         if (a[1] == "games")
         {
             Games(File.ReadAllText(a[2]));
@@ -217,10 +166,8 @@ static class Calls
                 empty = emptySteps = 0;
             Console.WriteLine(name + " " + (best - empty).ToString("0") + " ns " + (steps - emptySteps).ToString("0") + " steps");
         }
-#endif
     }
 
-#if !WASM_PROFILE
     // The script prints "go", and then the name of the game with its result.
     static void Games(string script)
     {
@@ -241,5 +188,4 @@ static class Calls
         foreach (KeyValuePair<string, double> one in best)
             Console.WriteLine(one.Key.Split(' ')[0] + " " + one.Value.ToString("0.000") + " ms " + one.Key);
     }
-#endif
 }

@@ -299,3 +299,58 @@ unity: the requests of a network go on when its object is gone
 unity/Components/UnityHttp.cs
 < Http?.Clear();
 > ;
+
+unity: a file is read in the frame
+unity/Components/WasmBehaviour.cs
+< if (StartMilliseconds > 0) { System.Threading.ThreadPool
+> if (StartMilliseconds < 0) { System.Threading.ThreadPool
+
+unity: another thread asks Unity for the folder
+unity/Components/WasmBehaviour.cs
+< Read(File.ReadAllBytes(file))
+> Read(File.ReadAllBytes(Path.Combine(Application.persistentDataPath, Place)))
+
+unity: what another thread has read starts in a component that is gone
+unity/Components/WasmBehaviour.cs
+< away = null; Starting one = starting;
+> Starting one = starting;
+
+unity: a start goes on in a component that is gone
+unity/Components/WasmBehaviour.cs
+< Starting one = starting; starting = null;
+> Starting one = starting;
+
+unity: a start that asked for another one takes its place
+unity/Components/WasmBehaviour.cs
+< if (starting != one) return false;
+> ;
+
+unity: a start that fails after it asked for another one ends that one
+unity/Components/WasmBehaviour.cs
+< catch (Exception) when (starting != one)
+> catch (Exception) when (one == null)
+
+unity: each frame of a start has all steps
+unity/Components/WasmBehaviour.cs
+< if (one.Call.Steps < Steps(MillionSteps)) return false; one.Call.Stop();
+> if (one.Call.Steps >= 0) return false; one.Call.Stop();
+
+unity: _initialize is called once more in each frame
+unity/Components/WasmBehaviour.cs
+< one.IsInitialized = true;
+> ;
+
+unity: a start is saved before all of it is done
+unity/Components/WasmSavedStart.cs
+< if (behaviour.Starts == null) Save(instance); else
+> Save(instance); if (behaviour.Starts != null)
+
+unity: what a saved start has behind it is done once more
+unity/Components/WasmBehaviour.cs
+< one.HasStarted = IsKept;
+> ;
+
+unity: what a game does wrong in Started of a kept module is told as if that could not be loaded
+unity/Components/WasmBehaviour.cs
+< Fail(Instance != null ? "end what the game does in Started" : "load it", e);
+> Fail("load it", e);

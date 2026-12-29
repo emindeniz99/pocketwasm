@@ -1,0 +1,25 @@
+--- Frames.cs
++++ Frames.cs
+@@ -88,6 +88,22 @@
+ 
+     IEnumerator Play()
+     {
++        // COLD: one start and no more, as in an app that has just begun: "quickjs file many".
++        string cold = Path.Combine(Application.persistentDataPath, "first.txt");
++        if (File.Exists(cold))
++        {
++            string[] w = File.ReadAllText(cold).Trim().Split(' ');
++            yield return new WaitForSecondsRealtime(2);
++            if (w[1] == "new")
++                foreach (string f in Directory.GetFiles(Application.persistentDataPath, w[0] + "-*"))
++                    File.Delete(f);
++            IEnumerator only = One(w[0], w[1] == "new" ? "kept" : w[1], w[2] == "many");
++            while (only.MoveNext())
++                yield return null;
++            File.AppendAllText(Path.Combine(Application.persistentDataPath, "cold.tsv"), string.Join("\t", w) + "\t" + Show(now[0]) + "\t" + Show(now[1]) + "\t" + Show(now[2]) + "\n");
++            shown = "done";
++            yield break;
++        }
+         for (int round = -1; round < Rounds; round++)
+             foreach (string engine in new[] { "quickjs", "lua" })
+                 foreach (string from in Froms)

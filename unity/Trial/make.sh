@@ -10,8 +10,6 @@ here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../.." && pwd)"; tes
 "$test/needs.sh" clang wasm-ld ninja llvm-size llvm-strip ld.lld wasm-tools cargo
 [ ! -e "$1" ] || { echo "$1 is there already" >&2; exit 1; }
 mkdir -p "$1/ProjectSettings" "$1/Assets/Trial/Editor" "$1/Assets/StreamingAssets" "$1/Assets/Resources/trial" "$1/Assets/Resources/events" "$1/Packages" "$cache"; to="$(cd "$1" && pwd)"; work="$(mktemp -d "$cache/trial.XXXX")"
-# The package gives a new project the ticks of Tiny. With this file it leaves them to defines.txt.
-echo "The ticks are those of Assets/Trial/defines.txt." > "$to/ProjectSettings/WebAssembly.txt"
 commit="$(git -C "$project" log -1 --format='%h of %cs' 2> /dev/null || echo unknown)"; [ -z "$(git -C "$project" status --porcelain -- "$project" 2> /dev/null)" ] || commit="$commit, with changes"
 
 if [ -n "${TINY:-}" ]; then
@@ -22,6 +20,8 @@ if [ -n "${TINY:-}" ]; then
   echo '{"dependencies": {"com.unity.modules.androidjni": "1.0.0", "com.unity.modules.imgui": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0"}}' > "$to/Packages/manifest.json"
   echo "$to: $(du -m "$to/Assets/StreamingAssets/trial.pack" | cut -f1) MB of files, engine $commit, with Tiny"; exit
 fi
+# The package gives a new project the ticks of Tiny, which the app above has too: Unity builds nothing when the fields of a class differ between the editor and the app. With this file it leaves them to defines.txt.
+echo "The ticks are those of Assets/Trial/defines.txt." > "$to/ProjectSettings/WebAssembly.txt"
 
 # The files, side by side.
 filled() { FILL=1 "$test/$1/run.sh" 2> "$work/$1.log" | tail -1 > "$work/$1" || { echo "test/$1/run.sh:" >&2; tail -5 "$work/$1.log" >&2; return 1; }; }
@@ -54,7 +54,7 @@ for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests; do wrap "${one#*:}" "
 mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"
 cp "$here"/{Trial,Parts,Network,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
 cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
-echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS;WASM_FAST_JAVASCRIPT;WASM_FAST_LUA" > "$to/Assets/Trial/defines.txt"
+echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS" > "$to/Assets/Trial/defines.txt"
 # Without these symbols, as in the editor, nothing of this is there.
 python3 "$here/sources.py" only "$to/Assets/Trial"
 echo '<linker><assembly fullname="Assembly-CSharp" preserve="all"/></linker>' > "$to/Assets/Trial/link.xml"

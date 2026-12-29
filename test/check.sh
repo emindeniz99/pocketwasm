@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check.sh [PART...]: all tests on .NET, as many at a time as there are cores, or some parts of them. Ends with 1 when one fails.
-#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, arrays that find no memory, what fuzzers kept, and what goes into modules for a browser
+#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, and with each two parts together or not, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, arrays that find no memory, what fuzzers kept, and what goes into modules for a browser
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   guests      classes with [Guest]: plugins, scripts, the types for editors, a sample in five languages, and attacks on all of it
@@ -26,7 +26,7 @@ command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo
 none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_FILES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS WASM_NO_LOWERED"
 if part core; then
   start format "$here/../tools/format.sh" -check
-  start without "$here/without.sh"
+  start without "$here/without.sh"; start pairs env JOBS=2 "$here/pairs.sh"
   start checks python3 "$here/../tools/checks.py"
   # Events are made simple by lower.wasm: an older one lacks the repairs of tools/lower.
   if [ -d "$here/../tools/scripts/node_modules/jz" ] && command -v cargo > /dev/null; then start lower-file env CHECK=1 "$here/../tools/scripts/lower.sh"
@@ -87,7 +87,7 @@ if part components; then
 fi
 if part guests; then
   # One class for every guest: compiled plugins, scripts, and what editors say of the generated types.
-  start guests "$here/Guests/run.sh"; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; start repairs "$here/Repairs/run.sh"
+  start guests "$here/Guests/run.sh"; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; start sql "$here/Sql/run.sh"; start repairs "$here/Repairs/run.sh"
   # The same guests as components that plugins/components/join makes plain again.
   start guests-converted "$here/ComponentConverter/guests.sh"
   start open-door "$here/OpenDoor/run.sh"

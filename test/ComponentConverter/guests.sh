@@ -4,8 +4,8 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; guests="${1:-$core}/test/Guests"
 [ -d "$guests" ] || { echo "guests: there is no $guests"; exit 2; }
-"$guests/run.sh" > /dev/null
-cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; from="$(ls -dt "$cache"/guests.*/ | head -1)"; out="$(mktemp -d "$cache/guests-converted.XXXX")"; cp -r "$from". "$out"
+# A folder of its own: the newest one can be that of the same test beside this one, in the middle of its work.
+cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; from="$(mktemp -d "$cache/guests.XXXX")/"; OUT="$from" "$guests/run.sh" > /dev/null; out="$(mktemp -d "$cache/guests-converted.XXXX")"; cp -r "$from". "$out"
 "$core/plugins/components/join/build.sh" "$out/join.wasm"
 for one in rust c; do
   # The guests give their functions as C does, and a component gives only what its world says. A name in WIT has no underscore.

@@ -8,9 +8,10 @@
 | what happens with a mistake in a script, or one that never ends | [Errors and limits](#errors-and-limits) |
 | how a script waits for the player | [Answers that come later](#answers-that-come-later) |
 | how your editor knows the game's functions | [In an editor](#in-an-editor) |
+| how to start without a long frame | [Start over many frames](#start-over-many-frames) |
 | how to start faster | [Save the start](#save-the-start) |
 | which engine to take | [The three engines](#the-three-engines) |
-| how to make scripts four to five times as fast, with one tick | [Make scripts fast](#make-scripts-fast) |
+| how fast scripts are | [How fast scripts are](#how-fast-scripts-are) |
 | what is special in Python | [Python](#python) |
 
 ## Run and call
@@ -34,7 +35,7 @@ scripts.Update(); // in each frame: answers that came
 
 **Errors.** A script's error is a `ScriptError`. Its message begins with the place, such as `shop:2:8: TypeError: not a function`, and `Calls` has the functions on the way there. *Out of memory* means the store's `Bytes`, *Megabytes* in Unity. A member that your class does not have is `undefined` in JavaScript and no error, so let [your editor](#in-an-editor) check the names. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
-**A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear.
+**A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear. A script that has much to do [waits for the next frame](#a-script-that-has-much-to-do) by itself.
 
 **After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. [What comes back and what does not](#what-a-stop-takes-back). While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
 
@@ -50,7 +51,7 @@ The engine goes back to `Remember()`, and your game does not. So this holds, for
 
 Behind such errors `ScriptHost` calls `Remember()` by itself, so the next stop does not take the engine back in front of them. One case is left in which a script waits for ever, with the objects in its variables: it was stopped once more in the middle of that error, or while a call of another plugin in the same store waited.
 
-What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. The later your last `Remember()`, the less is lost: it takes about a millisecond for JavaScript and Lua. After `Use` with a saved state nobody waits: the questions of the last start are gone.
+What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. The later your last `Remember()`, the less is lost: it takes less than a millisecond for JavaScript and Lua. After `Use` with a saved state nobody waits: the questions of the last start are gone.
 
 [A model of this](../proof/README.md) was checked in every order of steps, and a test goes such ways at random in all three languages.
 
@@ -77,6 +78,55 @@ A method of your class that gives a `Task<T>` is a question to the player or the
 
 For Python put `game.pyi` and `__builtins__.pyi` into the first folder of the project. pyright takes the second one for what all files know, so scripts import nothing. It also warns when `await` is missing before a call that answers later. It does not know `await` outside of a function, which works here. Write `async def main():` and `create_task(main())` when you want no wrong line there. The names of the types are there for annotations; a script that runs does not have them.
 
+## Start over many frames
+
+QuickJS needs some 10 milliseconds on a PC to start and to run a first library, and up to 100 on a cheap phone. A player sees that as a jerk. Give `First` a time and call it in each frame, until it says true:
+
+```csharp
+bool isReady = scripts.First(engine, 2, library, "library.js"); // for 2 milliseconds
+```
+
+- **The library** is a script that belongs to the start, or `null`. A mistake in it is a `ScriptError`, and the engine runs all the same.
+- **Until it is ready** `Run`, `Call` and `Remember` are an error that says so. `Update` does no harm.
+- **The limit** for all frames together is the store's `Fuel`.
+- **One step can take longer than you asked,** for the engine makes code of each of its functions when it is called for the first time. The largest takes a millisecond on a PC.
+- **Reading and checking the file** takes as long as the rest. `new Module(file)` can run on another thread, and with [`SavedStart`](#save-the-start) so can the state.
+
+In Unity the component does all of it: [without a stutter](../unity/first-script.md#without-a-stutter).
+
+### A script that has much to do
+
+It waits for the next frame by itself. Your class gives it a method for that:
+
+```csharp
+[Guest("stage")]
+public sealed partial class Stage
+{
+    TaskCompletionSource<bool> next = new TaskCompletionSource<bool>();
+
+    public Task NextFrame() => next.Task;
+
+    [GuestHidden]
+    public void Frame() // in each frame, in front of scripts.Update()
+    {
+        TaskCompletionSource<bool> now = next;
+        next = new TaskCompletionSource<bool>();
+        now.SetResult(true);
+    }
+}
+```
+
+```js
+async function solve() {
+  for (let i = 0; i < 100000; i++) {
+    if (i % 1000 == 0) await stage.nextFrame()
+    look(i)
+  }
+}
+```
+
+In Python it is `await stage.next_frame()`, and in Lua the plain call `stage.nextFrame()` waits. Other scripts run in between, so look again at what may have changed.
+
 ## Save the start
 
 When your libraries take long, start them once and go on from there:
@@ -88,6 +138,22 @@ Instance engine = new SavedStart(path, 1).Start(module, imports, () => new Store
     scripts.First(first);
     scripts.Run(library, "library.js");
 }, scripts.Use);
+```
+
+**Without a long frame** take its halves. `Prepare` reads the file, on another thread if you like. `Continue` gives the engine, or null at the first start, and `Keep` saves it when it is ready:
+
+```csharp
+var saved = new SavedStart(path, 1);
+await Task.Run(() => saved.Prepare(module, imports, () => new Store()));
+Instance engine = saved.Continue(module, imports, () => new Store(), scripts.Use);
+if (engine == null)
+{
+    engine = new Instance(module, imports);
+    engine.Call("_initialize"); // not for Python
+    while (!scripts.First(engine, 2, library, "library.js"))
+        await NextFrame();
+    saved.Keep(engine);
+}
 ```
 
 A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.Use` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.Use(Instance.Continue(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held. Later they mean nobody: each use is a trap, for the next game goes on counting where the state ended. So save it while `host.Objects` is 0.
@@ -104,52 +170,27 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 | Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
 | Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
-| the same, [its busy functions as C#](#make-scripts-fast) | 8.1 ms, 205 KB more in the app | 4.3 ms, 181 KB | 8.8 ms, 450 KB |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
 
 **They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, give your own function after `AddTo`: `imports.Add("guest", "time", "i:l", c => nanoseconds)`. An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
 
-## Make scripts fast
+## How fast scripts are
 
-**Take it when scripts work in each frame. For an event now and then it is not worth its KB.** The engine runs as C# of your game then: scripts run 4 to 5 times as fast, and their calls into your class 2 to 5 times. Scripts stay text, and nothing in your code changes.
+**A script engine is always interpreted here,** so a script is an interpreter in an interpreter. That is right for events, quests, rules and prices. **When scripts work in each frame at full speed, take another engine:** the fork of MoonSharp or xLua, for Lua. [lua.md](lua.md) compares them. In a WebGL game the browser's own engine makes scripts [10 to 22 times as fast](browser.md#scripts).
 
-In Unity: *Project Settings > WebAssembly*, tick *Fast JavaScript* or *Fast Lua* below *One class for all guests*, *Apply*. Each says there how many KB it adds. Give the component `Engines/quickjs.wasm` or `Engines/lua.wasm` of the package.
+The busy functions of the engines as C# of the game were [tried, and are not in the package](research/2026-12-27-fast-scripts-with-one-tick.md): the C# is for one file of the engine, and a newer one from a server is as slow as before.
 
-- **It is for that very file.** `ScriptHost` compares the SHA-512 of the engine with that of the one that the C# was made of, 2 ms on a PC. When your server sent another one, it is interpreted as without the tick, and the Console says so in the editor and in development builds. `module.WhySlow` has the same line for a log of your own.
-- **An update of the package** brings the engine and its C# together. A server that sends the engine needs the new file for the new app: [which file for which app](new-version.md#a-new-version-of-the-app).
-- **In a WebGL game take [the browser's engine](browser.md#scripts) instead:** 10 to 22 times as fast, for 24 KB.
-- **The editor stays slow,** as do builds with Mono and those with the C++ configuration *Debug*. Such functions would take more of the thread's stack there than any limit knows. Measure on the device.
-- **Steps stay about the same,** 0.9 to 1.3 times, so the limit that you found in the editor fits the phone.
-
-Without Unity, compile `src/WasmCore` and `src/WasmCore.Guests` with the symbols `WASM_GUESTS`, `WASM_COMPILED` and `WASM_FAST_JAVASCRIPT` or `WASM_FAST_LUA`.
-
-| One call from a script, IL2CPP on a PC | JavaScript | as C# | Lua | as C# |
-|---|---:|---:|---:|---:|
-| two numbers there, one back | 0.83 µs | 0.32 µs | 1.6 µs | 0.46 µs |
-| a short text there and back | 1.7 µs | 0.69 µs | 1.9 µs | 0.71 µs |
-| read a property | 0.65 µs | 0.25 µs | 0.88 µs | 0.30 µs |
-| a record with three fields there | 9.0 µs | 1.7 µs | 6.6 µs | 1.8 µs |
-| C# calls a function of the script | 1.7 µs | 0.70 µs | 3.2 µs | 1.3 µs |
+| One call from a script, IL2CPP on a PC | JavaScript | Lua |
+|---|---:|---:|
+| two numbers there, one back | 0.83 µs | 1.6 µs |
+| a short text there and back | 1.7 µs | 1.9 µs |
+| read a property | 0.65 µs | 0.88 µs |
+| a record with three fields there | 9.0 µs | 6.6 µs |
+| C# calls a function of the script | 1.7 µs | 3.2 µs |
 
 A record costs as much as four to eleven calls with numbers, for each field crosses with its name. In a loop, give numbers.
-
-**How much of the engine is C#.** The functions in which 99 % of the steps ran, in nine small games and in calls into a class. The last percent would double the size for nothing, and less than 99 saves few KB for much speed:
-
-| Of the steps | JavaScript: KB | games | calls | Lua: KB | games | calls |
-|---|---:|---:|---:|---:|---:|---:|
-| 90 % | 117 | 3.5 | 2.2 | 127 | 3.7 | 3.0 |
-| 95 % | 152 | 3.9 | 2.3 | 143 | 4.2 | 3.3 |
-| 98 % | 189 | 4.1 | 2.7 | 166 | 4.6 | 3.4 |
-| **99 %** | 201 | 4.5 | 2.8 | 176 | 4.9 | 3.4 |
-| 100 % | 482 | 4.4 | 2.7 | 336 | 4.9 | 3.5 |
-
-Times as fast, IL2CPP on a PC, and KB of the download. [How this was measured](research/2026-12-27-fast-scripts-with-one-tick.md#with-the-faster-quickjs). The Lua of 2026-12-28 needs no exceptions, and its row of 99 % is [171 KB and as fast](research/2026-12-28-a-new-project-with-scripts.md#speed); nobody measured its other rows again.
-
-**Your own scripts may keep other functions busy.** Then build with `WASM_PROFILE`, play, write `instance.Profile()` into a file, and give it to [tools/to-csharp](../tools/to-csharp/README.md) with the engine. Attach your class before the instance is made, and the tick's one stays away. Scripts have to call your class in that time: a profile without calls leaves the way to C# interpreted.
-
-One thing differs as C#: a script that calls itself some hundred times deep is stopped, as at a limit, and gets no error that it can catch. So call `Remember`. [How this was measured](research/2026-12-27-what-a-script-call-costs.md), and [again with the faster QuickJS](research/2026-12-27-quickjs-in-half-the-time.md#on-the-core-of-the-same-evening).
 
 ## Python
 

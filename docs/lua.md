@@ -2,12 +2,14 @@
 
 Lua 5.5 runs on this engine as a module of 108 KB, with [your classes in it](script-host.md). [MoonSharp](https://www.moonsharp.org) is a Lua in C#, and it has [a fork](https://github.com/emindeniz99/moonsharp) with Lua 5.5 and an engine of its own. [xLua](https://github.com/Tencent/xLua) brings the Lua in C to Unity.
 
-**You need Lua and nothing else, in pure C#? Take the fork of MoonSharp, not this engine.** It is 20 times as fast as Lua interpreted here and 2.7 times as fast as Lua here at its best. A script calls C# in 0.1 µs, without garbage. It has limits for time and memory, and a debugger. It has no release yet, and by its own README nobody has opened its package in a Unity editor.
+**You need Lua and nothing else, in pure C#? Take the fork of MoonSharp, not this engine.** It is 20 times as fast as Lua here. A script calls C# in 0.1 µs, without garbage. It has limits for time and memory, and a debugger. It has no release yet, and by its own README nobody has opened its package in a Unity editor.
+
+**Your scripts work in each frame and have to be fast? Take the fork, or xLua and its fork xLua-NG.** Lua here is interpreted by an engine that is itself interpreted, and no tick changes that.
 
 **Where the others win too:**
 
 - **xLua** has the fastest Lua, in C, and can replace methods of C# in a finished game. Here [a function needs a line for that](repairs.md) before the release. You ship a library for each platform, and you trust the scripts.
-- **The original MoonSharp** is as fast as Lua interpreted here on a PC, and three times as fast in WebGL. Its calls into C# take 0.4 to 1.8 µs, 2 here.
+- **The original MoonSharp** is as fast as Lua here on a PC, and three times as fast in WebGL. Its calls into C# take 0.4 to 1.8 µs, 2 here.
 
 **What you win here:**
 
@@ -23,21 +25,21 @@ Lua 5.5 runs on this engine as a module of 108 KB, with [your classes in it](scr
 
 Nine small games, the same file `games.lua` in each engine, with the same results, as IL2CPP code with `-O3` on one core of the same cloud machine, the best of three runs. WebGL is a build for a browser, in Chromium on that machine.
 
-| | MoonSharp 3.0, the original | MoonSharp, the fork | Lua 5.5 here | Lua 5.5 here, as C# | the Lua 5.3 in C of xLua | its LuaJIT |
-|---|---:|---:|---:|---:|---:|---:|
-| The games, geometric mean, ms | 34 | **1.6** | 32 | 4.3 | 1.0 | 0.1; as on an iPhone, 0.4 |
-| the same in WebGL | 23 | **2.8** | 81 | 8.1 | not measured | does not run there |
-| Start, ms | 11 | 2 | 4 to read, 2 to start | 4 and 1 | 1 | 0.3 |
-| Start in WebGL, ms | 30 | 6 | 16 and 6 | 17 and 12 | not measured | |
-| Lua calls a method of C# with two numbers, µs | 1.8 | **0.10** | 2.2 | 1.3 | 0.02 or more | 0.02 or more |
-| the same with a text, µs | 1.1 | 0.10 | 2.7 | 1.5 | 0.22 or more | 0.27 or more |
-| Lua calls a callback that you write by hand, two numbers, µs | 0.37 | 0.21 | | | | |
-| C# calls Lua, µs | 0.44 | 0.17 | 4.4 | 3.0 | 0.06 or more | 0.06 or more |
-| Garbage of a call of a method | 769 bytes | 0 | 0 | 0 | not measured | not measured |
-| Garbage of one round of the games | 173 MB | 6 MB | 0 | 0 | 0, by its nature | 0 |
-| KB more for the app, zipped, ARM64, with Unity's default stripping | 1,207 | 1,310 | 119 | 148 on top of that | 481, and 103 for its Lua in C | |
-| the same with High | 850 | 1,208 | 104 | | 816, and 103 | |
-| The module, zipped, in the app or from your server | | | 107 | 107 | | |
+| | MoonSharp 3.0, the original | MoonSharp, the fork | Lua 5.5 here | the Lua 5.3 in C of xLua | its LuaJIT |
+|---|---:|---:|---:|---:|---:|
+| The games, geometric mean, ms | 34 | **1.6** | 32 | 1.0 | 0.1; as on an iPhone, 0.4 |
+| the same in WebGL | 23 | **2.8** | 81 | not measured | does not run there |
+| Start, ms | 11 | 2 | 4 to read, 2 to start | 1 | 0.3 |
+| Start in WebGL, ms | 30 | 6 | 16 and 6 | not measured | |
+| Lua calls a method of C# with two numbers, µs | 1.8 | **0.10** | 2.2 | 0.02 or more | 0.02 or more |
+| the same with a text, µs | 1.1 | 0.10 | 2.7 | 0.22 or more | 0.27 or more |
+| Lua calls a callback that you write by hand, two numbers, µs | 0.37 | 0.21 | | | |
+| C# calls Lua, µs | 0.44 | 0.17 | 4.4 | 0.06 or more | 0.06 or more |
+| Garbage of a call of a method | 769 bytes | 0 | 0 | not measured | not measured |
+| Garbage of one round of the games | 173 MB | 6 MB | 0 | 0, by its nature | 0 |
+| KB more for the app, zipped, ARM64, with Unity's default stripping | 1,207 | 1,310 | 119 | 481, and 103 for its Lua in C | |
+| the same with High | 850 | 1,208 | 104 | 816, and 103 | |
+| The module, zipped, in the app or from your server | | | 107 | | |
 
 - **In WebGL** the collector of C# runs between frames, so its time is not in the numbers of the two MoonSharps.
 - **Unity's incremental collector was off.** New projects have it on. The fork's own page says that Lua takes 1.2 times as long with it.
@@ -108,9 +110,3 @@ bit32 = {
 | `CS.UnityEngine...` of xLua | a class with `[Guest]` that offers what scripts may do. For what nobody foresaw, [the open door](open-door.md) finds the game's own classes by their names |
 | MoonSharp's `json`, `string.startsWith`, `\|x\| x + 1` | write them in Lua, or give a function of C# |
 | `require`, `io`, `os`, `debug`, `setfenv` | not there. Run several files one after the other: they share their globals |
-
-## Make it fast
-
-*Project Settings > WebAssembly*, tick *Fast Lua*, and give the component `Engines/lua.wasm` of the package. Its busy functions, about a fifth of all, are C# of your game then, and scripts run 5 times as fast. [When it is worth it, and how it goes without Unity](script-host.md#make-scripts-fast).
-
-One thing is different then: a script that goes some hundred calls deep through C, such as `gsub` in `gsub`, ends as an endless loop does and not with an error that it can catch. `scripts.Remember()` is for that too.

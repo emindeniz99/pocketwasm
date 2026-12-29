@@ -388,14 +388,10 @@ static class Blocks
         foreach (int letters in new[] { 1001, 100000, 1000000 })
         {
             var e = new One();
-            var clock = Stopwatch.StartNew();
-            string end = End(() => e.Script.Call("floods", (double)letters));
-            tests.Check(
-                "one frame of wrong views with " + letters + " letters",
-                clock.ElapsedMilliseconds < 1000,
-                clock.ElapsedMilliseconds + " ms, " + end
-            );
-            tests.Note("wrong views with " + letters + " letters: " + clock.ElapsedMilliseconds + " ms, " + end);
+            string end = "";
+            double ms = Cost.Milliseconds(() => end = End(() => e.Script.Call("floods", (double)letters)));
+            tests.Check("one frame of wrong views with " + letters + " letters", ms < 1000, (int)ms + " ms, " + end);
+            tests.Note("wrong views with " + letters + " letters: " + (int)ms + " ms, " + end);
         }
 
         // Counting, for a day.
