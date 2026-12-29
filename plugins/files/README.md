@@ -4,7 +4,7 @@ A program needs it only when it opens files. The time, random numbers, arguments
 
 | Whose program | Take | What it adds to the app, zipped |
 |---|---|---:|
-| anybody's: players, partners, or one that you changed yesterday | `files.wasm`, this page | 8 to 12 KB, and 10 for the module, in the app or from your server |
+| anybody's: players, partners, or one that you changed yesterday | `files.wasm`, this page | 12 KB, and 10 for the module, in the app or from your server |
 | your own, and it wants real files with real names | [`RealFolder.cs`](#a-real-folder-for-your-own-programs) | 22 KB, or 102 when it also lists folders |
 | your own, and it wants to save and load | [a class with `Save` and `Load`](#the-shortest-way) | 1 KB beside other classes with `[Guest]` |
 
