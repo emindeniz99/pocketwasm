@@ -4,6 +4,30 @@ For the maintainer. The text below is for a reviewer who did not write this engi
 
 Give it a day of its own, before a release. Let the reviewer finish before you show them our own reports: whoever reads first where others looked, looks there too.
 
+## The short way, also from a phone
+
+A reviewer that has the repository open can read the text itself. Paste this:
+
+```text
+Read projects/csharp-wasm-core/docs/ask-for-a-review.md and do what the
+part "The text" in it asks, to the end. Take your time and use it all.
+The project is the folder projects/csharp-wasm-core; leave the others.
+Write the report to projects/csharp-wasm-core/docs/research/review-from-outside.md
+and your programs that show a fault into a folder of that name beside it.
+Change nothing else. Then open a pull request with these files.
+```
+
+It needs two tools to run what it writes. Where a cloud asks for a *setup script*, give it this, which takes ten seconds:
+
+```sh
+curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir /usr/local/dotnet
+ln -sf /usr/local/dotnet/dotnet /usr/local/bin/dotnet
+curl -fsSL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz | tar xz -C /usr/local/bin --strip-components 1 wasm-tools-1.264.0-x86_64-linux/wasm-tools
+cd projects/csharp-wasm-core/samples/try && dotnet build -c Release
+```
+
+The last line fetches what the compiler needs, for later there may be no network.
+
 ## The text
 
 ```text

@@ -30,7 +30,7 @@ The part `languages` takes up to 10 GB below `~/.cache/csharp-wasm-core-tests`; 
 |---|---|
 | `test/il2cpp.sh` | the tests as programs of Unity's il2cpp for Linux: faults that .NET hides. [What it downloads](bench/README.md) |
 | `test/mono.sh` | the same on Mono, as in Unity's editor |
-| `unity/check.sh`, `unity/Trial/check.sh` | the Unity package, and the app that tries everything on a phone |
+| `unity/check.sh`, `unity/il2cpp.sh`, `unity/Trial/check.sh` | the Unity package, the same as code of Unity's il2cpp with each stripping level, and the app that tries everything on a phone |
 | `test/Attack`, `test/AttackAround` | the attacks |
 | `test/coverage.sh` | is each branch of the core that a game gets at first taken by a test? Two minutes, a part of `test/check.sh` |
 | `test/Faults/branches.py` | does a test notice when such a branch goes the wrong way? [What it found](proof/coverage.md) |
