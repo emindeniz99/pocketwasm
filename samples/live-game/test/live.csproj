@@ -6,12 +6,13 @@
     <AssemblyName>live</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);WASM_SIGNATURES;UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER</DefineConstants>
+    <DefineConstants>$(DefineConstants);WASM_SIGNATURES;UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;WASM_GUESTS</DefineConstants>
     <NoWarn>$(NoWarn);0649;0067;0414;0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
     <!-- Checks.cs: the game copies it too. -->
     <Compile Include="Tests.cs;$(Page);../*.cs;../../../src/WasmCore/Checks.cs" />
     <ProjectReference Include="package/package.csproj" />
+    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

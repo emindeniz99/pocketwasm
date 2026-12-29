@@ -29,6 +29,11 @@ namespace LiveGame
         public string Reports = "";
 
         [Tooltip(
+            "Functions whose values never go into a report, such as game.login. No text ever does, and no number above 999,999"
+        )]
+        public string[] Hidden = new string[0];
+
+        [Tooltip(
             "live.json as it was when you built this app, for a first start without a network. The plugins still come from the server"
         )]
         public TextAsset ComesWith;
@@ -45,6 +50,7 @@ namespace LiveGame
             public readonly List<int> Tried = new List<int>();
             public bool IsGone;
             public string Error;
+            public LastCalls Calls;
             public int Frames; // since the error
         }
 
@@ -195,7 +201,20 @@ namespace LiveGame
             plugin.PublicKey = PublicKey;
             plugin.SignedName = one.Name;
             plugin.LowestVersion = plugin.HighestVersion = one.Line.version;
+            one.Calls = null;
             one.Prepare(plugin);
+            if (Reports.Length > 0)
+            {
+                LastCalls calls = one.Calls = new LastCalls(Hidden);
+                plugin.Imports.Each(
+                    (names, function) =>
+                    {
+                        HostFunction noted = calls.Each(names, function);
+                        // The component goes back to the version before by itself, and its calls are not those of the failure.
+                        return c => plugin.Error == null ? noted(c) : function(c);
+                    }
+                );
+            }
             // With a Make of your own the functions can come from there, so nobody knows here.
             string lacks = one.Line.Lacks(Module.Parts, (from, name, type) =>
                 plugin.Make != null || plugin.Imports.Gives(from, name, type)
@@ -261,7 +280,7 @@ namespace LiveGame
             one.Tried.Add(version);
             if (hasRun)
                 Live.Failed(one.Name, version);
-            Tell(one.Name, version, error);
+            Tell(one, version, error);
             Destroy(one.Plugin);
             one.Plugin = null;
             Begin(one);
@@ -272,13 +291,15 @@ namespace LiveGame
         {
             public string name,
                 report,
+                last,
                 app,
                 phone;
             public int version;
         }
 
-        void Tell(string name, int version, string error)
+        void Tell(One one, int version, string error)
         {
+            string name = one.Name;
             if (Reports.Length == 0 || !Live.MayReport(name, version, DateTime.UtcNow))
                 return;
             var failure = new Failure
@@ -286,6 +307,7 @@ namespace LiveGame
                 name = name,
                 version = version,
                 report = LivePlan.Report(error),
+                last = one.Calls?.ToString(),
                 app = Application.version,
                 // The model and the system, which thousands have. Never deviceUniqueIdentifier or deviceName.
                 phone = SystemInfo.deviceModel + ", " + SystemInfo.operatingSystem,
