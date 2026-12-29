@@ -218,6 +218,31 @@ namespace WasmCore
             return signature == null || type == null || Letters.Show(type) == signature;
         }
 
+#if !WASM_NO_LOADER
+        /// <summary>Puts another function in the place of each one of C# that was given until now: samples/live-game writes down the last calls of a plugin so. change gets module, name and the type, such as "ii:i" or null for any, and then the function.</summary>
+        public void Each(Func<string[], HostFunction, HostFunction> change)
+        {
+            foreach (var one in items)
+                if (one.Value is Host host)
+                {
+                    // Key made it: 4:gamepay.
+                    int length = 0,
+                        colon = 0;
+                    while (one.Key[colon] != ':')
+                        length = length * 10 + one.Key[colon++] - '0';
+                    host.Function = change(
+                        new[]
+                        {
+                            one.Key.Substring(colon + 1, length),
+                            one.Key.Substring(colon + 1 + length),
+                            host.Type == null ? null : Letters.Show(host.Type),
+                        },
+                        host.Function
+                    );
+                }
+        }
+#endif
+
         // made: whether it is a new function for this instance alone.
         internal Extern Find(Store store, Item wanted, out bool made)
         {

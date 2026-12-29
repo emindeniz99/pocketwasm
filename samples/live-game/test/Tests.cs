@@ -165,6 +165,8 @@ static class Tests
         Keys();
         Tool();
         Needs();
+        Calls();
+        ScriptCalls(File.ReadAllBytes(a[2]));
         File.WriteAllLines(Path.Combine(top, "failed.txt"), sent);
         Console.WriteLine("live game: " + good + " right, " + bad + " wrong");
         return bad == 0 ? 0 : 1;
@@ -517,7 +519,7 @@ static class Tests
         Is(
             "what is in it",
             sent[0].Replace("\\u0022", "'"),
-            "{\"name\":\"shop\",\"report\":\"error: Trap\\nline: shop.2.wasm:wasm-function[0]:0x3e\\n    at shop.2.wasm:wasm-function[0]:0x3e\",\"app\":\"2.1\",\"phone\":\"motorola moto g play, Android OS 14\",\"version\":2}"
+            "{\"name\":\"shop\",\"report\":\"error: Trap\\nline: shop.2.wasm:wasm-function[0]:0x3e\\n    at shop.2.wasm:wasm-function[0]:0x3e\",\"last\":\"\",\"app\":\"2.1\",\"phone\":\"motorola moto g play, Android OS 14\",\"version\":2}"
         );
         for (int v = 3; v < 8; v++)
         {
@@ -667,6 +669,7 @@ static class Tests
         live = new GameObject().AddComponent<LivePlugins>();
         live.Address = Address;
         live.Reports = Home;
+        live.Hidden = hides;
         Newer game = new GameObject().AddComponent<Newer>();
         for (int i = 0; i < 8; i++)
             Scene.Frame();
@@ -797,4 +800,129 @@ static class Tests
         );
         Is("a plan that no phone would read", Publish("shop --percent 50").Contains("a phone takes 100,000"), true);
     }
+
+    static string Last(string report)
+    {
+        return System.Text.Json.JsonDocument.Parse(report).RootElement.GetProperty("last").GetString();
+    }
+
+    // What a plugin called before it broke, and nothing in it that says who plays.
+    static void Calls()
+    {
+        Action<Imports> give = x =>
+            x.Add("game", "pay", "il:i", c => c.Int(0) + 1)
+                .Add("game", "place", "df:", c => 0)
+                .Add("game", "log-in", "ii:i", c => 1)
+                .Add("game", "refuses", "i:", c =>
+                {
+                    throw new ArgumentException("Ada");
+                });
+        Fresh();
+        New(1, "pays");
+        With(give);
+        // Version 2 breaks, and the component goes back to version 1 by itself, whose calls are no part of it.
+        New(2, "calls");
+        With(give);
+        With(give);
+        string all = Last(sent.Last());
+        Is(
+            "the last ones",
+            string.Join(" | ", all.Trim().Split('\n').Skip(18)),
+            "game.pay 38 5 = 39 | game.pay 39 5 = 40 | game.pay -30 # = -29 | game.place 41 0.5 = done | game.log-in # 11 = 1 | game.refuses 7"
+        );
+        Is("so many", all.Trim().Split('\n').Length, 24);
+        Is("no name", sent.Last().Contains("Ada"), false);
+        hides = new[] { "game.logIn", "game.pay" };
+        Fresh();
+        New(1, "calls");
+        With(give);
+        Is(
+            "what the team hides",
+            string.Join(" | ", Last(sent.Last()).Trim().Split('\n').Skip(20)),
+            "game.pay ? ? = ? | game.place 41 0.5 = done | game.log-in ? ? = ? | game.refuses 7"
+        );
+        hides = new string[0];
+        // A file that did not come has called nothing.
+        Fresh();
+        New(1, "good");
+        With(give);
+        New(2, "calls");
+        UnityWebRequest.Server.Remove(Address + "shop.2.wasm");
+        With(give);
+        With(give);
+        Is("no calls of the version before", Last(sent.Last()), "");
+        // No garbage while all goes well.
+        var calls = new LastCalls();
+        Imports imports = new Imports { MissingFunctionsTrap = true }
+            .Add("game", "pay", "il:i", c => 1)
+            .Add("game", "place", null, c => 0);
+        imports.Each(calls.Each);
+        var one = new Instance(
+            new WasmCore.Module(File.ReadAllBytes(Path.Combine(top, "modules/calls.wasm"))),
+            imports
+        );
+        Function many = one.Function("many");
+        many.Call();
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        many.Call();
+        Is("40 calls make no garbage", GC.GetAllocatedBytesForCurrentThread() - before < 40, true);
+        try
+        {
+            one.Call("start");
+        }
+        catch (WasmTrap) { }
+        Is("a function of any type", calls.ToString().Trim().Split('\n').Last(), "game.place = ...");
+        Is("a long text ends", calls.ToString().Length < 1600, true);
+    }
+
+    static string[] hides = new string[0];
+
+    // The same for scripts, whose calls all go through one function of the engine.
+    static void ScriptCalls(byte[] quickjs)
+    {
+        var calls = new LastCalls("shop.login");
+        var scripts = new ScriptHost().Give(new Shop());
+        Imports imports = scripts.AddTo(new Imports());
+        imports.Each(calls.Each);
+        var engine = new Instance(new WasmCore.Module(quickjs), imports);
+        engine.Call("_initialize");
+        scripts.First(engine);
+        try
+        {
+            scripts.Run(
+                "const a = shop.find('Ada Lovelace'); a.heal(5); a.hp; shop.login('Ada', 7); shop.best([1, 2], 3); shop.sure(true, null, 0.51239, 2n ** 60n); shop.pay(-1); ",
+                "s"
+            );
+        }
+        catch (ScriptError) { }
+        Is(
+            "a script",
+            calls.ToString().Trim().Replace("\n", " | "),
+            "shop.find text:12 = ... | Hero.heal 5 = 15 | Hero.hp = 15 | shop.login ? ? = ? | shop.best ... = 2 | shop.sure 1 null 0.512 # = 1 | shop.pay -1 = error"
+        );
+        scripts.Run("for (let i = 0; i < 100; i++) shop.sure(false, null, 0, 0)", "s");
+        Is("only the last of many", calls.ToString().Trim().Split('\n').Length, 24);
+    }
+}
+
+[Guest]
+public sealed partial class Hero
+{
+    public int Hp { get; private set; } = 10;
+
+    public int Heal(int points) => Hp += points;
+}
+
+[Guest("shop")]
+public sealed partial class Shop
+{
+    public Hero Find(string name) => new Hero();
+
+    public bool Login(string name, int code) => true;
+
+    public int Best(int[] prices, int more) => prices.Length;
+
+    public bool Sure(bool a, int? b, double c, long d) => true;
+
+    public void Pay(int price) => throw new ArgumentException("Ada has no gold");
 }

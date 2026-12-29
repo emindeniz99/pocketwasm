@@ -84,3 +84,38 @@ needs: publish.mjs writes none
 samples/live-game/publish.mjs
 < off: false, needs: wants
 > off: false
+
+last calls: the number of a player goes into a report
+samples/live-game/LastCalls.cs
+< x > 999999 || x < -999999 ? "#"
+> x == 999 ? "#"
+
+last calls: a place on the map goes into a report
+samples/live-game/LastCalls.cs
+< "G3"
+> "G9"
+
+last calls: what the team hides is told
+samples/live-game/LastCalls.cs
+< isHidden ? "?" : Show(
+> Show(
+
+last calls: a hidden name has to be written as the plugin does
+samples/live-game/LastCalls.cs
+< Plain(x) == Plain(line)
+> x == line
+
+last calls: a report has all calls
+samples/live-game/LastCalls.cs
+< Most = 24,
+> Most = 2400,
+
+last calls: the calls of the version before stand in the report
+samples/live-game/LivePlugins.cs
+< plugin.Error == null ? noted(c) : function(c)
+> noted(c)
+
+last calls: a call of a script has no answer
+samples/live-game/LastCalls.cs
+< Value(me, Columns - 1, bytes, 1);
+> ;

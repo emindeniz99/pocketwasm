@@ -8,6 +8,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A new project with scripts](2026-12-28-a-new-project-with-scripts.md)
 - [A night on a phone](2026-12-28-a-night-on-a-phone.md)
 - [A start without a stutter](2026-12-28-design-no-stutter.md)
+- [Three small things for a live game: skip, last calls, SQL](2026-12-28-design-skip-and-sql.md)
 - [Eighteen ideas for speed, sorted](2026-12-28-eighteen-ideas-for-speed.md)
 - [Fewer tests, and which ones are needed](2026-12-28-fewer-tests.md)
 - [Fourteen points of an audit, held against the tests](2026-12-28-fourteen-points-of-an-audit.md)

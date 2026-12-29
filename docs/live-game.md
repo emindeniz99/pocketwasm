@@ -24,7 +24,7 @@ Your server has a small file, `live.json`. The game asks for it at the start, wh
 ## Build it in
 
 1. In *Project Settings > WebAssembly* you need *Modules from a server* and *Kept modules*, which *Full* and *Tiny* have. Take *Signed modules* too, and [make a key](../unity/server.md).
-2. Copy three files into `Assets`: `LivePlan.cs` and `LivePlugins.cs` of `samples/live-game`, and `Checks.cs` of `src/WasmCore`.
+2. Copy four files into `Assets`: `LivePlan.cs`, `LivePlugins.cs` and `LastCalls.cs` of `samples/live-game`, and `Checks.cs` of `src/WasmCore`.
 3. Put **Live Plugins** on an object. **Address** is a folder on your server, such as `https://example.com/1/`. **Reports** may stay empty.
 4. Say what the plugin is for, and what the game does without it:
 
@@ -156,7 +156,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 
 ## Read the reports
 
-The game sends `{ "name", "version", "report", "app", "phone" }` with POST to **Reports**. Let your server write each body into a file, a line for each, and answer with nothing. Every phone tells a server its address: do not write that down.
+The game sends `{ "name", "version", "report", "last", "app", "phone" }` with POST to **Reports**. Let your server write each body into a file, a line for each, and answer with nothing. Every phone tells a server its address: do not write that down.
 
 ```sh
 node tools/scripts/reports.mjs failed.txt --more-than 20
@@ -167,9 +167,21 @@ node tools/scripts/reports.mjs failed.txt --more-than 20
   apps: 2.1 (38), 2.0 (3)
   phones: motorola moto g play, Android OS 14 (22), samsung SM-A155F, Android OS 15 (12), iPhone14,5, iOS 19.2 (7)
   at shop.5.wasm:wasm-function[12]:0x1a2
+  its last calls, the newest report:
+    game.gold = 120
+    game.log-in text:11 = 1
+    game.pay -30 # = error
 ```
 
 That is an example. The command ends with 1 when one failure came more often than `--more-than` says, so your alarm can hang on it. Events send to `/events/failed` in the same form, and the same command reads both. [From such a place to the line of your source](../unity/first-plugin.md#when-something-is-wrong). A report is a hint: anybody can send one, and a phone without a network sends none.
+
+**The last calls** are those of the plugin or the script into your game, up to 24, with what each was given and what it answered. They are there to find the cause, and they do not say who plays:
+
+- **A text is only its length,** `text:11`, and bytes too. A compiled plugin gives a text as two numbers, where it is and how long.
+- **A number above 999,999 is `#`:** it can be a player or a purchase. One with a point keeps three digits, so it is no place on a map.
+- **Your part: a small number that is private,** such as an age or a code of four digits. Put the function into **Hidden**, such as `game.login`, and its values and its answer are `?`. The name of the function is still there.
+
+`error` is a function of yours that threw. A line without an answer did not come back. With **Reports** empty nothing is written down. A call takes 19 ns more with it, and makes no garbage (IL2CPP, x64). A `Make` of your own is asked for its own functions: only those in `plugin.Imports` are written down.
 
 ## The week before the release
 
