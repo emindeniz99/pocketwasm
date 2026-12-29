@@ -1,20 +1,21 @@
 # Ask somebody from outside for a review
 
-For the maintainer. The text below is for a reviewer who did not write this engine: another AI, such as Codex, or a person. Paste it as it is, with this repository open. It says what must never happen and how to report, and not where we think that the faults are.
+For the maintainer. The texts below are for a reviewer who did not write this engine: another AI, such as Codex, or a person. Let the reviewer finish before you show them our own reports: whoever reads first where others looked, looks there too.
 
-Give it a day of its own, before a release. Let the reviewer finish before you show them our own reports: whoever reads first where others looked, looks there too.
+There are two reviews. **Begin with [the one for mistakes](#a-review-for-mistakes):** each line of the code against the standard and against what we promise, in four parts. [The one for security](#a-review-for-security) asks what somebody could do with a hostile file. On 2026-12-29 Codex refused that one. OpenAI's checks can stop work on security, also on code of your own, and [its page](https://developers.openai.com/codex/concepts/cyber-safety) sends you to chatgpt.com/cyber to verify who you are. Give it to a verified account, to a person, or to a company that does this.
 
 ## The short way, also from a phone
 
-A reviewer that has the repository open can read the text itself. Paste this:
+A reviewer that has the repository open can read the text itself. Paste this, and once more with 2, 3 and 4, each as a task of its own. They can run at the same time.
 
 ```text
 Read projects/csharp-wasm-core/docs/ask-for-a-review.md and do what the
-part "The text" in it asks, to the end. Take your time and use it all.
-The project is the folder projects/csharp-wasm-core; leave the others.
-Write the report to projects/csharp-wasm-core/docs/research/review-from-outside.md
-and your programs that show a fault into a folder of that name beside it.
-Change nothing else. Then open a pull request with these files.
+part "A review for mistakes" in it asks, for PART 1, to the end. Take your
+time. The project is the folder projects/csharp-wasm-core; leave the others.
+Write the report to
+projects/csharp-wasm-core/docs/research/review-from-outside-1.md and your
+tests into a folder of that name beside it. Change nothing else. Then open
+a pull request with these files.
 ```
 
 It needs two tools to run what it writes. Where a cloud asks for a *setup script*, give it this, which takes ten seconds:
@@ -28,7 +29,82 @@ cd projects/csharp-wasm-core/samples/try && dotnet build -c Release
 
 The last line fetches what the compiler needs, for later there may be no network.
 
-## The text
+## A review for mistakes
+
+```text
+You review code of ours before its first release: an engine that runs
+WebAssembly inside of Unity games, written in C#, in the folder of this
+repository that has docs/how-it-works.md in it. It stays in an app for
+years and can hardly be repaired there. You did not write it. Find the
+mistakes that are left.
+
+Read docs/how-it-works.md first. Then read every file of your part line by
+line, and hold it against the WebAssembly 3.0 specification and against
+what its comments and summaries promise. Look up who calls it, also when
+that is in another part.
+
+PART 1, what reads and checks a module. In src/WasmCore: Reader, Module,
+  Parts, Validator, Operations, References, Objects, NewCode, Limits,
+  WasmTrap, Signature.
+PART 2, what translates and runs it. In src/WasmCore: Compiler, Cells,
+  Frame, Interpreter, Numerics, Simd, Memory, Memories, Atomics,
+  Exceptions, Heap, Switching, Compiled, Glue. LoopTwice.cs is made from
+  Interpreter.cs by tools/twice.py, so read only Interpreter.cs.
+PART 3, what lives longer than a call. In src/WasmCore: Store, Instance,
+  Imports, Externs, Pause, Stacks, Joiner, Snapshot, SavedStart, KeptCode,
+  Visit, Garbage, Lowered, LoweredHeap, Trace, Profile, Counter.
+PART 4, what a game touches. In src/WasmCore: Loader, TwoPlaces, KeptFile,
+  Services, ServicesFiles, Wasi, WasiHttp, Browser, Checks. Then
+  src/WasmCore.Guests, unity/Components, samples/live-game and
+  samples/repairs.
+
+LOOK FOR
+- a result that is not the one of the specification
+- a number that is wrong at its ends: 0, one more than an array has, 2^31,
+  2^63, below zero
+- an operation that stops in the middle, by a trap, a limit or a full
+  memory, and leaves something half done, so that the next call is wrong
+- something that counts against Limits and is not there, or is there and
+  does not count
+- something that others hold too, and that changes under them: a file
+  after its check, translated code, a list of imports, a saved state
+- an object that is used for another module, store or load than the one it
+  was made for
+- an object that a collection forgets while something still refers to it
+- two threads that touch the same thing: a start in Unity uses a second
+  one, while the game may destroy the object or load another module
+- work whose length depends on the module and that costs no fuel
+- two define symbols that do not go together, or a build in which a check
+  is gone that another part needs. unity/parts.py prints those of the
+  small build
+- C# that il2cpp, which Unity uses, compiles to something else than .NET.
+  Known: checked((int)n) says nothing when n is too small
+
+HOW TO WORK
+- Believe no comment. Take a promise, ask who keeps it, and follow every
+  way on which it could be false.
+- Show each mistake with a small test that fails, in the way of
+  test/Safety/Program.cs, which builds modules with test/Safety/Build.cs.
+  samples/try is the shortest start. You need the .NET 10 SDK and
+  wasm-tools, and no Unity.
+- Report, and repair nothing. Weaken no test.
+- If there is a part of this that you cannot do, leave it out, say in the
+  report which one and why, and go on with the rest.
+
+THE REPORT, one file, the worst first. For each mistake: what goes wrong,
+in one sentence; the file and line; the promise or the part of the
+specification that is not kept; the test, and what it printed; the build,
+with its defines; and how sure you are: shown, or only read.
+Then a table with each file of your part: every line read, parts read or
+not read. Be strict: a file that you only searched is not read. Last, what
+you doubted and found right, and which file you would rewrite because
+nobody can be sure of it. Say it plainly when you found nothing in a file.
+Style, names and speed are not of interest.
+```
+
+## A review for security
+
+For a verified account, a person or a company. It goes over the whole engine and says what must never happen. For the short way, paste the lines above with *the part "A review for security" in it* in the place of *the part "A review for mistakes" in it asks, for PART 1*, and `review-from-outside.md` for the report.
 
 ```text
 You review an engine for WebAssembly, written in C#, in the folder of
@@ -130,9 +206,9 @@ Say it plainly when you found nothing in a part. Style, names and speed are
 not of interest.
 ```
 
-## A second text, for a day after that
+## A review for what is not needed
 
-Simpler code is a wish of its own, and it gets in the way of a search for faults. So ask for it only when the first report is there, and best in a new session.
+Simpler code is a wish of its own, and it gets in the way of a search for faults. So ask for it only when the reports are there, and best in a new session.
 
 ```text
 Read src/WasmCore of this engine again, now for what is not needed. What
