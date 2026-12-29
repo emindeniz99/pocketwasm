@@ -2,7 +2,7 @@
 """sizes.py [check | words [check] | try SYMBOL[=DEFINES] ...]: what the engine adds to the download of a game, measured with the il2cpp of Unity 6000.0 for ARM64 with Android's -Os, at the stripping levels Minimal and High, and written into all pages that show it.
 
 Without an argument it builds some 60 programs in about ten minutes with 4 cores, the first time twelve, and writes docs/sizes.md, and from it the numbers of docs/features.md and README.md, unity/Size/README.md,
-unity/Editor/WasmSizes.cs, which the page of settings shows, and each sentence that says such a size: sentences() has them. What it needs and where it builds: bench/README.md. JOBS: builds at one time, one more than the cores without it.
+unity/Editor/WasmSizes.cs, which the page of settings shows, and each sentence that says such a size: sentences() has them. It ends with 1 when a package has grown by more than 2,000 bytes. What it needs and where it builds: bench/README.md. JOBS: builds at one time, one more than the cores without it.
 check: fails when docs/sizes.md is of another core. It compares a hash of the code, in which comments and line breaks do not count, and needs nothing.
 words: writes all of that again from docs/sizes.md and measures nothing, such as after somebody changed a sentence. words check: fails when a page says something else than docs/sizes.md, or a size that neither sentences() nor test/Pages/sizes.txt knows; test/check.sh pages runs it.
 try: prints the size of some builds and writes nothing: FULL, TINY, CORE, a symbol of the page of settings, or a name with the defines behind it. With "ALONE;" in front of them it is the core without the package. LEVELS: Minimal, High, or both without it.
@@ -332,10 +332,14 @@ if __name__ == "__main__":
                 it = total[name, level]
                 print("%-24s adds %7d, metadata %6d of it" % (name, sum(it) - sum(none), it[1] - none[1]))
     elif len(sys.argv) == 1:
-        measured = core()
-        write(measure(), measured)
+        measured, was, now = core(), from_page(), measure()
+        write(now, measured)
         write_words()
         if core() != measured:
             print("The code changed meanwhile: the tables are those of the core before.")
+        # One line of C# can bring a class of .NET into the app that il2cpp compiles anew for its types, and test/grows.sh sees nothing of that in the DLL.
+        grown = ["%s %s from %d to %d" % (*key, was[key], now[key]) for key in was if key[0] in ("CORE", "CHECKED", "LEAN", "OFFLINE", "TINY", "FULL") and now[key] > was[key] + 2000]
+        if grown:
+            sys.exit("WRONG: grown by more than 2,000 bytes: " + ", ".join(grown) + ". Can it be smaller? If it has to grow, commit the pages and say why")
     else:
         sys.exit(__doc__)

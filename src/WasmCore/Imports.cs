@@ -227,26 +227,29 @@ namespace WasmCore
         /// <summary>Puts another function in the place of each one of C# that was given until now: samples/live-game writes down the last calls of a plugin so. change gets module, name and the type, such as "ii:i" or null for any, and then the function.</summary>
         public void Each(Func<string[], HostFunction, HostFunction> change)
         {
-            // change may give something itself, and a copy of these imports keeps what it has.
-            foreach (var one in new List<KeyValuePair<string, object>>(items))
-                if (one.Value is Host host)
+            // change may give something itself, and a copy of these imports keeps what it has. A list of the pairs, or Keys, would bring 10 KB of code of .NET into the app.
+            var keys = new List<string>();
+            foreach (var one in items)
+                keys.Add(one.Key);
+            foreach (string key in keys)
+                if (items[key] is Host host)
                 {
                     // Key made it: 4:gamepay.
                     int length = 0,
                         colon = 0;
-                    while (one.Key[colon] != ':')
-                        length = length * 10 + one.Key[colon++] - '0';
+                    while (key[colon] != ':')
+                        length = length * 10 + key[colon++] - '0';
                     HostFunction next = change(
                         new[]
                         {
-                            one.Key.Substring(colon + 1, length),
-                            one.Key.Substring(colon + 1 + length),
+                            key.Substring(colon + 1, length),
+                            key.Substring(colon + 1 + length),
                             host.Type == null ? null : Letters.Show(host.Type),
                         },
                         host.Function
                     );
                     Fail.IfNull(next, nameof(change));
-                    items[one.Key] = new Host(host.Type, next);
+                    items[key] = new Host(host.Type, next);
                 }
         }
 #endif

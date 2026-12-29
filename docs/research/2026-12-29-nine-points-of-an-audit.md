@@ -23,4 +23,6 @@
 
 **Two more came out of reading the rest of the new code for the same kind of fault.** `ScriptHost.First`, called for another engine in the middle of a start, went on with the first one and said that the start was done. Behind a start it had always refused another engine, and now it does so in the middle too. `LastCalls` counted in an `int`: behind 2,147,483,647 calls, which are days of a game that nobody closes, each function of the game would have thrown.
 
+**The first repair of `Each` cost 11 KB, and the full check was green.** To go through the entries while `change` adds some, it made a `List` of the pairs. il2cpp compiles such a list anew for each struct in it, with all its methods: Tiny grew from 178.9 to 189.7 KB. `Keys.CopyTo` was worse, 192.2. A `List<string>`, filled in a loop, uses what is in the app already: 179.1. `test/grows.sh` sees the DLL only, where the three are the same, so `tools/sizes.py` ends with an error now when a package grows by more than 2,000 bytes.
+
 Each repair has tests that fail on the code of the morning, and planted faults. The one for the wrong plugin took four tries until the old code failed it: only the comparison with the old code showed that the first three tested nothing.
