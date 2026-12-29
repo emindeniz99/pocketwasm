@@ -1,0 +1,9 @@
+// Before your plugin. The rest is what wit_bindgen makes of door.wit, which Tools > WebAssembly > Write Files For Guests writes.
+wit_bindgen::generate!({ path: "door.wit", world: "guest" });
+use guest::door::door::{find, type_of, Thing, Value};
+
+const NONE: Value = Value { text: None, number: None, yes: None, object: None };
+fn text(v: &str) -> Value { Value { text: Some(v.into()), ..NONE } }
+fn number(v: f64) -> Value { Value { number: Some(v), ..NONE } }
+/// The object of an answer, or an error for a number, a text or null.
+fn thing(v: Value) -> Result<Thing, String> { v.object.ok_or_else(|| "the game gave no object".into()) }

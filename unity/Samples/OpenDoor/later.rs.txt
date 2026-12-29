@@ -1,0 +1,11 @@
+// An event three years after the release. The game knows nothing of it, and none of these names was made for plugins.
+fn later() -> Result<(), String> {
+    let player = thing(type_of("Player")?.get("Me")?)?;
+    if player.get("Level")?.number >= Some(5.0) {
+        let shop = find("ShopWindow")?.ok_or("no shop")?; // also a window that is switched off
+        shop.call("Open", vec![text("winter")])?;
+        thing(shop.get("Price")?)?.set("Text", text("3 €"))?;
+        type_of("Inventory")?.call("Add", vec![text("key"), number(3.0)])?;
+    }
+    Ok(())
+}

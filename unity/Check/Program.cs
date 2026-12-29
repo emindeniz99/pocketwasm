@@ -100,10 +100,6 @@ static class Program
                                     + Inside(away.GetValue(b))
                                 )
                         )
-                        + ", threads "
-                        + System.Threading.ThreadPool.ThreadCount
-                        + ", work that waits "
-                        + System.Threading.ThreadPool.PendingWorkItemCount
                 );
             System.Threading.Thread.Sleep(away.GetValue(Scene.All.OfType<WasmBehaviour>().Last()) != null ? 1 : 0);
             Scene.Frame();

@@ -33,6 +33,16 @@
       "path": "Samples~/JavaScript"
     },
     {
+      "displayName": "Open door, small",
+      "description": "A file to copy, no scene: your own plugins and scripts find the classes of your game by their names, also years later. Read docs/open-door.md of the repository first. Needs the tick One class for all guests.",
+      "path": "Samples~/OpenDoor"
+    },
+    {
+      "displayName": "Open door, large",
+      "description": "The small one with a second file: also waiting, events of C#, private members, new objects and Unity itself. link.xml has to be right before the release. Import this one or the small one, not both.",
+      "path": "Samples~/OpenDoorLarge"
+    },
+    {
       "displayName": "Wasi",
       "description": "A program that prints, with the WASI of the core or with a plugin in its place. Add WasiSample to an empty object and press Play.",
       "path": "Samples~/Wasi"

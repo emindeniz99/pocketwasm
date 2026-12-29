@@ -6,12 +6,12 @@ data="$1"; package="$2"; out="$3"
 refs=(-r:"$data/NetStandard/ref/2.1.0/netstandard.dll"); while read -r dll; do refs+=(-r:"$dll"); done < <(find "$data/NetStandard/compat/2.1.0/shims" -name '*.dll')
 engine=(); while read -r dll; do engine+=(-r:"$dll"); done < <(find "$data/Managed/UnityEngine" -name 'UnityEngine*.dll')
 editor=("${engine[@]}"); while read -r dll; do editor+=(-r:"$dll"); done < <(find "$data/Managed/UnityEngine" -name 'UnityEditor*.dll')
-once() { awk -v name="/$1" 'substr($0, length($0) - length(name) + 1) != name || !n++'; } # the first file of this name only: two samples have it, and a game has them in two assemblies
+once() { awk -v name="/$1" 'substr($0, length($0) - length(name) + 1) != name || !n++'; } # the first file of this name only: two samples have Checks.cs, and a game has them in two assemblies. OpenDoor.cs is in two, of which a game imports one
 csc() { # NAME FOLDER OPTIONS
   local name="$1" folder="$2"; shift 2
   # shellcheck disable=SC2046 # one argument per file
   DOTNET_ROLL_FORWARD=LatestMajor dotnet "$data/DotNetSdkRoslyn/csc.dll" -nologo -noconfig -nostdlib -target:library -langversion:9.0 -optimize+ -warnaserror+ -nowarn:1701,1702 -deterministic \
-    "${refs[@]}" -out:"$name" "$@" $(find "$folder" -name '*.cs' | LC_ALL=C sort | once Checks.cs)
+    "${refs[@]}" -out:"$name" "$@" $(find "$folder" -name '*.cs' | LC_ALL=C sort | once Checks.cs | once OpenDoor.cs)
 }
 # The sample Event uses Unity UI, which an editor has as sources.
 ui="$data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/Runtime"; [ ! -d "$ui/UGUI" ] || ui="$ui/UGUI"

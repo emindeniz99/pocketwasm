@@ -1,0 +1,6 @@
+// Before your scripts: call(Inventory, 'Add', 'key', 3) in place of Inventory.call('Add', [{ text: 'key' }, { number: 3 }]).
+const put = v => v == null ? {} : { [{ string: 'text', number: 'number', boolean: 'yes' }[typeof v] ?? 'object']: v };
+const take = v => v.object ?? v.text ?? v.number ?? v.yes ?? null;
+const get = (thing, member) => take(thing.get(member));
+const set = (thing, member, v) => thing.set(member, put(v));
+const call = (thing, method, ...a) => take(thing.call(method, a.map(put)));

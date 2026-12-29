@@ -32,5 +32,5 @@ lower() { local app name; ticks="TRANSLATED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WA
   APPS="$out/apps" "$here/Lower/run.sh" official random objects stacks module programs; }
 whole=1; . "$here/pool.sh"
 for one in spec safety components http random lower; do start mono-$one $one; done
-for one in Stacks Use ComponentPrograms WasiMore Guests; do start mono-$one with $one env; done; start mono-Wasi with Wasi "$here/Wasi/small.sh"
+for one in Stacks Use ComponentPrograms WasiMore Guests; do start mono-$one with $one env; done; start mono-open-door "$here/OpenDoor/mono.sh"; start mono-Wasi with Wasi "$here/Wasi/small.sh"
 go; exit $code

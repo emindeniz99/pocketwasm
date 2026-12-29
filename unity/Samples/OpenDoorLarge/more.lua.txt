@@ -1,0 +1,11 @@
+-- Behind door.lua, for what only the large door has.
+local function all(f, list, n)
+  local r = {}
+  for i = 1, n or #list do r[i] = f(list[i]) end
+  return r
+end
+function make(type, ...) return door.make(type, all(put, { ... }, select("#", ...))) end
+function array(type, list) return door.makeArray(type, all(put, list)) end
+function items(thing, most) return all(take, thing:items(most or 1000)) end
+function callAll(thing, method, ...) return all(take, thing:callAll(method, all(put, { ... }, select("#", ...)))) end
+function wait(thing) return take(thing:wait()) end

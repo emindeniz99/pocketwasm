@@ -41,6 +41,7 @@ There is no release yet. The first one will have:
 - [One line in a function of your game](docs/repairs.md), and a script or a plugin can answer for it in an app that is in the store. When it fails, the code of the app runs.
 - `dotnet run -c Release --project samples/try` shows a plugin, a script and an event in a minute, with what each costs.
 - QuickJS and Lua for `ScriptHost` lie ready in the repository, so nobody needs Linux to begin. QuickJS runs scripts in half the time that the file of npm needs. Each has a profile beside it: one command makes C# of its busy functions, and scripts then call the game two to five times as fast.
+- [The open door](docs/open-door.md), a file to copy: plugins and scripts of your own team find the classes of the game by their names and use their public members, also years after the release. With a second file they also wait, hear events of C#, and reach private members and Unity itself.
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
 - A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself. When none of them starts, as after an update of the app, the component asks the server.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.

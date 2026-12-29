@@ -1,0 +1,18 @@
+-- Before your scripts: call(Inventory, "Add", "key", 3) in place of Inventory:call("Add", { { text = "key" }, { number = 3 } }).
+local names = { string = "text", number = "number", boolean = "yes" }
+function put(v)
+  if v == nil then return {} end
+  return { [names[type(v)] or "object"] = v }
+end
+function take(v)
+  if v.yes ~= nil then return v.yes end
+  -- 3 and not 3.0.
+  return v.object or v.text or math.tointeger(v.number) or v.number
+end
+function get(thing, member) return take(thing:get(member)) end
+function set(thing, member, v) thing:set(member, put(v)) end
+function call(thing, method, ...)
+  local a = { ... }
+  for i = 1, select("#", ...) do a[i] = put(a[i]) end
+  return take(thing:call(method, a))
+end

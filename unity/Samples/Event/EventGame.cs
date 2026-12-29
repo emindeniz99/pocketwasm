@@ -41,7 +41,9 @@ namespace WasmCore.Samples
     {
         public string text = "";
         public string[] buttons = new string[0];
-        public double price;
+
+        // JsonUtility fills it, and without the 0 the compiler warns that nobody does.
+        public double price = 0;
     }
 
     [Serializable]

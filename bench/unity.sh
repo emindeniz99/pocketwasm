@@ -14,7 +14,7 @@ echo "Unity's files: 5.3 GB to read, about 3 minutes"
 curl -fsSL -H "Authorization: Bearer $token" "https://registry-1.docker.io/v2/unityci/editor/blobs/$layer" |
   tee >(sha256sum | cut -d' ' -f1 > "$BENCH/unity.sum") |
   tar -xz -C "$part" --strip-components 4 $data/NetStandard $data/Managed/UnityEngine $data/DotNetSdkRoslyn $data/il2cpp $data/MonoBleedingEdge/lib/mono/unityaot-linux \
-    $data/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed $data/PlaybackEngines/LinuxStandaloneSupport/Variations/linux64_player_nondevelopment_il2cpp/baselib.a
+    $data/PlaybackEngines/LinuxStandaloneSupport/modules.asset $data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/Runtime $data/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed $data/PlaybackEngines/LinuxStandaloneSupport/Variations/linux64_player_nondevelopment_il2cpp/baselib.a
 for _ in $(seq 50); do [ -s "$BENCH/unity.sum" ] && break; sleep 0.1; done
 [ "sha256:$(cat "$BENCH/unity.sum")" = $layer ] || { echo "the layer does not have its hash"; exit 1; }
 

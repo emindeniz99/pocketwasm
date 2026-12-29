@@ -1,0 +1,351 @@
+Faults for door.py: a name, the file in unity/Samples/OpenDoor or OpenDoorLarge, what stands there, what stands there instead. A name that begins with "large" is for the large door, the others for the small one. "il2cpp" is for what only a program of il2cpp can tell: .NET says no by itself there.
+
+any assembly is open
+OpenDoor.cs
+- return isOpen && t != typeof(OpenDoor)
++ return t != typeof(OpenDoor)
+
+the door opens the door
+OpenDoor.cs
+- && t != typeof(OpenDoor) && t != typeof(Thing);
++ ;
+
+a class's name with brackets goes on
+OpenDoor.cs
+- isName &= char.IsLetterOrDigit(c) || c == '.' || c == '_' || c == '+';
++ isName &= c != ',';
+
+a name is said whole
+OpenDoor.cs
+- return name.Length > 100 ? name.Substring(0, 100) + ".." : name;
++ return name;
+
+what is no component goes to Unity
+OpenDoor.cs
+- if (!typeof(Component).IsAssignableFrom(t)) throw new InvalidOperationException(t + " is no component");
++ 
+
+only components that are on
+OpenDoor.cs
+- FindObjectsInactive.Include
++ FindObjectsInactive.Exclude
+
+a copy is changed and nobody hears of it
+OpenDoor.cs
+- if (target is ValueType)
++ if (target is Type)
+
+readonly is written
+OpenDoor.cs
+- else if (f.IsInitOnly || f.IsLiteral)
++ else if (f.IsLiteral)
+
+private fields are open
+OpenDoor.cs
+- BindingFlags.Public | BindingFlags.Instance
++ BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance
+
+fields of a closed class are open
+OpenDoor.cs
+- if (door.IsOpen(t, type, name) && t.GetField
++ if (t.GetField
+
+methods of a closed class are open
+OpenDoor.cs
+- if (door.IsOpen(t, type, method)) foreach
++ if (true) foreach
+
+the last of two methods runs
+OpenDoor.cs
+- if (found != null) two = t;
++ 
+
+the class at the bottom goes first
+OpenDoor.cs
+- t != null && found == null; t = t.BaseType
++ t != null; found = null, t = t.BaseType
+
+any number of arguments
+OpenDoor.cs
+- if (m.Name == method && m.GetParameters().Length == arguments.Length)
++ if (m.Name == method)
+
+a generic method
+OpenDoor.cs
+- if (found.IsGenericMethod || IsAddress(found.ReturnType))
++ if (IsAddress(found.ReturnType))
+
+a place is given
+OpenDoor.cs
+- t.IsPointer || t.IsByRef || t.IsByRefLike
++ t.IsPointer || t.IsByRefLike
+
+the exception of reflection and not the game's
+OpenDoor.cs
+- Exception inner = e.InnerException;
++ Exception inner = e;
+
+a class goes for an object
+OpenDoor.cs
+- a.Object?.target != null ? a.Object.Alive(false)
++ a.Object != null ? a.Object.target ?? a.Object.type
+
+a destroyed object is used
+OpenDoor.cs
+- if (target is UnityEngine.Object o && o == null)
++ if (target is UnityEngine.Object o && ReferenceEquals(o, null))
+
+a destroyed object is given
+OpenDoor.cs
+- case UnityEngine.Object o when o == null:
++ case UnityEngine.Object o when ReferenceEquals(o, null):
+
+null for a number
+OpenDoor.cs
+- (isNothing ? !t.IsValueType || inner != t : inner
++ (isNothing ? true : inner
+
+null for int?
+OpenDoor.cs
+- (isNothing ? !t.IsValueType || inner != t : inner
++ (isNothing ? !t.IsValueType : inner
+
+what does not fit goes on
+OpenDoor.cs
+- : inner.IsInstanceOfType(v));
++ : true);
+
+ref with nothing
+OpenDoor.cs
+- return !t.IsByRef && (isNothing
++ return (isNothing
+
+a half becomes whole
+OpenDoor.cs
+- || d != Math.Floor(d))
++ )
+
+an int that is too large
+OpenDoor.cs
+- t == typeof(int) && n == (int)n
++ t == typeof(int)
+
+a byte that is too large
+OpenDoor.cs
+- t == typeof(byte) && n == (byte)n
++ t == typeof(byte)
+
+an uint below zero
+OpenDoor.cs
+- t == typeof(uint) && n == (uint)n
++ t == typeof(uint) && n <= uint.MaxValue
+
+a long that no double has
+OpenDoor.cs
+- case long n when n >= -(1L << 53) && n <= 1L << 53:
++ case long n:
+
+a float without end
+OpenDoor.cs
+- Math.Abs(d) <= float.MaxValue || double.IsNaN(d) || double.IsInfinity(d) ? (float)d
++ true ? (float)d
+
+a kind that no guest has goes as an object
+OpenDoor.cs
+- if (v.GetType().IsPrimitive || v is decimal) throw No(v);
++ 
+
+an enum's value without a name
+OpenDoor.cs
+- Enum.GetName(v.GetType(), v) ?? throw No(v)
++ v.ToString()
+
+JavaScript: no is null
+door.js.txt
+- v.yes ?? null
++ (v.yes || null)
+
+JavaScript: null is an object
+door.js.txt
+- v == null ? {} :
++ 
+
+Lua: no is null
+door.lua.txt
+- if v.yes ~= nil then return v.yes end
++ if v.yes then return v.yes end
+
+Lua: a null ends the arguments
+door.lua.txt
+- select("#", ...)
++ #a
+
+il2cpp: what lies on the stack is given
+OpenDoor.cs
+- || t.Namespace == "System" && t.Name.EndsWith("Span`1", StringComparison.Ordinal);
++ ;
+
+large: what fits better hides what the small door calls
+OpenDoor.cs
+- if (found == null || two != null)
++ if (true)
+
+large: any namespace of Unity is open
+OpenDoorMore.cs
+- t.IsVisible && Array.IndexOf(names, t.Namespace ?? "", 1) > 0;
++ t.IsVisible;
+
+large: the callbacks are open
+OpenDoorMore.cs
+- isOpen &= t != typeof(Signal) && t != typeof(DoorRunner);
++ 
+
+large: a closed class is open
+OpenDoorMore.cs
+- for (Type? outer = t; outer != null; outer = outer.DeclaringType) isOpen &= !Closed.Contains(NameOf(outer));
++ 
+
+large: a closed member is open
+OpenDoorMore.cs
+- !Closed.Contains(NameOf(c) + "." + member) &&
++ 
+
+large: a closed property is open over its methods
+OpenDoorMore.cs
+- && !Closed.Contains(NameOf(c) + "." + member.Substring(bar + 1));
++ ;
+
+large: a closed property is open over its field
+OpenDoorMore.cs
+- if (member.StartsWith("<", StringComparison.Ordinal))
++ if (member == "")
+
+large: a closed member is open in the class below
+OpenDoorMore.cs
+- for (Type? c = of; c != null && member != ""; c = c.BaseType)
++ for (Type? c = t; c != null && member != ""; c = null)
+
+large: hidden members of Unity are open
+OpenDoorMore.cs
+- (isOwn ? BindingFlags.NonPublic : 0)
++ BindingFlags.NonPublic
+
+large: private fields of Unity are open
+OpenDoorMore.cs
+- if (door.IsOwn(t) && door.IsOpen(t, type, name))
++ if (door.IsOpen(t, type, name))
+
+large: a readonly private field is written
+OpenDoorMore.cs
+- else if (f.IsInitOnly)
++ else if (false)
+
+large: any of two that fit as well
+OpenDoorMore.cs
+- isTwice |= m.DeclaringType == best!.DeclaringType;
++ 
+
+large: the first that fits and not the best
+OpenDoorMore.cs
+- if (values == null || cost > least)
++ if (values == null || best != null)
+
+large: a generic method
+OpenDoorMore.cs
+- if (m.ContainsGenericParameters || m is
++ if (m is
+
+large: no default
+OpenDoorMore.cs
+- values[i] = p.HasDefaultValue ? p.DefaultValue : null;
++ values[i] = null;
+
+large: an argument is missing
+OpenDoorMore.cs
+- if (!p.IsOptional) return null;
++ 
+
+large: out wants an argument
+OpenDoorMore.cs
+- if (p.ParameterType.IsByRef && p.IsOut && !p.IsIn) continue;
++ 
+
+large: ref and out give nothing back
+OpenDoorMore.cs
+- if (parameters[i].ParameterType.IsByRef) all.Add(given[i]);
++ ;
+
+large: too many arguments
+OpenDoorMore.cs
+- return used == arguments.Length ? values : null;
++ return values;
+
+large: a class goes as an object
+OpenDoorMore.cs
+- a.Object.target == null && t == typeof(Type)
++ a.Object.target == null
+
+large: a list without end
+OpenDoorMore.cs
+- most = Math.Min(most, 10000);
++ 
+
+large: a dictionary without its values
+OpenDoorMore.cs
+- all.Add(e.Key); all.Add(e.Value);
++ all.Add(e.Key);
+
+large: a place that is not there
+OpenDoorMore.cs
+- if (index < 0 || index >= list.Count)
++ if (index < 0)
+
+large: a cancelled task has nothing
+OpenDoorMore.cs
+- if (e != null || task.IsCanceled)
++ if (e != null)
+
+large: a task without a value gives what nobody shall see
+OpenDoorMore.cs
+- result?.GetType().Name == "VoidTaskResult" ? default : Give
++ Give
+
+large: a coroutine that fails says nothing
+OpenDoorMore.cs
+- end.SetException(new InvalidOperationException(e.GetType().Name + ": " + e.Message)); yield break;
++ yield break;
+
+large: a callback keeps all
+OpenDoorMore.cs
+- if (came.Count == Most) came.Dequeue();
++ 
+
+large: a callback forgets who waits
+OpenDoorMore.cs
+- if (waits.Count > 0) {
++ if (waits.Count > 100) {
+
+large: an object with a slash is nowhere
+OpenDoorMore.cs
+- root.transform.Find(path.Substring(slash + 1))
++ root.transform.Find(path)
+
+large il2cpp: a callback of another type
+OpenDoorMore.cs
+- .MakeGenericMethod(types);
++ .MakeGenericMethod(Array.ConvertAll(types, x => typeof(object)));
+
+large il2cpp: Unity stays without the link.xml
+link.xml
+- <type fullname="UnityEngine.Transform" preserve="all"/>
++ 
+
+large il2cpp: the game stays without the link.xml
+link.xml
+- <assembly fullname="Assembly-CSharp" preserve="all" ignoreIfMissing="1"/>
++ 
+
+large il2cpp: dictionaries stay without the link.xml
+link.xml
+- <type fullname="System.Collections.Generic.Dictionary`2">
++ <type fullname="System.Collections.Generic.SortedList`2">
