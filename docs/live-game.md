@@ -110,7 +110,7 @@ shop 6: 1 percent. An app without game gift i: has version 5, shop 5: 100 percen
 
 ## What can go wrong
 
-Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) does it again in half a minute, on .NET with a stand-in for Unity. **No phone has run the kit yet.**
+Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) does it again in half a minute, on .NET with a stand-in for Unity. A Moto and an iPad [ran the kit too](research/2026-12-28-the-last-run-on-two-devices.md), all 18 steps right.
 
 | What | The player | The team | What to do |
 |---|---|---|---|

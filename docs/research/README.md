@@ -2,6 +2,10 @@
 
 Each page is true for its day and is not changed when the code goes on. What holds today stands in [the decisions](../decisions.md), with links to these pages. `tools/research.py` writes this list.
 
+## 2026-12-29
+
+- [A start without a stutter, on a phone](2026-12-29-a-start-without-a-stutter-on-a-phone.md)
+
 ## 2026-12-28
 
 - [A new project in the real editor](2026-12-28-a-new-project-in-the-real-editor.md)

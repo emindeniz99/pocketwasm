@@ -1,5 +1,7 @@
 // The longest frame while QuickJS or Lua starts and runs its first script: all at once, and over many frames. An app for Unity, and a program that make.sh pc builds with the stand-in for Unity of this repository.
 // Each start is as the first one of an app: a new module that has no code yet. The results go into the log, into frames.tsv in the folder of the app, and onto the screen.
+// Without the tick there is nothing here, so that FramesEditor.Prepare can run in a new project and set it.
+#if WASM_GUESTS
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -171,3 +173,4 @@ public sealed class Frames : MonoBehaviour
         Destroy(o);
     }
 }
+#endif
