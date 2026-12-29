@@ -4,7 +4,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 ## 2026-12-29
 
-- [A start without a stutter, on a phone](2026-12-29-a-start-without-a-stutter-on-a-phone.md)
+- [A start without a stutter, on a phone and an iPad](2026-12-29-a-start-without-a-stutter-on-a-phone.md)
 
 ## 2026-12-28
 

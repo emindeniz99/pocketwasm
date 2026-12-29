@@ -1,25 +1,44 @@
 --- Frames.cs
 +++ Frames.cs
-@@ -88,6 +88,22 @@
+@@ -55,7 +55,8 @@
+     [RuntimeInitializeOnLoadMethod]
+     static void Begin()
+     {
+-        Application.targetFrameRate = 60;
++        string rate = Path.Combine(Application.persistentDataPath, "rate.txt");
++        Application.targetFrameRate = File.Exists(rate) ? int.Parse(File.ReadAllText(rate)) : 60;
+         Screen.sleepTimeout = SleepTimeout.NeverSleep;
+         new GameObject("Frames").AddComponent<Frames>();
+     }
+@@ -88,6 +89,23 @@
  
      IEnumerator Play()
      {
-+        // COLD: one start and no more, as in an app that has just begun: "quickjs file many".
++        // One start and no more, as in an app that has just begun. Each line of first.txt is for one start of the app: "quickjs file many".
 +        string cold = Path.Combine(Application.persistentDataPath, "first.txt");
 +        if (File.Exists(cold))
 +        {
-+            string[] w = File.ReadAllText(cold).Trim().Split(' ');
++            string done = Path.Combine(Application.persistentDataPath, "cold.tsv");
++            string[] w = File.ReadAllLines(cold)[File.Exists(done) ? File.ReadAllLines(done).Length : 0].Split(' ');
 +            yield return new WaitForSecondsRealtime(2);
 +            if (w[1] == "new")
-+                foreach (string f in Directory.GetFiles(Application.persistentDataPath, w[0] + "-*"))
++                foreach (string f in Directory.GetFiles(Application.temporaryCachePath, "wasm-" + w[0] + "-" + w[2] + "*"))
 +                    File.Delete(f);
 +            IEnumerator only = One(w[0], w[1] == "new" ? "kept" : w[1], w[2] == "many");
 +            while (only.MoveNext())
 +                yield return null;
-+            File.AppendAllText(Path.Combine(Application.persistentDataPath, "cold.tsv"), string.Join("\t", w) + "\t" + Show(now[0]) + "\t" + Show(now[1]) + "\t" + Show(now[2]) + "\n");
++            File.AppendAllText(done, string.Join("\t", w) + "\t" + Show(now[0]) + "\t" + Show(now[1]) + "\t" + Show(now[2]) + "\n");
 +            shown = "done";
 +            yield break;
 +        }
          for (int round = -1; round < Rounds; round++)
              foreach (string engine in new[] { "quickjs", "lua" })
                  foreach (string from in Froms)
+@@ -111,6 +129,7 @@
+         shown = string.Join("\n", lines);
+         File.WriteAllText(Path.Combine(Application.persistentDataPath, "frames.tsv"), shown + "\n");
+         Debug.Log("FRAMES\n" + shown);
++        File.WriteAllText(Path.Combine(Application.persistentDataPath, "screen.txt"), SystemInfo.deviceModel + ", " + SystemInfo.operatingSystem + ", the screen " + Screen.currentResolution.refreshRateRatio.value.ToString("F0") + ", the app " + Application.targetFrameRate + " frames a second\n");
+         IsDone = true;
+     }
+ 
