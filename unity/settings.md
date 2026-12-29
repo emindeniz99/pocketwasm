@@ -142,7 +142,7 @@ Your server can also know which app asks: `Module.Parts` says [what it has](../d
 | Programs for threads | 2 | no | `lower.mjs -memory` makes them ordinary modules. One that is not translated does not run |
 | Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
 | Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
-| One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
+| One class for all guests, with `ScriptHost` | 56 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
 | Modules as C# | 8 | no | your C# does not compile. It is for a module that you have when you build the game |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
 | **Modules from a server, Requests of modules** | 5 and 24, and 550 to 620 for Unity's network if nothing else uses it | yes, and the page asks | no source *Url*, and no plugin can ask a server, ever |

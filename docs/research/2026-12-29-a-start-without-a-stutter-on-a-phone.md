@@ -1,12 +1,14 @@
-# A start without a stutter, on a phone
+# A start without a stutter, on a phone and an iPad
 
-2026-12-29, the core at 9cfcca8ef, on a Moto G Play 2024 with Android 14. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal. The screen shows 60 frames a second, so no frame is shorter than 16.7 ms.
+2026-12-29, the core at 9cfcca8ef, on a Moto G Play 2024 with Android 14 and an iPad Pro 11" with an M5 and iPadOS 27.2.1. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal. The app asks for 60 frames a second, so no frame is shorter than 16.7 ms.
 
-**The jerk is gone.** The first start of QuickJS in an app held one frame for 86 ms. Over many frames the longest one is 18 ms, and the player sees nothing. Lua goes from 46 to 18 ms. The engine is ready later for it: QuickJS after 0.38 s in place of 0.10.
+**The jerk is gone on both.** On the Moto the first start of QuickJS in an app held one frame for 86 ms. Over many frames the longest one is 18 ms, and the player sees nothing. Lua goes from 46 to 18 ms. The engine is ready later for it: QuickJS after 0.38 s in place of 0.10.
 
-**The whole trial is right with this core: 23 of 23 parts, and 52 of 52 later plugins.**
+**On the iPad** the first start of QuickJS from a file lost one frame, 33 ms. Now it loses none: 16.7 ms, ready after 0.17 s in place of 0.05.
 
-## The longest frame
+**The whole trial is right on both with this core: 23 of 23 parts, and 52 of 52 later plugins.**
+
+## The longest frame on the Moto
 
 In ms, the median. *The first start* is the only one that the app makes: what a player meets. *Twenty starts* is the table of [the page about the design](2026-12-28-design-no-stutter.md#measure-it-on-a-phone-or-an-ipad), the first of its two runs; the second differs by 3 ms at most. That table leaves the first start of the app out.
 
@@ -24,13 +26,38 @@ In ms, the median. *The first start* is the only one that the app makes: what a 
 - **One frame is still lost** when QuickJS writes its kept start, once for each version of a script: 19.5 to 29.1 ms in six starts. The design expected that.
 - **The time until the engine is ready,** first start, from a file: QuickJS 377 ms in place of 100, Lua 214 in place of 50. From a kept start 67 and 82 ms, in place of 47 and 34.
 - **86 ms and not the 100 to 134 of [the night](2026-12-28-a-night-on-a-phone.md#what-else-the-night-shows):** that was another app with another script. So the two numbers are not before and after; the columns here are.
-- The first starts are six for each row, four or five for *from its kept start*, by turns, two seconds after the app began. [first.patch](2026-12-29-a-start-without-a-stutter-on-a-phone/first.patch) is what they need in `Frames.cs`.
+- The first starts are six for each row, four or five for *from its kept start*, by turns, two seconds after the app began. [first.patch](2026-12-29-a-start-without-a-stutter-on-a-phone/first.patch) is what they need in `Frames.cs`; the Moto had an earlier form of it.
+
+## The longest frame on the iPad
+
+Its screen can show 120 frames a second. An app gets 60 unless it asks for more, so the first starts were measured at 60, and the twenty starts at both. At 120 no frame is shorter than 8.3 ms. In ms, the median.
+
+| | first start, one frame | **first start, many frames** | twenty starts, 60 a second: one frame | many | twenty starts, 120 a second: one frame | many |
+|---|---:|---:|---:|---:|---:|---:|
+| QuickJS, a file on the device | 33.3 | **16.7** | 22.6 | 16.7 | 24.1 | 8.4 |
+| QuickJS, a file of the project | 20.5 | **16.8** | 16.7 | 16.7 | 14.4 | 8.5 |
+| QuickJS, writes its kept start | 33.3 | **16.8** | | | | |
+| QuickJS, from its kept start | 16.7 | **16.7** | 16.7 | 16.7 | 8.4 | 8.4 |
+| Lua, a file on the device | 17.9 | **16.7** | 16.7 | 16.7 | 12.7 | 8.5 |
+| Lua, a file of the project | 16.7 | **16.7** | 16.7 | 16.7 | 9.0 | 8.4 |
+| Lua, writes its kept start | 20.1 | **16.7** | | | | |
+| Lua, from its kept start | 16.7 | **16.7** | 16.7 | 16.7 | 8.4 | 8.4 |
+
+- **At 120 frames a second it helps more:** in one frame QuickJS from a file takes the time of three, and over many frames none is lost. The worst of all starts over many frames was 8.8 ms.
+- **At 60 the iPad needs it for QuickJS from a file, and hardly for the rest.** Writing the kept start loses no frame here.
+- The first starts are three or four for each row.
 
 ## The whole trial
 
-23 of 23 parts right, 0 wrong, in 16 minutes. The app with the ticks of *Tiny* and what a server brings later: 52 right, 0 wrong, 11 s. The battery stayed at 26 to 28 °C and the phone reported no heat.
+| | Moto | iPad |
+|---|---|---|
+| the whole trial | 23 of 23 parts right, in 16 minutes | 23 of 23 parts right, in 6 minutes |
+| the app with the ticks of *Tiny*, and what a server brings later | 52 of 52 right, 11 s | 52 of 52 right, 1.3 s |
+| a game in QuickJS, in Lua, in Python, ms, one start | 174.1, 105.7, 181.4 | 20.1, 13.0, 20.8 |
 
-A game in QuickJS takes 174.1 ms, in Lua 105.7, in Python 181.4: one start, within 1.2 % of [yesterday's](2026-12-28-the-last-run-on-two-devices.md).
+The Moto's battery stayed at 26 to 28 °C and it reported no heat; the iPad does not say.
+
+The games are within 2 % of [yesterday's](2026-12-28-the-last-run-on-two-devices.md) on both.
 
 ## What a stranger would stumble over
 
@@ -44,7 +71,8 @@ The second could meet a game too, if it gives ticks of the package to a build al
 
 ## What was not run
 
-- An iPad and an iPhone: nothing of this page ran there.
+- An iPhone: nothing of this page ran there.
+- The first starts at 120 frames a second.
 - The start inside a real game, where a frame has other work too, and a start from a server.
 - The engines as C#: neither the trial nor `Frames.cs` has them in this core.
-- A phone with 90 or 120 frames a second, and Unity 2022.3 for the start.
+- An Android phone with 90 or 120 frames a second, and Unity 2022.3 for the start.
