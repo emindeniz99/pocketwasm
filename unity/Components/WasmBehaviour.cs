@@ -154,12 +154,14 @@ namespace WasmCore
         /// <summary>What else belongs to the start and can go on over many frames, such as <c>(x, milliseconds) => scripts.First(x, milliseconds, library)</c>: called in each frame until it says true, behind _initialize and before Start Function. With Start Milliseconds at 0 it gets the time for all in one frame. A module that goes on from a saved start has it behind it.</summary>
         public Func<Instance, double, bool> Starts;
 
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         // Of WasmSavedStart: whether the module goes on from the file, and what saves it when the first start is done.
         internal bool IsKept;
         internal Action<Instance> Keep;
 
         // What Make can do before on another thread: WasmSavedStart.
         internal Func<Module, Imports, Store, Action> Ahead;
+#endif
 
         /// <summary>Comes when the module has started, and at once for who listens later: a module of the project starts in Start, which can be before a Start of yours. Once, but for a module of a server whose first frame fails: then the version before starts in its place, and it comes again.</summary>
         public event Action<WasmBehaviour> Started
@@ -382,20 +384,20 @@ namespace WasmCore
 #endif
             instance = null;
             failure = null;
-            if (Source == WasmSource.Url)
-            {
-#if !WASM_NO_URL
-                Download();
-#else
-                Fail(
-                    "load it",
-                    "modules from a server are not in this game: Project Settings > WebAssembly, tick \"Modules from a server\""
-                );
-#endif
-                return;
-            }
             try
             {
+                if (Source == WasmSource.Url)
+                {
+#if !WASM_NO_URL
+                    Download();
+#else
+                    Fail(
+                        "load it",
+                        "modules from a server are not in this game: Project Settings > WebAssembly, tick \"Modules from a server\""
+                    );
+#endif
+                    return;
+                }
                 Func<Module> read;
                 if (Source == WasmSource.Asset)
                 {
@@ -651,17 +653,12 @@ namespace WasmCore
         {
 #if !WASM_NO_LOADER
             if (SignedName.Length > 0)
-                try
-                {
-                    Loader from = Kept();
-                    string name = KeptName();
-                    Module kept = null;
-                    Send("load it", () => kept = from.Find(name, LowestVersion, Highest), () => Found(kept));
-                }
-                catch (Exception e)
-                {
-                    Fail("load it", e);
-                }
+            {
+                Loader from = Kept();
+                string name = KeptName();
+                Module kept = null;
+                Send("load it", () => kept = from.Find(name, LowestVersion, Highest), () => Found(kept));
+            }
             else
 #endif
                 Ask();
@@ -865,8 +862,10 @@ namespace WasmCore
             public string Doing = "start it";
             public Store Store;
             public Instance Made;
-            public bool IsReady, // Ahead has done what it can
-                IsInitialized,
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+            public bool IsReady; // Ahead has done what it can
+#endif
+            public bool IsInitialized,
                 HasStarted, // Starts is done
                 Rests; // until the next frame, for Unity calls Start and Update in the same one
 #if !WASM_NO_PAUSE
@@ -882,8 +881,10 @@ namespace WasmCore
             module.Name = ModuleName;
 #endif
             starting = new Starting { Module = module };
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
             IsKept = false;
             Keep = null;
+#endif
             GoOnStart();
         }
 
@@ -947,27 +948,19 @@ namespace WasmCore
             Module module = one.Module;
             if (one.Made == null)
             {
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
                 if (Ahead != null && StartMilliseconds > 0 && !one.IsReady)
                 {
                     one.IsReady = true;
-                    Action ahead = Ahead(module, Imports, one.Store);
-                    // What fails there fails once more in Make.
-                    Send(
-                        one.Doing,
-                        () =>
-                        {
-                            try
-                            {
-                                ahead();
-                            }
-                            catch (Exception) { }
-                        },
-                        GoOnStart
-                    );
+                    Send(one.Doing, Ahead(module, Imports, one.Store), GoOnStart);
                     // In WebGL all of it is done by now.
                     return false;
                 }
+#endif
                 one.Made = Make != null ? Make(module, Imports, one.Store) : new Instance(module, Imports, one.Store);
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+                one.HasStarted = IsKept;
+#endif
                 // That was enough for this frame: it makes the memory of the module.
                 if (StartMilliseconds > 0)
                 {
@@ -985,10 +978,12 @@ namespace WasmCore
             }
             if (!one.HasStarted)
             {
-                if (Starts != null && !IsKept && !Starts(made, StartMilliseconds > 0 ? Left(watch) : double.MaxValue))
+                if (Starts != null && !Starts(made, StartMilliseconds > 0 ? Left(watch) : double.MaxValue))
                     return false;
                 one.HasStarted = true;
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
                 Keep?.Invoke(made);
+#endif
             }
             if (StartFunction.Length > 0)
             {
