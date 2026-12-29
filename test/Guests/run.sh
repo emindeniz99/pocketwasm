@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, one in Kotlin with the generated .kt, plain and through tools/lower, a guest that lies, and scripts in JavaScript, Lua and Python (python.sh). UPDATE=1 writes the folder expected anew.
-# FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
+# OUT: the folder for it, a new one without it. FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/guests.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="${OUT:-$(mktemp -d "$cache/guests.XXXX")}"
 . "$here/../../plugins/guests/tools.sh"
 build() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; return 1; }; }
 if [ -z "${FILL:-}" ]; then

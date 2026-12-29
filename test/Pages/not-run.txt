@@ -84,6 +84,8 @@ docs/live-game.md | node samples/live-game/publish.mjs LIVE | the same test does
 docs/live-game.md | node tools/scripts/reports.mjs | the same test reads its reports with it
 docs/live-game.md | 41 times: shop | an example of what it says; tools/scripts/mcp/test.mjs looks at the form
 docs/live-game.md | shop 6: 1 percent. An app without | what publish.mjs prints; samples/live-game/test/Tests.cs compares such lines
+docs/sql.md | using System; | test/Sql/run.sh takes the class from the page and plays it
+docs/sql.md | const heroes = JSON.parse( | the same
 docs/repairs.md | using LiveGame; | test/Repairs/run.sh takes it from the page and plays it
 docs/repairs.md | function price(item, level) | the same
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages
