@@ -358,7 +358,8 @@ static class Program
             Lines(),
             "Error: WebAssembly: test: could not call loop: it has the signature i:i. A start function takes nothing"
         );
-        Make("test", "", "forever");
+        // Few steps: over many frames each one gives the processor away, and beside other tests that is slow.
+        Make("test", "", "forever").MillionSteps = 5;
         Frames(1);
         Is(
             "a start function without an end",
