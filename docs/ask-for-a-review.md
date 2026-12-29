@@ -89,6 +89,8 @@ QUESTIONS TO ASK IN EACH OF THESE PLACES
 - When this stops in the middle, by a trap, a full memory or a player who
   leaves: is something half done, and does the next call still work? Look
   at what runs afterwards, not only at the exception.
+- When a limit or the device says no: is something counted that is not
+  there, or there and not counted? Does the same store take the next try?
 - What does a small file make the engine do outside of the main loop:
   reading, checking, translating, collecting, copying? Is it paid for in
   fuel, and is a number near 2^31, 2^63 or below zero right there?
@@ -120,8 +122,10 @@ THE REPORT, one file, the worst first. For each finding:
 - the module or program that shows it, and what it printed
 - in which build: .NET, IL2CPP, with which defines
 - how sure you are: shown, or only read
-Then three lists: what you looked at and found right, what you did not look
-at, and which part you would rewrite because nobody can be sure of it.
+Then a table with each file of src/WasmCore: every line read, parts read or
+not read, and against which part of the standard. Be strict: a file that you
+only searched is not read. And two lists: what you tried to break and could
+not, and which part you would rewrite because nobody can be sure of it.
 Say it plainly when you found nothing in a part. Style, names and speed are
 not of interest.
 ```

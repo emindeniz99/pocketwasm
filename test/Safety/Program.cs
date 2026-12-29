@@ -4574,6 +4574,13 @@ static class Program
         byte[] twice = { 0, 0x41, 21, 0x10, 0, 0x0B };
         Check(run(0, twice) == "42", "new code calls a function: " + run(0, twice));
         Check(run(3, twice) == "Trap", "a function of another type");
+        // Code that is wrong is not kept, so it does not count.
+        long had = one.Store.BytesUsed;
+        for (int i = 0; i < 100; i++)
+            run(3, twice);
+        Check(one.Store.BytesUsed == had, "wrong code a hundred times: " + (one.Store.BytesUsed - had) + " bytes stay");
+        run(0, twice);
+        Check(one.Store.BytesUsed > had + 1000, "right code counts: " + (one.Store.BytesUsed - had));
         Check(run(3, new byte[] { 0, 0x10, 0, 0x0B }) == "9", "the functions in the order of the environment");
         Check(run(3, new byte[] { 0, 0x41, 4, 0x10, 1, 0x0B }) == "8", "the second one");
         Check(
@@ -5288,6 +5295,38 @@ static class Program
                 && places.Store.BytesUsed == before + 40000,
             "a table that does not fit, and one that does"
         );
+        // Calls that wait: no room is taken before the limit has said yes. There was twice as much as was counted. With many limits, for the one of the registers can come first.
+        var calls = new Module(
+            new Build()
+                .Type("i", "i")
+                .Function(0, null, 0x20, 0, 0x45, 0x04, I32, 0x41, 0, 0x05, 0x20, 0, 0x41, 1, 0x6B, 0x10, 0, 0x0B)
+                .Export("f", 0, 0)
+                .Bytes()
+        );
+        BindingFlags hidden = BindingFlags.Instance | BindingFlags.NonPublic;
+        int waits = 0;
+        for (int most = 100000; most < 1000000; most += 20000)
+        {
+            var one = new Instance(calls, null, new Store(new Limits { Bytes = most, Depth = 100000 }));
+            string says = "";
+            for (int i = 0; i < 2; i++)
+                try
+                {
+                    one.Call("f", 90000);
+                }
+                catch (WasmTrap e)
+                {
+                    says = e.Message;
+                }
+            waits += says.Contains("waiting calls") ? 1 : 0;
+            int there = ((int[])typeof(Store).GetField("frames", hidden).GetValue(one.Store)).Length / 3 - 1,
+                counted = (int)typeof(Store).GetField("deep", hidden).GetValue(one.Store);
+            Check(
+                there == counted && one.Call("f", 10) == 0,
+                "places for calls behind a limit of " + most + ": " + there + " there, " + counted + " counted. " + says
+            );
+        }
+        Check(waits > 5, "limits that the waiting calls meet first: " + waits);
         places.Call("f", 0);
         long paid = places.Store.Fuel;
         places.Call("f", 100000);
@@ -5302,6 +5341,13 @@ static class Program
         Check(
             listed == "returned" && reading.ElapsedMilliseconds < MostMilliseconds,
             "an environment of 400,000 names: " + listed + " after " + reading.ElapsedMilliseconds + " ms"
+        );
+        // An array that got one place more for each took 75 seconds for these.
+        reading = Watch.StartNew();
+        listed = End(() => new Module(Join(new Build().Type().Bytes(), Repeat(200000, 14, 2, 0, 0))));
+        Check(
+            listed == "returned" && reading.ElapsedMilliseconds < MostMilliseconds,
+            "200,000 environments with nothing in them: " + listed + " after " + reading.ElapsedMilliseconds + " ms"
         );
 #endif
         // 1000 types that do not fit are not there for free the second time.

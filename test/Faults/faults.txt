@@ -2569,8 +2569,13 @@ Store.cs
 
 places for calls do not count
 Store.cs
-< Take((most - deep) * 12L, "waiting calls");
-> Take(0, "waiting calls");
+< Room(bytes, "waiting calls"); Array.Resize(ref frames, most * 3 + 3); Take(bytes);
+> Room(bytes, "waiting calls"); Array.Resize(ref frames, most * 3 + 3);
+
+places for calls that wait are there before the limit is asked
+Store.cs
+< Room(bytes, "waiting calls"); Array.Resize(ref frames, most * 3 + 3); Take(bytes);
+> Array.Resize(ref frames, most * 3 + 3); Room(bytes, "waiting calls"); Take(bytes);
 
 what is new counts as clean though the old end was not
 Store.cs

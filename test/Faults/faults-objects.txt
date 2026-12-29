@@ -422,8 +422,13 @@ NewCode.cs
 
 new code costs nothing
 NewCode.cs
-< Store.Take(1000 + length + sees.Count * 16L, "new code");
+< Store.Take(bytes, "new code");
 > 
+
+new code that is wrong stays counted
+NewCode.cs
+< Store.Room(bytes, "new code");
+> Store.Take(bytes, "new code");
 
 an environment names what is not there
 NewCode.cs
@@ -472,7 +477,7 @@ Instance.cs
 
 the types of a store are not counted
 References.cs
-< if (Store != null) Store.Take(bytes + text.Length * 8L, "types");
+< if (Store != null) Store.Take(bytes);
 > 
 
 the objects of states that come back pile up

@@ -87,13 +87,14 @@ namespace WasmCore
                     numbers[i] = first.Id + i - start;
                 return;
             }
-            if (Store != null)
-                Store.Take(bytes + text.Length * 8L, "types");
-            int at = count;
-            if ((count += end - start) > Reader.Most)
+            int at = count,
+                most = at + end - start;
+            if (most > Reader.Most)
                 Fail.Limit("too many types");
-            if (count > All.Length)
-                Array.Resize(ref All, Ints.Max(count, All.Length * 2));
+            if (Store != null)
+                Store.Room(bytes += text.Length * 8L, "types");
+            if (most > All.Length)
+                Array.Resize(ref All, Ints.Max(most, All.Length * 2));
             for (int i = start; i < end; i++)
                 numbers[i] = at + i - start;
             for (int i = start; i < end; i++)
@@ -108,6 +109,10 @@ namespace WasmCore
                 All[t.Id] = t;
             }
             groups.Add(text, All[at]);
+            // Only a whole group is there and counts: after a device without memory the next try writes over what this one left.
+            count = most;
+            if (Store != null)
+                Store.Take(bytes);
         }
 
         // A type outside of the group by its number here (kind 1), one inside by its place in the group (kind 2). The other kinds are higher. No part is 0.

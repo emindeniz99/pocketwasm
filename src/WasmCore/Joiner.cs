@@ -214,6 +214,10 @@ namespace WasmCore
 #endif
             if (nesting > 1)
                 return true;
+#if !WASM_NO_STACKS
+            // For looking at each, also at one without a call.
+            Spend(apartCount + stackCount);
+#endif
             if (Among(one, frames, depth * 3))
                 return true;
 #if !WASM_NO_PAUSE

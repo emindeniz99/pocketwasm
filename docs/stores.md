@@ -29,6 +29,7 @@ Instance Add(Module module, int megabytes)
 
 - **`Fuel`** is what one call may take. Give each partner a part of a frame: the slowest frame is the sum of all of them, and `Limits` begins with ten billion steps.
 - **`Bytes`** is what you promised this partner. Nobody else can take it.
+- **A start that fails wants a new store for the next try.** What it had made stays in the old one and counts, because another module may hold it. The component in Unity does that by itself.
 
 **A store costs little:** 55 KB, and more when a plugin needs it, which counts against `Bytes`. Twenty partners with a store each took 17.7 MB in C#, and 14.8 in one store for all, measured with .NET.
 

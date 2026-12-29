@@ -1,5 +1,6 @@
 #if WASM_PROPOSALS && !WASM_NO_GC
 using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 namespace WasmCore
@@ -33,7 +34,7 @@ namespace WasmCore
 
     partial class Module
     {
-        internal Environment[] Environments = new Environment[0];
+        internal readonly List<Environment> Environments = new List<Environment>();
 
         // A section 14 is one environment, and there can be several. The text does not say where they stand, so anywhere.
         void ReadEnvironment(Reader r)
@@ -41,7 +42,8 @@ namespace WasmCore
             if (r.Byte() != 0)
                 Fail.Malformed("malformed environment: zero byte expected");
             var one = new Environment { Count = r.Count() };
-            if ((left -= one.Count * 100L) < 0)
+            // An empty one takes room too.
+            if ((left -= (one.Count + 3) * 100L) < 0)
                 Fail.Limit("the module has too many parts");
             var counts = new int[6];
             for (int i = one.Count; i > 0; i--)
@@ -56,8 +58,7 @@ namespace WasmCore
             }
             for (int kind = 0; kind < 6; kind++)
                 Array.Resize(ref one.Lists[kind], counts[kind]);
-            Array.Resize(ref Environments, Environments.Length + 1);
-            Environments[Environments.Length - 1] = one;
+            Environments.Add(one);
         }
 
         // When all other sections are read. A function in an environment is one that new code may ref.func, as if it was exported.
@@ -141,7 +142,8 @@ namespace WasmCore
             length = (uint)length;
             Store.Within(start, (int)Ints.Min(length, int.MaxValue), memory.Size, "out of bounds memory access");
             Store.Spend(1000 + length * 10 + sees.Count * 4L);
-            Store.Take(1000 + length + sees.Count * 16L, "new code");
+            long bytes = 1000 + length + sees.Count * 16L;
+            Store.Room(bytes, "new code");
             var code = new byte[length];
             memory.Read((int)start, (int)length).CopyTo(code);
             var module = new Module(Module, sees, code);
@@ -155,6 +157,8 @@ namespace WasmCore
             {
                 Fail.Trap("func.new: " + e.Message);
             }
+            // Code that is wrong goes again, and does not count.
+            Store.Take(bytes, "new code");
             return new Function(Store, Types[type], new Instance(this, module, sees), null)
             {
                 Start = 0,
@@ -173,7 +177,7 @@ namespace WasmCore
 
         void NewFunction()
         {
-            if ((uint)Sees >= (uint)m.Environments.Length)
+            if ((uint)Sees >= (uint)m.Environments.Count)
                 Fail.Invalid("unknown environment");
             FuncType t = TypeAt(Y, Type.Func);
             int at = Memory(X);

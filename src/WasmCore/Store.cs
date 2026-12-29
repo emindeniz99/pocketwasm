@@ -161,8 +161,10 @@ namespace WasmCore
             if (calls <= deep)
                 return;
             int most = Ints.Min(limits.Depth, Ints.Max(calls, deep * 2));
+            long bytes = (most - deep) * 12L;
+            Room(bytes, "waiting calls");
             Array.Resize(ref frames, most * 3 + 3);
-            Take((most - deep) * 12L, "waiting calls");
+            Take(bytes);
             deep = most;
         }
 
