@@ -6,11 +6,13 @@
     <!-- The assembly of a game. -->
     <AssemblyName>Assembly-CSharp</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <DefineConstants>$(DefineConstants);WASM_GUESTS;GUEST_FILES;$(Ticks)</DefineConstants>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS;GUEST_FILES;$(Ticks);$(Door)</DefineConstants>
+    <IntermediateOutputPath Condition="'$(Door)' != ''">obj/large/</IntermediateOutputPath>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="*.cs;../../unity/Samples/OpenDoor/OpenDoor.cs;../AttackAround/Tests.cs" />
+    <Compile Include="../../unity/Samples/OpenDoorLarge/OpenDoorMore.cs" Condition="'$(Door)' == 'DOOR_LARGE'" />
     <ProjectReference Include="../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
     <ProjectReference Include="Unity/UnityEngine.CoreModule.csproj" />
     <ProjectReference Include="../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />

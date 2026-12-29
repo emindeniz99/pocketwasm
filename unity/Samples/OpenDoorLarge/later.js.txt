@@ -1,0 +1,11 @@
+// What only the large door can: Unity itself, an object of its own, an event of the game, and a purchase that takes a while.
+const player = get(door.typeOf('Player'), 'Me');
+const shop = door.findAt('Canvas/Shop');
+set(get(shop, 'transform'), 'localScale', make('UnityEngine.Vector3', 1.5, 1.5, 1));
+const up = door.callback();
+call(player, 'add_LevelUp', up);
+(async () => {
+  const bought = await wait(call(player, 'Ask'));
+  const level = await wait(up);
+  set(player, 'Title', `bought ${bought}, level ${level}`);
+})();

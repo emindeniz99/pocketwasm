@@ -55,14 +55,26 @@ namespace WasmCore.Samples
                     if (t != null && IsOpen(t))
                         return t;
                 }
+            Type? other = null;
+            if (isName)
+                MoreNamed(name, ref other);
+            if (other != null)
+                return other;
             throw new InvalidOperationException("no class " + Short(name) + " of the game is open or in the app");
         }
 
-        // Not the door itself: a guest would make it show what is behind it.
-        internal bool IsOpen(Type t)
+        // Not the door itself: a guest would make it show what is behind it. member: of an object of the class of.
+        internal bool IsOpen(Type t, Type? of = null, string member = "")
         {
-            return Array.IndexOf(open, t.Assembly) >= 0 && t != typeof(OpenDoor) && t != typeof(Thing);
+            bool isOpen = Array.IndexOf(open, t.Assembly) >= 0;
+            MoreOpen(t, of, member, ref isOpen);
+            return isOpen && t != typeof(OpenDoor) && t != typeof(Thing);
         }
+
+        // OpenDoorMore.cs, the large door, fills these and those of Thing. Without it the compiler leaves them out.
+        partial void MoreNamed(string name, ref Type? found);
+
+        partial void MoreOpen(Type t, Type? of, string member, ref bool isOpen);
 
         // A name comes from a file, and can be as long as one.
         internal static string Short(string name)
@@ -85,6 +97,11 @@ namespace WasmCore.Samples
     [Guest]
     public sealed partial class Thing
     {
+        // What this file cannot do: a call that it finds nothing or too much for, and a value for a type.
+        partial void More(string method, Value[] arguments, string name, ref bool isDone, ref Value result);
+
+        static partial void MoreFits(Value a, Type t, ref object? v);
+
         const BindingFlags Own =
             BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly;
         const double Largest = 1L << 53; // up to here each whole number is a double
@@ -104,7 +121,7 @@ namespace WasmCore.Samples
         public Value Get(string member)
         {
             FieldInfo? f = Field(member);
-            return f != null ? Give(f.GetValue(Alive(f.IsStatic))) : Run("get_" + member, new Value[0], member);
+            return f != null ? Give(door, f.GetValue(Alive(f.IsStatic))) : Run("get_" + member, new Value[0], member);
         }
 
         /// <summary>Sets a public field or property.</summary>
@@ -133,7 +150,7 @@ namespace WasmCore.Samples
         FieldInfo? Field(string name)
         {
             for (Type? t = type; t != null; t = t.BaseType)
-                if (door.IsOpen(t) && t.GetField(name, Own) is FieldInfo f)
+                if (door.IsOpen(t, type, name) && t.GetField(name, Own) is FieldInfo f)
                     return f;
             return null;
         }
@@ -141,27 +158,36 @@ namespace WasmCore.Samples
         Value Run(string method, Value[] arguments, string name)
         {
             MethodInfo? found = null;
+            Type? two = null;
             // The class itself first: what it overrides or hides in those below it does not count.
             for (Type? t = type; t != null && found == null; t = t.BaseType)
-                if (door.IsOpen(t))
+                if (door.IsOpen(t, type, method))
                     foreach (MethodInfo m in t.GetMethods(Own))
                         if (m.Name == method && m.GetParameters().Length == arguments.Length)
-                            found =
-                                found == null
-                                    ? m
-                                    : throw new InvalidOperationException(
-                                        t + " has more than one " + method + " with as many arguments"
-                                    );
-            if (found == null)
+                        {
+                            if (found != null)
+                                two = t;
+                            found = m;
+                        }
+            if (found == null || two != null)
+            {
+                bool isDone = false;
+                Value result = default;
+                More(method, arguments, name, ref isDone, ref result);
+                if (isDone)
+                    return result;
                 throw new InvalidOperationException(
-                    type
-                        + " has no public "
-                        + OpenDoor.Short(name)
-                        + (method == name ? " with " + arguments.Length + " arguments" : "")
-                        + ", or Unity took it out of the app"
+                    two != null
+                        ? two + " has more than one " + method + " with as many arguments"
+                        : type
+                            + " has no public "
+                            + OpenDoor.Short(name)
+                            + (method == name ? " with " + arguments.Length + " arguments" : "")
+                            + ", or Unity took it out of the app"
                 );
+            }
             // A Span lies on the stack, and il2cpp would keep its address.
-            if (found.IsGenericMethod || found.ReturnType.IsByRef || IsOnStack(found.ReturnType))
+            if (found.IsGenericMethod || IsAddress(found.ReturnType))
                 throw new InvalidOperationException(method + " is generic or gives an address");
             object? on = Alive(found.IsStatic);
             ParameterInfo[] parameters = found.GetParameters();
@@ -172,9 +198,15 @@ namespace WasmCore.Samples
                     parameters[i].ParameterType,
                     method == name ? "argument " + (i + 1) : name
                 );
+            return Give(door, Invoke(name, () => found.Invoke(on, given)));
+        }
+
+        // The game's own exception, and not the one that reflection puts around it.
+        internal static object? Invoke(string name, Func<object?> call)
+        {
             try
             {
-                return Give(found.Invoke(on, given));
+                return call();
             }
             catch (TargetInvocationException e) when (e.InnerException != null)
             {
@@ -183,9 +215,10 @@ namespace WasmCore.Samples
             }
         }
 
-        static bool IsOnStack(Type t)
+        internal static bool IsAddress(Type t)
         {
             return t.IsPointer
+                || t.IsByRef
                 || t.IsByRefLike
                 || t.Namespace == "System" && t.Name.EndsWith("Span`1", StringComparison.Ordinal);
         }
@@ -203,9 +236,18 @@ namespace WasmCore.Samples
 
         static object? Take(Value a, Type t, string name)
         {
+            return Fits(a, t, out object? v)
+                ? v
+                : throw new InvalidOperationException(OpenDoor.Short(name) + " has to be a " + t);
+        }
+
+        internal static bool Fits(Value a, Type t, out object? v)
+        {
             Type inner = Nullable.GetUnderlyingType(t) ?? t;
-            object? v =
-                a.Object != null ? a.Object.Alive(false)
+            v = null;
+            MoreFits(a, inner, ref v);
+            v ??=
+                a.Object?.target != null ? a.Object.Alive(false)
                 : a.Text != null && inner.IsEnum ? Named(inner, a.Text)
                 : a.Text != null ? a.Text
                 : a.Yes != null ? a.Yes.Value
@@ -213,9 +255,7 @@ namespace WasmCore.Samples
                 : null;
             // Nothing is null, and what does not fit is neither.
             bool isNothing = a.Object == null && a.Text == null && a.Yes == null && a.Number == null;
-            if (t.IsByRef || (isNothing ? t.IsValueType && inner == t : !inner.IsInstanceOfType(v)))
-                throw new InvalidOperationException(OpenDoor.Short(name) + " has to be a " + t);
-            return v;
+            return !t.IsByRef && (isNothing ? !t.IsValueType || inner != t : inner.IsInstanceOfType(v));
         }
 
         static object? Named(Type t, string name)
@@ -244,7 +284,7 @@ namespace WasmCore.Samples
                 : (object?)null;
         }
 
-        Value Give(object? v)
+        internal static Value Give(OpenDoor door, object? v)
         {
             switch (v)
             {

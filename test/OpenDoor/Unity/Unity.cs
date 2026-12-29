@@ -1,5 +1,6 @@
 // What the door and the game of the test use of UnityEngine. An assembly of its own, for the door looks at assemblies.
 using System;
+using System.Collections;
 using System.Collections.Generic;
 
 namespace UnityEngine
@@ -10,9 +11,25 @@ namespace UnityEngine
         Include,
     }
 
+    public struct Vector3
+    {
+        public float x,
+            y,
+            z;
+
+        public Vector3(float x, float y, float z)
+        {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+    }
+
     public class Object
     {
         bool gone;
+        public string name { get; set; } = "";
+        internal int secret = 5;
 
         public static bool operator ==(Object a, Object b)
         {
@@ -40,6 +57,8 @@ namespace UnityEngine
             o.gone = true;
         }
 
+        public static void DontDestroyOnLoad(Object o) { }
+
         public static Object FindFirstObjectByType(Type type, FindObjectsInactive inactive)
         {
             foreach (GameObject root in SceneManagement.SceneManager.Roots)
@@ -54,16 +73,72 @@ namespace UnityEngine
     public class Component : Object
     {
         public GameObject gameObject { get; internal set; }
+        public Transform transform => gameObject.transform;
+
+        public Component GetComponent(Type type)
+        {
+            return gameObject.GetComponent(type);
+        }
     }
 
-    public class MonoBehaviour : Component { }
+    public class Transform : Component
+    {
+        public readonly List<Transform> Below = new List<Transform>();
+        public Vector3 localScale { get; set; }
+
+        public Transform Find(string path)
+        {
+            Transform t = this;
+            foreach (string one in path.Split('/'))
+                t = t?.Below.Find(x => x.gameObject.name == one);
+            return t;
+        }
+    }
+
+    public class MonoBehaviour : Component
+    {
+        public static readonly List<IEnumerator> Running = new List<IEnumerator>();
+
+        public Coroutine StartCoroutine(IEnumerator routine)
+        {
+            Running.Add(routine);
+            return null;
+        }
+
+        // What Unity does in a frame.
+        public static void Frame()
+        {
+            foreach (IEnumerator one in Running.ToArray())
+                if (!one.MoveNext())
+                    Running.Remove(one);
+        }
+    }
+
+    public class Coroutine { }
 
     public class GameObject : Object
     {
         internal readonly List<Component> All = new List<Component>();
         public bool activeSelf { get; private set; } = true;
 
-        public GameObject(string name) { }
+        public Transform transform { get; }
+
+        public GameObject(string name)
+        {
+            this.name = name;
+            transform = new Transform { gameObject = this };
+            All.Add(transform);
+        }
+
+        public Component GetComponent(Type type)
+        {
+            return All.Find(type.IsInstanceOfType);
+        }
+
+        public static GameObject Find(string path)
+        {
+            return SceneManagement.SceneManager.Kept.Find(x => x.name == path);
+        }
 
         public T AddComponent<T>()
             where T : Component, new()
@@ -81,14 +156,42 @@ namespace UnityEngine
 
     public static class Application
     {
+        public static string Opened;
         public static string version => "3.0";
+
+        public static void OpenURL(string address)
+        {
+            Opened = address;
+        }
     }
 }
 
 namespace UnityEngine.SceneManagement
 {
+    public struct Scene
+    {
+        internal GameObject[] Roots;
+
+        public GameObject[] GetRootGameObjects()
+        {
+            return Roots;
+        }
+    }
+
     public static class SceneManager
     {
-        public static readonly List<GameObject> Roots = new List<GameObject>();
+        public static readonly List<GameObject> Roots = new List<GameObject>(),
+            Kept = new List<GameObject>();
+        public static int sceneCount => 1;
+
+        public static Scene GetSceneAt(int i)
+        {
+            return new Scene { Roots = Roots.ToArray() };
+        }
     }
+}
+
+namespace UnityEngine.Windows
+{
+    public static class File { }
 }

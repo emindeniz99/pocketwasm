@@ -1,4 +1,4 @@
-// The door of unity/Samples/OpenDoor. files FOLDER: writes door.wit. FOLDER: the tests, with what run.sh put there. speed FOLDER: what a call takes.
+// The door of unity/Samples/OpenDoor. With DOOR_LARGE the same tests run on the large door, OpenDoorLarge: that is the promise that what runs on the small one runs there. Only what the small one cannot do is left out then, in Limits, and Large.cs has what the large one has more. files FOLDER: writes door.wit. FOLDER: the tests, with what run.sh put there. speed FOLDER: what a call takes.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -9,8 +9,13 @@ using UnityEngine.SceneManagement;
 using WasmCore;
 using WasmCore.Samples;
 
-static class Program
+static partial class Program
 {
+#if DOOR_LARGE
+    const bool IsLarge = true;
+#else
+    const bool IsLarge = false;
+#endif
     static Tests t;
     static string folder;
 
@@ -200,7 +205,6 @@ static class Program
                 "System.IO.File",
                 "System.Type",
                 "System.Collections.Generic.List`1",
-                "UnityEngine.Application",
                 "WasmCore.Module",
                 "WasmCore.Samples.OpenDoor",
                 "WasmCore.Samples.Thing",
@@ -242,16 +246,12 @@ static class Program
         No("no such field", Get(player, "Nothing"), "no public Nothing, or Unity took it out");
         No("no such field to set", Set(player, "Nothing", 1), "no public Nothing");
         No("a long name", Call(player, new string('x', 10000000)));
-        No("private", Get(player, "age"));
-        No("a private method", Call(player, "Older", 1));
         No("the way over GetType", Call(player, "GetType"), "no public");
         No("a Type that the game has", Call(player.Get("Secret").Object, "GetMethods"));
         No("a folder that the game has", Get(player.Get("Folder").Object, "FullName"));
         No("a field of a class that is not open", Get(player.Get("Pair").Object, "Item1"));
-        No("Unity's own members", Get(window, "gameObject"));
-        No("too many arguments", Call(player, "Kind", 1), "with 1 arguments");
-        No("too few", Call(player, "Buy"), "with 0 arguments");
-        No("two methods with as many", Call(player, "Buy", 1), "more than one Buy");
+        No("too many arguments", Call(player, "Kind", 1), IsLarge ? "it takes 0" : "with 1 arguments");
+        No("too few", Call(player, "Buy"), IsLarge ? "has to be a" : "with 0 arguments");
         No("an instance method of a class", Call(type, "Kind"), "needs an object");
         No("an instance field of a class", Get(type, "Level"), "needs an object");
         No("a text for a number", Set(player, "Level", "2"), "has to be a System.Int32");
@@ -263,7 +263,7 @@ static class Program
         No("too large for a float", Set(door.TypeOf("Numbers").Get("One").Object, "Float", 1e300));
         No("a number for a text", Set(player, "Title", 1));
         No("another object", Set(player, "Friend", window));
-        No("a class for an object", Set(player, "Friend", type), "is the class");
+        No("a class for an object", Set(player, "Friend", type), "has to be a Player");
         No("no value of the enum", Set(player, "Rank", "Epic"), "has to be a Rarity");
         No("a number as the enum's name", Set(player, "Rank", "5"));
         Player.Me.Rank = (Rarity)3;
@@ -301,6 +301,28 @@ static class Program
         No("a destroyed one is given to the game", Set(player, "Any", window), "destroyed");
         Player.Me.Any = shop;
         t.Same("a destroyed one comes as null", Get(player, "Any"), "null");
+    }
+
+    // What only the large door can.
+    static void Limits()
+    {
+        Scene();
+        OpenDoor door = Open();
+        Thing player = door.TypeOf("Player").Get("Me").Object,
+            window = door.Find("ShopWindow");
+        No("private", Get(player, "age"));
+        No("a private method", Call(player, "Older", 1));
+        No("Unity's own members", Get(window, "gameObject"));
+        No("two methods with as many", Call(player, "Buy", 1), "more than one Buy");
+        No(
+            "closed: UnityEngine.Time",
+            Try(() =>
+            {
+                door.TypeOf("UnityEngine.Time");
+                return "open";
+            }),
+            "no class"
+        );
     }
 
     // ---- Guests
@@ -541,9 +563,18 @@ static class Program
         t = new Tests(Path.Combine(folder, "known.txt"), "door");
         Works();
         Wrong();
+#if DOOR_LARGE
+        Large();
+#else
+        Limits();
+#endif
         Languages(false);
         Languages(true);
         Plugin();
+#if DOOR_LARGE
+        LargeScripts(false);
+        LargeScripts(true);
+#endif
         return t.Done();
     }
 }

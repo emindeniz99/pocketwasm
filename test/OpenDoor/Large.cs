@@ -1,0 +1,341 @@
+// What the large door has more than the small one, and what stays closed in it.
+#if DOOR_LARGE
+using System;
+using System.IO;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using WasmCore;
+using WasmCore.Samples;
+
+static partial class Program
+{
+    static string All(Thing o, string name, params object[] a)
+    {
+        return Try(() => string.Join(" ", o.CallAll(name, All(a)).Select(Say)));
+    }
+
+    static string Items(Thing o, int most = 1000)
+    {
+        return Try(() => string.Join(" ", o.Items(most).Select(Say)));
+    }
+
+    // The window stands at Canvas/Shop here.
+    static ShopWindow Deep()
+    {
+        ShopWindow window = Scene();
+        var canvas = new GameObject("Canvas");
+        canvas.transform.Below.Add(window.transform);
+        SceneManager.Roots.Add(canvas);
+        SceneManager.Kept.Clear();
+        SceneManager.Kept.Add(new GameObject("Music"));
+        return window;
+    }
+
+    static void Large()
+    {
+        ShopWindow window = Deep();
+        OpenDoor door = Open();
+        Thing player = door.TypeOf("Player").Get("Me").Object;
+        t.Same("what the small one calls, and not what fits better", Call(player, "Hears", "a"), "'public'");
+        t.Same("a private field", Set(player, "age", 41), "41");
+        t.Same("a private method", Call(player, "Older", 2), "43");
+        t.Same(
+            "the best and not the first",
+            string.Join(" ", new object[] { 1, 1L << 40, 1.5, "a", player }.Select(x => Call(player, "Take", x))),
+            "'int' 'long' 'double' 'string' 'object'"
+        );
+        t.Same(
+            "of several",
+            Call(player, "Buy", "a") + Call(player, "Buy", 3) + Call(player, "Buy", player),
+            "'text a''int 3''player'"
+        );
+        No("two fit as well", Call(player, "Buy", new object[] { null }), "more than one");
+        t.Same("a default", Call(player, "Buy", "a", 2), "'a 2 Rare'");
+        No("none fits", Call(player, "Buy", true), "does not take these arguments");
+        t.Same("out", All(door.TypeOf("Bag"), "TryTake", "key", 3), "True 7");
+        t.Same("ref", All(player, "Turn", 5), "null 6");
+        No("no such method for callAll", All(player, "Nothing"), "no Nothing");
+        No("generic", All(player, "Same", 1), "generic");
+
+        // Unity itself.
+        Thing shop = door.FindAt("Canvas/Shop");
+        t.Same("an object that is off", Get(shop, "activeSelf"), "False");
+        t.Same("a component at a place", Try(() => Get(door.FindAt("Canvas/Shop", "Label"), "Text")), "'5 €'");
+        t.Same("of DontDestroyOnLoad", Try(() => Get(door.FindAt("Music"), "name")), "'Music'");
+        t.Check(
+            "none",
+            new[] { "Canvas/No", "No", "", "/" }.All(x => door.FindAt(x) == null)
+                && door.FindAt("Music", "Label") == null
+        );
+        t.Same("a class goes as a Type", Call(shop, "GetComponent", door.TypeOf("ShopWindow")), "<object>");
+        t.Same(
+            "a new struct",
+            Try(() =>
+            {
+                door.FindAt("Canvas/Shop")
+                    .Get("transform")
+                    .Object.Set("localScale", A(door.Make("UnityEngine.Vector3", All(new object[] { 2, 3, 4 }))));
+                return window.transform.localScale.y + "";
+            }),
+            "3"
+        );
+        t.Same(
+            "a struct without arguments",
+            Try(() => Say(door.Make("UnityEngine.Vector3", new Value[0]).Get("x"))),
+            "0"
+        );
+        t.Same("a new object", Try(() => Say(door.Make("Player", new Value[0]).Get("Title"))), "'Knight'");
+        No(
+            "a static class is made",
+            Try(() =>
+            {
+                door.Make("Inventory", new Value[0]);
+                return "";
+            }),
+            "cannot be made"
+        );
+        No(
+            "no such constructor",
+            Try(() =>
+            {
+                door.Make("Player", All(new object[] { 1 }));
+                return "";
+            }),
+            "does not take"
+        );
+        No("a hidden member of Unity", Get(window == null ? null : door.Find("ShopWindow"), "secret"));
+
+        // Lists.
+        t.Same("an array", Items(player.Get("Friends").Object), "'Ada' 'Bob'");
+        t.Same(
+            "into an array",
+            Try(() =>
+            {
+                player.Get("Friends").Object.SetItem(1, A("Eve"));
+                return Player.Me.Friends[1];
+            }),
+            "Eve"
+        );
+        Thing scores = player.Get("Scores").Object,
+            coins = player.Get("Coins").Object;
+        t.Same("a list", Call(scores, "Add", 7) + Get(scores, "Count") + Items(scores), "null35 6 7");
+        t.Same(
+            "a dictionary",
+            Call(coins, "Add", "gem", 1) + Call(coins, "get_Item", "gem") + Items(coins),
+            "null1'gold' 4 'gem' 1"
+        );
+        No("a key that is not there", Call(coins, "get_Item", "no"), "KeyNotFound");
+        t.Same(
+            "a list without end",
+            Try(() => player.Call("Endless", new Value[0]).Object.Items(int.MaxValue).Length + ""),
+            "10000"
+        );
+        t.Same("none", Items(scores, -5), "");
+        t.Same("a new array", Items(door.MakeArray("int", All(new object[] { 1, 2 }))), "1 2");
+        No(
+            "a wrong entry",
+            Try(() =>
+            {
+                door.MakeArray("int", All(new object[] { 1, "a" }));
+                return "";
+            }),
+            "item 1"
+        );
+        No(
+            "no such place",
+            Try(() =>
+            {
+                scores.SetItem(99, A(1));
+                return "";
+            }),
+            "no place 99"
+        );
+        No(
+            "places of an object",
+            Try(() =>
+            {
+                player.SetItem(0, A(1));
+                return "";
+            }),
+            "no places"
+        );
+        No("entries of an object", Items(player), "no items");
+
+        // Waiting.
+        Func<string, object[], System.Threading.Tasks.Task<Value>> wait = (name, a) =>
+            player.Call(name, All(a)).Object.Wait();
+        var none = new object[0];
+        var ask = wait("Ask", none);
+        var later = wait("Later", new object[] { false });
+        var fails = wait("Later", new object[] { true });
+        var where = wait("Where", none);
+        var never = wait("Never", none);
+        bool early = ask.IsCompleted || later.IsCompleted || fails.IsCompleted;
+        Player.Me.Answer.SetResult(12);
+        for (int i = 0; i < 400 && !new[] { ask, later, fails, where, never }.All(x => x.IsCompleted); i++)
+            System.Threading.Thread.Sleep(5);
+        t.Same(
+            "tasks",
+            early + " " + Say(ask.Result) + " " + Say(later.Result) + " " + Say(where.Result),
+            "False 12 null <object>"
+        );
+        t.Same(
+            "tasks that fail",
+            fails.Exception?.InnerException.Message + ", " + never.Exception?.InnerException.Message,
+            "InvalidOperationException: too late, the game cancelled it"
+        );
+        var walk = wait("Walk", new object[] { false });
+        MonoBehaviour.Frame();
+        string first = Player.Me.Level + " " + walk.IsCompleted;
+        MonoBehaviour.Frame();
+        MonoBehaviour.Frame();
+        t.Same("a coroutine", first + " " + Player.Me.Level + " " + walk.IsCompleted, "100 False 200 True");
+        walk = wait("Walk", new object[] { true });
+        for (int i = 0; i < 4; i++)
+            MonoBehaviour.Frame();
+        t.Same("a coroutine that fails", walk.Exception?.InnerException.Message, "InvalidOperationException: fell");
+        No(
+            "nothing to wait for",
+            Try(() =>
+            {
+                player.Wait();
+                return "";
+            }),
+            "nothing to wait for"
+        );
+
+        // Events of C#.
+        Player.Me.Level = 7;
+        Thing up = door.Callback(),
+            won = door.Callback(),
+            moved = door.Callback(),
+            found = door.Callback();
+        t.Same(
+            "an event takes a callback",
+            Call(player, "add_LevelUp", up)
+                + Call(player, "add_Won", won)
+                + Set(player, "Moved", moved)
+                + Set(player, "Found", found),
+            "nullnull<object><object>"
+        );
+        var before = up.Wait();
+        Player.Me.Rise();
+        Player.Me.Rise();
+        t.Same(
+            "who waits gets the first, and the second is kept",
+            Say(before.Result) + Say(up.Wait().Result) + up.Wait().IsCompleted,
+            "89False"
+        );
+        t.Same(
+            "without a value, with a struct, with two",
+            Say(won.Wait().Result)
+                + Try(() => Say(moved.Wait().Result.Object.Get("y")))
+                + Items(found.Wait().Result.Object),
+            "null2'key' 'Rare'"
+        );
+        for (int i = 0; i < 3000; i++)
+            Player.Me.Rise();
+        int kept = 0;
+        while (kept < 5000 && won.Wait().IsCompleted)
+            kept++;
+        t.Same("nobody asks: the last thousand stay", kept, 1000);
+        No("a function with a result takes none", Set(player, "Asks", door.Callback()), "Func");
+        No("a callback is no text", Set(player, "Title", door.Callback()));
+
+        // What stays closed.
+        foreach (
+            string name in new[]
+            {
+                "UnityEngine.Windows.File",
+                "UnityEngine.Security",
+                "System.IO.File",
+                "System.Object",
+                "WasmCore.Samples.Signal",
+                "WasmCore.Samples.DoorRunner",
+            }
+        )
+        foreach (OpenDoor one in new[] { door, new OpenDoor() })
+            No(
+                "closed: " + name,
+                Try(() =>
+                {
+                    one.TypeOf(name);
+                    return "open";
+                }),
+                "no class"
+            );
+        Thing app = door.TypeOf("UnityEngine.Application");
+        No("an open address", Call(app, "OpenURL", "https://a.b"));
+        No("an open address, over callAll", All(app, "OpenURL", "https://a.b"));
+        t.Same("beside it", Application.Opened + Get(app, "version"), "'" + Application.version + "'");
+        No("MemberwiseClone", Call(player, "MemberwiseClone"));
+        door.Closed.Add("Player.Token");
+        door.Closed.Add("Player.Kind");
+        door.Closed.Add("Inventory");
+        door.Closed.Add("Person.age");
+        foreach (string way in new[] { "Token", "<Token>k__BackingField", "age", "<", "<>" })
+            No("a closed member: " + way, Get(player, way) + Set(player, way, "a"), "no public");
+        No("a closed member: get_Token", Call(player, "get_Token"));
+        No("a closed member: set_Token", All(player, "set_Token", "a"));
+        No("a closed override, over the class below", Call(player, "Kind"));
+        No(
+            "a closed class",
+            Try(() =>
+            {
+                door.TypeOf("Inventory");
+                return "";
+            }),
+            "no class"
+        );
+        t.Same("the others", Get(player, "Title"), "'Knight'");
+    }
+
+    static void LargeScripts(bool lua)
+    {
+        string of = lua ? ", Lua" : ", JavaScript";
+        ShopWindow window = Deep();
+        ScriptHost s = Scripts(Open(), lua);
+        s.Run(File.ReadAllText(Path.Combine(folder, lua ? "more.lua.txt" : "more.js.txt")));
+        Func<string, string, string> run = (js, l) => Run(s, lua ? l : js);
+        run("var P = get(door.typeOf('Player'), 'Me')", "P = get(door.typeOf('Player'), 'Me')");
+        t.Same(
+            "lists" + of,
+            run(
+                "items(array('int', [1, 2])).join() + items(get(P, 'Coins')).join()",
+                "return table.concat(items(array('int', {1, 2})), ',') .. table.concat(items(get(P, 'Coins')), ',')"
+            ),
+            "1,2gold,4"
+        );
+        t.Same(
+            "out" + of,
+            run(
+                "callAll(door.typeOf('Bag'), 'TryTake', 'key', 3).join()",
+                "local r = callAll(door.typeOf('Bag'), 'TryTake', 'key', 3) return tostring(r[1]) .. ',' .. r[2]"
+            ),
+            "true,7"
+        );
+        if (lua)
+            run("", "coroutine.wrap(function() set(P, 'Title', 'bought ' .. wait(call(P, 'Ask'))) end)()");
+        else
+            t.Check(
+                "the event of the large sample",
+                !Run(s, File.ReadAllText(Path.Combine(folder, "large.js.txt"))).StartsWith("no:")
+            );
+        Player.Me.Answer.SetResult(3);
+        for (int i = 0; i < 20; i++)
+        {
+            System.Threading.Thread.Sleep(2);
+            s.Update();
+        }
+        Player.Me.Rise();
+        for (int i = 0; i < 3; i++)
+            s.Update();
+        t.Same(
+            "waiting" + of,
+            Player.Me.Title + (lua ? "" : window.transform.localScale.x + ""),
+            lua ? "bought 3" : "bought 3, level 81.5"
+        );
+    }
+}
+#endif

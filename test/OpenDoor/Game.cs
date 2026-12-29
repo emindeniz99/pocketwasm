@@ -1,6 +1,8 @@
 // A game that knows nothing of the door, as it stands in the shops. No line of it is for the test, but the names of what tries to break it say so.
 using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Threading.Tasks;
 using UnityEngine;
 
 public enum Rarity
@@ -22,6 +24,15 @@ public static class Inventory
     public static int Count(string item)
     {
         return bag.TryGetValue(item, out int have) ? have : 0;
+    }
+}
+
+public static class Bag
+{
+    public static bool TryTake(string item, int count, out int left)
+    {
+        left = 10 - count;
+        return left >= 0;
     }
 }
 
@@ -51,6 +62,15 @@ public sealed class Player : Person
     public string Token { get; set; } = "secret";
     public Rarity Rank = Rarity.Common;
     public int? Pet = 3;
+    public Vector3 Home = new Vector3(1, 2, 3);
+    public string[] Friends = { "Ada", "Bob" };
+    public List<int> Scores = new List<int> { 5, 6 };
+    public Dictionary<string, int> Coins = new Dictionary<string, int> { { "gold", 4 } };
+    public event Action<int> LevelUp;
+    public event Action Won;
+    public Action<Vector3> Moved;
+    public Func<int> Asks;
+    public Action<string, Rarity> Found;
     public object Any = "x";
     public (int, int) Pair = (1, 2);
     public Player Friend;
@@ -64,6 +84,93 @@ public sealed class Player : Person
     public override string Kind()
     {
         return "player";
+    }
+
+    public void Rise()
+    {
+        Level++;
+        LevelUp?.Invoke(Level);
+        Won?.Invoke();
+        Moved?.Invoke(Home);
+        Found?.Invoke("key", Rarity.Rare);
+    }
+
+    // The one that fits least stands first.
+    public string Take(object what)
+    {
+        return "object";
+    }
+
+    public string Take(double what)
+    {
+        return "double";
+    }
+
+    public string Take(long what)
+    {
+        return "long";
+    }
+
+    public string Take(int what)
+    {
+        return "int";
+    }
+
+    public string Take(string what)
+    {
+        return "string";
+    }
+
+    // The public one is the only one that the small door sees, and the hidden one fits a text better.
+    public string Hears(object what)
+    {
+        return "public";
+    }
+
+    string Hears(string what)
+    {
+        return "hidden";
+    }
+
+    public readonly TaskCompletionSource<int> Answer = new TaskCompletionSource<int>();
+
+    public Task<int> Ask()
+    {
+        return Answer.Task;
+    }
+
+    public async Task Later(bool fails)
+    {
+        await Answer.Task;
+        if (fails)
+            throw new InvalidOperationException("too late");
+    }
+
+    public Task<Vector3> Where()
+    {
+        return Task.FromResult(Home);
+    }
+
+    public Task Never()
+    {
+        var gone = new TaskCompletionSource<int>();
+        gone.SetCanceled();
+        return gone.Task;
+    }
+
+    public IEnumerator Walk(bool fails)
+    {
+        Level = 100;
+        yield return null;
+        Level = 200;
+        if (fails)
+            throw new InvalidOperationException("fell");
+    }
+
+    public IEnumerable<int> Endless()
+    {
+        for (int i = 0; ; i++)
+            yield return i;
     }
 
     // One name, five methods.
