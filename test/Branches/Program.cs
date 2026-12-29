@@ -249,6 +249,17 @@ static class Program
         Same(some.Gives("other", "f", its) + " " + some.Gives("other", "f", "l" + its), "True False", "of an instance");
         Same(some.AddUnknown("own").Gives("own", "nothing", ":"), true, "with an answer for what is not there");
         Same(both.Gives("else", "nothing", ":"), true, "with a trap for it");
+        // One of its own around each function of C#. The memory and the functions of an instance stay. A long name of a module has a length of two digits in the key.
+        string seen = "";
+        some.Add("twelve-chars", "g", "i:", c => 0)
+            .Each(
+                (names, was) =>
+                {
+                    seen += names[0] + "/" + names[1] + "/" + (names[2] ?? "any") + " ";
+                    return was;
+                }
+            );
+        Same(seen, "own/typed/il:d own/any/any twelve-chars/g/i: ", "each function of C#");
         // What an app says of itself: the version of the package first, and a word for each part.
         string[] parts = Module.Parts.Split(' ');
         Same(

@@ -17,7 +17,7 @@ const short = (s) => plain(String(s ?? '?').slice(0, 200)).replace(/\s+/g, ' ')
 const counted = (seen, what) => { const all = Object.entries(seen).sort((a, b) => b[1] - a[1]); return all.length ? `\n  ${what}: ${all.slice(0, 3).map(([which, n]) => `${short(which)} (${n})`).join(', ')}${all.length > 3 ? `, and ${all.length - 3} more` : ''}` : '' }
 for (const one of groups.slice(0, 50)) {
   const from = one.note && source(one), at = from && find(one.note, from)
-  console.log(`${one.count} times: ${short(one.name)}, version ${short(one.version)}. ${short(told(one))} (${short(one.error)})${counted(one.app, 'apps')}${counted(one.phone, 'phones')}${at ? `\n  ${short(at.file)}:${at.line}  ${short(at.text.split('\n')[at.line - 1]?.trim())}` : one.note ? `\n  at ${short(one.note)}` : ''}`)
+  console.log(`${one.count} times: ${short(one.name)}, version ${short(one.version)}. ${short(told(one))} (${short(one.error)})${counted(one.app, 'apps')}${counted(one.phone, 'phones')}${at ? `\n  ${short(at.file)}:${at.line}  ${short(at.text.split('\n')[at.line - 1]?.trim())}` : one.note ? `\n  at ${short(one.note)}` : ''}${one.last ? `\n  its last calls, the newest report:${one.last.split('\n').slice(-8).map(x => `\n    ${short(x)}`).join('')}` : ''}`)
 }
 if (groups.length > 50) console.log(`and ${groups.length - 50} more kinds of failures`)
 console.log(`${all} reports${wrong ? `, ${wrong} of them are none of this game` : ''}.`)

@@ -134,6 +134,12 @@ namespace WasmCore
             return at;
         }
 
+        /// <summary>The type of an object that scripts hold, by its number in "guest.call", or null. For who writes down what they call.</summary>
+        public GuestType TypeOf(int number)
+        {
+            return (Find(number) as IGuest)?.Type;
+        }
+
         // The object, or null when the engine does not hold one of this number.
         internal object Find(int number)
         {
