@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# size.sh: what the door adds to a small game with a script engine and the real UnityEngine, with Strip Engine Code: ARM64, -Os, zipped, as tools/sizes.py. With High also when a link.xml keeps the game's own code.
+# size.sh: what each of the two doors adds to a small game with a script engine and the real UnityEngine, with Strip Engine Code: ARM64, -Os, zipped, as tools/sizes.py. The large one without and with its link.xml, and the small one with High also with a link.xml, own.xml, that keeps the game's own code.
 # What it needs and where it writes: ../../bench/README.md. It is no player: Unity's own C++, which Strip Engine Code makes smaller too, is not counted.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; . "$core/bench/common.sh"; "$bench/unity.sh" >&2
@@ -30,11 +30,12 @@ link() { # FOLDER LEVEL OUT [link.xml]
   [ -z "${4:-}" ] || args+=(--include-link-xml="$4"); for one in "$1"/*.{exe,dll}; do args+=(--allowed-assembly="$one"); done
   unity UnityLinker "${args[@]}" > "$work/log" 2>&1 || { tail -5 "$work/log" >&2; return 1; }
 }
-make plain NONE; make door DOOR "$sample/OpenDoor.cs"
+make plain NONE; make small DOOR "$sample/OpenDoor.cs"; make large DOOR "$sample/OpenDoor.cs" "${sample}Large/OpenDoorMore.cs"
 export ARCH="${ARCH:-arm64}" OPT="${OPT:--Os}"; [ "$ARCH" = x64 ] || "$bench/arm64.sh" >&2
-echo '<linker><assembly fullname="Assembly-CSharp" preserve="all"/></linker>' > "$work/link.xml"
+echo '<linker><assembly fullname="Assembly-CSharp" preserve="all"/></linker>' > "$work/own.xml"
 for level in Minimal Experimental; do before=
-  for how in "plain" "door" "door $work/link.xml"; do read -r game xml <<< "$how"; [ "$level$xml" != "Minimal$work/link.xml" ] || continue; out="$(mktemp -d "$work/$level.XXXX")"
+  hows=("plain" "small" "large" "large ${sample}Large/link.xml"); [ $level = Minimal ] || hows=("plain" "small" "small $work/own.xml" "large" "large ${sample}Large/link.xml")
+  for how in "${hows[@]}"; do read -r game xml <<< "$how"; out="$(mktemp -d "$work/$level.XXXX")"
     link "$work/$game" $level "$out/linked" "$xml"
     unity il2cpp --convert-to-cpp --directory="$out/linked" --generatedcppdir="$out/cpp" --data-folder="$out/Data" --dotnetprofile=unityaot-linux --platform=Linux --architecture="$ARCH" --emit-null-checks --enable-array-bounds-check > "$work/log" 2>&1 || { tail -5 "$work/log" >&2; exit 1; }
     python3 "$bench/build.py" "$UNITY/il2cpp" "$out/cpp" "$out" "$BENCH/build/libil2cpp-$ARCH$OPT" "$ARCH" "$BENCH/arm64" > "$work/log" 2>&1 || { grep -m 5 -A 3 'error:' "$work/log" >&2 || tail -5 "$work/log" >&2; exit 1; }

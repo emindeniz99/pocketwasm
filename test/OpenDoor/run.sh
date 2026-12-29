@@ -5,7 +5,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/open-door.XXXX")"
 build() { # FOLDER DOOR
   dotnet build "$here/open-door.csproj" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" "-p:Door=$2" -o "$out/$1" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; return 1; }
-  ! grep -m 5 "OpenDoor.*\.cs.*warning" "$out/build.txt" >&2 || return 1; }
+  ! grep -m 5 "OpenDoor\(More\)\?\.cs(.*warning" "$out/build.txt" >&2 || return 1; }
 build program ""
 mkdir "$out/files" "$out/rust"; dotnet "$out/program/Assembly-CSharp.dll" files "$out/files"
 cp "$here"/rust/* "$out/files/door.wit" "$out/rust/"

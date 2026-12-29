@@ -104,7 +104,10 @@ static partial class Program
             }),
             "does not take"
         );
-        No("a hidden member of Unity", Get(window == null ? null : door.Find("ShopWindow"), "secret"));
+        No("a hidden member of Unity", Get(door.Find("ShopWindow"), "secret"));
+        No("a hidden method of Unity", Call(door.Find("ShopWindow"), "Hidden"));
+        No("a readonly private field", Set(player, "kept", 2), "readonly");
+        No("a class goes as no object", Set(player, "Any", door.TypeOf("Player")), "has to be");
 
         // Lists.
         t.Same("an array", Items(player.Get("Friends").Object), "'Ada' 'Bob'");
@@ -272,9 +275,10 @@ static partial class Program
         No("MemberwiseClone", Call(player, "MemberwiseClone"));
         door.Closed.Add("Player.Token");
         door.Closed.Add("Player.Kind");
+        door.Closed.Add("Person.old_price");
         door.Closed.Add("Inventory");
         door.Closed.Add("Person.age");
-        foreach (string way in new[] { "Token", "<Token>k__BackingField", "age", "<", "<>" })
+        foreach (string way in new[] { "Token", "<Token>k__BackingField", "age", "old_price", "<", "<>" })
             No("a closed member: " + way, Get(player, way) + Set(player, way, "a"), "no public");
         No("a closed member: get_Token", Call(player, "get_Token"));
         No("a closed member: set_Token", All(player, "set_Token", "a"));

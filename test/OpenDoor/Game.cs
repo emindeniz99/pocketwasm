@@ -39,11 +39,13 @@ public static class Bag
 public class Person
 {
     int age = 40;
+    readonly int kept = 1;
+    public int old_price = 3;
     protected string Nick = "p";
 
     int Older(int years)
     {
-        return age += years;
+        return age += years * kept;
     }
 
     public virtual string Kind()

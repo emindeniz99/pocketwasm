@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""door.py [-name TEXT]: plants the faults of faults-door.txt in copies of unity/Samples/OpenDoor and looks whether test/OpenDoor notices them, on .NET or, for those that begin with "il2cpp", as a program of il2cpp with the stripping level High. Ends with 1 when one gets through.
+"""door.py [-name TEXT]: plants the faults of faults-door.txt in copies of the two doors in unity/Samples and looks whether test/OpenDoor notices them, on .NET or, for those with "il2cpp", as a program of il2cpp with the stripping level High. Ends with 1 when one gets through.
 
-About five minutes. What it needs: test/OpenDoor/run.sh and il2cpp.sh.
+About ten minutes. What it needs: test/OpenDoor/run.sh and il2cpp.sh.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -30,11 +30,12 @@ def notice(fault):
     """None when the tests see nothing wrong, else what they said."""
     name, file, old, new = fault
     copy = Path(tempfile.mkdtemp(dir=folder))
-    for one in ["src", "unity/Samples/OpenDoor", "test/OpenDoor", "plugins/guests/engines", "bench"]:
+    for one in ["src", "unity/Samples/OpenDoor", "unity/Samples/OpenDoorLarge", "test/OpenDoor", "plugins/guests/engines", "bench"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "target"))
     (copy / "test/AttackAround").mkdir()
     shutil.copy(project / "test/AttackAround/Tests.cs", copy / "test/AttackAround")
-    path = copy / "unity/Samples/OpenDoor" / file
+    path = next((copy / "unity/Samples").glob("OpenDoor*/" + file))
+    is_large = name.startswith("large")
     code = path.read_text(encoding="utf-8")
     at = code.find(old)
     places = list(find(code, old)) if file.endswith(".cs") else [(at, at + len(old))] * code.count(old)
@@ -44,15 +45,15 @@ def notice(fault):
     code = code[:a] + new + code[b:]
     path.write_text(code, encoding="utf-8")
     try:
-        if name.startswith("il2cpp"):
-            run = subprocess.run([copy / "test/OpenDoor/il2cpp.sh", "Experimental"], capture_output=True, text=True, timeout=900)
+        if "il2cpp" in name:
+            run = subprocess.run([copy / "test/OpenDoor/il2cpp.sh", "Experimental"], capture_output=True, text=True, timeout=900, env={**os.environ, "DOORS": "large" if is_large else "small"})
         else:
-            made = subprocess.run(["dotnet", "build", copy / "test/OpenDoor/open-door.csproj", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-o", copy / "program"], capture_output=True, text=True)
+            made = subprocess.run(["dotnet", "build", copy / "test/OpenDoor/open-door.csproj", "-c", "Release", "-v", "q", "-nologo", "-clp:NoSummary", "-p:Door=" + ("DOOR_LARGE" if is_large else ""), "-o", copy / "program"], capture_output=True, text=True)
             if made.returncode:
                 return "MISPLACED: does not compile: " + next(line for line in made.stdout.split("\n") if "error" in line)[-300:]
             files = copy / "files"
             shutil.copytree(filled, files)
-            for one in (copy / "unity/Samples/OpenDoor").glob("*.txt"):
+            for one in [*(copy / "unity/Samples/OpenDoor").glob("*.txt"), *(copy / "unity/Samples/OpenDoorLarge").glob("more*.txt")]:
                 shutil.copy(one, files)
             run = subprocess.run(["dotnet", copy / "program/Assembly-CSharp.dll", files], capture_output=True, text=True, timeout=300)
     except subprocess.TimeoutExpired:

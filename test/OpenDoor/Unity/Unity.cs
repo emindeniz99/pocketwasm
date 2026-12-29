@@ -31,6 +31,11 @@ namespace UnityEngine
         public string name { get; set; } = "";
         internal int secret = 5;
 
+        internal int Hidden()
+        {
+            return secret;
+        }
+
         public static bool operator ==(Object a, Object b)
         {
             return ReferenceEquals(a, b)

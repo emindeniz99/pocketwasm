@@ -138,7 +138,7 @@ namespace UnityEngine
             : base(message) { }
     }
 
-    // Only so that the sample OpenDoor compiles. test/OpenDoor has a UnityEngine that does something.
+    // Only so that the two samples of the open door compile. test/OpenDoor has a UnityEngine that does something.
     public enum FindObjectsInactive
     {
         Exclude,
@@ -147,6 +147,8 @@ namespace UnityEngine
 
     public partial class Object
     {
+        public static void DontDestroyOnLoad(Object o) { }
+
         public static Object FindFirstObjectByType(Type type, FindObjectsInactive inactive)
         {
             return Scene.All.Find(type.IsInstanceOfType);
@@ -168,6 +170,11 @@ namespace UnityEngine
             where T : Component
         {
             return (T)Scene.All.Find(c => c is T && c.home == home);
+        }
+
+        public Component GetComponent(Type type)
+        {
+            return Scene.All.Find(c => type.IsInstanceOfType(c) && c.home == home);
         }
 
         internal GameObject home;
@@ -198,6 +205,11 @@ namespace UnityEngine
         public void SetParent(Transform parent, bool worldPositionStays)
         {
             this.parent = parent;
+        }
+
+        public Transform Find(string path)
+        {
+            return null;
         }
 
         public bool IsIn(Transform t)
@@ -334,6 +346,11 @@ namespace UnityEngine
             Scene.Send(c, "Awake");
             Scene.Send(c, "OnEnable");
             return c;
+        }
+
+        public static GameObject Find(string path)
+        {
+            return Scene.Made.Find(g => g.name == path);
         }
 
         public static GameObject CreatePrimitive(PrimitiveType type)
@@ -1435,6 +1452,30 @@ namespace UnityEditor.AssetImporters
         public void LogImportError(string msg, UnityEngine.Object obj = null)
         {
             UnityEngine.Debug.Lines.Add("Import error: " + msg);
+        }
+    }
+}
+
+namespace UnityEngine.SceneManagement
+{
+    public struct Scene
+    {
+        public GameObject[] GetRootGameObjects()
+        {
+            return new GameObject[0];
+        }
+    }
+
+    public static class SceneManager
+    {
+        public static int sceneCount
+        {
+            get { return 0; }
+        }
+
+        public static Scene GetSceneAt(int index)
+        {
+            return new Scene();
         }
     }
 }
