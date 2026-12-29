@@ -230,6 +230,7 @@ A plugin of a later day can use what your game gives today. Go through this list
 - [ ] **Windows:** show a window, a badge, a picture from your server, and close it again. Open a screen of the game by its name.
 - [ ] **Shop:** the price in the player's money, and buying.
 - [ ] **What the player did:** level, days played, last purchase, and a way to hear of an event of the game by its name.
+- [ ] **The next frame:** [`nextFrame`](script-host.md#a-script-that-has-much-to-do), some ten lines. A long script takes breaks with it, and no download can bring it later. Compiled plugins need nothing: the engine pauses them by itself.
 - [ ] **Your server:** a request over the connection that the game has, with the player's session. If you have a connection that stays open, `send` and `received` too.
 - [ ] **Numbers for you:** send a name and some values to your analytics.
 - [ ] **The phone:** language, battery, network, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these six for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
