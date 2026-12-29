@@ -809,6 +809,18 @@ static class Program
         );
         Is("the next start asks again", runs(go(3, 0)), "1, asked 1");
         Is("the team goes back", runs(go(1, 0)) + Lines(), "1, asked 0" + Kept("event", 1));
+        Scene.Clear();
+        three = new GameObject().AddComponent<WasmBehaviour>();
+        (three.Source, three.Place, three.SignedName) = (WasmSource.Url, url, "event");
+        three.Imports.Add("game", "seen", ":", c => 0);
+        three.Started += x => throw new InvalidOperationException("shop:2:8: a mistake");
+        Frames(1);
+        Is(
+            "a mistake of the game in Started of a kept one",
+            (three.Instance != null) + three.Error,
+            "TrueWebAssembly: event.wasm: could not end what the game does in Started: shop:2:8: a mistake"
+        );
+        Lines();
         UnityWebRequest.Server[url] = file(4);
         Is("version 4 ends in its first frame", runs(go(4, 0)) + ", started " + started, "1, asked 1, started 2");
         UnityWebRequest.Server[url] = file(5);
@@ -2172,17 +2184,18 @@ static class Program
             b.Imports.Add("game", "ask", ":i", c => 0);
             return b;
         };
-        Func<WasmBehaviour, int> goes = b =>
+        // How many frames it takes. Up to 20,000, and the other thread may wait for a processor.
+        Func<Func<bool>, int> until = isDone =>
         {
             int frames = 1;
-            for (Frames(1); b.Instance == null && b.Error == null && frames < 20000; frames++)
+            for (Frames(1); !isDone() && frames < 20000; frames++)
             {
-                // The other thread may wait for a processor.
                 System.Threading.Thread.Sleep(frames % 5 == 0 ? 1 : 0);
                 Frames(1);
             }
             return frames;
         };
+        Func<WasmBehaviour, int> goes = b => until(() => b.Instance != null || b.Error != null);
         int started = 0;
 #if !WASM_NO_PAUSE
         WasmBehaviour one = slow("start", 0.2f);
@@ -2228,8 +2241,7 @@ static class Program
             asks = c.Wait();
             return 0;
         });
-        for (int i = 0; i < 20000 && asks == null; i++)
-            Frames(1);
+        until(() => asks != null);
         Frames(20);
         Is("a start that waits", (one.Instance == null) + one.Error, "True");
         asks.Done(5);
@@ -2275,6 +2287,63 @@ static class Program
                 "1103 1"
             );
         }
+
+        // What the game does itself over many frames, or in one. It fails, or its object is gone or off, in the middle.
+        foreach (float milliseconds in new[] { 0.2f, 0 })
+        foreach (string how in new[] { "to its end", "fails", "gone", "off" })
+        {
+            WasmBehaviour b = slow("start", milliseconds);
+            int steps = 0;
+            started = 0;
+            b.Started += x => started++;
+            b.Starts = (x, left) =>
+            {
+                Is("the time of a frame", milliseconds == 0 ? left > 1e9 : left < 0.21, "True");
+                x.Call("frame");
+                if (++steps == 2 && how == "fails")
+                    throw new InvalidCastException("mine");
+                return steps == 3;
+            };
+            until(() => steps >= 2);
+            if (how == "gone")
+                UnityEngine.Object.Destroy(b.gameObject);
+            if (how == "off")
+            {
+                b.enabled = false;
+                Frames(5);
+                Is("off, it waits", steps + " " + started, "2 0");
+                b.enabled = true;
+            }
+            if (how == "gone")
+                Frames(20);
+            else
+                goes(b);
+            bool isGood = how == "to its end" || how == "off";
+            Is(
+                "a start of the game, " + milliseconds + " " + how,
+                steps
+                    + " "
+                    + started
+                    + " "
+                    + (isGood ? b.Call("count") - steps + "" : b.Instance + "")
+                    + Lines().Split('\n')[0],
+                isGood ? "3 1 1101"
+                    : how == "gone" ? "2 0 "
+                    : "2 0 Error: WebAssembly: slow: could not start it: System.InvalidCastException: mine"
+            );
+        }
+
+        // In WebGL it is on its way then, for there is no other thread, and Start of the component comes after it.
+        WasmBehaviour early = slow("start", 1000);
+        int made = 0;
+        early.Make = (module, imports, store) =>
+        {
+            made++;
+            return new Instance(module, imports, store);
+        };
+        early.Load();
+        goes(early);
+        Is("Load before Start of the component starts it once", made, 1);
 
         // On another thread, also what is wrong there.
         File.Copy(Path.Combine(modules, "slow.wasm"), Path.Combine("persistent", "slow.wasm"), true);
@@ -2377,6 +2446,56 @@ static class Program
                         : "True 0 " + (1101 + (milliseconds == 0 ? 1 : 3))
                 );
             }
+        // A first start that does not come to its end leaves no file.
+        foreach (string how in new[] { "fails", "gone" })
+        {
+            WasmBehaviour b = slow("start", 0.2f);
+            b.gameObject.AddComponent<WasmSavedStart>().FileName = how;
+            int steps = 0;
+            b.Starts = (x, left) =>
+            {
+                if (++steps == 2 && how == "fails")
+                    throw new InvalidCastException("mine");
+                return steps == 3;
+            };
+            until(() => steps >= 2);
+            if (how == "gone")
+                UnityEngine.Object.Destroy(b.gameObject);
+            Frames(20);
+            Is(
+                "a first start that " + how,
+                steps + " " + Directory.GetFiles("cache", "wasm-" + how + ".*").Length + Lines().Split('\n')[0],
+                "2 0"
+                    + (
+                        how == "fails"
+                            ? "Error: WebAssembly: slow: could not start it: System.InvalidCastException: mine"
+                            : ""
+                    )
+            );
+        }
+        // Its object goes while the other thread looks for the file.
+        WasmBehaviour looked = slow("start", 0.2f);
+        looked.gameObject.AddComponent<WasmSavedStart>().FileName = "slowly";
+        started = 0;
+        looked.Started += x => started++;
+        Frames(2);
+        UnityEngine.Object.Destroy(looked.gameObject);
+        System.Threading.Thread.Sleep(20);
+        Frames(20);
+        Is("gone while a thread looks for the file", started + Lines(), "0");
+        // What is wrong before that thread, and when it saves, is told once.
+        foreach (string name in new[] { null, "a\0b" })
+        {
+            WasmBehaviour b = slow("start", 0.2f);
+            b.gameObject.AddComponent<WasmSavedStart>().FileName = name;
+            goes(b);
+            Frames(3);
+            Is(
+                "a file name that cannot be, " + (name == null),
+                (b.Instance == null) + " " + b.Error?.Split(": ")[2] + Lines().Split(" | ").Length,
+                "True could not start it1"
+            );
+        }
 #endif
         Scene.Clear();
     }

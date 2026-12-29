@@ -13,6 +13,8 @@ reached = {}  # a place of any of the four builds: whether
 for name, good, _, seen in each(list(runs.values()), measure):
     right &= good
     for number, what in enumerate((home(runs[name]) / "places.txt").read_text().splitlines()):
+        # The compiler counts what it makes of a lambda, so a new method gives all behind it another number.
+        what = re.sub(r"(>b__|DisplayClass)[\d_]+", r"\1", what)
         reached[what] = reached.get(what, False) or seen[number] == 1
 table = collections.defaultdict(lambda: [0] * 4)
 missing = []

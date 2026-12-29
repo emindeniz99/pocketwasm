@@ -347,5 +347,10 @@ unity/Components/WasmSavedStart.cs
 
 unity: what a saved start has behind it is done once more
 unity/Components/WasmBehaviour.cs
-< if (Starts != null && !IsKept && !Starts(
-> if (Starts != null && !Starts(
+< one.HasStarted = IsKept;
+> ;
+
+unity: what a game does wrong in Started of a kept module is told as if that could not be loaded
+unity/Components/WasmBehaviour.cs
+< Fail(Instance != null ? "end what the game does in Started" : "load it", e);
+> Fail("load it", e);
