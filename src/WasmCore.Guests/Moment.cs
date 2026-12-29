@@ -1,4 +1,4 @@
-#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS && WASM_NO_SNAPSHOTS
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
 #if !WASM_NO_FUNCTION_REFERENCES
 using ValType = System.Int32;
 #else
@@ -7,7 +7,7 @@ using ValType = System.Byte;
 
 namespace WasmCore
 {
-    // What ScriptHost.Remember keeps in a game without saved states: a copy for this very instance, in far less code. Snapshot.cs makes bytes that another start of the game can read.
+    // What ScriptHost.Remember keeps: a copy for this very instance. Snapshot.cs makes bytes that another start of the game can read, which takes ten times as long and is not in every game.
     public sealed partial class Instance
     {
         internal sealed class Moment
@@ -20,14 +20,13 @@ namespace WasmCore
             public Memory[] Memories;
         }
 
-        internal Moment Save()
+        internal Moment Copy()
         {
             Store.Idle();
             Here("saved");
+            // Another module may have it too, and the way back would change it for both.
             if (Module.Imported[1] + Module.Imported[2] + Module.Imported[3] > 0)
-                Fail.State(
-                    "the engine imports a memory, a table or a global. To go back it needs the part Saved states"
-                );
+                Fail.State("the engine imports a memory, a table or a global, and so it cannot go back");
             var one = new Moment
             {
                 Globals = new long[Items[3].Length],
@@ -40,8 +39,7 @@ namespace WasmCore
             for (int i = 0; i < one.Globals.Length; i++)
             {
                 var g = (Global)Items[3][i];
-                Plain(g.Type);
-                one.Globals[i] = Store.Globals[g.Address];
+                Plain(g.Type, one.Globals[i] = Store.Globals[g.Address]);
 #if !WASM_NO_SIMD
                 one.High[i] = Store.GlobalsHigh[g.Address];
 #endif
@@ -49,8 +47,8 @@ namespace WasmCore
             for (int i = 0; i < one.Tables.Length; i++)
             {
                 var t = (Table)Items[1][i];
-                Plain(t.Type);
-                one.Tables[i] = (int[])t.Items.Clone();
+                foreach (int item in one.Tables[i] = (int[])t.Items.Clone())
+                    Plain(t.Type, item);
             }
             for (int i = 0; i < one.Memories.Length; i++)
                 one.Memories[i] = Copied((Memory)Items[2][i], (Memory)Items[2][i]);
@@ -58,7 +56,7 @@ namespace WasmCore
         }
 
         // The moment stays as it is, for the next time.
-        internal void Restore(Moment one)
+        internal void GoBack(Moment one)
         {
             for (int i = 0; i < one.Memories.Length; i++)
             {
@@ -93,15 +91,13 @@ namespace WasmCore
         }
 
         // Nobody would know that the moment still has an object.
-        static void Plain(ValType type)
+        static void Plain(ValType type, long value)
         {
 #if !WASM_NO_FUNCTION_REFERENCES
             type = Type.Family(type);
 #endif
-            if (Type.IsReference(type) && type != Type.Func)
-                Fail.State(
-                    "the engine keeps objects in a table or a global. To go back it needs the part Saved states"
-                );
+            if (value != 0 && Type.IsReference(type) && type != Type.Func)
+                Fail.State("the engine keeps objects in a table or a global, and so it cannot go back");
         }
     }
 }

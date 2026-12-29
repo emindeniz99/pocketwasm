@@ -222,6 +222,44 @@ static class Program
         );
         var both = new Imports { MissingFunctionsTrap = true }.AddUnknown("own");
         Same(call(both, "tries"), -52, "the answer goes before the trap");
+        // A game that looks before it loads a plugin hears the same.
+        var other = new Instance(new Module(new Build().Type("i:i").Function(0, null).Export("f", 0, 0).Bytes()));
+        Imports some = new Imports()
+            .Add("own", "typed", "il:d", c => 0)
+            .Add("own", "any", null, c => 0)
+            .Add("own", "memory", new Memory(new Store(), 1))
+            .Add("other", "f", other.Export("f"));
+        foreach (
+            string one in new[]
+            {
+                "typed il:d yes",
+                "typed il: no",
+                "typed yes",
+                "any fff: yes",
+                "memory yes",
+                "nothing no",
+                "nothing : no",
+            }
+        )
+        {
+            string[] words = one.Split(' ');
+            Same(some.Gives("own", words[0], words.Length > 2 ? words[1] : null), words[^1] == "yes", "gives " + one);
+        }
+        string its = other.Function("f").Signature;
+        Same(some.Gives("other", "f", its) + " " + some.Gives("other", "f", "l" + its), "True False", "of an instance");
+        Same(some.AddUnknown("own").Gives("own", "nothing", ":"), true, "with an answer for what is not there");
+        Same(both.Gives("else", "nothing", ":"), true, "with a trap for it");
+        // One of its own around each function of C#. The memory and the functions of an instance stay. A long name of a module has a length of two digits in the key.
+        string seen = "";
+        some.Add("twelve-chars", "g", "i:", c => 0)
+            .Each(
+                (names, was) =>
+                {
+                    seen += names[0] + "/" + names[1] + "/" + (names[2] ?? "any") + " ";
+                    return was;
+                }
+            );
+        Same(seen, "own/typed/il:d own/any/any twelve-chars/g/i: ", "each function of C#");
         // What an app says of itself: the version of the package first, and a word for each part.
         string[] parts = Module.Parts.Split(' ');
         Same(

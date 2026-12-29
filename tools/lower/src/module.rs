@@ -271,6 +271,35 @@ pub fn asks(wasm: &[u8]) -> Vec<&str> {
     all
 }
 
+/// What an app has to have so that this module starts there as it is, a line for each: words of Module.Parts, and "module name" or "module name il:d" for what the game itself gives, with the type as Imports.Add takes it when it has only plain ones.
+/// A function of "http" that is not there answers so, like one of "app", and a name with a blank in it is left out: the app then says it when it starts the module.
+pub fn needs(wasm: &[u8]) -> String {
+    let least = WasmFeatures::LIME1 | WasmFeatures::REFERENCE_TYPES | WasmFeatures::BULK_MEMORY;
+    let all = PARTS.iter().fold(least, |sum, p| sum | p.1);
+    let types = Validator::new_with_features(all).validate_all(wasm).unwrap_or_else(|e| fail(&e.to_string()));
+    let types = types.as_ref();
+    // GC_TYPES stands with the exceptions and belongs to the objects too.
+    let mut said: Vec<String> = PARTS.iter().filter(|p| Validator::new_with_features(all.difference(p.1.difference(WasmFeatures::GC_TYPES))).validate_all(wasm).is_err()).map(|p| p.0.to_string()).collect();
+    let mut functions = 0;
+    for p in Parser::new(0).parse_all(wasm) { if let Ok(Payload::ImportSection(r)) = p { for i in r.into_imports().flatten() {
+        let is_function = matches!(i.ty, TypeRef::Func(_) | TypeRef::FuncExact(_));
+        functions += is_function as u32;
+        let one = match i.module {
+            "app" | "http" => "app".to_string(),
+            "wasi_snapshot_preview1" | "wasi" => "wasi_snapshot_preview1".to_string(),
+            m if m == "lower" || m.starts_with("stacks-") => m.to_string(),
+            m if m.is_empty() || i.name.is_empty() || m.contains(' ') || i.name.contains(' ') || m.contains('\n') || i.name.contains('\n') => continue,
+            m => {
+                let letters = |all: &[ValType]| all.iter().map(|t| match *t { ValType::I32 => Some('i'), ValType::I64 => Some('l'), ValType::F32 => Some('f'), ValType::F64 => Some('d'), ValType::V128 => Some('v'), t if t == ValType::FUNCREF => Some('r'), t if t == ValType::EXTERNREF => Some('e'), _ => None }).collect::<Option<String>>();
+                let of = is_function.then(|| types[types.core_function_at(functions - 1)].unwrap_func()).and_then(|f| Some(format!(" {}:{}", letters(f.params())?, letters(f.results())?)));
+                format!("{m} {}{}", i.name, of.unwrap_or_default())
+            }
+        };
+        if !said.contains(&one) { said.push(one) }
+    } } }
+    said.join("\n")
+}
+
 /// The new module, and for places in its file those in the old one: the second is where each new instruction comes from.
 /// The words of Module.Parts of an app that say what it runs itself, and what that is. The order counts: lower.mjs names them by their place here.
 pub const PARTS: [(&str, WasmFeatures); 11] = [

@@ -1253,7 +1253,13 @@ namespace WasmCore
             if (L + n >= 1 << 24)
                 Fail.Limit("a function needs too many registers");
             // The last argument was just copied: the call does that, if the number of the function leaves room for the register.
-            if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
+            if (
+                (!With.TailCalls && !With.Exceptions || op == Op.Call)
+                && copyAt == cn - 1
+                && target != cn
+                && !far
+                && c < 1 << 20
+            )
             {
                 long copy = code[--cn];
                 c |= Cell.D(copy) << 20;

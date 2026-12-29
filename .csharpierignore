@@ -2,6 +2,3 @@
 unity/Editor/WasmSizes.cs
 # Written by tools/twice.py, which has a line for each case.
 src/WasmCore/LoopTwice.cs
-# Written by plugins/guests/fast.sh, a megabyte of C# in lines that nobody reads.
-src/WasmCore.Guests/FastQuickJs.cs
-src/WasmCore.Guests/FastLua.cs

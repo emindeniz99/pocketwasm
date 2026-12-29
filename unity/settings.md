@@ -15,6 +15,7 @@
 |---|---:|---|
 | Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together. An error that names `Limits.Fuel` means this field |
 | Million Steps Per Frame | 20 | what the frame function takes of one frame. A call that needs more goes on in the next one |
+| Start Milliseconds | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps* counts for all frames together |
 | Megabytes | 64 | the memory of the module, with what the engine keeps of it |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
 
@@ -105,7 +106,7 @@ The functions of your own game belong here too. A plugin can do later only what 
 
 Write the names of your servers into *Servers* of the component before the release, such as `api.example.com`. The module can ask those over `wasi:http`, in ordinary Rust, C or JavaScript, and no others. Without a list nothing goes out. An empty line allows nothing, and the Console of the editor names a line that is no server. How many requests, how large and how long is in `HttpRules` of the component, and [the rules](../docs/components.md#ask-a-server) are those for components.
 
-This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away. Then the app is 550 to 620 KB smaller, and *Tiny* adds 145 KB and not 176. A plugin that asks a server then hears that it is denied.
+This is Unity's own network code, like the source *Url*. So the page *Project Settings > WebAssembly* asks one question for both, whether you take *Full* or *Tiny*: **does your game ask a server for anything?** If not, take the tick *Modules from a server* away. Then the app is 550 to 620 KB smaller, and *Tiny* adds 149 KB and not 179. A plugin that asks a server then hears that it is denied.
 
 ### What nobody can put right later
 
@@ -142,7 +143,7 @@ Your server can also know which app asks: `Module.Parts` says [what it has](../d
 | Saved states, Saved starts | 6 | no | your C# does not compile. A started engine can come from a server without them |
 | Joining | 6 | no | your C# does not compile. **No plugin can write code for itself while it runs** |
 | One class for all guests, with `ScriptHost` | 52 | no | your C# does not compile. Plugins and scripts of any later day need it when your game talks to them that way |
-| Modules as C#, with Fast JavaScript and Fast Lua | 8, and some 170 for each | no | scripts run at the usual speed. An engine from a server is never as fast, so take them for logic in each frame |
+| Modules as C# | 8 | no | your C# does not compile. It is for a module that you have when you build the game |
 | Signed modules, The browser's engine | 6, 0.8 | no | your C# does not compile, or the component says that the key has no use |
 | **Modules from a server, Requests of modules** | 5 and 24, and 550 to 620 for Unity's network if nothing else uses it | yes, and the page asks | no source *Url*, and no plugin can ask a server, ever |
 
@@ -161,7 +162,7 @@ And the C# that one copies from the repository. Each needs C# of yours that name
 
 ## The smallest app
 
-*Tiny* adds 176 KB. Without all that it has for later it adds 105. Choose *Custom* and take away what you will never want.
+*Tiny* adds 179 KB. Without all that it has for later it adds 111. Choose *Custom* and take away what you will never want.
 
 [The table above](#every-part-with-one-question) has a "yes" for each part of *Tiny*, its KB, and what nobody can do without it, for as long as people have this app. These weigh most:
 
@@ -239,11 +240,9 @@ One `Services` for each folder, and one thread at a time. [The rules, and what h
 with advertising, scores or saved games on a server pays for `UnityWebRequest` already, and a component whose source *Url* did not work in a new project would be a riddle. For an address with `http://` Unity has a setting of its own, *Allow downloads over HTTP*. If your modules are all assets and nothing in the game asks a server, take it away.
 
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
-for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` with `WASM_FAST_JAVASCRIPT` or `WASM_FAST_LUA` for fast scripts, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
+for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` for modules as C#, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
 
-**Fast JavaScript** and **Fast Lua** show when *One class for all guests* is on. Take them when scripts work in each frame. For an event now and then they are not worth their KB. The engine of the package, `Engines/quickjs.wasm` or `Engines/lua.wasm`, runs as C# of the game then, 4 to 5 times as fast, in builds with IL2CPP. Another engine, such as a newer one from your server, runs as before, and the Console says so in the editor and in development builds. [What else to know](../docs/script-host.md#make-scripts-fast)
-
-**Modules as C#** is the place for such C#. The two ticks above bring it along. For a module of your own `tools/to-csharp` of the repository writes the file, and it belongs into a folder with an Assembly Definition Reference to `WasmCore`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
+**Modules as C#** is the place for C# that `tools/to-csharp` of the repository wrote of a module of yours. The file belongs into a folder with an Assembly Definition Reference to `WasmCore`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 
 **Translated modules** is for plugins in Kotlin and [other languages with objects](../docs/languages.md#what-each-needs-in-your-app), and for programs that were built for threads. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 

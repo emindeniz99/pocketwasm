@@ -104,6 +104,21 @@ static class Program
                 Is("no bytes are not null", all.Bytes(3).Length, 0);
                 Is("the third row, and then no more", all.Next() && all.Bytes(3) == null && !all.Next(), true);
             }
+            using (Statement large = db.Prepare("SELECT -5000000000, 5000000000, -2147483648"))
+            {
+                string ends = "";
+                large.Next();
+                for (int i = 0; i < 2; i++)
+                    try
+                    {
+                        ends += large.Int(i);
+                    }
+                    catch (OverflowException)
+                    {
+                        ends += "no ";
+                    }
+                Is("a number that is no int", ends + large.Int(2), "no no -2147483648");
+            }
             Is("one value", db.Value("SELECT count(*) FROM item WHERE name LIKE ?", "%ch%"), 2L);
             // It can grow after it came from bytes.
             db.Together(() =>

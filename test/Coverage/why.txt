@@ -108,14 +108,14 @@ WasmBehaviour.cs WasmBehaviour.EndTrial: branch 1/1 jumps, value 1/1 false
     catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
     The same.
 
-WasmBehaviour.cs WasmBehaviour.<Kept>b__63_0: value 1/1 false
+WasmBehaviour.cs WasmBehaviour.<Kept>b__: value 1/1 false
     return Check(version, file);
     Only a wrong signature makes it false, and Tiny has no signatures: unity/check.sh tries that with WASM_SIGNATURES.
-
-WasmBehaviour.cs WasmBehaviour.<Kept>b__67_0: value 1/1 false
-    return Check(version, file);
-    The same, in the editor.
 
 WasmBehaviour.cs WasmBehaviour.Kept: branch 1/1 jumps
     return SignedName.Length == 0 ? null : new Loader(Application.persistentDataPath, (name, version, file) =>
     Whoever calls it has looked for a name before.
+
+WasmBehaviour.cs WasmBehaviour.Start: branch 3/5 jumps
+    if (Error == null && Instance == null && starting == null && away == null
+    Only WebGL gets there: it has no other thread, so a start over many frames is on its way when Load returns. unity/check.sh plays that with UNITY_WEBGL, "Load before Start of the component starts it once".

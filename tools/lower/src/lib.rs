@@ -1,11 +1,11 @@
 //! Makes a module that needs only WebAssembly 2.0 without SIMD of one that uses more. README.md has the rest.
-//! As a module itself it wants nothing from outside: room(LENGTH) says where the file goes, lower(LENGTH, PAGES, HOW, NAME) leaves six numbers, the place and length of the new module, of its map, which is empty for a module that comes out as it was, and of the names that it imports from, with a line for each, and after a trap said() leaves two, those of the reason.
+//! As a module itself it wants nothing from outside: room(LENGTH) says where the file goes, lower(LENGTH, PAGES, HOW, NAME) leaves six numbers, the place and length of the new module, of its map, which is empty for a module that comes out as it was, and of the names that it imports from, with a line for each, and after a trap said() leaves two, those of the reason. needs() in place of lower leaves two: what the file asks of an app.
 mod body;
 mod module;
 mod plan;
 pub mod switching;
 
-pub use module::{Options, PARTS, asks, lower};
+pub use module::{Options, PARTS, asks, lower, needs};
 
 /// A source map whose source is the old module: like all maps of WebAssembly it has one line, and a column is a place in the file.
 pub fn source_map(from: &str, places: &[(u64, u64)]) -> String {
@@ -65,6 +65,13 @@ mod exports {
         let map = if name > 0 && !made.places.is_empty() { source_map(&String::from_utf8_lossy(&all[length..]), &made.places) } else { String::new() };
         let (asks, wasm, map) = (asks(&made.wasm).join("\n").leak(), made.wasm.leak(), map.leak());
         numbers([wasm.as_ptr() as usize, wasm.len(), map.as_ptr() as usize, map.len(), asks.as_ptr() as usize, asks.len()])
+    }
+
+    /// The place and length of what needs() says of the file.
+    #[unsafe(no_mangle)]
+    extern "C" fn needs() -> *const usize {
+        let said = super::needs(&std::mem::take(&mut *FILE.lock().unwrap())).leak();
+        numbers([said.as_ptr() as usize, said.len()])
     }
 
     #[unsafe(no_mangle)]

@@ -20,6 +20,8 @@ The third one was in Tiny and in the core for two hours. The random programs of 
 
 "Tried" means that a build with the old condition beside the new one said when the two differed. It ran `test/check.sh` with the parts core, spec, components, guests, lower, safety and compiled, and 740,000 functions at random, most of them dead code, with and without the validator, in seven builds. The two never differed, but for one test that calls `TwoPlaces.Write` by itself.
 
+None of the seven builds was without tail calls and with exceptions, so the trial said nothing about `Row`. The same evening the lines of the first clean-up, aeb247cf, were tried again in the 11 builds of `test/pairs.sh`, which have each two parts together, one without the other, and neither. 20 comparisons of old and new were reached, and none differed. The rest of that commit is what the compiler of C# decides, or stands in a row below that says "read".
+
 | Line that went | Why it decides nothing in any build | |
 |---|---|---|
 | **Compiler.cs, Cells.cs** | | |
@@ -28,7 +30,7 @@ The third one was in Tiny and in the core for two hours. The random programs of 
 | `op == Op.MemoryDiscard`, also in `Store.Range` and the reader | without several memories the reader refuses it | tried |
 | `op > Op.I32Eqz` for `compares` | `Binary` gets operations of two operands, and the smallest is `i32.eq` | tried |
 | the order of the questions in `Invoke` and `CopyRange` | the same cells for each of the six calls and three copies | tried, `cells.txt` |
-| `op == Op.Call` in `Row` | without tail calls no other one comes there | tried |
+| `op == Op.Call` in `Row` | without tail calls no other one comes there. **Wrong, and back again the same day:** `throw` does. In a build without tail calls and with exceptions a `throw` became a call. `test/pairs.sh` found it: no build here had just these two | tried |
 | `op > 255` in `Leap`, `leaped` | only casts have such a jump, and they need objects | tried |
 | `far` in `In`, `To` and `Fixed` | a register behind the edge comes from a push that begins the function again, and nothing of the first attempt stays | `cells.txt`, `Shifted.cs` |
 | `room = 0` when there are many registers | `Kept` returns before it looks at `room`, and `L` does not use it | read; `cells.txt` |

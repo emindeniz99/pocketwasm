@@ -1,0 +1,105 @@
+# The first part that notices each fault, in the order host around order stage blocks live-game way world money release week month. table.py host -rest
+order	an order that is one older counts
+world	an event that was taken back goes on
+order	two orders with one number
+world	nobody hears the stop
+world	a full disk ends the game
+world	the offer of an event that is over stays
+host	two windows at a time
+way	an old answer says what time it is
+world	one bad order keeps the others away
+world	an event begins after its end
+host	samples/scripts/host/EventHost.cs:277: 20 -> 21 in: StageChangesInFrame = 20;
+nobody	samples/scripts/host/UnityGame.cs:610: Debug.LogWarning("an event wants an effect that is not there: " + name); -> ; in: Debug.LogWarning("an event wants an effect that is not there: " + name);
+nobody	samples/scripts/host/DemoGame.cs:551: != -> == in: if (badge != null)
+money	samples/scripts/host/EventHost.cs:1105: 2 -> 3 in: Room(2, 0);
+host	samples/scripts/host/EventHost.cs:167: void PlaySound(string name); -> ; in: void PlaySound(string name);
+nobody	samples/scripts/host/UnityGame.cs:121: == -> != in: : on == RuntimePlatform.WebGLPlayer ? "web"
+blocks	samples/scripts/host/EventViews.cs:296:  -  ->  +  in: text = text.Substring(0, char.IsHighSurrogate(text[most - 1]) ? most - 1 : most);
+world	samples/scripts/host/UnityEvents.cs:167: Begin(one, module); -> ; in: Begin(one, module);
+host	samples/scripts/host/EventOutside.cs:181: good = all < rules.RemindersTogether && reminders.Remind(name, id, text, seconds); -> ; in: good = all < rules.RemindersTogether && reminders.Remind(name, id, text, seconds);
+host	samples/scripts/host/EventHost.cs:845: waits.Add(wait); -> ; in: waits.Add(wait);
+host	samples/scripts/host/EventBlocks.cs:157: player = Guid.NewGuid().ToString("N"); -> ; in: player = Guid.NewGuid().ToString("N");
+world	samples/scripts/host/UnityEvents.cs:304:  ||  ->  &&  in: || e is FormatException
+nobody	samples/scripts/host/DemoGame.cs:294: Debug.Log(isStrong ? "vibrates" : "vibrates a little"); -> ; in: Debug.Log(isStrong ? "vibrates" : "vibrates a little");
+host	samples/scripts/host/EventStage.cs:82: stage.Move(There(a[0]), (string)a[1], Math.Min(Seconds((double)a[2]), 60)); -> ; in: stage.Move(There(a[0]), (string)a[1], Math.Min(Seconds((double)a[2]), 60));
+host	samples/scripts/host/EventViews.cs:226: isDrawn = false; -> ; in: isDrawn = false;
+nobody	samples/scripts/host/DemoGame.cs:62: 1000 -> 1001 in: coins = 1000;
+host	samples/scripts/host/EventViews.cs:277: == -> != in: if (one.kind == "button")
+nobody	samples/scripts/host/EventHost.cs:1147: 0 -> 1 in: kept.open = new Item[0];
+host	samples/scripts/host/EventHost.cs:993: == -> != in: Later(a[1], r == "bought" || r == "cancelled" ? r : "failed");
+host	samples/scripts/host/EventBlocks.cs:200: d ^= next; -> ; in: d ^= next;
+host	samples/scripts/host/EventHost.cs:1382: 1 -> 2 in: throw new ArgumentException("a window has 1 to " + rules.Buttons + " buttons");
+nobody	samples/scripts/host/DemoGame.cs:242: wrong = "goes to " + name + " " + data; -> ; in: wrong = "goes to " + name + " " + data;
+nobody	samples/scripts/host/DemoGame.cs:257: true -> false in: return true;
+nobody	samples/scripts/host/UnityGame.cs:410: Debug.LogWarning("no event " + name + ": " + why); -> ; in: Debug.LogWarning("no event " + name + ": " + why);
+order	samples/scripts/host/DemoGame.cs:131:  +  ->  -  in: return price > 0 ? text + "  [" + price + " " + coinsWord + "]" : text;
+nobody	samples/scripts/host/EventHost.cs:912: false -> true in: open = window = false;
+host	samples/scripts/host/EventOutside.cs:185: SaveAs(key, kept); -> ; in: SaveAs(key, kept);
+host	samples/scripts/host/EventViews.cs:190: == -> != in: if (one.kind == "field" && one.text?.Length > rules.LettersInField)
+nobody	samples/scripts/host/DemoGame.cs:315: true -> false in: answer(true);
+nobody	samples/scripts/host/UnityGame.cs:331: ask.downloadHandler.Dispose(); -> ; in: ask.downloadHandler.Dispose();
+nobody	samples/scripts/host/EventHost.cs:950:  <  ->  <=  in: saidNo = place < 0;
+host	samples/scripts/host/EventViews.cs:247: 1000 -> 1001 in: one.value = Seconds(one.First - (passed - one.SetAt) / 1000);
+week	samples/scripts/host/UnityGame.cs:124:  -  ->  +  in: days = (int)Math.Max(0, today - first),
+nobody	samples/scripts/host/UnityGame.cs:515: ask.timeout = timeout; -> ; in: ask.timeout = timeout;
+blocks	samples/scripts/host/EventHost.cs:1022: Name(offer.id); -> ; in: Name(offer.id);
+host	samples/scripts/host/EventOutside.cs:60: Later(a[1], "none"); -> ; in: Later(a[1], "none");
+nobody	samples/scripts/host/EventHost.cs:1004: throw; -> ; in: throw;
+host	samples/scripts/host/EventHost.cs:929:  &&  ->  ||  in: if (price == agreed && passed <= agreedUntil)
+world	samples/scripts/host/UnityEvents.cs:76:  +  ->  -  in: game.Download(address + "all.json", 1000000, file =>
+host	samples/scripts/host/EventHost.cs:1242:  +  ->  -  in: throw new ArgumentException("an event sends " + rules.LettersSent + " letters at most");
+order	samples/scripts/host/DemoGame.cs:242:  +  ->  -  in: wrong = "goes to " + name + " " + data;
+host	samples/scripts/host/EventBlocks.cs:194: d ^= next; -> ; in: d ^= next;
+host	samples/scripts/host/EventHost.cs:721: false -> true in: return false;
+nobody	src/WasmCore/TwoPlaces.cs:49: ++ -> -- in: for (int i = 0; i < 2; i++)
+host	samples/scripts/host/EventHost.cs:1281: Later(a[1], true); -> ; in: Later(a[1], true);
+host	samples/scripts/host/EventHost.cs:201: SecondsToPay = 30; -> ; in: SecondsToPay = 30;
+host	samples/scripts/host/EventOrder.cs:83:  &&  ->  ||  in: if (one?.kind != null && rules.MostOfKind.TryGetValue(one.kind, out int all))
+order	samples/scripts/host/UnityGame.cs:176: ); -> ; in: );
+nobody	samples/scripts/host/UnityGame.cs:226:  <  ->  <=  in: for (int i = 0; i < 5; i++)
+nobody	samples/scripts/host/EventHost.cs:1238: <= -> < in: c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || "/-_.?=&".IndexOf(c) >= 0;
+nobody	src/WasmCore/KeptFile.cs:32: 0 -> 1 in: version = mark = 0;
+around	a save that is not on the disk yet
+around	a save over the only good file
+around	a file is taken without its sum
+money	samples/scripts/host/UnityGame.cs:165: Forget(); -> ; in: Forget();
+nobody	samples/scripts/host/UnityGame.cs:215: versions.Clear(); -> ; in: versions.Clear();
+host	samples/scripts/host/EventStage.cs:110: : throw new ArgumentException("there is no thing " + id + ": wait for put"); -> ; in: : throw new ArgumentException("there is no thing " + id + ": wait for put");
+month	samples/scripts/host/UnityEvents.cs:236: Try(one, () => one.Host.Advance(milliseconds)); -> ; in: Try(one, () => one.Host.Advance(milliseconds));
+host	samples/scripts/host/EventViews.cs:96: != -> == in: isThere = holds != null && (kind == "gone" || IsKind(kind));
+host	samples/scripts/host/EventHost.cs:603: game.Save(key, now); -> ; in: game.Save(key, now);
+host	samples/scripts/host/EventOutside.cs:158: 3 -> 4 in: for (int i = 0; i + 2 < old.Length; i += 3)
+nobody	samples/scripts/host/UnityGame.cs:481: Pictures[name] = own; -> ; in: Pictures[name] = own;
+host	samples/scripts/host/EventOutside.cs:172:  +  ->  -  in: throw new ArgumentException("a reminder has " + rules.LettersInReminder + " letters at most");
+host	samples/scripts/host/EventBlocks.cs:102: == -> != in: if (list == null || list.Length > rules.FactsAtOnce)
+host	samples/scripts/host/EventViews.cs:249: 0 -> 1 in: one.value = one.value > 0 ? Math.Min(one.value, 1) : 0;
+nobody	samples/scripts/host/UnityGame.cs:226: 5 -> 6 in: for (int i = 0; i < 5; i++)
+host	samples/scripts/host/EventBlocks.cs:219: d = (d << 21 | d >> 43) ^ a; -> ; in: d = (d << 21 | d >> 43) ^ a;
+host	samples/scripts/host/EventStage.cs:110:  +  ->  -  in: : throw new ArgumentException("there is no thing " + id + ": wait for put");
+host	samples/scripts/host/EventOutside.cs:161:  +  ->  -  in: kept += old[i] + " " + old[i + 1] + " " + old[i + 2] + " ";
+nobody	samples/scripts/host/UnityGame.cs:15: true -> false in: [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
+order	samples/scripts/host/DemoGame.cs:326:  +  ->  -  in: Debug.Log("plays " + animation);
+order	samples/scripts/host/DemoGame.cs:418: isRead = true; -> ; in: isRead = true;
+host	samples/scripts/host/EventHost.cs:1354:  -  ->  +  in: what = what.Substring(0, what.Length - 1);
+nobody	src/WasmCore/Loader.cs:93:  <  ->  <=  in: while (r.P < file.Length)
+around	src/WasmCore/Loader.cs:42: Fail.Argument("Windows keeps this name for a device"); -> ; in: Fail.Argument("Windows keeps this name for a device");
+nobody	src/WasmCore/KeptFile.cs:51:  >  ->  >=  in: if (bytes.Length > 0x7FFFFFC7 - More)
+nobody	samples/scripts/host/UnityStage.cs:79: ++ -> -- in: int mine = ++one.Moves;
+host	samples/scripts/host/EventStage.cs:115: == -> != in: return things.TryGetValue(id, out Thing now) && now == thing;
+around	src/WasmCore/KeptFile.cs:39: 4 -> 5 in: if (BitConverter.ToInt32(b, 0) != Sign || BitConverter.ToInt32(b, 4) != b.Length)
+around	samples/scripts/host/DemoGame.cs:341: p.Parts.ForEach(Draw); -> ; in: p.Parts.ForEach(Draw);
+around	samples/scripts/host/UnityGame.cs:525: 16 -> 17 in: || Side(file, 16) > picturePixels
+around	src/WasmCore/KeptFile.cs:37:  +  ->  -  in: if (length < Head || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8))
+around	samples/scripts/host/DemoGame.cs:364: 0 -> 1 in: int open = Math.Max(0, Math.Min((int)p.value, p.Parts.Count - 1)),
+around	samples/scripts/host/UnityGame.cs:272: held[1]?.Dispose(); -> ; in: held[1]?.Dispose();
+world	samples/scripts/host/UnityEvents.cs:141: == -> != in: else if ((was == null || isLost || about.serial > was.About.serial) && about.IsOn(game.Now))
+host	what is on its way is not noted
+host	samples/scripts/host/EventViews.cs:156: != -> == in: while (i >= 0 && all[i].id != id)
+host	src/WasmCore/TwoPlaces.cs:108:  +  ->  -  in: KeptFile.Write(path + "." + place, version, mark, file);
+host	samples/scripts/host/EventHost.cs:737: answers.Enqueue(one); -> ; in: answers.Enqueue(one);
+host	samples/scripts/host/EventHost.cs:1330: >= -> > in: if (!(price >= 0 && price <= 1000000000 && price == Math.Floor(price)))
+host	samples/scripts/host/EventHost.cs:1065: 1 -> 2 in: kept.ids[kept.ids.Length - 1] = id;
+host	samples/scripts/host/EventViews.cs:148: isNew = true; -> ; in: isNew = true;
+host	samples/scripts/host/EventHost.cs:539: != -> == in: if (rules.ServerClock != 0 && script.Clock == null)
+host	samples/scripts/host/EventHost.cs:586:  <  ->  <=  in: get { return passed < player.RestUntil; }

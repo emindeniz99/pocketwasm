@@ -285,6 +285,10 @@ namespace WasmCore
 #if WASM_NO_TAIL_CALLS
             if (op == 0x12 || op == 0x13)
                 Without("WASM_NO_TAIL_CALLS");
+#if !WASM_NO_FUNCTION_REFERENCES
+            if (op == 0x15)
+                Without("WASM_NO_TAIL_CALLS");
+#endif
 #endif
 #if WASM_NO_FUNCTION_REFERENCES
             if (op == 0x14 || op == 0x15 || op >= 0xD4 && op <= 0xD6)

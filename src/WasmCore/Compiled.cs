@@ -95,7 +95,6 @@ namespace WasmCore
         {
             if (module.Bytes.Length != length || Mark(module.Bytes) != mark)
                 return false;
-            module.IsKnown = true;
             if (HasLargeFrames)
                 return false;
             module.Native = make;

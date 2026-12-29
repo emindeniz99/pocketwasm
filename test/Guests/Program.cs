@@ -16,6 +16,7 @@ static class Program
         }
 #endif
         byte[] file(string name) => File.ReadAllBytes(Path.Combine(a[0], name));
+#if !WASM_NO_GUEST_PLUGINS
         if (a.Length > 1 && a[1] == "time")
         {
             foreach (string name in new[] { "rust", "kotlin", "kotlin-lowered" })
@@ -26,8 +27,12 @@ static class Program
                 }
             return 0;
         }
+#endif
         bool part(string name) => a.Length < 2 || a[1] == name;
         Compiled.Partner = new WasmCore.Module(file("partner.wasm"));
+        if (part("changes"))
+            Damaged.Changes(file("changes.wasm"));
+#if !WASM_NO_GUEST_PLUGINS
         if (part("plugins"))
             Plugins(file);
         if (part("others"))
@@ -36,12 +41,6 @@ static class Program
             Shapes.All(Path.Combine(a[0], "shapes"));
         if (part("offers"))
             Offers(file);
-        if (part("changes"))
-            Damaged.Changes(file("changes.wasm"));
-#if WASM_FAST_JAVASCRIPT && WASM_FAST_LUA && !ENABLE_MONO
-        if (part("fast"))
-            Fast.All(a[0]);
-#endif
         foreach (
             string name in new[]
             {
@@ -68,6 +67,7 @@ static class Program
             Compiled.Kept(name, file(name + ".wasm"));
             Offered.Good(file(name + ".wasm"));
         }
+#endif
         foreach (string name in new[] { "JavaScript", "Lua", "Python" })
         {
             if (!part(name))
@@ -109,6 +109,7 @@ static class Program
         return Checks.Wrong == 0 && Checks.Count > 0 ? 0 : 1;
     }
 
+#if !WASM_NO_GUEST_PLUGINS
     static void Plugins(Func<string, byte[]> file)
     {
         Compiled.Good("Rust", file("rust.wasm"));
@@ -139,4 +140,5 @@ static class Program
         Damaged.Shapes(file("liar.wasm"), file("mute.wasm"));
         Damaged.Starts(file("liar.wasm"));
     }
+#endif
 }

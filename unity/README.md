@@ -20,8 +20,8 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
 - **Event**: a weekend offer in TypeScript with windows, a clock and saved data. Needs the package Unity UI, which a project from the command line does not have; the Console says so then. Runs with *Tiny* too.
-- **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks). When the project has the part *Saved starts* too, the started engine stays on the device, and the second Play goes on from there.
-- **Wasi**: a program that prints, with the WASI of the core or with a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings. Programs that open files need more: [Files of a program](settings.md#files-of-a-program).
+- **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks). When the project has the part *Saved starts* too, the started engine stays on the device, and the second Play goes on from there. Without it one yellow line says so, and the sample runs all the same.
+- **Wasi**: a program that prints. WASI is what such programs ask for the time, random numbers and a place to print. It comes from the core or from a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings, which a new project has. Programs that open files need more: [Files of a program](settings.md#files-of-a-program).
 
 ## Go on
 
@@ -71,6 +71,7 @@ saved.Again = scripts.Use;
 
 *Functions* of the component calls functions of the module without any C#. *Version* is for what the start uses: `SavedStart.VersionOf` makes it of the text of the library, so nobody has to raise a number. When a class with `[Guest]` has other members after an update of the app, `scripts.Use` refuses the state, and the start is a first one by itself. A new module needs no new version, and a damaged file is written again.
 
+- **Without a long frame:** set *Start Milliseconds* to 2 and give the component `Starts` in place of `First`, as in [your first script](first-script.md#without-a-stutter). Another thread reads the state, and the first start is saved when all of it is done. That one frame writes the file.
 - What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
 - Unity does not copy a function, so a copy of a template or prefab has no `First` and no `Again`. Set them in an `Awake` of the same object. A start without `First` has a file of its own.
 - The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
@@ -108,5 +109,4 @@ A C# function may give its result later, such as after a download. It says so wi
 ## What was tried
 
 `unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with each part in and out, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
-own linker and il2cpp at all four stripping levels. The samples Orbit, Offer and Event of a first version ran in the editors 2022.3 and 6000.3, on an iPad, on an Android phone and as WebGL. **What came after that was not tried there**: [the five events of the panel](../tools/scripts/docs/five-events.md), the sample
-JavaScript, saved starts, the plugin for WASI and the repairs of Orbit and Event. [MAC.md](MAC.md) has the steps.
+own linker and il2cpp at all four stripping levels. In a real editor, 6000.3 and 2022.3, the first steps of these pages, the scripts and all five samples [ran in a new project](../docs/research/2026-12-28-a-new-project-in-the-real-editor.md), and an app of it on an Android phone. The [whole trial](../docs/research/2026-12-28-the-last-run-on-two-devices.md), with the five events of the panel, ran on an Android phone, an iPad and in part on an iPhone. **Not tried in a real editor:** what a hand does there with a mouse, such as pulling a file onto a field. [MAC.md](MAC.md) has the steps.
