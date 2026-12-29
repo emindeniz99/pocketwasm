@@ -354,9 +354,10 @@ namespace WasmCore
             if (joining != null && Replaces(f))
                 return;
 #endif
+            Room(128, "functions");
             if (functionCount == Functions.Length)
                 Array.Resize(ref Functions, functionCount * 2);
-            Take(128, "functions");
+            Take(128);
             f.Address = functionCount;
             Functions[functionCount++] = f;
 #if !WASM_NO_JOIN
@@ -367,6 +368,7 @@ namespace WasmCore
 
         internal int AddGlobal(long value)
         {
+            Room(64, "globals");
             if (globalCount == Globals.Length)
             {
                 // The one whose length says when, last.
@@ -375,16 +377,17 @@ namespace WasmCore
 #endif
                 Array.Resize(ref Globals, globalCount * 2);
             }
-            Take(64, "globals");
+            Take(64);
             Globals[globalCount] = value;
             return globalCount++;
         }
 
         internal int AddTable(Table table)
         {
+            Room(64, "tables");
             if (tableCount == tables.Length)
                 Array.Resize(ref tables, tableCount * 2);
-            Take(64, "tables");
+            Take(64);
             tables[tableCount] = table;
             return tableCount++;
         }

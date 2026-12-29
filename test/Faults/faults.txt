@@ -2572,6 +2572,41 @@ Store.cs
 < Room(bytes, "waiting calls"); Array.Resize(ref frames, most * 3 + 3); Take(bytes);
 > Room(bytes, "waiting calls"); Array.Resize(ref frames, most * 3 + 3);
 
+a function has its place before the limit is asked
+Store.cs
+< Room(128, "functions");
+> if (functionCount == Functions.Length) Array.Resize(ref Functions, functionCount * 2); Room(128, "functions");
+
+a global has its place before the limit is asked
+Store.cs
+< Room(64, "globals");
+> if (globalCount == Globals.Length) Array.Resize(ref Globals, globalCount * 2); Room(64, "globals");
+
+a table has its place before the limit is asked
+Store.cs
+< Room(64, "tables");
+> if (tableCount == tables.Length) Array.Resize(ref tables, tableCount * 2); Room(64, "tables");
+
+a memory is a function that the imports give
+Imports.cs
+< if (type == null && !(found is Host))
+> if (false)
+
+one function around another changes a copy of the imports too
+Imports.cs
+< items[one.Key] = new Host(host.Type, next);
+> typeof(Host).GetField("Function").SetValue(host, next);
+
+what is ready goes to another module
+SavedStart.cs
+< if (instance == null || instance.Module != module || given != imports)
+> if (instance == null || given != imports)
+
+what is ready goes to other imports
+SavedStart.cs
+< if (instance == null || instance.Module != module || given != imports)
+> if (instance == null || instance.Module != module)
+
 places for calls that wait are there before the limit is asked
 Store.cs
 < Room(bytes, "waiting calls"); Array.Resize(ref frames, most * 3 + 3); Take(bytes);

@@ -228,6 +228,8 @@ static class Program
             .Add("own", "typed", "il:d", c => 0)
             .Add("own", "any", null, c => 0)
             .Add("own", "memory", new Memory(new Store(), 1))
+            .Add("own", "table", new Table(new Store(), 'r', 1))
+            .Add("own", "global", new Global(new Store(), 'i', 0, true))
             .Add("other", "f", other.Export("f"));
         foreach (
             string one in new[]
@@ -236,7 +238,12 @@ static class Program
                 "typed il: no",
                 "typed yes",
                 "any fff: yes",
-                "memory yes",
+                "memory no",
+                "memory : no",
+                "table no",
+                "table : no",
+                "global no",
+                "global : no",
                 "nothing no",
                 "nothing : no",
             }
@@ -260,6 +267,29 @@ static class Program
                 }
             );
         Same(seen, "own/typed/il:d own/any/any twelve-chars/g/i: ", "each function of C#");
+        // A copy keeps its functions, and what gets others may get more meanwhile.
+        var asks = new Module(new Build().Type("", "i").Add(2, "a", "f", 0, 0).Export("f", 0, 0).Bytes());
+        Imports first = new Imports().Add("a", "f", ":i", c => 1);
+        var copy = new Imports(first);
+        first.Each(
+            (names, was) =>
+            {
+                first.Add("a", "more", ":i", c => 5);
+                return c => was(c) + 1;
+            }
+        );
+        Same(new Instance(asks, first).Call("f") + " " + new Instance(asks, copy).Call("f"), "2 1", "a copy");
+        Same(first.Gives("a", "more") + " " + copy.Gives("a", "more"), "True False", "what came later");
+        string refused = "";
+        try
+        {
+            first.Each((names, was) => null);
+        }
+        catch (ArgumentNullException)
+        {
+            refused = "no function";
+        }
+        Same(refused + new Instance(asks, first).Call("f"), "no function2", "nothing in the place of a function");
         // What an app says of itself: the version of the package first, and a word for each part.
         string[] parts = Module.Parts.Split(' ');
         Same(

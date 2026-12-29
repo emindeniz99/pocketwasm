@@ -4581,6 +4581,24 @@ static class Program
         Check(one.Store.BytesUsed == had, "wrong code a hundred times: " + (one.Store.BytesUsed - had) + " bytes stay");
         run(0, twice);
         Check(one.Store.BytesUsed > had + 1000, "right code counts: " + (one.Store.BytesUsed - had));
+        // Nor does right code for which there is no room. It takes 1038 bytes, and its function 128: it is there with all of them, or with none.
+        Instance usual = one;
+        for (int more = 0, made = 0; more < 3000 || made == 0; more += 40)
+        {
+            Check(more < 100000, "new code never fits");
+            one = new Instance(new Module(module));
+            one = new Instance(new Module(module), null, new Store(new Limits { Bytes = one.Store.BytesUsed + more }));
+            run(0, new byte[] { 0xFF }); // the code of run0 itself
+            had = one.Store.BytesUsed;
+            string end = run(0, twice);
+            long stay = one.Store.BytesUsed - had;
+            made += end == "42" ? 1 : 0;
+            Check(
+                stay >= 1038 + 128 || stay == 0 && end != "42",
+                "new code with " + more + " bytes of room: " + end + ", " + stay + " stay"
+            );
+        }
+        one = usual;
         Check(run(3, new byte[] { 0, 0x10, 0, 0x0B }) == "9", "the functions in the order of the environment");
         Check(run(3, new byte[] { 0, 0x41, 4, 0x10, 1, 0x0B }) == "8", "the second one");
         Check(
@@ -5175,6 +5193,47 @@ static class Program
     }
 #endif
 
+    static void Lists()
+    {
+        // The lists of a store grow only for what the limit lets in.
+        foreach (string list in new[] { "Globals", "tables", "Functions" })
+        {
+            var limits = new Limits();
+            var store = new Store(limits);
+            var asks = new Module(new Build().Type().Add(2, "e", "f", 0, 0).Bytes());
+            Imports gives = new Imports().Add("e", "f", ":", c => 0);
+            FieldInfo field = typeof(Store).GetField(
+                list,
+                BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public
+            );
+            Func<int> length = () => ((Array)field.GetValue(store)).Length;
+            Action add = () =>
+            {
+                if (list == "Globals")
+                    new Global(store, 'i', 1);
+                else if (list == "tables")
+                    new Table(store, 'r', 0);
+                else
+                    new Instance(asks, gives, store);
+            };
+            add(); // with the type, which the others have too
+            int had = length(),
+                refused = 0;
+            for (int i = 0; length() < had * 8; i++)
+            {
+                long bytes = store.BytesUsed;
+                add();
+                long takes = store.BytesUsed - bytes;
+                int was = length();
+                limits.Bytes = store.BytesUsed + takes - 1;
+                refused += End(add) == "Limit" && length() == was ? 1 : -1000;
+                limits.Bytes = 1 << 30;
+                Check(i < 10000, list + " never grows");
+            }
+            Check(refused > had, list + " that grow for what is refused: " + refused);
+        }
+    }
+
     static void Edges()
     {
         Numbers();
@@ -5327,6 +5386,7 @@ static class Program
             );
         }
         Check(waits > 5, "limits that the waiting calls meet first: " + waits);
+        Lists();
         places.Call("f", 0);
         long paid = places.Store.Fuel;
         places.Call("f", 100000);

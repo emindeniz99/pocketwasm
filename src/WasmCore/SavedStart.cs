@@ -57,14 +57,16 @@ namespace WasmCore
             return instance;
         }
 
-        // What Prepare has made, and what it took from the game.
+        // What Prepare has made and with which imports, and what it took from the game.
         Instance ready;
+        Imports given;
         Instance.State had;
 
-        /// <summary>Does ahead what <see cref="Start"/> and <see cref="Continue"/> do with the file, which then have next to nothing to do. It can run on another thread, for no function of the module or of the game runs in it. Until it is done nobody else may use this object, the module, the imports and the store.</summary>
+        /// <summary>Does ahead what <see cref="Start"/> and <see cref="Continue"/> do with the file, which then have next to nothing to do. It can run on another thread, for no function of the module or of the game runs in it. Until it is done nobody else may use this object, the imports and the store. What it has made is for the next start, when that has the same module and the same imports, and goes otherwise.</summary>
         public void Prepare(Module module, Imports imports, Func<Store> store)
         {
             ready = null;
+            given = imports;
             Find(module, imports, store, null);
         }
 
@@ -75,7 +77,8 @@ namespace WasmCore
             NotSaved = null;
             Instance instance = ready;
             ready = null;
-            if (instance == null)
+            // Of another module or for other imports it is not what is asked for.
+            if (instance == null || instance.Module != module || given != imports)
             {
                 Find(module, imports, store, again);
                 instance = ready;

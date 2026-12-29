@@ -2515,6 +2515,37 @@ static class Program
         System.Threading.Thread.Sleep(20);
         Frames(20);
         Is("gone while a thread looks for the file", started + Lines(), "0");
+        // Another module comes instead, at once or over frames, while the thread has the state of the first one or still looks for it.
+        foreach (float milliseconds in new[] { 0, 0.2f })
+            for (int waits = 1; waits < 7; waits++)
+                foreach (int loads in new[] { 1, 3 })
+                {
+                    // Its state is there from the first of the two, and the other module writes over it.
+                    WasmBehaviour b = slow("", 0);
+                    b.gameObject.AddComponent<WasmSavedStart>().FileName = "changes";
+                    goes(b);
+                    b = slow("start", 0.2f);
+                    b.gameObject.AddComponent<WasmSavedStart>().FileName = "changes";
+                    for (int i = 0; i < waits; i++)
+                    {
+                        Frames(1);
+                        System.Threading.Thread.Sleep(5);
+                    }
+                    (b.Asset, b.StartFunction, b.StartMilliseconds) = (Asset("test"), "", milliseconds);
+                    for (int i = 0; i < loads; i++)
+                        b.Load();
+                    goes(b);
+                    Is(
+                        "another module while a thread has the file of the first, "
+                            + milliseconds
+                            + " "
+                            + waits
+                            + " "
+                            + loads,
+                        b.Error + (b.Instance?.Export("begun") != null) + Lines(),
+                        "True"
+                    );
+                }
         // What is wrong before that thread, and when it saves, is told once.
         foreach (string name in new[] { null, "a\0b" })
         {

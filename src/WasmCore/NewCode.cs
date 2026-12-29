@@ -143,7 +143,8 @@ namespace WasmCore
             Store.Within(start, (int)Ints.Min(length, int.MaxValue), memory.Size, "out of bounds memory access");
             Store.Spend(1000 + length * 10 + sees.Count * 4L);
             long bytes = 1000 + length + sees.Count * 16L;
-            Store.Room(bytes, "new code");
+            // With the function that Store.Add counts.
+            Store.Room(bytes + 128, "new code");
             var code = new byte[length];
             memory.Read((int)start, (int)length).CopyTo(code);
             var module = new Module(Module, sees, code);
@@ -157,13 +158,14 @@ namespace WasmCore
             {
                 Fail.Trap("func.new: " + e.Message);
             }
-            // Code that is wrong goes again, and does not count.
-            Store.Take(bytes, "new code");
-            return new Function(Store, Types[type], new Instance(this, module, sees), null)
+            var made = new Function(Store, Types[type], new Instance(this, module, sees), null)
             {
                 Start = 0,
                 End = code.Length,
-            }.Address;
+            };
+            // Only now: code that is wrong, or for which the device has no memory, is gone again.
+            Store.Take(bytes);
+            return made.Address;
         }
     }
 

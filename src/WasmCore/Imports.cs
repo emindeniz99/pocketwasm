@@ -115,10 +115,17 @@ namespace WasmCore
     /// <summary>What a module may import.</summary>
     public sealed class Imports
     {
+        // Nobody changes one: a copy of the imports has the same ones.
         sealed class Host
         {
-            public FuncType Type;
-            public HostFunction Function;
+            public readonly FuncType Type;
+            public readonly HostFunction Function;
+
+            public Host(FuncType type, HostFunction function)
+            {
+                Type = type;
+                Function = function;
+            }
         }
 
         readonly Dictionary<string, object> items = new Dictionary<string, object>(NameHash.Compare);
@@ -133,10 +140,9 @@ namespace WasmCore
         internal Action<Module> Looks;
 #endif
 
-#if !WASM_NO_JOIN
-
-        // What another one has.
-        internal Imports(Imports other)
+#if !WASM_NO_JOIN || !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        /// <summary>A copy: what one of the two gets later, the other one does not have.</summary>
+        public Imports(Imports other)
         {
             if (other == null)
                 return;
@@ -160,11 +166,7 @@ namespace WasmCore
         public Imports Add(string module, string name, string signature, HostFunction function)
         {
             Fail.IfNull(function, nameof(function));
-            items[Key(module, name)] = new Host
-            {
-                Type = signature == null ? null : Letters.Parse(signature),
-                Function = function,
-            };
+            items[Key(module, name)] = new Host(signature == null ? null : Letters.Parse(signature), function);
             return this;
         }
 
@@ -204,7 +206,7 @@ namespace WasmCore
         }
 #endif
 
-        /// <summary>Whether a module that wants this function would get it here. So a game can look before it loads one: a plan of a server says what each plugin wants (samples/live-game). What <see cref="Services"/> and the like add only when a module starts is not known here; <see cref="Module.Parts"/> names it.</summary>
+        /// <summary>Whether a module that wants this function would start with these imports. So also with <see cref="MissingFunctionsTrap"/> or <see cref="AddUnknown"/>, though nobody gives the function then. A game can look before it loads one: a plan of a server says what each plugin wants (samples/live-game). What <see cref="Services"/> and the like add only when a module starts is not known here; <see cref="Module.Parts"/> names it.</summary>
         /// <param name="signature">As for <see cref="Add(string, string, string, HostFunction)"/>. Null: with any.</param>
         public bool Gives(string module, string name, string signature = null)
         {
@@ -215,6 +217,9 @@ namespace WasmCore
 #endif
                     || items.ContainsKey("?" + module);
             FuncType type = found is Host host ? host.Type : (found as Function)?.Type;
+            // A memory, a table or a global of this name is no function.
+            if (type == null && !(found is Host))
+                return false;
             return signature == null || type == null || Letters.Show(type) == signature;
         }
 
@@ -222,7 +227,8 @@ namespace WasmCore
         /// <summary>Puts another function in the place of each one of C# that was given until now: samples/live-game writes down the last calls of a plugin so. change gets module, name and the type, such as "ii:i" or null for any, and then the function.</summary>
         public void Each(Func<string[], HostFunction, HostFunction> change)
         {
-            foreach (var one in items)
+            // change may give something itself, and a copy of these imports keeps what it has.
+            foreach (var one in new List<KeyValuePair<string, object>>(items))
                 if (one.Value is Host host)
                 {
                     // Key made it: 4:gamepay.
@@ -230,7 +236,7 @@ namespace WasmCore
                         colon = 0;
                     while (one.Key[colon] != ':')
                         length = length * 10 + one.Key[colon++] - '0';
-                    host.Function = change(
+                    HostFunction next = change(
                         new[]
                         {
                             one.Key.Substring(colon + 1, length),
@@ -239,6 +245,8 @@ namespace WasmCore
                         },
                         host.Function
                     );
+                    Fail.IfNull(next, nameof(change));
+                    items[one.Key] = new Host(host.Type, next);
                 }
         }
 #endif

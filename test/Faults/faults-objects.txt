@@ -422,12 +422,17 @@ NewCode.cs
 
 new code costs nothing
 NewCode.cs
-< Store.Take(bytes, "new code");
+< Store.Take(bytes);
 > 
+
+new code counts before its function has its place
+NewCode.cs
+< Store.Room(bytes + 128, "new code");
+> Store.Room(bytes, "new code");
 
 new code that is wrong stays counted
 NewCode.cs
-< Store.Room(bytes, "new code");
+< Store.Room(bytes + 128, "new code");
 > Store.Take(bytes, "new code");
 
 an environment names what is not there

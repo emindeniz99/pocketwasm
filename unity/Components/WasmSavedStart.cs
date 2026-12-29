@@ -64,19 +64,24 @@ namespace WasmCore
 
         // Set from Ahead to Make: a store that a file of no use has filled goes to nobody else.
         Func<Store> stores;
+        Imports ahead;
+        Store of; // the store of the load that they are for
 
-        // What can be done on another thread, as an action that asks Unity for nothing.
+        // What can be done on another thread, as an action that asks Unity for nothing. It has imports of its own, for the game may load another module while the thread still looks at them.
         Action Ahead(Module module, Imports imports, Store store)
         {
             Open(store);
             SavedStart one = saved;
             Func<Store> its = stores;
-            return () => one.Prepare(module, imports, its);
+            Imports copy = ahead = new Imports(imports);
+            return () => one.Prepare(module, copy, its);
         }
 
         void Open(Store store)
         {
             var behaviour = GetComponent<WasmBehaviour>();
+            of = store;
+            ahead = null;
             stores = () =>
             {
                 Store s = store ?? behaviour.NewStore();
@@ -111,11 +116,13 @@ namespace WasmCore
         Instance Make(Module module, Imports imports, Store store)
         {
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
-            if (stores == null)
+            // Or what is there is of a load that another one took the place of.
+            if (stores == null || of != store)
                 Open(store);
             Func<Store> its = stores;
             stores = null;
-            Instance instance = saved.Continue(module, imports, its, Again);
+            Instance instance = saved.Continue(module, ahead ?? imports, its, Again);
+            ahead = null;
             var behaviour = GetComponent<WasmBehaviour>();
             behaviour.IsKept = WasSaved = instance != null;
             if (WasSaved)

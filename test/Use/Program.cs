@@ -1713,6 +1713,53 @@ static class Program
             "a state that cannot be saved"
         );
         Same(End(() => new SavedStart(null, 1)), "ArgumentNullException", "no path");
+        Prepared(Path.Combine(cache, "ahead"), module);
+    }
+
+    // What is ready goes to the start that it was made for, and to no other.
+    static void Prepared(string path, Module module)
+    {
+        var mine = new Imports();
+        Func<Store> store = () => new Store();
+        Func<SavedStart> ready = () =>
+        {
+            var s = new SavedStart(path, 1);
+            s.Prepare(module, mine, store);
+            return s;
+        };
+        ready().Start(module, mine, store, x => x.Call("count"));
+        SavedStart one = ready();
+        Instance goes = one.Continue(module, mine, () => throw new InvalidOperationException("it was ready"));
+        Same((goes != null) + " " + one.WasSaved, "True True", "what was ready");
+        Same((one.Continue(module, mine, store) == goes) + "", "False", "it is for one start");
+        // The file is of the first module, so another one finds nothing there.
+        var other = new Module(new Build().Type("", "i").Function(0, null, 0x41, 3).Export("other", 0, 0).Bytes());
+        one = ready();
+        Same((one.Continue(other, mine, store) == null) + " " + one.WasSaved, "True False", "ready for another module");
+        Same(ready().Start(other, mine, store, x => { }).Call("other") + "", "3", "the other module starts");
+        ready().Start(module, mine, store, x => x.Call("count"));
+        // Other imports: they, and not those of before, are what the module gets.
+        var asks = new Module(
+            new Build().Type("", "i").Add(2, "a", "f", 0, 0).Function(0, null, 0x10, 0).Export("g", 0, 1).Bytes()
+        );
+        Imports before = new Imports().Add("a", "f", ":i", c => 1),
+            after = new Imports().Add("a", "f", ":i", c => 2);
+        var s2 = new SavedStart(path + "-asks", 1);
+        s2.Start(asks, before, store, x => { });
+        s2.Prepare(asks, before, store);
+        Same(s2.Continue(asks, after, store).Call("g") + " " + s2.WasSaved, "2 True", "ready with other imports");
+        s2.Prepare(asks, before, store);
+        s2.Prepare(asks, after, store);
+        Same(s2.Continue(asks, after, store).Call("g") + "", "2", "ready twice, and the last one counts");
+        // Refused: the start begins anew, once.
+        s2.Prepare(asks, after, store);
+        int looks = 0;
+        Instance no = s2.Continue(asks, after, store, x =>
+        {
+            looks++;
+            throw new WasmTrap(TrapKind.Unlinkable, "of another game");
+        });
+        Same((no == null) + " " + looks + " " + s2.WasSaved, "True 1 False", "ready, and refused");
     }
 #endif
 
