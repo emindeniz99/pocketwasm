@@ -1,0 +1,13 @@
+engine	from	how	longest frame, median	its worst	frames	all of it
+lua	asset	many frames	8.4	8.6	9.0	75.0
+lua	asset	one frame	9.0	9.7	2.0	16.6
+lua	file	many frames	8.5	8.8	8.0	66.7
+lua	file	one frame	12.7	14.1	2.0	16.5
+lua	kept	many frames	8.4	8.6	4.0	33.3
+lua	kept	one frame	8.4	8.6	2.0	16.6
+quickjs	asset	many frames	8.5	8.5	14.0	116.7
+quickjs	asset	one frame	14.4	15.7	2.0	16.5
+quickjs	file	many frames	8.4	8.5	12.0	100.0
+quickjs	file	one frame	24.1	25.0	2.0	32.5
+quickjs	kept	many frames	8.4	8.5	4.0	33.3
+quickjs	kept	one frame	8.4	8.7	2.0	16.7

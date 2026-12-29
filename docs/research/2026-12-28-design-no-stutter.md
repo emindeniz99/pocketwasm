@@ -34,7 +34,7 @@ The start alone has more in the component, because that drives the engine there.
 
 **What a script in the middle would bring for that 1.6 KB:** `Begin` and `BeginCall` for scripts that stop anywhere. Nothing else may enter the engine then. So others wait in a row, `Run` ends the row first, answers wait, and a stop takes all of it back. It works in three languages, with a model and a random walk, in commit `32d5c3f94`. **My advice: leave it.** A script that works long can write `await game.nextFrame()`, which the page about scripts shows, and then its author sees where others come in. Take it when scripts come from people who will not write that, such as players.
 
-**What is left:** the first start of all writes the kept state in one frame, 2.6 ms on a PC and the disk. In WebGL a file from a server is read and checked in one frame. **On a phone** the longest frame of the first start went [from 86 to 18 ms](2026-12-29-a-start-without-a-stutter-on-a-phone.md).
+**What is left:** the first start of all writes the kept state in one frame, 2.6 ms on a PC and the disk. In WebGL a file from a server is read and checked in one frame. **On a phone** the longest frame of the first start went [from 86 to 18 ms, and on an iPad from 33 to 17](2026-12-29-a-start-without-a-stutter-on-a-phone.md).
 
 ## Measure it on a phone or an iPad
 
