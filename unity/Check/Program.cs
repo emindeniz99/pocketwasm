@@ -2631,11 +2631,15 @@ static class Program
         }
         Is(
             "a folder that is not there",
-            start(1, "none/test")
-                .StartsWith(
-                    first
-                        + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: make the folder first: there is none for "
-                ),
+            // The hint is for whoever writes the game. A finished one has the words of .NET, with the path too.
+            System.Text.RegularExpressions.Regex.IsMatch(
+                start(1, "none/test"),
+                "^"
+                    + System.Text.RegularExpressions.Regex.Escape(
+                        first + "Warning: WebAssembly: test: could not save its start, so the next one takes as long: "
+                    )
+                    + "(make the folder first: there is none for |Could not find a part of the path ).*none/"
+            ),
             true
         );
 #else
