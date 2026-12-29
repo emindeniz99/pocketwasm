@@ -833,9 +833,7 @@ namespace Tests
                 Math.Abs(now - (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds) < 60,
                 l.Name + ", the time: " + now
             );
-            if (l.Name != "Python")
-                return;
-            string clock = "time.monotonic()";
+            string clock = l.Of("performance.now() / 1000", "", "time.monotonic()");
             double before = (double)a.Run(clock);
             System.Threading.Thread.Sleep(20);
             double passed = (double)a.Run(clock) - before;
@@ -858,6 +856,7 @@ namespace Tests
                     l.Name + ", a state with other members"
                 );
                 Anew(l, isRenamed);
+                Anew(l, isRenamed, true);
                 // The same object can start an engine anew, as SavedStart does it then.
                 var engine = new Instance(l.Module, imports);
                 Play.Begin(engine);
@@ -866,7 +865,7 @@ namespace Tests
         }
 
         // What a game does behind Use can say that the state is of no use, also after a script ran. The start begins from the front with the same ScriptHost, and does not end the game at each start.
-        static void Anew(Language l, bool stops)
+        static void Anew(Language l, bool stops, bool two = false)
         {
 #if !WASM_NO_SAVED_START
             string folder = System.IO.Path.Combine(
@@ -879,7 +878,12 @@ namespace Tests
                 for (int i = 0; i < 3; i++)
                 {
                     ScriptHost scripts = new ScriptHost().Give(new Kinds());
-                    int time = i;
+                    int time = i,
+                        looks = 0;
+                    // As after a battery that ended in the middle of saving: the second file goes on where the first was refused.
+                    if (two && i == 1)
+                        foreach (string one in System.IO.Directory.GetFiles(folder, "engine.?"))
+                            System.IO.File.Copy(one, one.EndsWith("0") ? folder + "/engine.1" : folder + "/engine.0");
                     var saved = new SavedStart(folder + "/engine", 1);
                     Exception e = Fails(() =>
                         saved.Start(
@@ -895,6 +899,8 @@ namespace Tests
                             {
                                 scripts.Use(engine);
                                 scripts.Run(l.Of("var x = 1", "x = 1", "x = 1"));
+                                if (looks++ > 0)
+                                    return;
                                 if (time == 1 && stops)
                                     Fails(() =>
                                         scripts.Run(l.Of("while (true) {}", "while true do end", "while True: pass"))
@@ -905,7 +911,7 @@ namespace Tests
                         )
                     );
                     Is(
-                        e == null && saved.WasSaved == (i == 2),
+                        e == null && saved.WasSaved == (i == 2 || two && i == 1),
                         l.Name + ", a state that the game refuses behind Use, " + i + ": " + e
                     );
                     Is(

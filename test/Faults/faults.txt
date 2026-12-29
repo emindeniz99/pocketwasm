@@ -587,8 +587,8 @@ SavedStart.cs
 
 a saved start that does the first part again
 SavedStart.cs
-< if (WasSaved = instance != null) return instance;
-> if (WasSaved = instance != null) { first(instance); return instance; }
+< Instance instance = Continue(module, imports, store, again); if (instance != null) return instance;
+> Instance instance = Continue(module, imports, store, again); if (instance != null) { first(instance); return instance; }
 
 a state from before the first part
 SavedStart.cs
@@ -2669,8 +2669,8 @@ Compiler.cs
 
 a call takes a copy that a jump goes around
 Compiler.cs
-< if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && target != cn && !far && c < 1 << 20)
-> if ((!With.TailCalls || op == Op.Call) && copyAt == cn - 1 && !far && c < 1 << 20)
+< && copyAt == cn - 1 && target != cn && !far && c < 1 << 20
+> && copyAt == cn - 1 && !far && c < 1 << 20
 
 the next copy goes into the call that took one
 Compiler.cs
