@@ -267,10 +267,12 @@ static class Program
                 }
             );
         Same(seen, "own/typed/il:d own/any/any twelve-chars/g/i: ", "each function of C#");
-        // A copy keeps its functions, and what gets others may get more meanwhile.
+        // What gets other functions may get more meanwhile, and a copy keeps its own. Tiny has no copies.
         var asks = new Module(new Build().Type("", "i").Add(2, "a", "f", 0, 0).Export("f", 0, 0).Bytes());
         Imports first = new Imports().Add("a", "f", ":i", c => 1);
+#if !WASM_NO_JOIN || !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         var copy = new Imports(first);
+#endif
         first.Each(
             (names, was) =>
             {
@@ -278,8 +280,10 @@ static class Program
                 return c => was(c) + 1;
             }
         );
-        Same(new Instance(asks, first).Call("f") + " " + new Instance(asks, copy).Call("f"), "2 1", "a copy");
-        Same(first.Gives("a", "more") + " " + copy.Gives("a", "more"), "True False", "what came later");
+        Same(new Instance(asks, first).Call("f") + " " + first.Gives("a", "more"), "2 True", "a function around one");
+#if !WASM_NO_JOIN || !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        Same(new Instance(asks, copy).Call("f") + " " + copy.Gives("a", "more"), "1 False", "a copy");
+#endif
         string refused = "";
         try
         {
