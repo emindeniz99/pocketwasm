@@ -218,7 +218,7 @@ namespace WasmCore
             return signature == null || type == null || Letters.Show(type) == signature;
         }
 
-#if !WASM_NO_LOADER
+#if !WASM_NO_LOADER && !WASM_NO_URL
         /// <summary>Puts another function in the place of each one of C# that was given until now: samples/live-game writes down the last calls of a plugin so. change gets module, name and the type, such as "ii:i" or null for any, and then the function.</summary>
         public void Each(Func<string[], HostFunction, HostFunction> change)
         {
