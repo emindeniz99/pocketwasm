@@ -645,6 +645,11 @@ src/PocketWasm.Guests/ScriptHost.cs
 - if (library == null) return true;
 + if (library == null || isNew) return true;
 
+Collect does nothing
+src/PocketWasm.Guests/ScriptHost.cs
+- Frees(); Rested();
++ Rested();
+
 the sum of the members knows only how many letters they have
 src/PocketWasm.Guests/ScriptHost.cs
 - sum = unchecked((sum ^ bytes[i]) * 16777619);

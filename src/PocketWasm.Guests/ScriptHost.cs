@@ -249,6 +249,27 @@ namespace PocketWasm
             }
         }
 
+        /// <summary>Frees all that scripts have forgotten, now. The engine does it by itself too, at a moment that nobody chose: JavaScript all at once, which takes longer than a frame when scripts hold tables with thousands of rows. Call it where no player sees it, such as behind a loading screen.</summary>
+        /// <exception cref="ScriptError">It took more steps than a call may take.</exception>
+        public void Collect()
+        {
+            Ready();
+            Begin();
+            try
+            {
+                Frees();
+                Rested();
+            }
+            catch (WasmTrap e)
+            {
+                throw Stopped(e);
+            }
+            finally
+            {
+                End();
+            }
+        }
+
         // The name says the form of the bridge. When a byte of it means something else, this becomes guest-2, and an engine of before is refused at its start: tools/forms.py.
         const string Bridge = "guest";
 
