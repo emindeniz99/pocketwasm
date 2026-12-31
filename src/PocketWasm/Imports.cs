@@ -206,7 +206,7 @@ namespace PocketWasm
         }
 #endif
 
-        /// <summary>Whether a module that wants this function would start with these imports. So also with <see cref="MissingFunctionsTrap"/> or <see cref="AddUnknown"/>, though nobody gives the function then, and for a method of a class that is not here, which a module that asks may lack. A game can look before it loads one: a plan of a server says what each plugin wants (samples/live-game). What <see cref="Services"/> and the like add only when a module starts is not known here; <see cref="Module.Parts"/> names it.</summary>
+        /// <summary>Whether a module that wants this function would start with these imports. So also with <see cref="MissingFunctionsTrap"/> or <see cref="AddUnknown"/>, though nobody gives the function then. A game can look before it loads one: a plan of a server says what each plugin wants (samples/live-game). What <see cref="Services"/> and the like add only when a module starts is not known here; <see cref="Module.Parts"/> names it.</summary>
         /// <param name="signature">As for <see cref="Add(string, string, string, HostFunction)"/>. Null: with any.</param>
         public bool CanImport(string module, string name, string signature = null)
         {
@@ -215,8 +215,7 @@ namespace PocketWasm
 #if WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
                     || module == "guest" && name == "again"
 #endif
-                    || items.ContainsKey("?" + module)
-                    || IsOfNobody(module, name);
+                    || items.ContainsKey("?" + module);
             FuncType type = found is Host host ? host.Type : (found as Function)?.Type;
             // A memory, a table or a global of this name is no function.
             if (type == null && !(found is Host))
@@ -270,16 +269,6 @@ namespace PocketWasm
             return Key(one.Module, isMethod ? "[method]" + name.Substring(8) : name);
         }
 
-        // A method of a class that is not here. Nobody can have such an object, so nobody can call it: who asks for what gives the object has asked enough.
-        bool IsOfNobody(string module, string name)
-        {
-            const string drop = "[resource-drop]";
-            name = name.Split('.')[0];
-            if (name.StartsWith("[method]", StringComparison.Ordinal))
-                name = drop + name.Substring(8);
-            return name.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(module, name));
-        }
-
         // made: whether it is a new function for this instance alone.
         internal Extern Find(Store store, Item wanted, Module module, out bool made)
         {
@@ -330,7 +319,13 @@ namespace PocketWasm
                 if (says == 3)
                 {
                     // What a module asks for may be missing. What it calls and never asks for, it needs.
-                    bool isOfNobody = IsOfNobody(wanted.Module, wanted.Name);
+                    // But a method of a class that is not here nobody can call, for nobody can have such an object: who asks for what gives it has asked enough.
+                    const string drop = "[resource-drop]";
+                    string of = wanted.Name.Split('.')[0];
+                    if (of.StartsWith("[method]", StringComparison.Ordinal))
+                        of = drop + of.Substring(8);
+                    bool isOfNobody =
+                        of.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(wanted.Module, of));
                     // For each function that is missing. A list of the questions, made once, was 300 bytes more in the app.
                     store.Spend(module.Imports.Length * 16L);
                     foreach (Item one in module.Imports)

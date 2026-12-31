@@ -2959,13 +2959,13 @@ Imports.cs
 
 asks: a method may be missing in a class that the app has
 Imports.cs
-< return name.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(module, name));
-> return name.StartsWith(drop, StringComparison.Ordinal);
+< of.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(wanted.Module, of));
+> of.StartsWith(drop, StringComparison.Ordinal);
 
 asks: what makes an object of a class that is not here may be missing
 Imports.cs
-< if (name.StartsWith("[method]", StringComparison.Ordinal)) name = drop + name.Substring(8);
-> name = drop + name.Substring(name.IndexOf(']') + 1);
+< if (of.StartsWith("[method]", StringComparison.Ordinal)) of = drop + of.Substring(8);
+> of = drop + of.Substring(of.IndexOf(']') + 1);
 
 asks: a search for a question costs nothing
 Imports.cs
@@ -2981,8 +2981,3 @@ asks: a module whose missing functions give -52 gets that for a question
 Imports.cs
 < its != null ? (items
 > its != null && !items.ContainsKey("?" + wanted.Module) ? (items
-
-asks: a game that looks before it loads one does not hear of a new class
-Imports.cs
-< || IsOfNobody(module, name);
-> ;

@@ -3,7 +3,7 @@
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 dotnet build "$here/.." -c Release -v q -nologo -clp:NoSummary -o "$out/run" > "$out/log" || { cat "$out/log"; exit 1; }
-wasm-tools parse "$here/plugin.wat" -o "$out/plugin.wasm"; cp "$here"/shop.* "$here/../../../unity/Samples/Wasi/Resources/greeting.wasm" "$out/"
+wasm-tools parse "$here/plugin.wat" -o "$out/plugin.wasm"; wasm-tools parse "$here/asks.wat" -o "$out/asks.wasm"; cp "$here"/shop.* "$here/../../../unity/Samples/Wasi/Resources/greeting.wasm" "$out/"
 cd "$out" || exit 1
 while IFS= read -r line; do
   read -ra words <<< "$line"; echo "\$ run $line"; dotnet run/run.dll "${words[@]}"; echo "($?)"
@@ -16,6 +16,7 @@ plugin.wasm forever -steps 2
 plugin.wasm add 2
 plugin.wasm add 2 x
 plugin.wasm nope
+asks.wasm play
 greeting.wasm _start
 shop.js price 7
 shop.js breaks Ada

@@ -1345,6 +1345,12 @@ static class Program
         Same(call(old(), "gift"), none + "gift" + first, "a call without a look at the answer");
         Same(call(old(), "point"), none + "a.b" + first, "one whose name has a point");
         Same(call(old(), "hit"), none + "[method]boss-object.hit" + first, "a method of a class that is not here");
+        // Somebody gave the class another name, and what gives the object stayed.
+        Same(
+            call(old().Add("own", "boss", ":i", c => 7), "guarded"),
+            none + "[method]boss-object.hit" + first,
+            "an object of a class with another name here"
+        );
         // The answer is that of the start.
         Imports later = old();
         var early = new Instance(module, later);
@@ -1421,25 +1427,12 @@ static class Program
             new Build().Type("", "i").Add(2, "own", "HAS-m", 0, 0).Add(2, "own", "m", 2, 0, 1).Bytes()
         );
         Begins(End(() => new Instance(memory, old())), unknown + "m", "only a function may be missing");
-        // A game that looks before it loads one.
-        foreach (
-            string one in new[]
-            {
-                "[method]boss-object.hit yes",
-                "[resource-drop]boss-object yes",
-                "[method]hero.fly no",
-                "[method]hero no",
-                "[method] yes",
-                "[static]boss-object.make no",
-                "boss-object.hit no",
-                "gift no",
-            }
-        )
-            Same(
-                old().Add("own", "[resource-drop]hero", "i:", c => 0).CanImport("own", one.Split(' ')[0], ":"),
-                one.EndsWith("yes"),
-                "gives " + one
-            );
+        // A game that looks before it loads one hears what it gives, and samples/live-game thinks of the rest.
+        Same(
+            old().CanImport("own", "[method]boss-object.hit") || old().CanImport("own", "HAS-gift", ":i"),
+            false,
+            "what nobody gives"
+        );
         // The module chooses how many are missing and how many it asks for.
         var many = new Build().Type("", "i");
         for (int i = 0; i < 2000; i++)
