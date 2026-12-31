@@ -1,0 +1,56 @@
+BEGIN 6000.6.7f1, motorola moto g play - 2024, ARM64 FP ASIMD AES, debug False
+scripts COLD: engine read 29.3, started 33.2, five scripts as text 794 | started file read 29.4, started 6.23, first script 9.75 ms, gives function function
+scripts again: engine read 21.5, started 14.7, five scripts as text 768 | started file read 28.9, started 6.26, first script 9.55 ms, gives function function
+scripts again: engine read 21.3, started 13.8, five scripts as text 771 | started file read 28.8, started 6.40, first script 9.74 ms, gives function function
+scripts again: engine read 21.3, started 14.4, five scripts as text 769 | started file read 29.0, started 6.00, first script 9.80 ms, gives function function
+scripts again: engine read 21.3, started 14.1, five scripts as text 770 | started file read 29.0, started 6.54, first script 9.84 ms, gives function function
+scripts again: engine read 21.3, started 14.6, five scripts as text 771 | started file read 29.0, started 5.85, first script 9.40 ms, gives function function
+calls game.add(2, 3): 6.65 us, best 6.63, 585 steps, 11.4 ns a step
+calls game.hero.heal(1): reads hero, calls heal, lets hero go: 20.4 us, best 20.4, 1538 steps, 13.3 ns a step
+calls hero.heal(1), with hero in a variable: 6.53 us, best 6.52, 581 steps, 11.2 ns a step
+calls n.text = 'line 12': 9.01 us, best 8.98, 720 steps, 12.5 ns a step
+calls n.visible = true: 6.58 us, best 6.55, 570 steps, 11.5 ns a step
+calls n.place(1.5, 2): 6.64 us, best 6.62, 587 steps, 11.3 ns a step
+calls game.part(5).text = 'line 12': 21.2 us, best 21.1, 1527 steps, 13.9 ns a step
+calls 100 texts in one call: 253 us, best 249, 24071 steps, 10.5 ns a step
+calls 100 records of three fields in one call: 1899 us, best 1874, 162189 steps, 11.7 ns a step
+calls 200 numbers as a list: 178 us, best 168, 19184 steps, 9.27 ns a step
+calls 200 numbers as the bytes of a Float32Array: 9.61 us, best 9.50, 978 steps, 9.82 ns a step
+calls a list asks for 12 rows: 638 us, best 631, 44679 steps, 14.3 ns a step
+calls one row of a table that C# keeps, as JSON: 192 us, best 190, 14333 steps, 13.4 ns a step
+calls C# calls tick: 10.5 us, best 10.3, 689 steps
+calls C# calls drag: 11.2 us, best 11.1, 752 steps
+calls C# calls fire: 36.8 us, best 36.5, 2612 steps
+calls C# calls row: 53.2 us, best 52.2, 3701 steps
+window parts and functions kept: first 5.13, then 4.57 ms, 329857 steps
+window parts fetched anew, functions forgotten: first 10.7, then 10.5 ms, 767662 steps
+window parts fetched anew, no function forgotten: first 9.79, then 9.00 ms, 644349 steps
+window 100 texts in one call: first 2.47, then 1.53 ms, 123444 steps
+window 100 records in one call: first 5.29, then 4.18 ms, 345298 steps
+tables 1000 rows, 112 KB: JSON.parse 182 ms, 13987304 steps
+tables 1000 rows: first Collect() 5.69 ms, 700671 steps
+tables 1000 rows: Collect() again 5.57 ms
+tables 1000 rows, frames with 40 circles: mean 0.71 ms, the one with most steps 18.5 ms (2163701), the longest 19.2 ms, 11.0 ns a step
+tables 1000 rows, the same with Collect() every 1,500: mean 0.70 ms, the one with most steps 18.6 ms (2162104), the longest 18.7 ms, 11.0 ns a step
+tables 1000 rows, frames without circles: mean 1.69 ms, the one with most steps 2.11 ms (143820), the longest 2.34 ms, 12.5 ns a step
+tables 1000 rows, Lua: load 192 ms, 16000440 steps
+tables 1000 rows, Lua, frames with 40 circles: mean 0.79 ms, the one with most steps 7.27 ms (763277), the longest 7.34 ms, 11.6 ns a step
+tables 5000 rows, 578 KB: JSON.parse 867 ms, 70956085 steps
+tables 5000 rows: first Collect() 25.0 ms, 3126791 steps
+tables 5000 rows: Collect() again 25.4 ms
+tables 5000 rows, frames with 40 circles: mean 0.70 ms, the one with most steps 113 ms (12945384), the longest 113 ms, 11.0 ns a step
+tables 5000 rows, the same with Collect() every 1,500: mean 0.71 ms, the one with most steps 82.5 ms (9483011), the longest 82.5 ms, 11.0 ns a step
+tables 5000 rows, frames without circles: mean 1.67 ms, the one with most steps 2.14 ms (141574), the longest 2.96 ms, 12.5 ns a step
+tables 5000 rows, Lua: load 946 ms, 81035317 steps
+tables 5000 rows, Lua, frames with 40 circles: mean 0.81 ms, the one with most steps 7.58 ms (799049), the longest 7.63 ms, 11.6 ns a step
+tables 25000 rows, 2962 KB: JSON.parse 4267 ms, 351774919 steps
+tables 25000 rows: first Collect() 124 ms, 15261062 steps
+tables 25000 rows: Collect() again 126 ms
+tables 25000 rows, frames with 40 circles: mean 0.69 ms, the one with most steps 497 ms (57485117), the longest 497 ms, 11.1 ns a step
+tables 25000 rows, the same with Collect() every 1,500: mean 0.54 ms, the one with most steps 0.55 ms (47036), the longest 1.89 ms, 12.0 ns a step
+tables 25000 rows, frames without circles: mean 1.65 ms, the one with most steps 2.08 ms (140974), the longest 2.08 ms, 12.5 ns a step
+tables 25000 rows, Lua: load 4696 ms, 404237370 steps
+tables 25000 rows, Lua, frames with 40 circles: mean 0.79 ms, the one with most steps 13.5 ms (1474020), the longest 13.5 ms, 11.8 ns a step
+memory quickjs: 60,000 rows made in 3853 ms; the engine held 18.4 MB, after Collect() 0.44; the process 188, with the rows 208, after Collect() 208, after ten collections of C# 189 MB; the first Collect() 0.88 ms, one more 0.95
+memory lua: 60,000 rows made in 3802 ms; the engine held 21.5 MB, after Collect() 0.31; the process 187, with the rows 210, after Collect() 210, after ten collections of C# 188 MB; the first Collect() 329 ms, one more 2.57
+END
