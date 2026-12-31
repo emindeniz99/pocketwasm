@@ -110,7 +110,7 @@ scripts.Failed += e => Console.WriteLine("failed: " + e.Message + "\n" + e.Calls
 
 var engine = new Module(File.ReadAllBytes(args[0]));
 var instance = new Instance(engine, scripts.AddTo(new Imports()), new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 }));
-instance.Call("_initialize");
+if (instance.Export("_initialize") != null) instance.Call("_initialize");   // an engine that has started already has none
 scripts.Start(instance);
 scripts.Checkpoint();   // where a script that never ends takes the engine back to
 
@@ -140,8 +140,9 @@ not enough gold
 - **[Scripts in full](script-host.md)** has errors, limits, numbers, a saved start and files that type your scripts in an editor.
 - **[One class for every guest](guests.md)** has all types that a class can use. The same class serves plugins in Rust, C, C++, Go and Kotlin.
 - **[A new version](new-version.md)** of a script while the old one still waits for the player: an engine for each, and the state goes from one to the other.
+- **A press, a timer, a drag:** a script cannot give your game a function, but a number for one. [One function for all that happens](script-host.md#one-function-for-all-that-happens), from the first day.
 - **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Checkpoint()`.
-- **A library of yours that takes long to load** loads once on your computer, and the game begins behind it: [tools/started](../tools/started/README.md). On the device do it with [a saved start](script-host.md#save-the-start).
+- **A library of yours that takes long to load** loads once on your computer, and the game begins behind it: [many scripts in a file that has started](script-host.md#many-scripts-in-a-file-that-has-started). On the device do it with [a saved start](script-host.md#save-the-start).
 - **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [your first script](../unity/first-script.md).
 - **Scripts of others,** such as of players: an engine and a store for each, and a class with what they may do. [Plugins of others](plugins-of-others.md).
 

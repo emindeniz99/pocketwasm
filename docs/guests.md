@@ -116,7 +116,7 @@ A type with `[Guest]` is `partial`, stands in no other type and is not generic. 
 
 **A method called `Then`** needs another name for guests, `[Guest("next")]`: `await` in JavaScript asks each object for `then` and calls it.
 
-**Not there:** delegates and events, dictionaries, `Span`, static members, generics, `ref` and `out`, indexers, and enums with `[Flags]`. For an event, give guests a method that asks, or call a function of the script from C#.
+**Not there:** delegates and events, dictionaries, `Span`, static members, generics, `ref` and `out`, indexers, and enums with `[Flags]`. For an event, give guests a method that asks, or let scripts give [a number for a function](script-host.md#one-function-for-all-that-happens).
 
 ## Leave room for later
 

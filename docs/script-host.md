@@ -7,9 +7,12 @@
 | what `Run` and `Call` give, and how numbers come over | [Run and call](#run-and-call) |
 | what happens with a mistake in a script, or one that never ends | [Errors and limits](#errors-and-limits) |
 | how a script waits for the player | [Answers that come later](#answers-that-come-later) |
+| how a press or a timer reaches a script | [One function for all that happens](#one-function-for-all-that-happens) |
 | how your editor knows the game's functions | [In an editor](#in-an-editor) |
 | how to start without a long frame | [Start over many frames](#start-over-many-frames) |
-| how to start faster | [Save the start](#save-the-start) |
+| how to start faster | [Save the start](#save-the-start), [many scripts in a file that has started](#many-scripts-in-a-file-that-has-started) |
+| how to load new scripts without closing the app | [Begin the scripts anew](#begin-the-scripts-anew) |
+| why a frame is late now and then: large tables, and `Collect()` | [Large tables](#large-tables) |
 | which engine to take | [The three engines](#the-three-engines) |
 | how fast scripts are | [How fast scripts are](#how-fast-scripts-are) |
 | what is special in Python | [Python](#python) |
@@ -19,7 +22,8 @@
 ```csharp
 var scripts = new ScriptHost().Add(game);
 var engine = new Instance(module, scripts.AddTo(new Imports())); // the engines ask for nothing else
-engine.Call("_initialize"); // not for Python, which comes started
+if (engine.Export("_initialize") != null)
+    engine.Call("_initialize"); // a file that has started, such as Python's, has none
 scripts.Start(engine);
 
 scripts.Run(File.ReadAllText("shop.lua"), "shop.lua");
@@ -60,7 +64,7 @@ What your class did stays done. A script that keeps "has the reward" in a variab
 What scripts or their engine do wrong is never another exception than these two:
 
 - **`ScriptError`** out of `Run`, `Call` and `Update`: an error of a script, a stop, scripts that hold more than `MaxObjects` objects of your game, also when it is your call that gives one more, and each script after a stop without `Checkpoint()`.
-- **`WasmTrap`** out of `Start` and `StartRestored`: a file that is no script engine, or a state of another version of your game. `Start` with another instance works after such a `StartRestored`.
+- **`WasmTrap`** out of `Start`, `StartFor` and `StartRestored`: a file that is no script engine, or an engine that was started for another version of your game. `Start` with another instance works after that one.
 
 An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#, such as a script before `Start`.
 
@@ -69,6 +73,53 @@ An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#
 A method of your class that gives a `Task<T>` is a question to the player or the server. JavaScript and Python write `await game.ask("Heal?", ["yes", "no"])`, in Lua the plain call waits. The game goes on meanwhile, and sets the result of the task when the player has pressed. `scripts.Update()` in each frame then takes the script on.
 
 **Answers come in the order of the questions,** as many in one `Update` as have used the steps of one call, the store's `Fuel`. The others come in the next frames. An answer that begins always gets the steps of a whole call, so a frame can have up to twice as many.
+
+## One function for all that happens
+
+**A script cannot give a function to your game:** *a function cannot go to the game*. For one answer give a `Task`. For what happens many times, such as a press or a drag, the script keeps its functions under numbers, and your method takes the number:
+
+```csharp
+[Guest("buttons")]
+public sealed partial class Buttons
+{
+    readonly Dictionary<string, int> heard = new Dictionary<string, int>();
+    readonly ScriptHost scripts;
+    public Buttons(ScriptHost scripts) => this.scripts = scripts;
+
+    public void OnPress(string button, int number) => heard[button] = number;
+
+    [GuestHidden]
+    public void Pressed(string button) // your buttons call this
+    {
+        if (heard.TryGetValue(button, out int number))
+            scripts.Call("fire", number, button);
+    }
+}
+```
+
+```js
+const functions = new Map()
+let last = 0
+const on = f => { functions.set(++last, f); return last }
+const off = number => functions.delete(number)
+globalThis.fire = (number, ...values) => functions.get(number)?.(...values)
+
+buttons.onPress('buy', on(name => console.log(name + ' was pressed')))
+```
+
+```lua
+local functions, last = {}, 0
+function on(f) last = last + 1 functions[last] = f return last end
+function off(number) functions[number] = nil end
+function fire(number, ...) if functions[number] then functions[number](...) end end
+
+buttons.onPress("buy", on(function(name) print(name .. " was pressed") end))
+```
+
+- **It has to be there from the first day.** A method that takes no number and gives no `Task` can report nothing later, and no download changes that.
+- **One press costs about 30 µs** on a cheap phone. A drag that calls a function of the script by its name costs 10.
+- **`off` when a window closes,** or its functions and all that they hold stay.
+- **`Call` throws** when the function has a mistake: catch the `ScriptError` where your button calls. Behind a stop the script has forgotten the numbers since `Checkpoint()`, and `fire` does nothing for them.
 
 ## In an editor
 
@@ -187,6 +238,65 @@ if (engine == null)
 
 A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.StartRestored` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.StartRestored(Instance.FromState(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held. Later they mean nobody: each use is a trap, for the next game goes on counting where the state ended. So save it while `host.Objects` is 0.
 
+## Many scripts in a file that has started
+
+An engine reads scripts anew at each start of the game, and it cannot do that in pieces. [tools/started](../tools/started/README.md) reads them once, on your computer, and writes an engine that has them. **`Start` and `StartFor` see by themselves that an engine has started,** so the same C# takes `quickjs.wasm` today and such a file from your server next year.
+
+| Five scripts in JavaScript, 455 KB | As text | In a file that has started |
+|---|---:|---:|
+| the start and the scripts, a cheap phone, calculated | 0.7 to 0.9 s | not tried there |
+| the same on a PC, .NET | 236 ms | 1 ms |
+| to read and check the file there | 6 ms | 7 ms |
+| the download, with Brotli | 258 KB for the engine once, 123 KB for the scripts | 692 KB, and again for each new version |
+| memory of the engine | 3.1 MB | 3.1 MB, and the file of 2.8 MB beside it |
+
+100 KB of JavaScript take 0.2 to 0.3 seconds of that phone, 100 KB of Lua 0.2. Below that send text. [How it was measured](research/2026-12-31-scripts-of-a-whole-game.md)
+
+1. **For each app that you release** write down what its classes are, in a test or in the editor, and keep the file:
+
+```csharp
+File.WriteAllBytes("app-2.1.start", new ScriptHost().Add(game).Beginning());
+```
+
+2. **Make the engine** with your scripts, in their order. They may define what they like, and call nothing of the game while they load:
+
+```sh
+node out/start.mjs quickjs.wasm -o scripts.wasm --with out/scripts.mjs -- app-2.1.start library.js shop.js events.js
+```
+
+3. **Send it** as any other module. [The kit for a live game](live-game.md#all-your-scripts-as-one-plugin) gives it versions, some players first, and a way back.
+
+**One file fits one set of members.** Scripts know each member by a number. In an app with other members `Start` ends in a `WasmTrap`: *the engine was started for another version of the game*. So make a file for each app that is out, with its `.start` file.
+
+**Chance stands still while the file is made,** and `Math.random()` gives each player the same numbers then. Give scripts a function of the game for it.
+
+## Begin the scripts anew
+
+For new scripts, for another account or another language you need no new app and no new scene. Take a new `ScriptHost`, a new `Instance` of the same `Module`, and start it.
+
+**Unity knows nothing of that.** What the old scripts showed stays on the screen: windows, sounds, and presses that still call the old engine. The same is true after a stop that takes the engine back to `Checkpoint()`. So write one function in your game that takes all of it away, from the first day:
+
+- **Keep a list in your class with `[Guest]`** of all that scripts made, and close and destroy it there.
+- **An answer on its way comes to nobody.** A purchase that ends now has to be in C#, where the new scripts ask for it.
+- **Only then start the new engine,** and let its scripts open what the player should see.
+
+## Large tables
+
+**Keep tables with thousands of rows in C#,** and give scripts one row: `string Row(string table, int id)`, as JSON, takes 0.2 ms of a cheap phone. In JavaScript the whole table costs this, on the same phone and calculated:
+
+| Rows with eight fields, as JSON | 1,000, 112 KB | 5,000, 578 KB | 25,000, 3 MB |
+|---|---:|---:|---:|
+| to read it | 0.2 s | 0.9 s | 4.6 s |
+| memory | 0.8 MB | 3.7 MB | 19 MB |
+| one collection of all that is forgotten | 9 ms | 41 ms | 0.2 s |
+| the worst of 20,000 frames that make 40 circles each | 29 ms | 0.2 s | 0.8 s |
+
+**QuickJS collects all at once,** in one frame, when its memory has grown by half. It needs that only for circles, things that point at each other: 20,000 frames without them had no such moment. Lua reads as slowly and collects in small steps, 19 ms at worst.
+
+**`scripts.Collect()` does it when you say so.** Call it behind your loading screen, and after a large window closed. It puts the next one off and does not end them: a script that makes circles in each frame fills half of a small memory in seconds.
+
+**It also gives free memory back,** which the engine otherwise keeps for ever. After 60,000 rows that no script needs any more QuickJS holds 0.4 MB in place of 18, and Lua 0.3 in place of 21. `Memory.BytesHeld` of the instance falls at once, and the app's memory after some collections of C#. When a script keeps a few of the rows, nearly nothing comes back: memory goes in pages of 64 KB, and each has something in it. Python does not do this.
+
 ## The three engines
 
 QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plugins/guests/engines/LICENSES.md) for the credits of your game. `plugins/guests/build.sh` made them, and makes Python, on Linux x64: on Windows take WSL for that, on a Mac a container.
@@ -220,6 +330,18 @@ The busy functions of the engines as C# of the game were [tried, and are not in 
 | C# calls a function of the script | 1.7 µs | 3.2 µs |
 
 A record costs as much as four to eleven calls with numbers, for each field crosses with its name. In a loop, give numbers.
+
+**Keep objects of the game in a variable.** `game.hero.heal(1)` is three calls: the script fetches `hero`, calls `heal`, and gives `hero` back. On a Moto G Play that line takes 20 µs, and `hero.heal(1)` 6 to 8.
+
+| A window with 100 parts opens, JavaScript on that phone, calculated | |
+|---|---:|
+| text, picture, place and visible for each, the parts kept from the first time | 4 ms |
+| the same, each part fetched anew, with a function for its press | 9 ms |
+| `setTexts(texts)`: 100 texts in one call | 2 ms |
+| a list that asks the script for the 12 rows in sight | 0.6 ms |
+| 200 numbers as a list; as the bytes of a `Float32Array` | 0.25 ms; 13 µs |
+
+A frame at 60 a second has 16.7 ms, and Unity's own work for a window comes on top. For what moves, tell your game once where it goes and how long it takes, and do not call it in each frame.
 
 ## Python
 

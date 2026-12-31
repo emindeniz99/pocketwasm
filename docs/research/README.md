@@ -11,6 +11,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [The new names and the open doors on devices](2026-12-31-new-names-and-open-doors-on-devices.md)
 - [On an iPhone](2026-12-31-on-an-iphone.md)
 - [The same script as text and compiled](2026-12-31-scripts-as-text-or-compiled.md)
+- [When a whole game is made of scripts](2026-12-31-scripts-of-a-whole-game.md)
 - [The engine as one file: Java, Node and Cloudflare](2026-12-31-the-engine-as-one-file.md)
 - [The games made of scripts in a real Unity, in the browser](2026-12-31-the-games-in-a-real-unity.md)
 - [The same plugin on a server: Java, Node and Cloudflare](2026-12-31-the-same-plugin-on-a-server.md)

@@ -62,6 +62,11 @@ namespace ManyFrames
     //@ docs/script-host.md: [Guest("stage")]
 }
 
+namespace Happens
+{
+    //@ docs/script-host.md: [Guest("buttons")]
+}
+
 namespace OneClass
 {
     using EventSample;
@@ -409,6 +414,8 @@ static class Pages
                 starts += KeptScripts(game, module, Path.GetFullPath("scripts.kept"), library).Result + " ";
             Is("a saved start over many frames", starts, "42 first 42 kept ");
             Is("a script that waits for the next frame", Waits(module), "10 10000");
+            Is("a press reaches a function in JavaScript", Presses("quickjs.wasm", "fire.js"), "buy was pressed");
+            Is("a press reaches a function in Lua", Presses("lua.wasm", "fire.lua"), "buy was pressed");
             var events = new OneClass.Events(new OneClass.Screens());
             string code =
                 "return tostring(events:has('openScreen')) .. tostring(events:has('language')) .. tostring(events:openScreen('shop', '')) .. tostring(pcall(events.language, events))";
@@ -444,6 +451,21 @@ static class Pages
         return said == "the shop is open, you have 100 gold|one sword, 70 gold left|no castle: not enough gold"
             ? (frames > 3) + ""
             : said + made.Error;
+    }
+
+    static string Presses(string file, string script)
+    {
+        var scripts = new ScriptHost();
+        var buttons = new Happens.Buttons(scripts);
+        string said = "";
+        scripts.Printed += line => said += line;
+        var engine = new Instance(new Module(Bytes(file)), scripts.Add(buttons).AddTo(new Imports()));
+        engine.Call("_initialize");
+        scripts.Start(engine);
+        scripts.Run(File.ReadAllText(script), script);
+        buttons.Pressed("sell");
+        buttons.Pressed("buy");
+        return said;
     }
 
     static string Waits(Module module)
