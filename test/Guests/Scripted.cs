@@ -96,6 +96,7 @@ namespace Tests
         public static void All(Language l)
         {
             Values(l);
+            NoNumber(l);
             Errors(l);
             Later(l);
             Objects(l);
@@ -815,6 +816,26 @@ namespace Tests
                 "for i = 1, 200 do local c = coroutine.create(function() kinds.ask('no', {}) end) coroutine.resume(c) pcall(coroutine.resume, c) end"
             );
             Same(play.Kinds.Asked.Count, 200, l.Name + ", questions that a script gave up");
+        }
+
+        // 0/0 has a sign on x64 and none on ARM64, so this has both: a server and a phone write the same text.
+        static void NoNumber(Language l)
+        {
+            Same(
+                new Play(l).Scripts.Run(
+                    l.Of(
+                        "{ const x = Infinity - Infinity; [x, -x, `${x}`, (-x).toFixed(1)].join(' ') }",
+                        "local x, t = math.huge - math.huge, {} for _, how in ipairs { '%s', '%f', '%5.1f', '%.14g', '%E', '%a' } do t[#t + 1] = how:format(x) t[#t + 1] = how:format(-x) end return table.concat(t, ' ') .. (x .. '') .. (-x .. '')",
+                        "x = float('inf') - float('inf')\nf'{x} {-x} {x:.1f} {-x:.1f} ' + '%f' % -x"
+                    )
+                ),
+                l.Of(
+                    "NaN NaN NaN NaN",
+                    "nan nan nan nan   nan   nan nan nan NAN NAN nan nannannan",
+                    "nan nan nan nan nan"
+                ),
+                l.Name + ", what is no number, as text"
+            );
         }
 
         // The engines have the time and the start of their random numbers from ScriptHost, and ask nobody else.

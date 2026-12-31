@@ -177,7 +177,7 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
+| Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org, with [three lines of ours](../plugins/guests/lua.patch) | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
 | File | 813 KB, 308 zipped | 276 KB, 108 zipped | 8,621 KB, 2,994 zipped |
 | Parts of the core that it needs | none | none | none |
 | Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |

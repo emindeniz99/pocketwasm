@@ -22,6 +22,7 @@ There is no release yet. The first one will have:
 - [A page](tools/page/README.md) on which anybody tries a script or a plugin in the browser, with the event panel in the same folder. `tools/run` also writes lists and objects that a script gives.
 - `Save()` asks for the room of the state once. It took up to five times as much before: 83 MB for a state of 17.
 - `Seed` and `Clock` of `ScriptHost`, and `Seed` of the scripts of events: with the same two, the same calls and the same answers a script does the same again. [So a server can check what a player did](docs/script-host.md#run-it-again-on-a-server).
+- A number that is none is the text `nan` in Lua on each device. A PC wrote `-nan` for `0/0` and a phone `nan`, so a server that compared the two texts found a difference.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
 - An engine for scripts starts without a long frame: `scripts.StartFor(engine, 2, library)` goes on for 2 milliseconds and says whether it is done. In Unity set *Start Milliseconds Per Frame* of the component, which spreads the start over frames and reads the file on another thread, and `StartStep`. [Without a stutter](unity/first-script.md#without-a-stutter). `SavedStart` has `Preload`, `Restore` and `Save` for the same.
 - A *Start Function* that calls `Load()` no longer takes the place of the module that this starts.

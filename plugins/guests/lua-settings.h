@@ -9,6 +9,8 @@
 #define lua_writeline() ((void)0)
 #define lua_writestringerror(s, p) ((void)(s), (void)(p))
 #define lua_getlocaledecpoint() '.'
+// 0/0 has a sign on x64 and none on a phone, and printf writes it: a server would say -nan where the phone said nan. So it goes before the number becomes text: lua.patch.
+static inline double plain(double n) { return n == n ? n : __builtin_fabs(n); }
 #define abort() __builtin_trap()
 // The start of math.random and of the order in tables.
 __attribute__((import_module("guest"), import_name("seed"))) unsigned int guest_seed(void);

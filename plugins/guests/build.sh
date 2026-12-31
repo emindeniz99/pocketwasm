@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # build.sh quickjs OUT.wasm [BRIDGE.c]: QuickJS-ng 0.18.0 with quickjs.patch, which makes scripts twice as fast here, and quickjs.c.
-# build.sh lua OUT.wasm: Lua 5.5.1 from lua.org with lua.c.
+# build.sh lua OUT.wasm: Lua 5.5.1 from lua.org with lua.patch, which gives a number that is none the same text on each device, and lua.c.
 # build.sh python OUT.wasm: CPython 3.15.3 with python.c, started: python/build.sh, some minutes the first time.
 # Brings its tools and sources, each by its hash: tools.sh.
 set -euo pipefail
@@ -16,10 +16,11 @@ case "${1:-}" in
     "$BINARYEN/wasm-opt" "$work/one.wasm" --duplicate-function-elimination --memory-packing --strip-producers --enable-bulk-memory --enable-sign-ext --enable-mutable-globals --enable-nontrapping-float-to-int --enable-multivalue --enable-reference-types -o "$out"
     echo "$out: $(wc -c < "$out") bytes" ;;
   lua)
-    out="$2"; files=(); for one in lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser lstate lstring ltable ltm lundump lvm lzio lauxlib lbaselib lcorolib lmathlib lstrlib ltablib lutf8lib; do files+=("$LUA/$one.c"); done
+    out="$2"; cp "$LUA"/*.[ch] "$work/"; patch -s -p1 -F0 -d "$work" < "$here/lua.patch"
+    files=(); for one in lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser lstate lstring ltable ltm lundump lvm lzio lauxlib lbaselib lcorolib lmathlib lstrlib ltablib lutf8lib; do files+=("$work/$one.c"); done
     # Lua allows 200 calls of C inside of each other, which need more than the 64 KB that clang gives.
     # Lua leaves a function with longjmp when something fails; clang makes exceptions of WebAssembly 3.0 of it.
-    "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor "${LUA_OPT:--O2}" -fvisibility=hidden -w -include "$here/lua-settings.h" -I "$LUA" -I "$here" -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false "${files[@]}" "$here/lua.c" -lsetjmp -Wl,--strip-all,-z,stack-size=524288 -o "$work/lua.wasm"
+    "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor "${LUA_OPT:--O2}" -fvisibility=hidden -w -include "$here/lua-settings.h" -I "$work" -I "$here" -mllvm -wasm-enable-sjlj -mllvm -wasm-use-legacy-eh=false "${files[@]}" "$here/lua.c" -lsetjmp -Wl,--strip-all,-z,stack-size=524288 -o "$work/lua.wasm"
     # The same speed and 4 KB less to download.
     "$BINARYEN/wasm-opt" "$work/lua.wasm" -all --disable-compact-imports -O3 --strip-debug --strip-producers -o "$work/small.wasm"
     # And tools/lower makes ordinary code of the exceptions, for a new project has not that part of the core. The file gets 4 KB larger, a game without the part 8 KB smaller, and scripts are as fast.
