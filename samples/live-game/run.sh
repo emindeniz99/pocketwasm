@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# run.sh: the kit for a live game, played on the stand-in for Unity: what docs/live-game.md says can go wrong, each line of it. Needs the SDK of .NET 10, node and wasm-tools. Half a minute.
+# run.sh: the kit for a live game, played on the stand-in for Unity: what docs/live-game.md says can go wrong, each line of it. Needs the SDK of .NET 10, node, pnpm and wasm-tools. Half a minute.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/live-game.XXXX")"; mkdir -p "$out/modules" "$out/run/persistent"
+[ -d "$core/tools/scripts/node_modules/jz" ] || pnpm --dir "$core/tools/scripts" install --frozen-lockfile >&2
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 # A shop: price(), and what its start and its frame do.
 shop() { wasm-tools parse -o "$out/modules/$1.wasm" - <<< "(module (memory 1) (func (export \"start\") $3) (func (export \"frame\") $4) (func (export \"price\") (param i32) (result i32) local.get 0 i32.eqz if unreachable end i32.const $2))"; }

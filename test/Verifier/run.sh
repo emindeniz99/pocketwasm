@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-t
 commit=579cd06a4db98c49738c870d7f8043b57f59a258; from="$cache/verifier-${commit:0:8}"
 if [ ! -d "$from" ]; then
   new="$(mktemp -d "$cache/verifier.XXXX")"; git init -q "$new"
-  git -C "$new" fetch -q --depth 1 https://github.com/emindeniz99/apple-purchase-receipt-verifier $commit; git -C "$new" checkout -q FETCH_HEAD; mv -T "$new" "$from"
+  git -C "$new" fetch -q --depth 1 https://github.com/emindeniz99/apple-purchase-receipt-verifier $commit; git -C "$new" checkout -q FETCH_HEAD; mv -T "$new" "$from" 2> /dev/null || [ -d "$from" ] # Two of these can run at a time.
 fi
 module="$from/go/internal/wasm/aprv.wasm"; (cd "$from/go/internal/wasm" && sha256sum -c --quiet aprv.wasm.sha256)
 out="$(mktemp -d "$cache/verify.XXXX")"
