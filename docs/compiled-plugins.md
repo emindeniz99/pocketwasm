@@ -172,6 +172,10 @@ In Unity, with the component: `b.Begin("shop", null)`, and `host.Update()` in an
 
 **Several calls at a time.** While one call stands in the middle of its work, at the end of a `RunFor`, no other one of the same store may come in: it can stand in its `malloc`. `host.Update()` keeps answers back until then, a plain `Call` is an error, and a call that began earlier goes on when the newest has ended. A call that waits for an answer lets others begin.
 
+## When the app goes to the background
+
+A plugin that exports `app_event` hears of it in time to save, in each language and without a line in `game.wit`: [the numbers, and the rules](doors.md#what-the-app-tells-a-module). In Kotlin it is `@WasmExport("app_event") fun appEvent(what: Int)`, and in C and Rust as on that page.
+
 ## After an error
 
 When the task fails and the method has no `[GuestCanFail]`, `Update` throws its exception and the call of the plugin ends. When you stop a call that waits, its answer is thrown away.

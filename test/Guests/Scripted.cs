@@ -97,6 +97,7 @@ namespace Tests
         {
             Values(l);
             NoNumber(l);
+            Sleeps(l);
             Errors(l);
             Later(l);
             Objects(l);
@@ -835,6 +836,31 @@ namespace Tests
                     "nan nan nan nan nan"
                 ),
                 l.Name + ", what is no number, as text"
+            );
+        }
+
+        // What unity/first-script.md lets a game say to a script that has a function for it, and to one that has none.
+        static void Sleeps(Language l)
+        {
+            ScriptHost s = new Play(l).Scripts;
+            string tell = l.Of(
+                "globalThis.app_event?.(1)",
+                "if app_event then app_event(1) end",
+                "if \"app_event\" in globals(): app_event(1)"
+            );
+            Same(s.Run(tell), null, l.Name + ", a script that wants to hear nothing");
+            s.Run(
+                l.Of(
+                    "let heard = 0; function app_event(what) { heard = what }",
+                    "heard = 0 function app_event(what) heard = what end",
+                    "heard = 0\ndef app_event(what):\n    global heard\n    heard = what"
+                )
+            );
+            s.Run(tell);
+            Same(
+                s.Run(l.Of("heard", "return heard", "heard")) + "",
+                "1",
+                l.Name + ", a script hears that the app sleeps"
             );
         }
 

@@ -151,5 +151,15 @@ void Begin(WasmBehaviour engine)    // all is there
 - **Scripts that work in each frame** at full speed are not what this is for: [what to take then](../docs/script-host.md#how-fast-scripts-are).
 - **A script that never ends** stops at *Million Steps* of the component, 500 at first. Set it to what a frame can bear.
 - **A script from your server** is a text as any other: load it with `UnityWebRequest` and give it to `Run`. The engine can come from there too, as [a module from a server](server.md): it needs no part that a new project does not have. **Such a script has no switch:** to turn a bad one off, or to go back to the one before, your game has to ask your server, and that is C# that no download brings later. [What to think of before the release](../docs/live-game.md#the-week-before-the-release).
+- **Saving when the app goes to the background:** a plugin [hears of it by itself](../docs/doors.md#what-the-app-tells-a-module), and a script only from your C#. Write it before the release. Without such a function in the script it does nothing. In Lua the text is `if app_event then app_event(1) end`, in Python `if "app_event" in globals(): app_event(1)`:
+
+```csharp
+void OnApplicationPause(bool pauses)
+{
+	if (pauses && GetComponent<WasmBehaviour>().Instance != null)
+		scripts.Run("globalThis.app_event?.(1)");
+}
+```
+
 - **A large library** starts once and is kept on the device: [Saved starts](README.md#saved-starts), with a tick of its own. The sample *JavaScript* does it.
 - **A plugin in C, Rust or Kotlin** can use the same class: [Your first plugin](first-plugin.md#one-class-for-plugins-and-scripts).

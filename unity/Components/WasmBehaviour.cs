@@ -20,7 +20,7 @@ namespace PocketWasm
     }
 
     /// <summary>
-    /// Runs a WebAssembly module: loads it, starts it, calls one of its functions in each frame if you want, and shows what goes wrong in the Console with the name of the module.
+    /// Runs a WebAssembly module: loads it, starts it, calls one of its functions in each frame if you want, and shows what goes wrong in the Console with the name of the module. One that exports app_event hears when the app goes to the background and what else happens to it: docs/doors.md.
     /// Give it functions of the game with <see cref="Imports"/> in an Awake: the module starts in Start.
     /// </summary>
     [AddComponentMenu("Scripts/WebAssembly")]
@@ -214,18 +214,8 @@ namespace PocketWasm
         public long Call(string function, params long[] arguments)
         {
             Loaded();
-#if !WASM_NO_PAUSE
-            // A long call for a frame can stand in the middle of its work, so it ends first. Up to Million Steps, all in this frame.
-            if (running != null && !running.IsWaiting && !Instance.Store.AnyOrder)
-                try
-                {
-                    GoOnFrame(double.MaxValue);
-                }
-                catch (Exception e)
-                {
-                    EndFrames(e);
-                }
-#endif
+            // Up to Million Steps, all in this frame.
+            FinishFrame(double.MaxValue);
             limits.Fuel = Steps(MillionSteps);
             return Instance.Call(function, arguments);
         }
@@ -369,6 +359,7 @@ namespace PocketWasm
 
         void Start()
         {
+            Application.lowMemory += TellMemory;
             if (Error == null && Instance == null && starting == null && away == null
 #if !WASM_NO_URL
                 && download == null
@@ -507,6 +498,31 @@ namespace PocketWasm
 #else
             // Nothing is kept, so no old file can stay.
             return LowestVersion;
+#endif
+        }
+
+        void OnApplicationPause(bool isPaused)
+        {
+            if (isPaused)
+            {
+#if !WASM_NO_URL && !WASM_NO_LOADER
+                // From here on the player or the phone may end the app, which is no fault of a version on trial.
+                if (trial >= 0)
+                    Mark(trial, false);
+#endif
+                isAway = true;
+                Tell(GoesAway);
+                return;
+            }
+            // Unity says this once at the start too.
+            if (isAway)
+                Tell(ComesBack);
+            isAway = false;
+#if !WASM_NO_URL
+            // The network of a phone is often gone while the app sleeps, and the time limit counts on.
+            isBack = download != null;
+            if (isCut)
+                Load();
 #endif
         }
 
@@ -652,23 +668,6 @@ namespace PocketWasm
             }
         }
 
-        // The network of a phone is often gone while the app sleeps, and the time limit counts on.
-        void OnApplicationPause(bool isPaused)
-        {
-            if (isPaused)
-            {
-#if !WASM_NO_LOADER
-                // From here on the player or the phone may end the app, which is no fault of a version on trial.
-                if (trial >= 0)
-                    Mark(trial, false);
-#endif
-                return;
-            }
-            isBack = download != null;
-            if (isCut)
-                Load();
-        }
-
         // With a callback and not as a coroutine: with that, the stripping level Minimal keeps 23 KB of all kinds of lists of .NET.
         void Download()
         {
@@ -779,11 +778,13 @@ namespace PocketWasm
 
         void OnDestroy()
         {
+            Application.lowMemory -= TellMemory;
             End("is gone");
         }
 
         void End(string why)
         {
+            Tell(Ends);
             away = null;
             Starting one = starting;
             starting = null;
@@ -1051,6 +1052,7 @@ namespace PocketWasm
                 frame = f;
             }
             instance = made;
+            errorBefore = failure;
 #if UNITY_EDITOR
             called = FrameFunction;
 #endif
@@ -1154,6 +1156,8 @@ namespace PocketWasm
 #endif
             if (away != null || starting != null)
                 GoOnLoad();
+            if (untold != 0)
+                Tell(untold);
             if (frame != null)
                 CallFrame();
 #if !WASM_NO_URL && !WASM_NO_LOADER
@@ -1229,6 +1233,93 @@ namespace PocketWasm
                 running = one;
         }
 #endif
+
+        // A long call for a frame can stand in the middle of its work, so it ends first.
+        void FinishFrame(double milliseconds)
+        {
+#if !WASM_NO_PAUSE
+            if (running != null && !running.IsWaiting && !Instance.Store.AnyOrder)
+                try
+                {
+                    GoOnFrame(milliseconds);
+                }
+                catch (Exception e)
+                {
+                    EndFrames(e);
+                }
+#endif
+        }
+
+        // What happens to the app, as docs/doors.md has it for all plugins. The numbers stay for the life of an app, and a new one comes behind them.
+        const int GoesAway = 1,
+            ComesBack = 2,
+            MemoryIsShort = 3,
+            Ends = 4;
+
+        // Half a second on a cheap phone. The system gives an app that it puts to sleep a few.
+        const long StepsToTell = 20000000;
+
+        bool isAway;
+        int untold; // ComesBack or MemoryIsShort, which wait until no call stands in the middle of its work
+        string errorBefore; // that of a version that did not start, whose place this one took
+
+        // The function of the module that hears it, or null: most have none. In a component no name has a _.
+        // After an error of its own a module is not asked any more, for nobody knows what it would save. And one that runs now asked the game for its own end.
+        Function Hears()
+        {
+            Instance to = Instance;
+            return
+                to != null
+                && ReferenceEquals(Error, errorBefore)
+                && !to.Store.IsBusy
+                && (to.Export("app_event") ?? to.Export("app-event")) is Function f
+                && f.Signature == "i:"
+                ? f
+                : null;
+        }
+
+        void Tell(int what)
+        {
+            untold = 0;
+            Function f = Hears();
+            // Later is too late for these two.
+            bool isNow = what == GoesAway || what == Ends;
+            if (f != null && isNow)
+            {
+                FinishFrame(100);
+                f = Hears();
+            }
+            if (f == null)
+                return;
+#if !WASM_NO_PAUSE
+            // A call stands in the middle, such as one of Begin: it may stand in its malloc.
+            if (f.Begin(what).IsWaiting)
+            {
+                if (!isNow)
+                    untold = what;
+                return;
+            }
+#endif
+            // A game that calls the instance itself has the limit of before.
+            long had = limits.Fuel;
+            limits.Fuel = Math.Min(Steps(MillionSteps), StepsToTell);
+            try
+            {
+                f.Call(what);
+            }
+            catch (Exception e)
+            {
+                Fail("call app_event, which is not called any more", e);
+            }
+            limits.Fuel = had;
+        }
+
+        void TellMemory()
+        {
+            // That it is back counts more.
+            if (untold != ComesBack)
+                Tell(MemoryIsShort);
+        }
 
         void EndFrames(Exception e)
         {

@@ -354,3 +354,38 @@ unity: what a game does wrong in Started of a kept module is told as if that cou
 unity/Components/WasmBehaviour.cs
 < Fail(Instance != null ? "end what the game does in Started" : "load it", e);
 > Fail("load it", e);
+
+unity: a plugin hears of the app in the middle of a call
+unity/Components/WasmBehaviour.cs
+< if (f.Begin(what).IsWaiting)
+> if (f.Begin(what).IsDone)
+
+unity: app_event may take all steps
+unity/Components/WasmBehaviour.cs
+< limits.Fuel = Math.Min(Steps(MillionSteps), StepsToTell);
+> limits.Fuel = Steps(MillionSteps);
+
+unity: what the game calls after app_event has its few steps
+unity/Components/WasmBehaviour.cs
+< limits.Fuel = had;
+> ;
+
+unity: a version that takes the place of a broken one hears nothing
+unity/Components/WasmBehaviour.cs
+< ReferenceEquals(Error, errorBefore)
+> Error == null
+
+unity: a plugin that is gone hears that memory is short
+unity/Components/WasmBehaviour.cs
+< Application.lowMemory -= TellMemory;
+> ;
+
+unity: a call for a frame stands in the middle while the app sleeps
+unity/Components/WasmBehaviour.cs
+< FinishFrame(100);
+> ;
+
+unity: a plugin that broke is asked to save
+unity/Components/WasmBehaviour.cs
+< ReferenceEquals(Error, errorBefore)
+> true

@@ -8,6 +8,8 @@ docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program 
 docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.sh takes it from the page and plays it with both engines
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
 docs/doors.md | __attribute__((import_module("app"), import_name("tomorrow"))) | test/Later/files/tomorrow.wat asks an app of today the same
+docs/doors.md | __attribute__((export_name("app_event"))) | unity/Check/make.sh has a module with this function, and Program.cs says each number to it
+docs/doors.md | #[no_mangle] pub extern "C" fn app_event | the same in Rust
 docs/doors.md | behaviour.Place += | one line of a script: test/Later/run.sh sends the same text to tools/lower
 docs/how-it-works.md | (func (export "sum") | an example to read, written by hand
 docs/how-it-works.md | 20 02 | the same
@@ -41,7 +43,10 @@ tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with an
 tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh ~/wasm-trial/project | needs a Mac with Unity
 unity/MAC.md | ONLY=engines WITH_PYTHON=1 | builds Python, 500 MB, for a project that needs a Mac
+unity/first-plugin.md | __attribute__((export_name("app_event"))) | a line more for the file above; unity/Check/Program.cs says each number to such a module
+unity/first-plugin.md | #[no_mangle] pub unsafe extern "C" fn app_event | the same in Rust
 unity/first-script.md | the shop is open, you have 100 gold | Cases.cs plays the page and looks for these lines, in JavaScript and Lua
+unity/first-script.md | void OnApplicationPause(bool pauses) | test/Guests/Scripted.cs runs its text, and those for Lua and Python, with and without the function
 docs/guests.md | public void Pay(int price) { Gold -= price; } | the class of the next block, in short
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
 unity/README.md | node unity/stage.mjs MyGame | the first thing that pages.py does

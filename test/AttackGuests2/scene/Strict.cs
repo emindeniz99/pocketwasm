@@ -222,6 +222,13 @@ namespace UnityEngine
 
     public static class Application
     {
+        public delegate void LowMemoryCallback();
+        public static event LowMemoryCallback lowMemory
+        {
+            add { }
+            remove { }
+        }
+
         public static string persistentDataPath
         {
             get { return Path.GetFullPath("persistent"); }

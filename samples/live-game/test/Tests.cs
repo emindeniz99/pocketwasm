@@ -166,6 +166,7 @@ static class Tests
         Keys();
         Tool();
         Needs();
+        Happens();
         Words();
         Limits();
         Calls();
@@ -310,6 +311,34 @@ static class Tests
             }
         )
             Is(no, Publish("shop " + no).Contains(" is a "), true);
+    }
+
+    // What the component tells a plugin by itself: docs/doors.md.
+    static void Happens()
+    {
+        Fresh();
+        New(1, "good");
+        Start();
+        New(2, "restless");
+        Start();
+        for (int i = 0; i < 2; i++)
+        {
+            Is("one that breaks when the app goes to the background", Start(), "12");
+            Scene.Return(true);
+            Scene.Return();
+            for (int k = 0; k < 6; k++)
+                Scene.Frame();
+            Is("the version before takes its place", Now(), "100");
+        }
+        Is("and twice is enough", Start(), "100");
+        Fresh();
+        New(1, "polite");
+        Is("a plugin with a last word", Start() + Lines(), "13");
+        Publish("shop --off");
+        Scene.Return();
+        for (int k = 0; k < 6; k++)
+            Scene.Frame();
+        Is("it hears that it is switched off", Lines(), "shop.1.wasm: bye");
     }
 
     // Versions, and the switch.

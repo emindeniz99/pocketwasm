@@ -218,6 +218,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Publish a version that breaks on purpose, for 100 percent of a test folder. See the version before come, and the report arrive.
 - [ ] Set *Million Steps* and *Memory Megabytes* for the slowest phone that you support, on that phone.
 - [ ] Tell your crash reporter which plugins run. In `Prepare` of the kit `shop.LowestVersion` is the version, and `Prepare` of `UnityEvents` has the name of the event and `host.Version`. When a phone ends the app because its memory is full, no line of C# runs any more, and the kit sees that only in the start of a new version.
+- [ ] **Saving when the app goes to the background.** A plugin that exports [`app_event`](doors.md#what-the-app-tells-a-module) hears of it by itself, and a script as text from [four lines of yours](../unity/first-script.md#go-on). Your game gives plugins a folder? Then call `services.Flush()` in your `OnApplicationPause` too, and let the plugin close its files in `app_event`: Unity does not say which of the two comes first.
 - [ ] You send scripts as text? They have no switch, no first ten percent and no way back, unless you write them. The kit is for plugins as files, and events have their own.
 - [ ] A server shall check later what a player did? Then your game has to send what it needs: the version of the script, the seed, each call with its time, and each answer. [Run it again on a server](script-host.md#run-it-again-on-a-server).
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
@@ -237,6 +238,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Before a new app with other functions for plugins: does it need [a folder of its own](#apps-of-different-ages)? The old folder stays as long as players have the old app.
 - [ ] You update this package: [what happens to old files, and five steps](new-version.md#you-update-this-package).
 - [ ] Twice a year: try the switch again, send a report by hand, and look whether both people still find the key.
+- [ ] Twice a year: ask your server with the oldest phone that you support. It has the certificates and the encryption of its year, and the kit follows no redirect. So the old address has to answer such a phone by itself.
 - [ ] Never write over a `.wasm` that is on the server. `publish.mjs` refuses it.
 - [ ] A phone that nobody has updated for three years still asks its old address. Keep the domain.
 

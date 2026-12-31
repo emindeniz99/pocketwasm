@@ -1,6 +1,6 @@
 # What an app answers for as long as people have it
 
-An app with this engine stays on phones for years, and a plugin of a later day has to know what it can ask there. These are the functions that an app gives to modules, and what never changes about them. You need this page when you make a plugin or a tool that has to run in apps that shipped long before it. [What a server can bring to an app of today](../unity/settings.md#what-a-server-can-bring-later) is on another page.
+An app with this engine stays on phones for years, and a plugin of a later day has to know what it can ask there. These are the functions that an app gives to modules, the one that it calls by itself, and what never changes about them. You need this page when you make a plugin or a tool that has to run in apps that shipped long before it. [What a server can bring to an app of today](../unity/settings.md#what-a-server-can-bring-later) is on another page.
 
 ## The rules
 
@@ -16,6 +16,34 @@ Rule 3 holds for the modules `app` and `http`, and for `guest`, which [script en
 __attribute__((import_module("app"), import_name("tomorrow"))) int tomorrow(int what);
 int isThere(void) { return tomorrow(0) != -52; }
 ```
+
+## What the app tells a module
+
+A plugin that exports `app_event`, with a number of 32 bits and no result, hears what happens to the app. The component *WebAssembly* in Unity calls it, also for [the kit](live-game.md). The programmer of the game does nothing for it, and a plugin without this function notices nothing.
+
+```c
+__attribute__((export_name("app_event"))) void app_event(int what) { if (what == 1) save(); }
+```
+
+```rust
+#[no_mangle] pub extern "C" fn app_event(what: i32) { if what == 1 { save() } }
+```
+
+| | What happened | What to do |
+|---|---|---|
+| 1 | The app goes to the background. The phone may end it there without another word | save now |
+| 2 | It is back | look at the clock, ask your server again |
+| 3 | The phone is short of memory | let go of pictures and objects of the game. The memory of a module never gets smaller |
+| 4 | This plugin ends: its object goes, or `Load()` starts another one. It is the last call | save. When the phone ends the app, this does not come: 1 was the last |
+
+- **A number never changes its meaning, and new ones come behind the last.** Pass over a number that you do not know: an app of a later year may say more.
+- **It has to be short:** 20 million steps, about half a second on a cheap phone, or *Million Steps* of the component when that is less. Nothing in it may wait, for a server or with `sleep`.
+- **It does not come in the middle of another call.** The function of a frame gets a tenth of a second to end first. While a call of `Begin` stands in the middle of its work, 1 and 4 do not come at all, and 2 and 3 come when it has ended. So a plugin that calculates for many frames saves in between. A call that waits for an answer of the game holds nothing up.
+- **Write files to their end:** close them or call `fd_sync`. The game may have called `services.Flush()` before you, for Unity does not say which component hears it first.
+- **An error in it** stands in the Console and in `Error` of the component. The function of each frame goes on, and `app_event` is not called any more. The kit counts the error as any other and takes the version before. After an error in the function of a frame or in a call of `Begin` it is not called either: nobody knows what the plugin would save then. What `Call` throws is for the game to decide.
+- **With another type** it is a function of your own that has the same name, and nobody calls it. In a component it is `app-event`, for no name there has a `_`.
+
+**Who else hears it:** what your C# tells. Without the component call it yourself, `instance.Call("app_event", 1)`, when `instance.Export("app_event")` is there. [A script as text](../unity/first-script.md#go-on) needs a line in the game, before the release. [Events in TypeScript](../tools/scripts) hear nothing and lose nothing: `save` and each reward are on the disk when the function returns.
 
 ## What the app says of itself
 
@@ -60,4 +88,4 @@ It was measured on 2026-12-27. Files have one door between C# and `files.wasm` a
 ## How it stays so
 
 - `test/Later/frozen` has the engine of an app as it shipped, with *Tiny*. `test/Later/run.sh frozen` gives it all plugins of today.
-- `tools/forms.py` stops when somebody changes the list of functions here or their types.
+- `tools/forms.py` stops when somebody changes the list of functions here or their types, or a number of `app_event`.

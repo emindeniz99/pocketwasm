@@ -705,6 +705,15 @@ namespace UnityEngine
         }
         public static string version = "2.1";
 
+        public delegate void LowMemoryCallback();
+        public static event LowMemoryCallback lowMemory;
+
+        // Not in Unity: the phone says it.
+        public static void RunShort()
+        {
+            lowMemory?.Invoke();
+        }
+
 #if !TRIAL
         public static SystemLanguage systemLanguage = SystemLanguage.Turkish;
 #endif

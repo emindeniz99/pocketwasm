@@ -2,6 +2,8 @@
 
 2026-12-31, before 0.1.0. [The first look](2026-12-31-what-cannot-come-later.md) found five things that an app needs from its first day. This page asks the same question from other sides: the years ahead, the formats that an app fixes, what hosts that lived long had to add, and a module that is hostile or unlucky. It repeats none of the five.
 
+**All of it was built the same evening.** The function is `app_event`, with a number that says what happened: [what the app tells a module](../doors.md#what-the-app-tells-a-module). The rest of this page is as it was before that.
+
 **One thing more, and three riders.** The one is that no module ever hears that the app goes to the background. The riders are two more numbers for gap 4, one sample that ships an app without a way to update, and two lines for the check list. All else that was looked at holds, and [the list](#looked-at-and-no) says why.
 
 | | What an app of today can never do | Closes it |
