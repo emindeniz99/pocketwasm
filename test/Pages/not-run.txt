@@ -1,5 +1,6 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
-docs/ask-for-a-review.md | Read projects/pocketwasm/docs/ask-for-a-review.md | a text to paste, for a reviewer from outside
+docs/ask-for-a-review.md | Read docs/ask-for-a-review.md of this repository | a text to paste, for a reviewer from outside
+docs/ask-for-a-review.md | You review code of ours before its first release | the same
 docs/ask-for-a-review.md | curl -fsSL https://dot.net/v1/dotnet-install.sh | writes into /usr/local; its two downloads were tried by hand on 2026-12-29
 docs/ask-for-a-review.md | You review an engine | a text to paste, for a reviewer from outside
 docs/ask-for-a-review.md | Read src/PocketWasm of this engine again | the second text to paste, for simpler code
