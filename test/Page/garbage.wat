@@ -36,5 +36,7 @@
   ;; Writes to each page, 255 MB: they are counted, and no garbage.
   (func (export "fill") (drop (memory.grow (i32.const 4040))) (memory.fill (i32.const 0) (i32.const 1) (i32.const 267386880)) (call $own (i32.const 1)))
   (func (export "small") (call $own (i32.const 1)))
+  ;; One call that asks C# for a 200 MB text in a single step: the look before it has to stop the call before the page grows.
+  (func (export "one big text") (drop (memory.grow (i32.const 3160))) (call $text (i32.const 0) (i32.const 209715200)))
   ;; A paused call: the game takes much memory between its parts.
   (func (export "parts") (local i32) (loop (call $own (i32.const 1)) (br_if 0 (i32.lt_u (local.tee 0 (i32.add (local.get 0) (i32.const 1))) (i32.const 30000))))))

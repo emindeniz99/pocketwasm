@@ -33,9 +33,9 @@ static class Program
         }
     }
 
-    static Instance Make(Module m)
+    static Instance Make(Module m, Store store = null)
     {
-        var store = new Store();
+        store = store ?? new Store();
         Instance i = null;
         Imports imports = new Stacks(store).AddTo(new Imports());
         imports.Add("h", "text", "ii:", c =>
@@ -80,7 +80,18 @@ static class Program
         if (what == "names")
         {
             names.AddRange(
-                new[] { "growing of a memory", "memory", "between", "parts", "browser texts", "browser garbage" }
+                new[]
+                {
+                    "growing of a memory",
+                    "memory",
+                    "between",
+                    "parts",
+                    "game memory",
+                    "two stores",
+                    "one big text",
+                    "browser texts",
+                    "browser garbage",
+                }
             );
 #if WASM_NO_PIECES
             // There it is no copy.
@@ -147,6 +158,39 @@ static class Program
                 "nor between two parts of one",
                 end == "works" && parts > 3 && game != null,
                 end + ", " + parts + " parts"
+            );
+        }
+        else if (what == "game memory")
+        {
+            // The game itself holds 300 MB of C# memory while a call runs; the call's own garbage is tiny, so it works.
+            byte[] game = Take(300);
+            Instance i = Make(garbage);
+            string end = End(() => i.Call("small"));
+            Is(
+                "300 MB of the game's own memory does not end an honest call",
+                end == "works",
+                end + " " + (game.Length >> 20)
+            );
+        }
+        else if (what == "two stores")
+        {
+            // One store holds 255 MB of counted memory; an honest call in another store is not ended by it: each call counts from its own start.
+            Instance held = Make(garbage);
+            held.Call("fill");
+            Instance other = Make(garbage);
+            string end = End(() => other.Call("small"));
+            Is("another store's 255 MB does not end an honest call", end == "works" && MB > 250, end);
+            GC.KeepAlive(held);
+        }
+        else if (what == "one big text")
+        {
+            // A store the game gave room for 2 GB: one call asks C# for a 200 MB text in a single step. The look before it stops the call before the string is made, so the page does not grow by it.
+            Instance i = Make(garbage, new Store(new Limits { Bytes = 2L << 30 }));
+            string end = End(() => i.Call("one big text"));
+            Is(
+                "one 200 MB text in a call is stopped before it is made",
+                end.StartsWith("Limit: more than 256 MB of garbage") && MB < 300,
+                end
             );
         }
         else if (what.StartsWith("browser"))
