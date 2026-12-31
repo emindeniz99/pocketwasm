@@ -21,3 +21,4 @@ docs/sql.md | and up to 18 KB in the app | commit 086c58624, docs/research/2026-
 docs/open-door.md | in the app with Minimal, Unity's default | test/OpenDoor/size.sh
 unity/windows.md | of code in the app, zipped, beside the 308 KB of QuickJS | docs/research/2026-12-31-windows-from-a-server.md, and gzip -9 of the files in plugins/guests/engines
 unity/windows.md | Import TMP Essential Resources*, | 563 KB more in an APK of 18.24 MB, Unity 6000.6 with High, built twice on a Mac on 2026-12-31
+unity/windows.md | The file keeps the usual parts of Unity UI, | docs/research/2026-12-31-windows-in-a-real-unity.md, APKs with High of three versions of Unity

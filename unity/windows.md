@@ -75,7 +75,7 @@ A wrong name is an error in the script that lists the right ones, and the game g
 
 - [ ] **The sample,** and one component as `WindowsSample.cs` in your first scene. Make it your own: `Play(text)` begins a script, and the text can come from your server.
 - [ ] **Address:** the folder on your server, such as `https://example.com/windows`. It is in the app for good.
-- [ ] **`link.xml` of the sample,** somewhere below `Assets`. Unity takes out of an app what no scene uses, and a scroll view that only a later window has is then missing. The file keeps the usual parts of Unity UI. Add your own components, such as a label that knows the language.
+- [ ] **`link.xml` of the sample,** somewhere below `Assets`. Unity takes out of an app what no scene uses, and a scroll view that only a later window has is then missing. The file keeps the usual parts of Unity UI, 0.11 to 0.19 MB in the app. Add your own components, such as a label that knows the language. Unity 2022.3, 6000.3 and 6000.6 kept all of Unity UI without the file too, and nobody found out why; the line for `TextMeshProUGUI` was needed in all three.
 - [ ] **The base files of TextMeshPro,** when a window may ever have such a text: *Window > TextMeshPro > Import TMP Essential Resources*, 0.6 MB in the app. Without them the text stays empty on a phone, even when the window brings its own font. The build of the app warns you.
 - [ ] **Other modules of Unity** that such windows may have, such as particles. `link.xml` cannot hold a whole module: one object in a scene that uses it can.
 - [ ] **Never rename** `WindowParts`, its fields, its namespace or the assembly of the sample after the release. Windows on your server find the class by these names. That is also true for each component of yours in a window.
@@ -83,7 +83,7 @@ A wrong name is an error in the script that lists the right ones, and the game g
 
 ## Send a window later
 
-Give a changed window a **new name,** such as `offer-3`. The device keeps the old file under its name.
+Give a changed window a **new name,** such as `offer-3`. The device keeps the old file under its name. Name the prefab so before you build: a file that only gets another name on the server is refused while the old one is open.
 
 1. Open the project with the version of Unity that made the app.
 2. Choose the prefabs in the Project window, then *Assets > Build Windows For A Server*. It makes a file for Android, iOS, the web and this computer, for each whose module the editor has.
@@ -106,6 +106,13 @@ BuildPipeline.BuildAssetBundles("out/windows/ios", new[] { file }, BuildAssetBun
 BuildPipeline.BuildAssetBundles("out/windows/web", new[] { file }, BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.WebGL);
 ```
 
+**When your game moves to a newer Unity,** old windows can stay on the server, and players with the old app need files of the old Unity. So give the new app another *Address*. Tried on Android with 2022.3, 6000.3 and 6000.6:
+
+| The file is from | In the app of | |
+|---|---|---|
+| an older Unity | a newer one | works. Only a text of TextMeshPro from 2022.3 stays empty in Unity 6: make that window again |
+| a newer Unity | an older one | `load` fails and says so. The game goes on, and takes the right file as soon as it is on the server |
+
 **What such a prefab must not have:**
 
 | | What happens |
@@ -121,7 +128,7 @@ BuildPipeline.BuildAssetBundles("out/windows/web", new[] { file }, BuildAssetBun
 
 ## What it costs
 
-- **67 KB** of code in the app, zipped, beside the 308 KB of QuickJS or the 108 of Lua. `link.xml` keeps up to 70 KB more of Unity UI.
+- **67 KB** of code in the app, zipped, beside the 308 KB of QuickJS or the 108 of Lua. `link.xml` keeps more of Unity UI.
 - **A window with 100 texts and pictures** is two calls, `open` and `fill`, and 49,000 steps of JavaScript or 34,000 of Lua. A cheap phone does 20 million in about half a second, so this is a thousandth of a second or two. With a call for each part it is 100 calls and two to four times the steps.
 - **A movement** is one call. After that the script does nothing until the end.
 
