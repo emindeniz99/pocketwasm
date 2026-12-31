@@ -63,11 +63,13 @@ namespace PocketWasm.Samples
         sealed class Parts
         {
             public readonly GameObject Root;
+            public readonly Part Whole; // the same one each time, for it knows where it was placed
             public readonly Dictionary<string, Part> Known = new Dictionary<string, Part>();
 
             public Parts(WindowParts from)
             {
                 Root = from.gameObject;
+                Whole = new Part(Root);
                 foreach (WindowParts.Part p in from.Parts)
                     if (p.Object != null && !Known.ContainsKey(p.Name))
                         Known.Add(p.Name, new Part(p.Object));
@@ -79,7 +81,6 @@ namespace PocketWasm.Samples
             public int Id;
             public string Name = "";
             public Parts Parts = null!;
-            public Part Whole = null!;
             public bool Dims,
                 GoesBack;
         }
@@ -148,7 +149,6 @@ namespace PocketWasm.Samples
                 Id = ++last,
                 Name = name,
                 Parts = new Parts(list),
-                Whole = new Part(root),
                 Dims = list.Dims,
                 GoesBack = list.GoesBack,
             };
@@ -402,7 +402,7 @@ namespace PocketWasm.Samples
         {
             Window w = Get(window);
             if (part.Length == 0)
-                return w.Whole;
+                return w.Parts.Whole;
             int slash = part.IndexOf('/');
             if (slash < 0)
                 return In(w.Parts, part, w, "");
@@ -419,7 +419,7 @@ namespace PocketWasm.Samples
             if (list.Rows[row].Root == null)
                 throw Gone(part, w);
             return second < 0
-                ? new Part(list.Rows[row].Root)
+                ? list.Rows[row].Whole
                 : In(list.Rows[row], part.Substring(second + 1), w, part.Substring(0, second + 1));
         }
 

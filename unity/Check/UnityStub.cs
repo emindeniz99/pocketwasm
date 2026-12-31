@@ -303,7 +303,7 @@ namespace UnityEngine
     public class Transform : Component
     {
         public virtual Vector3 position { get; set; }
-        public Vector3 localPosition { get; set; }
+        public virtual Vector3 localPosition { get; set; }
         public Vector3 localScale { get; set; } = new Vector3(1, 1, 1);
         public Vector3 localEulerAngles { get; set; }
         public Transform parent { get; private set; }
@@ -357,27 +357,84 @@ namespace UnityEngine
         }
     }
 
+    // With the middle as the pivot, and without turns.
     public class RectTransform : Transform
     {
+        Vector2 at;
         public Vector2 anchorMin { get; set; }
         public Vector2 anchorMax { get; set; }
-        public Vector2 offsetMin { get; set; }
-        public Vector2 offsetMax { get; set; }
         public Vector2 sizeDelta { get; set; }
 
-        // As if each anchor were in the middle.
+        // Measured from the anchors.
         public Vector2 anchoredPosition
         {
             get
             {
                 Alive();
-                return new Vector2(localPosition.x, localPosition.y);
+                return at;
             }
             set
             {
                 Alive();
-                localPosition = new Vector3(value.x, value.y, localPosition.z);
+                at = value;
             }
+        }
+        public Vector2 offsetMin
+        {
+            get { return new Vector2(at.x - sizeDelta.x / 2, at.y - sizeDelta.y / 2); }
+            set
+            {
+                Vector2 max = offsetMax;
+                Between(value, max);
+            }
+        }
+        public Vector2 offsetMax
+        {
+            get { return new Vector2(at.x + sizeDelta.x / 2, at.y + sizeDelta.y / 2); }
+            set { Between(offsetMin, value); }
+        }
+
+        void Between(Vector2 min, Vector2 max)
+        {
+            at = new Vector2((min.x + max.x) / 2, (min.y + max.y) / 2);
+            sizeDelta = new Vector2(max.x - min.x, max.y - min.y);
+        }
+
+        Vector2 Around
+        {
+            get
+            {
+                Rect r = parent is RectTransform p && p != null ? p.rect : default;
+                return new Vector2(r.width, r.height);
+            }
+        }
+        public Rect rect
+        {
+            get
+            {
+                Vector2 around = Around;
+                float w = around.x * (anchorMax.x - anchorMin.x) + sizeDelta.x,
+                    h = around.y * (anchorMax.y - anchorMin.y) + sizeDelta.y;
+                return new Rect(-w / 2, -h / 2, w, h);
+            }
+        }
+
+        // Where the anchors are, from the middle of the parent.
+        Vector2 Anchor
+        {
+            get
+            {
+                Vector2 around = Around;
+                return new Vector2(
+                    around.x * ((anchorMin.x + anchorMax.x) / 2 - 0.5f),
+                    around.y * ((anchorMin.y + anchorMax.y) / 2 - 0.5f)
+                );
+            }
+        }
+        public override Vector3 localPosition
+        {
+            get { return new Vector3(Anchor.x + at.x, Anchor.y + at.y, 0); }
+            set { at = new Vector2(value.x - Anchor.x, value.y - Anchor.y); }
         }
         public override Vector3 position
         {
@@ -392,6 +449,7 @@ namespace UnityEngine
                     );
                 return p;
             }
+            set { localPosition = parent == null ? value : parent.InverseTransformPoint(value); }
         }
     }
 
@@ -447,6 +505,12 @@ namespace UnityEngine
             info = new CharacterInfo { advance = size / 2 };
             return true;
         }
+    }
+
+    public enum FontStyle
+    {
+        Normal,
+        Bold,
     }
 
     public enum TextAnchor
@@ -1878,13 +1942,43 @@ namespace UnityEngine.UI
 
     public class Graphic : MonoBehaviour
     {
-        public Color color { get; set; }
-        public bool raycastTarget { get; set; }
+        public Color color { get; set; } = new Color(1, 1, 1);
+        public bool raycastTarget { get; set; } = true;
     }
 
     public class Image : Graphic
     {
+        public enum Type
+        {
+            Simple,
+            Sliced,
+            Tiled,
+            Filled,
+        }
+
+        public enum FillMethod
+        {
+            Horizontal,
+            Vertical,
+            Radial90,
+            Radial180,
+            Radial360,
+        }
+
+        public enum Origin360
+        {
+            Bottom,
+            Right,
+            Top,
+            Left,
+        }
+
         public Sprite sprite { get; set; }
+        public Type type { get; set; }
+        public float pixelsPerUnitMultiplier { get; set; } = 1;
+        public FillMethod fillMethod { get; set; } = FillMethod.Radial360;
+        public int fillOrigin { get; set; }
+        public bool fillClockwise { get; set; } = true;
         public float fillAmount { get; set; } = 1;
     }
 
@@ -1913,12 +2007,20 @@ namespace UnityEngine.UI
         public int resizeTextMinSize { get; set; }
         public int resizeTextMaxSize { get; set; }
         public Font font { get; set; }
-        public int fontSize { get; set; }
+        public int fontSize { get; set; } = 14;
+        public FontStyle fontStyle { get; set; }
         public TextAnchor alignment { get; set; }
+    }
+
+    public class Shadow : MonoBehaviour
+    {
+        public Color effectColor { get; set; }
+        public Vector2 effectDistance { get; set; }
     }
 
     public class Selectable : MonoBehaviour
     {
+        public Graphic targetGraphic { get; set; }
         public bool interactable { get; set; } = true;
     }
 

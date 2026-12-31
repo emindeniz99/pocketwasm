@@ -553,6 +553,21 @@ windows.show(w, 'list/0', false)
         Is("fewer", seen(), "x+buy x");
         Host().Call("rows", "1", "2", "3");
         Is("the rows are used again", seen() + " " + (Scene.Made.Count - made), "1+buy 1, 2+buy 2, 3+buy 3 0");
+        // A second movement of a whole row began where the first one had left it: cards that a script lays out flew out of the window.
+        for (int i = 0; i < 2; i++)
+            Host().Run("windows.move(1, [{ part: 'list/1', x: 30, y: -5, size: 2, turn: 10 }])", "row");
+        var moved = (RectTransform)Children(At("w/list").transform).ElementAt(2);
+        Is(
+            "a row is measured from its place each time",
+            moved.anchoredPosition.x
+                + " "
+                + moved.anchoredPosition.y
+                + " "
+                + moved.localScale.x
+                + " "
+                + moved.localEulerAngles.z,
+            "30 -5 2 10"
+        );
         Host().Call("rows", "x");
         try
         {
