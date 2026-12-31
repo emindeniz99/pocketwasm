@@ -1,0 +1,172 @@
+using System;
+using System.IO;
+using System.Reflection;
+using PocketWasm.Samples;
+using TMPro;
+using UnityEditor;
+using UnityEditor.Animations;
+using UnityEngine;
+using UnityEngine.TextCore.LowLevel;
+using UnityEngine.UI;
+
+// Step 4 of MAC.md: what a designer makes after the release.
+public static class Late
+{
+    static void Say(string text) { File.AppendAllText(Environment.GetEnvironmentVariable("HAND_OUT"), text + "\n"); }
+
+    static RectTransform Place(Transform parent, string name, float x, float y, float width, float height, GameObject o = null)
+    {
+        o = o ?? new GameObject(name, typeof(RectTransform));
+        o.name = name;
+        var r = (RectTransform)o.transform;
+        r.SetParent(parent, false);
+        r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f);
+        r.sizeDelta = new Vector2(width, height);
+        r.anchoredPosition = new Vector2(x, y);
+        return r;
+    }
+
+    static Text Words(Transform parent, string name, float x, float y, float width, float height, int size, string text)
+    {
+        var t = Place(parent, name, x, y, width, height).gameObject.AddComponent<Text>();
+        t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        t.fontSize = size;
+        t.alignment = TextAnchor.MiddleCenter;
+        t.color = Color.white;
+        t.text = text;
+        return t;
+    }
+
+    static Sprite Drawn(string path, bool isRing)
+    {
+        var t = new Texture2D(256, 256, TextureFormat.RGBA32, false);
+        for (int y = 0; y < 256; y++)
+            for (int x = 0; x < 256; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(127.5f, 127.5f));
+                t.SetPixel(x, y, isRing ? (d < 124 ? Color.white : Color.clear) : new Color(x / 255f, y / 255f, (x / 32 + y / 32) % 2 == 0 ? 0.9f : 0.2f));
+            }
+        File.WriteAllBytes(path, t.EncodeToPNG());
+        AssetDatabase.ImportAsset(path);
+        var i = (TextureImporter)AssetImporter.GetAtPath(path);
+        i.textureType = TextureImporterType.Sprite;
+        i.spriteImportMode = SpriteImportMode.Single;
+        i.SaveAndReimport();
+        return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+    }
+
+    static TMP_FontAsset Letters()
+    {
+        AssetDatabase.ImportAsset("Assets/LateFont.ttf");
+        var font = AssetDatabase.LoadAssetAtPath<Font>("Assets/LateFont.ttf");
+        TMP_FontAsset a = TMP_FontAsset.CreateFontAsset(font, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024, AtlasPopulationMode.Dynamic, false);
+        a.TryAddCharacters("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,:!?-", out string missing);
+        Say("font: missing letters '" + missing + "', shader " + a.material.shader.name);
+        AssetDatabase.CreateAsset(a, "Assets/LateFont.asset");
+        a.material.name = "LateFont Material";
+        a.atlasTexture.name = "LateFont Atlas";
+        AssetDatabase.AddObjectToAsset(a.material, a);
+        AssetDatabase.AddObjectToAsset(a.atlasTexture, a);
+        a.atlasPopulationMode = AtlasPopulationMode.Static;
+        EditorUtility.SetDirty(a);
+        AssetDatabase.SaveAssets();
+        return AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/LateFont.asset");
+    }
+
+    static GameObject Window(string name)
+    {
+        RectTransform w = Place(null, name, 0, 0, 1000, 1700);
+        w.gameObject.AddComponent<Image>().color = new Color(0.25f, 0.12f, 0.32f);
+        Sprite photo = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/late-photo.png"), ring = AssetDatabase.LoadAssetAtPath<Sprite>("Assets/late-ring.png");
+        var ui = new DefaultControls.Resources { standard = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UISprite.psd"), background = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Background.psd"), inputField = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/InputFieldBackground.psd"), knob = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd"), checkmark = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Checkmark.psd"), mask = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/UIMask.psd") };
+
+        var letters = Place(w, "letters", 0, 760, 900, 110).gameObject.AddComponent<TextMeshProUGUI>();
+        letters.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>("Assets/LateFont.asset");
+        letters.fontSize = 72;
+        letters.alignment = TextAlignmentOptions.Center;
+        letters.text = name + " in a new font";
+
+        RectTransform close = Place(w, "close", 440, 790, 90, 90);
+        close.gameObject.AddComponent<Image>().color = new Color(1, 0.8f, 0.25f);
+        close.gameObject.AddComponent<Button>();
+        Words(close, "Text", 0, 0, 90, 90, 50, "X").color = Color.black;
+
+        Place(w, "photo", -330, 550, 240, 240).gameObject.AddComponent<Image>().sprite = photo;
+        RectTransform cut = Place(w, "cut", 0, 550, 240, 240);
+        var round = cut.gameObject.AddComponent<Image>();
+        round.sprite = ring;
+        round.material = AssetDatabase.LoadAssetAtPath<Material>("Assets/late-material.mat");
+        cut.gameObject.AddComponent<Mask>();
+        Place(cut, "Inside", 0, 0, 240, 240).gameObject.AddComponent<Image>().sprite = photo;
+        RectTransform chest = Place(w, "chest", 330, 550, 200, 200);
+        chest.gameObject.AddComponent<Image>().color = new Color(1, 0.8f, 0.25f);
+        chest.gameObject.AddComponent<Animator>().runtimeAnimatorController = AssetDatabase.LoadAssetAtPath<AnimatorController>("Assets/late-chest.controller");
+
+        RectTransform toggle = Place(w, "sound", -250, 320, 400, 60, DefaultControls.CreateToggle(ui));
+        ((RectTransform)toggle.Find("Background")).sizeDelta = new Vector2(60, 60);
+        ((RectTransform)toggle.Find("Background/Checkmark")).sizeDelta = new Vector2(60, 60);
+        toggle.GetComponentInChildren<Text>().fontSize = 36;
+        toggle.GetComponentInChildren<Text>().color = Color.white;
+        Place(w, "volume", 230, 320, 420, 60, DefaultControls.CreateSlider(ui)).GetComponent<Slider>().value = 0.25f;
+        RectTransform field = Place(w, "field", 0, 200, 900, 90, DefaultControls.CreateInputField(ui));
+        foreach (Text t in field.GetComponentsInChildren<Text>(true))
+            t.fontSize = 40;
+
+        RectTransform view = Place(w, "View", 0, -350, 900, 900, DefaultControls.CreateScrollView(ui));
+        var content = (RectTransform)view.Find("Viewport/Content");
+        content.name = "list";
+        var column = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        column.spacing = 10;
+        column.childForceExpandHeight = false;
+        column.childControlHeight = false;
+        content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        RectTransform row = Place(content, "row", 0, 0, 860, 110);
+        row.gameObject.AddComponent<Image>().color = new Color(0.13f, 0.18f, 0.32f);
+        Words(row, "name", 0, 0, 800, 100, 44, "a row");
+        row.gameObject.AddComponent<WindowParts>().FillFromChildren();
+        return w.gameObject;
+    }
+
+    static string Save(GameObject o)
+    {
+        // As a prefab it is alone: the designer fills the list with the menu.
+        o.AddComponent<WindowParts>().FillFromChildren();
+        string path = "Assets/" + o.name + ".prefab";
+        PrefabUtility.SaveAsPrefabAsset(o, path);
+        Say("PREFAB " + path + ": " + string.Join(" ", o.GetComponent<WindowParts>().Parts.ConvertAll(p => p.Name)));
+        UnityEngine.Object.DestroyImmediate(o);
+        return path;
+    }
+
+    public static void Make()
+    {
+        Drawn("Assets/late-photo.png", false);
+        Drawn("Assets/late-ring.png", true);
+        AssetDatabase.CreateAsset(new Material(Shader.Find("UI/Default")), "Assets/late-material.mat");
+        Letters();
+        var clip = new AnimationClip { name = "Win" };
+        clip.SetCurve("", typeof(Transform), "localEulerAngles.z", AnimationCurve.Linear(0, 0, 0.8f, 180));
+        clip.SetCurve("", typeof(Transform), "localScale.x", new AnimationCurve(new Keyframe(0, 1), new Keyframe(0.4f, 1.4f), new Keyframe(0.8f, 1)));
+        AssetDatabase.CreateAsset(clip, "Assets/late-win.anim");
+        AnimatorController c = AnimatorController.CreateAnimatorControllerAtPath("Assets/late-chest.controller");
+        c.layers[0].stateMachine.AddState("Rest");
+        c.layers[0].stateMachine.AddState("Win").motion = clip;
+        AssetDatabase.SaveAssets();
+        string one = Save(Window("late-1"));
+        GameObject two = Window("late-2");
+        var sparks = new GameObject("sparks", typeof(ParticleSystem));
+        sparks.transform.SetParent(two.transform, false);
+        two.AddComponent<LateScript>().Word = "of the server";
+        string second = Save(two);
+        Build(one, second);
+    }
+
+    static void Build(params string[] all)
+    {
+        Application.logMessageReceived += (text, stack, type) => Say((type == LogType.Log ? "  " : "  " + type.ToString().ToUpper() + " ") + text.Trim().Replace("\n", " / "));
+        BuildWindows.Build(Environment.GetEnvironmentVariable("WIN_OUT"), all);
+        Hand.Console();
+    }
+
+    public static void Files() { Build("Assets/late-1.prefab", "Assets/late-2.prefab"); }
+}

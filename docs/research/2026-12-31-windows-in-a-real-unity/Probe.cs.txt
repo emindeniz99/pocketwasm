@@ -1,0 +1,303 @@
+// Watches the sample from outside, for a device that nobody touches. It names nothing of Unity UI, animation or particles, so that it keeps none of it in the app: it asks by reflection for what is there.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Text;
+using PocketWasm.Samples;
+using UnityEngine;
+using UnityEngine.Networking;
+using UnityEngine.SceneManagement;
+
+[DefaultExecutionOrder(-1000)]
+public sealed class Probe : MonoBehaviour
+{
+    public string Name = "editor";
+    public string Base = "http://127.0.0.1:8790";
+    readonly StringBuilder said = new StringBuilder();
+    double last, began;
+    readonly List<double> times = new List<double>(20000);
+    readonly List<string> marks = new List<string>();
+    readonly List<int> at = new List<int>();
+    int frame;
+    bool isPosting;
+
+    void Awake()
+    {
+        DontDestroyOnLoad(gameObject);
+        Application.targetFrameRate = 90;
+        if (Debug.isDebugBuild && !Application.isEditor)
+        {
+            UnityEngine.Profiling.Profiler.maxUsedMemory = 128 << 20;
+            UnityEngine.Profiling.Profiler.logFile = Application.persistentDataPath + "/windows.raw";
+            UnityEngine.Profiling.Profiler.enableBinaryLog = true;
+            UnityEngine.Profiling.Profiler.enabled = true;
+        }
+        Application.runInBackground = true;
+        Screen.sleepTimeout = SleepTimeout.NeverSleep;
+        Application.logMessageReceived += Heard;
+        began = Time.realtimeSinceStartupAsDouble;
+        Debug.Log("PROBE " + Name + ", Unity " + Application.unityVersion + ", " + Application.platform + ", " + Screen.width + "x" + Screen.height + ", " + SystemInfo.graphicsDeviceType);
+        StartCoroutine(Begin());
+    }
+
+    void Heard(string text, string stack, LogType type)
+    {
+        // A script says when it opens a window: how long is this frame, and those after it?
+        if (text.StartsWith("MARK ", StringComparison.Ordinal))
+        {
+            marks.Add(text.Trim());
+            at.Add(times.Count - 1);
+            return;
+        }
+        said.Append(((Time.realtimeSinceStartupAsDouble - began)).ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)).Append(type == LogType.Log ? " " : " " + type.ToString().ToUpper() + " ").Append(text.Trim().Replace("\n", " / ")).Append('\n');
+    }
+
+    IEnumerator Begin()
+    {
+        string answer = null;
+        using (var q = UnityWebRequest.Get(Base + "/start?app=" + Name))
+        {
+            q.timeout = 3;
+            yield return q.SendWebRequest();
+            if (q.result == UnityWebRequest.Result.Success)
+                answer = q.downloadHandler.text;
+            else
+                Debug.Log("PROBE no server: " + q.error);
+        }
+        yield return new WaitForSecondsRealtime(1);
+        var sample = Sample();
+        if (answer == "sample")
+            sample.Script = null;
+        else if (!string.IsNullOrEmpty(answer))
+            sample.Script = new TextAsset(answer);
+        Debug.Log("PROBE begins with " + (answer == "sample" ? "the script of the sample" : string.IsNullOrEmpty(answer) ? "the script in the app" : "a script of the server"));
+        sample.enabled = true;
+        while (true)
+        {
+            yield return new WaitForSecondsRealtime(0.25f);
+            if (said.Length > 0)
+            {
+                string now = said.ToString();
+                said.Length = 0;
+                using (var q = new UnityWebRequest(Base + "/said?app=" + Name, "POST", new DownloadHandlerBuffer(), new UploadHandlerRaw(Encoding.UTF8.GetBytes(now))))
+                    yield return q.SendWebRequest();
+            }
+            string command = null;
+            using (var q = UnityWebRequest.Get(Base + "/command?app=" + Name))
+            {
+                q.timeout = 3;
+                yield return q.SendWebRequest();
+                if (q.result == UnityWebRequest.Result.Success)
+                    command = q.downloadHandler.text;
+            }
+            if (string.IsNullOrEmpty(command))
+                continue;
+            int space = command.IndexOf(' ');
+            string what = space < 0 ? command : command.Substring(0, space),
+                rest = space < 0 ? "" : command.Substring(space + 1);
+            if (what == "picture")
+                yield return Picture(rest);
+            else if (what == "leave")
+                yield return Leave(int.Parse(rest));
+            else
+                try { Do(what, rest); }
+                catch (Exception e) { Debug.Log("PROBE cannot " + command + ": " + (e.InnerException ?? e)); }
+        }
+    }
+
+    static WindowsSample Sample()
+    {
+        return FindAnyObjectByType<WindowsSample>(FindObjectsInactive.Include);
+    }
+
+    void Do(string what, string rest)
+    {
+        if (what != "play")
+            Debug.Log("PROBE " + what + " " + rest);
+        if (what == "dump")
+            Dump();
+        else if (what == "play")
+            Sample().Play(rest);
+        else if (what == "end")
+            Sample().End();
+        else if (what == "back")
+            Sample().Windows.Back();
+        else if (what == "scene")
+            SceneManager.LoadScene(rest);
+        else if (what == "marks")
+            for (int i = 0; i < marks.Count; i++)
+            {
+                var line = new StringBuilder(marks[i]).Append(':');
+                for (int k = at[i] - 1; k < at[i] + 9 && k + 1 < times.Count; k++)
+                    line.Append(k == at[i] ? " [" : " ").Append(((times[k + 1] - times[k]) * 1000).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(k == at[i] ? "]" : "");
+                Debug.Log(line.ToString().Replace("MARK", "FRAMES"));
+            }
+        else if (what == "profile")
+        {
+            UnityEngine.Profiling.Profiler.enabled = false;
+            UnityEngine.Profiling.Profiler.logFile = "";
+        }
+        else if (what == "click")
+        {
+            Component b = Find(rest).GetComponent("Button");
+            object e = b.GetType().GetProperty("onClick").GetValue(b);
+            e.GetType().GetMethod("Invoke", Type.EmptyTypes).Invoke(e, null);
+        }
+        else if (what == "quit")
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.Exit(0);
+#else
+            Application.Quit();
+#endif
+    }
+
+    // The last one that is active: windows of the same kind lie over each other.
+    static Transform Find(string name)
+    {
+        Transform found = null;
+        foreach (Transform t in FindObjectsByType<Transform>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+            if (Path(t).EndsWith(name, StringComparison.Ordinal))
+                found = t;
+        return found != null ? found : throw new Exception("nothing ends in " + name);
+    }
+
+    static string Path(Transform t)
+    {
+        return ((t.parent == null ? "" : Path(t.parent) + "/") + t.name).Replace("(Clone)", "");
+    }
+
+    void Dump()
+    {
+        for (int i = 0; i < SceneManager.sceneCount; i++)
+            foreach (GameObject o in SceneManager.GetSceneAt(i).GetRootGameObjects())
+                Dump(o.transform, 0);
+    }
+
+    void Dump(Transform t, int depth)
+    {
+        if (!t.gameObject.activeInHierarchy)
+            return;
+        var line = new StringBuilder("DUMP ").Append(' ', depth * 2).Append(t.name).Append(':');
+        foreach (Component c in t.GetComponents<Component>())
+        {
+            if (c == null)
+            {
+                line.Append(" MISSING-SCRIPT");
+                continue;
+            }
+            if (c is RectTransform r)
+            {
+                var k = new Vector3[4];
+                r.GetWorldCorners(k);
+                line.Append(" [" + Mathf.Round((k[0].x + k[2].x) / 2) + "," + Mathf.Round(Screen.height - (k[0].y + k[2].y) / 2) + " " + Mathf.Round(k[2].x - k[0].x) + "x" + Mathf.Round(k[2].y - k[0].y) + "]");
+                continue;
+            }
+            if (c is Transform)
+                continue;
+            line.Append(' ').Append(c.GetType().Name);
+            if (c is CanvasRenderer cr && cr.materialCount > 0 && cr.GetMaterial() != null)
+                line.Append("(" + cr.GetMaterial().shader.name + (cr.GetMaterial().shader.isSupported ? "" : " NOT SUPPORTED") + (cr.cull ? ", culled" : "") + ")");
+            foreach (string one in new[] { "text", "isOn", "value", "verticalNormalizedPosition" })
+            {
+                try
+                {
+                    var p = c.GetType().GetProperty(one);
+                    if (p != null)
+                        line.Append(" " + one + "='" + p.GetValue(c) + "'");
+                }
+                catch (Exception e) { line.Append(" " + one + "!" + (e.InnerException ?? e).GetType().Name); }
+            }
+        }
+        Debug.Log(line.ToString());
+        // Of twenty rows three are enough.
+        for (int i = 0; i < t.childCount; i++)
+            if (i < 6 || t.childCount < 15)
+                Dump(t.GetChild(i), depth + 1);
+    }
+
+    // The object goes, as with its scene, after 0 frames, after 1, and so on: before a download, in it, and in each frame after it.
+    IEnumerator Leave(int most)
+    {
+        GameObject o = Sample().gameObject;
+        Sample().End();
+        o.SetActive(false);
+#if !UNITY_WEBGL
+        Caching.ClearCache();
+#endif
+        for (int round = 0; round < 2; round++)
+        {
+            int opened = 0;
+            Application.LogCallback count = (text, stack, type) => { if (text.EndsWith("opened 0")) opened++; };
+            Application.logMessageReceived += count;
+            for (int k = 0; k < most; k++)
+            {
+#if !UNITY_WEBGL
+                if (round == 0)
+                    Caching.ClearCache();
+#endif
+                GameObject copy = Instantiate(o);
+                copy.GetComponent<WindowsSample>().enabled = true;
+                copy.SetActive(true);
+                for (int i = 0; i < k; i++)
+                    yield return null;
+                Destroy(copy);
+                yield return null;
+                yield return null;
+                var left = FindObjectsByType<WindowParts>(FindObjectsInactive.Exclude, FindObjectsSortMode.None).Length;
+                int files = 0;
+                foreach (AssetBundle b in AssetBundle.GetAllLoadedAssetBundles())
+                    files++;
+                if (left + files > 0)
+                    Debug.Log("PROBE left after " + k + " frames: " + left + " windows, " + files + " files");
+            }
+            yield return new WaitForSecondsRealtime(1);
+            int still = 0;
+            foreach (AssetBundle b in AssetBundle.GetAllLoadedAssetBundles())
+                still++;
+            Application.logMessageReceived -= count;
+            Debug.Log("PROBE left " + most + " times, " + (round == 0 ? "each with a download" : "with files of the device") + ": " + opened + " windows opened in between, " + still + " files still there");
+        }
+        o.SetActive(true);
+    }
+
+    IEnumerator Picture(string name)
+    {
+        Texture2D t;
+#if UNITY_EDITOR
+        Camera camera = Camera.main;
+        var all = FindObjectsByType<Canvas>(FindObjectsSortMode.None);
+        foreach (Canvas c in all)
+            if (c.isRootCanvas) { c.renderMode = RenderMode.ScreenSpaceCamera; c.worldCamera = camera; c.planeDistance = 1; }
+        var target = new RenderTexture(1080, 1920, 24);
+        camera.targetTexture = target;
+        yield return null;
+        yield return null;
+        Canvas.ForceUpdateCanvases();
+        camera.Render();
+        RenderTexture.active = target;
+        t = new Texture2D(1080, 1920, TextureFormat.RGB24, false);
+        t.ReadPixels(new Rect(0, 0, 1080, 1920), 0, 0);
+        RenderTexture.active = null;
+        camera.targetTexture = null;
+        foreach (Canvas c in all)
+            if (c != null && c.isRootCanvas) c.renderMode = RenderMode.ScreenSpaceOverlay;
+#else
+        yield return new WaitForEndOfFrame();
+        t = ScreenCapture.CaptureScreenshotAsTexture();
+#endif
+        byte[] file = t.EncodeToJPG(85);
+        Destroy(t);
+        using (var q = new UnityWebRequest(Base + "/picture?app=" + Name + "&name=" + name, "POST", new DownloadHandlerBuffer(), new UploadHandlerRaw(file)))
+            yield return q.SendWebRequest();
+        Debug.Log("PROBE picture " + name);
+    }
+
+    void Update()
+    {
+        double now = Time.realtimeSinceStartupAsDouble;
+        if (frame++ > 0 && now - last > 0.045)
+            Debug.Log("FRAME " + ((now - last) * 1000).ToString("0") + " ms");
+        last = now;
+        times.Add(now);
+    }
+}
