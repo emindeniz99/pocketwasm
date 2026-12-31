@@ -174,3 +174,18 @@ last calls: a call of a script has no answer
 samples/live-game/LastCalls.cs
 < Value(me, Columns - 1, bytes, 1);
 > ;
+
+needs: what a plugin asks for is something that it needs
+tools/scripts/lower.mjs
+< !asked[i] && !asked.includes(one.split(' ', 2).join(' '))
+> !asked[i]
+
+needs: a question is a function that an app lacks
+tools/scripts/lower.mjs
+< !asked[i] && !asked.includes(one.split(' ', 2).join(' '))
+> !asked.includes(one.split(' ', 2).join(' '))
+
+needs: to ask lets each function be missing
+tools/scripts/lower.mjs
+< !asked[i] && !asked.includes(one.split(' ', 2).join(' '))
+> !asked.some(x => x)

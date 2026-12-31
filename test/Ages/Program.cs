@@ -16,7 +16,7 @@ namespace Ages
 #else
         const string Age = "the old app",
             Plays = "100 gold|Ada walks|no boss|sword at 30|no market|no dice|Ada has 100 gold",
-            Careless = "Unlinkable: nothing gives the function guest:game/game.gift. A plugin can ask for it first";
+            Careless = "Trap: nothing gives the function guest:game/game.gift. A plugin can ask for it first";
 #endif
 
         static int tests,

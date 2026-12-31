@@ -877,3 +877,47 @@ public partial class Game
 
 // says: Secret, which has no [Guest]
 // has not: key
+
+==== members that are called as the question for another one
+[Guest("game")]
+public partial class Game
+{
+    public void Gift(int count) { }
+
+    public bool HasGift { get; set; }
+
+    public int Has(int x) => x;
+
+    public HasShop Shop() => default;
+
+    public Has_ Three(Hero hero) => Has_.One;
+
+    public int HeroHasFly(int x) => x;
+}
+
+public enum Has_
+{
+    One,
+    HasOne,
+}
+
+[Guest]
+public partial struct HasShop
+{
+    public int Gift;
+    public bool HasGift;
+}
+
+[Guest]
+public partial class Hero
+{
+    public int Fly() => 1;
+
+    public bool HasFly(int high) => high > 1;
+
+    public int HasHasFly;
+
+    public int Close;
+
+    public string ToString_() => "";
+}

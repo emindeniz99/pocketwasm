@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh: one plugin for an old app and a new one: Rust, C, C++, Go and Kotlin ask before they call what the old app lacks, and one that never asks does not start there. Game.cs is the game at both ages. With all parts, and with those of a new project of Unity, for which plugins/languages/alone and tools/lower change the files. UPDATE=1 writes game.wit and game.kt anew.
+# run.sh: one plugin for an old app and a new one: Rust, C, C++, Go, Kotlin and a component of the first ask before they call what the old app lacks, and one that never asks does not start there. Game.cs is the game at both ages. With all parts, and with those of a new project of Unity, for which plugins/languages/alone and tools/lower change the files. UPDATE=1 writes game.wit and game.kt anew.
 # FILL=1: only makes the plugins, and prints their folder: full and tiny. Needs go, node, cargo with the target wasm32-unknown-unknown, and Java for Kotlin, which is LEFT OUT without it.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/ages.XXXX")"
@@ -19,6 +19,10 @@ c() { "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -I "$
 GOFLAGS=-mod=mod GOOS=wasip1 GOARCH=wasm go -C "$out/go" build -buildmode=c-shared "-ldflags=-s -checklinkname=0" -o "$out/go.wasm" . 2> "$out/go.txt" || { cat "$out/go.txt"; exit 1; }
 "$WASM_TOOLS" component embed "$here/game.wit" "$out/go.wasm" -o "$full/go.wasm"
 cp "$here/../Guests/expected/guest.kt" "$out/"; if "$core/plugins/guests/kotlin.sh" "$full/kotlin.wasm" "$here/game.kt" "$out/guest.kt" "$here/plugin.kt"; then :; else [ $? = 3 ]; fi
+# The same as a component, which join.wasm makes a plain module of again. A component gives only what its world says.
+sed 's/^    import game;$/&\n    export play: func();\n    export careless: func();/' "$here/game.wit" > "$out/world.wit"; "$WASM_TOOLS" strip --delete component-type "$full/rust.wasm" -o "$out/bare.wasm"
+"$WASM_TOOLS" component embed "$out/world.wit" -w guest "$out/bare.wasm" -o "$out/with.wasm"; "$WASM_TOOLS" component new "$out/with.wasm" -o "$out/rust.component"
+node "$core/plugins/components/join/join.mjs" --known "$core/plugins/components/made/join.wasm" "$out/rust.component" "$full/component.wasm" > "$out/said.txt" || { cat "$out/said.txt"; exit 1; }
 # Asking is what lets a function be missing. So a plugin says it of those that it asks for and of no others: what the compiler leaves out is not in the file.
 node - "$full"/*.wasm <<'J'
 const fs = require('fs'), asks = 'HAS-boss HAS-dice HAS-gift HAS-offers-with-pictures HAS-sell [static]hero.HAS-fly'
