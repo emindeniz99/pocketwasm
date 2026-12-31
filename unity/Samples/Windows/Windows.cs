@@ -108,6 +108,13 @@ namespace PocketWasm.Samples
         public Windows(Transform canvas)
         {
             this.canvas = canvas;
+#if UNITY_EDITOR && WASM_SAMPLE_TMP
+            // Here, and not in the build of the app: this package does not touch how Unity builds a game.
+            if (Resources.Load<TMPro.TMP_Settings>("TMP Settings") == null)
+                Debug.LogWarning(
+                    "In an app from this project, windows from a server show no texts of TextMeshPro: choose Window > TextMeshPro > Import TMP Essential Resources before the release. After it nobody can repair that. When you never want such texts, this is no mistake."
+                );
+#endif
             dim = new GameObject("Dim", typeof(RectTransform));
             Fill((RectTransform)dim.transform, canvas);
             dim.AddComponent<Image>().color = new Color(0, 0, 0, 0.6f);

@@ -97,6 +97,7 @@ static class Program
         Resources.Given.Clear();
         foreach (GameObject one in given)
             Resources.Given[one.name] = one;
+        Resources.Given["TMP Settings"] = new TMPro.TMP_Settings();
         AssetBundle.Files.Clear();
         AssetBundle.Open.Clear();
         UnityWebRequest.Server.Clear();
@@ -1127,16 +1128,15 @@ windows.show(w, 'list/0', false)
         );
 
         // On a phone a text of TextMeshPro was empty in an app without these files, and no server can bring them.
-        System.Type look = typeof(BuildWindows).Assembly.GetType("PocketWasm.Samples.TextsOfWindows");
-        var build = (UnityEditor.Build.IPreprocessBuildWithReport)Activator.CreateInstance(look);
-        build.OnPreprocessBuild(null);
+        Resources.Given.Remove("TMP Settings");
+        new Windows(new GameObject("canvas", typeof(RectTransform)).transform).Dispose();
         Has(
-            "an app without the files of TextMeshPro",
+            "a project without the files of TextMeshPro",
             Lines(),
-            "Warning: Windows from a server cannot show texts of TextMeshPro in this app"
+            "Warning: In an app from this project, windows from a server show no texts of TextMeshPro"
         );
         Resources.Given["TMP Settings"] = new TMPro.TMP_Settings();
-        build.OnPreprocessBuild(null);
+        new Windows(new GameObject("canvas", typeof(RectTransform)).transform).Dispose();
         Is("and one with them", Lines(), "");
     }
 

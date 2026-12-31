@@ -2320,19 +2320,8 @@ namespace UnityEditor
     }
 }
 
-namespace UnityEditor.Build.Reporting
-{
-    public sealed class BuildReport { }
-}
-
 namespace UnityEditor.Build
 {
-    public interface IPreprocessBuildWithReport
-    {
-        int callbackOrder { get; }
-        void OnPreprocessBuild(Reporting.BuildReport report);
-    }
-
     public struct NamedBuildTarget
     {
         public static readonly NamedBuildTarget Standalone = new NamedBuildTarget { TargetName = "Standalone" },
