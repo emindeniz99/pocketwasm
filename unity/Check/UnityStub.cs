@@ -426,6 +426,13 @@ namespace UnityEngine
     public class TextAsset : Object
     {
         public string text;
+
+        public TextAsset() { }
+
+        public TextAsset(string text)
+        {
+            this.text = text;
+        }
     }
 
     public partial class Texture2D : Texture { }
@@ -2374,6 +2381,24 @@ namespace UnityEditor.Build
         public static NamedBuildTarget FromBuildTargetGroup(BuildTargetGroup group)
         {
             return new NamedBuildTarget { TargetName = group.ToString() };
+        }
+    }
+}
+
+namespace UnityEditor.PackageManager
+{
+    public class PackageInfo
+    {
+        public static string Path; // where the package lies
+
+        public string resolvedPath
+        {
+            get { return Path; }
+        }
+
+        public static PackageInfo FindForAssembly(System.Reflection.Assembly assembly)
+        {
+            return new PackageInfo();
         }
     }
 }

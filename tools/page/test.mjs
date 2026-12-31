@@ -69,6 +69,12 @@ await page.selectOption('#language', 'lua'); await write(page, 'local a = 1\nerr
 await page.selectOption('#language', 'js'); await write(page, 'for (let i = 0; i < 5000; i++) console.log("<b>" + i)'); { const got = await run(page); is('many lines, as text', got.includes('<b>299') && got.includes('4,700 more lines') && !got.includes('<b>300\n') && got.includes('cost'), got.slice(-200)) }
 await write(page, 'typeof fetch + typeof document + typeof process'); is('a script sees nothing of the browser', (await run(page)).includes('undefinedundefinedundefined'), await page.innerText('#said'))
 
+// Types go away, each line stays, and what is more than a type says what to do.
+await page.selectOption('#language', 'ts'); await write(page, 'interface Hero { hp: number }\nconst ada: Hero = { hp: 40 }\nada.hp + 2'); is('TypeScript runs', /result\s+42\n/.test(await run(page)), await page.innerText('#said'))
+await write(page, 'type Kind = string\nconst kind: Kind = null as any\nkind.length'); is('a mistake behind types', (await run(page)).includes('script.ts:3:') && (await marked(page)).join() === '3', await page.innerText('#said'))
+await write(page, 'let a: number = 1\nenum Kind { sword }'); is('an enum', (await run(page)).includes('script.ts:2:1: an enum is more than a type') && (await marked(page)).join() === '2', await page.innerText('#said'))
+await page.selectOption('#language', 'js')
+
 // An address that holds a script.
 const shared = '// ğüş 😀 +/=\nconsole.log("shared")\n'.repeat(40) + 'game.gold'
 await write(page, shared); await page.click('#share'); await page.waitForFunction(() => document.getElementById('shared').textContent); const address = page.url(); is('the address has the script', address.startsWith(home + '#js=') && address.length < 200, address)

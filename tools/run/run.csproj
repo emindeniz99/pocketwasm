@@ -10,7 +10,7 @@
   </PropertyGroup>
   <!-- The sources, because the types of functions are not public. -->
   <ItemGroup>
-    <Compile Include="Program.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Guests/*.cs" />
-    <None Include="../../plugins/guests/engines/*.wasm" LinkBase="engines" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="Program.cs;../typescript/TypeScript.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Guests/*.cs" />
+    <None Include="../../plugins/guests/engines/*.wasm;../typescript/typescript.wasm" LinkBase="engines" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

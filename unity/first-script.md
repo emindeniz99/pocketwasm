@@ -100,6 +100,23 @@ function buy(item, price)
 end
 ```
 
+**In TypeScript** the file is `shop.ts`, without `.txt`. Unity takes the types away and makes a text of the rest, which you pull onto *Script* as the others. The engine is `quickjs.wasm`. Unity checks no type: your editor for code does that, once it [knows the class](#go-on).
+
+```ts Assets/shop.ts
+shop.log(`the shop is open, you have ${shop.gold} gold`)
+
+function buy(item: string, price: number): string {
+  try {
+    shop.pay(price)
+  } catch (error) {
+    return `no ${item}: ${(error as Error).message}`
+  }
+  return `one ${item}, ${shop.gold} gold left`
+}
+```
+
+An `enum`, a `namespace`, `import` and `export` are more than types. Unity says in the Console what to write in their place.
+
 **In Python** too, with an engine of 3 MB, zipped, that is not in the package. `plugins/guests/build.sh python python.wasm` in a clone of the repository makes it on Linux ([what to know](../docs/script-host.md#python)). Put it below `Assets` and pull it onto *Asset*.
 
 ```py Assets/shop.py.txt

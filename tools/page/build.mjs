@@ -21,9 +21,10 @@ execFileSync('node', [path.join(panel, 'build.mjs'), '-o', path.join(out, 'panel
 const { metafile } = await build({ metafile: true, entryPoints: ['page.js', 'engine.js'].map(f => path.join(here, 'page', f)), outdir: out, nodePaths: [path.join(panel, 'node_modules')], bundle: true, minify: true, format: 'esm', target: 'es2024', legalComments: 'none', logLevel: 'warning' })
 const engines = path.join(root, 'plugins/guests/engines')
 for (const f of ['quickjs.wasm', 'lua.wasm']) fs.copyFileSync(path.join(engines, f), path.join(out, 'engines', f))
+fs.copyFileSync(path.join(root, 'tools/typescript/typescript.wasm'), path.join(out, 'engines/typescript.wasm'))
 fs.copyFileSync(path.join(root, 'samples/try/loot.wasm'), path.join(out, 'loot.wasm'))
 if (values.game) fs.cpSync(values.game, path.join(out, 'game'), { recursive: true })
-try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', metafile, engine(path.join(here, 'engine'), out, values.aot), [['the script engines', text(engines, 'LICENSES.md')]])) }
+try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', metafile, engine(path.join(here, 'engine'), out, values.aot), [['the script engines', text(engines, 'LICENSES.md')], ['typescript.wasm', text(root, 'tools/typescript/LICENSES.txt')]])) }
 catch (e) { stop(e.message) }
 
 const examples = fs.readdirSync(path.join(here, 'examples')).sort().map(f => { const all = text(here, 'examples', f).trimEnd(); return { language: path.extname(f).slice(1), title: all.split('\n')[0].replace(/^(\/\/|--) /, ''), text: all } })

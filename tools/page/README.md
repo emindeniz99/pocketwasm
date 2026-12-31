@@ -15,13 +15,14 @@ Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet
 
 | On the page | |
 |---|---|
-| A script | JavaScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
-| Your plugin | a `.wasm` file, what it wants and has, and a call. A `.js` or `.lua` file that somebody drops opens as a script |
+| A script | JavaScript, TypeScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
+| Your plugin | a `.wasm` file, what it wants and has, and a call. A `.js`, `.ts` or `.lua` file that somebody drops opens as a script |
 | Games made of scripts | only with `--game FOLDER`, see below |
 | Events for a game | [the event panel](../scripts/README.md#the-panel), in the folder `panel` |
 
 - **An example** is a file in `examples`. Its first line is its name on the page.
 - **A shared script** stands in the address behind the `#`, deflated. Browsers send that part to no server. Who opens such an address sees the script and presses *Run*.
+- **TypeScript** loses its types before it runs, by [typescript.wasm](../typescript/README.md), and nobody checks them on the page.
 - **Limits:** 20 million steps at first, which the visitor can change, and 64 MB. *Stop* ends a long run and starts the engine anew.
 - **Licences** of all parts are in `licences.txt`. Leave it in the folder.
 

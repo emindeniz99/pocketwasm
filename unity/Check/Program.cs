@@ -139,6 +139,11 @@ static class Program
     static UnityEngine.Object Import(string path)
     {
         var asset = new AssetImportContext(path.Replace('\\', '/'));
+#if UNITY_EDITOR && WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+        if (path.EndsWith(".ts"))
+            new WasmTypeScript().OnImportAsset(asset);
+        else
+#endif
         new WasmImporter().OnImportAsset(asset);
         return asset.mainObject;
     }
@@ -197,6 +202,9 @@ static class Program
                 Imports,
                 Page,
                 Guests,
+#if UNITY_EDITOR && WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+                Typed,
+#endif
             }
         )
         {
@@ -224,6 +232,7 @@ static class Program
         Directory.CreateDirectory(inProject);
         foreach (string file in Directory.GetFiles(Path.Combine(package, "Engines"), "*.wasm"))
             File.Copy(file, Path.Combine(inProject, Path.GetFileName(file)), true);
+        UnityEditor.PackageManager.PackageInfo.Path = package;
         foreach (string folder in new[] { "Assets", "persistent", "cache" })
         {
             if (Directory.Exists(folder))
@@ -3274,6 +3283,65 @@ static class Program
 #endif
 #endif
     }
+
+#if UNITY_EDITOR && WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+    // A script in TypeScript is a text for JavaScript in Unity.
+    static void Typed()
+    {
+        File.WriteAllText(
+            "Assets/shop.ts",
+            "interface Item { price?: number }\r\nconst items: Record<string, Item> = { sword: { price: 30 } }\r\n"
+                + "function price(name: string): number {\r\n  const item: Item = items[name]!; return item.price as number\r\n}"
+        );
+        var asset = (TextAsset)Import("Assets/shop.ts");
+        Is("its name", asset.name + Lines(), "shop");
+        var scripts = new ScriptHost();
+        var engine = new Instance(
+            new PocketWasm.Module(File.ReadAllBytes("Packages/com.emindeniz99.pocketwasm/Engines/quickjs.wasm")),
+            scripts.AddTo(new Imports())
+        );
+        engine.Call("_initialize");
+        scripts.Start(engine);
+        scripts.Run(asset.text, asset.name);
+        Is("it runs", scripts.Call("price", "sword"), 30);
+        Is(
+            "a mistake has its place",
+            Failure(() => scripts.Call("price", "bow")),
+            "shop:4:43: TypeError: cannot read property 'price' of undefined"
+        );
+        // More than types: Unity says it at once, and the game again.
+        File.WriteAllText("Assets/kinds.ts", "let a: number = 1\nenum Kind { sword }\nconst b = <number>a");
+        asset = (TextAsset)Import("Assets/kinds.ts");
+        string both = Lines();
+        Is(
+            "an enum",
+            both,
+            "Import error: Assets/kinds.ts:2:1: an enum is more than a type, so it cannot be taken away. Write const Kind = { sword: 1, shield: 2 }, or a type such as \"sword\" | \"shield\""
+                + " | Import error: Assets/kinds.ts:3:11: <Kind>value cannot be taken away. Write value as Kind"
+        );
+        Is(
+            "and in the game",
+            Failure(() => scripts.Run(asset.text, asset.name)),
+            both.Split(new[] { " | Import" }, 0)[0].Replace("Import error: Assets/kinds.ts", "kinds")
+        );
+        // Types alone stay as they are, and are no mistake.
+        File.WriteAllText("Assets/game.d.ts", "declare enum Kind { sword }\ndeclare const game: { gold: number }");
+        Is("types alone", ((TextAsset)Import("Assets/game.d.ts")).text + Lines(), File.ReadAllText("Assets/game.d.ts"));
+    }
+
+    static string Failure(Action run)
+    {
+        try
+        {
+            run();
+            return "nothing";
+        }
+        catch (ScriptError e)
+        {
+            return e.Message;
+        }
+    }
+#endif
 
 #if UNITY_EDITOR && WASM_GUESTS
     // The files for editors of code: a folder once, and then each compile that changes something.

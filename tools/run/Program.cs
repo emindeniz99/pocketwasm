@@ -1,5 +1,5 @@
 // run FILE [FUNCTION [ARGUMENT...]] [-steps MILLIONS] [-memory MB]: calls one function of a plugin or a script and says what happened, one fact in a line. README.md has examples.
-// FILE is a module, .wasm, or a script, .js or .lua. Without FUNCTION: what is in the file, and nothing runs but the text of a script. Functions of the game that a module wants are written down and give 0.
+// FILE is a module, .wasm, or a script, .js, .ts or .lua. TypeScript loses its types first, and nobody checks them here. Without FUNCTION: what is in the file, and nothing runs but the text of a script. Functions of the game that a module wants are written down and give 0.
 // Ends with 0, with 1 when the module or the script failed, with 2 when the question was wrong.
 using System;
 using System.Collections.Generic;
@@ -30,7 +30,7 @@ static partial class Program
         if (words.Count == 0 || !File.Exists(words[0]))
             return Wrong(
                 words.Count == 0
-                    ? "run FILE.wasm|FILE.js|FILE.lua [FUNCTION [ARGUMENT...]] [-steps MILLIONS] [-memory MB]"
+                    ? "run FILE.wasm|FILE.js|FILE.ts|FILE.lua [FUNCTION [ARGUMENT...]] [-steps MILLIONS] [-memory MB]"
                     : "there is no file " + words[0]
             );
         string function = words.Count > 1 ? words[1] : null;
@@ -38,8 +38,8 @@ static partial class Program
         try
         {
             string ending = Path.GetExtension(words[0]);
-            return ending == ".js" || ending == ".lua"
-                ? Script(words[0], ending == ".js" ? "quickjs.wasm" : "lua.wasm", function, arguments)
+            return ending == ".js" || ending == ".ts" || ending == ".lua"
+                ? Script(words[0], ending == ".lua" ? "lua.wasm" : "quickjs.wasm", function, arguments)
                 : Plugin(words[0], function, arguments);
         }
         catch (ScriptError e)
@@ -121,7 +121,11 @@ static partial class Program
 
     static int Script(string file, string engineFile, string function, string[] arguments)
     {
-        string engines = Path.Combine(AppContext.BaseDirectory, "engines");
+        string engines = Path.Combine(AppContext.BaseDirectory, "engines"),
+            name = Path.GetFileName(file),
+            text = File.ReadAllText(file);
+        if (TypeScript.Is(name))
+            text = new TypeScript(File.ReadAllBytes(Path.Combine(engines, "typescript.wasm"))).Strip(text, name);
         var scripts = new ScriptHost();
         Give(scripts);
         scripts.Printed += text => Print(text.EndsWith('\n') ? text : text + "\n");
@@ -132,7 +136,7 @@ static partial class Program
         );
         engine.Call("_initialize");
         scripts.Start(engine);
-        object result = scripts.Run(File.ReadAllText(file), Path.GetFileName(file));
+        object result = scripts.Run(text, name);
         if (function != null)
         {
             result = scripts.Call(function, arguments.Select(Value).ToArray());

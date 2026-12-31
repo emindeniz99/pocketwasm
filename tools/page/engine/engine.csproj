@@ -18,7 +18,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Exports.cs;Game.cs" />
-    <Compile Include="../../run/Program.cs;../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs" />
+    <Compile Include="../../run/Program.cs;../../typescript/TypeScript.cs;../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs" />
     <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,13 @@
+enum Kind { sword }
+let a = 1;\nconst enum K { a = 1 }\nnamespace Tools { export const a = 1 }
+class A { constructor(private x: number) {} }
+let x = <number>y;
+import { a } from './a'
+import * as a from './a'\nexport const b = 1
+export default 5
+export function buy() {}
+import a = require('a')
+const a: = 5
+let a = 1\nif (a {
+class A { @log b() {} }
+const x = <b>text</b>

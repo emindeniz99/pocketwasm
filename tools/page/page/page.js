@@ -9,7 +9,7 @@ import { fromAddress, toAddress } from './address.js'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
 const kit = await (await fetch('kit.json')).json(), engine = worker('engine.js')
-const highlights = { js: javascript(), lua: StreamLanguage.define(lua) }, written = (language) => [highlights[language], EditorView.lineWrapping]
+const highlights = { js: javascript(), ts: javascript({ typescript: true }), lua: StreamLanguage.define(lua) }, written = (language) => [highlights[language], EditorView.lineWrapping]
 engine.ready.then(() => { document.documentElement.dataset.ready = 'yes'; at('state').textContent = 'Ready' }, e => { at('state').textContent = e.message; at('state').className = 'error' })
 
 // ---- what tools/run says: one fact in a line, "result: 5". A line without such a word goes on with the one before.
@@ -61,8 +61,8 @@ at('language').onchange = () => speak(at('language').value)
 at('steps').value = at('plugin-steps').value = kit.steps
 
 async function runScript() {
-  const name = 'script.' + language, all = await run(at('run'), 'steps', at('said'), { name, file: script.text, words: [], engine: `engines/${language === 'js' ? 'quickjs' : 'lua'}.wasm` })
-  const wrong = all?.find(f => f.name === 'error'), [, line, column] = wrong?.text.match(/script\.(?:js|lua):(\d+)(?::(\d+))?/) ?? []
+  const name = 'script.' + language, all = await run(at('run'), 'steps', at('said'), { name, file: script.text, words: [], engines: { js: ['engines/quickjs.wasm'], ts: ['engines/quickjs.wasm', 'engines/typescript.wasm'], lua: ['engines/lua.wasm'] }[language] })
+  const wrong = all?.find(f => f.name === 'error'), [, line, column] = wrong?.text.match(/script\.(?:js|ts|lua):(\d+)(?::(\d+))?/) ?? []
   script.mark([])
   if (line) {
     const place = { line: +line, column: +(column ?? script.first(+line)), level: 'error', text: wrong.text.split('\n')[0].replace(/^script: /, '') }
@@ -109,7 +109,7 @@ function ask() { at('arguments').replaceChildren(...(functions()[at('function').
 at('function').onchange = ask
 at('call-it').onsubmit = (e) => { e.preventDefault(); if (stop) stop(); else run(at('call'), 'plugin-steps', at('answered'), { name: 'plugin.wasm', file: plugin.bytes, words: [at('function').value, ...[...at('arguments').querySelectorAll('input')].map(i => i.value.trim())] }).then(all => all && at('answered').scrollIntoView({ block: 'nearest' })) }
 const read = async (file) => {
-  const [, language] = /\.(js|lua)$/.exec(file?.name) ?? []
+  const [, language] = /\.(js|ts|lua)$/.exec(file?.name) ?? []
   tab(language ? 'write' : 'plugin')
   if (language) open(language, await file.text()); else if (file) await take(file.name, new Uint8Array(await file.arrayBuffer()))
 }

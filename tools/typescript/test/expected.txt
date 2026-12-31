@@ -1,0 +1,67 @@
+// What goes away, and what stays where it is. good.js is the answer.
+;                                    
+                                               
+;        
+                                                     
+                                     
+                                                                            
+const bag      = { gold: 100 }, kinds = ['sword', 'shield']         
+let last         
+function buy                (            kind   , price         = 5, ...more          )                {
+	if (bag.gold < price) return null
+	bag.gold -= price; game.gift?.(more.length          )
+	return `one ${kind               }, ${bag.gold} left`
+}
+         class Shop                           {
+	                 all      = []
+	;                     
+	static #count         = 0
+	constructor(public_   ) { this.all.push(public_ ) }
+	;                    
+	*[Symbol.iterator]()              { yield* this.all }
+}
+const ask = async (text        )                  => (await answers.get(text) )          
+const answers = new Map                         ([['ü€😀', Promise.resolve(1)]]); throw_(new Error('here: 26:97'))
+function throw_(e         )                     { last = String(e) }
+const wide = (
+	a        ,
+	b        ,
+)         => a + b
+enum Kind { sword }
+a.ts:1:1: an enum is more than a type, so it cannot be taken away. Write const Kind = { sword: 1, shield: 2 }, or a type such as "sword" | "shield"
+let a = 1;\nconst enum K { a = 1 }\nnamespace Tools { export const a = 1 }
+a.ts:2:1: an enum is more than a type, so it cannot be taken away. Write const Kind = { sword: 1, shield: 2 }, or a type such as "sword" | "shield"
+a.ts:3:1: a namespace is more than a type, so it cannot be taken away. Write const tools = { ... }
+class A { constructor(private x: number) {} }
+a.ts:1:31: private, public or readonly in the brackets of a constructor is more than a type. Write the field into the class, and set it in the constructor
+let x = <number>y;
+a.ts:1:9: <Kind>value cannot be taken away. Write value as Kind
+import { a } from './a'
+a.ts:1:1: a script is one file here, without import and export. What stands at the top of a file is there for all scripts of the game: take the word export away, and run the other file first. import type works
+import * as a from './a'\nexport const b = 1
+a.ts:1:1: a script is one file here, without import and export. What stands at the top of a file is there for all scripts of the game: take the word export away, and run the other file first. import type works
+a.ts:2:1: a script is one file here, without import and export. What stands at the top of a file is there for all scripts of the game: take the word export away, and run the other file first. import type works
+export default 5
+a.ts:1:1: a script is one file here, without import and export. What stands at the top of a file is there for all scripts of the game: take the word export away, and run the other file first. import type works
+export function buy() {}
+a.ts:1:1: a script is one file here, without import and export. What stands at the top of a file is there for all scripts of the game: take the word export away, and run the other file first. import type works
+import a = require('a')
+a.ts:1:1: a script is one file here, without import and export. What stands at the top of a file is there for all scripts of the game: take the word export away, and run the other file first. import type works
+const a: = 5
+a.ts:1:10: Unexpected token `=`. Expected an identifier, void, yield, null, await, break, a string literal, a numeric literal, true, false, `, -, import, this, typeof, {, [, (
+let a = 1\nif (a {
+a.ts:2:7: Expected ')', got '{'
+class A { @log b() {} }
+a.ts:1:11: Unexpected token `@`. Expected identifier, string literal, numeric literal or [ for the computed key
+const x = <b>text</b>
+a.ts:1:19: Expression expected
+a.ts:1:19: Unterminated regexp literal
+it runs: one sword, 70 left, 5
+late.ts:4:68: TypeError: not a function
+deep.ts:1:1: the types cannot be taken away:
+a.ts True
+a.TS.txt True
+a.d.ts False
+game.d.ts.txt False
+a.js False
+a.ts.js False

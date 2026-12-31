@@ -26,7 +26,7 @@ You need a clone of the repository and Node 18 or later. In the folder of your s
 node $WASM/tools/live/live.mjs serve arena.js board.lua
 ```
 
-Take the texts from the sample's `Resources`, or begin with your own file. It prints an address and a code. **In the editor** put the component *Live Link* beside *Script Games* and press Play. Save `arena.js`, and the game has it.
+Take the texts from the sample's `Resources`, or begin with your own file. It prints an address and a code. **In the editor** put the component *Live Link* beside *Script Games* and press Play. Save `arena.js`, and the game has it. A file that ends in `.ts` loses its types on the way.
 
 **The Console says that http is not allowed?** Set *Project Settings > Player > Other Settings > Allow downloads over HTTP* to *Allowed In Development Builds*.
 

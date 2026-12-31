@@ -1,4 +1,4 @@
-// A script as the part of the address behind #, which no browser sends to a server: js= or lua=, then the text, deflated, as base64url.
+// A script as the part of the address behind #, which no browser sends to a server: js=, ts= or lua=, then the text, deflated, as base64url.
 const most = 200_000
 const through = (stream, bytes) => new Blob([bytes]).stream().pipeThrough(stream).getReader()
 
@@ -16,7 +16,7 @@ export async function toAddress(language, text) {
 
 /** { language, text }, null when the address has no script, and an exception when it is broken. */
 export async function fromAddress(hash) {
-  const [, language, packed] = /^#(js|lua)=(.*)$/s.exec(hash) ?? []
+  const [, language, packed] = /^#(js|ts|lua)=(.*)$/s.exec(hash) ?? []
   if (!language) return null
   const bytes = Uint8Array.from(atob(packed.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
   return { language, text: new TextDecoder().decode(await all(through(new DecompressionStream('deflate-raw'), bytes))) }

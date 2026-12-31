@@ -129,6 +129,8 @@ buttons.onPress("buy", on(function(name) print(name .. " was pressed") end))
 
 TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
 
+**TypeScript runs as it is.** Unity makes JavaScript of each `.ts` file in the project, and so do [tools/run](../tools/run/README.md), [tools/live](../unity/script-games.md#change-a-game-while-it-plays) and [the page](../tools/page/README.md). They take the types away and check nothing, and each line stays where it is. A script is one file, without `import` and `export`: [what else is more than a type](../tools/typescript/README.md#what-cannot-be-taken-away). For your server, turn it into JavaScript before you upload it.
+
 **Without a `tsconfig.json`** TypeScript takes the types of a browser too, and a class that scripts begin with as `name` or `event` stands there already. Set `"lib": ["es2022"]`, or take another name.
 
 For Python put `game.pyi` and `__builtins__.pyi` into the first folder of the project. pyright takes the second one for what all files know, so scripts import nothing. It also warns when `await` is missing before a call that answers later. It does not know `await` outside of a function, which works here. Write `async def main():` and `create_task(main())` when you want no wrong line there. The names of the types are there for annotations; a script that runs does not have them.

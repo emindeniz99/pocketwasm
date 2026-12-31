@@ -15,7 +15,7 @@ here = os.path.dirname(os.path.abspath(__file__))
 root = os.path.dirname(os.path.dirname(here))
 # What is played: the symbol for Project.cs, the page, where the part of it begins and ends, and the names for Project.cs.
 PAGES = [
-    ("FIRST_SCRIPT", "unity/first-script.md", "# Your first script", "## Go on", ["first-script js", "first-script lua", "first-script py"]),
+    ("FIRST_SCRIPT", "unity/first-script.md", "# Your first script", "## Go on", ["first-script js", "first-script ts", "first-script lua", "first-script py"]),
     ("FIRST_PLUGIN", "unity/first-plugin.md", "# Your first plugin", "## One class", ["first-plugin c", "first-plugin rust"]),
     ("ONE_CLASS", "unity/first-plugin.md", "## One class", "## When something", ["one-class"]),
     ("SERVER", "unity/server.md", "# Modules from", "## A version", ["server"]),

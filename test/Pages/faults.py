@@ -14,6 +14,8 @@ FAULTS = [
     ("no Checkpoint without saved states", "src/PocketWasm.Guests/ScriptHost.cs", b"        public void Checkpoint()\n", b"#if WASM_NO_SNAPSHOTS\n        void Checkpoint()\n#else\n        public void Checkpoint()\n#endif\n"),
     ("a stop is for good without saved states", "src/PocketWasm.Guests/ScriptHost.cs", b"            engine.Restore(state);\n", b"            isStopped = true;\n            if (isStopped)\n                return;\n"),
     ("the page of the first script forgets its tick", "unity/first-script.md", b"tick *One class for all guests*, *Apply*", b"*Apply*"),
+    ("the script in TypeScript on the first page has an enum", "unity/first-script.md", b"function buy(item: string, price: number): string {", b"enum Kind { sword }\nfunction buy(item: string, price: number): string {"),
+    ("the package forgets what takes types away", "unity/stage.mjs", b'put("tools/typescript/typescript.wasm", "Tools~/typescript.wasm");', b""),
     ("the line of the sample JavaScript forgets its tick", "unity/README.md", b"Needs the tick *One class for all guests*", b"Needs *One class for all guests*"),
     ("the page of modules from a server forgets its tick", "unity/server.md", b"Needs the tick *Signed modules*", b"Needs *Signed modules*"),
     ("files for programs are not in a new project, and the page says so nowhere", "unity/Editor/WasmSettings.cs", b'''                Needs = "WASM_NO_SERVICES",
