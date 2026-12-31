@@ -65,7 +65,7 @@ So the list `needs` of [the kit](../live-game.md#apps-of-different-ages) stays r
 | **the same name with other types** | **not.** It is an error at the start, as before. The types of a function never change |
 | `app` and `http` of the engine | asked for in the same way. What is missing gives -52 as before |
 | `app_event` | nothing to ask: the plugin offers it and the app looks for it. Whether an app calls it, a plugin learns only when it does |
-| a component | our `ComponentInstance` takes no `[Guest]` class. [`join.mjs --known`](../../plugins/components/join/README.md#without-this-class) makes a plain module of it, and the questions still stand in it. Another host needs both functions |
+| a component | our `ComponentInstance` takes no `[Guest]` class. Of functions that it gets from `Imports` a question has its answer, and a missing one is an error at the start all the same: it links each function alone. [`join.mjs --known`](../../plugins/components/join/README.md#without-this-class) makes a plain module of it, and the questions still stand in it. Another host needs both functions |
 | a plugin in Extism's form | an import by hand, `extism:host/user` and `HAS-gift`. `ExtismPlugin` let each function be missing before, and now it answers too |
 | scripts | ask as before, `if (game.gift)` |
 
@@ -93,11 +93,11 @@ __attribute__((import_module("game"), import_name("HAS-gift"))) int has_gift(voi
 
 ## What it costs
 
-- **In the app:** 529 bytes with stripping *High* and 769 with *Minimal*, zipped, on ARM64 with `-Os`, the mean of four builds each. It is 636 and 336 bytes of machine code. One build alone says anything between 0.1 and 1 KB, because a single instruction more in the front moves the zipped size by up to 450 bytes. [size.sh](2026-12-31-plugins-that-ask/size.sh)
+- **In the app:** 537 bytes with stripping *High* and 747 with *Minimal*, zipped, on ARM64 with `-Os`, the mean of four builds each. It is 624 and 324 bytes of machine code. One build alone says anything between 0.1 and 1 KB, because a single instruction more in the front moves the zipped size by up to 450 bytes. [size.sh](2026-12-31-plugins-that-ask/size.sh)
 - **In a plugin that asks nothing:** 158 bytes in Rust, 158 in C++ and 181 in Kotlin, for a class with 9 members. It is the note with the types, which knows the questions too.
 - **At the start:** nothing for a plugin whose functions are all there. Each function that is missing makes the engine look through the imports once, and that costs steps, so a hostile module ends at its limit.
 
-A list of the questions, made once for each start, was 300 bytes more in the app. `string.Replace` alone was 1.5 KB more with stripping *High*, for nothing else in the engine uses it.
+A list of the questions, made once for each start, was some 100 bytes of machine code more in one build each. `string.Replace` alone was 1.5 KB of machine code with stripping *High*, for nothing else in the engine uses it.
 
 ## What can go wrong, and stay wrong
 
@@ -115,7 +115,7 @@ A list of the questions, made once for each start, was 300 bytes more in the app
 - **A section in the file with a list.** Go and Kotlin cannot write one, each needs a tool behind the compiler, and other tools throw sections away.
 - **A question in small letters, `has-gift`.** See above: it can be a function of the game.
 - **An interface of its own for questions,** `has::gift()`. It reads well, but the app would have to know which interface it speaks of, and there is no such rule for a plain module.
-- **A plugin that asks for one thing may lack everything.** 100 bytes less in the app, and one question would have taken the promise away that a plugin does not end in the middle.
+- **A plugin that asks for one thing may lack everything.** 340 to 740 bytes of machine code less in the app, in one build each, and one question would have taken the promise away that a plugin does not end in the middle.
 
 ## How it was tried
 
