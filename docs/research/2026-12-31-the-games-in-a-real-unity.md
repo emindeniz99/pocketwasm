@@ -63,6 +63,32 @@ The first loop on a page is slow in Safari because its compiler has not reached 
 
 The first numbers from the iPad were 330 to 378 ms for each loop and 145 for each new start, and they were wrong for a page on the internet. **Safari turns its compiler off for a plain `http` address in the network** ([seen on 2026-12-26](2026-12-26-webgl-and-a-verifier.md#speed)). All numbers above are from the same page at an address that counts as safe, in Apple's web view in an app. The pictures and the line in the corner are from Safari itself. So: **put the page behind https, and never judge it from `python3 -m http.server` on a phone.**
 
+## The page online, the same evening
+
+<https://emindeniz99.github.io/pocketwasm/>, published from af8af2b7, looked at over `https` in Chrome 159 on the Mac and on the iPad. **All of it loads: the page, the plugin, the games and the event panel.** Each row is a first visit with an empty store; the network was the one at home.
+
+| | Chrome on the Mac | The iPad |
+|---|---:|---:|
+| The page says *Ready* | 0.9 to 1.2 s | 0.5 and 1.9 s |
+| The first game moves | 4.0 and 4.9 s | 3.8 s |
+| The event panel says *Ready* | about 8 s | 3.6 s |
+| Frames in a second, all three games | 120 | 60 |
+| Scripts in a frame, arena, board, towers | 0.33, 0.01, 0.16 ms | 0.27, below 0.01, 0.37 ms |
+| *Write an endless loop*, longest frame, first | 40 ms | **305 ms in one visit, 49 in another** |
+| The five after it | 38 to 50 ms | 32 to 53 ms |
+| *From the front* | 14 to 19 ms | 15 to 17 ms |
+| The page: *Run* of the first example, first and second time | 77, 20 ms | 72, 39 ms |
+| The page: *An endless loop*, 20 million steps | 101, 70 ms | 83, 79 ms |
+
+- The games weigh 6.48 MB over the network.
+- The slow first loop came about two seconds after the first game had begun, the fast one later. That fits the reason above: Safari's compiler had not reached the main loop yet.
+- *A mistake* says the same in both: `script.js:8:15: TypeError: cannot read property 'price' of undefined`, and where it was called. *Too much memory* ends after 48 MB, and `forever` of the small plugin runs out of steps.
+- The line in the corner covers nothing in any of the games, and nothing is wider than the iPad's screen.
+
+**Wrong on the iPad: in dark mode the fields of the event panel are white, with white text** ([picture](2026-12-31-the-games-in-a-real-unity/panel-in-safari.jpg)). Nobody can read what is in them. `tools/scripts/panel/page/index.html` gives them `background: Field`, and Safari says `rgb(255, 255, 255)` for `Field` in dark mode too, but white for the text that they inherit. With `background: light-dark(#fff, #22262b)` in place of `Field` they are `rgb(34, 38, 43)` under white on the same iPad. That was tried with a style added to the page from outside; the file is not changed.
+
+The times and numbers of the iPad are from Apple's web view in an app, which can report them; the pictures are from Safari itself, where nothing was pressed. The time of *Run* goes until the page marks the end. Not looked at: light mode, a phone's size, a finger, *Share*, and the panel beyond *Start*.
+
 ## The size
 
 | Bytes, as they go over the network | The games | An empty game, same settings |
