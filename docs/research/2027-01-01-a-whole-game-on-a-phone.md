@@ -1,6 +1,6 @@
 # Scripts of a whole game, on a phone
 
-2027-01-01, the engines and the core of main at 8192d22d: QuickJS-ng 0.18 with our changes, Lua 5.5.1. A Moto G Play 2024, Unity 6000.6.7f1, a release build with IL2CPP, 27 °C. The times of [the page before](2026-12-31-scripts-of-a-whole-game.md) were calculated from steps. Here [the same scripts](2027-01-01-a-whole-game-on-a-phone/Whole.cs.txt) ran with a clock, twice. The steps are the same as there, but for less than two in a hundred in some lines.
+2027-01-01, the engines and the core of main at 8192d22d: QuickJS-ng 0.18 with our changes, Lua 5.5.1. A Moto G Play 2024, Unity 6000.6.7f1, a release build with IL2CPP, 27 °C. The times of [the page before](2026-12-31-scripts-of-a-whole-game.md) were calculated from steps. Here [the same scripts](2027-01-01-a-whole-game-on-a-phone/Whole.cs.txt) ran with a clock, twice ([first](2027-01-01-a-whole-game-on-a-phone/moto-1.txt), [second](2027-01-01-a-whole-game-on-a-phone/moto-2.txt)). The tables have the first run where the two say the same. The steps are the same as there, but for less than two in a hundred in some lines.
 
 **The calculated times hold.** A step takes 9 to 14 ns on this phone, as that page says, and most of what a script does lies between 11 and 13.
 
@@ -32,7 +32,7 @@ The first script that calls into them takes 9 to 14 ms more. **So a game with th
 | C# asks for a row of three fields | 49 | 53 |
 | one row of a table in C#, as JSON | 190 | 191 |
 
-The four calls that C# makes are 6 to 15 % slower than calculated: each is so short that what stands around it counts.
+The four calls that C# makes are 8 to 15 % slower than calculated: each is so short that what stands around it counts.
 
 A window with 100 parts: 4.6 ms with the parts kept, 9.0 to 10.5 with each fetched anew, 1.5 for 100 texts in one call. The first time it takes 0.2 to 1 ms more.
 
