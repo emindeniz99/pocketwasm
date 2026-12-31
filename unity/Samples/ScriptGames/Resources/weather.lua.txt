@@ -1,0 +1,275 @@
+-- Weather board: pull a piece onto its neighbour, so that three or more of a kind stand in a row. They go, and what is above them falls.
+
+local KINDS = 5            -- how many kinds of weather there are, 3 to 6. With fewer the chains get longer
+local MOVES = 15
+local GOAL = 15            -- so many of the kind on the card, and 5 more on each level
+local LIGHTNING = 4        -- so many in a row leave a lightning, which takes its row and its column
+local COLUMNS, ROWS = 6, 7
+
+stage.view(90, 128, "#33517e")
+
+-- Sun, drop, leaf, umbrella, moon, snow, then lightning, and a hand. A letter is a colour, a capital one is darker, a dot is a hole.
+local pictures = [[
+  .....yy..... .....bb..... .........gg. .....rr..... ....vvvv.... .....ww..... ...ssssss... ....ww......
+  .y..yyyy..y. .....bb..... ......ggggg. ...rrrrrr... ..vvvvv..... ..w..ww..w.. ..ssssssss.. ....ww......
+  ..yyyyyyyy.. ....bbbb.... ....gggggGg. ..rrRrrRrr.. .vvvv....... ...w.ww.w... .ssssssssss. ....ww......
+  ..yyooooyy.. ....bbbb.... ...gggggGgg. .rrrRrrRrrr. .vvv........ .w..wwww..w. sssSSssSSsss ....wwwww...
+  .yyooooooyy. ...bbbbbb... ..gggggGggg. rrrRrrrrRrrr vvvv........ ..wwwccwww.. .SSSSyySSSS. ....wwwwww..
+  yyyooooooyyy ..bbbbbbbb.. ..ggggGgggg. rrrRrrrrRrrr vvvv........ wwwwccccwwww ....yyy..... .ww.wwwwwww.
+  yyyooooooyyy .bbwbbbbbbb. .ggggGggggg. r..r.ss.r..r vvvvv....... wwwwccccwwww ...yyyyyy... .wwwwwwwwww.
+  .yyooooooyy. .bwwbbbbbBb. .gggGggggg.. .....ss..... .vvvv.....v. ..wwwccwww.. ....yyyyy... ..wwwwwwwww.
+  ..yyooooyy.. .bwbbbbbbBb. .ggGggggg... .....ss..... .vvvvvv.vvv. .w..wwww..w. ......yy.... ..wwwwwwwww.
+  ..yyyyyyyy.. .bbbbbbbBBb. ..Ggggg..... .....ss..... ..vvvvvvvv.. ...w.ww.w... .....yy..... ...wwwwwww..
+  .y..yyyy..y. ..bbbbBBbb.. .GG......... ..s..ss..... ...vvvvvv... ..w..ww..w.. .....y...... ...wwwwwww..
+  .....yy..... ....bbbb.... GG.......... ...sss...... ............ .....ww..... ............ ............
+]]
+for kind = 1, 8 do
+  local rows = {}
+  for line in pictures:gmatch("[^\n]+") do rows[#rows + 1] = line:sub(kind * 13 - 10, kind * 13 + 1) end
+  stage.picture("weather" .. kind, rows)
+end
+local COLORS = { "yellow", "blue", "green", "red", "violet", "white", "yellow" }
+local BOLT, HAND = 7, "weather8"
+
+-- The board is one list, row after row: a kind, 0 for a hole, and a wall behind each row. So the neighbours of a place are 1 and WIDE away.
+local WALL, WIDE = -1, COLUMNS + 1
+local CELLS, SIZE, TOP = WIDE * ROWS, math.min(84 / COLUMNS, 98 / ROWS), 29.5
+
+local items, others = {}, {}       -- the thing on each place, and all that build made beside them
+local goalText, movesText
+local idle, searched               -- seconds in which nobody did anything, and where the hand looks for a move
+
+-- A new level. The state is what stays when you change this script: the board, which build fills, and what the player has done.
+function start(level)
+  state = { level = level or 1, kind = math.random(KINDS), got = 0, used = 0, cells = {}, column = 1, chain = 1, wait = 0.001, isOver = false }
+end
+
+-- How many of one kind stand in a row here. step: 1 for beside each other, WIDE for below each other.
+function row(cell, step)
+  local cells, kind, first, last = state.cells, state.cells[cell], cell, cell
+  if kind < 1 or kind == BOLT then return 0 end
+  while cells[first - step] == kind do first = first - step end
+  while cells[last + step] == kind do last = last + step end
+  return (last - first) // step + 1
+end
+
+function placeOf(cell)
+  return ((cell - 1) % WIDE - (COLUMNS - 1) / 2) * SIZE, TOP - (cell - 1) // WIDE * SIZE
+end
+
+-- Said once, and C# moves it.
+function go(thing, cell, seconds, way)
+  local x, y = placeOf(cell)
+  stage.move(thing, x, y, seconds, way)
+end
+
+-- A new piece. It falls out from behind the cards.
+function put(cell, kind)
+  local x = placeOf(cell)
+  local item = stage.add("weather" .. kind, x, 49, SIZE * 0.84)
+  stage.drag(item)
+  go(item, cell, 0.3, "smooth")
+  state.cells[cell], items[cell] = kind, item
+end
+
+function show(thing, layer)
+  stage.layer(thing, layer)
+  stage.scale(thing, 0.7)
+  stage.scale(thing, 1, 0.3)
+  others[#others + 1] = thing
+  return thing
+end
+
+-- All that is on the screen, from state alone. The host calls it after start and after each change.
+function build()
+  for _, old in ipairs(others) do stage.remove(old) end
+  for _, old in pairs(items) do stage.remove(old, 0.2) end
+  others, items, idle, searched = {}, {}, 4, 0
+  state.kind = math.min(state.kind, KINDS)
+  if #state.cells ~= CELLS then state.cells = {} end
+  for cell = #state.cells + 1, CELLS do
+    -- Without three in a row.
+    repeat
+      state.cells[cell] = cell % WIDE == 0 and WALL or math.random(KINDS)
+    until row(cell, 1) < 3 and row(cell, WIDE) < 3 or KINDS < 3
+  end
+  show(stage.add("box", 0, TOP - (ROWS - 1) / 2 * SIZE, COLUMNS * SIZE + 2, ROWS * SIZE + 2, "#1c2f4f"), -2)
+  show(stage.add("box", -22, 49, 42, 18, "#e8f1ff"), 3)
+  show(stage.add("weather" .. state.kind, -32, 49, 14), 4)
+  goalText = show(stage.text("", -13, 49, 11, "#1c2f4f"), 4)
+  show(stage.add("box", 22, 49, 42, 18, "#1c2f4f"), 3)
+  movesText = show(stage.text("", 22, 49, 7), 4)
+  count()
+  if state.isOver then
+    local isWon = open() == 0
+    show(stage.text(isWon and "Level " .. state.level .. " is done!" or "No moves left", 0, 20, 9, "yellow"), 4)
+    show(stage.add(isWon and "weather1" or "weather2", 0, -8, 34), 3)
+    show(stage.button(isWon and "Next level" or "Once more", 0, -44, 64, 17, "green"), 3)
+    return stage.sound(300, isWon and 1200 or 100, 0.5)
+  end
+  for cell, kind in ipairs(state.cells) do
+    if kind > 0 then put(cell, kind) end
+  end
+end
+
+function open()
+  return math.max(0, GOAL + 5 * (state.level - 1) - state.got)
+end
+
+function count()
+  stage.count(goalText, open(), 0.3)
+  stage.count(movesText, math.max(0, MOVES - state.used), 0.1, "Moves ")
+end
+
+-- Takes a piece away. A lightning takes its row and its column with it, and the lightnings in them do the same.
+function take(cell)
+  local kind, item, x, y = state.cells[cell], items[cell], placeOf(cell)
+  if kind < 1 then return end
+  state.cells[cell], items[cell], state.column = 0, nil, 1
+  if kind == state.kind then
+    state.got = state.got + state.chain
+    stage.layer(item, 5)
+    stage.move(item, -32, 49, 0.4)
+    return stage.remove(item, 0.8)
+  end
+  stage.burst(x, y, COLORS[kind], 5)
+  stage.remove(item, 0.15)
+  if kind ~= BOLT then return end
+  stage.remove(stage.add("box", 0, y, 90, SIZE / 2, "yellow"), 0.3)
+  stage.remove(stage.add("box", x, -12, SIZE / 2, 100, "yellow"), 0.3)
+  stage.shake(3)
+  stage.sound(900, 100, 0.25, "noise")
+  for other = 1, CELLS do
+    if (other - cell) % WIDE == 0 or (other - 1) // WIDE == (cell - 1) // WIDE then take(other) end
+  end
+end
+
+-- Takes all that stand in rows of three and more. False: there is none.
+function match()
+  local cells, found, bolts = state.cells, {}, {}
+  for _, step in ipairs({ 1, WIDE }) do
+    for cell = 1, CELLS do
+      -- Only from the first of a row on.
+      local kind = cells[cell]
+      local count = cells[cell + step] == kind and cells[cell - step] ~= kind and row(cell, step) or 0
+      if count > 2 then
+        for i = 0, count - 1 do found[#found + 1] = cell + i * step end
+      end
+      if count >= LIGHTNING then bolts[#bolts + 1] = cell + step end
+    end
+  end
+  if #found == 0 then return false end
+  for _, cell in ipairs(found) do take(cell) end
+  for _, cell in ipairs(bolts) do put(cell, BOLT) end
+  local x, y = placeOf(found[1])
+  if state.chain > 1 then stage.rise("x" .. state.chain, x, y, "white", 10 + state.chain) end
+  stage.sound(250 + state.chain * 100, 500 + state.chain * 200, 0.15)
+  state.chain = state.chain + 1      -- what falls into a new row counts twice, then three times
+  count()
+  return true
+end
+
+-- What is above a hole falls into it, or a new piece does.
+function fall(column)
+  local cells = state.cells
+  for cell = CELLS - WIDE + column, 1, -WIDE do
+    if cells[cell] == 0 then
+      local from = cell - WIDE
+      while cells[from] == 0 do from = from - WIDE end
+      if from > 0 then
+        cells[cell], cells[from], items[cell], items[from] = cells[from], 0, items[from], nil
+        go(items[cell], cell, 0.3, "smooth")
+      else
+        put(cell, math.random(KINDS))
+      end
+    end
+  end
+end
+
+function frame(seconds)
+  if state.wait > 0 then
+    state.wait = state.wait - seconds
+    if state.wait <= 0 then step() end
+  elseif not state.isOver then
+    idle = idle + seconds
+    if idle > 6 then help() end
+  end
+end
+
+-- One thing after the other, until all stands still. One column falls in each frame, so that no frame has all of the work.
+function step()
+  if state.column <= COLUMNS then
+    fall(state.column)
+    state.column = state.column + 1
+    state.wait = state.column > COLUMNS and 0.25 or 0.001
+  elseif open() > 0 and match() then
+    state.wait = 0.15
+  elseif open() == 0 or state.used >= MOVES then
+    state.isOver = true
+    build()
+  end
+end
+
+-- Two neighbours change their places. False: there is a wall, or nothing would come of it.
+function change(a, b)
+  local cells = state.cells
+  if (cells[a] or WALL) < 1 or (cells[b] or WALL) < 1 then return false end
+  cells[a], cells[b] = cells[b], cells[a]
+  return math.max(cells[a], cells[b]) == BOLT or math.max(row(a, 1), row(a, WIDE), row(b, 1), row(b, WIDE)) > 2
+end
+
+-- Nobody does anything: a hand shows a move. It looks for one at one place in a frame, so that no frame has all of the work.
+function help()
+  searched = searched + 1
+  for _, step in ipairs({ 1, WIDE }) do
+    local to = searched + step
+    local isMove = change(searched, to)
+    change(searched, to)      -- and back
+    if isMove then
+      local x, y = placeOf(searched)
+      local hand = stage.add(HAND, x, y, 16)
+      stage.layer(hand, 6)
+      go(hand, to, 0.8, "smooth")
+      stage.remove(hand, 1.6)
+      idle, searched = 0, 0
+      return
+    end
+  end
+  if searched < CELLS then return end
+  stage.rise("The wind turns", 0, 0, "white", 10)
+  state.cells = {}
+  build()
+end
+
+-- A piece was let go. The way of the finger says which neighbour is meant.
+function drop(from, x, y)
+  local fromX, fromY = placeOf(from)
+  x, y = x - fromX, y - fromY
+  local to = from + (math.abs(x) > math.abs(y) and (x > 0 and 1 or -1) or (y > 0 and -WIDE or WIDE))
+  go(items[from], from, 0.2, "over")
+  if state.wait > 0 or math.max(math.abs(x), math.abs(y)) < SIZE / 3 then return end
+  if not change(from, to) then
+    change(from, to)      -- and back
+    stage.flash(items[from], "red")
+    return stage.sound(220, 140, 0.12)
+  end
+  items[from], items[to] = items[to], items[from]
+  go(items[from], from, 0.2, "over")
+  go(items[to], to, 0.2, "over")
+  stage.sound(400, 600, 0.08)
+  state.used, state.wait, state.chain = state.used + 1, 0.2, 1
+  if state.cells[from] == BOLT then take(from) end
+  if state.cells[to] == BOLT then take(to) end
+  count()
+end
+
+function touch(what, x, y, thing)
+  idle, searched = 0, 0
+  if what == "press" then      -- the button at the end
+    start(open() == 0 and state.level + 1 or state.level)
+    return build()
+  end
+  for cell, item in pairs(items) do
+    if what == "drop" and item == thing then return drop(cell, x, y) end
+  end
+end

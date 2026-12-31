@@ -22,6 +22,7 @@ static class Program
     static string engines;
     static readonly Dictionary<string, WasmFile> files = new Dictionary<string, WasmFile>();
     static ScriptGames game;
+    static readonly string[] games = { "arena.js", "board.lua", "towers.js", "weather.lua", "quiz.js" };
     static readonly List<string> said = new List<string>();
 
     static void Is(string what, object got, object wanted)
@@ -244,7 +245,7 @@ static class Program
     static void Rates()
     {
         // It lay over a button of the board at first.
-        foreach (string one in new[] { "arena.js", "board.lua", "towers.js" })
+        foreach (string one in games)
         {
             New(one);
             Frames(40);
@@ -600,6 +601,382 @@ static class Program
         Is("no word of an error", Said().Replace("note: towers.js begins from the front.", ""), "");
     }
 
+    // ---- weather.lua
+
+    static double[] Numbers(string json)
+    {
+        return json.Trim('[', ']').Split(',').Select(double.Parse).ToArray();
+    }
+
+    // From the middle of a place to that of another one.
+    static void Swap(int from, int to)
+    {
+        double[] a = Numbers(Run("{ placeOf(" + from + ") }")),
+            b = Numbers(Run("{ placeOf(" + to + ") }"));
+        Pull(a[0], a[1], b[0], b[1]);
+    }
+
+    // Until rows, falls and chains are over.
+    static void Still()
+    {
+        for (int i = 0; i < 2000 && Run("state.wait > 0") == "true"; i++)
+            Frames(1);
+        Is("the board comes to rest", Run("state.wait > 0"), "false");
+    }
+
+    // A board as the test wants it, without a row, and what comes from above makes none.
+    static void Lay(string rows, int kind)
+    {
+        New("weather.lua");
+        Frames(40);
+        Run(
+            "(function() local n = 0 chance = chance or math.random math.random = function() n = n + 1 return n % 2 == 0 and 6 or n % 5 + 1 end end)()"
+        );
+        Run(
+            "(function() state.cells = { "
+                + string.Join(", -1, ", rows.Split(' ').Select(r => string.Join(", ", r.ToCharArray())))
+                + ", -1 } state.kind = "
+                + kind
+                + " build() end)()"
+        );
+        Frames(30);
+        Is(
+            "no row before the pull",
+            Run("(function() for c = 1, 49 do if row(c, 1) > 2 or row(c, 7) > 2 then return c end end return 0 end)()"),
+            0
+        );
+        Said();
+    }
+
+    // Any pull that makes a row: [from, to], or an empty text.
+    const string AnyMove =
+        "(function() for c = 1, 49 do for _, s in ipairs { 1, 7 } do local good = change(c, c + s) change(c, c + s) if good then return { c, c + s } end end end return '' end)()";
+
+    static void Weather()
+    {
+        New("weather.lua");
+        Frames(20);
+        Has("the goal and the moves", Seen(), "15 | Moves 15");
+        Is("nothing is higher than the line of the speed", Highest() <= 60, true);
+        // Who does nothing sees a hand that goes from a piece to its neighbour.
+        double[] hand = new double[0],
+            then = hand;
+        for (int i = 0; i < 300 && hand.Length == 0; i++)
+        {
+            Frames(1);
+            hand = PlacesOf("weather8");
+        }
+        Frames(40);
+        then = PlacesOf("weather8");
+        Is(
+            "the hand shows a pull to a neighbour",
+            hand.Length == 2 && Math.Abs(Math.Abs(then[0] - hand[0]) + Math.Abs(then[1] - hand[1]) - 14) < 1,
+            true
+        );
+
+        Lay("123451 345123 512345 234512 451234 123451 345123", 1);
+        string cells = Run("state.cells");
+        Swap(1, 2);
+        Is("a pull for nothing goes back, and costs no move", Run("state.cells") + Run("state.used"), cells + "0");
+        Frames(10);
+        Is("the piece is at home again", Things().Count(t => t.x == -35 && t.y == 29.5 && t.look == "weather1"), 1);
+
+        // No piece has one of its kind near enough for a row.
+        Is("a board without a move", Run(AnyMove), "\"\"");
+        Run("(function() math.random = chance end)()");
+        Frames(420);
+        Is("the wind mixes it, and there is one", Run(AnyMove) != "\"\"" && Run("state.cells") != cells, true);
+
+        // The 1 of the fifth row makes three 1 below each other. Then the 3 above them falls beside two 3.
+        Lay("123451 345123 512345 344512 214234 125451 133423", 3);
+        Swap(29, 30);
+        Still();
+        Is("a pull costs a move", Run("state.used"), 1);
+        Is("three pieces in the second row of a chain count twice", Run("state.got"), 6);
+        Is("no hole stays", Run("state.cells").Contains("0"), false);
+        Frames(30);
+        Is("the cards say it", Seen().Contains("Moves 14") && Things().Any(t => t.words == "9"), true);
+        cells = Run("state.cells");
+        Is(
+            "each place shows what the state says",
+            string.Join(",", Numbers(cells).Where(k => k > 0).Select(k => "weather" + k)),
+            string.Join(
+                ",",
+                Things()
+                    .Where(t => t.look.StartsWith("weather", StringComparison.Ordinal) && t.y < 40)
+                    .OrderBy(t => -t.y * 1000 + t.x)
+                    .Select(t => t.look)
+            )
+        );
+
+        // Four 1 beside each other in the last row leave a lightning, and it takes the row and the column to which it is pulled.
+        Lay("123451 345123 512345 234512 451234 421551 112133", 5);
+        Swap(38, 45);
+        Still();
+        Is("a lightning in place of four", Run("state.cells[44]"), 7);
+        Run("state.got = 0");
+        Swap(44, 37);
+        int[] now = Numbers(Run("state.cells")).Select(n => (int)n).ToArray();
+        Is(
+            "the lightning takes its row and its column",
+            string.Join(" ", now.Select((kind, i) => kind == 0 ? i + 1 : 0).Where(i => i > 0)),
+            "2 9 16 23 30 36 37 38 39 40 41 44"
+        );
+        Is("and what it takes counts", Run("state.got") != "0", true);
+        string got = Run("state.got");
+        Said();
+        Do("script", "weather.lua", Text("weather.lua"));
+        Is(
+            "a change in the middle of a fall",
+            Said() + Run("state.got"),
+            "note: weather.lua has changed, and its state is still there." + got
+        );
+        Still();
+        Is("and the holes are filled", Run("state.cells").Contains("0"), false);
+
+        // A player who pulls whatever makes a row, up to the second level.
+        New("weather.lua");
+        Frames(40);
+        int pulls = 0;
+        for (; pulls < 300 && Run("state.level") == "1"; pulls++)
+        {
+            if (Run("state.isOver") == "true")
+            {
+                Frames(30);
+                Has("the end says what it was", Seen(), Run("open()") == "0" ? "Level 1 is done!" : "No moves left");
+                Tap(0, -44);
+                Frames(40);
+                continue;
+            }
+            string move = Run(AnyMove);
+            if (move == "\"\"")
+            {
+                // The wind mixes the pieces.
+                Frames(500);
+                continue;
+            }
+            string used = Run("state.used");
+            Swap((int)Numbers(move)[0], (int)Numbers(move)[1]);
+            Is("each pull is taken", Run("state.used"), double.Parse(used) + 1);
+            Still();
+        }
+        Is("the second level asks for more", Run("state.level") + " " + Run("open()"), "2 20");
+        Is("no word of an error", Said().Replace("note: weather.lua begins from the front.", ""), "");
+
+        // Its numbers, changed while it plays.
+        Run("state.used = 4");
+        cells = Run("state.cells");
+        Do("script", "weather.lua", Text("weather.lua").Replace("MOVES = 15", "MOVES = 30"));
+        Frames(30);
+        Is("more moves at once, on the same board", Seen().Contains("Moves 26") + Run("state.cells"), "True" + cells);
+        Do("script", "weather.lua", Text("weather.lua").Replace("COLUMNS, ROWS = 6, 7", "COLUMNS, ROWS = 8, 8"));
+        Frames(30);
+        Is(
+            "a larger board is dealt anew",
+            Things().Count(t => t.y < 38 && t.look.StartsWith("weather", StringComparison.Ordinal)),
+            64
+        );
+        // With one kind all goes at once. It ends with the level, and not in an endless loop.
+        Do("script", "weather.lua", Text("weather.lua").Replace("KINDS = 5", "KINDS = 1"), true);
+        Still();
+        Is("one kind alone", Run("state.isOver") + " " + Run("open()"), "true 0");
+        Is(
+            "a change says so and nothing else",
+            Said().Replace("note: weather.lua has changed, and its state is still there.", "").Replace(" | ", ""),
+            "note: weather.lua begins from the front."
+        );
+    }
+
+    // ---- quiz.js
+
+    // The finger on an answer: 0 is the right one.
+    static void Choose(int answer)
+    {
+        double[] at = Numbers(Run("stage.place(buttons[" + answer + "])"));
+        Tap(at[0], at[1]);
+    }
+
+    static void Quiz()
+    {
+        New("quiz.js");
+        Frames(20);
+        Has("the first question", Seen().Replace("\n", " "), "Who has three hearts?");
+        Has("and its answers", Seen(), "A horse | A shark | An octopus");
+        Is("nothing is higher than the line of the speed", Highest() <= 60, true);
+        Choose(0);
+        double fast = double.Parse(Run("state.score"));
+        Is("a right answer gives points, a fast one more", fast > 180 && fast <= 200, true);
+        Is("the star for it", Things().Count(t => t.look == "star"), 1);
+        Frames(80);
+        Is("the next question comes by itself", Run("state.at"), 1);
+        Frames(300);
+        Choose(0);
+        double slow = double.Parse(Run("state.score")) - fast;
+        Is("a slow one gives less, and the second in a row 50 more", slow > 150 + 30 && slow < 150 + 60, true);
+        Has("the row is told", Seen(), "2 in a row");
+        Frames(80);
+        Choose(1);
+        Is(
+            "a wrong one ends the row and gives nothing",
+            Run("[state.score, state.streak]"),
+            "[" + (fast + slow) + ",0]"
+        );
+        string right = Run("stage.place(buttons[0])[1]"),
+            wrong = Run("stage.place(buttons[1])[1]");
+        string Color(string y) =>
+            Things().First(t => t.high > 9 && t.look == "box" && Math.Abs(t.y - double.Parse(y)) < 0.1).color;
+        Is("the right one is green, and the chosen one red", Color(right) + Color(wrong), "#4cc26b#e5484d");
+        Choose(0);
+        Is("there is no second try", Run("state.results.length"), 3);
+        Frames(140);
+        Is("the time runs", Run("clock.length"), "10");
+        Frames(200);
+        Is("a part goes with each second", Run("clock.length"), Run("Math.ceil(SECONDS - state.used)"));
+        Frames(420);
+        Is(
+            "nobody answered in time",
+            Run("[state.results.length, state.results[3], state.wait > 0]"),
+            "[4,false,true]"
+        );
+        Frames(140);
+
+        // Its text and its time, changed while it asks.
+        string score = Run("state.score");
+        Run("state.at = 0; show()");
+        Frames(120);
+        string used = Run("state.used");
+        Do(
+            "script",
+            "quiz.js",
+            Text("quiz.js")
+                .Replace("Who has three hearts?", "Who has my heart?")
+                .Replace("SECONDS = 10", "SECONDS = 20")
+        );
+        Frames(1);
+        Has("a question of my own at once", Seen().Replace("\n", " "), "Who has my heart?");
+        Is(
+            "the points stay, and the time that is gone",
+            Run("state.score") + (Math.Abs(double.Parse(Run("state.used")) - double.Parse(used)) < 0.1),
+            score + "True"
+        );
+        Is("and there is more of it", int.Parse(Run("clock.length")) > 15, true);
+        Do("script", "quiz.js", Text("quiz.js").Replace("ROUND = 8", "ROUND = 3"));
+        Frames(100);
+        Has("a shorter round is over", Seen(), "2 of 4 are right");
+
+        // A whole round without a mistake, and one more.
+        Do("script", "quiz.js", Text("quiz.js"), true);
+        for (int i = 0; i < 8; i++)
+        {
+            Frames(20);
+            Choose(0);
+            Frames(80);
+        }
+        Frames(100);
+        score = Run("state.score");
+        Has("the end", Seen(), "8 of 8 are right");
+        Is(
+            "the points are kept as the best",
+            Seen().Contains("Your best round") + PlayerPrefs.All["script-games/quiz.js/best"],
+            "True" + score
+        );
+        Tap(0, -51);
+        Is("the next round goes on in the list", Run("[state.at, state.score, state.results.length]"), "[8,0,0]");
+        Run("state.results = Array(8).fill(false); show()");
+        Frames(30);
+        Has("the best stays", Seen(), "Your best: " + score);
+
+        // Each question with many numbers that it can get: the answers differ, and the right one is right.
+        int questions = int.Parse(Run("QUESTIONS.length"));
+        for (int i = 0; i < questions; i++)
+        {
+            bool isText = Run("Array.isArray(QUESTIONS[" + i + "])") == "true";
+            for (int n = 0; n < (isText ? 1 : 42); n++)
+            {
+                Run(
+                    "state.n = "
+                        + n
+                        + "; drawn.forEach(old => stage.remove(old)); drawn = []; one = QUESTIONS["
+                        + i
+                        + "]; if (typeof one === 'function') one = one(state.n)"
+                );
+                string question = Run("one[0]");
+                Is("three answers that differ: " + question, Run("one.length + ' ' + new Set(one).size"), "\"4 4\"");
+                if (question.Contains("birds fly by"))
+                    Is("as many birds as the answer says", Run("one[1]"), Run("drawn.length"));
+                if (question.Contains("×"))
+                    Is("the sum " + question, Run("eval(one[0].replace('×', '*').replace(' = ?', '')) - one[1]"), 0);
+                Run("say(one[0])");
+                string[] lines = Things().Last(t => t.color == "#3b3a6d").words.Split('\n');
+                Is("it fits on the card: " + question, lines.Length < 4 && lines.All(l => l.Length <= 20), true);
+            }
+        }
+        for (int n = 0; n < 3; n++)
+        {
+            Run(
+                "state = { at: QUESTIONS.indexOf(stars), n: "
+                    + n
+                    + ", used: 0, wait: 0, results: [], score: 0, streak: 0 }; show()"
+            );
+            Frames(30);
+            string look = Do("look").text;
+            var angles = System
+                .Text.Json.JsonDocument.Parse(look)
+                .RootElement.GetProperty("screen")
+                .GetProperty("things")
+                .EnumerateArray()
+                .Where(t => t.GetProperty("look").GetString() == "star" && t.TryGetProperty("angle", out _))
+                .OrderBy(t => t.GetProperty("x").GetDouble())
+                .Select(t => Math.Sign(t.GetProperty("angle").GetDouble()))
+                .ToList();
+            int other = angles.FindIndex(a => angles.Count(b => b == a) == 1);
+            Is(
+                "the star that turns the other way",
+                Run("stars(" + n + ")[1]"),
+                "\"The " + new[] { "left", "middle", "right" }[other] + " one\""
+            );
+        }
+        Is(
+            "no word of an error of the quiz",
+            Said()
+                .Replace("note: quiz.js begins from the front.", "")
+                .Replace("note: quiz.js has changed, and its state is still there.", "")
+                .Replace(" | ", ""),
+            ""
+        );
+    }
+
+    // The highest edge of all that is on the screen.
+    static double Highest()
+    {
+        return Things().Max(t => t.y + t.high / 2);
+    }
+
+    static double[] PlacesOf(string look)
+    {
+        return Things().Where(t => t.look == look).SelectMany(t => new[] { t.x, t.y }).ToArray();
+    }
+
+    static List<(string look, double x, double y, double high, string color, string words)> Things()
+    {
+        using var all = System.Text.Json.JsonDocument.Parse(Do("look").text);
+        return all
+            .RootElement.GetProperty("screen")
+            .GetProperty("things")
+            .EnumerateArray()
+            .Select(t =>
+                (
+                    t.GetProperty("look").GetString(),
+                    t.GetProperty("x").GetDouble(),
+                    t.GetProperty("y").GetDouble(),
+                    t.GetProperty("height").GetDouble(),
+                    t.GetProperty("color").GetString(),
+                    t.TryGetProperty("words", out var words) ? words.GetString() : ""
+                )
+            )
+            .ToList();
+    }
+
     // ---- the numbers
 
     static readonly System.Reflection.FieldInfo hidden = typeof(ScriptGames).GetField(
@@ -609,7 +986,7 @@ static class Program
 
     static void Cost()
     {
-        foreach (string name in new[] { "arena.js", "board.lua", "towers.js" })
+        foreach (string name in games)
         {
             New(name);
             if (name == "arena.js")
@@ -628,6 +1005,28 @@ static class Program
             var times = new List<double>();
             for (int i = 0; i < 600; i++)
             {
+                // These two do nothing until somebody plays: a pull or an answer in each second.
+                string finger =
+                    i % 60 != 0 ? ""
+                    : name == "weather.lua"
+                        ? "(function() local m = "
+                            + AnyMove
+                            + " local x, y = placeOf(m[1]) local a, b = placeOf(m[2]) return { x, y, a, b } end)()"
+                    : name == "quiz.js" ? "[...stage.place(buttons[0]), ...stage.place(buttons[0])]"
+                    : "";
+                if (finger.Length > 0 && Run(finger) is string at && at[0] == '[' && at.Length > 2)
+                    game.Do(
+                        new ScriptGames.Command
+                        {
+                            @do = "touch",
+                            x = (float)Numbers(at)[0],
+                            y = (float)Numbers(at)[1],
+                            toX = (float)Numbers(at)[2],
+                            toY = (float)Numbers(at)[3],
+                            seconds = 0.1f,
+                        }
+                    );
+                calls = Calls(out _, out _);
                 long begin = Stopwatch.GetTimestamp(),
                     had = GC.GetAllocatedBytesForCurrentThread();
                 Frames(1);
@@ -752,7 +1151,20 @@ static class Program
                 Play(a[3], a[4], a.Length > 5 ? double.Parse(a[5]) : 1e9);
             else
                 foreach (
-                    Action test in new Action[] { Stages, Arena, Steering, Rates, Board, Change, Errors, Loops, Towers }
+                    Action test in new Action[]
+                    {
+                        Stages,
+                        Arena,
+                        Steering,
+                        Rates,
+                        Board,
+                        Change,
+                        Errors,
+                        Loops,
+                        Towers,
+                        Weather,
+                        Quiz,
+                    }
                 )
                     try
                     {

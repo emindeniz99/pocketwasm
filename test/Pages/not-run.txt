@@ -50,7 +50,7 @@ docs/guests.md | public void Pay(int price) { Gold -= price; } | the class of th
 unity/MAC.md | "$UNITY" -batchmode -quit -createProject ~/script-games | needs a Mac with Unity
 unity/script-games.md | node $WASM/tools/live/live.mjs serve | test/ScriptGames/live.mjs starts the server and sends scripts
 unity/script-games.md | live="node $WASM/tools/live/live.mjs" | test/ScriptGames/live.mjs plays each of these commands
-unity/script-games.md | stage.view(100, 100) | test/ScriptGames/Tests.cs plays the three games, which use all of these functions
+unity/script-games.md | stage.view(100, 100) | test/ScriptGames/Tests.cs plays the games, which use all of these functions
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
 unity/README.md | node unity/stage.mjs MyGame | the first thing that pages.py does
 tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh runs each of these

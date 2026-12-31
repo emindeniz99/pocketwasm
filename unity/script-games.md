@@ -1,6 +1,14 @@
 # Games made of scripts
 
-The sample *Script games* has three small games: an arena with monsters and a shop, a garden board on which equal plants are pulled together, and towers. **Each is one script, in JavaScript or Lua.** Below them is one host in C#, the same for all: it puts things on the screen, moves them, hears the finger, makes sounds and keeps data.
+The sample *Script games* has five small games. **Each is one script, in JavaScript or Lua:**
+
+- `arena.js`: monsters, shots that fly by themselves, and a shop.
+- `board.lua`: a garden on which equal plants are pulled together.
+- `towers.js`: beetles on a way, and towers beside it.
+- `weather.lua`: three of a kind in a row, chains that count more, and lightning. Change `KINDS` to 3 and pull once.
+- `quiz.js`: questions against the clock. Some are texts and some are functions that draw, so a script from a server brings a new kind of question too. Write one of your own at the top.
+
+Below them is one host in C#, the same for all: it puts things on the screen, moves them, hears the finger, makes sounds and keeps data.
 
 You change a line while the game plays, and the game changes. The gold, the monsters and the hero stay. A mistake shows its line, and the game plays on with the script from before. So it does after an endless loop.
 
