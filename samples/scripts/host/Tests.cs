@@ -37,7 +37,8 @@ static class Tests
             TestGame game = null,
             EventRules rules = null,
             int day = 20000,
-            string name = "test"
+            string name = "test",
+            int? seed = null
         )
         {
             Game = game ?? new TestGame();
@@ -48,6 +49,7 @@ static class Tests
                 new Limits { Fuel = 20000000, Bytes = 16 << 20 }
             );
             Script.Clock = () => (day + 0.5) * 86400000 + Script.Time;
+            Script.Seed = seed;
             Host.Begin(Script);
         }
 
@@ -98,6 +100,17 @@ static class Tests
 
     static void Limits()
     {
+        // With the seed and the clock of the player a server gets the same event again, step for step.
+        string[] said = new int?[] { 7, 7, 8, null, null }
+            .Select(seed =>
+            {
+                var one = new Event("wants", seed: seed);
+                return one.Script.Call("chances") + " after " + one.Script.Steps;
+            })
+            .ToArray();
+        Same("an event with the same seed", said[1], said[0]);
+        Same("others with another seed or none", said.Distinct().Count(), 4);
+
         var e = new Event("wants");
         foreach (
             var (what, says) in new[]

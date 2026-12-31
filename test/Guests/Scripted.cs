@@ -46,13 +46,14 @@ namespace Tests
                 engine.Call("_initialize");
         }
 
-        public Play(Language language, long fuel = 2000000000, byte[] state = null)
+        public Play(Language language, long fuel = 2000000000, byte[] state = null, Action<ScriptHost> set = null)
         {
             Kinds.Heroes.Add("Ada", new Hero { Name = "Ada" });
             Kinds.Heroes.Add("Boss", new Boss { Name = "Boss" });
             Scripts = new ScriptHost().Add(Kinds);
             Scripts.Printed += Printed.Add;
             Scripts.Failed += Failed.Add;
+            set?.Invoke(Scripts);
             Imports imports = Imports(language, Scripts);
             var store = new Store(new Limits { Fuel = fuel, Bytes = 64 << 20 });
 #if !WASM_NO_SNAPSHOTS
@@ -826,6 +827,28 @@ namespace Tests
             // JavaScript begins with the time.
             System.Threading.Thread.Sleep(2);
             Is((double)a.Run(chance) != (double)b.Run(chance), l.Name + ", two engines with the same chance");
+            // A server plays again what a player did: with the seed and the clock of the player each step is the same.
+            var said = new List<string>();
+            foreach (int seed in new[] { 7, 7, 8 })
+            {
+                var play = new Play(l, set: s =>
+                {
+                    double now = 1767225600000 + seed;
+                    s.Seed = seed;
+                    s.Clock = () => now += 5;
+                });
+                string drawn = "";
+                for (int i = 0; i < 3; i++)
+                    drawn += play.Scripts.Run(chance) + " ";
+                said.Add(
+                    drawn
+                        + play.Scripts.Run(l.Of("Date.now()", "return 0", "import time\ntime.time()"))
+                        + ", steps left "
+                        + play.Engine.Store.Fuel
+                );
+            }
+            Same(said[1], said[0], l.Name + ", the same seed and clock");
+            Is(said[2] != said[0], l.Name + ", another seed: " + said[2]);
             if (l.Name == "Lua")
                 return; // it has no os.time
             double now = (double)a.Run(l.Of("Date.now() / 1000", "", "import time\ntime.time()"));

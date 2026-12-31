@@ -127,6 +127,19 @@ async function solve() {
 
 In Python it is `await stage.next_frame()`, and in Lua the plain call `stage.nextFrame()` waits. Other scripts run in between, so look again at what may have changed.
 
+## Run it again on a server
+
+A server that wants to know whether a player told the truth plays the same script again. Give both sides the same start and the same clock:
+
+```csharp
+scripts.Seed = 1234;                      // before Start: what random numbers begin with
+scripts.Clock = () => millisecondsOfYours; // since 1970, for Date and for the first random number of JavaScript
+```
+
+With the same script, the same calls in the same order and the same answers of your game, both give the same results after the same number of steps. **Send home what the server needs:** the version of the script, the seed, and each call with its arguments and its time. The scripts of events have the same two, `script.Seed` and `script.Clock`.
+
+Both have to be in your app from its first version on, for no server can add them later. A plugin that has no engine for scripts needs neither: it does the same each time, unless you give it the time or random numbers yourself.
+
 ## Save the start
 
 When your libraries take long, start them once and go on from there:
@@ -172,7 +185,7 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 | Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
 
-**They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, give your own function after `AddTo`: `imports.Add("guest", "time", "i:l", c => nanoseconds)`. An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
+**They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, set `scripts.Clock`. An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
 

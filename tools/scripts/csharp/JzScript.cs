@@ -362,7 +362,7 @@ namespace PocketWasm.Scripts
                 case "now":
                     return c => Bits.Of(c.Int(0) == 1 ? Time : Now());
                 case "rngSeed":
-                    return c => Guid.NewGuid().GetHashCode();
+                    return c => Seed ?? Guid.NewGuid().GetHashCode();
                 // JZ asks for a plain number too when some bits of it are those of such an object: 43 is one. No script has something that the host can call.
                 case "__ext_callable":
                     return c => 0;
