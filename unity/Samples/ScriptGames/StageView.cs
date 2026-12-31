@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace PocketWasm.Samples
+namespace PocketWasm.Samples.Games
 {
     /// <summary>Shows a Stage with what each project of Unity has: sprites and pictures that are made in code, texts, a camera and sounds. It needs no scene, no prefab and no package.</summary>
     sealed class StageView
@@ -177,8 +177,8 @@ namespace PocketWasm.Samples
             picture.sortingOrder = order;
             if (name == "box")
             {
-                // The corners stay round when the box is long.
-                float small = Math.Min(width, height);
+                // The corners stay round when the box is long, and small when it is large.
+                float small = Math.Min(Math.Min(width, height), Math.Min(stage.World.Width, stage.World.Height) / 5);
                 picture.drawMode = SpriteDrawMode.Sliced;
                 picture.size = new Vector2(width / small, height / small);
                 picture.transform.localScale = new Vector3(small, small, 1);

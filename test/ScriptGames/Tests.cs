@@ -10,7 +10,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 using PocketWasm;
-using PocketWasm.Samples;
+using PocketWasm.Samples.Games;
 using UnityEngine;
 using UnityEngine.Networking;
 using Debug = UnityEngine.Debug;
@@ -503,6 +503,11 @@ static class Program
             true
         );
         Is("a hole and a shape", Run("stage.picture('x', ['.w', 'zz'])").Contains("no colour has the letter z"), true);
+        Has(
+            "nothing in place of a text",
+            Run("stage.text(null, 0, 0, 9)"),
+            "text: argument 1 should be a text and is null"
+        );
         Is("no such command", Do("jump").text, "no command jump");
     }
 

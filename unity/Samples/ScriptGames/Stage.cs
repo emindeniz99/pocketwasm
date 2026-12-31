@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 
-namespace PocketWasm.Samples
+namespace PocketWasm.Samples.Games
 {
     /// <summary>What a sound is made of.</summary>
     public enum Tone

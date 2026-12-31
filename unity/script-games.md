@@ -1,0 +1,98 @@
+# Games made of scripts
+
+The sample *Script games* has three small games: an arena with monsters and a shop, a garden board on which equal plants are pulled together, and towers. **Each is one script, in JavaScript or Lua.** Below them is one host in C#, the same for all: it puts things on the screen, moves them, hears the finger, makes sounds and keeps data.
+
+You change a line while the game plays, and the game changes. The gold, the monsters and the hero stay. A mistake shows its line, and the game plays on with the script from before. So it does after an endless loop.
+
+## Start
+
+1. *Edit > Project Settings > WebAssembly*, tick *One class for all guests*, *Apply*.
+2. *Window > Package Manager > WebAssembly > Samples*, import *Script games*.
+3. Put the component *Script Games* on an empty object and press Play. *Games* of the component says which game comes first.
+
+## Change a game while it plays
+
+You need a clone of the repository and Node 18 or later. In the folder of your scripts:
+
+```sh
+node $WASM/tools/live/live.mjs serve arena.js board.lua
+```
+
+Take the texts from the sample's `Resources`, or begin with your own file. It prints an address and a code. **In the editor** put the component *Live Link* beside *Script Games* and press Play. Save `arena.js`, and the game has it.
+
+**The Console says that http is not allowed?** Set *Project Settings > Player > Other Settings > Allow downloads over HTTP* to *Allowed In Development Builds*.
+
+**On a phone:**
+
+1. Start the server with `--lan`. Phone and computer have to be in the same network.
+2. Write the address and the code that it prints into *Address* and *Code* of *Live Link*.
+3. Make a *Development Build*. In a release *Live Link* does nothing. Take it out before one all the same, for its code would be in the app.
+
+An Android phone on a cable needs no `--lan`: `adb reverse tcp:8123 tcp:8123`, and leave the address as it is.
+
+**From a terminal,** also for an AI agent, while the server runs:
+
+```sh
+live="node $WASM/tools/live/live.mjs"
+$live send arena.js                 # the script, and whether it runs
+$live run "state.gold = 100"        # a line in the script that plays, and its value
+$live touch 0 14                    # a finger: 0 0 is the middle, y goes up
+$live look screen.svg               # what is on the screen, the state, and a picture
+$live lines                         # what the game printed, and its errors
+```
+
+`send` ends with 1 when the script has a mistake, and says its line. [All commands](../tools/live/live.mjs) stand at the front of the file.
+
+**Who can send scripts:** who has the code. It never goes over the network: each message has a sum over its text, a new number and the code. Without `--lan` nobody but your computer reaches the server at all. Who listens in your network can read the scripts, for this is http.
+
+## Write a game
+
+```js
+stage.view(100, 100)                      // the screen shows this much at least. 0, 0 is the middle
+
+function start() {                        // a new game
+  state = { gold: 0 }                     // what stays when you change the script
+}
+function build() {                        // after start, and again after each change
+  gold = stage.text('', 0, 40, 8, 'yellow')
+  chest = stage.add('box', 0, 0, 20, 15, 'brown')
+  stage.count(gold, state.gold)
+}
+function touch(what, x, y, thing) {       // "down", "up", "press" of a button, "drop"
+  if (what !== 'down' || thing !== chest) return
+  state.gold += 5
+  stage.count(gold, state.gold)
+  stage.flash(chest)
+  stage.rise('+5', x, y, 'yellow')
+  stage.sound(500, 1200, 0.1)
+}
+let gold, chest
+```
+
+There are two more functions: `frame(seconds)` in each frame, and `arrived(thing)` when a way has ended. Leave out what you do not need.
+
+- **Say things once.** `stage.move(shot, x, y, 0.7)` is one call, and C# does the rest. A game that moves its things in `frame` makes a call for each of them in each frame, about 20 µs each on a cheap phone.
+- **`state` holds numbers, texts, lists and tables.** A function in it cannot be kept. In Lua a table is a list or has names, and a list has no holes: write 0 for an empty place.
+- **A thing in a group stays** when the script changes: `stage.group(id, 'monsters')`. All others go, and `build` makes them anew.
+- **Pictures are text:** `stage.picture('heart', ['.r.r.', 'rrrrr', '.rrr.', '..r..'])`. Letters are colours. Beside them there are circle, box, ring, triangle, diamond, star and glow.
+- **No emoji:** in a browser Unity has the letters of its own font only.
+- **All 29 functions** with a line for each: `Stage.cs` of the sample, or *Tools > WebAssembly > Write Files For Guests*, which writes `stage.d.ts` and `stage.d.lua` for your editor.
+
+The host is yours. When your game wants more, write a public method into `Stage.cs`, and scripts have it.
+
+## On a web page
+
+The folder `WebPage~` of the sample is a template: the script on the left, the game on the right.
+
+1. Copy the folder as `Assets/WebGLTemplates/ScriptGames`, and choose *Script Games* in *Project Settings > Player > Resolution and Presentation*.
+2. Take the tick *The browser's engine* in *Project Settings > WebAssembly*, if you want the box on the page that compares both engines.
+3. Build for WebGL, and put the folder on a server.
+
+**At first PocketWasm runs the scripts there, as on a phone.** The box gives them to the browser's own engine, which a phone does not have. The page shows the time of both. For a game that you ship for browsers, take [the browser's engine](settings.md#webgl).
+
+## Limits
+
+- A script may take 10 million steps in a frame, *Million Steps* of the component. An endless loop holds the game up for that long: 20 to 40 ms on a PC, and some tenths of a second on a cheap phone.
+- When a loop begins in the middle of a game, the game goes on from a second ago at most.
+- An endless loop has no line in its message, only the function of yours in which it ran.
+- One finger, no camera that follows, no physics.

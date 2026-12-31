@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace PocketWasm.Samples
+namespace PocketWasm.Samples.Games
 {
     // Values of scripts as text, for a terminal and for the page.
     static class Json

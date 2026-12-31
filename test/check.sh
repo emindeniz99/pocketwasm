@@ -93,6 +93,8 @@ if part guests; then
   # The same guests as components that plugins/components/join makes plain again.
   start guests-converted "$here/ComponentConverter/guests.sh"
   start open-door "$here/OpenDoor/run.sh"
+  # Games that are only scripts: they change while they play, from tools/live and from a web page.
+  start script-games "$here/ScriptGames/run.sh"
   start guests-attack "$here/AttackGuests/run.sh"; start guests-attack2 "$here/AttackGuests2/run.sh"
 fi
 if part pages; then

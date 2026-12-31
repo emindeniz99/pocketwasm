@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 
-namespace PocketWasm.Samples
+namespace PocketWasm.Samples.Games
 {
     /// <summary>
     /// Runs the script of a game, and changes it while the game plays. It knows nothing of Unity.
@@ -145,7 +145,16 @@ namespace PocketWasm.Samples
         bool Refused(World old, string message)
         {
             stage.Set(old);
-            Said?.Invoke("error", message + (now == null ? "" : " The script from before plays on."));
+            Said?.Invoke(
+                "error",
+                message
+                    + (
+                        now == null
+                            ? ""
+                            : (message.EndsWith("?", StringComparison.Ordinal) ? "" : ".")
+                                + " The script from before plays on."
+                    )
+            );
             return false;
         }
 

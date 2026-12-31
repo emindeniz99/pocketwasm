@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-namespace PocketWasm.Samples
+namespace PocketWasm.Samples.Games
 {
     /// <summary>
     /// Add it to an empty object and press Play: a game whose rules, windows and pictures are one script, in JavaScript or Lua. This object and what it uses is the host: it stays the same for all games.
@@ -296,6 +296,8 @@ namespace PocketWasm.Samples
 
         void OnEnable()
         {
+            // Otherwise Unity takes each key of the page, and nobody could write into the script. The canvas has the keys while it has the focus.
+            WebGLInput.captureAllKeyboardInput = false;
             Said += Tell;
             ScriptGamesTell("ready", "");
         }

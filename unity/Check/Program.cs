@@ -9,6 +9,7 @@ using System.Reflection;
 using PocketWasm;
 using PocketWasm.Editor;
 using PocketWasm.Samples;
+using PocketWasm.Samples.Games;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
@@ -266,6 +267,14 @@ static class Program
         catch (Exception e)
         {
             Is("JavaScript", e, "no exception");
+        }
+        try
+        {
+            Games();
+        }
+        catch (Exception e)
+        {
+            Is("ScriptGames", e, "no exception");
         }
         // Also with Tiny: the tools take exceptions out of an event.
         foreach (Action test in new Action[] { Event, EventFromServer })
@@ -3144,6 +3153,31 @@ static class Program
             true
         );
 #endif
+    }
+
+    // That they start. test/ScriptGames plays them.
+    static void Games()
+    {
+        foreach (string name in new[] { "arena.js", "board.lua", "towers.js" })
+        {
+            Scene.Clear();
+            var sample = new GameObject().AddComponent<ScriptGames>();
+            sample.JavaScript = (WasmFile)Import("Packages/com.emindeniz99.pocketwasm/Engines/quickjs.wasm");
+            sample.Lua = (WasmFile)Import("Packages/com.emindeniz99.pocketwasm/Engines/lua.wasm");
+            sample.Games = new[] { name };
+            Frames(10);
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+            Is("the game " + name, Lines(), name + " begins from the front.");
+            UnityEngine.Object.Destroy(sample.gameObject);
+            Is("nothing of it stays", Scene.All.Count(c => !(c is Camera || c is AudioListener)), 0);
+#else
+            Is(
+                "the game says which tick is missing",
+                Lines(),
+                "Error: This sample needs Project Settings > WebAssembly, tick \"One class for all guests\""
+            );
+#endif
+        }
     }
 
     // ---- the sample Event, touched as a player does

@@ -6,7 +6,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
-namespace PocketWasm.Samples
+namespace PocketWasm.Samples.Games
 {
     /// <summary>
     /// Takes scripts from tools/live of the repository, which runs on your computer: save a file there, and the game that plays here has it. Also tells the terminal what the game prints and what went wrong.

@@ -23,13 +23,13 @@ The game and its server shall give the same answer to the same plugin, event or 
 - Write JavaScript or Lua and run it, in the browser.
 - [The event panel](../tools/scripts/README.md#the-panel), to try without installing it.
 - A plugin that runs on a Worker too, with both answers side by side.
-- **A small Unity game in the browser with this engine, and its script beside it.** Change a line, and the game changes at once. Write an endless loop, and the game plays on.
+- **A small Unity game in the browser with this engine, and its script beside it.** Change a line, and the game changes at once. Write an endless loop, and the game plays on. [The game and its page](../unity/script-games.md) are written; [a Mac has to build them](../unity/MAC.md#the-games-made-of-scripts).
 
 ## Tools for who writes scripts and plugins
 
 All of them have to work from a terminal, so that an AI agent can use them as well as a person. [tools/run](../tools/run/README.md) is the first one.
 
-- **Save, and see it in the running game,** on the phone too. The game in the browser above needs the same.
+- **Save, and see it in the running game,** on the phone too: [tools/live](../unity/script-games.md#change-a-game-while-it-plays) does it for the sample *Script games*, and no real phone has tried it yet.
 - **A debugger for scripts:** stop at a line, look at the values, go on.
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.

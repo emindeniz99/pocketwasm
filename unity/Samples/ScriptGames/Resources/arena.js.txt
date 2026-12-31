@@ -50,9 +50,9 @@ function start() {
 function build() {
   const ground = stage.add('glow', 0, 0, 150, 200, '#3b4a6b')
   stage.layer(ground, -10)
-  goldText = stage.text('', -26, 63, 7, 'yellow')
-  heartText = stage.text('', 26, 63, 7, 'red')
-  waveText = stage.text('Wave ' + state.wave, 0, 63, 6)
+  goldText = stage.text('', -28, 63, 7, 'yellow')
+  heartText = stage.text('', 28, 63, 7, 'red')
+  waveText = stage.text('Wave ' + state.wave, 0, 63, 5)
   stage.steer(state.hero, HERO_SPEED)
   show()
   if (state.shop) openShop()

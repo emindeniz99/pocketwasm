@@ -44,9 +44,9 @@ function build() {
     const road = stage.add('box', (x + toX) / 2, (y + toY) / 2, Math.abs(toX - x) + 10, Math.abs(toY - y) + 10, '#c9a26b')
     stage.layer(road, -5)
   }
-  goldText = stage.text('', -26, 63, 7, 'yellow')
-  livesText = stage.text('', 26, 63, 7, 'red')
-  waveText = stage.text('Wave ' + state.wave, 0, 63, 6)
+  goldText = stage.text('', -28, 63, 7, 'yellow')
+  livesText = stage.text('', 28, 63, 7, 'red')
+  waveText = stage.text('Wave ' + state.wave, 0, 63, 5)
   spots.forEach(([x, y], spot) => {
     places[stage.button('', x, y, 13, 13, '#55875f')] = spot
   })

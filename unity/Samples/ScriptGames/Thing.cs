@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace PocketWasm.Samples
+namespace PocketWasm.Samples.Games
 {
     /// <summary>How something gets from one value to the next.</summary>
     public enum Way

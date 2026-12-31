@@ -14,6 +14,7 @@ You write a plugin, a script or C# for a game that uses this engine. You change 
 | The task | Read | Try it with |
 |---|---|---|
 | a script in JavaScript or Lua | [scripts.md](scripts.md), then [script-host.md](script-host.md) | `tools/run` with the `.js` or `.lua` file |
+| a game that is a script, or its script while the game runs | [script-games.md](../unity/script-games.md) | `node tools/live/live.mjs send FILE`, then `run`, `touch` and `look`. Without Unity: `test/ScriptGames/run.sh play ADDRESS CODE` |
 | a plugin in Rust or C | [rust-plugin.md](rust-plugin.md), [first-plugin.md](../unity/first-plugin.md) | `tools/run` with the `.wasm` file |
 | an event for players, in TypeScript | [programmer.md](../tools/scripts/docs/programmer.md) | `node tools/scripts/check.mjs event.ts`, which plays its tests, after `pnpm install --frozen-lockfile` in `tools/scripts` |
 | C# around the engine | [module-store-instance.md](module-store-instance.md), [use.md](use.md) | `dotnet run`, as in [net.md](net.md) |

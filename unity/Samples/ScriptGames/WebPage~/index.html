@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<!-- A template for WebGL builds of Unity: the script of the game on the left, the game on the right. Copy this folder to Assets/WebGLTemplates/ScriptGames. The game has the component Script Games. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{{ PRODUCT_NAME }}}</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div id="tabs" role="tablist"></div>
+  <button id="back" title="The text as it came">Change back</button>
+  <button id="again" title="The game begins from the front">From the front</button>
+  <button id="loop" title="Writes a loop without an end into the script">Write an endless loop</button>
+</header>
+<div id="paper"><pre id="numbers" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="The script of the game"></textarea></div>
+<div id="screen"><canvas id="unity-canvas" tabindex="-1"></canvas></div>
+<footer>
+  <span id="message" role="status">The game loads.</span>
+  <label title="A phone has the interpreter only"><input type="checkbox" id="engine"> the browser runs the scripts, and not PocketWasm</label>
+  <span id="time"></span>
+</footer>
+<script>
+const at = id => document.getElementById(id), code = at("code"), message = at("message");
+const texts = {}, own = {};      // of each game: the text now, and as it came
+let unity, game, timer, wrongLine = 0, next = 1;
+const asked = new Map();
+
+// A command for the game, and what to do with its answer. Commands: ScriptGames.cs, class Command.
+function ask(command, then) {
+  command.id = next++;
+  if (then) asked.set(command.id, then);
+  unity.SendMessage("Script Games", "FromPage", JSON.stringify(command));
+}
+
+function say(text, isError) {
+  message.textContent = text;
+  message.className = isError ? "error" : "";
+  // "arena.js:12:5: ..." marks line 12.
+  const place = isError && text.match(/\.(?:js|lua):(\d+)[: ]/);
+  wrongLine = place ? Number(place[1]) : 0;
+  count();
+}
+
+function count() {
+  const lines = code.value.split("\n").length;
+  at("numbers").innerHTML = Array.from({ length: lines }, (_, i) => i + 1 === wrongLine ? `<b>${i + 1}</b>` : i + 1).join("\n");
+  at("numbers").scrollTop = code.scrollTop;
+}
+
+// The game calls it through ScriptGames.jslib.
+window.scriptGames = (kind, text) => {
+  if (kind === "answer") {
+    const answer = JSON.parse(text);
+    asked.get(answer.id)?.(answer);
+    asked.delete(answer.id);
+  } else if (kind === "time") at("time").textContent = `scripts: ${Number(text).toFixed(2)} ms of a frame`;
+  else if (kind === "print") console.log(text);
+  else if (kind !== "ready") say(text, kind === "error");
+};
+
+function send(isNew) {
+  clearTimeout(timer);
+  texts[game] = code.value;
+  ask({ do: "script", name: game, code: code.value, on: isNew });
+}
+
+function open(name) {
+  game = name;
+  code.value = texts[name];
+  code.scrollTop = 0;
+  for (const tab of at("tabs").children) tab.setAttribute("aria-selected", tab.textContent === name);
+  send(true);
+}
+
+code.oninput = () => { count(); clearTimeout(timer); timer = setTimeout(() => send(false), 350); };
+code.onscroll = () => { at("numbers").scrollTop = code.scrollTop; };
+code.onkeydown = e => {
+  // Ctrl+S sends at once. Tab writes two blanks, and Escape before it leaves the text.
+  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); send(false); }
+  if (e.key === "Escape") code.leaves = true;
+  else if (e.key === "Tab" && !e.shiftKey && !code.leaves) { e.preventDefault(); code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end"); code.oninput(); }
+  else if (e.key !== "Shift") code.leaves = false;
+};
+at("back").onclick = () => { code.value = own[game]; send(false); };
+at("again").onclick = () => send(true);
+at("engine").onchange = () => ask({ do: "engine", on: at("engine").checked }, a => { if (!a.ok) { at("engine").checked = false; say("This build has no part for it: " + a.text, true); } });
+at("loop").onclick = () => {
+  const loop = game.endsWith(".lua") ? "  while true do end  -- without an end\n" : "  while (true) {}  // without an end\n";
+  const begin = code.value.indexOf("\n", code.value.search(/^function build\(/m)) + 1;
+  if (code.value.includes(loop) || !begin) return send(false);
+  code.setRangeText(loop, begin, begin, "start");
+  code.focus();
+  code.setSelectionRange(begin, begin + loop.length - 1);
+  code.scrollTop = (code.value.slice(0, begin).split("\n").length - 6) * 19;
+  send(false);
+};
+
+const loader = document.createElement("script");
+loader.src = "Build/{{{ LOADER_FILENAME }}}";
+loader.onerror = () => say("The game did not load.", true);
+loader.onload = () => createUnityInstance(at("unity-canvas"), {
+  dataUrl: "Build/{{{ DATA_FILENAME }}}",
+  frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_WASM
+  codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+  symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+  streamingAssetsUrl: "StreamingAssets",
+  companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+  productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+  productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+}, part => say(`The game loads: ${Math.round(part * 100)} %`)).then(instance => {
+  unity = instance;
+  ask({ do: "games" }, answer => {
+    Object.assign(texts, JSON.parse(answer.text));
+    Object.assign(own, texts);
+    for (const name of Object.keys(texts)) {
+      const tab = document.createElement("button");
+      tab.role = "tab";
+      tab.textContent = name;
+      tab.onclick = () => open(name);
+      at("tabs").append(tab);
+    }
+    open(Object.keys(texts)[0]);
+  });
+}, error => say(String(error), true));
+document.body.append(loader);
+</script>
+</body>
+</html>
