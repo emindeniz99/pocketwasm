@@ -99,13 +99,18 @@ export function writer(parent, { label, types, changed }) {
 
   // ---- the keyboard of a phone, which lies over the page: the editor gets no higher than what is left, and the page goes to it. The bars of a browser hide less than a keyboard.
 
+  let settled
   visualViewport?.addEventListener('resize', () => {
+    clearTimeout(settled)
     const v = visualViewport, hidden = Math.round(Math.max(innerHeight, document.documentElement.clientHeight) - v.height), isOver = v.scale < 1.01 && hidden > 120 && parent.contains(document.activeElement)
     parent.classList.toggle('low', isOver); parent.style.maxHeight = isOver ? Math.floor(v.height) + 'px' : ''; document.body.style.marginBottom = isOver ? hidden + 'px' : ''
     if (!isOver) return
-    const { top, bottom } = parent.getBoundingClientRect()
-    if (top < v.offsetTop || bottom > v.offsetTop + v.height) scrollBy(0, top - v.offsetTop)
-    now.show(now.at)
+    // In the event itself Safari still scrolls by itself. And it counts that scroll in offsetTop too, so this takes what is right everywhere.
+    settled = setTimeout(() => {
+      const { top, bottom } = parent.getBoundingClientRect(), from = v.pageTop - scrollY
+      if (top < from || bottom > from + v.height) scrollBy(0, top - from)
+      now.show(now.at)
+    }, 100)
   })
 
   return {

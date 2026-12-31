@@ -15,8 +15,8 @@ const wanted = StateEffect.define(), call = StateField.define({
 })
 const wants = ({ before, wants, after, now }, pos) => ({ pos, above: true, create: () => { const dom = document.createElement('div'); dom.className = 'say'; dom.append(before, ...wants.flatMap((w, i) => [i ? ', ' : '', i === now ? Object.assign(document.createElement('b'), { textContent: w }) : w]), after); return { dom } } })
 
-// What is to be seen: the keyboard of a phone lies over the page.
-const seen = () => { const { offsetLeft: left, offsetTop: top, width, height } = visualViewport; return { left, top, right: left + width, bottom: top + height } }
+// What is to be seen, counted as getBoundingClientRect does: the keyboard of a phone lies over the page. Not offsetTop: while its keyboard is open, Safari counts the scroll of the page in there too.
+const seen = () => { const { pageLeft, pageTop, width, height } = visualViewport, left = pageLeft - scrollX, top = pageTop - scrollY; return { left, top, right: left + width, bottom: top + height } }
 
 /** ask({ help, script, pos }) gives what TypeScript says there; without it nothing is proposed. */
 export function editor(parent, label, changed, ask, language = javascript({ typescript: true })) {

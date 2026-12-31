@@ -17,6 +17,11 @@ const chosen = StandaloneServices.get(IStorageService), isPhone = matchMedia('(m
 chosen.store('expandSuggestionDocs', !isPhone, 0, 0)
 if (isPhone) chosen.store('suggestWidget.size/vs.editor.ICodeEditor/false', '{"width":340,"height":144}', 0, 0)
 
+// The lists of Monaco are fixed to the window, and Safari fixes them to the beginning of the page while its keyboard is open. In other browsers this is 0.
+const follow = () => { const v = visualViewport; document.documentElement.style.setProperty('--behind', v.offsetTop - (v.pageTop - scrollY) + 'px') }
+for (const what of ['resize', 'scroll']) visualViewport?.addEventListener(what, follow)
+addEventListener('scroll', follow)
+
 export function monaco(parent, label, changed, ask, language) {
   // The colours of the page: a theme of Monaco takes #rrggbb only.
   const host = document.createElement('div'), pen = document.createElement('canvas').getContext('2d')

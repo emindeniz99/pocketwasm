@@ -243,7 +243,7 @@ if (kit.games) await play('the games from Unity', home + 'game/index.html', true
 }
 for (const editor of kind === 'firefox' ? [] : ['plain', 'monaco']) { // The keyboard of a phone lies over the page, and only visualViewport hears of it. There is none here, so the test takes its place.
   const page = await visit(site + 'game-page/', { ...phone, viewport: { width: 390, height: 664 } }), left = 374
-  await page.context().addInitScript(() => { let hidden = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight - hidden }, offsetTop: 0, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (height) => { hidden = height; v.dispatchEvent(new Event('resize')) } })
+  await page.context().addInitScript(() => { let hidden = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight - hidden }, get pageTop() { return scrollY }, get pageLeft() { return scrollX }, offsetTop: 0, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (height) => { hidden = height; v.dispatchEvent(new Event('resize')) } })
   await page.goto(site + 'game-page/game/index.html'); await page.waitForSelector('#tabs [role=tab]'); if (editor === 'monaco') { await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line') }
   await behind(page, 'function nextWave'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(300); await type(page, 'stage.'); await page.waitForSelector(inside[editor].words); await page.waitForTimeout(500)
   const at = await page.locator(inside[editor].line, { hasText: /^\s*stage\.$/ }).first().boundingBox(), list = await page.locator(editor === 'plain' ? '.cm-tooltip-autocomplete' : '.suggest-widget.visible').boundingBox()
@@ -251,6 +251,16 @@ for (const editor of kind === 'firefox' ? [] : ['plain', 'monaco']) { // The key
   is(`${editor}: so are the words, and not over the line`, list.y >= 0 && list.y + list.height <= left + 1 && list.x >= 0 && list.x + list.width <= 390 && (list.y + list.height <= at.y + 6 || list.y >= at.y + at.height - 6), JSON.stringify([at, list]))
   const letters = await page.evaluate(() => getComputedStyle(document.activeElement).fontSize); is(`${editor}: Safari does not zoom in`, parseFloat(letters) >= 16, letters)
   await page.evaluate(() => { document.activeElement.blur(); keyboard(0) }); is(`${editor}: and without it all is as before`, await page.evaluate(() => document.body.style.marginBottom + document.querySelector('.writer').style.maxHeight) === '', 'a margin'); await page.context().close()
+}
+if (kind !== 'firefox') { // Safari counts the scroll of the page in offsetTop too, while its keyboard is open. An iPad showed no words then.
+  const page = await visit(home, { ...phone, viewport: { width: 390, height: 664 } }), left = 374
+  await page.context().addInitScript(() => { let hidden = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight - hidden }, get pageTop() { return scrollY }, pageLeft: 0, get offsetTop() { return hidden ? scrollY : 0 }, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (height) => { hidden = height; v.dispatchEvent(new Event('resize')) } })
+  await page.goto(home); await page.waitForSelector('.writer .cm-line'); await page.click('.cm-line >> nth=2'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(400)
+  const scrolled = await page.evaluate(() => scrollY); await page.keyboard.press('End'); await page.keyboard.type('\ngame.', { delay: 30 }); await page.waitForSelector('.cm-tooltip-autocomplete li'); await page.waitForTimeout(400)
+  const at = await page.locator('.cm-line', { hasText: /^\s*game\.$/ }).first().boundingBox(), list = await page.locator('.cm-tooltip-autocomplete').boundingBox()
+  is('a keyboard as in Safari: the page went down', scrolled > 0, scrolled)
+  is('the line is above it', at && at.y >= 0 && at.y + at.height <= left, JSON.stringify(at))
+  is('and so are the words', list && list.y >= 0 && list.y + list.height <= left + 1, JSON.stringify(list)); await page.context().close()
 }
 { // The policy of the page with the games: no script but those of this server, no code out of a text, and no other server.
   const page = await (await browser.newContext()).newPage(); await page.goto(site + 'game-page/game/index.html'); await page.waitForSelector('#tabs [role=tab]')
