@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "Microsoft.DotNet.ILCompiler.LLVM": {
+        "type": "Direct",
+        "requested": "[10.0.0-rc.1.26306.1, )",
+        "resolved": "10.0.0-rc.1.26306.1",
+        "contentHash": "ivY3nUB+uoKDqnJt9De6B2eu1GR+LALm2ub5F7SkRjmgOt3LfMVbGizKZiboiXGWXuAxQx7Q3MIQo1bs6c4VFg=="
+      },
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[10.0.13, )",
+        "resolved": "10.0.13",
+        "contentHash": "40yrBMsLEcjixBR4G+FiUaBPvxXIPSKJ2OgSrbOZcmSDBda4Sb0k7BWrfDpIvn3IvvDzwOL/tEPa6gDQfh6aRw=="
+      },
+      "runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM": {
+        "type": "Direct",
+        "requested": "[10.0.0-rc.1.26306.1, )",
+        "resolved": "10.0.0-rc.1.26306.1",
+        "contentHash": "Bxd4OmpsQvrOHUok4nX8B/+W1P8vvTBZumNCF4b17zP/Kq2CfL2YvyDDF2ggBru1dqHGO8KZTPHsH1mNx9QUiQ=="
+      }
+    },
+    "net10.0/wasi-wasm": {
+      "Microsoft.DotNet.ILCompiler.LLVM": {
+        "type": "Direct",
+        "requested": "[10.0.0-rc.1.26306.1, )",
+        "resolved": "10.0.0-rc.1.26306.1",
+        "contentHash": "ivY3nUB+uoKDqnJt9De6B2eu1GR+LALm2ub5F7SkRjmgOt3LfMVbGizKZiboiXGWXuAxQx7Q3MIQo1bs6c4VFg==",
+        "dependencies": {
+          "runtime.wasi-wasm.Microsoft.DotNet.ILCompiler.LLVM": "10.0.0-rc.1.26306.1"
+        }
+      },
+      "runtime.wasi-wasm.Microsoft.DotNet.ILCompiler.LLVM": {
+        "type": "Transitive",
+        "resolved": "10.0.0-rc.1.26306.1",
+        "contentHash": "SdrXEFreL7s+ywk66CJwWvsZ170MTaIcBgJb1UPbDlizlbcOhbfZ3rpSuF+HllrGNxpkcZG8C+azBJ3Tp0BbmA=="
+      }
+    }
+  }
+}

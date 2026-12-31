@@ -1,0 +1,55 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- build.sh makes both. dotnet build: a program of .NET. -p:For=wasi: a module of WebAssembly, by NativeAOT-LLVM. -p:Game: a file with your own class Game, [Guest("game")], in place of the one of the demo page. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS</DefineConstants>
+    <Root>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../..'))</Root>
+    <Game Condition="'$(Game)' == ''">$(Root)/tools/page/engine/Game.cs</Game>
+    <!-- No place of this computer in the file: the same sources give the same bytes everywhere. -->
+    <PathMap>$(BaseIntermediateOutputPath)=/made,$(Root)=/pocketwasm</PathMap>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(For)' == ''">
+    <OutputType>Exe</OutputType>
+    <StartupObject>Server</StartupObject>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(For)' == 'wasi'">
+    <OutputType>Library</OutputType>
+    <NativeLib>Shared</NativeLib>
+    <RuntimeIdentifier>wasi-wasm</RuntimeIdentifier>
+    <DefineConstants>$(DefineConstants);WASI</DefineConstants>
+    <PublishTrimmed>true</PublishTrimmed>
+    <SelfContained>true</SelfContained>
+    <MSBuildEnableWorkloadResolver>false</MSBuildEnableWorkloadResolver>
+    <IlcExportUnmanagedEntrypoints>true</IlcExportUnmanagedEntrypoints>
+    <InvariantTimezone>true</InvariantTimezone>
+    <EventSourceSupport>false</EventSourceSupport>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- A plain module, not a component. -->
+    <LinkerFlavor>lld</LinkerFlavor>
+    <NativeDebugSymbols>false</NativeDebugSymbols>
+    <!-- engine.lock.json has the sum of each package, and restore stops at another one. After another version here: dotnet restore engine.csproj -p:For=wasi -p:Locked=false -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetLockFilePath>engine.lock.json</NuGetLockFilePath>
+    <RestoreLockedMode Condition="'$(Locked)' != 'false'">true</RestoreLockedMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Engine.cs;$(Game);$(Root)/tools/run/Program.cs;$(Root)/src/PocketWasm/*.cs;$(Root)/src/PocketWasm.Guests/*.cs;$(Root)/tools/scripts/csharp/*.cs;$(Root)/tools/scripts/check/Player.cs" />
+    <EmbeddedResource Include="$(Root)/plugins/guests/engines/quickjs.wasm" LogicalName="js.wasm" />
+    <EmbeddedResource Include="$(Root)/plugins/guests/engines/lua.wasm" LogicalName="lua.wasm" />
+    <ProjectReference Include="$(Root)/src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishTrimmed;For" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(For)' == 'wasi'">
+    <PackageReference Include="Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26306.1" />
+    <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26306.1" />
+    <!-- The last target wins: the library of C for WASI preview 1. nothing.c, compiled by build.sh, stands before that library. -->
+    <LinkerArg Include="-target wasm32-wasip1" />
+    <LinkerArg Include="$(Nothing)" />
+    <!-- 100 MB in all, for a Worker has 128. A script that wants more gets an error, and the engine goes on. -->
+    <LinkerArg Include="-Wl,--max-memory=104857600" />
+  </ItemGroup>
+</Project>
