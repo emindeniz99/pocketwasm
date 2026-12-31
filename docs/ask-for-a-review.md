@@ -2,7 +2,7 @@
 
 For the maintainer. The texts below are for a reviewer who did not write this engine: another AI, such as Codex, or a person. Let the reviewer finish before you show them our own reports: whoever reads first where others looked, looks there too.
 
-There are two reviews. **Begin with [the one for mistakes](#a-review-for-mistakes):** each line of the code against the standard and against what we promise, in four parts. [The one for security](#a-review-for-security) asks what somebody could do with a hostile file. On 2026-12-29 Codex refused that one. OpenAI's checks can stop work on security, also on code of your own, and [its page](https://developers.openai.com/codex/concepts/cyber-safety) sends you to chatgpt.com/cyber to verify who you are. Give it to a verified account, to a person, or to a company that does this.
+There are two reviews. **Begin with [the one for mistakes](#a-review-for-mistakes):** each line of the code against the standard and against what we promise, in four parts. [The one for security](#a-review-for-security) asks what somebody could do with a hostile file. Codex refused that one in December 2026. OpenAI's checks can stop work on security, also on code of your own, and [its page](https://developers.openai.com/codex/concepts/cyber-safety) sends you to chatgpt.com/cyber to verify who you are. Give it to a verified account, to a person, or to a company that does this.
 
 ## The short way, also from a phone
 

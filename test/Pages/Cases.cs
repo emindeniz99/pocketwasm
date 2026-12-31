@@ -117,7 +117,7 @@ class Library
 {
     public string Done = "";
 
-    public void First(Instance instance)
+    public void Start(Instance instance)
     {
         Done = "first";
     }
@@ -127,7 +127,7 @@ class Library
         Done += " " + text;
     }
 
-    public void Use(Instance instance)
+    public void StartRestored(Instance instance)
     {
         Done += " again";
     }
