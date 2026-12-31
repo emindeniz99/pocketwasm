@@ -396,6 +396,11 @@ static class Program
         string kept = Run("state.gold") + Run("stage.near(0, 0, 999, 'monsters').length");
         Frames(1);
         Is("and all is as before", kept + Seen(false), "9" + things + seen);
+        Has("the player reads why", Seen(), "script from before plays on.");
+        Do("script", "arena.js", Text("arena.js"));
+        Frames(1);
+        Is("and no longer when the script is right again", Seen().Contains("plays on."), false);
+        Said();
         a = Do("script", "arena.js", "function frame( {");
         Has("a script that is none", a.ok + a.text, "Falsearena.js: arena.js:1:");
         Frames(400);
