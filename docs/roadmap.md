@@ -44,12 +44,12 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 - **Windows from a server in a real app:** [the sample](../unity/windows.md) runs on a stand-in for Unity. [A Mac and two phones](../unity/MAC.md#windows-from-a-server) have to load the first real file, also with stripping *High*.
 - **One script for all ages of an app:** [the plan](research/2026-12-31-apps-of-different-ages.md). Type files that write themselves, that know what an old app lacks, and a check before an upload.
 - **Scripts in TypeScript,** which Unity and the tools turn into JavaScript, and perhaps the phone.
-- **A debugger for scripts:** stop at a line, look at the values, go on.
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.
 
 ## Later, or when somebody asks
 
+- **A debugger for scripts:** stop at a line, look at the values, go on. Not before QuickJS-ng has one itself, [which they work at](https://github.com/quickjs-ng/quickjs/pull/1421): it would be the largest change of ours in an engine of others. Lua has what it takes in its own library. Until then an error names its line and its calls, and [tools/live](../unity/script-games.md) runs a line in the game that plays. A debugger for WebAssembly itself helps nobody who writes scripts.
 - NuGet and OpenUPM: the files fit both already.
 - A look at the code by somebody from outside. [The texts for it](ask-for-a-review.md) are ready.
 - More devices: [an iPhone](research/2026-12-31-on-an-iphone.md) ran for two minutes and needs a whole round, then more Android phones and old ones with 32 bits.
