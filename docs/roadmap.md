@@ -11,7 +11,13 @@ As of 2026-12-31. The order can change, and [an issue](https://github.com/eminde
 
 ## 0.2: the same plugins on a server
 
-The game and its server shall give the same answer to the same plugin, event or script.
+The game and its server shall give the same answer to the same plugin, event or script. A server wants that for three things:
+
+- **Before an event or a fix goes live:** play it with its tests, also for different players. Does each group get what it should?
+- **After a player did something:** run the same rules again and compare. Did they really earn the reward?
+- **In the page of the team,** while somebody writes it. That exists: [the panel](../tools/scripts/README.md#the-panel).
+
+The steps:
 
 1. **A trial first:** PocketWasm itself as one WebAssembly file, in Java, in Node and in a Worker of Cloudflare. Does it run, how large is it, how long does it take? [What is known so far](research/2026-12-31-the-same-plugin-on-a-server.md). Speed matters less than on a phone: a server mostly checks things.
 2. **One list of cases for all.** Each platform plays it, and each answer has to be that of PocketWasm in a game. The engines that Java and Node have themselves play it too, as a second opinion.
@@ -21,9 +27,11 @@ The game and its server shall give the same answer to the same plugin, event or 
 ## A page to try it
 
 - Write JavaScript or Lua and run it, in the browser.
-- [The event panel](../tools/scripts/README.md#the-panel), to try without installing it.
 - A plugin that runs on a Worker too, with both answers side by side.
-- **A small Unity game in the browser with this engine, and its script beside it.** Change a line, and the game changes at once. Write an endless loop, and the game plays on.
+- **A Unity game in the browser that is made of a script.** The app has a small fixed host with building blocks, and all rules, levels and windows are JavaScript or Lua. The script stands beside the game: change a line, and the game changes at once. Write an endless loop, and the game plays on. Several games, such as an arena, a merge board and a tower defence, are several scripts for the same app.
+- **A second one for events only:** the panel writes an offer, and the game beside it shows it.
+
+The page itself is plain files, on GitHub Pages at first. The Worker comes later.
 
 ## Tools for who writes scripts and plugins
 
