@@ -90,8 +90,6 @@ The folder `WebPage~` of the sample is a template: the script on the left, the g
 
 **At first PocketWasm runs the scripts there, as on a phone.** The box gives them to the browser's own engine, which a phone does not have. The page shows the time of both. For a game that you ship for browsers, take [the browser's engine](settings.md#webgl).
 
-**In a frame of another page** from the same server the page shows the game alone. It hears `{ pocketwasm: 'script', language, text }` by `postMessage` and answers `{ pocketwasm: 'said', ok, error, line, column }`, with null for what it does not know. An error later in the game comes the same way. So the build is the folder for `--game` of `tools/page`: it has `index.html` and `script.js`.
-
 ## Frames a second
 
 *Frame Rate* of the component is 0 at first: as many as the screen shows. A browser follows its screen by itself, 120 times a second where the screen does. On a phone Unity begins with 30, so the sample sets the rate of the screen there. **An iPhone or iPad with 120 needs one tick more:** *Project Settings > Player > iOS > Other Settings > Enable ProMotion Support*, which a new project does not have. Without it the rate is 60 ([Unity](https://docs.unity.com/en-us/engine/6000.0/script-reference/unityengine/application/targetframerate)), and with it the battery is empty sooner.

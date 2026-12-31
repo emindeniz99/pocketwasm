@@ -56,8 +56,6 @@ for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScr
 for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samples~/Event/${one}.txt`);
 // A game for WebGL has no checks of arrays without it, and here a script chooses the numbers.
 put("src/PocketWasm/Checks.cs", "Samples~/ScriptGames/Checks.cs");
-// tools/page shows a game in a frame, and begins its editor with this file beside the game's index.html.
-put("unity/Samples/ScriptGames/Resources/arena.js.txt", "Samples~/ScriptGames/WebPage~/script.js");
 // The large door is the small one and a file more. A project that imports both samples has two of each class, and the compiler says so.
 for (const one of ["OpenDoor.cs", "door.js.txt", "door.lua.txt", "door.rs.txt"]) put(`unity/Samples/OpenDoor/${one}`, `Samples~/OpenDoorLarge/${one}`);
 put("plugins/wasi/wasi.c", "Samples~/Wasi/wasi.c.txt");

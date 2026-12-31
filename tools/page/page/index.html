@@ -50,7 +50,6 @@
   .button { cursor: pointer; border: 1px solid var(--main); background: var(--main); color: var(--on); border-radius: 8px; padding: .4rem .8rem; font-weight: 600; }
   .names { list-style: none; margin: .25rem 0 0; padding: 0; font: 13px/1.7 var(--code); overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
   #arguments { display: flex; flex-wrap: wrap; gap: .5rem .75rem; } #function { max-width: 100%; }
-  iframe { display: block; width: 100%; aspect-ratio: 16 / 10; border: 0; background: var(--soft); }
   nav > :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; border-radius: 4px; }
   footer { margin-top: 2.5rem; } [hidden] { display: none !important; }
   @media (max-width: 56rem) { .two { grid-template-columns: minmax(0, 1fr); } }
@@ -72,7 +71,7 @@
 <nav role="tablist" aria-label="What to try">
   <button id="to-write" type="button" role="tab" aria-controls="write" aria-selected="true">A script</button>
   <button id="to-plugin" type="button" role="tab" aria-controls="plugin" aria-selected="false" tabindex="-1">Your plugin</button>
-  <button id="to-game" type="button" role="tab" aria-controls="game" aria-selected="false" tabindex="-1">A game</button>
+  <a id="to-games" href="game/index.html">Games made of scripts</a>
   <a href="panel/index.html">Events for a game</a>
 </nav>
 <main>
@@ -122,16 +121,6 @@
       <div class="card">
         <div class="bar"><h2>What the engine says</h2></div>
         <ul id="answered" class="said" aria-live="polite" data-empty="Choose a plugin, then call a function. The game is not here: a function that the plugin wants from it says what it got, and gives 0."></ul>
-      </div>
-    </div>
-  </section>
-
-  <section id="game" role="tabpanel" aria-labelledby="to-game" hidden>
-    <div class="two">
-      <div class="card"><iframe id="frame" title="The game"></iframe></div>
-      <div class="card">
-        <div class="bar"><h2>Its script</h2><button id="send" class="main last" type="button">Send to the game</button></div>
-        <div id="play"></div>
       </div>
     </div>
   </section>

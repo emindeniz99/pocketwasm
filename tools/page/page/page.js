@@ -120,24 +120,12 @@ addEventListener('dragover', e => { e.preventDefault(); at('drop').classList.add
 addEventListener('dragleave', e => { if (!e.relatedTarget) at('drop').classList.remove('over') })
 addEventListener('drop', e => { at('drop').classList.remove('over'); if (e.dataTransfer.files.length) { e.preventDefault(); e.stopPropagation(); read(e.dataTransfer.files[0]) } }, true)
 
-// ---- the game, a page of its own in a frame. It hears { pocketwasm: 'script', language, text } and says nothing back.
-
-let play = null
-const send = (language, text) => at('frame').contentWindow.postMessage({ pocketwasm: 'script', language, text }, location.origin)
-function openGame() {
-  if (play) return
-  play = editor(at('play'), 'Script of the game', () => { }, null, written('js')); play.text = kit.game.script
-  at('frame').src = 'game/index.html'
-}
-at('send').onclick = () => send('js', play.text)
-
 // ---- tabs
 
-const tabs = [...document.querySelectorAll('[role=tab]')].filter(b => kit.game || b.id !== 'to-game')
-if (!kit.game) at('to-game').remove()
+const tabs = [...document.querySelectorAll('[role=tab]')]
+if (!kit.games) at('to-games').remove()
 function tab(name) {
   for (const b of tabs) { const here = b.id === 'to-' + name; b.ariaSelected = String(here); b.tabIndex = here ? 0 : -1; at(b.id.slice(3)).hidden = !here }
-  if (name === 'game') openGame()
 }
 for (const [i, b] of tabs.entries()) { b.onclick = () => tab(b.id.slice(3)); b.onkeydown = (e) => { const to = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (to) { const next = tabs[(i + to + tabs.length) % tabs.length]; next.focus(); next.click() } } }
 

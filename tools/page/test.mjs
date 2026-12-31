@@ -7,9 +7,9 @@ import path from 'node:path'
 
 const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3]
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' }
-// A game that shows what it heard, in the place of the one from Unity.
-const game = '<!doctype html><p id="heard"></p><script>onmessage = (e) => { heard.textContent = JSON.stringify([e.origin === location.origin, e.data]) }</script>'
-const kit = JSON.parse(fs.readFileSync(path.join(root, 'kit.json'), 'utf8')), own = { ...kit, game: { script: 'game.speed = 5' } }
+// In the place of the games from Unity.
+const game = '<!doctype html><h1>Games</h1>'
+const kit = JSON.parse(fs.readFileSync(path.join(root, 'kit.json'), 'utf8')), own = { ...kit, games: true }
 // Under a folder, as on a page of a project on GitHub.
 const server = http.createServer((q, r) => {
   const [, withGame, rest] = /^\/(game-)?page\/([^?]*)/.exec(decodeURIComponent(q.url)) ?? [], name = rest === '' || rest?.endsWith('/') ? rest + 'index.html' : rest, file = path.join(root, path.normalize('/' + name))
@@ -35,7 +35,7 @@ const marked = (page) => page.evaluate(() => [...document.querySelectorAll('#scr
 const t0 = performance.now(), page = await visit(home), first = await run(page)
 console.log(`the first result after ${Math.round(performance.now() - t0)} ms, from an empty cache and a server on this machine, with a load of ${os.loadavg()[0].toFixed(1)} on ${os.cpus().length} cores`)
 is('the first example runs before anybody waits for the engine', first.includes('Ada has level 7') && /result\s+50\n/.test(first) && /cost\s+\d+ steps, \d+ KB of memory/.test(first), first)
-is('no tab for a game that is not there', kit.game || await page.locator('#to-game').count() === 0, 'a tab')
+is('no link to games that are not there', kit.games || await page.locator('#to-games').count() === 0, 'a link')
 
 const says = {
   'A price for a player': ['Ada has level 7', /result\s+50\n/],
@@ -100,9 +100,8 @@ await page.click('#to-write'); await drop('#script .cm-content', 'mine.lua', Buf
 // The panel in the same folder, and back.
 await page.click('text="Events for a game"'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel', page.url() === home + 'panel/index.html' && await page.innerText('h1') === 'Events', page.url())
 
-{ // With a game beside it.
-  const with_ = await visit(site + 'game-page/'); await with_.click('#to-game'); const frame = with_.frameLocator('#frame'); await frame.locator('#heard').waitFor({ state: 'attached' }); await with_.click('#send')
-  await frame.locator('#heard:not(:empty)').waitFor(); const heard = await frame.locator('#heard').textContent(); is('the game hears its script', heard === JSON.stringify([true, { pocketwasm: 'script', language: 'js', text: 'game.speed = 5' }]), heard); await with_.context().close()
+{ // With games beside it.
+  const with_ = await visit(site + 'game-page/'); await with_.click('#to-games'); await with_.waitForURL('**/game/index.html'); is('the games', await with_.innerText('h1') === 'Games', with_.url()); await with_.context().close()
 }
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, ...kind === 'firefox' ? {} : { isMobile: true } }

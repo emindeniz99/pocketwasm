@@ -38,4 +38,4 @@ The first result comes from [test.mjs](../../tools/page/test.mjs), the runs from
 - **The workflow.** It was only checked by zizmor.
 - **A real phone.** Chromium with the width and the touch of a phone was tried, no iPhone and no Android phone.
 - **Firefox and WebKit.** `BROWSER=firefox` is there in the test, and the browsers were not on this machine.
-- **A game from Unity in the frame.** The test has a small page in its place, which hears the script.
+- **The games from Unity.** The page links to them, and the test has a small page in their place.
