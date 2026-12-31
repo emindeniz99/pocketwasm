@@ -6,7 +6,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <TieredPGO>true</TieredPGO>
     <!-- The other engine is not public yet. Its sources come in here, so nothing is written into its folder. -->
-    <JsEngine Condition="'$(JsEngine)' == ''">../../../csharp-js-engine/src/JsEngine</JsEngine>
+    <JsEngine Condition="'$(JsEngine)' == ''">JS_ENGINE-of-run.sh</JsEngine>
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

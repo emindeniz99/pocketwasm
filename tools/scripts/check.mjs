@@ -18,7 +18,7 @@ const run = promisify(execFile)
 /** The C# program that plays tests, built when a source is newer. missing says why the JavaScript engine is not in it. */
 export function player() {
   const project = path.join(here, 'check'), out = path.join(cache, 'player'), dll = path.join(out, 'check.dll'), mark = path.join(out, 'engine.json')
-  const own = path.resolve(process.env.JS_ENGINE ?? path.join(here, '../../../csharp-js-engine/src/JsEngine'))
+  const own = path.resolve(process.env.JS_ENGINE ?? path.join(cache, 'no-engine'))
   const newest = (folder) => Math.max(0, ...fs.readdirSync(folder).filter(f => /\.cs(proj)?$/.test(f)).map(f => fs.statSync(path.join(folder, f)).mtimeMs))
   const was = fs.existsSync(mark) && fs.existsSync(dll) ? JSON.parse(fs.readFileSync(mark, 'utf8')) : {}
   if (was.own === own && was.there === fs.existsSync(own) && fs.statSync(mark).mtimeMs >= Math.max(...[project, path.join(here, 'csharp'), path.join(here, '../../src/PocketWasm')].map(newest))) return { dll, missing: was.missing }
