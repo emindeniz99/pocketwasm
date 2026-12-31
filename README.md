@@ -72,6 +72,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 | a component, a `.wasm` file whose functions take texts and lists | [Components](docs/components.md), [35 that others published](docs/ready-components.md) |
 | a plugin of Extism | [plugins/extism](plugins/extism/README.md) |
 | **the game around it** | |
+| the three words Module, Store and Instance, in two minutes | [Module, Store, Instance](docs/module-store-instance.md) |
 | types, errors, long calls, saved states, the stack of a thread | [How to use it](docs/use.md) |
 | <a id="modules-from-a-server"></a>modules from a server, kept and signed | [In Unity](unity/server.md), [in C#](docs/use.md#modules-from-a-server) |
 | a new version of a plugin, of your app or of this package | [A new version](docs/new-version.md) |

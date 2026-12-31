@@ -69,7 +69,6 @@ public class Game : MonoBehaviour
 		var plugin = GetComponent<WasmBehaviour>();
 		plugin.FrameFunction = "update";
 		plugin.MillionSteps = 5;
-		plugin.MillionStepsPerFrame = 1;
 		plugin.MemoryMegabytes = 4;
 		// "iif:": a text, which is its place and its length, and a float. c.Text(0) reads the numbers 0 and 1, so the float is number 2.
 		plugin.Imports.Add("game", "show", "iif:", c => { Debug.Log(c.Text(0) + ": " + c.Float(2)); return 0; });
@@ -164,7 +163,7 @@ A float that arrives as 0 was often a plain `3` in `Call`: write [`Bits.Of(3f)`]
 | `Could not find ...` with *Source* on *File* | StreamingAssets is no folder on Android | make it an [asset](server.md) |
 | `could not load it: Insecure connection not allowed` | the address begins with `http://`, which Unity refuses in a build | `https://` |
 | `out of fuel` in a call that went well in the editor | the steps are the same on each device, so the module got other values, such as another save | log what goes into the call |
-| nothing, and frames take long | a cheap phone took seven times as long for the same steps as an iPad | lower *Million Steps Per Frame* |
+| nothing, and frames take long | a cheap phone took seven times as long for the same steps as an iPad | lower *Milliseconds Per Frame*, 2 at first, and call less in each frame: what your own functions do counts too |
 | nothing, and the app is gone | the stack of a thread was full, often in a C++ configuration *Debug* | [what a thread needs](../docs/use.md#what-a-thread-needs) |
 
 **The build itself fails:**

@@ -4,6 +4,7 @@ For somebody who writes C#, in Unity or in .NET. Begin with [a plugin that is re
 
 | You look for | |
 |---|---|
+| what a module, a store and an instance are | [Module, Store, Instance](module-store-instance.md) |
 | a function of the game for the plugin, a call of the plugin | [Functions and their types](#functions-and-their-types) |
 | what goes wrong, and how you see it | [Errors](#errors) |
 | texts and arrays in the plugin's memory | [Memory](#memory) |

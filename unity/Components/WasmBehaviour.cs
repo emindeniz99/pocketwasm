@@ -83,10 +83,9 @@ namespace PocketWasm
         )]
         public float MillionSteps = 500;
 
-        [Tooltip("Millions of steps for the function of each frame. A call that needs more goes on in the next frame")]
-        public float MillionStepsPerFrame = 20;
-
-        [Tooltip("For calls with Begin of this component: the time that they may take in each frame")]
+        [Tooltip(
+            "The time that the function of each frame may take in a frame, and all calls with Begin of this component together. What needs more goes on in the next frame. 0: each call runs to its end in one frame, and the game waits for it"
+        )]
         public float MillisecondsPerFrame = 2;
 
         [Tooltip(
@@ -111,7 +110,6 @@ namespace PocketWasm
         float passed; // since the last call for a frame began
 #if !WASM_NO_PAUSE
         Execution running; // the call for a frame that is not done
-        long left; // the steps that it may still take
 #endif
 
         /// <summary>What the module may import. Add functions of the game before the first frame of this component.</summary>
@@ -221,7 +219,7 @@ namespace PocketWasm
             if (running != null && !running.IsWaiting && !Instance.Store.AnyOrder)
                 try
                 {
-                    GoOn(left);
+                    GoOnFrame(double.MaxValue);
                 }
                 catch (Exception e)
                 {
@@ -290,17 +288,9 @@ namespace PocketWasm
                     }
                     else
                     {
-                        double left = MillisecondsPerFrame - watch.Elapsed.TotalMilliseconds;
-                        if (isHeld && call.Steps == 0 || left < 0)
+                        double left = TimePerFrame - watch.Elapsed.TotalMilliseconds;
+                        if (isHeld && call.Steps == 0 || left < 0 || !GoOn(call, left))
                             continue;
-                        limits.Fuel = Steps(MillionSteps);
-                        if (!call.RunFor(left))
-                        {
-                            if (call.Steps < Steps(MillionSteps))
-                                continue;
-                            call.Stop();
-                            throw TooLong();
-                        }
                     }
                 }
                 catch (Exception e) when (gone == null)
@@ -332,6 +322,37 @@ namespace PocketWasm
         static WasmTrap TooLong()
         {
             return new WasmTrap(TrapKind.Limit, "out of fuel: one call took more than Million Steps. An endless loop?");
+        }
+
+        double TimePerFrame
+        {
+            get { return MillisecondsPerFrame > 0 ? MillisecondsPerFrame : double.MaxValue; }
+        }
+
+        // Whether the call is done, or gone with its module: that may have asked the game to load it anew.
+        bool GoOn(Execution call, double milliseconds)
+        {
+            Store store = Instance.Store;
+            long most = limits.Fuel = Steps(MillionSteps),
+                begin = System.Diagnostics.Stopwatch.GetTimestamp();
+            do
+            {
+                // Some hundredths of a millisecond each, as in RunFor.
+                if (call.Run(20000) || Instance?.Store != store)
+                    return true;
+                if (call.Steps >= most)
+                {
+                    call.Stop();
+                    throw TooLong();
+                }
+            } while (
+                !call.IsWaiting
+                && (System.Diagnostics.Stopwatch.GetTimestamp() - begin)
+                    * 1000.0
+                    / System.Diagnostics.Stopwatch.Frequency
+                    < milliseconds
+            );
+            return false;
         }
 #endif
 
@@ -1175,12 +1196,11 @@ namespace PocketWasm
                     SetSeconds();
                     running = frame.Begin(frameArguments);
                     passed = 0;
-                    left = Steps(Math.Max(MillionSteps, MillionStepsPerFrame));
                 }
                 // The rest of a long call goes on in the next frame.
-                GoOn(Steps(MillionStepsPerFrame));
+                GoOnFrame(TimePerFrame);
 #else
-                limits.Fuel = Steps(MillionStepsPerFrame);
+                limits.Fuel = Steps(MillionSteps);
                 passed = Time.deltaTime;
                 SetSeconds();
                 frame.Call(frameArguments);
@@ -1200,22 +1220,13 @@ namespace PocketWasm
         }
 
 #if !WASM_NO_PAUSE
-        void GoOn(long steps)
+        void GoOnFrame(double milliseconds)
         {
             Execution one = running;
             // A function of the game that it calls may use Call.
             running = null;
-            Store store = Instance.Store;
-            store.Fuel = limits.Fuel = steps;
-            // The module may have asked the game to load it anew.
-            if (one.Run(steps) || Instance?.Store != store)
-                return;
-            running = one;
-            // A call that waits takes none of them.
-            if ((left -= steps - Math.Max(0, store.Fuel)) > 0)
-                return;
-            one.Stop();
-            throw TooLong();
+            if (!GoOn(one, milliseconds))
+                running = one;
         }
 #endif
 
