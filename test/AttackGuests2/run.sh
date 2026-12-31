@@ -14,9 +14,11 @@ if want names || want files; then
 fi
 if want files; then
   { [ -f "$TSC" ] && [ -f "$LUALS" ] && [ -f "$PYRIGHT" ]; } || "$here/../Guests/types/run.sh" >&2 || exit 1
+  # What one version of rustc built, another one refuses.
+  rust="$out/rust/target-$(rustc -vV | cksum | cut -d" " -f1)"
   printf '[package]\nname = "w"\nversion = "0.1.0"\nedition = "2021"\n[lib]\n[dependencies]\nwit-bindgen = { version = "=0.58.0", default-features = false, features = ["macros", "realloc", "bitflags"] }\n' > "$out/rust/Cargo.toml"; : > "$out/rust/src/lib.rs"
-  CARGO_TARGET_DIR="$out/rust/target" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$out/rust/Cargo.toml" 2> "$out/cargo.txt" || { cat "$out/cargo.txt" >&2; exit 1; }
-  WIT_RLIB="$(find "$out/rust/target/wasm32-unknown-unknown" -name 'libwit_bindgen-*.rlib' | head -1)"; WIT_LIBS="$(find "$out/rust/target" -name '*.rlib' -o -name '*.so' | xargs -n1 dirname | sort -u | tr '\n' ' ')"; export WIT_RLIB WIT_LIBS
+  CARGO_TARGET_DIR="$rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$out/rust/Cargo.toml" 2> "$out/cargo.txt" || { cat "$out/cargo.txt" >&2; exit 1; }
+  WIT_RLIB="$(find "$rust/wasm32-unknown-unknown" -name 'libwit_bindgen-*.rlib' | head -1)"; WIT_LIBS="$(find "$rust" -name '*.rlib' -o -name '*.so' | xargs -n1 dirname | sort -u | tr '\n' ' ')"; export WIT_RLIB WIT_LIBS
   python3 "$here/../AttackGuests/names/files.py" "$files" "$here/known.txt" > "$said/files" 2>&1
 fi
 if want plug || want js || want lua || want python || want crowd || want chaos || want two || want update || want partners || want money || want week || want release || want joined; then
@@ -26,7 +28,7 @@ if want plug || want js || want lua || want python || want crowd || want chaos |
   "$WIT_BINDGEN" c "$wit/game.wit" -w guest --out-dir "$wit" > "$out/wit.txt" 2>&1 || { cat "$out/wit.txt" >&2; exit 1; }
   "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$wit" "$here/run/plugin.c" "$wit/guest.c" "$wit/guest_component_type.o" -o "$out/modules/plugin.wasm" || exit 1
   mkdir -p "$wit/rust/wit"; cp -r "$here/rust/Cargo.toml" "$here/rust/src" "$wit/rust/"; cp "$wit/game.wit" "$wit/rust/wit/"
-  RUSTFLAGS="-C link-arg=--export=__stack_pointer" CARGO_TARGET_DIR="$out/rust/target" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$wit/rust/Cargo.toml" >&2 || exit 1; cp "$out/rust/target/wasm32-unknown-unknown/release/crowd.wasm" "$out/modules/rust.wasm"
+  RUSTFLAGS="-C link-arg=--export=__stack_pointer" CARGO_TARGET_DIR="$rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$wit/rust/Cargo.toml" >&2 || exit 1; cp "$rust/wasm32-unknown-unknown/release/crowd.wasm" "$out/modules/rust.wasm"
   for part in plug js lua $([ ! -f "$out/modules/python.wasm" ] || echo python) crowd chaos; do ! want $part || dotnet "$out/run/attack2.dll" "$out/modules" "$here/known.txt" $part > "$said/$part" 2>&1 & done; wait
 fi
 if want two; then
