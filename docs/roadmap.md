@@ -26,7 +26,8 @@ The steps:
 
 ## A page to try it
 
-- Write JavaScript or Lua and run it, in the browser.
+The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them. [The maintainer publishes it](publish-page.md). Still to come:
+
 - A plugin that runs on a Worker too, with both answers side by side.
 - **A Unity game in the browser that is made of a script.** The app has a small fixed host with building blocks, and all rules, levels and windows are JavaScript or Lua. The script stands beside the game: change a line, and the game changes at once. Write an endless loop, and the game plays on. Several games, such as an arena, a merge board and a tower defence, are several scripts for the same app.
 - **A second one for events only:** the panel writes an offer, and the game beside it shows it.

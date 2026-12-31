@@ -6,6 +6,7 @@ import { defaults, empty, given, isName, mistakes, say, uses } from '../../setti
 import { over } from 'rules'
 import { editor } from './editor.js'
 import { isSigned, sign, signOrder } from './sign.js'
+import { worker } from './worker.js'
 import { gifts, isLabel, isNumber, next as number_, order, tighter, times, within } from '../../order.mjs'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
@@ -27,20 +28,6 @@ translate()
 
 // ---- workers
 
-function worker(file, show = () => { }) {
-  let w, ready, waiting, count = 0
-  const open = () => {
-    waiting = new Map(); w = new Worker(file, { type: 'module' })
-    ready = new Promise((yes, no) => { w.onerror = (e) => no(new Error(`${file} did not load: ${e.message}`)); w.onmessage = ({ data }) => { if (data.ready) yes(); else if (data.show) show(data); else { waiting.get(data.id)?.(data); waiting.delete(data.id) } } })
-  }
-  open()
-  return {
-    get ready() { return ready },
-    async ask(job) { await ready; const id = ++count; return new Promise(yes => { waiting.set(id, yes); w.postMessage({ id, ...job }) }) },
-    // What was asked before gets no answer.
-    again() { w.terminate(); for (const yes of waiting.values()) yes({ error: 'stopped' }); open() },
-  }
-}
 const tools = worker('tools.js'), engine = worker('engine.js', ({ show, value, time }) => sees[show](value, time)), checker = worker('engine.js')
 const limits = () => ({ fuel: at('fuel').valueAsNumber * 1e6, bytes: at('megabytes').valueAsNumber * 2 ** 20 })
 

@@ -58,6 +58,10 @@ $ run shop.js breaks Ada
 error: script: shop.js:7:10: TypeError: cannot read property 'name' of null
     at breaks (shop.js:7:10)
 (1)
+$ run shop.js offers
+result: [{name: "potion", price: 30, isNew: true}, null]
+cost: N steps, N KB of memory
+(0)
 $ run shop.js forever -steps 5
 error: script: the script was stopped: out of fuel: more steps than Limits.Fuel. An endless loop?
 (1)
