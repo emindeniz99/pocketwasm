@@ -41,9 +41,9 @@ if [ -f "$out/kotlin.wasm" ]; then
   { node "$out/alone/alone.mjs" "$out/kotlin.wasm" "$out/new/alone.wasm" && node "$out/lower/lower.mjs" "$out/new/alone.wasm" "$out/new/kotlin-lowered.wasm"; } > "$out/lower.txt" || { cat "$out/lower.txt"; exit 1; }
 fi
 "$here/shapes.sh" "$out/shapes" "$WASM_TOOLS"
-"$here/../../plugins/guests/build.sh" quickjs "$out/quickjs.wasm" >&2; "$here/../../plugins/guests/build.sh" lua "$out/lua.wasm" >&2
+for one in quickjs quickjs-fast lua; do "$here/../../plugins/guests/build.sh" $one "$out/$one.wasm" >&2; done
 # The committed ones are what build.sh makes of the sources of today.
-for one in quickjs lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || { echo "WRONG plugins/guests/engines/$one.wasm is older than its source: cp $out/$one.wasm plugins/guests/engines/"; exit 1; }; done
+for one in quickjs quickjs-fast lua; do cmp -s "$out/$one.wasm" "$here/../../plugins/guests/engines/$one.wasm" || { echo "WRONG plugins/guests/engines/$one.wasm is older than its source: cp $out/$one.wasm plugins/guests/engines/"; exit 1; }; done
 "$here/python.sh" "$out"; cp "$here"/script.* "$out/"; sed -n '/^```lua/,/^```/{/^```/!p}' "$here/../../docs/lua.md" > "$out/older.lua"
 [ -z "${FILL:-}" ] || { echo "$out"; exit 0; }
 # Objects in a struct, which only a class of its own has.

@@ -1,13 +1,14 @@
-# The two engines, and the code of others in them
+# The engines, and the code of others in them
 
-`quickjs.wasm` and `lua.wasm` run scripts for [`ScriptHost`](../../../docs/script-host.md) on Windows, macOS and Linux, and on each device of a game. [build.sh](../build.sh) made them on Linux and makes the same bytes again; `test/check.sh guests` compares. **A game that has one of them passes on this code of others, so put the notices into your credits.**
+`quickjs.wasm`, `quickjs-fast.wasm` and `lua.wasm` run scripts for [`ScriptHost`](../../../docs/script-host.md) on Windows, macOS and Linux, and on each device of a game. [build.sh](../build.sh) made them on Linux and makes the same bytes again; `test/check.sh guests` compares. **A game that has one of them passes on this code of others, so put the notices into your credits.**
 
 | File | Holds | Licence |
 |---|---|---|
-| `quickjs.wasm` | [QuickJS-ng](https://github.com/quickjs-ng/quickjs) 0.18.0, changed by [quickjs.patch](../quickjs.patch) | MIT |
+| `quickjs.wasm` | [QuickJS-ng](https://github.com/quickjs-ng/quickjs) 0.19.0, as its makers publish it | MIT |
+| `quickjs-fast.wasm` | the same, changed by [quickjs.patch](../quickjs.patch): [when to take it](../../../docs/script-host.md#the-faster-quickjs) | MIT |
 | `lua.wasm` | [Lua](https://www.lua.org) 5.5.1, changed by [lua.patch](../lua.patch) | MIT |
-| both | [wasi-libc](https://github.com/WebAssembly/wasi-libc) with [musl](https://musl.libc.org) and a part of cloudlibc | MIT, BSD with two clauses |
-| both | the code between them and C#, of this project | [as the project](../../../LICENSE) |
+| all | [wasi-libc](https://github.com/WebAssembly/wasi-libc) with [musl](https://musl.libc.org) and a part of cloudlibc | MIT, BSD with two clauses |
+| all | the code between them and C#, of this project | [as the project](../../../LICENSE) |
 
 ## MIT
 
