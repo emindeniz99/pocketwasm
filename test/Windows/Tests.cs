@@ -856,6 +856,8 @@ windows.show(w, 'list/0', false)
             tried(() => UnityWebRequest.Server[file] = new byte[9]),
             "the window gift-2 did not come: it is no file with a window for this version of Unity: " + file
         );
+        // After no answer and after a 404 there is nothing to throw away.
+        Is("and the device does not keep it", string.Join(" ", Caching.Cleared), "gift-2");
         Has(
             "a file without a window",
             tried(() => Serve("gift-2", new GameObject("other"))),

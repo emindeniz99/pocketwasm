@@ -784,6 +784,17 @@ namespace UnityEngine
         }
     }
 
+    public static class Caching
+    {
+        public static readonly List<string> Cleared = new List<string>(); // not in Unity
+
+        public static bool ClearAllCachedVersions(string assetBundleName)
+        {
+            Cleared.Add(assetBundleName);
+            return true;
+        }
+    }
+
     public class AssetBundleRequest : AsyncOperation
     {
         public Object[] allAssets { get; internal set; }
@@ -1552,7 +1563,11 @@ namespace UnityEngine.Networking
     {
         public static AssetBundle GetContent(UnityWebRequest www)
         {
-            return AssetBundle.Read(www.downloadHandler.text);
+            AssetBundle file = AssetBundle.Read(www.downloadHandler.text);
+            // As a phone does it: no success any more, and still no error.
+            if (file == null)
+                www.result = UnityWebRequest.Result.DataProcessingError;
+            return file;
         }
     }
 
@@ -1627,7 +1642,7 @@ namespace UnityEngine.Networking
         }
 
         string url;
-        public Result result { get; private set; }
+        public Result result { get; internal set; }
         public string error { get; private set; }
         public int timeout { get; set; }
         public int redirectLimit { get; set; } = 32;

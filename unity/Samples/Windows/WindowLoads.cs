@@ -181,10 +181,17 @@ namespace PocketWasm.Samples
             using (UnityWebRequest q = load.Request)
             {
                 AssetBundle? file = null;
-                if (q.result == UnityWebRequest.Result.Success)
+                // Asked before GetContent: after a file that Unity cannot read it is no success any more.
+                bool hasCome = q.result == UnityWebRequest.Result.Success;
+                if (hasCome)
                     file = DownloadHandlerAssetBundle.GetContent(q);
                 if (file == null)
                 {
+#if !UNITY_WEBGL
+                    // The device has kept it by its name already, and would never ask for the right one.
+                    if (hasCome)
+                        Caching.ClearAllCachedVersions(load.Name);
+#endif
                     string why =
                         load.Stopped.Length > 0
                             ? load.Stopped
