@@ -34,8 +34,10 @@ The first result comes from [test.mjs](../../tools/page/test.mjs), the runs from
 
 ## Not tried
 
-- **GitHub Pages itself,** and with it whether it zips `.wasm` files. If it does not, a first visit loads the larger number. The page names both.
-- **The workflow.** It was only checked by zizmor.
 - **A real phone.** Chromium with the width and the touch of a phone was tried, no iPhone and no Android phone.
 - **Firefox and WebKit.** `BROWSER=firefox` is there in the test, and the browsers were not on this machine.
 - **The games from Unity.** The page links to them, and the test has a small page in their place.
+
+## Later the same day: on GitHub Pages
+
+The workflow ran without a change, in four minutes. **Pages does zip `.wasm` files,** so a first visit loads 3.1 MB. From a machine in a data centre the engine was ready after 0.5 to 1.4 s, and a game after 1.2 to 1.7 s more, in Chromium with the size of a computer and of a phone. No error, and nothing asked another address.

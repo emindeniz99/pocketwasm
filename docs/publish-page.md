@@ -1,6 +1,6 @@
 # Publish the page to try it
 
-For the maintainer. [tools/page](../tools/page/README.md) makes the page, and the workflow [page.yml](../.github/workflows/page.yml) puts it on GitHub Pages. It runs only when you start it. **Nobody has run it yet:** the first run is its first test.
+For the maintainer. [tools/page](../tools/page/README.md) makes the page, and the workflow [page.yml](../.github/workflows/page.yml) puts it on GitHub Pages. It runs only when you start it, some four minutes. The first time was 2026-12-31: [the page](https://emindeniz99.github.io/pocketwasm/).
 
 ## Once, in the settings of the repository
 

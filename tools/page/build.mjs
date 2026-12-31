@@ -35,6 +35,6 @@ for (const f of fs.readdirSync(out, { recursive: true })) if (/\.(br|gz)$/.test(
 // What a first visit loads until the first script can run, as a server sends it that zips.
 const first = ['page.js', 'engine.js', 'kit.json', 'engines/quickjs.wasm', ...fs.readdirSync(path.join(out, '_framework')).map(f => '_framework/' + f)].map(f => fs.readFileSync(path.join(out, f)))
 const mb = (n) => (n / 1e6).toFixed(1) + '\u00a0MB', zipped = mb(first.reduce((n, b) => n + gzipSync(b).length, 0)), plain = mb(first.reduce((n, b) => n + b.length, 0))
-fs.writeFileSync(path.join(out, 'index.html'), text(here, 'page/index.html').replace('{{size}}', `${zipped}, or ${plain} from a server that does not zip`))
+fs.writeFileSync(path.join(out, 'index.html'), text(here, 'page/index.html').replace('{{size}}', zipped))
 const all = fs.readdirSync(out, { recursive: true }).map(f => fs.statSync(path.join(out, f))).filter(s => s.isFile())
 console.log(`${out}: ${all.length} files, ${mb(all.reduce((n, s) => n + s.size, 0))}. A first visit loads ${zipped} zipped, ${plain} if not.`.replaceAll('\u00a0', ' '))
