@@ -109,6 +109,8 @@ if part pages; then
   start pages python3 "$here/Pages/pages.py"
   # The kit of docs/live-game.md, with the class on that page.
   start live-game "$here/../samples/live-game/run.sh"
+  # What the editor of the demo page knows of a game. It names the files of a sample one by one, and nothing else here makes that page.
+  mkdir "$out/page"; start page-types dotnet run --project "$here/../tools/page/types" -c Release --artifacts-path "$out/page/work" -- "$out/page"
 fi
 if part languages; then
   # Programs of 14 languages. The first time downloads their tools, 900 MB.

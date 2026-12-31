@@ -14,6 +14,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here
 const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, aot: { type: 'boolean' } } })
 const out = path.resolve(values.output), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
 if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
+for (const [folder, name] of [['tools/page', 'monaco-editor'], ['tools/scripts/panel', 'esbuild'], ['tools/scripts', 'typescript']]) if (!fs.existsSync(path.join(root, folder, 'node_modules', name))) stop(`run pnpm --dir ${folder} install --frozen-lockfile first`)
 if (values.game && !fs.existsSync(path.join(values.game, 'index.html'))) stop(`${values.game} has no index.html`)
 const { build } = await import(path.join(panel, 'node_modules/esbuild/lib/main.js'))
 fs.mkdirSync(path.join(out, 'engines'), { recursive: true })
