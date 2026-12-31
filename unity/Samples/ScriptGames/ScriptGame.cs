@@ -12,7 +12,7 @@ namespace PocketWasm.Samples.Games
     sealed class ScriptGame
     {
         /// <summary>What a script may take of one frame, in millions of steps. An endless loop ends there.</summary>
-        public float MillionSteps = 10;
+        public float MillionSteps = 5;
 
         /// <summary>"print" for a line of the script, "error", or "note" for what the host did.</summary>
         public Action<string, string> Said;
@@ -59,6 +59,9 @@ namespace PocketWasm.Samples.Games
 
         const double FirstFrame = 1 / 60.0;
 
+        // To read a script of 200 lines takes a million steps, before it does anything.
+        const float ForReading = 5;
+
         readonly Stage stage;
         readonly Func<bool, Module> engineOf; // true: for Lua
 
@@ -99,7 +102,7 @@ namespace PocketWasm.Samples.Games
                 }
                 catch (ScriptError e)
                 {
-                    message = " Its state could not be kept: " + Words(e);
+                    message = " Its state could not be kept: " + Words(e, MillionSteps);
                 }
             Player next = null;
             if (kept != null)
@@ -164,7 +167,7 @@ namespace PocketWasm.Samples.Games
             var p = new Player { Name = name, Code = code };
             isWorthMore = false;
             message = "";
-            string place = "";
+            string place = null;
             try
             {
                 // The old world stays as it is, for the script of before.
@@ -184,7 +187,10 @@ namespace PocketWasm.Samples.Games
             }
             catch (ScriptError e)
             {
-                message = name + (place.Length > 0 ? ", in " + place + ": " : ": ") + Words(e);
+                message =
+                    place == null
+                        ? name + ": " + Words(e, MillionSteps * ForReading)
+                        : name + ", in " + place + ": " + Words(e, MillionSteps);
                 // It would only be stopped once more.
                 isWorthMore &= !(e.InnerException is WasmTrap);
             }
@@ -209,9 +215,10 @@ namespace PocketWasm.Samples.Games
             p.Engine = new Instance(engineOf(isLua), imports, new Store(p.Limits));
             p.Engine.Call("_initialize");
             p.Scripts.Start(p.Engine);
-            p.Limits.Fuel = (long)(MillionSteps * 1e6);
+            p.Limits.Fuel = (long)(MillionSteps * ForReading * 1e6);
             p.Scripts.Run(isLua ? Lua : JavaScript, "host");
             p.Scripts.Run(p.Code, p.Name);
+            p.Limits.Fuel = (long)(MillionSteps * 1e6);
             p.Has = (object[])p.Scripts.Call("__has");
         }
 
@@ -235,18 +242,18 @@ namespace PocketWasm.Samples.Games
         }
 
         // What a script did wrong, for a person. The first part is the place.
-        string Words(ScriptError e)
+        static string Words(ScriptError e, float steps)
         {
             return !(e.InnerException is WasmTrap trap) ? e.Message
                 : trap.Kind == TrapKind.Limit && trap.Message.Contains("fuel")
-                    ? "stopped after " + MillionSteps + " million steps. An endless loop?"
+                    ? "stopped after " + steps + " million steps. An endless loop?"
                 : "stopped: " + trap.Message;
         }
 
         // An error that comes in each frame is said once in a while.
         void Failed(string where, ScriptError e)
         {
-            string message = where + ": " + Words(e);
+            string message = where + ": " + Words(e, MillionSteps);
             if (message == error && clock - errorAt < 10)
                 return;
             error = message;
@@ -367,7 +374,7 @@ namespace PocketWasm.Samples.Games
             }
             catch (ScriptError e)
             {
-                answer = Words(e);
+                answer = Words(e, MillionSteps);
                 if (e.InnerException is WasmTrap)
                     Revive();
                 return false;

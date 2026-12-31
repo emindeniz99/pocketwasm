@@ -20,7 +20,7 @@ The host calls up to five functions of the script, and a script leaves out what 
 - **Why groups:** `hits("shots", "enemies")` gives all pairs that touch, in one call. The script would need the place of each thing, and a loop in a loop.
 - **The three games ask for it:** the arena wants `chase`, `steer`, `hits`, `near`. The board wants `drag` and `move`. A tower defence wants `path`, `near` and `arrived`. The rest serves all.
 - **Pictures are text.** `picture("slime", ["..gg..", ".gggg."])` has a letter for each colour. Beside that there are seven shapes, made in C#. So a game ships no art, and a change of one letter changes each slime on the screen.
-- **No emoji.** Unity's text in WebGL has the letters of its own font only, for a page has no fonts of the system. It shows nothing for an emoji.
+- **No emoji.** Unity's text in WebGL has the letters of its own font only, for a page has no fonts of the system. It shows nothing for an emoji, as far as we know: nobody tried it here.
 - **Sounds are four numbers:** from which pitch to which, how long, and what kind.
 - **Sprites and not Unity UI.** A project from the command line lacks the package Unity UI, and a canvas is built anew when one part of it moves. `SpriteRenderer`, `TextMesh` and a camera are in each project.
 
@@ -80,3 +80,55 @@ Somebody in the same network can still read scripts and lines, for this is HTTP.
 | `unity/script-games.md` | how to use it |
 
 ## What came out
+
+**All of it runs on the stand-in for Unity, and nothing of it in Unity yet.** The host was compiled with the compiler and the DLLs of Unity 6000.0, and as a program by its il2cpp. [What a Mac has to do](../../unity/MAC.md#the-games-made-of-scripts).
+
+| Built | Lines | |
+|---|---:|---|
+| the arena, JavaScript | 201 | waves, shots, gold that comes to the hero, a shop |
+| the garden board, Lua | 178 | pull equal plants together, orders, better seeds |
+| the towers, JavaScript | 164 | a way with corners, nine places, better towers |
+| the host in C# | 2,400 | without Live Link |
+| the web page | 155 | no library |
+| `tools/live` | 230 | Node alone |
+
+**The 29 functions were enough for all three games.** None was added for one of them. Two rules had to be learned from the games: a picture on a button has to let the finger through, and a counter has to run while `pace(0)` stops the game, for the player buys then.
+
+### Numbers
+
+On .NET 10 with 4 cores that had a load of 10 to 20, so times are rough and steps are exact. `test/ScriptGames/run.sh cost` measures them, over ten seconds of each game.
+
+| | Arena, wave 10 | Board, nobody touches | Towers, 9 of them, wave 5 |
+|---|---:|---:|---:|
+| Calls of the host for each frame | 2.9 | 0 | 1.2 |
+| the most in one frame | 26 to 37 | 0 | 17 |
+| Steps of `frame()`, mean | 16,000 | 0 | 11,000 |
+| the most | 62,000 | 0 | 44,000 |
+| A whole frame, host and stand-in too | 0.18 ms | 0.01 ms | 0.11 ms |
+| Garbage of C# in a frame, 0.9 KB of it by the stand-in | 1.1 KB | 0.9 KB | 1.6 KB |
+| A changed script holds one frame for | 20 to 27 ms | 10 to 18 ms | 22 to 30 ms |
+
+- **An endless loop holds the game for 22 to 37 ms.** A script may take 5 million steps in a frame, which is 80 times what the busiest frame of the games took. To read a script of 200 lines takes a million by itself, so a new one may take 25 million until it stands. It was 10 million for both at first, and 34 to 58 ms.
+- **On a cheap phone, by our older measurements and not tried:** scripts would take about 1 ms of a frame in the arena, a changed script a tenth of a second, and an endless loop 0.1 to 0.3 s. That is a jerk that one sees.
+- **The host adds 80 KB to an app,** machine code and metadata, zipped, for ARM64 with stripping Minimal, in a game that has sprites, texts, sounds and input already. The C# of Unity for those is 33 KB more in a game without them. It was 103 KB before a `Dictionary` of `int`, a sort of two arrays and lists of values went. Live Link is 25 KB more in a development build and nothing in a release. [size.sh](2026-12-31-a-game-made-of-scripts/size.sh) measures it.
+- **A game is 2 KB, zipped.** QuickJS is 308 KB once, Lua 108.
+
+### What the tests found
+
+- **A new script was tried with a frame of 0 seconds at first.** The arena does nothing then, so an endless loop in `frame` was found one frame too late, with the old engine gone. Now the first frame is 1/60 s long.
+- **After a script that failed, the old texts were gone from the screen,** though the state was right: the things of before had not been told to draw themselves again.
+- **Unity's own C# has one namespace for all samples in our check,** and the sample *Open door* has a class `Thing` too. The games have a namespace of their own.
+
+### What is not good yet
+
+1. **An endless loop has no line,** only "in frame". The engine is stopped from outside and nobody knows where in the script it stood. QuickJS could write its place down when it is stopped; that is a change of the engine.
+2. **`const` and constants show at the next use.** A changed `MONSTER_SPEED` is that of the next monster, not of those on the way. Colours and sizes of things in a group are the same.
+3. **After an endless loop in the middle of a game up to a second is lost,** also gold that the player saw. With `save` it can be given twice. For a game with real value that belongs into C#.
+4. **A script that is changed while `await` waits** forgets what it waited for. None of the 29 functions waits, so it matters only for functions that a team adds.
+5. **One finger,** the sizes of texts are guesses until somebody sees them in Unity, and the crowd of monsters looks at each pair: 200 are the most that keep apart.
+6. **HTTP can be read** by who listens in the network. He cannot change or send anything.
+7. **`tools/live` does not serve a WebGL build.** The page is the way there.
+
+### How it was tested
+
+`test/ScriptGames/run.sh`, twenty seconds, also a part of `test/check.sh guests`: 81 checks on the stand-in, 33 of `tools/live` with a real server and a game in another process, 18 of the page in Chromium with a game that only answers. A wrong code, no code, a message sent twice, a command from another address, and a stranger's server under the address of the PC all get nothing. Ten faults planted by hand, such as a sum that nobody compares or a world that is not put back, were noticed; one of them, the script from before after two stops, only after its test was written anew. `unity/check.sh` is green with it. `unity/Trial/check.sh` was not run: only its C# was compiled.

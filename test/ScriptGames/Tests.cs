@@ -317,12 +317,9 @@ static class Program
                 + ":17: ReferenceError: second is not defined"
         );
         Has("it says who plays on", Said(), "The script from before plays on.");
+        string kept = Run("state.gold") + Run("stage.near(0, 0, 999, 'monsters').length");
         Frames(1);
-        Is(
-            "and all is as before",
-            Run("state.gold") + Run("stage.near(0, 0, 999, 'monsters').length") + Seen(false),
-            "9" + things + seen
-        );
+        Is("and all is as before", kept + Seen(false), "9" + things + seen);
         a = Do("script", "arena.js", "function frame( {");
         Has("a script that is none", a.ok + a.text, "Falsearena.js: arena.js:1:");
         Frames(400);
@@ -370,7 +367,7 @@ static class Program
         Is(
             "an endless loop",
             a.ok + " " + a.text,
-            "False arena.js, in frame: stopped after 10 million steps. An endless loop?"
+            "False arena.js, in frame: stopped after 5 million steps. An endless loop?"
         );
         Console.WriteLine("  an endless loop held the game for " + watch.ElapsedMilliseconds + " ms, on this machine");
         Said();
@@ -392,7 +389,7 @@ static class Program
         Is(
             "a loop in the middle of the game",
             Said(),
-            "error: arena.js, in frame: stopped after 10 million steps. An endless loop? | note: The game goes on from a second ago."
+            "error: arena.js, in frame: stopped after 5 million steps. An endless loop? | note: The game goes on from a second ago."
         );
         Is("with its state", Run("state.gold >= 500 && state.gold < 510"), "true");
         Is(
@@ -402,22 +399,29 @@ static class Program
             ),
             "true"
         );
-        // Again and again: the script from before takes its place.
-        Said();
+        // Again and again, half a second after each start: the script from before takes its place.
         New("arena.js");
         Frames(400);
         Do(
             "script",
             "arena.js",
-            Text("arena.js")
-                .Replace("state.wait -= seconds", "state.wait -= seconds; if (seconds > 0 && state.bad) for (;;);")
+            "let frames = 0\n"
+                + Text("arena.js")
+                    .Replace("state.wait -= seconds", "state.wait -= seconds; if (frames++ > 30) for (;;);")
         );
-        Run("state.bad = 1");
-        Frames(61);
         Said();
-        Frames(120);
-        Is("no loop is left", Said(), "");
-        Is("it plays", Run("typeof state.gold"), "\"number\"");
+        // The shop would stop it.
+        Run("state.shop = false; state.left = 99; stage.pace(1); 1");
+        Frames(80);
+        string all = Said();
+        Has("the first time it goes on", all, "note: The game goes on from a second ago.");
+        Has(
+            "the second time it is the one from before",
+            all,
+            "note: It was stopped twice, so the script from before plays on."
+        );
+        Frames(200);
+        Is("which has no loop", Said() + Run("typeof frames"), "\"undefined\"");
         // In a touch, and in Lua.
         New("board.lua");
         Do(
@@ -430,7 +434,7 @@ static class Program
         Frames(70);
         Said();
         Tap(-22, -69);
-        Has("a loop behind a button", Said(), "error: board.lua, in touch: stopped after 10 million steps");
+        Has("a loop behind a button", Said(), "error: board.lua, in touch: stopped after 5 million steps");
         Frames(5);
         Has("the board plays on", Seen(), "Gold 7");
         a = Do("run", "", "while true do end");

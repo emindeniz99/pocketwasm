@@ -54,7 +54,7 @@ try {
   is("an error has its line, and the end is 1", a.code + " " + a.text, "1 bad.js, in build: bad.js:2:9: TypeError: not a function");
   fs.writeFileSync(file("bad.js"), "while (true) {}");
   a = await live("send", file("bad.js"));
-  is("an endless loop", a.code + " " + a.text, "1 bad.js: stopped after 10 million steps. An endless loop?");
+  is("an endless loop", a.code + " " + a.text, "1 bad.js: stopped after 25 million steps. An endless loop?");
   is("the game plays on", (await live("run", "state.n")).text, "6");
   a = await live("send", file("board.lua.txt"));
   is("another game, in Lua", a.code + " " + a.text, "0 board.lua begins from the front.");

@@ -92,7 +92,7 @@ The folder `WebPage~` of the sample is a template: the script on the left, the g
 
 ## Limits
 
-- A script may take 10 million steps in a frame, *Million Steps* of the component. An endless loop holds the game up for that long: 20 to 40 ms on a PC, and some tenths of a second on a cheap phone.
+- A script may take 5 million steps in a frame, *Million Steps* of the component, and five times as many while it is read. An endless loop holds the game up for that long: 10 to 25 ms on a PC, and more than 0.1 s on a cheap phone.
 - When a loop begins in the middle of a game, the game goes on from a second ago at most.
 - An endless loop has no line in its message, only the function of yours in which it ran.
 - One finger, no camera that follows, no physics.

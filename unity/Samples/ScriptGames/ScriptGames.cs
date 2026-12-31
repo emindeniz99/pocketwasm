@@ -20,8 +20,10 @@ namespace PocketWasm.Samples.Games
         [Tooltip("The games, by their names in Resources, without .txt at the end. The first one begins")]
         public string[] Games = { "arena.js", "board.lua", "towers.js" };
 
-        [Tooltip("What a script may take of a frame, in millions of steps. An endless loop ends there")]
-        public float MillionSteps = 10;
+        [Tooltip(
+            "What a script may take of a frame, in millions of steps. An endless loop ends there. To read a new script it may take five times as many"
+        )]
+        public float MillionSteps = 5;
 
 #if UNITY_EDITOR
         // Unity calls it when somebody adds the component.
