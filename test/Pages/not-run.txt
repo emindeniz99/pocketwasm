@@ -98,3 +98,4 @@ docs/open-door.md | scripts.Add(new OpenDoor()); | test/OpenDoor/Program.cs give
 docs/open-door.md | What only the large door can | test/OpenDoor/run.sh runs it: unity/Samples/OpenDoorLarge/later.js.txt
 docs/module-store-instance.md | plugin.wasm ──► Module | a picture; the example behind it is played
 tools/run/README.md | $ dotnet run -c Release | tools/run/test/run.sh asks the same and more
+tools/release/nuget/README.md | using PocketWasm; | the program of docs/net.md, shorter. tools/release/release.sh runs one with the package

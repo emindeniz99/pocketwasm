@@ -322,7 +322,8 @@ static class UnityPart
         b.Imports.Add("game", "wait", "i:i", c => wait == null ? 0 : wait(c))
             .Add("game", "back", "i:i", c => back == null ? 0 : back(c));
         b.FrameFunction = frame;
-        b.MillisecondsPerFrame = 0.5f;
+        // One piece of 20,000 steps in each frame, however fast the computer is.
+        b.MillisecondsPerFrame = 0.0001f;
         return b;
     }
 
@@ -332,7 +333,7 @@ static class UnityPart
 #if !WASM_NO_PAUSE
         Empty(true);
         WasmBehaviour b = Slow("slow");
-        Frames(40);
+        Frames(2000);
         long rounds = b.Call("rounds");
         t.Check(
             "a slow function of a frame goes on",
@@ -345,7 +346,7 @@ static class UnityPart
         Frames(1);
         Execution solve = b.Instance.Begin("solve", 5000000);
         string end = "";
-        for (int i = 0; i < 60 && end == ""; i++)
+        for (int i = 0; i < 5000 && !solve.IsDone && end == ""; i++)
         {
             end = Tests.End(() =>
             {
@@ -355,7 +356,7 @@ static class UnityPart
             Frames(1);
         }
         // It waits for the call that began later, and goes on after it.
-        Frames(40);
+        Frames(2000);
         // The function of the frame may stand open now. Call of the component ends it first, and Call of the instance would be an error.
         rounds = b.Call("rounds");
         t.Check(
@@ -373,7 +374,7 @@ static class UnityPart
             Frames(1);
         t.Same("a long call that the component runs beside it", told, "5000000 ;");
         long before = b.Call("rounds");
-        Frames(40);
+        Frames(2000);
         rounds = b.Call("rounds");
         t.Check(
             "and the function of the frame goes on after it",
@@ -423,7 +424,7 @@ static class UnityPart
         // In a C# function that a function of the frame called: it cannot stop there, and must not wait.
         WasmBehaviour deep = null;
         deep = Slow("calls back", null, c => deep.Call("solve", 100000));
-        Frames(20);
+        Frames(1000);
         t.Check(
             "a call back in a later frame",
             deep.Error == null && deep.Call("got") == 100000,
@@ -442,14 +443,14 @@ static class UnityPart
                 return 1;
             }
         );
-        Frames(5);
+        Frames(1000);
         t.Check(
             "waiting inside a call back is an error of the module",
             deep.Error != null && deep.Error.Contains("Trap"),
             deep.Error
         );
         b = Slow("breaks");
-        Frames(20);
+        Frames(1000);
         t.Same("one that breaks in a later frame", Debug.Lines.Count(l => l.Contains("could not call breaks")), 1);
         Lines();
 #endif
