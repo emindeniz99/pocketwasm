@@ -1,0 +1,63 @@
+# The page on which visitors try PocketWasm, by hand: Actions > page > Run workflow. It takes main when check is green there, makes and tries the folder of tools/page, and puts it on GitHub Pages in the place of the one before. docs/publish-page.md says what to switch on first, and how to go back.
+name: page
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: page
+
+jobs:
+  build:
+    name: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read # whether check is green
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: check is green for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+          [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
+      # No cache: what another run left there would be on the page.
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.11.4
+          install_args: node dotnet pnpm
+          cache: false
+      - name: Tools
+        run: |
+          .github/tools.sh long
+          dotnet workload install wasm-tools --version "$(dotnet --version)"
+          pnpm --dir tools/scripts install --frozen-lockfile
+          pnpm --dir tools/scripts/panel install --frozen-lockfile
+      - run: node tools/page/build.mjs -o "$RUNNER_TEMP/page" --aot
+      - run: node tools/page/test.mjs "$RUNNER_TEMP/page"
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: ${{ runner.temp }}/page
+
+  # Alone with the right to change the page, and it runs nothing of the repository.
+  publish:
+    name: publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write # tells Pages which workflow of which repository sends the folder
+    environment:
+      name: github-pages
+      url: ${{ steps.page.outputs.page_url }}
+    steps:
+      - id: page
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
