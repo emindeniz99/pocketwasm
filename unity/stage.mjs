@@ -32,7 +32,7 @@ const put = (file, to) => files.set(to, read(file));
 const sources = (folder, to) => { for (const one of names(folder)) if (one.isFile() && one.name.endsWith(".cs")) put(`${folder}/${one.name}`, `${to}/${one.name}`); };
 const all = (folder, to) => { for (const one of names(folder)) one.isDirectory() ? all(`${folder}/${one.name}`, `${to}/${one.name}`) : put(`${folder}/${one.name}`, `${to}/${one.name}`); };
 
-for (const one of ["package.json", "README.md", "first-plugin.md", "first-script.md", "script-games.md", "server.md", "settings.md", "THIRD-PARTY-NOTICES.md"]) put(`unity/${one}`, one);
+for (const one of ["package.json", "README.md", "first-plugin.md", "first-script.md", "script-games.md", "windows.md", "server.md", "settings.md", "THIRD-PARTY-NOTICES.md"]) put(`unity/${one}`, one);
 put("LICENSE", "LICENSE");
 sources("src/PocketWasm", "Runtime"); put("unity/PocketWasm.asmdef", "Runtime/PocketWasm.asmdef");
 // Nothing of these files is in a game without the symbol WASM_COMPONENTS.
@@ -55,7 +55,9 @@ all("unity/Samples", "Samples~"); files.delete("Samples~/build.sh");
 for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/PocketWasm/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));
 for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samples~/Event/${one}.txt`);
 // A game for WebGL has no checks of arrays without it, and here a script chooses the numbers.
-put("src/PocketWasm/Checks.cs", "Samples~/ScriptGames/Checks.cs");
+for (const one of ["ScriptGames", "Windows"]) put("src/PocketWasm/Checks.cs", `Samples~/${one}/Checks.cs`);
+// How a number gets from one value to another in some time: both samples move things.
+put("unity/Samples/ScriptGames/Tween.cs", "Samples~/Windows/Tween.cs");
 // The large door is the small one and a file more. A project that imports both samples has two of each class, and the compiler says so.
 for (const one of ["OpenDoor.cs", "door.js.txt", "door.lua.txt", "door.rs.txt"]) put(`unity/Samples/OpenDoor/${one}`, `Samples~/OpenDoorLarge/${one}`);
 put("plugins/wasi/wasi.c", "Samples~/Wasi/wasi.c.txt");

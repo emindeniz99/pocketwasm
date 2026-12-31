@@ -78,14 +78,21 @@ namespace UnityEngine
         }
 
         string called = "";
+
+        // A component has the name of its object.
+        Object Named
+        {
+            get { return this is Component c && !ReferenceEquals(c.home, null) ? c.home : this; }
+        }
+
         public string name
         {
             get
             {
                 OnMain();
-                return called;
+                return Named.called;
             }
-            set { called = value; }
+            set { Named.called = value; }
         }
 
         // Unity throws this for nearly all that another thread asks.
@@ -102,6 +109,9 @@ namespace UnityEngine
             if (o is Component c)
                 End(c);
             if (o is GameObject g)
+            {
+                if (!g.isGone && g.transform.parent != null)
+                    g.transform.parent.Children.Remove(g.transform);
                 foreach (GameObject one in Scene.Made.FindAll(x => x.transform.IsIn(g.transform)))
                 {
                     foreach (Component x in Scene.All.FindAll(x => x.home == one))
@@ -109,6 +119,7 @@ namespace UnityEngine
                     Scene.Made.Remove(one);
                     one.transform.isGone = one.isGone = true;
                 }
+            }
             o.isGone = true;
         }
 
@@ -155,6 +166,92 @@ namespace UnityEngine
         }
     }
 
+#if !TRIAL
+    public partial class Object
+    {
+        // A copy with all below it. What a part of it says of another part says it of the copy, and nobody listens to the copy.
+        public static T Instantiate<T>(T original, Transform parent, bool worldPositionStays)
+            where T : Object
+        {
+            original.Alive();
+            var map = new Dictionary<Object, Object>();
+            GameObject from = original as GameObject ?? (original as Component).gameObject,
+                to = Twin(from, map);
+            to.name = from.name + "(Clone)";
+            to.transform.SetParent(parent, worldPositionStays);
+            foreach (KeyValuePair<Object, Object> one in map)
+                if (one.Key is Component)
+                    Fields(one.Key, one.Value, map);
+            foreach (Object one in map.Values)
+                if (one is Component c && !(c is Transform) && c.home.activeSelf)
+                {
+                    Scene.Send(c, "Awake");
+                    Scene.Send(c, "OnEnable");
+                }
+            return (T)map[original];
+        }
+
+        static GameObject Twin(GameObject from, Dictionary<Object, Object> map)
+        {
+            var to = new GameObject(from.name, from.transform.GetType());
+            map[from] = to;
+            map[from.transform] = to.transform;
+            to.SetActive(from.activeSelf);
+            foreach (Component c in Scene.All.FindAll(c => c.home == from))
+            {
+                var made = (Component)Activator.CreateInstance(c.GetType(), true);
+                made.home = to;
+                Scene.All.Add(made);
+                map[c] = made;
+            }
+            foreach (Transform child in from.transform.Children)
+                Twin(child.home, map).transform.SetParent(to.transform, false);
+            return to;
+        }
+
+        static void Fields(object from, object to, Dictionary<Object, Object> map)
+        {
+            for (Type t = from.GetType(); t != typeof(Component) && t != typeof(object); t = t.BaseType)
+                foreach (
+                    FieldInfo f in t.GetFields(
+                        BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly
+                    )
+                )
+                    if (f.DeclaringType != typeof(Transform) || f.FieldType == typeof(Vector3))
+                        if (!f.FieldType.Name.StartsWith("UnityEvent", StringComparison.Ordinal))
+                            f.SetValue(to, Twin(f.GetValue(from), map));
+        }
+
+        static object Twin(object value, Dictionary<Object, Object> map)
+        {
+            if (value is Object o)
+                return map.TryGetValue(o, out Object twin) ? twin : o;
+            if (value is IList list && value.GetType().IsGenericType)
+            {
+                var made = (IList)Activator.CreateInstance(value.GetType());
+                foreach (object one in list)
+                    made.Add(Twin(one, map));
+                return made;
+            }
+            if (
+                value == null
+                || !value.GetType().IsClass
+                || value.GetType().GetCustomAttribute<SerializableAttribute>() == null
+                || value is string
+            )
+                return value;
+            object copy = Activator.CreateInstance(value.GetType());
+            Fields(value, copy, map);
+            return copy;
+        }
+
+        public static void DestroyImmediate(Object o)
+        {
+            Destroy(o);
+        }
+    }
+#endif
+
     public class ScriptableObject : Object
     {
         public static T CreateInstance<T>()
@@ -175,6 +272,12 @@ namespace UnityEngine
         public Component GetComponent(Type type)
         {
             return Scene.All.Find(c => type.IsInstanceOfType(c) && c.home == home);
+        }
+
+        public T[] GetComponentsInChildren<T>(bool includeInactive)
+            where T : Component
+        {
+            return gameObject.GetComponentsInChildren<T>(includeInactive);
         }
 
         internal GameObject home;
@@ -199,15 +302,48 @@ namespace UnityEngine
 
     public class Transform : Component
     {
-        public Vector3 position { get; set; }
+        public virtual Vector3 position { get; set; }
         public Vector3 localPosition { get; set; }
-        public Vector3 localScale { get; set; }
+        public Vector3 localScale { get; set; } = new Vector3(1, 1, 1);
         public Vector3 localEulerAngles { get; set; }
         public Transform parent { get; private set; }
 
+        internal readonly List<Transform> Children = new List<Transform>();
+
+        public int childCount
+        {
+            get { return Children.Count; }
+        }
+
+        public Transform GetChild(int index)
+        {
+            return Children[index];
+        }
+
+        public void SetAsLastSibling()
+        {
+            SetParent(parent, false);
+        }
+
         public void SetParent(Transform parent, bool worldPositionStays)
         {
+            Alive();
+            if (!ReferenceEquals(this.parent, null))
+                this.parent.Children.Remove(this);
             this.parent = parent;
+            if (!ReferenceEquals(parent, null))
+                parent.Children.Add(this);
+        }
+
+        // Without turns.
+        public Vector3 InverseTransformPoint(Vector3 position)
+        {
+            Vector3 p = parent == null ? position : parent.InverseTransformPoint(position);
+            return new Vector3(
+                (p.x - localPosition.x) / localScale.x,
+                (p.y - localPosition.y) / localScale.y,
+                (p.z - localPosition.z) / localScale.z
+            );
         }
 
         public Transform Find(string path)
@@ -227,6 +363,36 @@ namespace UnityEngine
         public Vector2 anchorMax { get; set; }
         public Vector2 offsetMin { get; set; }
         public Vector2 offsetMax { get; set; }
+        public Vector2 sizeDelta { get; set; }
+
+        // As if each anchor were in the middle.
+        public Vector2 anchoredPosition
+        {
+            get
+            {
+                Alive();
+                return new Vector2(localPosition.x, localPosition.y);
+            }
+            set
+            {
+                Alive();
+                localPosition = new Vector3(value.x, value.y, localPosition.z);
+            }
+        }
+        public override Vector3 position
+        {
+            get
+            {
+                Vector3 p = localPosition;
+                for (Transform t = parent; t != null; t = t.parent)
+                    p = new Vector3(
+                        t.localPosition.x + p.x * t.localScale.x,
+                        t.localPosition.y + p.y * t.localScale.y,
+                        0
+                    );
+                return p;
+            }
+        }
     }
 
     public class Texture : Object { }
@@ -300,6 +466,7 @@ namespace UnityEngine
     public class Canvas : Behaviour
     {
         public RenderMode renderMode { get; set; }
+        public int sortingOrder { get; set; }
     }
 
     public class Coroutine { }
@@ -341,11 +508,43 @@ namespace UnityEngine
     {
         public Transform transform { get; }
         public bool activeSelf { get; private set; } = true;
+        public bool activeInHierarchy
+        {
+            get { return activeSelf && (transform.parent == null || transform.parent.gameObject.activeInHierarchy); }
+        }
 
         public void SetActive(bool value)
         {
             Alive();
             activeSelf = value;
+        }
+
+        public T GetComponent<T>()
+            where T : Component
+        {
+            Alive();
+            return (T)Scene.All.Find(c => c is T && c.home == this);
+        }
+
+        public T GetComponentInChildren<T>(bool includeInactive)
+            where T : Component
+        {
+            return GetComponentsInChildren<T>(includeInactive).FirstOrDefault();
+        }
+
+        // From the front to the back of the tree, as Unity does.
+        public T[] GetComponentsInChildren<T>(bool includeInactive)
+            where T : Component
+        {
+            Alive();
+            var found = new List<T>();
+            if (includeInactive || activeSelf)
+            {
+                found.AddRange(Scene.All.Where(c => c is T && c.home == this).Cast<T>());
+                foreach (Transform child in transform.Children)
+                    found.AddRange(child.home.GetComponentsInChildren<T>(includeInactive));
+            }
+            return found.ToArray();
         }
 
         public GameObject()
@@ -510,6 +709,125 @@ namespace UnityEngine
         Tight,
     }
 
+    public class CanvasGroup : Behaviour
+    {
+        public float alpha { get; set; } = 1;
+    }
+
+    public class AnimationClip : Object
+    {
+        public float length;
+    }
+
+    public class Animation : Behaviour
+    {
+        public List<AnimationClip> Clips = new List<AnimationClip>(); // not in Unity
+        public string Played = ""; // not in Unity
+
+        public AnimationClip GetClip(string name)
+        {
+            return Clips.Find(c => c.name == name);
+        }
+
+        public void Stop() { }
+
+        public bool Play(string animation)
+        {
+            Played += animation + " ";
+            return true;
+        }
+    }
+
+    public struct AnimatorStateInfo
+    {
+        internal string Name;
+        public float normalizedTime { get; internal set; }
+
+        public bool IsName(string name)
+        {
+            return Name == name;
+        }
+    }
+
+    public class Animator : Behaviour
+    {
+        public string State = "Idle",
+            States = ""; // not in Unity: each clip takes a second
+        string next;
+        double began;
+
+        public static int StringToHash(string name)
+        {
+            return name.GetHashCode();
+        }
+
+        public bool HasState(int layerIndex, int stateID)
+        {
+            return States.Split(' ').Any(s => s.GetHashCode() == stateID);
+        }
+
+        // As Unity: the state is another one only after the next frame.
+        public void Play(string stateName, int layer, float normalizedTime)
+        {
+            next = stateName;
+            began = Scene.Clock;
+        }
+
+        public AnimatorStateInfo GetCurrentAnimatorStateInfo(int layerIndex)
+        {
+            if (next != null && Scene.Clock > began)
+            {
+                State = next;
+                next = null;
+            }
+            return new AnimatorStateInfo { Name = State, normalizedTime = (float)(Scene.Clock - began) };
+        }
+    }
+
+    public class AssetBundleRequest : AsyncOperation
+    {
+        public Object[] allAssets { get; internal set; }
+    }
+
+    public class AssetBundle : Object
+    {
+        // Not in Unity: what is in a file, by the text that stands for it.
+        public static readonly Dictionary<string, Object[]> Files = new Dictionary<string, Object[]>();
+        public static readonly List<string> Open = new List<string>();
+        string file;
+
+        // null: it is none, or it is open already.
+        internal static AssetBundle Read(string file)
+        {
+            if (!Files.ContainsKey(file) || Open.Contains(file))
+                return null;
+            Open.Add(file);
+            return new AssetBundle { file = file };
+        }
+
+        public T LoadAsset<T>(string name)
+            where T : Object
+        {
+            Alive();
+            return (T)Files[file].FirstOrDefault(o => o is T && o.name == name);
+        }
+
+        public AssetBundleRequest LoadAllAssetsAsync<T>()
+        {
+            Alive();
+            var asked = new AssetBundleRequest { allAssets = Files[file].Where(o => o is T).ToArray() };
+            Scene.Loading.Add(asked);
+            return asked;
+        }
+
+        public void Unload(bool unloadAllLoadedObjects)
+        {
+            Alive();
+            Open.Remove(file);
+            Destroy(this);
+        }
+    }
+
     public class Sprite : Object
     {
         public Texture2D texture { get; private set; }
@@ -594,6 +912,7 @@ namespace UnityEngine
         DownArrow,
         RightArrow,
         LeftArrow,
+        Escape = 27,
     }
 
     public static class Input
@@ -605,6 +924,11 @@ namespace UnityEngine
         public static bool GetMouseButton(int button)
         {
             return IsDown;
+        }
+
+        public static bool GetKeyDown(KeyCode key)
+        {
+            return Keys.Contains(key);
         }
 
         public static bool GetKey(KeyCode key)
@@ -643,6 +967,8 @@ namespace UnityEngine
 
     public enum RuntimePlatform
     {
+        OSXEditor = 0,
+        WindowsEditor = 7,
         IPhonePlayer = 8,
         Android = 11,
         LinuxPlayer = 13,
@@ -826,6 +1152,8 @@ namespace UnityEngine
 #if !TRIAL
     public static class Resources
     {
+        public static readonly Dictionary<string, Object> Given = new Dictionary<string, Object>(); // not in Unity: prefabs, pictures and texts
+
         public static T GetBuiltinResource<T>(string path)
             where T : Object, new()
         {
@@ -835,6 +1163,10 @@ namespace UnityEngine
         public static T Load<T>(string path)
             where T : Object
         {
+            if (Given.TryGetValue(path, out Object given) && given is T)
+                return (T)given;
+            if (typeof(T) == typeof(GameObject) || typeof(T) == typeof(Sprite))
+                return null;
             if (typeof(T) == typeof(Shader))
                 return Directory.GetFiles("Assets", path + ".shader", SearchOption.AllDirectories).Length > 0
                     ? (T)(Object)new Shader { name = path }
@@ -866,6 +1198,12 @@ namespace UnityEngine
 
     [AttributeUsage(AttributeTargets.Field)]
     public class SerializeField : Attribute { }
+
+    [AttributeUsage(AttributeTargets.Method)]
+    public class ContextMenu : Attribute
+    {
+        public ContextMenu(string itemName) { }
+    }
 
     [AttributeUsage(AttributeTargets.Field)]
     public class HideInInspector : Attribute { }
@@ -1199,6 +1537,25 @@ namespace UnityEngine.Networking
         }
     }
 
+    public static class UnityWebRequestAssetBundle
+    {
+        public static uint LastVersion; // not in Unity
+
+        public static UnityWebRequest GetAssetBundle(string uri, uint version, uint crc)
+        {
+            LastVersion = version;
+            return UnityWebRequest.Get(uri);
+        }
+    }
+
+    public static class DownloadHandlerAssetBundle
+    {
+        public static AssetBundle GetContent(UnityWebRequest www)
+        {
+            return AssetBundle.Read(www.downloadHandler.text);
+        }
+    }
+
     public class DownloadHandlerBuffer : DownloadHandler { }
 
     public class UploadHandlerRaw
@@ -1463,6 +1820,21 @@ namespace UnityEngine.Events
             all?.Invoke();
         }
     }
+
+    public class UnityEvent<T>
+    {
+        Action<T> all;
+
+        public void AddListener(Action<T> call)
+        {
+            all += call;
+        }
+
+        public void Invoke(T value)
+        {
+            all?.Invoke(value);
+        }
+    }
 }
 
 namespace UnityEngine.UI
@@ -1495,7 +1867,11 @@ namespace UnityEngine.UI
         public bool raycastTarget { get; set; }
     }
 
-    public class Image : Graphic { }
+    public class Image : Graphic
+    {
+        public Sprite sprite { get; set; }
+        public float fillAmount { get; set; } = 1;
+    }
 
     public class RawImage : Graphic
     {
@@ -1526,11 +1902,71 @@ namespace UnityEngine.UI
         public TextAnchor alignment { get; set; }
     }
 
-    public class Button : MonoBehaviour
+    public class Selectable : MonoBehaviour
+    {
+        public bool interactable { get; set; } = true;
+    }
+
+    public class Button : Selectable
     {
         public Events.UnityEvent onClick { get; } = new Events.UnityEvent();
     }
+
+#if !TRIAL
+    public class VerticalLayoutGroup : MonoBehaviour
+    {
+        public float spacing { get; set; }
+        public bool childForceExpandHeight { get; set; }
+        public bool childControlHeight { get; set; }
+    }
+
+    public class Toggle : Selectable
+    {
+        public Events.UnityEvent<bool> onValueChanged { get; } = new Events.UnityEvent<bool>();
+        public bool isOn { get; private set; }
+
+        public void SetIsOnWithoutNotify(bool value)
+        {
+            isOn = value;
+        }
+    }
+
+    public class Slider : Selectable
+    {
+        public Events.UnityEvent<float> onValueChanged { get; } = new Events.UnityEvent<float>();
+        public float value { get; private set; }
+
+        public void SetValueWithoutNotify(float input)
+        {
+            value = input;
+        }
+    }
+
+    public class InputField : Selectable
+    {
+        public Events.UnityEvent<string> onEndEdit { get; } = new Events.UnityEvent<string>();
+        public string text { get; set; } = "";
+    }
+#endif
 }
+
+#if !TRIAL
+namespace TMPro
+{
+    public class TMP_Text : UnityEngine.UI.Graphic
+    {
+        public string text { get; set; }
+    }
+
+    public class TextMeshProUGUI : TMP_Text { }
+
+    public class TMP_InputField : UnityEngine.UI.Selectable
+    {
+        public UnityEngine.Events.UnityEvent<string> onEndEdit { get; } = new UnityEngine.Events.UnityEvent<string>();
+        public string text { get; set; } = "";
+    }
+}
+#endif
 
 namespace UnityEditor
 {
@@ -1541,8 +1977,91 @@ namespace UnityEditor
         public MenuItem(string itemName) { }
     }
 
+#if !TRIAL
+    public static class Undo
+    {
+        public static void RecordObject(UnityEngine.Object objectToUndo, string name) { }
+    }
+
+    public static class Selection
+    {
+        public static UnityEngine.Object[] objects = new UnityEngine.Object[0];
+    }
+
+    public static class PrefabUtility
+    {
+        public static readonly List<string> Saved = new List<string>();
+
+        public static UnityEngine.GameObject SaveAsPrefabAsset(UnityEngine.GameObject instanceRoot, string assetPath)
+        {
+            Saved.Add(assetPath);
+            return instanceRoot;
+        }
+    }
+
+    public enum BuildTarget
+    {
+        StandaloneOSX = 2,
+        iOS = 9,
+        Android = 13,
+        StandaloneWindows64 = 19,
+        WebGL = 20,
+        StandaloneLinux64 = 24,
+    }
+
+    [Flags]
+    public enum BuildAssetBundleOptions
+    {
+        None = 0,
+        ChunkBasedCompression = 256,
+        StrictMode = 512,
+    }
+
+    public struct AssetBundleBuild
+    {
+        public string assetBundleName;
+        public string[] assetNames;
+    }
+
+    public class AssetBundleManifest : UnityEngine.Object { }
+
+    public static class BuildPipeline
+    {
+        public static readonly List<string> Built = new List<string>();
+
+        public static bool IsBuildTargetSupported(BuildTargetGroup buildTargetGroup, BuildTarget target)
+        {
+            return target != BuildTarget.iOS;
+        }
+
+        public static AssetBundleManifest BuildAssetBundles(
+            string outputPath,
+            AssetBundleBuild[] builds,
+            BuildAssetBundleOptions assetBundleOptions,
+            BuildTarget targetPlatform
+        )
+        {
+            foreach (AssetBundleBuild one in builds)
+            {
+                Built.Add(targetPlatform + " " + outputPath + "/" + one.assetBundleName);
+                File.WriteAllBytes(outputPath + "/" + one.assetBundleName, new byte[12345]);
+            }
+            return new AssetBundleManifest();
+        }
+    }
+#endif
+
     public static class EditorUtility
     {
+#if !TRIAL
+        public static void SetDirty(UnityEngine.Object target) { }
+
+        public static UnityEngine.Object[] CollectDependencies(UnityEngine.Object[] roots)
+        {
+            return ((UnityEngine.GameObject)roots[0]).GetComponentsInChildren<UnityEngine.Component>(true);
+        }
+#endif
+
         public static string Folder = ""; // what the user chooses
 
         public static string SaveFolderPanel(string title, string folder, string defaultName)
@@ -1631,7 +2150,14 @@ namespace UnityEditor
         public static T LoadAssetAtPath<T>(string path)
             where T : UnityEngine.Object
         {
+            if (UnityEngine.Resources.Given.TryGetValue(path, out UnityEngine.Object given))
+                return given as T;
             return File.Exists(path) ? (T)UnityEngine.Scene.Import(path) : null;
+        }
+
+        public static string GetAssetPath(UnityEngine.Object assetObject)
+        {
+            return assetObject.name;
         }
 #endif
 

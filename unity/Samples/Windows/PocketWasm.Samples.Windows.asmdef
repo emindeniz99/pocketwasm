@@ -1,0 +1,41 @@
+{
+  "name": "PocketWasm.Samples.Windows",
+  "rootNamespace": "",
+  "references": [
+    "PocketWasm",
+    "PocketWasm.Unity",
+    "UnityEngine.UI",
+    "Unity.TextMeshPro",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.ugui",
+      "expression": "",
+      "define": "WASM_SAMPLE_UI"
+    },
+    {
+      "name": "com.unity.textmeshpro",
+      "expression": "",
+      "define": "WASM_SAMPLE_TMP"
+    },
+    {
+      "name": "com.unity.ugui",
+      "expression": "2.0.0",
+      "define": "WASM_SAMPLE_TMP"
+    },
+    {
+      "name": "com.unity.modules.unitywebrequestassetbundle",
+      "expression": "",
+      "define": "WASM_SAMPLE_BUNDLES"
+    }
+  ],
+  "noEngineReferences": false
+}

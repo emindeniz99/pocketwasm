@@ -38,6 +38,11 @@
       "path": "Samples~/ScriptGames"
     },
     {
+      "displayName": "Windows",
+      "description": "Windows that a designer makes and a script in JavaScript or Lua fills, opens and moves, also ones that a server sends after the release. Needs the tick One class for all guests and the package Unity UI; TextMeshPro when you have it. Add WindowsSample to an empty object and press Play. Read windows.md of the package.",
+      "path": "Samples~/Windows"
+    },
+    {
       "displayName": "Open door, small",
       "description": "A file to copy, no scene: your own plugins and scripts find the classes of your game by their names, also years later. Read docs/open-door.md of the repository first. Needs the tick One class for all guests.",
       "path": "Samples~/OpenDoor"

@@ -260,7 +260,7 @@ An app that is out keeps these until its player updates it:
 A plugin of a later day can use what your game gives today. Go through this list with the people who will make the events:
 
 - [ ] **Goods:** give, take, ask how much the player has, for each thing that you sell or give away. By name, so that a new thing needs no new function.
-- [ ] **Windows:** show a window, a badge, a picture from your server, and close it again. Open a screen of the game by its name.
+- [ ] **Windows:** show a window, a badge, a picture from your server, and close it again. Open a screen of the game by its name. [The sample Windows](../unity/windows.md) also opens windows that you make after the release.
 - [ ] **Shop:** the price in the player's money, and buying.
 - [ ] **What the player did:** level, days played, last purchase, and a way to hear of an event of the game by its name.
 - [ ] **The next frame:** [`nextFrame`](script-host.md#a-script-that-has-much-to-do), some ten lines. A long script takes breaks with it, and no download can bring it later. Compiled plugins need nothing: the engine pauses them by itself.

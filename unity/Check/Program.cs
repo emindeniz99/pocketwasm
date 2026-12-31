@@ -278,6 +278,14 @@ static class Program
         {
             Is("ScriptGames", e, "no exception");
         }
+        try
+        {
+            OpenWindows();
+        }
+        catch (Exception e)
+        {
+            Is("OpenWindows", e, "no exception");
+        }
         // Also with Tiny: the tools take exceptions out of an event.
         foreach (Action test in new Action[] { Event, EventFromServer })
             try
@@ -3440,6 +3448,32 @@ static class Program
                 "the game says which tick is missing",
                 Lines(),
                 "Error: This sample needs Project Settings > WebAssembly, tick \"One class for all guests\""
+            );
+#endif
+        }
+    }
+
+    // That it starts. test/Windows plays it.
+    static void OpenWindows()
+    {
+        foreach (string name in new[] { "windows.js", "windows.lua" })
+        {
+            Scene.Clear();
+            var sample = new GameObject().AddComponent<PocketWasm.Samples.WindowsSample>();
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+            string engine = name == "windows.js" ? "quickjs" : "lua";
+            sample.Engine = (WasmFile)Import("Packages/com.emindeniz99.pocketwasm/Engines/" + engine + ".wasm");
+            sample.Script = Resources.Load<TextAsset>(name);
+            Frames(10);
+            Is(name + " opens its first window", Lines() + Seen().Contains("Weekend chest"), "True");
+            UnityEngine.Object.Destroy(sample.gameObject);
+            Is("no window stays", Scene.All.OfType<UnityEngine.UI.Text>().Count(), 0);
+#else
+            Frames(2);
+            Is(
+                "the windows say what is missing",
+                Lines(),
+                "Error: The sample Windows needs the package Unity UI (com.unity.ugui) and Project Settings > WebAssembly, tick \"One class for all guests\""
             );
 #endif
         }

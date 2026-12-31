@@ -9,11 +9,11 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <NoWarn>$(NoWarn);0649;0067</NoWarn>
     <InvariantGlobalization>true</InvariantGlobalization>
-    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;WASM_SAMPLE_UI;$(Ticks)</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_2022_3_OR_NEWER;WASM_SAMPLE_UI;WASM_SAMPLE_TMP;WASM_SAMPLE_BUNDLES;$(Ticks)</DefineConstants>
     <DefineConstants Condition="'$(Editor)' == 'true'">$(DefineConstants);UNITY_EDITOR</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;UnityStub.cs;$(Package)/Runtime/**/*.cs;$(Package)/Components/**/*.cs;$(Package)/Editor/**/*.cs;$(Package)/Samples~/**/*.cs" Exclude="$(Package)/Samples~/OpenDoor/OpenDoor.cs;$(Package)/Components/Checks.cs;$(Package)/Samples~/**/Checks.cs" />
+    <Compile Include="Program.cs;UnityStub.cs;$(Package)/Runtime/**/*.cs;$(Package)/Components/**/*.cs;$(Package)/Editor/**/*.cs;$(Package)/Samples~/**/*.cs" Exclude="$(Package)/Samples~/OpenDoor/OpenDoor.cs;$(Package)/Components/Checks.cs;$(Package)/Samples~/**/Checks.cs;$(Package)/Samples~/Windows/Tween.cs" />
     <Analyzer Include="$(Package)/Runtime/Analyzers/*.dll" />
   </ItemGroup>
 </Project>
