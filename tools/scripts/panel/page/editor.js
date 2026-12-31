@@ -45,7 +45,7 @@ export function editor(parent, label, changed, ask, language = javascript({ type
   const follow = EditorView.updateListener.of(async ({ view, state, docChanged, selectionSet }) => {
     if (!docChanged && !(selectionSet && state.field(call))) return
     const pos = state.selection.main.head, says = await ask({ help: 'call', script: state.doc.toString(), pos })
-    if (view.state.doc === state.doc && view.state.selection.main.head === pos && (says.wants?.length || view.state.field(call))) view.dispatch({ effects: wanted.of(says.wants?.length ? wants(says, pos) : null) })
+    if (view.dom.isConnected && view.state.doc === state.doc && view.state.selection.main.head === pos && (says.wants?.length || view.state.field(call))) view.dispatch({ effects: wanted.of(says.wants?.length ? wants(says, pos) : null) })
   })
   const leave = { key: 'Escape', run: (view) => !!view.state.field(call) && (view.dispatch({ effects: wanted.of(null) }), true) }
   const written = new Compartment(), begin = (doc, language) => EditorState.create({
