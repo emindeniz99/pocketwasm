@@ -37,16 +37,19 @@ await new Promise(yes => site.listen(0, '127.0.0.1', yes))
 const home = `http://127.0.0.1:${site.address().port}`
 let worker
 if (!values.worker) {
+  // One of before would answer for this one.
+  if (await fetch(address).catch(() => null)) throw new Error(`somebody answers at ${address} already`)
   fs.copyFileSync(path.join(out, 'engine.wasm'), path.join(sample, 'engine.wasm'))
   worker = spawn(process.execPath, [path.join(sample, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--ip', '127.0.0.1', '--port', port, '--var', `PAGE:${home}`, 'STEPS:' + values.steps, '--show-interactive-dev-session=false'], { cwd: sample, detached: true, stdio: ['ignore', fs.openSync(path.join(work, 'worker.txt'), 'w'), 'ignore'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' } })
   for (let i = 0; ; i++) { try { await fetch(address); break } catch { if (i > 240) throw new Error('the Worker does not start:\n' + fs.readFileSync(path.join(work, 'worker.txt'), 'utf8')); await wait(250) } }
 }
 // Cloudflare writes the address of who asks into this header. Here each request comes from somebody else, so that nobody asks too often.
 let people = 0
-const post = (body, { to = '/', headers, ...more } = {}) => fetch(address + to, { method: 'POST', body: typeof body === 'string' || body instanceof ReadableStream ? body : JSON.stringify(body), headers: { ...values.worker ? {} : { 'cf-connecting-ip': `10.0.${people >> 8}.${people++ & 255}` }, ...headers }, ...more })
+const post = (body, { to = '/', headers, ...more } = {}) => fetch(address + to, { method: 'POST', signal: AbortSignal.timeout(30000), body: typeof body === 'string' || body instanceof ReadableStream ? body : JSON.stringify(body), headers: { ...values.worker ? {} : { 'cf-connecting-ip': `10.0.${people >> 8}.${people++ & 255}` }, ...headers }, ...more })
 async function ask({ name, net, page, at, ...question }) {
   for (;;) {
-    const r = await post(question.event === undefined ? { name: 'script.' + question.language, ...question } : question)
+    const r = await post(question.event === undefined ? { name: 'script.' + question.language, ...question } : question).catch(e => e)
+    if (r instanceof Error) return `no answer: ${r}`
     if (r.status !== 429 || !values.worker) return r.text()
     await wait(15000)
   }
@@ -75,7 +78,7 @@ try {
   if (values.page) browser = await import('./page.mjs').then(m => m.default({ is, all, address, home, apart, ours, theirs, most, pictures: values.pictures, playwright: createRequire(import.meta.url)('playwright') }))
 } finally {
   await browser?.close(); site.close()
-  if (worker) process.kill(-worker.pid)
+  if (worker) { process.kill(-worker.pid); await new Promise(yes => worker.exitCode === null && worker.signalCode === null ? worker.on('exit', yes) : yes()) }
   fs.rmSync(work, { recursive: true })
 }
 console.log(`server: ${right} right, ${wrong} wrong`)

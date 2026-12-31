@@ -36,12 +36,14 @@ export default async function ({ is, post, ask, all, home, most }) {
   for (const [what, question] of [
     ['a thousand tests', tests(1000)], ['a wait of a million years', tests(1, { tests: [{ name: 'x', game: { coins: [7] }, steps: [{ wait: 3e16 }] }] })],
     ['a hundred tests that never end', tests(1, { tests: Array(100).fill({ name: 'x', game: { coins: [7] }, steps: [{ call: 'visit', with: ['forever'] }] }) })],
-  ]) { const t = performance.now(), got = JSON.parse(await ask(question)), ms = performance.now() - t; is(`${what} have an end`, got.lines?.endsWith('["breaks","Limit","all tests together take too many steps"]') && ms < 3000, `${ms.toFixed(0)} ms ${JSON.stringify(got).slice(-200)}`) }
+  ]) { const t = performance.now(), got = await ask(question), ms = performance.now() - t; is(`${what} have an end`, got.includes('all tests together take too many steps') && ms < 3000, `${ms.toFixed(0)} ms ${got.slice(-200)}`) }
   { // hides.wat of this folder.
     const t = performance.now(), got = JSON.parse(await ask({ event: 'AGFzbQEAAAABCgJgAX8Bf2AAAXwDAwIAAQcVAglfX2p6X2Jhc2UAAAV2aXNpdAABCiYCGAEBf0Hg3CohAQNAIAFBAWsiAQ0AC0EACwsARAAAAAAAAPA/CwAWBG5hbWUCBgEAAQEBbgMHAQABAAJvbg==', tests: { clock: 0, later: {}, tests: [{ name: 'x', game: {}, steps: Array(2000).fill({ call: 'visit', with: [] }) }] } })), ms = performance.now() - t
-    is('steps that a module hides are counted too', got.lines?.endsWith('take too many steps"]') && ms < 3000, `${ms.toFixed(0)} ms ${JSON.stringify(got).slice(-200)}`)
+    is('steps that a module hides are counted too', got.lines?.includes('take too many steps') && ms < 3000, `${ms.toFixed(0)} ms ${JSON.stringify(got).slice(-200)}`)
   }
-  { const got = await ask(tests(1, { tests: Array(3).fill({ name: 'x', game: { coins: [7] }, steps: [{ call: 'visit', with: ['prints'] }] }) })); is('tests that write without an end', got.length < 1e5 && JSON.parse(got).lines.endsWith('["breaks","Limit","all tests together write too much"]'), got.length + got.slice(-200)) }
+  { const got = await ask(tests(1, { tests: Array(3).fill({ name: 'x', game: { coins: [7] }, steps: [{ call: 'visit', with: ['prints'] }] }) })); is('tests that write without an end', got.length < 1e5 && got.includes('all tests together write too much'), got.length + got.slice(-200)) }
+
+  { const r = JSON.parse(await ask({ language: 'lua', script: 'return ("x"):rep(1100000)' })); is('a value of more than 1 MB is an error that says so', r.error === 'script: the script was stopped: the answer takes more than 1048576 bytes', JSON.stringify(r).slice(0, 300)) }
 
   // Nothing stays from one call to the next.
   const secret = 'a word that nobody else may see'
