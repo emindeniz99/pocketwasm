@@ -33,8 +33,6 @@ namespace UnityEngine
 {
     public partial class Object
     {
-        public static void DontDestroyOnLoad(Object o) { }
-
         public static void Destroy(Object o, float seconds) { }
 
         public static T Instantiate<T>(T one, Transform parent)
