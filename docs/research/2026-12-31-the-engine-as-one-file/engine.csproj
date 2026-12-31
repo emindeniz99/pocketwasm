@@ -1,0 +1,51 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- dotnet build: a program of .NET. -p:For=wasi: a module of WebAssembly, by NativeAOT-LLVM; build.sh does it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS</DefineConstants>
+    <OutputType>Exe</OutputType>
+    <Root>$(MSBuildThisFileDirectory)../../..</Root>
+  </PropertyGroup>
+  <!-- For=native and -r linux-x64: a program for a server that wants no .NET, by NativeAOT. -->
+  <PropertyGroup Condition="'$(For)' == 'native'">
+    <PublishAot>true</PublishAot>
+    <StripSymbols>true</StripSymbols>
+    <InvariantTimezone>true</InvariantTimezone>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(For)' == 'wasi'">
+    <OutputType>Library</OutputType>
+    <NativeLib>Shared</NativeLib>
+    <RuntimeIdentifier>wasi-wasm</RuntimeIdentifier>
+    <DefineConstants>$(DefineConstants);WASI</DefineConstants>
+    <!-- For the code that .NET writes for DllImport. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishTrimmed>true</PublishTrimmed>
+    <SelfContained>true</SelfContained>
+    <MSBuildEnableWorkloadResolver>false</MSBuildEnableWorkloadResolver>
+    <IlcExportUnmanagedEntrypoints>true</IlcExportUnmanagedEntrypoints>
+    <InvariantTimezone>true</InvariantTimezone>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <EventSourceSupport>false</EventSourceSupport>
+    <JsonSerializerIsReflectionEnabledByDefault>false</JsonSerializerIsReflectionEnabledByDefault>
+    <!-- A plain module, not a component. -->
+    <LinkerFlavor>lld</LinkerFlavor>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Engine.cs;$(Root)/src/PocketWasm/*.cs;$(Root)/src/PocketWasm.Guests/*.cs;$(Root)/tools/scripts/csharp/*.cs;$(Fixed)/*.cs;$(Root)/tools/scripts/check/Player.cs" Exclude="$(Root)/tools/scripts/csharp/JzScript.cs;$(Root)/tools/scripts/csharp/Script.cs" />
+    <EmbeddedResource Include="$(Root)/plugins/guests/engines/*.wasm" LogicalName="%(Filename)%(Extension)" />
+    <ProjectReference Include="$(Root)/src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishTrimmed;For" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(For)' == 'wasi'">
+    <PackageReference Include="Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26306.1" />
+    <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26306.1" />
+    <!-- The last target wins: the library of C for WASI preview 1. -->
+    <LinkerArg Include="-target wasm32-wasip1" />
+    <!-- nothing.c, compiled by build.sh, stands before that library. -->
+    <LinkerArg Include="$(Nothing)" Condition="'$(Nothing)' != ''" />
+  </ItemGroup>
+</Project>
