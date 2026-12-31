@@ -66,7 +66,7 @@ For the maintainer. Nobody can take back a version that others have.
 
 ## When there is a release
 
-Keep the app that players get: `test/Later/run.sh freeze 0.1.0` writes the engine and the game of `test/Later`, with *Tiny*, into `test/Later/frozen/0.1.0`, 150 KB for .NET. Nobody changes such a folder. `test/check.sh languages` gives all plugins of the day to each of these apps, as a server would in some years. Until there is a release the state of 2026-12-27 stands for one, and goes when 0.1.0 comes.
+Keep the app that players get: `test/Later/run.sh freeze 0.1.0` writes the engine and the game of `test/Later`, with *Tiny*, into `test/Later/frozen/0.1.0`, 150 KB for .NET. Nobody changes such a folder. `test/check.sh languages` gives all plugins of the day to each of these apps, as a server would in some years. Until there is a release the state of 2026-12-31 stands for one, and goes when 0.1.0 comes. It is the first that answers what a plugin asks.
 
 What such an app answers to a plugin is on [a page of its own](doors.md). `tools/forms.py -check` stops when a function there changes.
 
