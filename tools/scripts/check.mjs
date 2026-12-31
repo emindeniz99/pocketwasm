@@ -24,7 +24,7 @@ export function player() {
   if (was.own === own && was.there === fs.existsSync(own) && fs.statSync(mark).mtimeMs >= Math.max(...[project, path.join(here, 'csharp'), path.join(here, '../../src/PocketWasm')].map(newest))) return { dll, missing: was.missing }
   const build = (engine) => {
     try { execFileSync('dotnet', ['build', project, '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:JsEngine=${engine}`, '-o', out], { encoding: 'utf8', stdio: 'pipe' }) }
-    catch (e) { return [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n') || 'dotnet build failed' }
+    catch (e) { return e.code === 'ENOENT' ? 'there is no dotnet in the PATH: the SDK of .NET 10' : [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n') || 'dotnet build failed' }
   }
   fs.mkdirSync(out, { recursive: true })
   const there = fs.existsSync(own)

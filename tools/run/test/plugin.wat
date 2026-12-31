@@ -1,0 +1,5 @@
+(module (import "game" "say" (func $say (param i32 i32) (result i32))) (memory (export "memory") 1) (data (i32.const 8) "Hello from the plugin")
+(func (export "add") (param i32 i32) (result i32) (drop (call $say (i32.const 8) (i32.const 21))) (i32.add (local.get 0) (local.get 1)))
+(func (export "half") (param f32) (result f32) (f32.div (local.get 0) (f32.const 2)))
+(func $deep (export "div") (param i32 i32) (result i32) (i32.div_s (local.get 0) (local.get 1)))
+(func (export "forever") (loop $l (br $l))))
