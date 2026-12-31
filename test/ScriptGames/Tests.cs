@@ -243,6 +243,23 @@ static class Program
 
     static void Rates()
     {
+        // It lay over a button of the board at first.
+        foreach (string one in new[] { "arena.js", "board.lua", "towers.js" })
+        {
+            New(one);
+            Frames(40);
+            TextMesh[] texts = Scene
+                .All.OfType<TextMesh>()
+                .Where(t => t.gameObject.activeSelf && t.transform.parent.gameObject.activeSelf)
+                .ToArray();
+            float High(TextMesh t) => t.transform.parent.localPosition.y;
+            float line = High(texts.Single(t => t.text.Contains(" fps")));
+            Is(
+                one + ": the line of the speed is above all of the game",
+                texts.All(t => t.text.Contains(" fps") || High(t) < line - 2),
+                true
+            );
+        }
         New("arena.js");
         Is("a PC and a browser follow their screen by themselves", Rate(), "-1 1");
         game.Do(new ScriptGames.Command { @do = "rate", x = 30 });
@@ -250,8 +267,8 @@ static class Program
         Do("rate");
         Is("back to the screen", Rate(), "-1 1");
         Frames(40);
-        string line = Scene.All.OfType<TextMesh>().Select(t => t.text).Single(t => t.Contains(" fps"));
-        Has("the line in the corner", line, "60 fps, script ");
+        string said = Scene.All.OfType<TextMesh>().Select(t => t.text).Single(t => t.Contains(" fps"));
+        Has("the line in the corner", said, "60 fps, script ");
         game.ShowSpeed = false;
         Frames(1);
         Is(

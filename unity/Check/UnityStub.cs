@@ -400,6 +400,8 @@ namespace UnityEngine
     // What the sample Script Games shows a game with.
     public struct Rect
     {
+        public float xMin => x;
+        public float yMax => y + height;
         public float x,
             y,
             width,
@@ -583,6 +585,7 @@ namespace UnityEngine
         public static int width = 540,
             height = 960;
         public static Resolution currentResolution;
+        public static Rect safeArea => new Rect(0, 0, width, height);
     }
 
     public enum KeyCode

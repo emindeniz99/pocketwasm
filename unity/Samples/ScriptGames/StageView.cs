@@ -101,7 +101,7 @@ namespace PocketWasm.Samples.Games
             messageTime = 7;
         }
 
-        /// <summary>The line in the lower left corner, or an empty one.</summary>
+        /// <summary>The line in the upper left corner, or an empty one. Games have their buttons at the lower edge.</summary>
         public void Speed(string text)
         {
             World w = stage.World;
@@ -109,9 +109,10 @@ namespace PocketWasm.Samples.Games
             speed.Picture.gameObject.SetActive(false);
             Write(speed, text, size, 0, Paint(0xffffff, 0.55f), 31000);
             speed.At.transform.localScale = new Vector3(1, 1, 1);
-            // The corner of the screen, which can show more than the world has.
-            Place(0, 0, out float x, out float y);
-            speed.At.transform.localPosition = new Vector3(x + size * (speed.TextWidth / 2 + 0.5f), y + size, 0);
+            // The corner of the screen, which can show more than the world has, and beside the camera of a phone.
+            Rect safe = Screen.safeArea;
+            Place(safe.xMin, safe.yMax, out float x, out float y);
+            speed.At.transform.localPosition = new Vector3(x + size * (speed.TextWidth / 2 + 0.5f), y - size, 0);
         }
 
         public void Draw(float seconds)
