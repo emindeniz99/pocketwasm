@@ -141,6 +141,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [Is our fast form right?](2026-12-26-is-our-fast-form-right.md)
 - [js2 on the core, and a main loop that parts do not slow down](2026-12-26-js2-and-the-main-loop.md)
 - [Which line of a script failed?](2026-12-26-line-of-a-script.md)
+- [Three hours of play: does the memory come back?](2026-12-26-long-run-memory.md)
 - [Modules of 3.0 for the smallest core: translate them, or a second engine in WebAssembly](2026-12-26-lowering.md)
 - [Lua here, beside two MoonSharps and the Lua of xLua](2026-12-26-lua.md)
 - [One class in C# for every guest](2026-12-26-one-binding-for-all.md)
