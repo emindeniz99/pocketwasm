@@ -29,7 +29,7 @@ The steps:
 The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them. [The maintainer publishes it](publish-page.md). Still to come:
 
 - A plugin that runs on a Worker too, with both answers side by side.
-- **A Unity game in the browser that is made of a script.** The app has a small fixed host with building blocks, and all rules, levels and windows are JavaScript or Lua. The script stands beside the game: change a line, and the game changes at once. Write an endless loop, and the game plays on. Several games, such as an arena, a merge board and a tower defence, are several scripts for the same app.
+- **A small Unity game in the browser with this engine, and its script beside it.** Change a line, and the game changes at once. Write an endless loop, and the game plays on. [The game and its page](../unity/script-games.md) are written; [a Mac has to build them](../unity/MAC.md#the-games-made-of-scripts).
 - **A second one for events only:** the panel writes an offer, and the game beside it shows it.
 
 The page itself is plain files, on GitHub Pages at first. The Worker comes later.
@@ -38,7 +38,7 @@ The page itself is plain files, on GitHub Pages at first. The Worker comes later
 
 All of them have to work from a terminal, so that an AI agent can use them as well as a person. [tools/run](../tools/run/README.md) is the first one.
 
-- **Save, and see it in the running game,** on the phone too. The game in the browser above needs the same.
+- **Save, and see it in the running game,** on the phone too: [tools/live](../unity/script-games.md#change-a-game-while-it-plays) does it for the sample *Script games*, and no real phone has tried it yet.
 - **A debugger for scripts:** stop at a line, look at the values, go on.
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.

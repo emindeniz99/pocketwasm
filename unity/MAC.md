@@ -1,6 +1,6 @@
 # To try on a Mac
 
-Two things: an app that tries the engine on a phone by itself, and a short list for an eye. Never commit or upload Unity's files or a build.
+Three things: an app that tries the engine on a phone by itself, a short list for an eye, and [the games made of scripts](#the-games-made-of-scripts), which no real Unity has seen yet. Never commit or upload Unity's files or a build.
 
 ## The app that tries everything
 
@@ -89,3 +89,52 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 3. Start without a network, put the app into the background, switch the network on and come back: the module starts by itself.
 4. Leave the scene in the middle of a slow download: the server sees the connection end. The same with an object that is switched off and a file without an end, which stops at *Max Download Megabytes*.
 5. Swipe the app away in its first second, ten times. No version is left out at the next start.
+
+## The games made of scripts
+
+The sample [Script games](script-games.md) ran on the stand-in for Unity only, and was compiled with the compiler and the DLLs of 6000.0. These steps are its first time in a real editor.
+
+**1. The project,** with Unity 6000.3 and once with 2022.3:
+
+```sh
+"$UNITY" -batchmode -quit -createProject ~/script-games
+node unity/stage.mjs ~/script-games/Packages/com.emindeniz99.pocketwasm
+mkdir -p ~/script-games/Assets/WebGLTemplates
+cp -R "unity/Samples/ScriptGames/WebPage~" ~/script-games/Assets/WebGLTemplates/ScriptGames
+```
+
+Open it. *Project Settings*:
+
+| Page | What |
+|---|---|
+| WebAssembly | *Tiny*, *One class for all guests*, *The browser's engine*. *Apply* |
+| Player > Other Settings | *Allow downloads over HTTP*: *Allowed In Development Builds* |
+| Player > Resolution and Presentation, for WebGL | the template *ScriptGames* |
+
+Import the sample *Script games*. In a new scene put *Script Games* and *Live Link* on one empty object, and save the scene as `Assets/Games.unity`.
+
+**2. In the editor.** `node tools/live/live.mjs serve unity/Samples/ScriptGames/Resources/arena.js.txt` in one terminal, Play, and in another one:
+
+1. The arena is there: a yellow hero, green slimes, texts above. Pull the mouse: a ring shows, and the hero runs. The arrow keys move him too. **Nothing pink, no text cut off or upside down, each text in the middle of its button.**
+2. `live.mjs look a.svg`: the picture and the game look the same. When they differ, `StageView.cs` is wrong and `draw.mjs` right.
+3. Change `MONSTER_SPEED` in the file, save: the next slime is fast, the gold stays. Change a letter in the picture `slime`: all slimes change.
+4. Write `while (true) {}` into `frame`: a red box says so, and the arena plays on. How long did it stand still?
+5. `live.mjs send unity/Samples/ScriptGames/Resources/board.lua.txt`: pull two equal plants together. `towers.js.txt`: tap the green places.
+6. Is it fun? Is a sound too loud, too long? Does a slime flash white when it is hit?
+7. With *Allow downloads over HTTP* at *Not Allowed*: does the editor refuse `http://127.0.0.1` too? The page of the sample says it does.
+
+**3. For the browser.** *File > Build Profiles > Web*, the scene, no *Development Build*, *Publishing Settings > Compression Format: Gzip* with *Decompression Fallback*, *Build* into `~/script-games/web`. Then `npx serve ~/script-games/web`, or `python3 -m http.server -d ~/script-games/web 8000`, and in Chrome, Firefox and Safari:
+
+1. The build has no error about `ScriptGamesTell` or `WebGLInput`.
+2. Three tabs, and the arena on the right. Writing into the text works, and the hero does not run from it.
+3. A changed number shows in the game after half a second.
+4. *Write an endless loop*: red words below, and the game plays on. *Change back*, and it is green.
+5. The time below, with and without the box *the browser runs the scripts*. Write both down for each game and browser: no real build has said it yet.
+6. The loop once more with the box on. Then change the script 150 times by hand or with `for (let i = 0; i < 150; i++) { document.getElementById("again").click() }` in the console: nothing says that there is no room for an engine.
+7. The line in the corner: does it say 120 on a screen of 120, in each browser? *Screen, 60, 30* below the game: does the line follow?
+8. `node tools/page/build.mjs -o out/page --game ~/script-games/web`: the tab *A game* shows the arena without a second editor, *Send to the game* changes it, and a mistake has its line. That tool is on a branch of its own as of 2026-12-31.
+9. Sounds come after the first click. The size of `Build` with and without the sample.
+
+**4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for the three games, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. What does the line in the corner say: 60, 90, 120? On an iPhone with 120 once with *Enable ProMotion Support* and once without. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
+
+**5. A release** of the same scene: `serve --lan` hears nothing of it, and `strings` of the app finds no `X-Live-Sum`.

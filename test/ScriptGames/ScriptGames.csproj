@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The sample Script Games on the stand-in for Unity: run.sh. All in one program, so that the tests see what is internal. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <AssemblyName>games</AssemblyName>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;WASM_GUESTS;DEVELOPMENT_BUILD</DefineConstants>
+    <NoWarn>$(NoWarn);0649;0067;0414;0618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Guests/*.cs;../../unity/Components/*.cs;../../unity/Check/UnityStub.cs;../../unity/Samples/ScriptGames/*.cs" />
+    <ProjectReference Include="../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

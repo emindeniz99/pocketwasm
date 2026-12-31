@@ -33,6 +33,11 @@
       "path": "Samples~/JavaScript"
     },
     {
+      "displayName": "Script games",
+      "description": "Three small games, each only a script in JavaScript or Lua on the same host in C#, that you change while they play. With a web page for WebGL that has the script beside the game. Needs the tick One class for all guests. Add ScriptGames to an empty object and press Play. Read script-games.md of the package.",
+      "path": "Samples~/ScriptGames"
+    },
+    {
       "displayName": "Open door, small",
       "description": "A file to copy, no scene: your own plugins and scripts find the classes of your game by their names, also years later. Read docs/open-door.md of the repository first. Needs the tick One class for all guests.",
       "path": "Samples~/OpenDoor"
