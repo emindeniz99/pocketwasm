@@ -39,7 +39,7 @@ The page with scripts and the games have the same one, `page/writer.js`. The bui
 - **What scripts can use** comes from the files that Unity writes for guests, `stage.d.ts` and `stage.d.lua`. `types` makes them here without Unity, from the same C#.
 - **TypeScript runs without its types.** Each letter stays in its place, so the engine names the right line. A script with a wrong type runs all the same, one with a broken line does not. What is more than types, such as `enum`, is marked and does not run.
 - **The switch *Editor of VS Code*** loads [Monaco](https://github.com/microsoft/monaco-editor). It proposes and marks the same, and the browser remembers the choice. It is there on phones too.
-- **What loads when,** zipped: 170 KB with the page, 1.1 MB with the first letter that somebody writes in JavaScript or TypeScript, and 1.3 MB with the switch. All of it is from this folder.
+- **What loads when,** zipped: some 170 KB with the page, 1.1 MB with the first letter that somebody writes in JavaScript or TypeScript, and 1.3 MB with the switch. All of it is from this folder.
 
 ## Games made of scripts
 

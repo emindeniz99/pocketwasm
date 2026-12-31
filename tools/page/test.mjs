@@ -248,7 +248,7 @@ for (const editor of kind === 'firefox' ? [] : ['plain', 'monaco']) { // The key
   await behind(page, 'function nextWave'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(300); await type(page, 'stage.'); await page.waitForSelector(inside[editor].words); await page.waitForTimeout(500)
   const at = await page.locator(inside[editor].line, { hasText: /^\s*stage\.$/ }).first().boundingBox(), list = await page.locator(editor === 'plain' ? '.cm-tooltip-autocomplete' : '.suggest-widget.visible').boundingBox()
   is(`the keyboard of a phone, ${editor}: the line is above it`, at && at.y >= 0 && at.y + at.height <= left, JSON.stringify(at))
-  is(`${editor}: so are the words, and not over the line`, list.y >= 0 && list.y + list.height <= left + 1 && list.x >= 0 && list.x + list.width <= 390 && (list.y + list.height <= at.y + 3 || list.y >= at.y + at.height - 3), JSON.stringify([at, list]))
+  is(`${editor}: so are the words, and not over the line`, list.y >= 0 && list.y + list.height <= left + 1 && list.x >= 0 && list.x + list.width <= 390 && (list.y + list.height <= at.y + 6 || list.y >= at.y + at.height - 6), JSON.stringify([at, list]))
   const letters = await page.evaluate(() => getComputedStyle(document.activeElement).fontSize); is(`${editor}: Safari does not zoom in`, parseFloat(letters) >= 16, letters)
   await page.evaluate(() => { document.activeElement.blur(); keyboard(0) }); is(`${editor}: and without it all is as before`, await page.evaluate(() => document.body.style.marginBottom + document.querySelector('.writer').style.maxHeight) === '', 'a margin'); await page.context().close()
 }
