@@ -99,6 +99,8 @@ if part guests; then
   start open-door "$here/OpenDoor/run.sh"
   # Games that are only scripts: they change while they play, from tools/live and from a web page.
   start script-games "$here/ScriptGames/run.sh"
+  # Windows that a server sends later, filled and moved by a script.
+  start windows "$here/Windows/run.sh"
   start guests-attack "$here/AttackGuests/run.sh"; start guests-attack2 "$here/AttackGuests2/run.sh"
 fi
 if part pages; then

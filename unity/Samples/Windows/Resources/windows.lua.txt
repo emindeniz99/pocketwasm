@@ -1,0 +1,67 @@
+-- An offer, and a shop behind it. Both windows are prefabs of a designer, and this script fills them.
+
+local goods = {
+  { name = "50 gems", price = 100 },
+  { name = "A red hat", price = 250 },
+  { name = "A chest", price = 400 },
+}
+local gold = 600      -- in your game C# has it: a player can change what a script keeps
+local offer, shop
+
+-- They are in the app or come from the server. The line waits. Do this behind the loading screen.
+windows.load("offer")
+windows.load("shop")
+
+offer = windows.open("offer")
+shop = windows.open("shop")      -- waits until the offer is closed
+windows.fill(offer, { "title", "text", "time", "buy" }, { "Weekend chest", "Gems and a hat, for two days", "Until Sunday", "Get it for 300" })
+
+-- Told once: it comes up from below, then the chest jumps again and again.
+windows.move(offer, {
+  { y = -1500 },
+  { y = 0, seconds = 0.4, ease = "over" },
+})
+windows.move(offer, {
+  { part = "chest", size = 1.15, turn = 5, seconds = 0.15, wait = 1 },
+  { part = "chest", size = 1, turn = 0, seconds = 0.4, ease = "bounce" },
+}, 0)
+
+local function showShop()
+  windows.text(shop, "title", "Shop")
+  windows.text(shop, "gold", "You have " .. gold .. " gold")
+  -- One call for the whole list: the parts of a row, then the values of all rows one after the other.
+  local values = {}
+  for _, one in ipairs(goods) do
+    values[#values + 1] = one.name
+    values[#values + 1] = tostring(one.price)
+  end
+  windows.rows(shop, "offers", { "name", "buy" }, values)
+  -- The first row has the number 0.
+  for i, one in ipairs(goods) do windows.enable(shop, "offers/" .. i - 1 .. "/buy", one.price <= gold) end
+end
+showShop()
+
+local function pay(price)
+  gold = gold - price
+  print("paid " .. price .. ", " .. gold .. " gold left")
+  if windows.isOpen(shop) then
+    showShop()
+    windows.move(shop, { { part = "gold", size = 1.3, seconds = 0.1 }, { part = "gold", size = 1, seconds = 0.3 } })
+  end
+end
+
+-- All that a player does comes here: which window, which part, and a number, such as the row of a list.
+function onWindow(window, part, number)
+  if window == offer and part == "buy" then
+    windows.enable(offer, "buy", false)
+    -- The chest flies to the title and gets small. play waits for the end. Then the window goes, and the shop has its turn.
+    windows.play(offer, {
+      { part = "chest", to = "title", size = 0.2, seconds = 0.5 },
+      { alpha = 0, seconds = 0.2 },
+    })
+    windows.close(offer)
+    pay(300)
+  end
+  if window == shop and part == "offers/buy" then pay(goods[number + 1].price) end
+  if part == "closed" then print("the player closed a window") end
+end
