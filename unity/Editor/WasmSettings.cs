@@ -563,8 +563,6 @@ namespace PocketWasm.Editor
 
         static void Write(bool[] on)
         {
-            if (!File.Exists(Chosen))
-                File.WriteAllText(Chosen, "Project Settings > WebAssembly has written which parts this game has.\n");
             foreach (NamedBuildTarget target in Targets())
             {
                 PlayerSettings.GetScriptingDefineSymbols(target, out string[] symbols);
@@ -582,6 +580,11 @@ namespace PocketWasm.Editor
                 if (!all.SequenceEqual(symbols))
                     PlayerSettings.SetScriptingDefineSymbols(target, all.ToArray());
             }
+            if (File.Exists(Chosen))
+                return;
+            // On the disk before the file says so. An editor that ends too soon would leave a new project with Full.
+            AssetDatabase.SaveAssets();
+            File.WriteAllText(Chosen, "Project Settings > WebAssembly has written which parts this game has.\n");
         }
     }
 }
