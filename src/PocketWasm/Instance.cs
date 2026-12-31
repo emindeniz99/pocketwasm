@@ -95,9 +95,9 @@ namespace PocketWasm
                 int kind = (int)one.Kind,
                     i = here[kind]++;
 #if !WASM_NO_FUNCTION_REFERENCES
-                Extern found = imports.Find(store, Here(one), module, out bool made);
+                Extern found = imports.Find(store, Here(one), module.Imports, out bool made);
 #else
-                Extern found = imports.Find(store, one, module, out bool made);
+                Extern found = imports.Find(store, one, module.Imports, out bool made);
 #endif
                 Items[kind][i] = found;
                 if (made)

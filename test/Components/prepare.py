@@ -109,5 +109,6 @@ if not (out / "complete").exists():
 own = home / "components-own"
 own.mkdir(exist_ok=True)
 convert_all(Path(__file__).resolve().parent / "own", own)
-run(tools, "parse", Path(__file__).resolve().parent / "own/host.wat", "-o", own / "host.wasm")
+for name in ("host", "asks"):
+    run(tools, "parse", Path(__file__).resolve().parent / f"own/{name}.wat", "-o", own / f"{name}.wasm")
 print(out)

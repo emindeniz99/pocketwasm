@@ -269,8 +269,8 @@ namespace PocketWasm
             return Key(one.Module, isMethod ? "[method]" + name.Substring(8) : name);
         }
 
-        // made: whether it is a new function for this instance alone.
-        internal Extern Find(Store store, Item wanted, Module module, out bool made)
+        // made: whether it is a new function for this instance alone. all: what else the module imports, with its questions.
+        internal Extern Find(Store store, Item wanted, Item[] all, out bool made)
         {
             made = true;
             string key = Key(wanted.Module, wanted.Name);
@@ -326,9 +326,9 @@ namespace PocketWasm
                         of = drop + of.Substring(8);
                     bool isOfNobody =
                         of.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(wanted.Module, of));
-                    // For each function that is missing. A list of the questions, made once, was 300 bytes more in the app.
-                    store.Spend(module.Imports.Length * 16L);
-                    foreach (Item one in module.Imports)
+                    // For each function that is missing. A list of the questions, made once, was no smaller.
+                    store.Spend(all.Length * 16L);
+                    foreach (Item one in all)
                     {
                         its = Asked(one);
                         if (its != null && (isOfNobody || its == key))
