@@ -111,7 +111,7 @@ buttons.onPress('buy', on(name => console.log(name + ' was pressed')))
 local functions, last = {}, 0
 function on(f) last = last + 1 functions[last] = f return last end
 function off(number) functions[number] = nil end
-function fire(number, ...) if functions[number] then functions[number](...) end end
+function fire(number, ...) local f = functions[number] if f then f(...) end end
 
 buttons.onPress("buy", on(function(name) print(name .. " was pressed") end))
 ```

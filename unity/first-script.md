@@ -161,5 +161,7 @@ void OnApplicationPause(bool pauses)
 }
 ```
 
+- **Many scripts,** some 100 KB and more, take part of a second at each start of a cheap phone. A file in which the engine has read them already takes the place of `quickjs.wasm`, and this C# stays as it is: [how to make it](../docs/script-host.md#many-scripts-in-a-file-that-has-started).
+- **Buttons and timers of your scripts** need a number for a function, in the app from its first day: [one function for all that happens](../docs/script-host.md#one-function-for-all-that-happens).
 - **A large library** starts once and is kept on the device: [Saved starts](README.md#saved-starts), with a tick of its own. The sample *JavaScript* does it.
 - **A plugin in C, Rust or Kotlin** can use the same class: [Your first plugin](first-plugin.md#one-class-for-plugins-and-scripts).
