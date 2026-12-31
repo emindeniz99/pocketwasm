@@ -1,4 +1,4 @@
-# test/check.sh in three parts at the same time, on GitHub's free runners for Linux with 4 cores. It publishes nothing, needs no secret, and downloads nothing of Unity. long.yml has the rest.
+# test/check.sh in three parts at the same time, or what of it the changed files need: .github/parts.sh. It runs on GitHub's free runners for Linux with 4 cores. It publishes nothing, needs no secret, and downloads nothing of Unity. long.yml has the rest.
 name: check
 
 on:
@@ -14,20 +14,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  parts:
+    name: what changed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read # which run was the last green one
+    outputs:
+      jobs: ${{ steps.parts.outputs.jobs }}
+      all: ${{ steps.parts.outputs.all }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          .github/parts.sh -test
+          # On main all since the last green run, and not since the last push: a run that failed or was cancelled proved nothing.
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // empty')"
+          # The answer has at most 300 files, and none when the new commit is an older one.
+          changed="$(gh api "repos/$GITHUB_REPOSITORY/compare/${BASE:-$green}...$HEAD" --jq 'if (.files | length) >= 300 or .status == "behind" then "everything" else .files[] | .filename, (.previous_filename // empty) end' || echo everything)"
+          printf 'since %s:\n%s\n' "${BASE:-$green}" "$changed"
+          printf '%s\n' "$changed" | .github/parts.sh | tee -a "$GITHUB_OUTPUT"
+
   check:
     name: ${{ matrix.name }}
+    needs: parts
+    if: needs.parts.outputs.jobs != '[]'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: core and the official tests
-            parts: core spec
-          - name: components and WASI
-            parts: components
-          - name: hostile modules, modules as C#, and the pages
-            parts: safety compiled pages
+        include: ${{ fromJSON(needs.parts.outputs.jobs) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,7 +71,7 @@ jobs:
             ~/.cache/pocketwasm-tests/component-programs-*
             ~/.cache/pocketwasm-tests/wasi-*
             ~/.cache/pocketwasm-tests/ed25519-*
-          key: tests-${{ strategy.job-index }}-${{ hashFiles('test/*/prepare.py', 'test/Use/run.sh', 'test/ComponentPrograms/**', 'plugins/components/build.sh') }}
+          key: tests-${{ matrix.parts }}-${{ hashFiles('test/*/prepare.py', 'test/Use/run.sh', 'test/ComponentPrograms/**', 'plugins/components/build.sh') }}
       - name: Check
         env:
           PARTS: ${{ matrix.parts }}
@@ -55,6 +79,8 @@ jobs:
 
   windows:
     name: the Unity package, written on Windows
+    needs: parts
+    if: needs.parts.outputs.all != ''
     runs-on: windows-2025
     timeout-minutes: 5
     steps:
@@ -68,8 +94,9 @@ jobs:
       - run: node unity/stage.mjs package
       - run: node unity/Check/stage.mjs package copies
 
+  # In each run, also when nothing else is needed.
   workflows:
-    name: workflows
+    name: workflows and links
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -78,3 +105,5 @@ jobs:
           persist-credentials: false
       - name: zizmor
         run: pipx run zizmor==1.32.0 --offline .github/workflows
+      - run: python3 tools/links.py
+      - run: python3 tools/research.py -check
