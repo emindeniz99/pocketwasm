@@ -218,7 +218,7 @@ static class Program
         );
         Same(
             call(new Imports { MissingFunctionsTrap = true }, "tries"),
-            "Unlinkable: nothing gives the function own.tomorrow. A plugin can ask for it first",
+            "Trap: nothing gives the function own.tomorrow. A plugin can ask for it first",
             "without the answer it is a trap"
         );
         var both = new Imports { MissingFunctionsTrap = true }.AddUnknown("own");
@@ -1340,7 +1340,7 @@ static class Program
         Same(call(newer(), "asks"), 110111, "a new app has all but one");
         Same(call(newer(), "guarded") + ": " + seen, "100: gift 5 fly 2 hit 7 drop ", "and the plugin calls them");
         // It says that it asks, and calls all the same.
-        const string none = "Unlinkable: nothing gives the function own.";
+        const string none = "Trap: nothing gives the function own.";
         const string first = ". A plugin can ask for it first";
         Same(call(old(), "gift"), none + "gift" + first, "a call without a look at the answer");
         Same(call(old(), "point"), none + "a.b" + first, "one whose name has a point");
@@ -1468,7 +1468,7 @@ static class Program
         var store = new Store();
         imports.Add("m", "g", new Global(store, 'i', 30));
         var one = new Instance(module, imports, store);
-        Begins(End(() => one.Call("f")), "Unlinkable: nothing gives the function m.f", "before the link");
+        Begins(End(() => one.Call("f")), "Trap: nothing gives the function m.f", "before the link");
         byte[] gives = new Build().Type("", "i").Function(0, null, 0x41, 4).Export("f", 0, 0).Bytes();
         one.Link("m", new Instance(new Module(gives), null, store));
         Same(one.Call("f"), 34, "after it");

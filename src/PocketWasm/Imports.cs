@@ -264,11 +264,7 @@ namespace PocketWasm
             string name = one.Name;
             bool isMethod = name.StartsWith("[static]", StringComparison.Ordinal);
             int at = isMethod ? name.IndexOf('.') + 1 : 0;
-            if (
-                name.IndexOf("HAS-", StringComparison.Ordinal) != at
-                || one.Kind != ExternKind.Function
-                || one.Function.Key != ":\x7F"
-            )
+            if (name.IndexOf("HAS-", StringComparison.Ordinal) != at || one.Function?.Key != ":\x7F")
                 return null;
             name = name.Remove(at, 4);
             return Key(one.Module, isMethod ? "[method]" + name.Substring(8) : name);
@@ -284,27 +280,12 @@ namespace PocketWasm
             return name.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(module, name));
         }
 
-        // Whether the module starts without this function: it asks for it. What it calls and never asks for, it needs.
-        bool MayLack(Store store, Module module, Item wanted)
-        {
-            string key = Key(wanted.Module, wanted.Name);
-            bool isOfNobody = IsOfNobody(wanted.Module, wanted.Name);
-            // For each function that is missing. A list of the questions, made once, was 300 bytes more in the app.
-            store.Spend(module.Imports.Length * 16L);
-            foreach (Item one in module.Imports)
-            {
-                string its = Asked(one);
-                if (its != null && (isOfNobody || its == key))
-                    return true;
-            }
-            return false;
-        }
-
         // made: whether it is a new function for this instance alone.
         internal Extern Find(Store store, Item wanted, Module module, out bool made)
         {
             made = true;
-            items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
+            string key = Key(wanted.Module, wanted.Name);
+            items.TryGetValue(key, out object found);
             if (
                 found is Host host
                 && wanted.Kind == ExternKind.Function
@@ -344,13 +325,26 @@ namespace PocketWasm
                 int says =
                     its != null ? (items.ContainsKey(its) ? 1 : 0)
                     : items.ContainsKey("?" + wanted.Module) ? NotThere
-                    : MissingFunctionsTrap || MayLack(store, module, wanted) ? 2
+                    : MissingFunctionsTrap ? 2
                     : 3;
+                if (says == 3)
+                {
+                    // What a module asks for may be missing. What it calls and never asks for, it needs.
+                    bool isOfNobody = IsOfNobody(wanted.Module, wanted.Name);
+                    // For each function that is missing. A list of the questions, made once, was 300 bytes more in the app.
+                    store.Spend(module.Imports.Length * 16L);
+                    foreach (Item one in module.Imports)
+                    {
+                        its = Asked(one);
+                        if (its != null && (isOfNobody || its == key))
+                            says = 2;
+                    }
+                }
                 if (says < 3)
                     return new Function(store, store.Intern(wanted.Function), null, call =>
                     {
                         if (says == 2)
-                            Fail.Unlinkable("nothing gives the function " + name + ". A plugin can ask for it first");
+                            Fail.Trap("nothing gives the function " + name + ". A plugin can ask for it first");
                         return says;
                     });
             }
