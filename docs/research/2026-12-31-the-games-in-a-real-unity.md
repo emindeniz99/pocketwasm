@@ -76,7 +76,7 @@ The empty one has the package and its ticks too, and no scene that uses it. Gzip
 
 ## Seen and left
 
-- **On the garden board the line in the corner lies over the button *New seed*.** Both can be read, but not well. A place at the upper edge would be free in all three games.
+- **On the garden board the line in the corner lies over the button *New seed*.** Both can be read, but not well. A place at the upper edge would be free in all three games. Repaired the same evening in 43f2d28a: [it covers nothing now](2026-12-31-the-games-in-a-real-unity/board-now.jpg), in any of the three.
 - The browser asks for `favicon.ico`, which is not there. It does no harm.
 
 ## What was not run
