@@ -277,6 +277,93 @@ public class Nobody : MonoBehaviour { }
 
 public class Never { }
 
+// As tween libraries have them: a setting gives the same motion back, so its type is one of the method.
+public class Motion
+{
+    public string Curve = "Linear";
+    public Action Ended;
+}
+
+public sealed class Scaling : Motion
+{
+    public float To;
+}
+
+public enum Curve
+{
+    Linear,
+    OutBack = 27,
+}
+
+public static class Motions
+{
+    public static Scaling Last;
+
+    public static Scaling Scale(Transform what, float to)
+    {
+        return Last = new Scaling { To = to };
+    }
+
+    public static T SetCurve<T>(this T motion, Curve curve)
+        where T : Motion
+    {
+        motion.Curve = curve.ToString();
+        return motion;
+    }
+
+    public static T OnEnd<T>(this T motion, Action then)
+        where T : Motion
+    {
+        motion.Ended += then;
+        return motion;
+    }
+}
+
+// As asset loaders have them. No line of this game calls one, so il2cpp made no code for any type.
+public static class Files
+{
+    public static async Task<T> Load<T>(string name)
+        where T : class
+    {
+        await Task.Yield();
+        return (typeof(T) == typeof(string) ? name : null) as T;
+    }
+
+    public static Task<T> Load<T>(int number)
+        where T : class
+    {
+        return Task.FromResult<T>(null);
+    }
+
+    public static T New<T>()
+        where T : new()
+    {
+        return new T();
+    }
+
+    public static List<T> Three<T>(T one)
+    {
+        return new List<T> { one, one, one };
+    }
+
+    public static string Sizes<T>(T one, T[] more)
+        where T : struct
+    {
+        return typeof(T).Name + " " + one.Equals(more[1]) + " " + more.Length;
+    }
+
+    public static T Least<T>(T a, T b)
+        where T : IComparable<T>
+    {
+        return a.CompareTo(b) < 0 ? a : b;
+    }
+
+    public static string Both<T, U>(T a, U b)
+    {
+        return typeof(T).Name + " " + typeof(U).Name + " " + a + " " + b;
+    }
+}
+
 public class Holder
 {
     public static Score Copy { get; set; }

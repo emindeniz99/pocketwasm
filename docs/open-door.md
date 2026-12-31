@@ -9,10 +9,10 @@ It is for what nobody foresaw. For what you do foresee, a method of the game is 
 | | Small | Large |
 |---|---|---|
 | reaches | public members of your own classes, components in the scene | also private members, UnityEngine, lists and dictionaries |
-| can also | | make objects, wait for a `Task` or a coroutine, hear events of C# |
+| can also | | make objects, call generic methods, wait for a `Task`, a coroutine or an operation of Unity, hear events of C# |
 | before the release | nothing, with *Managed Stripping Level* Minimal or Low | **a list, `link.xml`, of what stays of Unity.** What is not in it no plugin finds later |
-| in the app with Minimal, Unity's default | 16 KB | 52 KB, and 140 with the list |
-| with High | 15 KB, and 46 when your own code is kept | 53 KB, and 198 with the list |
+| in the app with Minimal, Unity's default | 16 KB | 54 KB, and 142 with the list |
+| with High | 15 KB, and 46 when your own code is kept | 55 KB, and 200 with the list |
 
 **Take the small one,** and give the game methods for waiting and for Unity. Take the large one when your events need what no method of the game gives, and somebody of your team looks after the list. A game that copies neither pays nothing.
 
@@ -73,12 +73,17 @@ call(player, 'add_LevelUp', up);
 | `make("UnityEngine.Color", 1, 0, 0)`, `array("string", ["a"])` | a new object, a new array |
 | `items(list)`, `list.setItem(0, put("a"))` | what is in an array, a list or a dictionary, up to 10,000 |
 | `callAll(thing, "TryTake", "key", 1)` | a method with `ref` or `out`: the result, then those |
-| `wait(thing)` | the end of a `Task` or of a coroutine that a method gave |
+| `callOf(files, "Load", "UnityEngine.Sprite", "shop")` | a generic method, `Load<Sprite>("shop")`, by the name of its type |
+| `wait(thing)` | the end of a `Task`, of a coroutine that a method gave, or of an operation of Unity, such as `call(scenes, "LoadSceneAsync", "arena")` |
 | `door.callback()` | goes where the game wants a function without a result and with up to two arguments, also to `add_LevelUp`. Each call of it is one answer for `wait` |
 
 - **Of several methods** the one that fits best is called, private ones too, and arguments with a default can be left out. Two that fit as well are an error.
 - **Close what no plugin shall touch:** `door.Closed.Add("Player.Token")` or `door.Closed.Add("Wallet")`. It holds for `get_Token` and the field behind it. A method of yours that gives the token is another way, and only you know it.
 - **Closed from the start:** files, processes, reflection, the network, `AndroidJavaObject`, `Application.OpenURL` and `Quit`. The list keeps accidents out. It is no wall against somebody who writes plugins to harm you.
-- **Generic methods, functions with a result and new lists** are not there.
+- **A generic method takes its type from the argument at its place.** So the settings of a tween need nothing more, for `SetEase<T>(T tween, Ease ease)` gives the tween back: `call(settings, 'SetEase', tween, 'OutBack')`. When no argument has the type, as in `Load<T>(string name)`, name it with `callOf`: a class, or `string`, `int`, `float`, `double`, `bool`, `object`.
+- **What `where` asks for is looked at,** and a type that does not fit is an error in words. IL2CPP does not look, and would write into the fields of another class. A `where` that names a generic type, such as `IComparable<T>`, is refused, and so is a method with two types when no arguments say both.
+- **Functions with a result and new lists** are not there. For a list that asks for its rows write a method with `[Guest]` that calls the script.
+
+Generic methods with classes, structs and numbers that no code of the game uses so ran as IL2CPP programs of Unity 6000.0 for x64 and ARM64: with Minimal and High, with *Faster (smaller) builds*, and without the checks as in WebGL. No phone has tried them, no older Unity, and no tween library itself, only methods of the same shape.
 
 Both doors [ran on an Android phone and an iPad](research/2026-12-31-new-names-and-open-doors-on-devices.md), with Minimal and with High. [What was measured](research/2026-12-28-the-open-door.md)

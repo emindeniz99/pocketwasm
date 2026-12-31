@@ -3,4 +3,5 @@ const make = (type, ...a) => door.make(type, a.map(put));
 const array = (type, list) => door.makeArray(type, list.map(put));
 const items = (thing, most = 1000) => thing.items(most).map(take);
 const callAll = (thing, method, ...a) => thing.callAll(method, a.map(put)).map(take);
+const callOf = (thing, method, type, ...a) => take(thing.callOf(method, type, a.map(put)));
 const wait = async thing => take(await thing.wait());

@@ -121,6 +121,30 @@ namespace UnityEngine
 
     public class Coroutine { }
 
+    // Unity's calls who listens too late at once.
+    public class AsyncOperation
+    {
+        Action<AsyncOperation> then;
+        public bool isDone { get; private set; }
+        public event Action<AsyncOperation> completed
+        {
+            add
+            {
+                if (isDone)
+                    value(this);
+                else
+                    then += value;
+            }
+            remove { then -= value; }
+        }
+
+        public void End()
+        {
+            isDone = true;
+            then?.Invoke(this);
+        }
+    }
+
     public class GameObject : Object
     {
         internal readonly List<Component> All = new List<Component>();
@@ -188,6 +212,12 @@ namespace UnityEngine.SceneManagement
         public static readonly List<GameObject> Roots = new List<GameObject>(),
             Kept = new List<GameObject>();
         public static int sceneCount => 1;
+        public static AsyncOperation Loading;
+
+        public static AsyncOperation LoadSceneAsync(string name)
+        {
+            return Loading = new AsyncOperation();
+        }
 
         public static Scene GetSceneAt(int i)
         {

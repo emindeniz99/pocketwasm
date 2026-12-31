@@ -208,6 +208,18 @@ static partial class Program
             "nothing to wait for"
         );
 
+        Generic(door, player);
+        Thing scenes = door.TypeOf("UnityEngine.SceneManagement.SceneManager"),
+            loads = scenes.Call("LoadSceneAsync", All(new object[] { "arena" })).Object;
+        var loaded = loads.Wait();
+        early = loaded.IsCompleted;
+        SceneManager.Loading.End();
+        t.Same(
+            "an operation of Unity, and one that has ended",
+            early + " " + Try(() => Say(loaded.Result.Object.Get("isDone")) + Say(loads.Wait().Result)),
+            "False True<object>"
+        );
+
         // Events of C#.
         Player.Me.Level = 7;
         Thing up = door.Callback(),
@@ -295,6 +307,118 @@ static partial class Program
         t.Same("the others", Get(player, "Title"), "'Knight'");
     }
 
+    static string Of(Thing o, string method, string type, params object[] a)
+    {
+        return Try(() => Say(o.CallOf(method, type, All(a))));
+    }
+
+    // Generic methods, whose type is that of an argument or named by the guest.
+    static void Generic(OpenDoor door, Thing player)
+    {
+        Thing motions = door.TypeOf("Motions"),
+            files = door.TypeOf("Files"),
+            shop = door.FindAt("Canvas/Shop"),
+            scale = motions.Call("Scale", All(new object[] { shop.Get("transform").Object, 2 })).Object,
+            end = door.Callback();
+        t.Same(
+            "settings of a motion",
+            Call(motions, "SetCurve", scale, "OutBack") + Get(scale, "Curve") + Call(motions, "OnEnd", scale, end),
+            "<object>'OutBack'<object>"
+        );
+        t.Same(
+            "the same motion comes back",
+            Try(() => Say(motions.Call("SetCurve", All(new object[] { scale, "Linear" })).Object.Get("To"))),
+            "2"
+        );
+        t.Same(
+            "its end",
+            Try(() =>
+            {
+                Motions.Last.Ended();
+                return end.Wait().IsCompleted + "";
+            }),
+            "True"
+        );
+        // il2cpp would take the player for a motion, and write into another field.
+        No("no motion", Call(motions, "SetCurve", player, "OutBack"), "generic");
+        No("no motion, named", Of(motions, "SetCurve", "Player", player, "OutBack"), "generic");
+        No("nothing for a motion", Call(motions, "SetCurve", null, "OutBack"), "generic");
+        t.Same("the class below stays as it is", Get(player, "Title") + Get(player, "Level"), "'Knight'200");
+
+        // Named by the guest.
+        var load = Try(() =>
+        {
+            var one = files.CallOf("Load", "string", All(new object[] { "shop" })).Object.Wait();
+            for (int i = 0; i < 400 && !one.IsCompleted; i++)
+                System.Threading.Thread.Sleep(5);
+            return Say(one.Result);
+        });
+        t.Same("a file of a type", load, "'shop'");
+        t.Same("the other method of that name", Of(files, "Load", "Player", 5), "<object>");
+        No("a struct where a class is wanted", Of(files, "Load", "Score", "shop"), "generic");
+        No("without its type", Call(files, "Load", "shop"), "callOf");
+        t.Same(
+            "a new one",
+            Try(() => Say(files.CallOf("New", "Player", new Value[0]).Object.Get("Title"))),
+            "'Knight'"
+        );
+        t.Same("a new struct", Try(() => Say(files.CallOf("New", "Score", new Value[0]).Object.Get("Points"))), "0");
+        No("one that cannot be new", Of(files, "New", "string"), "generic");
+        No("a static class", Of(files, "New", "Inventory"), "generic");
+        No("a method that is not generic", Of(player, "Rise", "int"), "no Rise");
+        No("two types", Of(files, "Both", "int", 1, 2), "generic");
+        No("a type that asks for another", Of(files, "Least", "int", 1, 2), "generic");
+
+        // Of structs and numbers that no code uses so.
+        Thing home = player.Get("Home").Object;
+        t.Same(
+            "a list of a struct",
+            Try(() => Items(files.Call("Three", All(new object[] { home })).Object)),
+            "<object> <object> <object>"
+        );
+        foreach (string type in new[] { "int", "double", "bool", "string", "object" })
+            t.Same(
+                "a list of " + type,
+                Try(() =>
+                    Items(
+                        files
+                            .CallOf(
+                                "Three",
+                                type,
+                                All(
+                                    new object[]
+                                    {
+                                        type == "bool" ? true
+                                        : type == "string" ? (object)"a"
+                                        : 7,
+                                    }
+                                )
+                            )
+                            .Object
+                    )
+                ),
+                type == "bool" ? "True True True"
+                    : type == "string" ? "'a' 'a' 'a'"
+                    : "7 7 7"
+            );
+        t.Same(
+            "an array of a number",
+            Of(files, "Sizes", "int", 3, door.MakeArray("int", All(new object[] { 1, 3 }))),
+            "'Int32 True 2'"
+        );
+        Thing score = door.Make("Score", new Value[0]);
+        t.Same(
+            "an array of a struct",
+            Of(files, "Sizes", "Score", score, door.MakeArray("Score", All(new object[] { score, score }))),
+            "'Score True 2'"
+        );
+        t.Same(
+            "two types of arguments",
+            Call(files, "Both", home, scale),
+            "'Vector3 Scaling UnityEngine.Vector3 Scaling'"
+        );
+    }
+
     static void LargeScripts(bool lua)
     {
         string of = lua ? ", Lua" : ", JavaScript";
@@ -318,6 +442,14 @@ static partial class Program
                 "local r = callAll(door.typeOf('Bag'), 'TryTake', 'key', 3) return tostring(r[1]) .. ',' .. r[2]"
             ),
             "true,7"
+        );
+        t.Same(
+            "a generic method" + of,
+            run(
+                "items(callOf(door.typeOf('Files'), 'Three', 'int', 4)).join()",
+                "return table.concat(items(callOf(door.typeOf('Files'), 'Three', 'int', 4)), ',')"
+            ),
+            "4,4,4"
         );
         if (lua)
             run("", "coroutine.wrap(function() set(P, 'Title', 'bought ' .. wait(call(P, 'Ask'))) end)()");

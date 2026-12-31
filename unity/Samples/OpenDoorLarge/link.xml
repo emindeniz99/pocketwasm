@@ -22,6 +22,7 @@
     <type fullname="UnityEngine.Events.UnityEvent" preserve="all"/>
     <type fullname="UnityEngine.SceneManagement.SceneManager" preserve="all"/>
     <type fullname="UnityEngine.SceneManagement.Scene" preserve="all"/>
+    <type fullname="UnityEngine.AsyncOperation" preserve="all"/>
   </assembly>
   <assembly fullname="UnityEngine.UIModule" ignoreIfUnreferenced="1">
     <type fullname="UnityEngine.Canvas" preserve="all"/>
