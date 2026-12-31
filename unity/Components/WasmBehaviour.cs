@@ -57,11 +57,13 @@ namespace PocketWasm
         )]
         public int HighestVersion;
 
-        [Tooltip("For Url: a download that takes longer is an error. 0: no limit")]
-        public int TimeoutSeconds = 60;
+        [Tooltip(
+            "For Url: a download that takes longer is an error, and so is one of which nothing has come after 30 seconds. 0: no limit"
+        )]
+        public int TimeoutSeconds = 300;
 
         [Tooltip("For Url: a file that is larger is an error")]
-        public float MaxDownloadMegabytes = 16;
+        public float MaxDownloadMegabytes = 64;
 
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
         [Tooltip(
@@ -641,6 +643,10 @@ namespace PocketWasm
         }
 
         UnityEngine.Networking.UnityWebRequest download;
+
+        // A network that swallows all, such as that of a hotel, is not worth the time that a large file may take.
+        const int SecondsToAnswer = 30;
+        double askedAt; // 0: it was given up
         bool isCut, // the last download failed
             isBack; // the app came back to the front while it ran
 
@@ -712,6 +718,7 @@ namespace PocketWasm
             var file = new Receiver { Most = (long)(MaxDownloadMegabytes * 1e6f) };
             var request = download = new UnityEngine.Networking.UnityWebRequest(Place, "GET", file, null);
             request.timeout = TimeoutSeconds;
+            askedAt = Time.realtimeSinceStartupAsDouble;
             // Another server is none that you chose.
             request.redirectLimit = 0;
             UnityEngine.Networking.UnityWebRequestAsyncOperation sent;
@@ -754,7 +761,12 @@ namespace PocketWasm
                 if (isBack)
                     Ask();
                 else
-                    Fail("load it", request.error + ": " + Place);
+                    Fail(
+                        "load it",
+                        (askedAt == 0 ? "nothing came in " + SecondsToAnswer + " seconds" : request.error)
+                            + ": "
+                            + Place
+                    );
                 return;
             }
             Module module = null;
@@ -1153,6 +1165,20 @@ namespace PocketWasm
 #endif
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
             Http.Update();
+#endif
+#if !WASM_NO_URL && (!UNITY_WEBGL || UNITY_EDITOR)
+            // Not in WebGL, where nobody has tried when the first byte is told.
+            if (
+                download != null
+                && download.downloadedBytes == 0
+                && TimeoutSeconds > 0
+                && askedAt > 0
+                && Time.realtimeSinceStartupAsDouble > askedAt + SecondsToAnswer
+            )
+            {
+                askedAt = 0;
+                download.Abort();
+            }
 #endif
             if (away != null || starting != null)
                 GoOnLoad();

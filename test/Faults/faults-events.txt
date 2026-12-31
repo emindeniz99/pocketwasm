@@ -120,6 +120,16 @@ samples/live-game/LivePlugins.cs
 < one.Line.millionSteps > 0
 > one.Line.millionSteps > 99
 
+limits: the plan does not say how large a file may be
+samples/live-game/LivePlugins.cs
+< plugin.MaxDownloadMegabytes = one.Line.downloadMegabytes;
+> ;
+
+limits: the plan does not say how long a download may take
+samples/live-game/LivePlugins.cs
+< plugin.TimeoutSeconds = one.Line.timeoutSeconds;
+> ;
+
 limits: the plan can only give more
 samples/live-game/LivePlugins.cs
 < plugin.MemoryMegabytes = one.Line.megabytes;

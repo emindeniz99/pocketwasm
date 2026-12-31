@@ -758,7 +758,7 @@ static class Program
         UnityEngine.Object.Destroy(b);
         Frames(3);
         Is("gone while it loads", b.Instance == null, true);
-        Is("a time for a download", UnityWebRequest.LastTimeout, 60);
+        Is("a time for a download", UnityWebRequest.LastTimeout, 300);
         Is("and no other server", UnityWebRequest.LastRedirects, 0);
         UnityWebRequest.Slow = true;
         UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[50000000];
@@ -776,9 +776,42 @@ static class Program
             "TrueError: WebAssembly: large.wasm: could not load it: it has more than 3 MB, the most that this component downloads: https://example.com/large.wasm"
         );
         UnityWebRequest.Slow = false;
+        UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[70000000];
         b = From(WasmSource.Url, "https://example.com/large.wasm");
         Frames(3);
-        Is("one that is too large and comes at once", Lines().Contains("it has more than 16 MB"), true);
+        Is("one that is too large and comes at once", Lines().Contains("it has more than 64 MB"), true);
+#if !UNITY_WEBGL || UNITY_EDITOR
+        // A network that swallows all, and one that is slow: 10 seconds pass in a frame.
+        Time.Step = 10;
+        UnityWebRequest.IsSilent = true;
+        b = From(WasmSource.Url, url);
+        Frames(3);
+        Is("nothing came yet", b.Error == null, true);
+        Frames(3);
+        Is(
+            "nothing came",
+            Lines(),
+            "Error: WebAssembly: plugin.wasm: could not load it: nothing came in 30 seconds: " + url
+        );
+        b = From(WasmSource.Url, url);
+        b.TimeoutSeconds = 0;
+        Frames(9);
+        Is("without a limit it waits", b.Error == null, true);
+        UnityEngine.Object.Destroy(b);
+        Frames(1);
+        UnityWebRequest.IsSilent = false;
+        UnityWebRequest.Slow = true;
+        UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[9000000];
+        b = From(WasmSource.Url, "https://example.com/large.wasm");
+        b.MemoryMegabytes = 1;
+        Frames(8);
+        Is("one that comes slowly is not given up", b.Error == null, true);
+        Frames(4);
+        Is("and is there in the end", Lines().Contains("nothing came"), false);
+        Is("and was read", b.Error != null, true);
+        UnityWebRequest.Slow = false;
+        Time.Step = 0.25f;
+#endif
 #if !WASM_NO_LOADER
 #if WASM_SIGNATURES
         string key = Key();

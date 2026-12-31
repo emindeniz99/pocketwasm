@@ -213,6 +213,10 @@ namespace LiveGame
                 plugin.MillionSteps = one.Line.millionSteps;
             if (one.Line.megabytes > 0)
                 plugin.MemoryMegabytes = one.Line.megabytes;
+            if (one.Line.downloadMegabytes > 0)
+                plugin.MaxDownloadMegabytes = one.Line.downloadMegabytes;
+            if (one.Line.timeoutSeconds > 0)
+                plugin.TimeoutSeconds = one.Line.timeoutSeconds;
             if (Reports.Length > 0)
             {
                 LastCalls calls = one.Calls = new LastCalls(Hidden);

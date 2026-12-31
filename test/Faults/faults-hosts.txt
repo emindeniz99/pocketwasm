@@ -389,3 +389,18 @@ unity: a plugin that broke is asked to save
 unity/Components/WasmBehaviour.cs
 < ReferenceEquals(Error, errorBefore)
 > true
+
+unity: a component waits for a network that swallows all
+unity/Components/WasmBehaviour.cs
+< askedAt = 0; download.Abort();
+> ;
+
+unity: a slow download is given up
+unity/Components/WasmBehaviour.cs
+< && download.downloadedBytes == 0
+> 
+
+unity: a download without a limit is given up
+unity/Components/WasmBehaviour.cs
+< && TimeoutSeconds > 0
+> 

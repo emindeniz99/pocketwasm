@@ -72,6 +72,8 @@ node samples/live-game/publish.mjs LIVE shop 5 shop.wasm --key key.pem     # ver
 node samples/live-game/publish.mjs LIVE shop --percent 10                  # and later 100
 node samples/live-game/publish.mjs LIVE shop --megabytes 8                 # it may use 8 MB, whatever your app says
 node samples/live-game/publish.mjs LIVE shop --million-steps 2             # and 2 million steps for a call
+node samples/live-game/publish.mjs LIVE shop --download-megabytes 100      # its file may have 100 MB
+node samples/live-game/publish.mjs LIVE shop --timeout-seconds 900         # and take 15 minutes on a slow network
 node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
 node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
 node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
@@ -85,7 +87,7 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 - **Your testers first:** copy the whole `LIVE` folder as `TEST`, publish there, give it `--percent 100`, and upload it beside the other, such as `https://example.com/test/1/`. In the game, set `Address` to it for your own accounts in an `Awake`, before the kit starts. Then publish the same file in `LIVE` for 1 percent. It has to be the whole folder: at its first start with the new address, a phone still asks for the version that it had.
 - **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
 - **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
-- **A later plugin may need more than your app allows,** and one that holds phones up less. `--megabytes` and `--million-steps` stand in the plan and count in place of *Memory Megabytes* and *Million Steps* of your `Prepare`, from the next start on; 0 takes them out again. Give them together with the new file: a version that failed twice on a phone is left alone there, also when it gets more later. Who holds your server can raise them, and there is no ceiling in the app: it is your server.
+- **A later plugin may need more than your app allows,** and one that holds phones up less. These four limits stand in the plan and count in place of *Memory Megabytes*, *Million Steps*, *Max Download Megabytes* and *Timeout Seconds* of your `Prepare`, from the next start on; 0 takes them out again. Give them together with the new file: a version that failed twice on a phone is left alone there, also when it gets more later. Who holds your server can raise them, and there is no ceiling in the app: it is your server.
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
 - **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
 

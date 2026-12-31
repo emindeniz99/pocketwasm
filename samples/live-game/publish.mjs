@@ -3,7 +3,7 @@
 //   node publish.mjs LIVE shop 5 shop.wasm [--percent 10] [--key key.pem]   a new version, for 1 of a hundred players when you do not say more
 //   node publish.mjs LIVE shop --percent 100                                the newest version, for more players. LIVE shop 5 --percent 100: that one
 //   node publish.mjs LIVE shop 6 old.wasm --only "app-2.1 ios" --percent 100    a version for these phones alone, and the others keep theirs. Words: app-VERSION, ios, android, web, other, and Words of LivePlugins
-//   node publish.mjs LIVE shop --megabytes 8 --million-steps 20                the limits of the newest version, in place of those in the app. 0: those of the app
+//   node publish.mjs LIVE shop --megabytes 8 --million-steps 20                the limits of the newest version, in place of those in the app. 0: those of the app. Also --download-megabytes and --timeout-seconds
 //   node publish.mjs LIVE shop --back                                       takes the newest version away: all have the one before
 //   node publish.mjs LIVE shop --off | --on                                 this plugin, for everybody
 //   node publish.mjs LIVE --off | --on                                      all plugins
@@ -17,8 +17,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const stop = (why) => { console.error(why); process.exit(1) }
-const { values, positionals: [live, name, version, module] } = parseArgs({ allowPositionals: true, options: { percent: { type: 'string' }, key: { type: 'string' }, only: { type: 'string' }, megabytes: { type: 'string' }, 'million-steps': { type: 'string' }, back: { type: 'boolean' }, off: { type: 'boolean' }, on: { type: 'boolean' } } })
-if (!live) stop('publish.mjs LIVE [NAME [VERSION FILE.wasm]] [--percent N] [--only WORDS] [--megabytes N] [--million-steps N] [--key KEY.pem] [--back] [--off] [--on]')
+const { values, positionals: [live, name, version, module] } = parseArgs({ allowPositionals: true, options: { percent: { type: 'string' }, key: { type: 'string' }, only: { type: 'string' }, megabytes: { type: 'string' }, 'million-steps': { type: 'string' }, 'download-megabytes': { type: 'string' }, 'timeout-seconds': { type: 'string' }, back: { type: 'boolean' }, off: { type: 'boolean' }, on: { type: 'boolean' } } })
+if (!live) stop('publish.mjs LIVE [NAME [VERSION FILE.wasm]] [--percent N] [--only WORDS] [--megabytes N] [--million-steps N] [--download-megabytes N] [--timeout-seconds N] [--key KEY.pem] [--back] [--off] [--on]')
 const file = path.join(live, 'live.json'), plan = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { live: 1, off: false, plugins: [] }
 if (plan.live !== 1) stop(`${file} is not from here. Somebody wrote {"off":true} at night? Put the file of before back, and go on from there`)
 const percent = Number(values.percent ?? 1)
@@ -26,11 +26,13 @@ if (!Number.isInteger(percent) || percent < 0 || percent > 100) stop('--percent 
 const only = values.only?.split(' ').filter(Boolean) ?? []
 if (values.only !== undefined && (!only.length || !module)) stop('--only belongs to a new version, and says for which phones it is: --only "app-2.1 ios"')
 // The limits that were named, for a line. A line has no 0.
-const limits = {}, megabytes = Number(values.megabytes ?? 0), millionSteps = Number(values['million-steps'] ?? 0)
-if (!Number.isInteger(megabytes) || megabytes < 0) stop('--megabytes is a whole number')
-if (!(millionSteps >= 0 && millionSteps < Infinity)) stop('--million-steps is a number')
-if (values.megabytes) limits.megabytes = megabytes || undefined
-if (values['million-steps']) limits.millionSteps = millionSteps || undefined
+const limits = {}, kinds = [['megabytes', 'megabytes', 'MB', 'whole '], ['million-steps', 'millionSteps', 'million steps', ''], ['download-megabytes', 'downloadMegabytes', 'MB to download', ''], ['timeout-seconds', 'timeoutSeconds', 'seconds for the download', 'whole ']]
+for (const [option, field, , whole] of kinds) {
+  if (!values[option]) continue
+  const number = Number(values[option])
+  if (!(number >= 0 && number < Infinity) || whole && !Number.isInteger(number)) stop(`--${option} is a ${whole}number`)
+  limits[field] = number || undefined
+}
 // What x wants and y does not.
 const lacks = (x, y) => (x.needs ?? []).filter(one => !y?.needs?.includes(one))
 const mine = name ? plan.plugins.filter(x => x.name === name) : [], others = plan.plugins.filter(x => x.name !== name)
@@ -55,7 +57,7 @@ if (module) {
   // The newest one, when nobody says which.
   const which = version ? mine.find(x => x.version === Number(version)) : mine[0]
   if (!which) stop(`the plan has no version ${version} of ${name}. A new one needs its .wasm file too`)
-  if (version && !values.percent && !Object.keys(limits).length) stop('what about this version? --percent N, --megabytes N or --million-steps N')
+  if (version && !values.percent && !Object.keys(limits).length) stop('what about this version? --percent N, or a limit such as --megabytes N')
   if (values.back && mine.length < 2) stop('there is no version before: --off takes the plugin away')
   if (values.back) lines = mine.slice(1)
   if (values.percent || Object.keys(limits).length) lines = mine.map(x => x === which ? { ...x, percent: values.percent ? percent : x.percent, ...limits } : x)
@@ -71,7 +73,7 @@ if (plan.off) console.log('ALL PLUGINS ARE OFF')
 plan.plugins.forEach((x, i, all) => {
   // A word is about the phone, and what has a blank is a function.
   const below = all[i + 1]?.name === x.name ? all[i + 1] : null, more = lacks(x, below), words = more.filter(one => !one.includes(' '))
-  const own = [x.megabytes && `${x.megabytes} MB`, x.millionSteps && `${x.millionSteps} million steps`].filter(Boolean)
+  const own = kinds.filter(([, field]) => x[field]).map(([, field, unit]) => `${x[field]} ${unit}`)
   console.log(`${x.name} ${x.version}: ${x.off ? 'OFF' : `${x.percent} percent`}${own.length ? `, with ${own.join(' and ')}` : ''}${words.length ? `, only for phones with ${words.join(' and ')}. The others have ${below ? 'version ' + below.version : 'no ' + x.name}`
     : more.length && below ? `. An app without ${more.join(', ')} has version ${below.version}` : ''}`)
 })

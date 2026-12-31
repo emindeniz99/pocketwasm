@@ -10,6 +10,7 @@ The component [WebAssembly](README.md#use) takes a module from the project, from
 
 **A module of a server stays on the device** under the name in *Signed Name*, also without a key. The next start does not ask the server and works without a network; a development build says so in the Console. Raise *Lowest Version* to get a newer module, and put that one on the server first: until it is there, nothing runs, and each start asks again. For that the file has to say its version, which `sign.mjs` writes into it, also without a key. The validator checks a file when
 it comes and not at each start. When the device has no room, the module runs, and the Console says that it was not kept.
+**So a number that stands in your app is the last one that its players get.** The class below has it in a field: set that from a file on your server before the component starts, or take [the kit](../docs/live-game.md), which has such a file and a switch.
 A kept module belongs to its server, all before the third slash of the address. So a phone that had the build for your test server asks the real one. An address that sends on to another one is an error.
 
 ```csharp Assets/Download.cs
@@ -19,6 +20,8 @@ using PocketWasm;
 public class Download : MonoBehaviour
 {
 	public string publicKey;    // the text behind "base64:" that sign.mjs prints
+	[Tooltip("A number that is fixed in the app means that the first download is the last one: read it from your server")]
+	public int lowestVersion = 2;
 
 	void Awake()
 	{
@@ -26,7 +29,7 @@ public class Download : MonoBehaviour
 		plugin.Source = WasmSource.Url;
 		plugin.Place = "https://example.com/coins.wasm";
 		plugin.SignedName = "coins";
-		plugin.LowestVersion = 2;
+		plugin.LowestVersion = lowestVersion;
 		plugin.PublicKey = publicKey;
 		plugin.FrameFunction = "update";
 		plugin.MillionSteps = 5;
@@ -36,7 +39,7 @@ public class Download : MonoBehaviour
 }
 ```
 
-A download ends in an error after *Timeout Seconds*, 60 at first, or above *Max Download Megabytes*, 16 at first. It ends without a word when its object goes, such as with the scene.
+A download ends in an error after *Timeout Seconds*, 300 at first, when nothing of it has come in 30 seconds, or above *Max Download Megabytes*, 64 at first. It ends without a word when its object goes, such as with the scene. The game plays on meanwhile: a download never holds up a frame.
 
 **To ask again,** call `Load()` of the component, such as from a button *Try again*. It starts from the front, also after an error, and what runs then ends. After a download that failed, the component also asks once each time when the app comes back to the front.
 

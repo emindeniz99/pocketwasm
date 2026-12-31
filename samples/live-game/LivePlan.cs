@@ -36,9 +36,11 @@ namespace LiveGame
         public int percent = 100;
         public bool off;
 
-        /// <summary>The limits for this version, in place of <c>MillionSteps</c> and <c>MemoryMegabytes</c> of your Prepare. 0: as Prepare says. Who can write the plan can raise them.</summary>
-        public float millionSteps;
-        public int megabytes;
+        /// <summary>The limits for this version, in place of <c>MillionSteps</c>, <c>MemoryMegabytes</c>, <c>MaxDownloadMegabytes</c> and <c>TimeoutSeconds</c> of your Prepare. 0: as Prepare says. Who can write the plan can raise them.</summary>
+        public float millionSteps,
+            downloadMegabytes;
+        public int megabytes,
+            timeoutSeconds;
 
         /// <summary>What an app has to have for this version: words of Module.Parts, and "game gift i:" for a function that the game gives. publish.mjs reads it out of the file. With --only also words of the phone: app-2.1, ios, android, web or other, and those of <c>LivePlugins.Words</c>. A later plan may name what this app has never heard of, and that is something it lacks.</summary>
         public string[] needs = new string[0];

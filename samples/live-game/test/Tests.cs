@@ -268,6 +268,8 @@ static class Tests
                 ("light", "--megabytes 0 --million-steps 0", "7"),
                 ("light", "--megabytes 1", "100"),
                 ("light", "--million-steps 0.5", "100"),
+                ("light", "--download-megabytes 0.00001", "100"),
+                ("light", "--download-megabytes 1", "7"),
             }
         )
         {
@@ -290,6 +292,12 @@ static class Tests
         );
         New(2, "good", "--megabytes 3");
         Is(
+            "all four",
+            Publish("shop --million-steps 2 --download-megabytes 100.5 --timeout-seconds 900"),
+            "shop 2: 1 percent, with 3 MB and 2 million steps and 100.5 MB to download and 900 seconds for the download, shop 1: 1 percent, with 6 MB and 2.5 million steps, only for phones with slow. The others have no shop"
+        );
+        Publish("shop --million-steps 0 --download-megabytes 0 --timeout-seconds 0");
+        Is(
             "that of a version",
             Publish("shop 1 --million-steps 9"),
             "shop 2: 1 percent, with 3 MB, shop 1: 1 percent, with 6 MB and 9 million steps, only for phones with slow. The others have no shop"
@@ -308,9 +316,19 @@ static class Tests
                 "--megabytes=-1",
                 "--million-steps=-1",
                 "--million-steps many",
+                "--download-megabytes=-1",
+                "--timeout-seconds 1.5",
             }
         )
             Is(no, Publish("shop " + no).Contains(" is a "), true);
+        // Of the last download: that of the plan has 10.
+        foreach (string more in new[] { "", "--timeout-seconds 900" })
+        {
+            Fresh();
+            New(1, "good", "--percent 100 " + more);
+            Start(2);
+            Is("seconds for a download " + more, UnityWebRequest.LastTimeout, more == "" ? 300 : 900);
+        }
     }
 
     // What the component tells a plugin by itself: docs/doors.md.
