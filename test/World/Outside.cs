@@ -406,6 +406,20 @@ struct Guid
     }
 }
 
+// All phones of a world are three hours before UTC, wherever the computer is that plays it.
+static class TimeZoneInfo
+{
+    public static readonly Zone Local = new Zone();
+
+    public sealed class Zone
+    {
+        public TimeSpan GetUtcOffset(DateTime at)
+        {
+            return TimeSpan.FromHours(3);
+        }
+    }
+}
+
 struct DateTime
 {
     System.DateTime d;
@@ -413,6 +427,11 @@ struct DateTime
     public DateTime(int year, int month, int day)
     {
         d = new System.DateTime(year, month, day);
+    }
+
+    public DateTime(long ticks, DateTimeKind kind)
+    {
+        d = new System.DateTime(ticks, kind);
     }
 
     public static DateTime UtcNow
