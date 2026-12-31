@@ -56,7 +56,7 @@ unity/windows.md | // behind the loading screen | test/Windows plays it
 unity/windows.md | PocketWasm.Samples.BuildWindows.Build | needs the editor of Unity; unity/unity-csc.sh compiles the class
 unity/windows.md | var file = new AssetBundleBuild | the same
 unity/script-games.md | live="node $WASM/tools/live/live.mjs" | test/ScriptGames/live.mjs plays each of these commands
-unity/script-games.md | stage.view(100, 100) | test/ScriptGames/Tests.cs plays the three games, which use all of these functions
+unity/script-games.md | stage.view(100, 100) | test/ScriptGames/Tests.cs plays the games, which use all of these functions
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
 unity/README.md | node unity/stage.mjs MyGame | the first thing that pages.py does
 tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh runs each of these

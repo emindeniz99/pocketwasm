@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run.sh [cost | play ADDRESS CODE]: the sample Script Games on the stand-in for Unity. Its games are played to a goal, scripts change and fail while they run, tools/live sends scripts over a real network, and the web page runs in Chromium when Playwright is there. A minute.
-# cost: calls, steps and time for each frame of the three games. play: a game without a window that tools/live can talk to, with the address and the code that it prints.
+# cost: calls, steps and time for each frame of the games. play: a game without a window that tools/live can talk to, with the address and the code that it prints.
 # Needs the SDK of .NET 10 and node.
 set -euo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac

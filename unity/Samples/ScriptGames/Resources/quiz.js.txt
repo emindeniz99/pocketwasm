@@ -1,0 +1,202 @@
+// Quiz: the owl asks, and the seconds run. Whoever sends this script writes the questions, and even new kinds of them.
+
+const SECONDS = 10         // for each question
+const ROUND = 8            // so many questions until the end
+const POINTS = 100         // for a right answer, and up to as many again for a fast one
+const STREAK = 50          // more for each right answer in a row before it
+
+// The owl asks them in this order: the question, the right answer, then the wrong ones.
+// birds, sum and stars are functions, further below. A list of texts could not bring a new kind of question into an app, and a script can.
+const QUESTIONS = [
+  ['Who has three hearts?', 'An octopus', 'A horse', 'A shark'],
+  birds,
+  ['Which ocean is the largest?', 'The Pacific', 'The Atlantic', 'The Arctic'],
+  ['Which metal is liquid in a warm room?', 'Mercury', 'Silver', 'Tin'],
+  sum,
+  ['Where do polar bears live?', 'In the north', 'In the south', 'In both'],
+  stars,
+  ['Which star is the closest to us?', 'The Sun', 'The North Star', 'Sirius'],
+  ['How many legs has a spider?', '8', '6', '10'],
+  birds,
+  ['On which planet is a day about as long as ours?', 'Mars', 'Jupiter', 'Venus'],
+  sum,
+  ['Which of these birds cannot fly?', 'The penguin', 'The swan', 'The parrot'],
+  stars,
+  ['How many minutes has a day?', '1440', '2400', '1000'],
+  ['Who becomes a butterfly?', 'A caterpillar', 'A worm', 'A snail'],
+]
+
+// n is a number by chance, and it stays the same until the question is over.
+function birds(n) {
+  const many = 4 + n % 4
+  for (let i = 0; i < many; i++) {
+    const y = 4 + (i % 3 - 1) * 8
+    stage.path(draw('bird', -52 - i * 13, y, 10), [70, y], 26 + n * i % 5)
+  }
+  return ['How many birds fly by?', many, many + 1, many - 1]
+}
+
+function sum(n) {
+  const a = 6 + n % 7, b = 3 + n % 6
+  return [a + ' × ' + b + ' = ?', a * b, a * b + a, a * b - b]
+}
+
+function stars(n) {
+  for (let i = 0; i < 3; i++) stage.turn(draw('star', i * 22 - 9, 4, 17, 'yellow'), i === n % 3 ? 900 : -900, SECONDS + 2)
+  const names = ['The left one', 'The middle one', 'The right one']
+  return ['Which star turns the other way?', names[n % 3], names[(n + 1) % 3], names[(n + 2) % 3]]
+}
+
+stage.view(90, 128, '#3b3a6d')
+
+// The owl, the glad owl and a bird. A letter is a colour, a capital one is darker, a dot is a hole.
+const pictures = `
+  n..........n n..........n ............
+  nnn......nnn nnn......nnn ............
+  nnnnnnnnnnnn nnnnnnnnnnnn .cc.........
+  nwwwwnnwwwwn nwwwwnnwwwwn .cccc.......
+  nwwkwnnwkwwn nwkkwnnwkkwn ..cccc..ccc.
+  nwkkwnnwkkwn nkwwknnkwwkn ...ccccccckc
+  nwwwwoowwwwn nwwwwoowwwwn cccccccccccc
+  nnnnnoonnnnn nnnnnoonnnnn .cccccccccoo
+  NnwnwnnwnwnN NnwnwnnwnwnN ..cccccccc..
+  NNnwnwwnwnNN NNnwnwwnwnNN ....ccccc...
+  .NNnnnnnnNN. .NNnnnnnnNN. ............
+  ...oo..oo... ...oo..oo... ............`.trim().split('\n').map(line => line.trim().split(' '))
+const picture = (name, column) => { stage.picture(name, pictures.map(rows => rows[column])); return name }
+picture('bird', 2)
+
+const left = () => Math.max(0, SECONDS - state.used)
+const chance = () => Math.floor(Math.random() * 1000)
+
+// What stays when you change this script: which question, how much of its time is gone, and what the player has done.
+function start(at = 0) {
+  state = { at, n: chance(), used: 0, wait: 0, results: [], score: 0, streak: 0 }
+}
+
+let scoreText, streakText, owl, dots = [], clock = [], buttons = [], drawn = []
+
+// All that is on the screen, from state alone. The host calls it after start and after each change.
+function build() {
+  scoreText = stage.text('', -22, 54, 7, 'yellow')
+  streakText = stage.text('', 25, 54, 6, 'orange')
+  stage.add('box', 0, 29, 86, 24)
+  owl = stage.add(picture('owl', 0), 0, 4, 20)
+  stage.layer(owl, 1)
+  count()
+  show()
+}
+
+function count() {
+  stage.count(scoreText, state.score, 0.5, 'Points ')
+  stage.label(streakText, state.streak > 1 ? state.streak + ' in a row' : '')
+  dots.forEach(dot => stage.remove(dot))
+  dots = Array.from({ length: ROUND }, (_, i) => {
+    const look = !(i in state.results) ? 'circle' : state.results[i] ? 'star' : 'ring'
+    return stage.add(look, (i - (ROUND - 1) / 2) * 7, 45, look === 'star' ? 6 : 3.5, 0, look === 'star' ? 'yellow' : 'gray')
+  })
+}
+
+// What goes with the question.
+function keep(id) {
+  drawn.push(id)
+  return id
+}
+const draw = (look, x, y, size, color = 'white') => keep(stage.add(look, x, y, size, 0, color))
+
+function say(words) {
+  const lines = words.replace(/(.{1,20})( |$)/g, '$1\n').trim()      // 20 letters in a line at most
+  keep(stage.text(lines, 0, 29, Math.min(8, 19 / lines.split('\n').length), '#3b3a6d'))
+}
+
+// The next question, or the end.
+function show() {
+  drawn.forEach(old => stage.remove(old, 0.1))
+  drawn = []
+  if (state.results.length >= ROUND) return end()
+  const one = QUESTIONS[state.at % QUESTIONS.length]
+  const [question, ...answers] = typeof one === 'function' ? one(state.n) : one
+  picture('owl', 0)
+  stage.move(owl, drawn.length > 0 ? -33 : 0, 4, 0.3, 'over')      // makes room for what the question has drawn
+  say(question)
+  const high = 46 / answers.length
+  buttons = answers.map((answer, i) => {
+    const place = (i + state.n) % answers.length
+    const id = keep(stage.button(String(answer), 0, -16 - (place + 0.5) * high, 84, high - 2, '#6366d9'))
+    stage.scale(id, 0.6)
+    stage.scale(id, 1, 0.25 + place * 0.1)
+    return id
+  })
+  // A part of the clock for each second. Those that are still there stay.
+  const wide = 84 / SECONDS
+  for (let i = clock.length; i < left(); i++) clock.push(stage.add('box', (i + 0.5) * wide - 42, -11, wide - 1, 3, i < 3 ? 'red' : 'yellow'))
+}
+
+function frame(seconds) {
+  if (state.wait > 0) {
+    state.wait -= seconds
+    if (state.wait <= 0) next()
+  } else if (state.results.length < ROUND) {
+    state.used += seconds
+    if (clock.length > Math.ceil(left())) {
+      stage.remove(clock.pop(), 0.3)
+      if (clock.length < 3) stage.sound(700, 700, 0.06, 'square')
+    }
+    if (left() === 0) choose(-1)
+  }
+}
+
+// Which answer. 0 is the right one, and -1 is none in time.
+function choose(i) {
+  const isRight = i === 0, y = stage.place(buttons[0])[1]
+  buttons.forEach((id, k) => {
+    stage.paint(id, k === 0 ? 'green' : k === i ? 'red' : '#4a4984')
+    stage.scale(id, k === 0 ? 1.04 : 0.9, 0.2)
+  })
+  state.wait = isRight ? 1.1 : 2.2
+  state.results.push(isRight)
+  if (isRight) {
+    const won = POINTS + Math.round(POINTS * left() / SECONDS) + STREAK * state.streak++
+    state.score += won
+    picture('owl', 1)
+    stage.scale(owl, 1.4)
+    stage.scale(owl, 1, 0.5)
+    stage.burst(0, y, 'yellow', 10 + 4 * state.streak)
+    stage.rise('+' + won, 0, y + 8, 'yellow', 11)
+    stage.sound(400 + 60 * state.streak, 900 + 120 * state.streak, 0.2)
+  } else {
+    state.streak = 0
+    stage.turn(owl, 25)
+    stage.turn(owl, 0, 0.8)
+    stage.shake(3)
+    stage.sound(220, 90, 0.3, 'saw')
+    if (i < 0) stage.rise('Time is up', 0, 4, 'red', 11)
+  }
+  count()
+}
+
+function next() {
+  Object.assign(state, { at: state.at + 1, n: chance(), used: 0 })
+  show()
+}
+
+function end() {
+  const right = state.results.filter(Boolean).length, best = Math.max(state.score, Number(stage.load('best')))
+  stage.save('best', String(best))
+  while (clock.length > 0) stage.remove(clock.pop(), 0.3)
+  say(right + ' of ' + state.results.length + ' are right')
+  picture('owl', right > state.results.length / 2 ? 1 : 0)
+  stage.move(owl, 0, 4, 0.3, 'over')
+  stage.count(keep(stage.text('', 0, -19, 13, 'yellow')), state.score, 1.5)
+  keep(stage.text(best > state.score ? 'Your best: ' + best : 'Your best round', 0, -33, 6))
+  keep(stage.button('Play again', 0, -51, 64, 17, 'green'))
+  stage.sound(300, 1200, 0.5)
+}
+
+function touch(what, x, y, thing) {
+  if (what !== 'press' || state.wait > 0) return
+  if (state.results.length < ROUND) return choose(buttons.indexOf(thing))
+  start(state.at)
+  count()
+  show()
+}

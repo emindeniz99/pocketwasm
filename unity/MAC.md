@@ -126,7 +126,7 @@ Import the sample *Script games*. In a new scene put *Script Games* and *Live Li
 **3. For the browser.** *File > Build Profiles > Web*, the scene, no *Development Build*, *Publishing Settings > Compression Format: Gzip* with *Decompression Fallback*, *Build* into `~/script-games/web`. Then `npx serve ~/script-games/web`, or `python3 -m http.server -d ~/script-games/web 8000`, and in Chrome, Firefox and Safari:
 
 1. The build has no error about `ScriptGamesTell` or `WebGLInput`.
-2. Three tabs, and the arena on the right. Writing into the text works, and the hero does not run from it.
+2. Five tabs, and the arena on the right. Writing into the text works, and the hero does not run from it.
 3. A changed number shows in the game after half a second.
 4. *Write an endless loop*: red words below, and the game plays on. *Change back*, and it is green.
 5. The time below, with and without the box *the browser runs the scripts*. Write both down for each game and browser: no real build has said it yet.
@@ -135,7 +135,7 @@ Import the sample *Script games*. In a new scene put *Script Games* and *Live Li
 8. `node tools/page/build.mjs -o out/page --game ~/script-games/web`, and that folder on a server: *Games made of scripts* opens the page, and the way back works.
 9. Sounds come after the first click. The size of `Build` with and without the sample.
 
-**4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for the three games, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. What does the line in the corner say: 60, 90, 120? On an iPhone with 120 once with *Enable ProMotion Support* and once without. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
+**4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for each game, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. What does the line in the corner say: 60, 90, 120? On an iPhone with 120 once with *Enable ProMotion Support* and once without. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
 
 **5. A release** of the same scene: `serve --lan` hears nothing of it, and `strings` of the app finds no `X-Live-Sum`.
 

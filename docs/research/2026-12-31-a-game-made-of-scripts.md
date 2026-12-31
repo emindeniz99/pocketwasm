@@ -135,3 +135,26 @@ On .NET 10 with 4 cores that had a load of 10 to 20, so times are rough and step
 ### How it was tested
 
 `test/ScriptGames/run.sh`, twenty seconds, also a part of `test/check.sh guests`: 88 to 90 checks on the stand-in, 33 of `tools/live` with a real server and a game in another process, 28 of the page in Chromium with a game that only answers. A wrong code, no code, a message sent twice, a command from another address, and a stranger's server under the address of the PC all get nothing. Ten faults planted by hand, such as a sum that nobody compares or a world that is not put back, were noticed; one of them, the script from before after two stops, only after its test was written anew. `unity/check.sh` is green with it. `unity/Trial/check.sh` was not run: only its C# was compiled.
+
+## Two more games, the same evening
+
+`weather.lua` is three in a row: 278 lines, 13 of them pictures. `quiz.js` asks questions against the clock: 202 lines. **The 29 functions were enough again.** The quiz shows what a script does and a list of texts cannot: three of its questions are functions that draw, so a new kind of question comes from a server without a new app.
+
+`run.sh cost`, on .NET with a load of 8, three runs. The arena stands beside them from the same runs. A pull or an answer comes each second.
+
+| | Arena, wave 10 | Weather | Quiz |
+|---|---:|---:|---:|
+| Steps of `frame()`, mean | 16,000 | 3,600 to 4,800 | 2,700 |
+| the most in one frame | 61,000 to 73,000 | 85,000 to 114,000 | 100,000 to 108,000 |
+| The script in a frame, in the middle | 0.07 to 0.09 ms | 0.02 ms | 0.01 ms |
+| 99 of 100 frames below | 0.3 ms | 0.4 ms | 0.1 ms |
+
+- **The mean is a quarter of the arena's, and the busiest frame is half as much again.** It is the frame in which a row goes, or in which a new question comes. The first version took up to 410,000 steps in one frame. Now one column falls in a frame, the hand looks at one place in a frame, and rows are looked for only where one begins. No phone has measured them.
+- **How hard it is:** a program that pulls any row won the first level in 33 to 39 of 40 games, and one that asks for 30 pieces in 15 of 40. One that looks for the wanted kind won that one in 28 of 40.
+- **It found a fault of the script by playing:** with six kinds a board without a move was mixed anew in each frame.
+- **Tried in the Unity build of the demo page,** in Chromium on Linux with fingers of the browser, by the text field of the page. No real phone yet.
+
+What the stage could do better, and neither game waits for it:
+
+1. **What the finger pulls goes behind its neighbour** when that one was made later. The garden has the same. The script cannot help it, for nobody tells it that a pull began.
+2. **`count` with 0 seconds shows the number of before.** The games take 0.1.
