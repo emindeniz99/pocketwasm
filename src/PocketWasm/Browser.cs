@@ -64,7 +64,7 @@ namespace PocketWasm
 #else
         /// <summary>From now on the browser runs the instances that you make of the module. False when it cannot, and then the module is interpreted. Always false outside of a browser.</summary>
         /// <param name="why">For the log: why not.</param>
-        public static bool Use(Module module, out string why)
+        public static bool TryUse(Module module, out string why)
         {
             why = "this is no browser";
             return false;
