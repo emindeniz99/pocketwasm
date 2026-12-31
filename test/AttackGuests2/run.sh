@@ -3,6 +3,8 @@
 # ONLY: names, files, plug, js, lua, python, crowd, chaos, two, many, update, component, scene, money, accident, week, release, joined or partners. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; out="$cache/attack-guests2"; mkdir -p "$out/modules" "$out/rust/src"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+# What one version of rustc built, another one refuses.
+rust="$out/rust/target-$(rustc -vV | cksum | cut -d" " -f1)"
 . "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server" PYRIGHT="$tools/tools/pyright/package/index.js"
 want() { [ -z "${ONLY:-}" ] || [ "$ONLY" = "$1" ]; }
 build() { dotnet build "$here/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1" > "$out/$1.txt" || { grep -m 5 error "$out/$1.txt" | sort -u >&2; exit 1; }; }
@@ -14,8 +16,6 @@ if want names || want files; then
 fi
 if want files; then
   { [ -f "$TSC" ] && [ -f "$LUALS" ] && [ -f "$PYRIGHT" ]; } || "$here/../Guests/types/run.sh" >&2 || exit 1
-  # What one version of rustc built, another one refuses.
-  rust="$out/rust/target-$(rustc -vV | cksum | cut -d" " -f1)"
   printf '[package]\nname = "w"\nversion = "0.1.0"\nedition = "2021"\n[lib]\n[dependencies]\nwit-bindgen = { version = "=0.58.0", default-features = false, features = ["macros", "realloc", "bitflags"] }\n' > "$out/rust/Cargo.toml"; : > "$out/rust/src/lib.rs"
   CARGO_TARGET_DIR="$rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$out/rust/Cargo.toml" 2> "$out/cargo.txt" || { cat "$out/cargo.txt" >&2; exit 1; }
   WIT_RLIB="$(find "$rust/wasm32-unknown-unknown" -name 'libwit_bindgen-*.rlib' | head -1)"; WIT_LIBS="$(find "$rust" -name '*.rlib' -o -name '*.so' | xargs -n1 dirname | sort -u | tr '\n' ' ')"; export WIT_RLIB WIT_LIBS
