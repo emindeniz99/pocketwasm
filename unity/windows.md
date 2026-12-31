@@ -128,7 +128,7 @@ BuildPipeline.BuildAssetBundles("out/windows/web", new[] { file }, BuildAssetBun
 
 ## What it costs
 
-- **67 KB** of code in the app, zipped, beside the 308 KB of QuickJS or the 108 of Lua. `link.xml` keeps more of Unity UI.
+- **67 KB** of code in the app, zipped, beside the 300 KB of QuickJS or the 108 of Lua. `link.xml` keeps more of Unity UI.
 - **A window with 100 texts and pictures** is two calls, `open` and `fill`, and 49,000 steps of JavaScript or 34,000 of Lua. A cheap phone does 20 million in about half a second, so this is a thousandth of a second or two. With a call for each part it is 100 calls and two to four times the steps.
 - **A movement** is one call. After that the script does nothing until the end.
 

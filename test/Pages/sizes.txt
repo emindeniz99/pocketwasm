@@ -14,11 +14,11 @@ plugins/extism/README.md | `Extism.cs` adds 8 KB | bench/glue.sh
 plugins/files/README.md | In a game that does not use `System.IO` at all it adds 10 KB more | bench/own-files.sh
 tools/to-csharp/README.md | All of QuickJS adds more than 1 MB | the page says how
 unity/settings.md | which adds 24 KB to a WebGL build | docs/research/2026-12-27-the-size-in-webgl.md
-unity/first-script.md | It runs the scripts and adds 308 KB to the game | gzip -9 of plugins/guests/engines/quickjs.wasm
+unity/first-script.md | It runs the scripts and adds 300 KB to the game | gzip -9 of plugins/guests/engines/quickjs.wasm
 unity/settings.md | Then the app is 550 to 620 KB smaller | docs/sizes.md: UnityWebRequest, with the C++ of Unity behind it, in an APK
 docs/repairs.md | The first marked function, in a game that has scripts | docs/research/2026-12-28-repairs.md
 docs/sql.md | and up to 18 KB in the app | commit 086c58624, docs/research/2026-12-28-sql-for-guests.md there
 docs/open-door.md | in the app with Minimal, Unity's default | test/OpenDoor/size.sh
-unity/windows.md | of code in the app, zipped, beside the 308 KB of QuickJS | docs/research/2026-12-31-windows-from-a-server.md, and gzip -9 of the files in plugins/guests/engines
+unity/windows.md | of code in the app, zipped, beside the 300 KB of QuickJS | docs/research/2026-12-31-windows-from-a-server.md, and gzip -9 of the files in plugins/guests/engines
 unity/windows.md | Import TMP Essential Resources*, | 563 KB more in an APK of 18.24 MB, Unity 6000.6 with High, built twice on a Mac on 2026-12-31
 unity/windows.md | The file keeps the usual parts of Unity UI, | docs/research/2026-12-31-windows-in-a-real-unity.md, APKs with High of three versions of Unity

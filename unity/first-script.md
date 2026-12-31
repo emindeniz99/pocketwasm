@@ -5,7 +5,7 @@ A script in JavaScript, Lua or Python uses a class of your game. You need no com
 You need the package in your project: [Install](README.md#install).
 
 1. **Turn it on:** *Edit > Project Settings > WebAssembly*, tick *One class for all guests*, *Apply*. Do this first: without it the Console says `The type or namespace name 'Guest' could not be found`.
-2. **The engine is in the package:** `quickjs.wasm`, in the Project window below *Packages > WebAssembly > Engines*. It runs the scripts and adds 308 KB to the game, zipped.
+2. **The engine is in the package:** `quickjs.wasm`, in the Project window below *Packages > WebAssembly > Engines*. It runs the scripts and adds 300 KB to the game, zipped. `quickjs-fast.wasm` beside it is for scripts that fill a good part of each frame: [when it is worth it](../docs/script-host.md#the-faster-quickjs).
 3. **Write the class.** Scripts can use its public members, and nothing else of your game:
 
 ```csharp Assets/ShopGame.cs

@@ -117,7 +117,7 @@ buttons.onPress("buy", on(function(name) print(name .. " was pressed") end))
 ```
 
 - **It has to be there from the first day.** A method that takes no number and gives no `Task` can report nothing later, and no download changes that.
-- **One press costs about 30 µs** on a cheap phone. A drag that calls a function of the script by its name costs 10.
+- **One press costs about 50 µs** on a cheap phone. A drag that calls a function of the script by its name costs 10.
 - **`off` when a window closes,** or its functions and all that they hold stay.
 - **`Call` throws** when the function has a mistake: catch the `ScriptError` where your button calls. Behind a stop the script has forgotten the numbers since `Checkpoint()`, and `fire` does nothing for them.
 
@@ -244,13 +244,13 @@ An engine reads scripts anew at each start of the game, and it cannot do that in
 
 | Five scripts in JavaScript, 455 KB | As text | In a file that has started |
 |---|---:|---:|
-| the start and the scripts, a cheap phone, calculated | 0.7 to 0.9 s | not tried there |
-| the same on a PC, .NET | 236 ms | 1 ms |
+| the start and the scripts, a cheap phone, calculated | 0.8 to 0.9 s | not tried there |
+| the same on a PC, .NET | 262 ms | 1 ms |
 | to read and check the file there | 6 ms | 7 ms |
-| the download, with Brotli | 258 KB for the engine once, 123 KB for the scripts | 692 KB, and again for each new version |
+| the download, with Brotli | 251 KB for the engine once, 123 KB for the scripts | 673 KB, and again for each new version |
 | memory of the engine | 3.1 MB | 3.1 MB, and the file of 2.8 MB beside it |
 
-100 KB of JavaScript take 0.2 to 0.3 seconds of that phone, 100 KB of Lua 0.2. Below that send text. [How it was measured](research/2026-12-31-scripts-of-a-whole-game.md)
+100 KB of JavaScript take 0.2 to 0.4 seconds of that phone, 100 KB of Lua 0.2. Below that send text. [How it was measured](research/2026-12-31-scripts-of-a-whole-game.md)
 
 1. **For each app that you release** write down what its classes are, in a test or in the editor, and keep the file:
 
@@ -286,9 +286,9 @@ For new scripts, for another account or another language you need no new app and
 
 | Rows with eight fields, as JSON | 1,000, 112 KB | 5,000, 578 KB | 25,000, 3 MB |
 |---|---:|---:|---:|
-| to read it | 0.2 s | 0.9 s | 4.6 s |
+| to read it | 0.2 s | 1.1 s | 5.6 s |
 | memory | 0.8 MB | 3.7 MB | 19 MB |
-| one collection of all that is forgotten | 9 ms | 41 ms | 0.2 s |
+| one collection of all that is forgotten | 9 ms | 40 ms | 0.2 s |
 | the worst of 20,000 frames that make 40 circles each | 29 ms | 0.2 s | 0.8 s |
 
 **QuickJS collects all at once,** in one frame, when its memory has grown by half. It needs that only for circles, things that point at each other: 20,000 frames without them had no such moment. Lua reads as slowly and collects in small steps, 19 ms at worst.
@@ -303,17 +303,32 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org, with [three lines of ours](../plugins/guests/lua.patch) | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
-| File | 813 KB, 308 zipped | 276 KB, 108 zipped | 8,621 KB, 2,994 zipped |
+| Engine | QuickJS-ng 0.19.0 from its source, no line of it changed. [A faster one](#the-faster-quickjs) lies beside it | Lua 5.5.1 from lua.org, with [three lines of ours](../plugins/guests/lua.patch) | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
+| File | 788 KB, 300 zipped | 276 KB, 108 zipped | 8,621 KB, 2,994 zipped |
 | Parts of the core that it needs | none | none | none |
-| Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
+| Read, then started, on a PC | 8 and 4 ms | 4 and 2 ms | 41 and 14 ms |
 | Memory that it writes at its start | 0.4 MB | 0.1 MB | 6.3 MB |
-| Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
+| Nine small games, geometric mean of their times | 55 ms, 45 with the faster one | 22 ms | 41 ms |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
 
 **They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, set `scripts.Clock`. `Date` is UTC on each device. What time it is where the player is, only your game can say: `MinutesFromUtc` of [Phone.cs](../unity/Samples/JavaScript/Phone.cs). An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
+
+### The faster QuickJS
+
+**`quickjs.wasm` is the engine that its makers test,** and what you get when you choose nothing. `quickjs-fast.wasm` has [two changes of ours](../plugins/guests/quickjs.patch) in its source: small objects keep their list of fields for the next one, and `f(...list)` needs no iterator. **Take it when your scripts work in most frames and make thousands of small objects there.** For events, windows and rules the original is enough: a frame at 120 a second has 8.3 ms, and the scripts of our sample game *Arena* need 0.2 of them with either.
+
+| On a Moto G Play, calculated | Original | Fast |
+|---|---:|---:|
+| a frame of *Arena*; its longest one | 0.2; 0.9 ms | 0.2; 0.8 ms |
+| `hero.heal(1)` | 8 µs | 8 µs |
+| a record with three fields into C# | 70 µs | 50 µs |
+| nine small games, the mean of a whole run | 250 ms | 205 ms |
+| the one of them that makes many small objects | 330 ms | 235 ms |
+| the one that calls with `...` | 710 ms | 360 ms |
+
+Both files have the same functions, so your app takes either, also one that is out already, and your server can send the other one later. A saved start is made anew then. **Which one runs?** `scripts.Run("console.engine")` gives `QuickJS-ng 0.19.0, the original` or `QuickJS-ng 0.19.0, fast: changed by quickjs.patch`. Put it into the report of a fault. [What was measured, and what the fast one no longer has](research/2026-12-31-the-original-quickjs.md)
 
 ## How fast scripts are
 
@@ -323,23 +338,23 @@ The busy functions of the engines as C# of the game were [tried, and are not in 
 
 | One call from a script, IL2CPP on a PC | JavaScript | Lua |
 |---|---:|---:|
-| two numbers there, one back | 0.83 µs | 1.6 µs |
-| a short text there and back | 1.7 µs | 1.9 µs |
-| read a property | 0.65 µs | 0.88 µs |
-| a record with three fields there | 9.0 µs | 6.6 µs |
-| C# calls a function of the script | 1.7 µs | 3.2 µs |
+| two numbers there, one back | 1.0 µs | 1.8 µs |
+| a short text there and back | 2.1 µs | 2.1 µs |
+| read a property | 0.82 µs | 0.96 µs |
+| a record with three fields there | 15 µs, 11 with the faster one | 6.5 µs |
+| C# calls a function of the script | 1.9 µs | 3.6 µs |
 
-A record costs as much as four to eleven calls with numbers, for each field crosses with its name. In a loop, give numbers.
+A record costs as much as four to fifteen calls with numbers, for each field crosses with its name. In a loop, give numbers.
 
-**Keep objects of the game in a variable.** `game.hero.heal(1)` is three calls: the script fetches `hero`, calls `heal`, and gives `hero` back. On a Moto G Play that line takes 20 µs, and `hero.heal(1)` 6 to 8.
+**Keep objects of the game in a variable.** `game.hero.heal(1)` is three calls: the script fetches `hero`, calls `heal`, and gives `hero` back. On a Moto G Play that line takes some 22 µs, and `hero.heal(1)` 7 to 9.
 
 | A window with 100 parts opens, JavaScript on that phone, calculated | |
 |---|---:|
 | text, picture, place and visible for each, the parts kept from the first time | 4 ms |
-| the same, each part fetched anew, with a function for its press | 9 ms |
+| the same, each part fetched anew, with a function for its press | 10 ms |
 | `setTexts(texts)`: 100 texts in one call | 2 ms |
-| a list that asks the script for the 12 rows in sight | 0.6 ms |
-| 200 numbers as a list; as the bytes of a `Float32Array` | 0.25 ms; 13 µs |
+| a list that asks the script for the 12 rows in sight | 0.7 ms |
+| 200 numbers as a list; as the bytes of a `Float32Array` | 0.25 ms; 14 µs |
 
 A frame at 60 a second has 16.7 ms, and Unity's own work for a window comes on top. For what moves, tell your game once where it goes and how long it takes, and do not call it in each frame.
 

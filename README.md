@@ -17,7 +17,7 @@ Such a file is a program in WebAssembly and ends in `.wasm`. Compilers of Rust, 
 
 | | |
 |---|---|
-| **Download** | adds 67 to 73 KB to a game's download with its validator, 241 to 249 KB with every part. The validator looks at each file before it runs. [Each part](#what-it-runs-and-what-each-part-adds). A script engine is a file beside it that a server can give, zipped 279 KB for JavaScript and 107 for Lua |
+| **Download** | adds 67 to 73 KB to a game's download with its validator, 241 to 249 KB with every part. The validator looks at each file before it runs. [Each part](#what-it-runs-and-what-each-part-adds). A script engine is a file beside it that a server can give, zipped 300 KB for JavaScript and 108 for Lua |
 | **Speed** | it interprets, so it is for events, rules and small work, not for heavy work in each frame. The plugin of the sample *Orbit*, which moves a cube, takes 0.035 ms of a frame on a Moto G Play 2024. A program in C takes 1.6 times as long as on [wasm3](https://github.com/wasm3/wasm3), an interpreter in C, and a script in QuickJS 1.3 times. [Numbers](docs/research/2026-12-27-speed.md) |
 | **Risk** | begun on 2026-12-25. There is no release, and no finished game uses it. [Versions 0.x can break your C#](docs/new-version.md#what-a-version-may-change), and not the plugins on your server. It ran on one Android phone, one iPad, for two minutes on an iPhone, and in browsers. It passes all official tests of WebAssembly 3.0 that are about the binary format, 64,201 of them. Saving, calls that wait and the loader were [checked in every order of events](proof/README.md). Nobody from outside has attacked it yet: [SECURITY.md](SECURITY.md) |
 | **Money** | none, MIT licence |
