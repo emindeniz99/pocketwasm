@@ -30,7 +30,6 @@ public class Download : MonoBehaviour
 		plugin.PublicKey = publicKey;
 		plugin.FrameFunction = "update";
 		plugin.MillionSteps = 5;
-		plugin.MillionStepsPerFrame = 1;
 		plugin.MemoryMegabytes = 4;
 		plugin.Imports.Add("game", "show", "iif:", c => { Debug.Log(c.Text(0) + ": " + c.Float(2)); return 0; });
 	}

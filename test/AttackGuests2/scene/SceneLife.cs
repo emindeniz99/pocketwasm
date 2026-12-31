@@ -155,7 +155,7 @@ public class SceneLife : MonoBehaviour
             SceneManager.SetActiveScene(scene);
             // Half of them end in the middle of a long call.
             WasmBehaviour b = Make("plugin", i % 2 == 0 ? "frame" : "long");
-            b.MillionStepsPerFrame = 1;
+            b.MillisecondsPerFrame = 0.5f;
             yield return null;
             yield return null;
             errors += b.Error == null ? 0 : 1;
@@ -220,7 +220,7 @@ public class SceneLife : MonoBehaviour
     IEnumerator Off()
     {
         WasmBehaviour b = Make("off", "long");
-        b.MillionStepsPerFrame = 1;
+        b.MillisecondsPerFrame = 0.5f;
         for (int i = 0; i < 3; i++)
             yield return null;
         b.gameObject.SetActive(false);
@@ -376,7 +376,7 @@ public class SceneLife : MonoBehaviour
             Last last = before ? o.AddComponent<Last>() : null;
             WasmBehaviour b = WasmBehaviour.Create(o, Asset());
             b.FrameFunction = frame;
-            b.MillionStepsPerFrame = 1;
+            b.MillisecondsPerFrame = 0.5f;
             Functions(b);
             last = last ?? o.AddComponent<Last>();
             last.Plugin = b;

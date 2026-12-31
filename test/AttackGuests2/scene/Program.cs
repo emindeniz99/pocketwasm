@@ -270,7 +270,7 @@ static class Program
             c = Url("kept"),
             d = WasmBehaviour.Create(new GameObject("d"), file);
         a.FrameFunction = "long";
-        a.MillionStepsPerFrame = 1;
+        a.MillisecondsPerFrame = 0.5f;
         Functions(a);
         Functions(b);
         Frames(3);

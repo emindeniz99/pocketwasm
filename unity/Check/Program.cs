@@ -467,7 +467,7 @@ static class Program
         Is("and soon", watch.ElapsedMilliseconds < 3000, true);
         Is("the next call has new steps", b.Call("loop", 100000) != 0, true);
         b = Make("test", "forever");
-        b.MillionStepsPerFrame = 1;
+        b.MillisecondsPerFrame = 0.0001f; // one piece of 20,000 steps
 #if !WASM_NO_PAUSE
         // To look into the module while it runs.
         b.Started += x => x.Instance.Store.AnyOrder = true;
@@ -479,15 +479,15 @@ static class Program
         Frames(4);
         long then = b.Call("frames");
         Is(
-            "it goes on for a million steps in each frame",
-            first > 25000 && first <= 1000000 && then > first * 2 && then < first * 6 ? "" : first + " " + then,
+            "it goes on for one piece in each frame",
+            first > 500 && first <= 20000 && then > first * 2 && then < first * 6 ? "" : first + " " + then,
             ""
         );
         b = Make("test", "forever");
-        b.MillionStepsPerFrame = 1;
-        b.MillionSteps = 5;
+        b.MillisecondsPerFrame = 0.0001f;
+        b.MillionSteps = 0.1f;
         Frames(4);
-        Is("a call of five million steps goes on in the fifth frame", Lines(), "");
+        Is("a call of 100,000 steps goes on in the fifth frame", Lines(), "");
         Frames(3);
         Is(
             "and an endless one ends there",
@@ -500,7 +500,7 @@ static class Program
         Is("the module can be called", b.Call("loop", 1000) != 0, true);
         // A call of the game does not come into the middle of one for a frame, which could stand in malloc.
         b = Make("test", "frame_long");
-        b.MillionStepsPerFrame = 0.1f;
+        b.MillisecondsPerFrame = 0.0001f;
         Frames(2);
         Execution mine = b.Instance.Begin("loop", 100000);
         Is("a call that a game makes itself waits", mine.IsWaiting && !mine.Run(1000), true);
@@ -510,7 +510,7 @@ static class Program
         long done = b.Call("frames");
         Is("the function goes on with the next frame", done > 2 && done < 60 ? Lines() : done + "", "");
         b = Make("test", "forever");
-        b.MillionStepsPerFrame = 1;
+        b.MillisecondsPerFrame = 0.0001f;
         b.MillionSteps = 3;
         Frames(2);
         Is("a call after an endless one", b.Call("loop", 1000) != 0, true);
@@ -521,6 +521,24 @@ static class Program
         );
         Frames(2);
         Is("in one line", Lines(), "");
+        // The time, and not the steps: a slow phone draws its frames too.
+        b = Make("test", "forever");
+        b.MillisecondsPerFrame = 20;
+        Frames(1);
+        watch.Restart();
+        Frames(3);
+        Is("three frames of 20 ms", watch.ElapsedMilliseconds >= 60 && watch.ElapsedMilliseconds < 600, true);
+        Is("and no error", Lines(), "");
+        // 0: the game waits for the whole call.
+        b = Make("test", "frame_long");
+        b.MillisecondsPerFrame = 0;
+        Frames(10);
+        Is("0 milliseconds: all in one frame", b.Call("frames"), 10L);
+        b = Make("test", "forever");
+        b.MillisecondsPerFrame = 0;
+        b.MillionSteps = 3;
+        Frames(1);
+        Is("and an endless one ends in it", Lines().Contains("one call took more than Million Steps"), true);
 #else
         string said = Lines();
         Is(
@@ -1021,7 +1039,7 @@ static class Program
         UnityWebRequest.Server[url] = file(7);
         three = new GameObject().AddComponent<WasmBehaviour>();
         (three.Source, three.Place, three.SignedName) = (WasmSource.Url, url, "event");
-        (three.FrameFunction, three.MillionStepsPerFrame) = ("frame", 0.1f);
+        (three.FrameFunction, three.MillisecondsPerFrame) = ("frame", 0.0001f);
         three.Imports.Add("game", "seen", ":", c => 0);
         Frames(4);
         Is(
@@ -1640,7 +1658,6 @@ static class Program
             return 1;
         });
         b.FrameFunction = "again";
-        b.MillionStepsPerFrame = 1;
         Frames(2);
         // The rest of the call of before is gone with its instance.
         Is("from its own call for a frame", calls + " " + b.Error, "2 ");
@@ -1970,7 +1987,7 @@ static class Program
 #if !WASM_NO_PAUSE
         // The same, and the other one does not start. The rest of the call is gone with its module.
         one = Make("calls", "again");
-        one.MillionStepsPerFrame = 0.001f;
+        one.MillisecondsPerFrame = 0.0001f;
         one.Imports.Add("game", "ask", ":i", c =>
         {
             one.StartFunction = "none";

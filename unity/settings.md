@@ -14,7 +14,7 @@
 | Field | At first | What it limits |
 |---|---:|---|
 | Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together. An error that names `Limits.Fuel` means this field |
-| Million Steps Per Frame | 20 | what the frame function takes of one frame. A call that needs more goes on in the next one |
+| Milliseconds Per Frame | 2 | what the frame function may take of a frame, and all calls with `Begin` together as much again. A call that needs more goes on in the next frame. 0: each call runs to its end in one frame, and the game waits for it |
 | Start Milliseconds Per Frame | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps* counts for all frames together |
 | Memory Megabytes | 64 | the memory of the module, with what the engine keeps of it |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |

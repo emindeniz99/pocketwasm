@@ -86,7 +86,7 @@ With the tick *Saved states*, which a new project does not have, `b.Instance.Sav
 b.Make = (module, imports, store) => Instance.FromState(state, module, imports, store);
 ```
 
-A call of *Frame Function* that needs more than *Million Steps Per Frame* goes on in the next frame, and the function is called again after its end, with the seconds since the last call. The game draws and plays meanwhile. `Call` of the
+A call of *Frame Function* that needs more than *Milliseconds Per Frame*, 2 at first, goes on in the next frame, and the function is called again after its end, with the seconds since the last call. The game draws and plays meanwhile. `Call` of the
 component still ends in an error at its limit. For a call of your own that takes several frames, use `Begin` of the component:
 
 ```csharp

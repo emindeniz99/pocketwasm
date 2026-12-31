@@ -115,7 +115,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | What | The player | The team | What to do |
 |---|---|---|---|
 | The plugin breaks, at its start or in a frame | has the version before, in the same start | a report `Trap` with the function | `--back`, repair, publish the next number |
-| It never ends | waits as long as *Million Steps* takes, then the same | `Limit, out of fuel` | the same |
+| It never ends | at its start waits as long as *Million Steps* takes, then the same. In a frame the game plays on meanwhile, and the end comes later: lower *Million Steps* brings it sooner | `Limit, out of fuel` | the same |
 | It takes all memory | the same | `Trap` | the same, or raise *Memory Megabytes* |
 | It fails when the game calls it | your price without the plugin for a moment, then the version before | a report, because your class calls `Failed` | the same |
 | It fails a second time on this phone | does not meet that version any more | nothing new | nothing: a new number is tried again |

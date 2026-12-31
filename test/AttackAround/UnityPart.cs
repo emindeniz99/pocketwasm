@@ -234,7 +234,7 @@ static class UnityPart
         );
         t.Same("the asset is as it was", bytes.SequenceEqual(file.Bytes), true);
         a = Make(file, "forever");
-        a.MillionStepsPerFrame = 1;
+        a.MillisecondsPerFrame = 0.5f;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         Frames(100);
         t.Check(
@@ -254,7 +254,7 @@ static class UnityPart
         t.Check(
             "what a module prints in a frame has an end",
             lines < 1000,
-            lines + " calls of Debug.Log in one frame, with the usual 20 million steps"
+            lines + " calls of Debug.Log in one frame, with the usual 2 milliseconds"
         );
         foreach (string where in new[] { "start", "frame" })
         {
@@ -322,7 +322,7 @@ static class UnityPart
         b.Imports.Add("game", "wait", "i:i", c => wait == null ? 0 : wait(c))
             .Add("game", "back", "i:i", c => back == null ? 0 : back(c));
         b.FrameFunction = frame;
-        b.MillionStepsPerFrame = 1;
+        b.MillisecondsPerFrame = 0.5f;
         return b;
     }
 

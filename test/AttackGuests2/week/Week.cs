@@ -283,9 +283,8 @@ static class Program
             (string what, Action<WasmBehaviour> set) in new (string, Action<WasmBehaviour>)[]
             {
                 ("Million Steps 0", b => b.MillionSteps = 0),
-                ("Million Steps Per Frame 0", b => b.MillionStepsPerFrame = 0),
-                ("Million Steps Per Frame -1", b => b.MillionStepsPerFrame = -1),
                 ("Milliseconds Per Frame 0", b => b.MillisecondsPerFrame = 0),
+                ("Milliseconds Per Frame -1", b => b.MillisecondsPerFrame = -1),
                 ("Megabytes 0", b => b.MemoryMegabytes = 0),
                 ("Lines Per Frame 0", b => b.LinesPerFrame = 0),
             }
