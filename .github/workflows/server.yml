@@ -1,0 +1,78 @@
+# The Worker that runs scripts of the demo page a second time, by hand: Actions > server > Run workflow. It takes main when check is green there, builds the engine, plays all cases, and puts the Worker of samples/server/worker on Cloudflare in the place of the one before. docs/publish-server.md says what to make first, and how to switch it off again.
+name: server
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: server
+
+jobs:
+  build:
+    name: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: read # whether check is green
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: check is green for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+          [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
+      # No cache: what another run left there would be in the Worker.
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.11.4
+          install_args: node dotnet pnpm
+          cache: false
+      # It stops when the file is not the one of tools/server/engine.sum.
+      - run: tools/server/publish.sh try
+        env:
+          OUT: ${{ runner.temp }}/server
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: engine
+          path: ${{ runner.temp }}/server/engine.wasm
+          if-no-files-found: error
+          retention-days: 1
+
+  # Alone with the token. Of the repository it runs nothing: wrangler, in the version of the lock file, sends the files.
+  publish:
+    name: publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    environment: cloudflare
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.11.4
+          install_args: node pnpm
+          cache: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: engine
+          path: samples/server/worker
+      - run: |
+          (cd samples/server/worker && sha256sum -c ../../../tools/server/engine.sum)
+          pnpm --dir samples/server/worker install --frozen-lockfile
+      - run: pnpm --dir samples/server/worker exec wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: "false"
+          WRANGLER_HIDE_BANNER: "true"

@@ -50,7 +50,10 @@ jobs:
           unzip -q "$RUNNER_TEMP/games.zip" -d "$RUNNER_TEMP/games"
           # Unity copies it as it is, so a change of the look needs no new build.
           cp "unity/Samples/ScriptGames/WebPage~/style.css" "$RUNNER_TEMP/games/"
-      - run: node tools/page/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games"
+      # SERVER is a variable of the repository, and there only when the Worker is online: docs/publish-server.md.
+      - run: node tools/page/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games" ${SERVER:+--server "$SERVER"}
+        env:
+          SERVER: ${{ vars.SERVER }}
       - run: node tools/page/test.mjs "$RUNNER_TEMP/page"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

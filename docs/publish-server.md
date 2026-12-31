@@ -1,0 +1,56 @@
+# Publish the server of the page
+
+For the maintainer. [The demo page](publish-page.md) can run a script a second time on a server and show both results beside each other. The server is [a Worker of Cloudflare](../samples/server/worker/README.md). **Nothing of it is online until you do this,** and until then the page has no button for it.
+
+## What it costs
+
+| | Free plan | Paid plan |
+|---|---|---|
+| price | nothing | 5 dollars a month for the account |
+| requests | 100,000 a day, then none until midnight UTC | 10 million a month, then 0.30 dollars a million |
+| processor time | 10 ms for each request | 30 million ms a month, then 0.02 dollars a million |
+| what fits | scripts with at most 500,000 steps: all examples of the page | 20 million steps, and events with many tests |
+| **at most** | **nothing, whatever happens** | **no fixed limit by itself:** set one, below |
+
+[Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) and [limits](https://developers.cloudflare.com/workers/platform/limits/), read on 2026-12-31. **Begin with the free plan.** The settings in the repository are for it.
+
+**On the paid plan somebody can run up a bill.** A million requests with 20 million steps each, the worst that one can ask, cost about 3 dollars. One address may ask 30 times a minute in each place of Cloudflare, and somebody can have many addresses. So set [a spending limit](https://developers.cloudflare.com/workers/platform/spend-management/), such as 5 dollars: *Billing > Spend Management*. It stops all Workers of the account, and it is not exact.
+
+## Once
+
+1. **An account** at [dash.cloudflare.com](https://dash.cloudflare.com), best one that has nothing else in it: the right in step 3 is for all its Workers.
+2. **An address:** open *Workers & Pages* once and choose the name in front of `workers.dev`. Without it the first publishing stops.
+3. **A token:** *Manage Account > Account API tokens > Create Token*, a custom one with a single right: **Account, Workers Scripts, Edit**. Only for this account, and with an end in some weeks. Cloudflare's template *Edit Cloudflare Workers* has eight rights, and seven of them are not needed here.
+4. **On GitHub:** *Settings > Environments*, a new one with the name `cloudflare`. *Deployment branches and tags*: only `main`. In it a secret `CLOUDFLARE_API_TOKEN`, and a variable `CLOUDFLARE_ACCOUNT_ID`, which stands on the page *Workers & Pages*.
+
+## Publish
+
+1. *Actions > server > Run workflow*, on `main`, when `check` is green there. It builds the engine, plays all cases, and publishes. It never runs by itself.
+2. It stops with *engine.sum has another one*? Then the engine changed since somebody tested it: [three steps](../tools/server/README.md#build-it).
+3. The address stands at the end of the job *publish*, `https://pocketwasm.NAME.workers.dev`. **Play the cases there,** some minutes: `node tools/server/test/test.mjs out/server --worker https://pocketwasm.NAME.workers.dev`. Nobody has tried a real one yet.
+4. **The button:** *Settings > Secrets and variables > Actions > Variables*, a variable `SERVER` with this address and nothing behind it. Then publish [the page](publish-page.md#publish) again.
+
+**From a terminal** in place of the workflow, on Linux:
+
+```sh
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... tools/server/publish.sh
+```
+
+`tools/server/publish.sh try` does all but the last step and needs no token.
+
+## The paid plan
+
+In [wrangler.jsonc](../samples/server/worker/wrangler.jsonc) set `STEPS` to `20000000`, take `limits` out of the comment, and publish again: a Worker keeps the limit of the plan that it was published in.
+
+## Switch it off
+
+| You want | |
+|---|---|
+| no button on the page | delete the variable `SERVER`, publish the page again |
+| no server, at once | in Cloudflare *Workers & Pages > pocketwasm > Settings > Domains & Routes*, at `workers.dev` *Disable*. The button then says that the server gave no answer |
+| no server at all | the same place, *Delete*. Or `pnpm --dir samples/server/worker exec wrangler delete` with the token |
+| nobody publishes any more | delete the token in Cloudflare |
+
+## What the server sees
+
+The script that a visitor sends, and the address of the visitor, for the limit of 30 a minute. The Worker keeps neither, and its logs are off in `wrangler.jsonc`. Cloudflare sees both, as it does for each page that it serves.

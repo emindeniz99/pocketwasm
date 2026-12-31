@@ -30,6 +30,10 @@ The page links to [three games](../unity/script-games.md) that Unity built. **Th
 4. Write the sum into `tools/page/games.sum`: `sha256sum games.zip > tools/page/games.sum`, on a Mac `shasum -a 256`. Commit it. The workflow takes no other file.
 5. Publish as above.
 
+## The button for a server
+
+*Run it on a server too* is on the page as soon as the variable `SERVER` of the repository has the address of a Worker: [publish-server.md](publish-server.md).
+
 ## Take it back
 
 | You want | |
