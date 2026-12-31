@@ -30,7 +30,7 @@ export function tries(text: string): string {
     else if (name === "pay") { state = "waits"; try { pays(Number(rest)); state = "ok" } catch (e) { state = (e as Error).message } return state }
     else if (name === "has") return String(has(rest))
     else if (name === "version") return String(hostVersion())
-    else if (name === "facts") { const f = facts(); return `${f.language} ${f.days}` }
+    else if (name === "facts") { const f = facts(); return `${f.language} ${f.days} ${f.minutesFromUtc}` }
     else if (name === "group") return String(group(rest, 4))
     else if (name === "open") return String(openScreen(rest, "a"))
     else if (name === "track") for (let i = 0; i < 40; i++) track("t", JSON.parse(rest) as Fact[])

@@ -234,7 +234,7 @@ A plugin of a later day can use what your game gives today. Go through this list
 - [ ] **The next frame:** [`nextFrame`](script-host.md#a-script-that-has-much-to-do), some ten lines. A long script takes breaks with it, and no download can bring it later. Compiled plugins need nothing: the engine pauses them by itself.
 - [ ] **Your server:** a request over the connection that the game has, with the player's session. If you have a connection that stays open, `send` and `received` too.
 - [ ] **Numbers for you:** send a name and some values to your analytics.
-- [ ] **The phone:** language, battery, network, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these six for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
+- [ ] **The phone:** language, battery, network, the player's time zone, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these seven for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
 - [ ] **One function with a name and a text,** such as `ask(name, json)`, which today answers "unknown". An app that you update later can put something behind it, and plugins can ask for it without a new type.
 - [ ] **What nobody foresees:** [the open door](open-door.md), a file to copy, lets plugins and scripts of your own team find each class of the game by its name, for 16 KB. The large one also reaches Unity and waits, for 140, and its list has to be right before the release.
 

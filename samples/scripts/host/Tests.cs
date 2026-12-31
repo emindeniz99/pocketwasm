@@ -744,7 +744,7 @@ static class Tests
             Same("has " + one, Do("has " + one), "true");
         foreach (string one in new[] { "fly", "showView.video", "happened.rain", "pay.tabs", "" })
             Same("has not " + one, Do("has " + one), "false");
-        Same("facts", Do("facts"), "tr 3");
+        Same("facts", Do("facts"), "tr 3 180");
         Same("a place", Do("open levels") + Do("open moon"), "truefalse");
         e.Game.Look();
         Same(

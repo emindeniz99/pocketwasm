@@ -3136,6 +3136,16 @@ static class Program
             phone.Substring(phone.IndexOf(" | ") + 3) + " | " + GUIUtility.systemCopyBuffer,
             "Turkish,0.5,mobile | opens https://example.com | no tel:1 | no http://example.com | no  https://example.com | no null | a code"
         );
+        Environment.SetEnvironmentVariable("TZ", "America/New_York");
+        TimeZoneInfo.ClearCachedData();
+        string zone = play(
+            "game.log([Date.UTC(2026, 6, 2), Date.UTC(2026, 11, 2)].map(at => phone.minutesFromUtc(at)).join()); try { phone.minutesFromUtc(1e18) } catch { game.log('no such time') }"
+        );
+        Is(
+            "the player's time in July and December",
+            zone.Substring(zone.IndexOf(" | ")),
+            " | -240,-300 | no such time"
+        );
         UnityEngine.Application.internetReachability = NetworkReachability.NotReachable;
         Is("no network", play("game.log(phone.network)").EndsWith(" | none"), true);
         UnityEngine.Application.internetReachability = NetworkReachability.ReachableViaLocalAreaNetwork;

@@ -27,6 +27,9 @@ namespace EventSample
             platform = "other",
             app = "";
         public int days;
+
+        /// <summary>So many minutes the player's clock is ahead of UTC now: 180 in Istanbul. 0 when the game does not know.</summary>
+        public int minutesFromUtc;
     }
 
     [Serializable]

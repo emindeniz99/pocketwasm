@@ -182,6 +182,7 @@ namespace EventSample
                 platform = "android",
                 app = "2.1.0",
                 days = 3,
+                minutesFromUtc = 180,
             };
         public string Player { get; set; }
         public string Secret { get; set; } = "only-the-team-knows-this";

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- UnityGame and UnityEvents as a game copies them, on the stand-in for Unity of test/AttackAround. samples/scripts/host/run.sh runs it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);WASM_SIGNATURES;UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER</DefineConstants>
+    <NoWarn>$(NoWarn);0649;0067;0169;0414;0618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs;../../src/PocketWasm/*.cs;../AttackAround/HostStub.cs;../../tools/scripts/csharp/*.cs;../../samples/scripts/host/Event*.cs;../../samples/scripts/host/UnityGame.cs;../../samples/scripts/host/UnityEvents.cs" />
+  </ItemGroup>
+</Project>

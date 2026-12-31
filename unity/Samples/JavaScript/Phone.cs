@@ -23,6 +23,13 @@ namespace PocketWasm.Samples
             : Application.internetReachability == NetworkReachability.ReachableViaCarrierDataNetwork ? "mobile"
             : "wifi";
 
+        /// <summary>So many minutes the player's clock is ahead of UTC at this moment, in milliseconds since 1970: -240 in New York in July, and -300 in December. <c>Date</c> of a script is UTC on each device.</summary>
+        public int MinutesFromUtc(double at) =>
+            (int)
+                TimeZoneInfo
+                    .Local.GetUtcOffset(new DateTime(621355968000000000 + (long)(at * 10000), DateTimeKind.Utc))
+                    .TotalMinutes;
+
         /// <summary>Opens the browser. Only https, for other addresses start other apps.</summary>
         public void Open(string address)
         {
