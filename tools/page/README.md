@@ -25,6 +25,10 @@ Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet
 - **Limits:** 20 million steps at first, which the visitor can change, and 64 MB. *Stop* ends a long run and starts the engine anew.
 - **Licences** of all parts are in `licences.txt`. Leave it in the folder.
 
+## The same on a server
+
+`--server https://ADDRESS` gives the page a button more, *Run it on a server too*. It sends the script to [the Worker](../../samples/server/worker/README.md) at that address, runs it in the browser with the same limits, clock and seed, and shows both beside each other: equal or not, line by line, and the time of each. The page may ask this address and no other. **Without the option nothing of it is in the page.** All of it is in `page/server.js`, and [the test of the server](../server/README.md#test-it) presses the button. [How to publish the server](../../docs/publish-server.md).
+
 ## Games made of scripts
 
 `--game FOLDER` copies a WebGL build into the folder `game`, and the page has a link to its `index.html`. The build of the sample [Script games](../../unity/script-games.md#on-a-web-page) has a page of its own: three games, each with its script beside it.
