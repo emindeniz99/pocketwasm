@@ -119,3 +119,12 @@ docs/open-door.md | What only the large door can | test/OpenDoor/run.sh runs it:
 docs/module-store-instance.md | plugin.wasm ──► Module | a picture; the example behind it is played
 tools/run/README.md | $ dotnet run -c Release | tools/run/test/run.sh asks the same and more
 tools/release/nuget/README.md | using PocketWasm; | the program of docs/net.md, shorter. tools/release/release.sh runs one with the package
+docs/publish-server.md | CLOUDFLARE_API_TOKEN=... | needs an account at Cloudflare; publish.sh try does all before the last step
+samples/server/worker/README.md | tools/server/build.sh out/server && cp | tools/server/publish.sh try does the same
+samples/server/worker/README.md | curl http://127.0.0.1:8787/ -d | tools/server/test/test.mjs asks the Worker so
+samples/server/worker/README.md | {"prints":["Ada"] | the answer to that, copied by hand on 2026-12-31
+samples/server/worker/README.md | curl http://127.0.0.1:8787/claim | tools/server/test/worker.mjs asks for the same claims
+samples/server/worker/README.md | GAME=path/to/Game.cs | tried by hand on 2026-12-31, with another class
+tools/server/README.md | tools/server/build.sh out/server | takes a minute and 250 MB; long.yml builds it once a week
+tools/server/README.md | pnpm --dir tools/scripts install | long.yml runs this test once a week
+tools/server/README.md | {"language":"js","name" | two lines to read: pocketwasm.mjs writes such ones

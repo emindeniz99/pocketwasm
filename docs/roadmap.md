@@ -20,20 +20,20 @@ The game and its server shall give the same answer to the same plugin, event or 
 The steps:
 
 1. **The trial is done, and it runs in all three:** Java, Node and the program that Cloudflare runs Workers with. One file of 3.3 MB, 1.2 zipped, and 26 questions gave the same bytes as in .NET. An event with its tests takes about 15 ms in Node and below a second in Java. [The numbers, and what is risky](research/2026-12-31-the-engine-as-one-file.md).
-2. **One list of cases for all.** Each platform plays it, and each answer has to be that of PocketWasm in a game. The engines that Java and Node have themselves play it too, as a second opinion.
-3. **An example to copy for each:** Java, Node, Cloudflare Workers and .NET, with plugins, events in TypeScript, JavaScript and Lua.
+2. **One list of cases for all.** [It is there](../tools/server/test/cases.mjs), and .NET, the Worker and the page give the same bytes for its 110 cases. Java is next. Each platform plays it, and each answer has to be that of PocketWasm in a game. The engines that Java and Node have themselves play it too, as a second opinion.
+3. **An example to copy for each:** Java, Node, Cloudflare Workers and .NET, with plugins, events in TypeScript, JavaScript and Lua. [The one for Cloudflare](../samples/server/worker/README.md) is there, for scripts and events.
 4. **Packages** on Maven and npm about a month later. Other languages when somebody asks.
 
 ## A page to try it
 
 The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them. [The maintainer publishes it](publish-page.md). Still to come:
 
-- A plugin that runs on a Worker too, with both answers side by side.
+- **A script that runs on a Worker too, with both answers side by side,** is built and waits for [its publishing](publish-server.md). A plugin could follow.
 - **A small Unity game in the browser with this engine, and its script beside it.** Change a line, and the game changes at once. Write an endless loop, and the game plays on. [The game and its page](../unity/script-games.md) are written; [a Mac has to build them](../unity/MAC.md#the-games-made-of-scripts).
 - **A better editor beside the games,** which have a plain field for text now: suggestions from the types of `stage`, a game in TypeScript, a link that carries a changed game, and Monaco, the editor of VS Code, as a switch. It loads only when somebody chooses it, on phones and tablets too.
 - **A second one for events only:** the panel writes an offer, and the game beside it shows it.
 
-The page itself is plain files, on GitHub Pages at first. The Worker comes later.
+The page itself is plain files, on GitHub Pages at first.
 
 ## Tools for who writes scripts and plugins
 

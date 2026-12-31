@@ -27,7 +27,7 @@ curl http://127.0.0.1:8787/ -d '{"language": "lua", "script": "print(game.player
 ```
 
 ```json
-{"prints":["Ada"],"text":"0.30000000000000004","result":0.30000000000000004,"steps":90291,"kilobytes":863,"clock":1798747194082,"seed":-1583010172,"limit":500000,"megabytes":32}
+{"prints":["Ada"],"text":"0.30000000000000004","result":0.30000000000000004,"steps":105038,"kilobytes":902,"clock":1798747194082,"seed":-1583010172,"limit":500000,"megabytes":32}
 ```
 
 [How to publish it](../../../docs/publish-server.md): one command, what it costs, and how to switch it off.
@@ -76,7 +76,7 @@ The answer has `lines`: what the script asked the game and what it gave, the sam
 |---|---|
 | a loop without an end, or tests without an end | `STEPS`, for all calls of a request together |
 | to fill the memory | `MEGABYTES` for the script, and 100 MB for the whole engine |
-| a request or an answer without an end | 300,000 bytes in, about 140,000 characters out |
+| a request or an answer without an end | 300,000 bytes in. Out at most 65,536 characters of what a script prints, as many of its result, and 1 MB for one value between script and engine |
 | to read what another visitor sent | each script gets a new store with new memory; nothing is kept or logged |
 | to ask from another web page | `PAGE`, the one page that may. A program that is no browser can say what it likes |
 | to ask all day | `ratelimits`: 30 requests a minute for one address, in each place of Cloudflare |
@@ -97,6 +97,14 @@ The class is `Game` with `[Guest("game")]`, needs a constructor without argument
 
 In workerd, the program that Cloudflare runs Workers with. [How it was measured](../../../docs/research/2026-12-31-the-same-result-on-a-server.md).
 
-NUMBERS
+| Processor time of a request, ms | the first of a new Worker | later |
+|---|---:|---:|
+| a small script in JavaScript | 7 to 11 | 5 to 6 |
+| a small script in Lua, or the claim | 4 | 2 |
+| an endless loop until 500,000 steps are over | 8 | 6 |
+| the same with 20 million | 80 | 70 |
+| an event with 3 tests | 26 to 41 | 20 |
 
-**The free plan gives a request 10 ms.** That is enough for scripts with at most 500,000 steps, and `STEPS` stands there. For events with several tests, or for 20 million steps, take the paid plan, from 5 dollars a month.
+The Worker starts in 0.13 seconds and has 52 to 84 MB of memory.
+
+**The free plan gives a request 10 ms,** and has some patience when a Worker rarely needs more. That is enough for scripts with at most 500,000 steps, and `STEPS` stands there. For events with several tests, or for 20 million steps, take the paid plan, from 5 dollars a month.
