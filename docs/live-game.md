@@ -170,6 +170,7 @@ shop 6: 1 percent. An app without game gift i: has version 5, shop 5: 100 percen
 ```text
 shop 6 asks before it uses guest:game/game gift: an app without can have it too
 shop 6: 1 percent
+shop 5: 100 percent
 ```
 
 - **It asks and calls all the same?** The old app starts it, the plugin ends at that call, and the phone goes back to the version before, as for any plugin that breaks. The report has the name of the function: `Trap, nothing gives the function guest:game/game.gift`.

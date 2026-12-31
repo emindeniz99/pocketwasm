@@ -1,6 +1,6 @@
 # A plugin asks what the app has
 
-**Built.** A plugin in Rust, C, C++, Go or Kotlin asks `if game::has_gift()`, and one file runs in an old app and in a new one. The app has one rule for it, 0.7 to 0.8 KB zipped. This page says why it is this rule, for no app that players have can get another one.
+**Built.** A plugin in Rust, C, C++, Go or Kotlin asks `if game::has_gift()`, and one file runs in an old app and in a new one. The app has one rule for it, 0.5 to 0.8 KB zipped. This page says why it is this rule, for no app that players have can get another one.
 
 ## The rule
 
@@ -47,7 +47,7 @@ Nothing else is new in the app: no list, no section of the file, no version, no 
 
 Whoever asks. The author writes `if game::has_gift()` and nothing else, and the linker does the rest: a question that nobody asks is not in the file. That was tried with all five languages. `game.wit` offered 15 questions, the plugin asked 6, and each of the five files has just these 6.
 
-So the list `needs` of [the kit](../live-game.md#apps-of-different-ages) stays right. `publish.mjs` leaves out what the plugin asks for, and keeps what it calls without asking.
+So the list `needs` of [the kit](../live-game.md#apps-of-different-ages) stays right. `publish.mjs` leaves out what the plugin asks for, and keeps what it calls without asking. The functions of a new class stay in the list, and the kit passes over them in an app that does not know the class. `Imports.CanImport` does not: it says what the game gives, and for some hours it said "yes" there. Then `tools/run`, which takes the place of what nobody gives, would have left them out.
 
 ## What holds for what
 
@@ -93,7 +93,7 @@ __attribute__((import_module("game"), import_name("HAS-gift"))) int has_gift(voi
 
 ## What it costs
 
-- **In the app:** 0.7 KB with stripping *High* and 0.8 KB with *Minimal*, zipped, on ARM64 with `-Os`: 704 and 812 bytes, the mean of four builds each. It is 468 to 748 bytes of machine code. One build alone says anything between 0.4 and 1.1 KB, because a single instruction more in the front moves the zipped size by up to 450 bytes. [size.sh](2026-12-31-plugins-that-ask/size.sh)
+- **In the app:** 529 bytes with stripping *High* and 769 with *Minimal*, zipped, on ARM64 with `-Os`, the mean of four builds each. It is 636 and 336 bytes of machine code. One build alone says anything between 0.1 and 1 KB, because a single instruction more in the front moves the zipped size by up to 450 bytes. [size.sh](2026-12-31-plugins-that-ask/size.sh)
 - **In a plugin that asks nothing:** 158 bytes in Rust, 158 in C++ and 181 in Kotlin, for a class with 9 members. It is the note with the types, which knows the questions too.
 - **At the start:** nothing for a plugin whose functions are all there. Each function that is missing makes the engine look through the imports once, and that costs steps, so a hostile module ends at its limit.
 
@@ -119,6 +119,6 @@ A list of the questions, made once for each start, was 300 bytes more in the app
 
 ## How it was tried
 
-[test/Ages](../../test/Ages/run.sh) has one game at two ages and one plugin in five languages. Each file plays in both apps, on .NET and as il2cpp code for x64, with all parts and with those of *Tiny*. `test/Branches` has the rule itself, `test/Guests/shapes.sh` the structs, `samples/live-game/run.sh` the kit with an old and a new app, and `test/AttackGuests2` a class whose names get in the way, for all compilers. 18 planted faults stand in `test/Faults`, and the tests notice each one.
+[test/Ages](../../test/Ages/run.sh) has one game at two ages and one plugin in five languages. Each file plays in both apps, on .NET and as il2cpp code for x64, with all parts and with those of *Tiny*. `test/Branches` has the rule itself, `test/Guests/shapes.sh` the structs, `samples/live-game/run.sh` the kit with an old and a new app, and `test/AttackGuests2` a class whose names get in the way, for all compilers. 19 planted faults stand in `test/Faults`, and the tests notice each one.
 
 **Not tried:** on a phone, in a browser, and in Unity itself.
