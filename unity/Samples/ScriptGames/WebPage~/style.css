@@ -14,10 +14,12 @@ button[aria-selected=true] { background: var(--mark); border-color: var(--mark);
 #numbers b { color: #1a1c2c; background: var(--bad); border-radius: 3px; padding: 0 3px; margin-right: -3px; }
 #code { width: 100%; height: 100%; padding-left: 8px; resize: none; border: 0; outline: 0; color: var(--text); background: transparent; white-space: pre; overflow: auto; }
 #screen { min-height: 0; padding: 0 14px; display: flex; }
-canvas { width: 100%; height: 100%; border-radius: 10px; background: #000; outline: 0; }
+/* A finger that pulls a plant does not pull the page. */
+canvas { touch-action: none; width: 100%; height: 100%; border-radius: 10px; background: #000; outline: 0; }
 footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 14px; min-height: 46px; }
 #message { flex: 1 1 40ch; color: var(--good); overflow-wrap: anywhere; }
 #message.error { color: var(--bad); }
 #time, label { color: var(--quiet); }
-@media (max-width: 760px) { body { grid-template: auto 55vh 38vh auto / 1fr; height: auto; } #paper { margin: 8px 14px 0; order: 1; } }
+/* A phone: the game, what it says, and the script last. Safari zooms in on a field with smaller letters. */
+@media (max-width: 760px) { body { grid-template: auto 55vh auto 60vh / minmax(0, 1fr); height: auto; } #paper { margin: 0 14px 14px; order: 1; } #numbers, #code { font-size: 16px; } #message { flex-basis: 100%; } }
 select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
