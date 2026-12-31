@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk.WebAssembly">
+  <!-- tools/run as a program for the browser, with a small game in front of its scripts. build.mjs of the folder above makes it. -p:Aot=true compiles ahead, which needs: dotnet workload install wasm-tools -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <StartupObject>Exports</StartupObject>
+    <LangVersion>latest</LangVersion>
+    <!-- For the code that .NET writes for JSExport. The core itself has none. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+    <!-- Not what older builds left in obj. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <RunAOTCompilation>$(Aot)</RunAOTCompilation>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Exports.cs;Game.cs" />
+    <Compile Include="../../run/Program.cs;../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

@@ -72,6 +72,7 @@ Ask them before you build on downloaded modules; we are no lawyers, and no game 
 | a component, a `.wasm` file whose functions take texts and lists | [Components](docs/components.md), [35 that others published](docs/ready-components.md) |
 | a plugin of Extism | [plugins/extism](plugins/extism/README.md) |
 | to try one plugin or script in the terminal, without a game | [tools/run](tools/run/README.md) |
+| to make the page on which others try it in a browser | [tools/page](tools/page/README.md) |
 | to let an AI agent write plugins, scripts or the C# | [For an AI agent](docs/for-agents.md) |
 | **the game around it** | |
 | the three words Module, Store and Instance, in two minutes | [Module, Store, Instance](docs/module-store-instance.md) |

@@ -20,8 +20,8 @@ The game and its server shall give the same answer to the same plugin, event or 
 
 ## A page to try it
 
-- Write JavaScript or Lua and run it, in the browser.
-- [The event panel](../tools/scripts/README.md#the-panel), to try without installing it.
+The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them. [The maintainer publishes it](publish-page.md). Still to come:
+
 - A plugin that runs on a Worker too, with both answers side by side.
 - **A small Unity game in the browser with this engine, and its script beside it.** Change a line, and the game changes at once. Write an endless loop, and the game plays on.
 
