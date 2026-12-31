@@ -94,6 +94,7 @@ docs/sql.md | const heroes = JSON.parse( | the same
 docs/repairs.md | using LiveGame; | test/Repairs/run.sh takes it from the page and plays it
 docs/repairs.md | function price(item, level) | the same
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages
+docs/script-host.md | scripts.Seed = 1234; | test/Guests/Scripted.cs sets both, plays three engines twice and compares results and steps
 docs/script-host.md | async function solve() { | test/Guests/Starts.cs plays a script like it in JavaScript, Lua and Python
 docs/open-door.md | An event three years later. | test/OpenDoor/run.sh runs it: unity/Samples/OpenDoor/later.js.txt
 docs/open-door.md | scripts.Add(new OpenDoor()); | test/OpenDoor/Program.cs gives the door in these two ways

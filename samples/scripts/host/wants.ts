@@ -47,3 +47,9 @@ export function fails(how: string): void {
   if (how === "endless") for (;;) { }
   if (how === "asks") pay(5)
 }
+// What a server has to be able to do again.
+export function chances(): string {
+  let r = ""
+  for (let i = 0; i < 3; i++) r += Math.random() + " "
+  return r + Date.now()
+}

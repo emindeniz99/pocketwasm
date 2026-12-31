@@ -85,6 +85,9 @@ namespace PocketWasm.Scripts
         /// <summary>The time for Date, in milliseconds since 1970. Give the time of your server when an event depends on it. Without it, the clock of the device.</summary>
         public Func<double> Clock;
 
+        /// <summary>What Math.random begins with. Set it before <see cref="Start"/>, and a script with the same Seed, <see cref="Clock"/>, calls and answers does the same again, on a server too. Without it, others each time.</summary>
+        public int? Seed;
+
         /// <summary>How many timers can run in one <see cref="Advance"/>. The others wait for the next one, as they do when the first ones took the steps of a whole call.</summary>
         public int TimersAtOnce = 1000;
 
@@ -369,7 +372,7 @@ namespace PocketWasm.Scripts
                     return null;
                 }
                 case "$first":
-                    return first;
+                    return Seed == null ? first : (Seed.Value & 0xFFFFFFF) * 1048576.0 + 1;
                 case "$error":
                     return error;
                 case "$fail":
