@@ -33,7 +33,7 @@ jobs:
           - name: events in TypeScript and the panel
             run: pnpm --dir tools/scripts install --frozen-lockfile && pnpm --dir tools/scripts/panel install --frozen-lockfile && tools/scripts/test/run.sh
           - name: the page to try it
-            run: pnpm --dir tools/scripts install --frozen-lockfile && pnpm --dir tools/scripts/panel install --frozen-lockfile && pnpm --dir tools/page install --frozen-lockfile && node tools/page/build.mjs -o "$RUNNER_TEMP/page" && node tools/page/test.mjs "$RUNNER_TEMP/page"
+            run: pnpm --dir tools/scripts install --frozen-lockfile && pnpm --dir tools/scripts/panel install --frozen-lockfile && pnpm --dir tools/page install --frozen-lockfile && node tools/page/build.mjs -o "$RUNNER_TEMP/page" && node tools/page/test.mjs "$RUNNER_TEMP/page" && node test/ScriptGames/page.mjs "$RUNNER_TEMP/template"
           - name: Mono
             run: test/check.sh core spec components && test/mono.sh
     steps:
