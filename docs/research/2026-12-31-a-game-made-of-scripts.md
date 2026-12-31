@@ -89,7 +89,7 @@ Somebody in the same network can still read scripts and lines, for this is HTTP.
 | the garden board, Lua | 178 | pull equal plants together, orders, better seeds |
 | the towers, JavaScript | 164 | a way with corners, nine places, better towers |
 | the host in C# | 2,400 | without Live Link |
-| the web page | 155 | no library |
+| the web page | 200 | no library |
 | `tools/live` | 230 | Node alone |
 
 **The 29 functions were enough for all three games.** None was added for one of them. Two rules had to be learned from the games: a picture on a button has to let the finger through, and a counter has to run while `pace(0)` stops the game, for the player buys then.
@@ -104,10 +104,13 @@ On .NET 10 with 4 cores that had a load of 10 to 20, so times are rough and step
 | the most in one frame | 26 to 37 | 0 | 17 |
 | Steps of `frame()`, mean | 16,000 | 0 | 11,000 |
 | the most | 62,000 | 0 | 44,000 |
-| A whole frame, host and stand-in too | 0.18 ms | 0.01 ms | 0.11 ms |
+| **The script in a frame,** typical | 0.1 ms | 0 | 0.06 ms |
+| the worst of 600 frames, in five runs | 0.5 to 0.7, once 4.3 | 0.1 | 0.8 to 1.0 |
+| A whole frame, host and stand-in too | 0.12 ms | 0.01 ms | 0.07 ms |
 | Garbage of C# in a frame, 0.9 KB of it by the stand-in | 1.1 KB | 0.9 KB | 1.6 KB |
-| A changed script holds one frame for | 20 to 27 ms | 10 to 18 ms | 22 to 30 ms |
+| A changed script holds one frame for | 9 to 15 ms | 6 to 10 ms | 9 to 13 ms |
 
+- **120 frames a second leave 8.3 ms, and the scripts take a hundredth of it here.** What Unity needs to draw comes on top, and nobody has measured that. The one frame with 4.3 ms was most likely another program on this machine. .NET also compiled the main loop anew in the middle of a game, 20 ms in one frame, until the measurement told it not to; an app of IL2CPP does not do that. What a touch costs is not in the table.
 - **An endless loop holds the game for 22 to 37 ms.** A script may take 5 million steps in a frame, which is 80 times what the busiest frame of the games took. To read a script of 200 lines takes a million by itself, so a new one may take 25 million until it stands. It was 10 million for both at first, and 34 to 58 ms.
 - **On a cheap phone, by our older measurements and not tried:** scripts would take about 1 ms of a frame in the arena, a changed script a tenth of a second, and an endless loop 0.1 to 0.3 s. That is a jerk that one sees.
 - **The host adds 80 KB to an app,** machine code and metadata, zipped, for ARM64 with stripping Minimal, in a game that has sprites, texts, sounds and input already. The C# of Unity for those is 33 KB more in a game without them. It was 103 KB before a `Dictionary` of `int`, a sort of two arrays and lists of values went. Live Link is 25 KB more in a development build and nothing in a release. [size.sh](2026-12-31-a-game-made-of-scripts/size.sh) measures it.
@@ -131,4 +134,4 @@ On .NET 10 with 4 cores that had a load of 10 to 20, so times are rough and step
 
 ### How it was tested
 
-`test/ScriptGames/run.sh`, twenty seconds, also a part of `test/check.sh guests`: 81 checks on the stand-in, 33 of `tools/live` with a real server and a game in another process, 18 of the page in Chromium with a game that only answers. A wrong code, no code, a message sent twice, a command from another address, and a stranger's server under the address of the PC all get nothing. Ten faults planted by hand, such as a sum that nobody compares or a world that is not put back, were noticed; one of them, the script from before after two stops, only after its test was written anew. `unity/check.sh` is green with it. `unity/Trial/check.sh` was not run: only its C# was compiled.
+`test/ScriptGames/run.sh`, twenty seconds, also a part of `test/check.sh guests`: 88 to 90 checks on the stand-in, 33 of `tools/live` with a real server and a game in another process, 28 of the page in Chromium with a game that only answers. A wrong code, no code, a message sent twice, a command from another address, and a stranger's server under the address of the PC all get nothing. Ten faults planted by hand, such as a sum that nobody compares or a world that is not put back, were noticed; one of them, the script from before after two stops, only after its test was written anew. `unity/check.sh` is green with it. `unity/Trial/check.sh` was not run: only its C# was compiled.

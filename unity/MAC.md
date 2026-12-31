@@ -131,8 +131,10 @@ Import the sample *Script games*. In a new scene put *Script Games* and *Live Li
 4. *Write an endless loop*: red words below, and the game plays on. *Change back*, and it is green.
 5. The time below, with and without the box *the browser runs the scripts*. Write both down for each game and browser: no real build has said it yet.
 6. The loop once more with the box on. Then change the script 150 times by hand or with `for (let i = 0; i < 150; i++) { document.getElementById("again").click() }` in the console: nothing says that there is no room for an engine.
-7. Sounds come after the first click. The size of `Build` with and without the sample.
+7. The line in the corner: does it say 120 on a screen of 120, in each browser? *Screen, 60, 30* below the game: does the line follow?
+8. `node tools/page/build.mjs -o out/page --game ~/script-games/web`: the tab *A game* shows the arena without a second editor, *Send to the game* changes it, and a mistake has its line. That tool is on a branch of its own as of 2026-12-31.
+9. Sounds come after the first click. The size of `Build` with and without the sample.
 
-**4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for the three games, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
+**4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for the three games, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. What does the line in the corner say: 60, 90, 120? On an iPhone with 120 once with *Enable ProMotion Support* and once without. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
 
 **5. A release** of the same scene: `serve --lan` hears nothing of it, and `strings` of the app finds no `X-Live-Sum`.

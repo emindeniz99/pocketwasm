@@ -40,7 +40,8 @@ namespace PocketWasm.Samples.Games
         readonly Dictionary<string, Look> looks = new Dictionary<string, Look>();
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         readonly List<object> free = new List<object>();
-        readonly Body message;
+        readonly Body message,
+            speed;
         float messageTime;
 
         public StageView(Stage stage)
@@ -62,6 +63,7 @@ namespace PocketWasm.Samples.Games
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             stage.Plays = Play;
             message = NewBody();
+            speed = NewBody();
         }
 
         // How large 1 of the script is on the screen, where the camera sees 10 from below to above.
@@ -97,6 +99,19 @@ namespace PocketWasm.Samples.Games
             }
             message.Text = lines.ToString();
             messageTime = 7;
+        }
+
+        /// <summary>The line in the lower left corner, or an empty one.</summary>
+        public void Speed(string text)
+        {
+            World w = stage.World;
+            float size = Math.Min(w.Width, w.Height) / 36;
+            speed.Picture.gameObject.SetActive(false);
+            Write(speed, text, size, 0, Paint(0xffffff, 0.55f), 31000);
+            speed.At.transform.localScale = new Vector3(1, 1, 1);
+            // The corner of the screen, which can show more than the world has.
+            Place(0, 0, out float x, out float y);
+            speed.At.transform.localPosition = new Vector3(x + size * (speed.TextWidth / 2 + 0.5f), y + size, 0);
         }
 
         public void Draw(float seconds)

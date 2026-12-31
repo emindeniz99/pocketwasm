@@ -19,12 +19,16 @@
 <footer>
   <span id="message" role="status">The game loads.</span>
   <label title="A phone has the interpreter only"><input type="checkbox" id="engine"> the browser runs the scripts, and not PocketWasm</label>
+  <label>frames <select id="rate"><option value="0">Screen</option><option>60</option><option>30</option></select></label>
   <span id="time"></span>
 </footer>
 <script>
 const at = id => document.getElementById(id), code = at("code"), message = at("message");
 const texts = {}, own = {};      // of each game: the text now, and as it came
-let unity, game, timer, wrongLine = 0, next = 1;
+// In a frame of a page from the same server that page has the editor, and this one shows the game alone.
+const isFramed = parent !== window && (() => { try { return parent.location.origin === location.origin; } catch { return false; } })();
+if (isFramed) document.body.className = "framed";
+let unity, game, timer, wrongLine = 0, next = 1, isSending = false;
 const asked = new Map();
 
 // A command for the game, and what to do with its answer. Commands: ScriptGames.cs, class Command.
@@ -37,6 +41,8 @@ function ask(command, then) {
 function say(text, isError) {
   message.textContent = text;
   message.className = isError ? "error" : "";
+  // An error in the middle of the game. That of a script that was just sent comes with its answer.
+  if (isError && game && !isSending) tellPage(false, text);
   // "arena.js:12:5: ..." marks line 12.
   const place = isError && text.match(/\.(?:js|lua):(\d+)[: ]/);
   wrongLine = place ? Number(place[1]) : 0;
@@ -60,11 +66,33 @@ window.scriptGames = (kind, text) => {
   else if (kind !== "ready") say(text, kind === "error");
 };
 
-function send(isNew) {
+function send(isNew, then) {
   clearTimeout(timer);
   texts[game] = code.value;
-  ask({ do: "script", name: game, code: code.value, on: isNew });
+  isSending = true;       // the answer comes before SendMessage is back
+  ask({ do: "script", name: game, code: code.value, on: isNew }, then);
+  isSending = false;
 }
+
+// ---- the page around the frame. It sends { pocketwasm: "script", language: "js" or "lua", text }, and hears { pocketwasm: "said", ok, error, line, column }. What is not known is null.
+
+function tellPage(ok, text) {
+  if (!isFramed) return;
+  const [, line, column] = (!ok && text.match(/\.(?:js|lua):(\d+)(?::(\d+))?:/)) || [];
+  parent.postMessage({ pocketwasm: "said", ok, error: ok ? null : text, line: line ? Number(line) : null, column: column ? Number(column) : null }, location.origin);
+}
+
+let early;                // came before the game was there
+addEventListener("message", e => {
+  if (!isFramed || e.origin !== location.origin || e.source !== parent || e.data?.pocketwasm !== "script") return;
+  if (!game) { early = e; return; }
+  const { language, text } = e.data, end = "." + language;
+  // The same name is a change, and the state stays.
+  const name = game.endsWith(end) ? game : Object.keys(texts).find(one => one.endsWith(end)) ?? "script" + end, isNew = name !== game;
+  game = name;
+  code.value = String(text);
+  send(isNew, answer => tellPage(answer.ok, answer.text));
+});
 
 function open(name) {
   game = name;
@@ -86,6 +114,7 @@ code.onkeydown = e => {
 at("back").onclick = () => { code.value = own[game]; send(false); };
 at("again").onclick = () => send(true);
 at("engine").onchange = () => ask({ do: "engine", on: at("engine").checked }, a => { if (!a.ok) { at("engine").checked = false; say("This build has no part for it: " + a.text, true); } });
+at("rate").onchange = () => ask({ do: "rate", x: Number(at("rate").value) });
 at("loop").onclick = () => {
   const loop = game.endsWith(".lua") ? "  while true do end  -- without an end\n" : "  while (true) {}  // without an end\n";
   const begin = code.value.indexOf("\n", code.value.search(/^function build\(/m)) + 1;
@@ -126,6 +155,7 @@ loader.onload = () => createUnityInstance(at("unity-canvas"), {
       at("tabs").append(tab);
     }
     open(Object.keys(texts)[0]);
+    if (early) dispatchEvent(new MessageEvent("message", early));
   });
 }, error => say(String(error), true));
 document.body.append(loader);

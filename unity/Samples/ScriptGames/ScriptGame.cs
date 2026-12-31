@@ -20,6 +20,9 @@ namespace PocketWasm.Samples.Games
         /// <summary>The time that scripts took in a frame, in milliseconds, over the last frames.</summary>
         public double Milliseconds { get; private set; }
 
+        /// <summary>The same for the last frame alone.</summary>
+        public double LastMilliseconds { get; private set; }
+
         /// <summary>How often the script called the host, since the first one.</summary>
         public long Calls { get; private set; }
 
@@ -298,6 +301,7 @@ namespace PocketWasm.Samples.Games
             if (now != null && clock - remembered >= 1)
                 Remember();
             double took = (Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency;
+            LastMilliseconds = took;
             Milliseconds += (took - Milliseconds) * 0.05;
         }
 

@@ -33,12 +33,14 @@ window.createUnityInstance = async (canvas, settings, progress) => {
     const c = JSON.parse(json);
     got.push({ object, method, ...c });
     const answer = (ok, text) => scriptGames("answer", JSON.stringify({ id: c.id, ok, text }));
+    if (c.do === "rate") return answer(true, "");
     if (c.do === "games") return answer(true, ${JSON.stringify(JSON.stringify(games))});
     if (c.do === "engine") return answer(false, "a tick");
     const isBad = c.code.includes("while (true)") || c.code.includes("while true") || c.code.includes("oops");
-    if (isBad) scriptGames("error", c.name + ", in build: " + c.name + ":12:3: ReferenceError: oops is not defined The script from before plays on.");
+    const wrong = c.name + ", in build: " + c.name + (c.name.endsWith(".js") ? ":12:3: ReferenceError" : ":12") + ": oops is not defined";
+    if (isBad) scriptGames("error", wrong + ". The script from before plays on.");
     else scriptGames("note", c.on ? c.name + " begins from the front." : c.name + " has changed, and its state is still there.");
-    answer(!isBad, "");
+    answer(!isBad, isBad ? wrong : "");
   } };
 };`);
 const server = http.createServer((q, r) => {
@@ -87,8 +89,37 @@ await tab.keyboard.press("Tab");
 is("Escape and tab leave the text", await tab.evaluate(() => document.activeElement.id) !== "code", true);
 await tab.evaluate(() => scriptGames("time", "0.123"));
 is("the time", await text("time"), "scripts: 0.12 ms of a frame");
+await tab.selectOption("#rate", "30");
+c = await last();
+is("frames a second", c.do + c.x, "rate30");
+await tab.selectOption("#rate", "0");
+is("and those of the screen", (await last()).x, 0);
 await tab.setViewportSize({ width: 390, height: 800 });
 is("nothing wider than a phone", await tab.evaluate(() => document.documentElement.scrollWidth <= 390), true);
+// In a frame of a page that has the editor: tools/page.
+fs.writeFileSync(path.join(folder, "around.html"), `<iframe id="frame" src="index.html" style="width: 600px; height: 500px"></iframe><script>
+  window.heard = []; addEventListener("message", e => e.data?.pocketwasm === "said" && heard.push(e.data));
+  window.give = (language, text) => document.getElementById("frame").contentWindow.postMessage({ pocketwasm: "script", language, text }, location.origin);
+</script>`);
+await tab.goto(`http://127.0.0.1:${server.address().port}/around.html`);
+const frame = tab.frames()[1], answers = async (language, text) => {
+  const before = await tab.evaluate(() => heard.length);
+  await tab.evaluate(([language, text]) => give(language, text), [language, text]);
+  await tab.waitForFunction(n => heard.length > n, before);
+  return JSON.stringify(await tab.evaluate(n => heard.slice(n), before));
+};
+// It may come while the game still loads.
+is("a script that goes well", await answers("js", "function build() {}"), '[{"pocketwasm":"said","ok":true,"error":null,"line":null,"column":null}]');
+c = await frame.evaluate(() => got.at(-1));
+is("it is a change of the game that plays", [c.name, c.on, c.code].join(), "arena.js,false,function build() {}");
+is("a mistake has its place", await answers("js", "oops"), '[{"pocketwasm":"said","ok":false,"error":"arena.js, in build: arena.js:12:3: ReferenceError: oops is not defined","line":12,"column":3}]');
+is("another language is another game", await answers("lua", "x = 1") && (c = await frame.evaluate(() => got.at(-1))) && [c.name, c.on].join(), "board.lua,true");
+is("a mistake in Lua has no column", await answers("lua", "oops"), '[{"pocketwasm":"said","ok":false,"error":"board.lua, in build: board.lua:12: oops is not defined","line":12,"column":null}]');
+await frame.evaluate(() => scriptGames("error", "board.lua, in frame: board.lua:7: later"));
+await tab.waitForFunction(() => heard.at(-1).line === 7);
+is("one that comes later too", await tab.evaluate(() => heard.at(-1).ok), false);
+is("the game has the frame for itself", await frame.isVisible("#code"), false);
+is("and is as high as it", await frame.evaluate(() => document.querySelector("canvas").clientHeight > 380), true);
 is("no error in the page", errors.join(), "");
 await browser.close();
 server.close();

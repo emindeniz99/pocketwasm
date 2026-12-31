@@ -452,6 +452,11 @@ namespace UnityEngine
         {
             return Math.Min(a, b);
         }
+
+        public static int RoundToInt(float f)
+        {
+            return (int)Math.Round(f);
+        }
     }
 
     public enum FilterMode
@@ -577,6 +582,7 @@ namespace UnityEngine
     {
         public static int width = 540,
             height = 960;
+        public static Resolution currentResolution;
     }
 
     public enum KeyCode
@@ -634,15 +640,31 @@ namespace UnityEngine
 
     public enum RuntimePlatform
     {
+        IPhonePlayer = 8,
+        Android = 11,
         LinuxPlayer = 13,
+        WebGLPlayer = 17,
+    }
+
+    public static class QualitySettings
+    {
+        public static int vSyncCount = 1;
+    }
+
+    public struct RefreshRate
+    {
+        public double value;
+    }
+
+    public struct Resolution
+    {
+        public RefreshRate refreshRateRatio;
     }
 
     public static partial class Application
     {
-        public static RuntimePlatform platform
-        {
-            get { return RuntimePlatform.LinuxPlayer; }
-        }
+        public static RuntimePlatform platform = RuntimePlatform.LinuxPlayer;
+        public static int targetFrameRate = -1;
     }
 
     public static class Time

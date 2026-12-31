@@ -25,6 +25,12 @@ namespace PocketWasm.Samples.Games
         )]
         public float MillionSteps = 5;
 
+        [Tooltip("Frames a second. 0: as many as the screen shows, on a phone too, where Unity itself begins with 30")]
+        public int FrameRate;
+
+        [Tooltip("A small line in the corner: frames a second, and how long the script takes in a frame")]
+        public bool ShowSpeed = true;
+
 #if UNITY_EDITOR
         // Unity calls it when somebody adds the component.
         void Reset()
@@ -52,7 +58,7 @@ namespace PocketWasm.Samples.Games
             /// <summary>Of the question, for its answer.</summary>
             public int id;
 
-            /// <summary>script, again, games, run, touch, look or engine.</summary>
+            /// <summary>script, again, games, run, touch, look, engine or rate.</summary>
             public string @do = "";
 
             /// <summary>The name of a script, such as arena.js. Its end says the language.</summary>
@@ -62,7 +68,7 @@ namespace PocketWasm.Samples.Games
             /// <summary>script: from the front, without the state. engine: that of the browser.</summary>
             public bool on;
 
-            /// <summary>touch: from here to there, as the script counts, in so many seconds.</summary>
+            /// <summary>rate: frames a second in x, or 0 for those of the screen. touch: from here to there, as the script counts, in so many seconds.</summary>
             public float x,
                 y,
                 toX,
@@ -95,7 +101,32 @@ namespace PocketWasm.Samples.Games
                 Saves = (key, text) => PlayerPrefs.SetString(Key(key), text),
             };
             view = new StageView(stage);
+            vSync = QualitySettings.vSyncCount;
+            if (FrameRate > 0 || IsPhone)
+                SetRate(FrameRate);
             game = new ScriptGame(stage, Engine) { MillionSteps = MillionSteps, Said = Say };
+        }
+
+        static bool IsPhone
+        {
+            get
+            {
+                return Application.platform == RuntimePlatform.Android
+                    || Application.platform == RuntimePlatform.IPhonePlayer;
+            }
+        }
+
+        int vSync; // as the project has it
+
+        // A browser and a PC follow the screen by themselves, so nothing is set there until somebody asks for less.
+        void SetRate(int rate)
+        {
+            // A screen of 59.94 is one of 60: with 59 Unity would take the next rate that fits, 30.
+            if (rate <= 0 && IsPhone)
+                rate = Math.Max(30, (int)Math.Round(Screen.currentResolution.refreshRateRatio.value));
+            // Unity looks at only one of the two.
+            QualitySettings.vSyncCount = rate > 0 ? 0 : vSync;
+            Application.targetFrameRate = rate > 0 ? rate : -1;
         }
 
         string Key(string key)
@@ -166,7 +197,25 @@ namespace PocketWasm.Samples.Games
             Finger(seconds);
             game.Frame(seconds);
             view.Draw(seconds);
+            frames++;
+            counted += Time.unscaledDeltaTime;
+            if (!ShowSpeed)
+                view.Speed("");
+            else if (counted >= 0.5f)
+            {
+                view.Speed(
+                    Mathf.RoundToInt(frames / counted)
+                        + " fps, script "
+                        + game.Milliseconds.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                        + " ms"
+                );
+                counted = frames = 0;
+            }
         }
+
+        // Of the line in the corner, for half a second.
+        float frames,
+            counted;
 
         Command touch; // a finger that a terminal moves
         float touched;
@@ -258,6 +307,9 @@ namespace PocketWasm.Samples.Games
                     break;
                 case "games":
                     a.text = Texts();
+                    break;
+                case "rate":
+                    SetRate((int)c.x);
                     break;
                 case "engine":
 #if WASM_BROWSER

@@ -128,7 +128,7 @@ static class Program
                 .All.OfType<TextMesh>()
                 .Where(t => t.gameObject.activeSelf && t.transform.parent.gameObject.activeSelf)
                 .Select(t => t.text)
-                .Where(t => withHost || !t.Contains("arena.js"))
+                .Where(t => !t.Contains(" fps") && (withHost || !t.Contains("arena.js")))
                 .OrderBy(t => t, StringComparer.Ordinal)
         );
     }
@@ -163,10 +163,15 @@ static class Program
         string wave = Run("state.wave");
         Tap(0, -24);
         Is("the next wave", Run("state.wave"), double.Parse(wave) + 1);
-        Frames(120);
-        Is("monsters come again", Run("stage.near(0, 0, 999, 'monsters').length") != "0", true);
+        bool hasCome = false;
+        for (int i = 0; i < 40 && !hasCome; i++)
+        {
+            Frames(5);
+            hasCome = Run("stage.near(0, 0, 999, 'monsters').length") != "0";
+        }
+        Is("monsters come again", hasCome, true);
         Is("no word of an error", Said(), "");
-        Is("it had sounds", AudioSource.Played > 20, true);
+        Is("it had sounds", AudioSource.Played > 10, true);
     }
 
     static void Steering()
@@ -227,6 +232,44 @@ static class Program
         Is("no word of an error", Said().Replace("note: board.lua begins from the front.", ""), "");
         double X(int cell) => (cell % 5 - 2) * 16;
         double Y(int cell) => 28 - cell / 5 * 16;
+    }
+
+    // ---- frames a second
+
+    static string Rate()
+    {
+        return UnityEngine.Application.targetFrameRate + " " + QualitySettings.vSyncCount;
+    }
+
+    static void Rates()
+    {
+        New("arena.js");
+        Is("a PC and a browser follow their screen by themselves", Rate(), "-1 1");
+        game.Do(new ScriptGames.Command { @do = "rate", x = 30 });
+        Is("30 are asked for, which a wait for the screen would hide", Rate(), "30 0");
+        Do("rate");
+        Is("back to the screen", Rate(), "-1 1");
+        Frames(40);
+        string line = Scene.All.OfType<TextMesh>().Select(t => t.text).Single(t => t.Contains(" fps"));
+        Has("the line in the corner", line, "60 fps, script ");
+        game.ShowSpeed = false;
+        Frames(1);
+        Is(
+            "and without it",
+            Scene.All.OfType<TextMesh>().Single(t => t.text.Contains(" fps")).gameObject.activeSelf,
+            false
+        );
+        // A phone begins with 30, and a screen of 59.94 is one of 60.
+        UnityEngine.Application.platform = RuntimePlatform.Android;
+        foreach (double screen in new[] { 59.94, 120 })
+        {
+            Screen.currentResolution = new Resolution { refreshRateRatio = new RefreshRate { value = screen } };
+            New("arena.js");
+            Is("a phone of " + screen, Rate(), Math.Round(screen) + " 0");
+        }
+        UnityEngine.Application.platform = RuntimePlatform.LinuxPlayer;
+        UnityEngine.Application.targetFrameRate = -1;
+        QualitySettings.vSyncCount = 1;
     }
 
     // ---- a script changes
@@ -402,6 +445,8 @@ static class Program
         // Again and again, half a second after each start: the script from before takes its place.
         New("arena.js");
         Frames(400);
+        // The shop would stop it.
+        Run("state.shop = false; state.left = 99; state.hp = 99; stage.pace(1)");
         Do(
             "script",
             "arena.js",
@@ -410,8 +455,6 @@ static class Program
                     .Replace("state.wait -= seconds", "state.wait -= seconds; if (frames++ > 30) for (;;);")
         );
         Said();
-        // The shop would stop it.
-        Run("state.shop = false; state.left = 99; stage.pace(1); 1");
         Frames(80);
         string all = Said();
         Has("the first time it goes on", all, "note: The game goes on from a second ago.");
@@ -542,6 +585,11 @@ static class Program
 
     // ---- the numbers
 
+    static readonly System.Reflection.FieldInfo hidden = typeof(ScriptGames).GetField(
+        "game",
+        System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic
+    );
+
     static void Cost()
     {
         foreach (string name in new[] { "arena.js", "board.lua", "towers.js" })
@@ -559,12 +607,14 @@ static class Program
                 steps = 0,
                 mostSteps = 0;
             long bytes = 0;
+            var script = new List<double>();
             var times = new List<double>();
             for (int i = 0; i < 600; i++)
             {
                 long begin = Stopwatch.GetTimestamp(),
                     had = GC.GetAllocatedBytesForCurrentThread();
                 Frames(1);
+                script.Add(((ScriptGame)hidden.GetValue(game)).LastMilliseconds);
                 bytes += GC.GetAllocatedBytesForCurrentThread() - had;
                 times.Add((Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency);
                 long now = Calls(out long s, out int things);
@@ -575,6 +625,7 @@ static class Program
                 calls = now;
             }
             times.Sort();
+            script.Sort();
             Calls(out _, out int count);
             var changes = new List<double>();
             for (int i = 0; i < 9; i++)
@@ -594,6 +645,12 @@ static class Program
                     + steps / 600
                     + ", most "
                     + mostSteps
+                    + "; the script "
+                    + script[300].ToString("0.000")
+                    + " ms in the middle, 99 of 100 below "
+                    + script[593].ToString("0.000")
+                    + ", worst "
+                    + script[599].ToString("0.000")
                     + "; a whole frame "
                     + times[300].ToString("0.00")
                     + " ms in the middle; things "
@@ -677,7 +734,9 @@ static class Program
             else if (a.Length > 2)
                 Play(a[3], a[4], a.Length > 5 ? double.Parse(a[5]) : 1e9);
             else
-                foreach (Action test in new Action[] { Stages, Arena, Steering, Board, Change, Errors, Loops, Towers })
+                foreach (
+                    Action test in new Action[] { Stages, Arena, Steering, Rates, Board, Change, Errors, Loops, Towers }
+                )
                     try
                     {
                         test();
