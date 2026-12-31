@@ -23,6 +23,10 @@ parts=" ${*:-core spec components guests pages languages lower safety coverage c
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 . "$here/pool.sh"
+# GitHub's workflow has the names above in PARTS, and some tests read that word as names of their own parts.
+unset PARTS
+# Once for all, before many tests want it at the same time.
+scripts="$here/../tools/scripts"; [ -d "$scripts/node_modules/jz" ] || ! command -v pnpm > /dev/null || pnpm --dir "$scripts" install --frozen-lockfile >&2 || exit 2
 none="WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_PAUSE WASM_NO_JOIN WASM_NO_SERVICES WASM_NO_FILES WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES WASM_NO_SNAPSHOTS WASM_NO_STACKS WASM_NO_LOWERED"
 if part core; then
   start format "$here/../tools/format.sh" -check

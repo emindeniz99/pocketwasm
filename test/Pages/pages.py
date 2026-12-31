@@ -125,7 +125,7 @@ def place(name):
 
 
 if not os.path.isdir("tools/scripts/node_modules/jz"):
-    subprocess.run(["npm", "ci", "--prefix", "tools/scripts", "--ignore-scripts", "--no-audit", "--no-fund"], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run(["pnpm", "--dir", "tools/scripts", "install", "--frozen-lockfile"], check=True, stdout=subprocess.DEVNULL)
 if only in "readme":
     folder = place("readme")
     # The clone that the page asks for is this project.

@@ -159,6 +159,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 The game sends `{ "name", "version", "report", "last", "app", "phone" }` with POST to **Reports**. Let your server write each body into a file, a line for each, and answer with nothing. Every phone tells a server its address: do not write that down.
 
 ```sh
+pnpm --dir tools/scripts install --frozen-lockfile     # once
 node tools/scripts/reports.mjs failed.txt --more-than 20
 ```
 

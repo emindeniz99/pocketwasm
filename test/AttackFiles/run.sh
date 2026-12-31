@@ -5,7 +5,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/attackfiles.XXXX")"; mkdir "$out/files" "$out/programs"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Core=$core" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
-files="$core/plugins/files/files.wasm"; p="$out/programs"; sdk="${WASI_SDK:-$(ls -d "$cache"/languages/tools/wasi-sdk/*/ 2> /dev/null | tail -1 || true)}"; sdk="${sdk%/}"; "$core/plugins/wasi/build.sh" "$p/wasi.wasm"
+files="$core/plugins/files/files.wasm"; p="$out/programs"; sdk="${WASI_SDK:-$(ls -d "$cache"/languages/tools/wasi-sdk/*/ 2> /dev/null | tail -1 || true)}"; sdk="${sdk%/}"; sdk="${sdk:-none}"; "$core/plugins/wasi/build.sh" "$p/wasi.wasm"
 if [ -x "$sdk/bin/clang" ]; then
   WASI_SDK="$sdk" "$core/samples/sqlite/build.sh" "$p/sqlite.wasm" & first=$!; ls -d "$cache"/sqlite-amalgamation-* > /dev/null 2>&1 || wait $first; source="$(ls -d "$cache"/sqlite-amalgamation-* | tail -1)"; cc=("$sdk/bin/clang" --target=wasm32-wasip1 -O2 -s -w)
   "${cc[@]}" -DSQLITE_THREADSAFE=0 -DSQLITE_OMIT_LOAD_EXTENSION -D_WASI_EMULATED_GETPID -D_WASI_EMULATED_SIGNAL -D_WASI_EMULATED_PROCESS_CLOCKS -lwasi-emulated-getpid -lwasi-emulated-signal -lwasi-emulated-process-clocks -I "$source" -o "$p/bank.wasm" "$here/programs/bank.c" "$source/sqlite3.c" & second=$!
