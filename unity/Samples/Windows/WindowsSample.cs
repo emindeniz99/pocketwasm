@@ -148,6 +148,7 @@ namespace PocketWasm.Samples
             made = new GameObject("Windows", typeof(RectTransform));
             Canvas = made.AddComponent<Canvas>();
             Canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            Canvas.sortingOrder = 100; // over the screens of the game
             var scaler = made.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1080, 1920);
