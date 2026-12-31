@@ -188,6 +188,7 @@ static class Pages
         walk = a[1];
         Directory.CreateDirectory("persistent");
         Both();
+        Words();
         Runs(Slices());
         Runs(Turns());
         Runs(Later());
@@ -224,6 +225,14 @@ static class Pages
         var module = new Module(Bytes("plugin.wasm"));
         //@ docs/use.md: var imports = new Imports().Add("game", "say"
         Is("use.md, both ways", shown + sum, "adding5");
+    }
+
+    static void Words()
+    {
+        byte[] file = Bytes("plugin.wasm");
+        var imports = new Imports().Add("game", "say", "ii:", c => 0);
+        //@ docs/module-store-instance.md: var module = new Module(file);
+        Is("one file, two instances", first + " " + second, "3 1");
     }
 
     static IEnumerator Slices()
