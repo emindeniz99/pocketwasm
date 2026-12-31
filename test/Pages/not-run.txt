@@ -43,6 +43,10 @@ unity/MAC.md | unity/Trial/make.sh ~/wasm-trial/project | needs a Mac with Unity
 unity/MAC.md | ONLY=engines WITH_PYTHON=1 | builds Python, 500 MB, for a project that needs a Mac
 unity/first-script.md | the shop is open, you have 100 gold | Cases.cs plays the page and looks for these lines, in JavaScript and Lua
 docs/guests.md | public void Pay(int price) { Gold -= price; } | the class of the next block, in short
+unity/MAC.md | "$UNITY" -batchmode -quit -createProject ~/script-games | needs a Mac with Unity
+unity/script-games.md | node $WASM/tools/live/live.mjs serve | test/ScriptGames/live.mjs starts the server and sends scripts
+unity/script-games.md | live="node $WASM/tools/live/live.mjs" | test/ScriptGames/live.mjs plays each of these commands
+unity/script-games.md | stage.view(100, 100) | test/ScriptGames/Tests.cs plays the three games, which use all of these functions
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
 unity/README.md | node unity/stage.mjs MyGame | the first thing that pages.py does
 tools/started/README.md | tools/started/build.sh out | tools/started/test/run.sh runs each of these
