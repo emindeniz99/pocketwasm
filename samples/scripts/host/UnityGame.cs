@@ -51,8 +51,8 @@ namespace EventSample
         [Tooltip("Your server, https only, without a / at the end. Requests and pictures come from there.")]
         public string server = "";
 
-        [Tooltip("Seconds until a request counts as failed.")]
-        public int timeout = 10;
+        [Tooltip("Seconds until a request counts as failed, also that of a picture, which can have 2 MB.")]
+        public int timeout = 30;
 
         [Tooltip("The largest side of a picture from the server.")]
         public int picturePixels = 2048;
