@@ -1,6 +1,7 @@
 :root { color-scheme: dark; --back: #11141d; --panel: #1a1f2e; --line: #2c3348; --text: #e6e9f2; --quiet: #98a1b8; --good: #4cc26b; --bad: #ff7b80; --mark: #ffd23f; }
 * { box-sizing: border-box; }
-body { margin: 0; height: 100vh; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) minmax(280px, 42vw); background: var(--back); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
+/* dvh: what is to be seen. In Safari on an iPad 100vh goes on behind the lower edge. */
+body { margin: 0; height: 100vh; height: 100dvh; display: grid; grid-template: auto 1fr auto / minmax(0, 1fr) minmax(280px, 42vw); background: var(--back); color: var(--text); font: 15px/1.45 system-ui, sans-serif; }
 header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; }
 button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 button:hover { border-color: var(--quiet); }
