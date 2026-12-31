@@ -5,8 +5,7 @@
     <LangVersion>9.0</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
     <TieredPGO>true</TieredPGO>
-    <!-- The JavaScript engine is another project of the same repository. Its sources come in here, so nothing is written into its folder. Without it the program knows the core only. -->
-    <JsEngine Condition="'$(JsEngine)' == ''">../../../../csharp-js-engine/src/JsEngine</JsEngine>
+    <!-- The JavaScript engine is not public yet. Its sources come in here, so nothing is written into its folder. Without it the program knows the core only. -->
     <DefineConstants Condition="Exists('$(JsEngine)')">$(DefineConstants);OWN_ENGINE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>

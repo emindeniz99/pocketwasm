@@ -1,0 +1,52 @@
+# A release, by hand: Actions > release > Run workflow, with the version. It takes main when check is green there, makes and tries all files with tools/release/release.sh, and then publishes them: the release with its tag, and the Unity package as branch upm and tag upm/VERSION. Nobody can take a version back that others have. It sends nothing to NuGet or OpenUPM.
+name: release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Three numbers, as in unity/package.json and CHANGELOG.md"
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    name: release
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # whether check is green
+      contents: write # the release and its tags
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: check is green for this commit
+        run: |
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+          [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
+      # No cache: what another run left there would be in the release.
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.11.4
+          install_args: node dotnet
+          cache: false
+      - run: tools/release/release.sh "$VERSION" "$RUNNER_TEMP/out"
+      - name: the Unity package
+        run: |
+          gh auth setup-git
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          tools/release/upm.sh "$RUNNER_TEMP/out" "$VERSION" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git"
+      - name: the release
+        run: |
+          cd "$RUNNER_TEMP/out"
+          gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PocketWasm $VERSION" --notes-file notes.md ./*.zip ./*.nupkg ./*.snupkg ./*.wasm SHA256SUMS

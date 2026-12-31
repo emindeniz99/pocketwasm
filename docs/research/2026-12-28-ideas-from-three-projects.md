@@ -49,7 +49,7 @@ The same evening we looked at [Expo's updates](https://docs.expo.dev/eas-update/
 | only the difference between two versions is sent | no: a plugin has some KB, and an engine changes seldom |
 | players of one country or language | no: the plugin asks the game and ends |
 
-**Our own JavaScript engine in C#** (`projects/csharp-js-engine`) has the tools that this page puts after the release: breakpoints in VS Code, a line typed into the running game, a profiler and a count of objects, in the editor and in development builds. Take their form from there, and do not think of a new one.
+**Our own JavaScript engine in C#**, which is not public yet, has the tools that this page puts after the release: breakpoints in VS Code, a line typed into the running game, a profiler and a count of objects, in the editor and in development builds. Take their form from there, and do not think of a new one.
 
 ## Not here, and why
 

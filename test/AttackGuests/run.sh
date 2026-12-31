@@ -12,9 +12,11 @@ if want names || want files; then
   dotnet "$out/names/names.dll" "$here/names/cases.txt" "$files" "$here/known.txt" > "$out/said.txt" || code=1; ! want names || { echo "== names"; cut -c1-400 "$out/said.txt"; }
 fi
 if want files; then
+  # What one version of rustc built, another one refuses.
+  rust="$out/rust/target-$(rustc -vV | cksum | cut -d" " -f1)"
   printf '[package]\nname = "w"\nversion = "0.1.0"\nedition = "2021"\n[lib]\n[dependencies]\nwit-bindgen = { version = "=0.58.0", default-features = false, features = ["macros", "realloc", "bitflags"] }\n' > "$out/rust/Cargo.toml"; : > "$out/rust/src/lib.rs"
-  CARGO_TARGET_DIR="$out/rust/target" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$out/rust/Cargo.toml" 2> "$out/cargo.txt" || { cat "$out/cargo.txt" >&2; exit 1; }
-  WIT_RLIB="$(find "$out/rust/target/wasm32-unknown-unknown" -name 'libwit_bindgen-*.rlib' | head -1)"; WIT_LIBS="$(find "$out/rust/target" -name '*.rlib' -o -name '*.so' | xargs -n1 dirname | sort -u | tr '\n' ' ')"; export WIT_RLIB WIT_LIBS
+  CARGO_TARGET_DIR="$rust" cargo build --quiet --release --target wasm32-unknown-unknown --manifest-path "$out/rust/Cargo.toml" 2> "$out/cargo.txt" || { cat "$out/cargo.txt" >&2; exit 1; }
+  WIT_RLIB="$(find "$rust/wasm32-unknown-unknown" -name 'libwit_bindgen-*.rlib' | head -1)"; WIT_LIBS="$(find "$rust" -name '*.rlib' -o -name '*.so' | xargs -n1 dirname | sort -u | tr '\n' ' ')"; export WIT_RLIB WIT_LIBS
   echo "== files"; python3 "$here/names/files.py" "$files" "$here/known.txt" || code=1
 fi
 if want plug || want js || want lua || want python || want checked; then

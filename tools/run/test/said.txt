@@ -1,0 +1,76 @@
+$ run plugin.wasm
+wants: game.say(i32, i32) -> i32
+has: memory, a memory
+has: add(i32, i32) -> i32
+has: half(f32) -> f32
+has: div(i32, i32) -> i32
+has: forever()
+(0)
+$ run plugin.wasm add 2 3
+calls: game.say(8, 21, which is the text "Hello from the plugin"), and gets 0
+result: 5
+cost: N steps, N KB of memory
+(0)
+$ run plugin.wasm half 5
+result: 2.5
+cost: N steps, N KB of memory
+(0)
+$ run plugin.wasm div 1 0
+error: Trap: integer divide by zero
+module: plugin
+steps: N
+bytes: N
+    at deep (plugin:wasm-function[3]:0x7f)
+(1)
+$ run plugin.wasm forever -steps 2
+error: Limit: out of fuel: more steps than Limits.Fuel. An endless loop?
+module: plugin
+steps: N
+bytes: N
+    at plugin:wasm-function[4]:0x85
+(1)
+$ run plugin.wasm add 2
+wrong: add(i32, i32) -> i32 takes 2 arguments, not 1
+(2)
+$ run plugin.wasm add 2 x
+wrong: argument 2 is no i32: x
+(2)
+$ run plugin.wasm nope
+wants: game.say(i32, i32) -> i32
+has: memory, a memory
+has: add(i32, i32) -> i32
+has: half(f32) -> f32
+has: div(i32, i32) -> i32
+has: forever()
+wrong: no function nope
+(2)
+$ run greeting.wasm _start
+prints: Hello from greeting, in the year YEAR
+result: exit code 0
+cost: N steps, N KB of memory
+(0)
+$ run shop.js price 7
+prints: level 7
+result: 70
+cost: N steps, N KB of memory
+(0)
+$ run shop.js breaks Ada
+error: script: shop.js:7:10: TypeError: cannot read property 'name' of null
+    at breaks (shop.js:7:10)
+(1)
+$ run shop.js forever -steps 5
+error: script: the script was stopped: out of fuel: more steps than Limits.Fuel. An endless loop?
+(1)
+$ run shop.lua price 7
+prints: level 7.0
+result: 70
+cost: N steps, N KB of memory
+(0)
+$ run shop.lua breaks
+error: script: shop.lua:2: attempt to index a nil value (local 'player')
+stack traceback:
+	shop.lua:2: in function 'breaks'
+(1)
+$ run none.wasm
+wrong: there is no file none.wasm
+(2)
