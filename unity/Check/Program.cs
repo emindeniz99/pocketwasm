@@ -809,6 +809,22 @@ static class Program
         Frames(4);
         Is("and is there in the end", Lines().Contains("nothing came"), false);
         Is("and was read", b.Error != null, true);
+        // The connection dies without a word while the app sleeps. Half of the file is there.
+        Scene.Clear();
+        b = From(WasmSource.Url, "https://example.com/large.wasm");
+        b.MemoryMegabytes = 1;
+        Frames(4);
+        UnityWebRequest.Asked = 0;
+        Scene.Return(true);
+        UnityWebRequest.IsSilent = true;
+        Scene.Return();
+        Frames(3);
+        Is("after a sleep it has its 30 seconds", UnityWebRequest.Asked, 0);
+        Frames(3);
+        UnityWebRequest.IsSilent = false;
+        Is("then it is asked for anew", UnityWebRequest.Asked, 1);
+        Frames(12);
+        Is("and is there", Lines().Contains("nothing came") + " " + (b.Error != null), "False True");
         UnityWebRequest.Slow = false;
         Time.Step = 0.25f;
 #endif

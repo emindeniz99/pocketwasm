@@ -65,7 +65,7 @@ static class Program
         Frames(100);
         tests.Check("no line comes of it", !Debug.Lines.Any(l => l.StartsWith("E")), Debug.Lines.LastOrDefault());
 
-        // A server that never stops, and a limit of 16 MB that Update looks at.
+        // A server that never stops, and a limit of 64 MB that Update looks at.
         foreach (string how in new[] { "destroyed", "switched off" })
         {
             Server(life, 1000000, true);
@@ -78,8 +78,8 @@ static class Program
             Frames(200);
             tests.Check(
                 "an endless download after its object was " + how,
-                UnityWebRequest.Came < 40000000,
-                UnityWebRequest.Came / 1000000 + " MB have come, and the limit is 16"
+                UnityWebRequest.Came < 90000000,
+                UnityWebRequest.Came / 1000000 + " MB have come, and the limit is 64"
             );
             UnityWebRequest.IsEndless = false;
             Engine.Open.Clear();
@@ -126,19 +126,19 @@ static class Program
         Frames(100);
         tests.Check("an hour in the background while a download runs", b.Instance != null, b.Error);
         Engine.Quit();
-        // Seen on an Android phone: two minutes asleep count for the 60 seconds of a request, so it is a failed one when the player comes back.
+        // Seen on an Android phone: the time asleep counts for that of a request, so it is a failed one when the player comes back.
         foreach (bool before in new[] { false, true })
         {
             Server(life, 40);
             b = Url("life");
             Frames(3);
-            Engine.Sleep(120, before);
+            Engine.Sleep(400, before);
             string of = before ? ", when it hears of the error first" : ", when it hears first that it is back";
             tests.Same("a download that the player left" + of, UnityWebRequest.Asked, 2);
             Frames(100);
             tests.Check("and it runs" + of, b.Error == null && b.Call("count") > 0, b.Error);
-            // Three minutes later nobody asks again.
-            Engine.Sleep(120, before);
+            // Some minutes later nobody asks again.
+            Engine.Sleep(400, before);
             Frames(10);
             tests.Same("one request more and not two" + of, UnityWebRequest.Asked, 2);
             Engine.Quit();
