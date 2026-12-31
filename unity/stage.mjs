@@ -64,6 +64,9 @@ put("plugins/files/files.wasm", "Files/files.wasm");
 // The engines for scripts. A game has one only when a scene or a script of it refers to it.
 for (const one of ["quickjs.wasm", "lua.wasm", "LICENSES.md"]) put(`plugins/guests/engines/${one}`, `Engines/${one}`);
 
+// Unity 6000.6 warns of each DEVELOPMENT_BUILD, 20 yellow lines when the package comes in. Its new names for it are unknown to older versions. The compiler hears of it beside the assembly, for a #pragma does not reach this warning.
+for (const one of [...files.keys()].filter(one => one.endsWith(".asmdef"))) files.set(path.posix.join(path.posix.dirname(one), "csc.rsp"), Buffer.from("-nowarn:UAC0009\n"));
+
 // A link from one page of the package to another stays, one into the repository is only its text.
 const pages = [...files.keys()].filter(one => /^[^/]*\.md$/.test(one));
 for (const page of pages)

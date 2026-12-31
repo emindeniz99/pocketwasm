@@ -1607,6 +1607,14 @@ namespace UnityEditor
     {
         public static readonly Dictionary<string, string> Known = new Dictionary<string, string>();
 
+        // What the settings of the project had on the disk, and whether the file of the ticks was there before them.
+        public static string Saved = "";
+
+        public static void SaveAssets()
+        {
+            Saved = PlayerSettings.Defines.Count + " " + File.Exists("ProjectSettings/WebAssembly.txt");
+        }
+
 #if !TRIAL
         public static T LoadAssetAtPath<T>(string path)
             where T : UnityEngine.Object

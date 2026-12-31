@@ -2831,6 +2831,11 @@ static class Program
         };
         Is("a new project with Full", begins(false) + File.Exists("ProjectSettings/WebAssembly.txt"), "-False");
         Is("with Tiny", begins(true), tiny);
+        Is(
+            "the ticks are on the disk before the file that says so",
+            AssetDatabase.Saved,
+            PlayerSettings.Defines.Count + " False"
+        );
         PlayerSettings.Defines.Clear();
         Is("Full, by choice", begins(true), "-");
         File.Delete("ProjectSettings/WebAssembly.txt");
