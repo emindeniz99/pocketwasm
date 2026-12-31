@@ -102,6 +102,7 @@ namespace Tests
             Later(l);
             Objects(l);
             GivenUp(l);
+            Keys(l);
 #if !WASM_BROWSER || !UNITY_WEBGL
             // An instance in the browser's own engine cannot be saved, so ScriptHost.Checkpoint does not work there.
             Limits(l);
@@ -817,6 +818,48 @@ namespace Tests
                 "for i = 1, 200 do local c = coroutine.create(function() kinds.ask('no', {}) end) coroutine.resume(c) pcall(coroutine.resume, c) end"
             );
             Same(play.Kinds.Asked.Count, 200, l.Name + ", questions that a script gave up");
+        }
+
+        // QuickJS chose the place of a key in a Map by the last bits of its double, which are 0 in whole numbers: all stood in one row. A script that keeps functions by number had a jerk after some windows.
+        static void Keys(Language l)
+        {
+            if (l.Name != "JavaScript")
+                return;
+            var play = new Play(l);
+            Func<string, long> steps = f =>
+            {
+                play.Scripts.Call(f);
+                return play.Engine.Store.MaxSteps - play.Engine.Store.Fuel;
+            };
+            foreach (
+                string key in new[]
+                {
+                    "i",
+                    "-i",
+                    "i * 1024",
+                    "1767200000000 + i * 1000",
+                    "i + 0.5",
+                    "i / 10",
+                    "BigInt(i)",
+                    "'k' + i",
+                    "({ i })",
+                }
+            )
+            {
+                play.Scripts.Run(
+                    "{ const few = Array.from({ length: 200 }, (_, i) => "
+                        + key
+                        + "), many = Array.from({ length: 6400 }, (_, i) => "
+                        + key
+                        + "), a = new Map(few.map(k => [k, 1])), b = new Map(many.map(k => [k, 1])), look = (m, keys) => { let n = 0; for (let i = 0; i < 200; i++) n += m.get(keys[i * (keys.length / 200)]); return n }; globalThis.few = () => look(a, few); globalThis.many = () => look(b, many) }"
+                );
+                long few = steps("few"),
+                    many = steps("many");
+                Is(
+                    many < few * 2 && few < 200 * 1200,
+                    "JavaScript, a Map with the keys " + key + ": " + few + " steps with 200, " + many + " with 6,400"
+                );
+            }
         }
 
         // 0/0 has a sign on x64 and none on ARM64, so this has both: a server and a phone write the same text.

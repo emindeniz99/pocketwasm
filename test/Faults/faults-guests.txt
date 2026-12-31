@@ -1260,3 +1260,8 @@ a number that is none has a sign in Lua
 plugins/guests/lua-settings.h
 - return n == n ? n : __builtin_fabs(n);
 + return n;
+
+whole numbers stand in one row of a Map
+plugins/guests/quickjs.patch
+- return h ^ h >> 16;
++ return h;
