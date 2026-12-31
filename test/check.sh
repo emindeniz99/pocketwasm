@@ -39,6 +39,7 @@ if part core; then
   python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"
   start research python3 "$here/../tools/research.py" -check
+  start copies python3 "$here/Attack/guarded.py"
   # The converter of components that lies in the repository is the one of its sources.
   start made node "$here/../plugins/components/made/made.mjs" -check
   start where node "$here/Where/where.mjs"
