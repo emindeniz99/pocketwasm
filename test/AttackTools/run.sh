@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)
 cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/tools"; mkdir -p "$cache"; code=0
 log="$cache/log.txt"; : > "$log"
 say() { tee -a "$log"; }
-[ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
+[ -d "$core/tools/scripts/node_modules/jz" ] || pnpm --dir "$core/tools/scripts" install --frozen-lockfile >&2
 
 echo "== node tools (MCP server, check.mjs, build.mjs)"
 node "$here/checks.mjs" "$core" "$here/known.txt" | say || code=1

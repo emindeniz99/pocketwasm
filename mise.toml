@@ -1,0 +1,13 @@
+# The tools that the tests need, beside clang with lld, which come from your system. `mise install` brings them; mise.lock has the exact versions, so run `mise lock` after a change here. Without mise: CONTRIBUTING.md.
+[tools]
+dotnet = "10"
+node = "24"
+pnpm = "12"
+python = "3.15"
+rust = { version = "1.100.1", profile = "minimal", targets = "wasm32-wasip1,wasm32-wasip2,wasm32-wasip3,wasm32-unknown-unknown" }
+wasm-tools = "1.264.0"
+ninja = "1"
+
+[settings]
+lockfile = true
+minimum_release_age = "7d"

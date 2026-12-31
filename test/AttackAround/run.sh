@@ -17,7 +17,7 @@ for part in $parts; do case $part in
   comp) [ ! -f "$bin/comp/bin/comp.dll" ] || start comp timeout 300 dotnet "$bin/comp/bin/comp.dll" "$here/known.txt" "$bin/components" ;;
   panel) if [ -f "$core/tools/scripts/panel/build.mjs" ]; then
       made="$bin/panel-$(find "$core/src" "$core/samples/scripts" "$core/tools/scripts" -type f -not -path '*/node_modules/*' -not -path '*/bin/*' -not -path '*/obj/*' -print0 | sort -z | xargs -0 sha256sum | sha256sum | cut -c1-10)"
-      [ -d "$core/tools/scripts/panel/node_modules" ] || npm ci --prefix "$core/tools/scripts/panel" --ignore-scripts --no-audit --no-fund >&2
+      [ -d "$core/tools/scripts/panel/node_modules" ] || pnpm --dir "$core/tools/scripts/panel" install --frozen-lockfile >&2
       # Made elsewhere and then moved, so a run that is killed leaves no half panel for the next one.
       [ -f "$made/tools.js" ] || { half="$(mktemp -d "$bin/half.XXXX")"; NODE_NO_WARNINGS=1 node "$core/tools/scripts/panel/build.mjs" -o "$half/panel" > /dev/null && mv -T "$half/panel" "$made"; rm -r "$half"; }
       [ -f "$made/tools.js" ] || { echo "FAILED panel: it was not built, the reason stands above"; code=1; continue; }

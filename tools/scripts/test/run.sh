@@ -4,14 +4,14 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; scripts="$here/.."; samples="$scripts/../../samples/scripts"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/scripts"; mkdir -p "$cache"
 export NODE_NO_WARNINGS=1; out="$(mktemp -d "$cache/test.XXXX")"; code=0
-[ -d "$scripts/node_modules/jz" ] || npm ci --prefix "$scripts" --ignore-scripts --no-audit --no-fund >&2
+[ -d "$scripts/node_modules/jz" ] || pnpm --dir "$scripts" install --frozen-lockfile >&2
 files=("$out/values.wasm" "$out/evil.wasm" "$out/waits.wasm")
 node "$scripts/build.mjs" "$here/values/values.ts" -o "$out/values.wasm" & one=$!
 node "$here/evil.mjs" "$out/evil.wasm" & two=$!
 node "$scripts/build.mjs" "$here/values/waits.ts" -o "$out/waits.wasm" & three=$!
 if [ -d "$scripts/scriptc/node_modules/scriptc" ] && command -v zig > /dev/null; then
   files+=("$out/scriptc.wasm"); node "$scripts/scriptc/build.mjs" "$here/values/values.ts" -o "$out/scriptc.wasm" || code=1
-else echo "NOT TRIED: scriptc (npm ci --prefix tools/scripts/scriptc --ignore-scripts, and zig)"; fi
+else echo "NOT TRIED: scriptc (pnpm --dir tools/scripts/scriptc install --frozen-lockfile, and zig)"; fi
 wait $one $two $three
 node "$here/rules.mjs" || code=1
 if rustc --print target-libdir --target wasm32-unknown-unknown > /dev/null 2>&1 && command -v cargo > /dev/null; then CHECK=1 "$scripts/lower.sh" || code=1; else echo "NOT TRIED: whether lower.wasm is that of ../lower (cargo with wasm32-unknown-unknown)"; fi
@@ -36,5 +36,5 @@ mkdir "$out/examples"; node "$scripts/../../test/AttackAround/scripts/examples.m
 "$samples/host/run.sh" || code=1
 "$scripts/../../test/AttackBlocks/run.sh" || code=1
 if [ -d "$scripts/panel/node_modules/esbuild" ] && (cd "$scripts/panel" && node -e "require.resolve('playwright')" 2> /dev/null); then node "$scripts/panel/build.mjs" -o "$out/panel" && node "$scripts/panel/test.mjs" "$out/panel" || code=1
-else echo "NOT TRIED: the panel (npm ci --prefix tools/scripts/panel --ignore-scripts, and Playwright in the NODE_PATH)"; fi
+else echo "NOT TRIED: the panel (pnpm --dir tools/scripts/panel install --frozen-lockfile, and Playwright in the NODE_PATH)"; fi
 exit $code

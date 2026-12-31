@@ -3,10 +3,12 @@
 A game's team writes an event in TypeScript or JavaScript. One command makes a module of it, another one checks it, and the game downloads the module and runs it on the core. Nothing here is part of the core: a game that does not use scripts contains none of it.
 
 ```sh
-npm ci --ignore-scripts                          # once, in this folder
+pnpm install --frozen-lockfile                   # once, in this folder
 node build.mjs ../../samples/scripts/offer.ts -o offer.wasm    # the module
 node check.mjs ../../samples/scripts/offer.ts                  # may it go to players?
 ```
+
+`npm install -g pnpm@12` brings pnpm, or `mise install` in the folder of the repository. pnpm takes no package that is younger than a week, and runs no script of one.
 
 [samples/scripts](../../samples/scripts) is a whole event: the types of the game's functions, an offer with a timer and a dialog, its tests, and the C# program that runs it. `samples/scripts/run.sh` does everything.
 
@@ -16,11 +18,11 @@ Who writes events? [A programmer](docs/programmer.md), [a designer without code]
 
 A page to write, play, check and save events, on PocketWasm itself. It is a folder of plain files for any web server; nothing leaves the browser.
 
-You need Node 22, the SDK of .NET 10 and Python 3. All four commands run in this folder, `tools/scripts`. The third one takes about a minute:
+You need Node 22 or newer, pnpm 12, the SDK of .NET 10 and Python 3. All four commands run in this folder, `tools/scripts`. The third one takes about a minute:
 
 ```sh
-npm ci --ignore-scripts                          # once
-npm ci --ignore-scripts --prefix panel           # once
+pnpm install --frozen-lockfile                       # once
+pnpm --dir panel install --frozen-lockfile           # once
 node panel/build.mjs -o events
 python3 -m http.server 8080 --bind 127.0.0.1 --directory events
 ```
@@ -180,7 +182,7 @@ script.Advance(Time.deltaTime * 1000);      // in Update
 | the game calls the script from inside a function that the script called | yes | no |
 
 ```sh
-npm ci --ignore-scripts --prefix scriptc         # once; zig: python3 -m pip install ziglang==0.16.0
+pnpm --dir scriptc install --frozen-lockfile         # once; zig: python3 -m pip install ziglang==0.16.0
 node scriptc/build.mjs gift.ts -o gift.wasm
 node check.mjs gift.ts --module gift.wasm
 ```

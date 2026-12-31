@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh [COUNT] [SEED]: random modules in V8 (Node 22) and in the core: COUNT for each of four choices of parts, all operations with edge values, and damaged modules for the validator.
+# run.sh [COUNT] [SEED]: random modules in V8 (Node 24) and in the core: COUNT for each of four choices of parts, all operations with edge values, and damaged modules for the validator.
 # And modules with objects of garbage collection, in a build that has it. How they are made: make.js, objects.js. TICKS: more defines for both builds, such as WASM_SECOND_SWITCH. AGAIN=1: each module runs twice, the second time with the code of the first.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; count=${1:-1500}; seed=${2:-1}; 

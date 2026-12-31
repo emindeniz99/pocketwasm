@@ -9,7 +9,7 @@ work="$(mktemp -d "$cache/stack.XXXX")"; mkdir "$work/modules"; ticks="WASM_SIGN
 for f in frames deep; do python3 "$here/scripts/$f.py" > "$work/$f.wat"; done
 for f in "$here"/modules/stack/*.wat "$work"/{frames,deep}.wat; do wasm-tools parse "$f" -o "$work/modules/$(basename "$f" .wat).wasm"; done
 cp "$("$core/bench/modules.sh")/quickjs.wasm" "$work/modules/"
-[ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
+[ -d "$core/tools/scripts/node_modules/jz" ] || pnpm --dir "$core/tools/scripts" install --frozen-lockfile >&2
 NODE_NO_WARNINGS=1 node "$core/tools/scripts/build.mjs" "$here/modules/values.ts" -o "$work/modules/values.wasm" >&2
 dotnet build "$core/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary -o "$work/tool" >&2
 # The last function stays with the interpreter.

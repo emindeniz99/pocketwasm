@@ -1,0 +1,8 @@
+# 7 days, in minutes: others find a bad release first.
+minimumReleaseAge: 10080
+minimumReleaseAgeIgnoreMissingTime: false
+trustPolicy: no-downgrade
+
+# Its script only looks whether its program came, which is a package of its own.
+allowBuilds:
+  esbuild: false

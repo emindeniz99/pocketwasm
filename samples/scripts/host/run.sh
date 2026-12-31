@@ -2,7 +2,7 @@
 # run.sh: makes the modules of the templates, and tests the limits of EventHost and each template with it. UNITY=FOLDER: Editor/Data of Unity, to compile the parts for Unity too; bench/unity.sh brings one.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../../.."; tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1
-[ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
+[ -d "$tools/node_modules/jz" ] || pnpm --dir "$tools" install --frozen-lockfile >&2
 cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/host.XXXX")"; all=()
 for f in "$here"/{wants,blocks}.ts "$here"/../templates/*.ts; do node "$tools/build.mjs" "$f" -o "$out/$(basename "$f" .ts).wasm" > /dev/null & all+=($!); done
 for one in "${all[@]}"; do wait "$one"; done

@@ -2,7 +2,7 @@
 # build.sh FOLDER MODULES: the scripts, the plugin and three signed modules. MODULES: where run.sh has lua.wasm and quickjs.wasm.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../../.."; out="$1"; . "$core/plugins/guests/tools.sh"; tools="$core/tools/scripts"; export NODE_NO_WARNINGS=1; all=()
-[ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
+[ -d "$tools/node_modules/jz" ] || pnpm --dir "$tools" install --frozen-lockfile >&2
 for f in "$here"/{money,items,weekly}.ts "$core"/samples/scripts/templates/{daily,wheel,hunt}.ts; do node "$tools/build.mjs" "$f" --game "$core/samples/scripts/game.d.ts" -o "$out/$(basename "$f" .ts).wasm" > /dev/null & all+=($!); done
 for one in "${all[@]}"; do wait "$one"; done
 cp "$core"/samples/scripts/templates/{daily,wheel,hunt}.schema.json "$2"/{lua,quickjs}.wasm "$out/"
