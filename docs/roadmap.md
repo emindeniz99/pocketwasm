@@ -26,12 +26,10 @@ The steps:
 
 ## A page to try it
 
-The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them. [The maintainer publishes it](publish-page.md). Still to come:
+The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them and small Unity games whose scripts change while they play. [The maintainer publishes it](publish-page.md). Still to come:
 
 - A plugin that runs on a Worker too, with both answers side by side.
-- **A small Unity game in the browser with this engine, and its script beside it.** Change a line, and the game changes at once. Write an endless loop, and the game plays on. [The game and its page](../unity/script-games.md) are written; [a Mac has to build them](../unity/MAC.md#the-games-made-of-scripts).
-- **A better editor beside the games,** which have a plain field for text now: that of the panel for everybody. And on a computer Monaco, the editor of VS Code, for who chooses it: it loads only then, for it is several times as large and not made for phones. It can say what `stage` and `game` have while somebody types.
-- **A second one for events only:** the panel writes an offer, and the game beside it shows it.
+- **A game for events:** the panel writes an offer, and the game beside it shows it.
 
 The page itself is plain files, on GitHub Pages at first. The Worker comes later.
 

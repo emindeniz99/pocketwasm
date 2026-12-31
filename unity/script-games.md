@@ -88,6 +88,19 @@ The folder `WebPage~` of the sample is a template: the script on the left, the g
 2. Take the tick *The browser's engine* in *Project Settings > WebAssembly*, if you want the box on the page that compares both engines.
 3. Build for WebGL, and put the folder on a server.
 
+**The field for the script is plain.** [The page to try PocketWasm](https://emindeniz99.github.io/pocketwasm/game/) has a better one there, with suggestions, TypeScript, the editor of VS Code as a choice, and a button to share a script. For your own page:
+
+1. In a clone of the repository [build that page](../tools/page/README.md), and copy its folder `editor` beside your `index.html`.
+2. Your `Stage.cs` has more than ours? Put the `stage.d.ts` and `stage.d.lua` that Unity wrote for you into that folder.
+3. Write these lines before `</head>` of `index.html`:
+
+```html
+<link rel="stylesheet" href="editor/editor.css">
+<script type="module" src="editor/games.js"></script>
+```
+
+An editor of your own can come in the same way: `scriptPage` in `index.html` says what the page asks of it.
+
 **At first PocketWasm runs the scripts there, as on a phone.** The box gives them to the browser's own engine, which a phone does not have. The page shows the time of both. For a game that you ship for browsers, take [the browser's engine](settings.md#webgl).
 
 ## Frames a second

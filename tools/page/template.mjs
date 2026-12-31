@@ -39,7 +39,7 @@ export async function games() {
 export function withEditor(page, games) {
   const own = createHash('sha256').update(/<script>([^]*?)<\/script>/.exec(page)[1]).digest('base64')
   return page.replace('<meta charset="utf-8">', () => `<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-${own}'; worker-src 'self' blob:; connect-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; object-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-${own}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">`).replace('</head>', () => `<link rel="stylesheet" href="../editor/editor.css">
 <script type="application/json" id="texts">${JSON.stringify(games).replaceAll('<', '\\u003c')}</script>
 <script type="module" src="../editor/games.js"></script>

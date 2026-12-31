@@ -9,6 +9,7 @@
 <title>Try PocketWasm</title>
 <meta name="description" content="Run a script or a plugin in PocketWasm, in your browser, without installing anything.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23137a63'/%3E%3Cpath d='M6 4.5v7l5.5-3.5z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="editor/editor.css">
 <style>
   :root {
     color-scheme: light dark; font: 16px/1.55 system-ui, sans-serif; --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -34,11 +35,7 @@
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .6rem .75rem; border-bottom: 1px solid var(--line); min-height: 3.6rem; }
   .bar label { color: var(--quiet); font-size: .9rem; } .bar input { width: 5.5rem; } .last { margin-left: auto; } .bar + .bar, .foot { border-bottom: 0; }
   .foot { border-top: 1px solid var(--line); }
-  .cm-editor { height: 25rem; font-size: 14px; } .cm-editor.cm-focused { outline: none; } .cm-editor .cm-scroller { font-family: var(--code); line-height: 1.6; }
-  .cm-editor .cm-gutters { background: none; color: var(--quiet); border: 0; } .cm-editor .cm-content { caret-color: var(--text); padding: .75rem 0; } .cm-editor .cm-cursor { border-left-color: var(--text); }
-  .cm-editor .cm-tooltip { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; } .cm-editor .cm-diagnostic { font: 13px/1.5 var(--code); }
-  .cm-editor .cm-line:has(.cm-lintRange-error) { background: color-mix(in srgb, var(--bad) 13%, transparent); }
-  .tok-keyword { color: light-dark(#8b1a89, #d9a0e8); } .tok-string, .tok-string2 { color: light-dark(#96451a, #e6b088); } .tok-comment { color: light-dark(#4d6b3c, #93b580); } .tok-number, .tok-bool { color: light-dark(#0b5f86, #8cc7ea); }
+  #script { --back: var(--card); height: 25rem; }
   .said { list-style: none; margin: 0; padding: .75rem 1rem 1rem; min-height: 10rem; max-height: 32rem; overflow: auto; font: 14px/1.6 var(--code); }
   .said li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: .75rem; padding: .1rem 0; } .said span { color: var(--quiet); } .said div { white-space: pre-wrap; overflow-wrap: anywhere; }
   .said .result div { font-weight: 600; color: var(--main); } .said .error div, .said .wrong div, .error { color: var(--bad); } .said .cost div, .said .waits div { color: var(--quiet); }
@@ -56,8 +53,7 @@
   @media (max-width: 40rem) {
     body { padding: 1.25rem 1rem 2rem; } h1 { font-size: 1.4rem; } nav { gap: 1.1rem; margin: 1.25rem 0 1rem; font-size: .95rem; }
     #examples { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding: .15rem 1rem; scrollbar-width: none; }
-    /* Smaller letters make a phone zoom in when somebody touches the field. */
-    .cm-editor { height: 19rem; font-size: 16px; } .cm-editor .cm-scroller { line-height: 1.5; } .said { min-height: 7rem; }
+    #script { height: 19rem; } .said { min-height: 7rem; }
     #steps, #plugin-steps { width: 4.5rem; }
   }
 </style>
@@ -80,12 +76,12 @@
     <div class="two">
       <div class="card">
         <div class="bar">
-          <select id="language" aria-label="Language"><option value="js">JavaScript</option><option value="lua">Lua</option></select>
+          <select id="language" aria-label="Language"><option value="js">JavaScript</option><option value="ts">TypeScript</option><option value="lua">Lua</option></select>
           <label>Limit, in million steps <input id="steps" type="number" min="1" max="1000" step="1" required></label>
           <button id="run" class="main last" type="button" title="Ctrl + Enter">Run</button>
         </div>
         <div id="script"></div>
-        <div class="bar foot"><button id="share" type="button">Share</button><span id="shared" class="quiet" role="status"></span></div>
+        <div id="foot" class="bar foot"><button id="share" type="button">Share</button><span id="shared" class="quiet" role="status"></span></div>
       </div>
       <div class="card">
         <div class="bar"><h2>What the engine says</h2></div>

@@ -7,6 +7,7 @@ You need Node 22 or newer, pnpm 12 and the SDK of .NET 10, in the root of the re
 ```sh
 pnpm --dir tools/scripts install --frozen-lockfile         # once
 pnpm --dir tools/scripts/panel install --frozen-lockfile   # once
+pnpm --dir tools/page install --frozen-lockfile            # once
 node tools/page/build.mjs -o out/page
 python3 -m http.server 8080 --bind 127.0.0.1 --directory out/page
 ```
@@ -15,8 +16,8 @@ Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet
 
 | On the page | |
 |---|---|
-| A script | JavaScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
-| Your plugin | a `.wasm` file, what it wants and has, and a call. A `.js` or `.lua` file that somebody drops opens as a script |
+| A script | JavaScript, TypeScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
+| Your plugin | a `.wasm` file, what it wants and has, and a call. A `.js`, `.ts` or `.lua` file that somebody drops opens as a script |
 | Games made of scripts | only with `--game FOLDER`, see below |
 | Events for a game | [the event panel](../scripts/README.md#the-panel), in the folder `panel` |
 
@@ -25,12 +26,31 @@ Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet
 - **Limits:** 20 million steps at first, which the visitor can change, and 64 MB. *Stop* ends a long run and starts the engine anew.
 - **Licences** of all parts are in `licences.txt`. Leave it in the folder.
 
+## The editor
+
+The page with scripts and the games have the same one, `page/writer.js`. The build puts all of it into the folder `editor`.
+
+| | JavaScript | TypeScript | Lua |
+|---|---|---|---|
+| Suggestions with descriptions, and what a call wants | from TypeScript | from TypeScript | by name: it knows no types, so nothing for your own tables |
+| Marked while somebody writes | nothing | wrong types and broken lines | nothing |
+| Marked by the engine | the line of an error | the same | the same |
+
+- **What scripts can use** comes from the files that Unity writes for guests, `stage.d.ts` and `stage.d.lua`. `types` makes them here without Unity, from the same C#.
+- **TypeScript runs without its types.** Each letter stays in its place, so the engine names the right line. A script with a wrong type runs all the same, one with a broken line does not. What is more than types, such as `enum`, is marked and does not run.
+- **The switch *Editor of VS Code*** loads [Monaco](https://github.com/microsoft/monaco-editor). It proposes and marks the same, and the browser remembers the choice. It is there on phones too.
+- **What loads when,** zipped: 170 KB with the page, 1.1 MB with the first letter that somebody writes in JavaScript or TypeScript, and 1.3 MB with the switch. All of it is from this folder.
+
 ## Games made of scripts
 
-`--game FOLDER` copies a WebGL build into the folder `game`, and the page has a link to its `index.html`. The build of the sample [Script games](../../unity/script-games.md#on-a-web-page) has a page of its own: three games, each with its script beside it.
+`--game FOLDER` copies a WebGL build into the folder `game`, and the page has a link to its `index.html`. The build of the sample [Script games](../../unity/script-games.md#on-a-web-page) has a page of its own: small games, each with its script beside it.
+
+**That build gets what is in the repository now:** the page around the games, their scripts, and the editor. Only a change of C# needs a new one. `games/arena.ts.txt` is the arena with types; a test says when it is no longer the same game as `arena.js`.
+
+*Share* works as on the page with scripts. A script that somebody shared is shown, and the game plays its own until the visitor presses *Play it*.
 
 ## Test
 
-`node tools/page/test.mjs out/page` opens the page in Chromium with [Playwright](https://playwright.dev): each example, stops, marked lines, shared addresses, plugins, the panel, the link to the games, a phone, and that nothing asks another address. A second folder behind it gets pictures. The numbers in [the report](../../docs/research/2026-12-31-a-page-to-try-it.md) come from there.
+`node tools/page/test.mjs out/page` opens the page in Chromium with [Playwright](https://playwright.dev): each example, stops, marked lines, shared addresses, plugins, the panel, both editors in all three languages, a phone with its keyboard, and that nothing asks another address. The games are played twice: with one that only answers, and with those from Unity when the folder has them. A second folder behind it gets pictures. The numbers in [the report](../../docs/research/2026-12-31-a-page-to-try-it.md) come from there.
 
 [How to publish it](../../docs/publish-page.md) on GitHub Pages.

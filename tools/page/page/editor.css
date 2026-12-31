@@ -1,0 +1,29 @@
+/* The looks of the editor of both pages, in the colours of the page around it: --text, --quiet, --line, --bad, --main, and --back for what is behind the script. */
+.writer { min-height: 0; min-width: 0; display: flex; flex-direction: column; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background: var(--back); }
+.writer > .cm-editor, .writer > .monaco { flex: 1 1 0; min-height: 0; }
+.writer .monaco { font: inherit; background: inherit; }
+.cm-editor.cm-focused { outline: none; } .cm-editor .cm-scroller { font-family: inherit; line-height: inherit; }
+.cm-editor .cm-gutters { background: none; color: var(--quiet); border: 0; } .cm-editor .cm-content { caret-color: var(--text); padding: .6rem 0; } .cm-editor .cm-cursor { border-left-color: var(--text); }
+.cm-editor .cm-tooltip { background: var(--back); color: var(--text); border: 1px solid var(--line); border-radius: 6px; } .cm-editor .cm-diagnostic { font: 13px/1.5 system-ui, sans-serif; }
+.cm-editor .cm-tooltip-autocomplete ul li[aria-selected] { background: var(--main); color: var(--on); } .cm-editor .cm-completionDetail { color: var(--quiet); }
+.cm-editor .cm-line:has(.cm-lintRange-error) { background: color-mix(in srgb, var(--bad) 13%, transparent); }
+.say { padding: .3rem .6rem; max-width: min(34rem, 92vw); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.45; } .say b { color: var(--main); }
+.tok-keyword { color: light-dark(#8b1a89, #d9a0e8); } .tok-string, .tok-string2 { color: light-dark(#96451a, #e6b088); } .tok-comment { color: light-dark(#4d6b3c, #93b580); } .tok-number, .tok-bool { color: light-dark(#0b5f86, #8cc7ea); } .tok-typeName { color: light-dark(#0b6b52, #8fd6c0); }
+/* What is wrong with the types, for who has no mouse to point at the mark. */
+.wrong-types { margin: 0; padding: .4rem .75rem; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--bad); font: 14px/1.4 system-ui, sans-serif; text-align: left; overflow-wrap: anywhere; }
+.choice { margin-left: auto; } .choice, .choice label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .15rem .45rem; } .choice small { color: var(--quiet); font-size: .85rem; } .choice .note:empty { display: none; }
+.choice label input { appearance: none; flex: none; margin: 0; padding: 0; width: 2.3rem; height: 1.35rem; border: 1px solid var(--quiet); border-radius: 1rem; background: none; cursor: pointer; }
+.choice label input::before { content: ''; display: block; width: .95rem; height: .95rem; margin: calc(.2rem - 1px); border-radius: 50%; background: var(--quiet); transition: translate .15s; }
+.choice label input:checked { background: var(--main); border-color: var(--main); } .choice label input:checked::before { background: var(--on); translate: .95rem 0; }
+/* Beside the games: the script takes all the height that is there, and what stands below it goes while a phone shows its keyboard. */
+#paper.better { --back: var(--panel); --main: var(--mark); --on: #1a1c2c; display: flex; flex-direction: column; overflow: hidden; }
+#paper.better .writer { flex: 1 1 0; } #paper.better [hidden], #paper.better .low + .foot { display: none; }
+#paper.better .foot { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; padding: .5rem .75rem; border-top: 1px solid var(--line); } #paper.better .quiet { color: var(--quiet); font-size: .85rem; }
+.shared { flex: 1 0 100%; } .shared[hidden] { display: none; } .shared button { margin-left: .5rem; background: var(--mark); border-color: var(--mark); color: #1a1c2c; font-weight: 600; }
+/* On a phone the description stands below the words and not beside them, and a word is as high as a finger wants it. */
+@media (max-width: 760px) {
+  .cm-editor .cm-tooltip.cm-tooltip-autocomplete { width: min(24rem, 94vw); display: flex; flex-direction: column; overflow: hidden; } .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul { flex: 0 1 auto; max-width: none; max-height: 8.6rem; min-height: 4.3rem; } .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li { line-height: 2.15rem; }
+  .cm-editor .cm-tooltip.cm-completionInfo { position: static; flex: 0 1 auto; min-height: 0; max-width: none !important; max-height: 6.8rem; overflow: auto; margin: 0; padding: 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+}
+/* Smaller letters make Safari on a phone zoom in when somebody touches the field. */
+@media (max-width: 760px), (pointer: coarse) { .writer { font-size: 16px; line-height: 1.5; } .writer textarea { font-size: 16px !important; } }
