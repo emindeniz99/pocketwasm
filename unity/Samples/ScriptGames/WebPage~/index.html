@@ -93,7 +93,10 @@ async function send(isNew) {
 function open(name) {
   game = name;
   page.begin(texts[name], name);
-  for (const tab of at("tabs").children) tab.setAttribute("aria-selected", tab.textContent === name);
+  for (const tab of at("tabs").children) {
+    tab.setAttribute("aria-selected", tab.textContent === name);
+    if (tab.textContent === name) tab.scrollIntoView({ block: "nearest", inline: "center" });
+  }
   send(true);
 }
 

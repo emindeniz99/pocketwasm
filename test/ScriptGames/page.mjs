@@ -18,7 +18,8 @@ is("the names of a build can be read from its page", JSON.stringify(names(built)
 const server = http.createServer((q, r) => {
   const file = path.join(folder, q.url === "/" ? "index.html" : q.url);
   if (!fs.existsSync(file)) return r.writeHead(404).end();
-  r.setHeader("content-type", { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" }[path.extname(file)] ?? "").end(fs.readFileSync(file));
+  r.setHeader("content-type", { ".html": "text/html", ".css": "text/css", ".js": "text/javascript" }[path.extname(file)] ?? "");
+  setTimeout(() => r.end(fs.readFileSync(file)), q.url === "/slow.js" ? 700 : 0);
 });
 await new Promise(done => server.listen(0, "127.0.0.1", done));
 const browser = await chromium.launch(), tab = await browser.newPage({ viewport: { width: 1200, height: 760 } }), errors = [];
@@ -82,19 +83,25 @@ is("Safari does not zoom in on the script", await tab.evaluate(() => parseFloat(
   const phone = await (await browser.newContext({ viewport: { width: 360, height: 800 }, hasTouch: true, isMobile: true })).newPage();
   await phone.goto(site); await phone.waitForSelector("[role=tab]"); await phone.tap("#loop");
   is("a loop brings no keyboard", await phone.evaluate(() => document.activeElement.id) !== "code" && await phone.evaluate(() => code.value.includes("while (true)")), true);
-  is("four games fit a narrow phone", await phone.evaluate(() => { at("tabs").append(...[..."ab"].map(n => Object.assign(document.createElement("button"), { textContent: "another." + n }))); return document.documentElement.scrollWidth; }), 360);
+  is("the names of many games slide, and the page does not", await phone.evaluate(() => { for (const n of "abcd") at("tabs").append(Object.assign(document.createElement("button"), { textContent: "another." + n })); return [document.documentElement.scrollWidth, at("tabs").scrollWidth > 400, at("tabs").offsetHeight < 50].join(); }), "360,true,true");
+  await phone.evaluate(() => { at("tabs").lastChild.textContent = texts["last.js"] = "last.js"; open("last.js"); });
+  is("the name of the game that plays is in sight", await phone.evaluate(() => at("tabs").lastChild.getBoundingClientRect().right <= 360), true);
+  for (const height of [640, 800]) {
+    await phone.setViewportSize({ width: 360, height });
+    is(`${height} high: the game is upright, and a finger finds a place beside it`, await phone.evaluate(() => { const { width, height } = document.querySelector("canvas").getBoundingClientRect(); return height > width * 1.25 && height < innerHeight * 0.73; }), true);
+    is(`${height} high: the script begins one swipe below`, await phone.evaluate(() => { scrollTo(0, 0); return at("paper").getBoundingClientRect().top < innerHeight * 1.25; }), true);
+  }
   await phone.close();
 }
 
-// A module beside the page changes what the field does. tools/page puts its editor there in this way, and its test.mjs tries that.
-fs.writeFileSync(path.join(folder, "with.html"), built.replace("</head>", `<script type="module">
+// A module beside the page changes what the field does. tools/page puts its editor there in this way, and its test.mjs tries that. It comes long after the game here.
+fs.writeFileSync(path.join(folder, "with.html"), built.replace("</head>", `<script type="module" src="slow.js"></script>\n</head>`));
+fs.writeFileSync(path.join(folder, "slow.js"), `
   window.marked = [];
   Object.assign(scriptPage, {
     first: "own.ts", games: async built => ({ ...built, "own.ts": "let a: number", "board.lua": "-- other" }),
     make: async (text, name, isNew) => text.includes("bad") ? null : text.replace(": number", ""), mark(...a) { marked = a },
-  });
-</script>
-</head>`));
+  });`);
 await tab.goto(site + "with.html"); await tab.waitForSelector("[role=tab]"); await tab.waitForFunction(() => got.at(-1).do === "script");
 is("it brings games, and texts for those of the build", (await tab.$$eval("[role=tab]", all => all.map(x => x.textContent))).join() + (await tab.evaluate(() => scriptPage.own["board.lua"])), "arena.js,board.lua,own.ts-- other");
 c = await last();
