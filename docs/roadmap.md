@@ -46,4 +46,4 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 
 - NuGet and OpenUPM: the files fit both already.
 - A look at the code by somebody from outside. [The texts for it](ask-for-a-review.md) are ready.
-- More devices: an iPhone, more Android phones, old ones with 32 bits.
+- More devices: [an iPhone](research/2026-12-31-on-an-iphone.md) ran for two minutes and needs a whole round, then more Android phones and old ones with 32 bits.

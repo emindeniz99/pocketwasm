@@ -6,6 +6,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 - [The names before the first release](2026-12-31-names-before-the-release.md)
 - [The new names and the open doors on devices](2026-12-31-new-names-and-open-doors-on-devices.md)
+- [On an iPhone](2026-12-31-on-an-iphone.md)
 - [The same script as text and compiled](2026-12-31-scripts-as-text-or-compiled.md)
 - [The same plugin on a server: Java, Node and Cloudflare](2026-12-31-the-same-plugin-on-a-server.md)
 
