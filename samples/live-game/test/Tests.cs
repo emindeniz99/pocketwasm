@@ -167,6 +167,7 @@ static class Tests
         Tool();
         Needs();
         Words();
+        Limits();
         Calls();
         ScriptCalls(File.ReadAllBytes(a[2]));
         File.WriteAllLines(Path.Combine(top, "failed.txt"), sent);
@@ -246,6 +247,69 @@ static class Tests
             New(1, "good", "--only slow"),
             "shop 1: 1 percent, only for phones with slow. The others have no shop"
         );
+    }
+
+    // The app says 4 MB and 5 million steps, and the plan of a later day may say something else.
+    static void Limits()
+    {
+        foreach (
+            var (module, more, price) in new[]
+            {
+                ("large", "", "100"),
+                ("large", "--megabytes 5", "100"),
+                ("large", "--megabytes 8", "6"),
+                ("large", "--megabytes 8 --million-steps 0.001", "6"),
+                ("busy", "", "100"),
+                ("busy", "--megabytes 64", "100"),
+                ("busy", "--million-steps 20", "9"),
+                ("busy", "--million-steps 5.5", "100"),
+                ("light", "", "7"),
+                ("light", "--megabytes 0 --million-steps 0", "7"),
+                ("light", "--megabytes 1", "100"),
+                ("light", "--million-steps 0.5", "100"),
+            }
+        )
+        {
+            Fresh();
+            New(1, "good");
+            New(2, module, "--percent 100 " + more);
+            Start();
+            Is(module + " with " + more, Start(), price);
+        }
+        Fresh();
+        Is(
+            "publish says the limits",
+            New(1, "good", "--megabytes 8 --million-steps 2.5 --only slow"),
+            "shop 1: 1 percent, with 8 MB and 2.5 million steps, only for phones with slow. The others have no shop"
+        );
+        Is(
+            "another limit",
+            Publish("shop --megabytes 6"),
+            "shop 1: 1 percent, with 6 MB and 2.5 million steps, only for phones with slow. The others have no shop"
+        );
+        New(2, "good", "--megabytes 3");
+        Is(
+            "that of a version",
+            Publish("shop 1 --million-steps 9"),
+            "shop 2: 1 percent, with 3 MB, shop 1: 1 percent, with 6 MB and 9 million steps, only for phones with slow. The others have no shop"
+        );
+        Is(
+            "and those of the app again",
+            Publish("shop --megabytes 0"),
+            "shop 2: 1 percent, shop 1: 1 percent, with 6 MB and 9 million steps, only for phones with slow. The others have no shop"
+        );
+        Is("no more than it says", File.ReadAllText(Path.Combine(folder, "live.json")).Split("megabytes").Length, 2);
+        foreach (
+            string no in new[]
+            {
+                "--megabytes 1.5",
+                "--megabytes eight",
+                "--megabytes=-1",
+                "--million-steps=-1",
+                "--million-steps many",
+            }
+        )
+            Is(no, Publish("shop " + no).Contains(" is a "), true);
     }
 
     // Versions, and the switch.

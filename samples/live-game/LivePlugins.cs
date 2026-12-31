@@ -208,6 +208,11 @@ namespace LiveGame
             plugin.LowestVersion = plugin.HighestVersion = one.Line.version;
             one.Calls = null;
             one.Prepare(plugin);
+            // The plugin is newer than this app, and so may be what it needs.
+            if (one.Line.millionSteps > 0)
+                plugin.MillionSteps = one.Line.millionSteps;
+            if (one.Line.megabytes > 0)
+                plugin.MemoryMegabytes = one.Line.megabytes;
             if (Reports.Length > 0)
             {
                 LastCalls calls = one.Calls = new LastCalls(Hidden);

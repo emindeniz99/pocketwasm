@@ -100,6 +100,21 @@ samples/live-game/LivePlugins.cs
 < + Words;
 > + "";
 
+limits: the memory of the plan does not count
+samples/live-game/LivePlugins.cs
+< one.Line.megabytes > 0
+> one.Line.megabytes > 99
+
+limits: the steps of the plan do not count
+samples/live-game/LivePlugins.cs
+< one.Line.millionSteps > 0
+> one.Line.millionSteps > 99
+
+limits: the plan can only give more
+samples/live-game/LivePlugins.cs
+< plugin.MemoryMegabytes = one.Line.megabytes;
+> plugin.MemoryMegabytes = System.Math.Max(plugin.MemoryMegabytes, one.Line.megabytes);
+
 needs: a blank too many is a word
 samples/live-game/LivePlan.cs
 < StringSplitOptions.RemoveEmptyEntries), one)

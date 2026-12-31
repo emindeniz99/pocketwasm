@@ -70,6 +70,8 @@ public class ShopPrices : MonoBehaviour
 ```sh
 node samples/live-game/publish.mjs LIVE shop 5 shop.wasm --key key.pem     # version 5, for 1 percent
 node samples/live-game/publish.mjs LIVE shop --percent 10                  # and later 100
+node samples/live-game/publish.mjs LIVE shop --megabytes 8                 # it may use 8 MB, whatever your app says
+node samples/live-game/publish.mjs LIVE shop --million-steps 2             # and 2 million steps for a call
 node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
 node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
 node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
@@ -83,8 +85,9 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 - **Your testers first:** copy the whole `LIVE` folder as `TEST`, publish there, give it `--percent 100`, and upload it beside the other, such as `https://example.com/test/1/`. In the game, set `Address` to it for your own accounts in an `Awake`, before the kit starts. Then publish the same file in `LIVE` for 1 percent. It has to be the whole folder: at its first start with the new address, a phone still asks for the version that it had.
 - **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
 - **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
+- **A later plugin may need more than your app allows,** and one that holds phones up less. `--megabytes` and `--million-steps` stand in the plan and count in place of *Memory Megabytes* and *Million Steps* of your `Prepare`, from the next start on; 0 takes them out again. Give them together with the new file: a version that failed twice on a phone is left alone there, also when it gets more later. Who holds your server can raise them, and there is no ceiling in the app: it is your server.
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
-- **`live.json` has no signature.** Who can write on your server can switch plugins off and choose among the versions that you signed. They cannot bring one of their own when you have a key.
+- **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
 
 ## Apps of different ages
 
@@ -124,7 +127,7 @@ shop 5: 100 percent
 
 - **It needs a number of its own.** It is the file of version 4 with the number 6: a phone leaves a number alone that it has passed over.
 - **The words:** `app-2.1` is the version of your app, with `-` for a blank. `ios`, `android`, `web` and `other` are the system. Several words in quotes, `--only "app-2.1 ios"`, have to be true together.
-- **Words of your own:** set **Words** before the first plugin starts, such as `Live.Words = SystemInfo.systemMemorySize < 3000 ? "slow" : ""`. Then `--only slow` is a version for these phones. Nobody can add a word to an app that is out, so think of them before the release.
+- **Words of your own:** set **Words** in an `Awake`, such as `Live.Words = SystemInfo.systemMemorySize < 3000 ? "slow" : ""`. Then `--only slow` is a version for these phones. Nobody can add a word to an app that is out, so think of them before the release.
 - **More players for version 5** go by its number now: `publish.mjs LIVE shop 5 --percent 100`.
 - **The next version is for all again,** also for app 2.1. Try it there. `--back` takes the line for app 2.1 away.
 - **No plugin at all for one app** is not in the kit: `--off` is for everybody.
@@ -137,7 +140,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 |---|---|---|---|
 | The plugin breaks, at its start or in a frame | has the version before, in the same start | a report `Trap` with the function | `--back`, repair, publish the next number |
 | It never ends | at its start waits as long as *Million Steps* takes, then the same. In a frame the game plays on meanwhile, and the end comes later: lower *Million Steps* brings it sooner | `Limit, out of fuel` | the same |
-| It takes all memory | the same | `Trap` | the same, or raise *Memory Megabytes* |
+| It takes all memory | the same | `Trap` | the same, or `--megabytes` with the next number |
 | It fails when the game calls it | your price without the plugin for a moment, then the version before | a report, because your class calls `Failed` | the same |
 | It fails a second time on this phone | does not meet that version any more | nothing new | nothing: a new number is tried again |
 | No version works | the game without the plugin | reports of each version | `--off`, then look |
