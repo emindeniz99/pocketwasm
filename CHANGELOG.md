@@ -22,6 +22,7 @@ There is no release yet. The first one will have:
 - [A page](tools/page/README.md) on which anybody tries a script or a plugin in the browser, with the event panel in the same folder. `tools/run` also writes lists and objects that a script gives.
 - `Save()` asks for the room of the state once. It took up to five times as much before: 83 MB for a state of 17.
 - `Seed` and `Clock` of `ScriptHost`, and `Seed` of the scripts of events: with the same two, the same calls and the same answers a script does the same again. [So a server can check what a player did](docs/script-host.md#run-it-again-on-a-server).
+- `Clock` of `ScriptHost` reaches the script to the millisecond. A third of all times became the millisecond before, so `Date.now()` was another number than the one that the game gave.
 - The plan of [a live game](docs/live-game.md#only-one-app-breaks) can give one version of your app, one system, or phones with a word of your own another version of a plugin: `publish.mjs LIVE shop 6 old.wasm --only app-2.1`. The reports said which app breaks, and nobody could act on it.
 - The same plan sets the limits of a plugin, up and down: `publish.mjs LIVE shop --megabytes 8 --million-steps 20`. A later plugin can need more than an app of today allows. `--download-megabytes` and `--timeout-seconds` do it for its file.
 - *Max Download Megabytes* of the Unity component is 64 at first and *Timeout Seconds* 300, before 16 and 60. A download of which nothing has come in 30 seconds is given up. A scene that has the component already keeps its numbers.

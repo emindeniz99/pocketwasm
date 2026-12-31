@@ -278,7 +278,7 @@ namespace PocketWasm
                 // Four random bytes. Lua's and Python's random numbers begin with them.
                 .Add(Bridge, "seed", ":i", c => Seed == null ? Guid.NewGuid().GetHashCode() : Draw((uint)Seed.Value))
                 .Add(Bridge, "time", "i:l", c =>
-                    Clock != null ? (long)(Clock() * 1000000)
+                    Clock != null ? Nanoseconds(Clock())
                     : c.Int(0) == 0 ? (DateTime.UtcNow.Ticks - 621355968000000000) * 100
                     : (long)(Stopwatch.GetTimestamp() * (1000000000.0 / Stopwatch.Frequency))
                 )
@@ -287,6 +287,13 @@ namespace PocketWasm
                     Tell(c.Text(0), null);
                     return 0;
                 });
+        }
+
+        // Those since 1970 are more than a double holds, and a third of all milliseconds became the one before. So the whole ones alone.
+        static long Nanoseconds(double milliseconds)
+        {
+            long whole = (long)milliseconds;
+            return whole * 1000000 + (long)((milliseconds - whole) * 1000000);
         }
 
         // Python asks for its random bytes four at a time, so each time gives others: splitmix32.

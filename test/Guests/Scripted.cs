@@ -898,6 +898,13 @@ namespace Tests
             Is(said[2] != said[0], l.Name + ", another seed: " + said[2]);
             if (l.Name == "Lua")
                 return; // it has no os.time
+            // To the millisecond.
+            var exact = new Play(l, set: s => s.Clock = () => 1798747194082);
+            Same(
+                Convert.ToDouble(exact.Scripts.Run(l.Of("Date.now()", "", "import time\ntime.time_ns() // 1000000"))),
+                1798747194082d,
+                l.Name + ", the time of the game"
+            );
             double now = (double)a.Run(l.Of("Date.now() / 1000", "", "import time\ntime.time()"));
             Is(
                 Math.Abs(now - (DateTime.UtcNow - new DateTime(1970, 1, 1)).TotalSeconds) < 60,
