@@ -358,7 +358,7 @@ static unsafe class Addon
                 throw (WasmTrap)things[(int)again];
             long first = slots[0];
             for (int i = 1; i < results; i++)
-                c.Result(i, slots[i]);
+                c.SetResult(i, slots[i]);
             return first;
         };
     }

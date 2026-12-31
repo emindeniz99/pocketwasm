@@ -41,10 +41,10 @@ namespace WasmCore
         public bool IsReadOnly;
 
         /// <summary>How many bytes the files in the folder may take together, with those that are there at the start; up to 4 GB. Each file counts as a multiple of 4,096, and each file and folder 2,048 more for its name. A file of one byte counts 6,144.</summary>
-        public long MostBytes = 64 << 20;
+        public long MaxBytes = 64 << 20;
 
         /// <summary>How many files and folders a program may have open.</summary>
-        public int MostOpen = 64;
+        public int MaxOpen = 64;
 
         // Some errors of WASI.
         const int Denied = 2,
@@ -376,8 +376,8 @@ namespace WasmCore
                     case 6:
                         return Wrote(c, m, a, p, n);
                     case 7:
-                        return a == 0 ? MostBytes
-                            : a == 1 ? MostOpen
+                        return a == 0 ? MaxBytes
+                            : a == 1 ? MaxOpen
                             : a == 4 ? of
                             : (a == 2 ? Folder != null : IsReadOnly) ? 1
                             : 0;
@@ -484,7 +484,7 @@ namespace WasmCore
             for (int k = i / 3 * 3; k < i / 3 * 3 + 3; k++)
                 if (k != i)
                     size += Disk(k).Length;
-            return size - more - (1 << 20) <= Ints.Max(MostBytes, there);
+            return size - more - (1 << 20) <= Ints.Max(MaxBytes, there);
         }
 
         void Forget(int i)

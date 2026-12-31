@@ -69,12 +69,12 @@ public class Main : MonoBehaviour
         transform.position = new Vector3(Inventory.Count("coin"), 0, 0);
         if (ShopWindow.Current != null)
             ShopWindow.Current.Open("start");
-        scripts = new ScriptHost().Give(new ForPlugins());
+        scripts = new ScriptHost().Add(new ForPlugins());
 #if DOOR
-        scripts.Give(new WasmCore.Samples.OpenDoor());
+        scripts.Add(new WasmCore.Samples.OpenDoor());
 #endif
         var engine = new Instance(new Module(Engine.bytes), scripts.AddTo(new Imports()));
-        scripts.First(engine);
+        scripts.Start(engine);
         scripts.Run(Script.text);
     }
 

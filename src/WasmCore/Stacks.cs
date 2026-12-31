@@ -8,7 +8,7 @@ namespace WasmCore
     /// Lets a module keep many calls of its own functions that stand still in the middle, and go on with them in any order: what a scheduler for tasks needs that comes as a plugin.
     /// <para>It gives six functions of the module "stacks-1". A converter can make the instructions of the stack switching proposal of them: docs/stacks.md.
     /// <c>new(f, argument) : stack</c> makes a call of the function at place f of the caller's first table, which takes one i32 and gives nothing. Nothing of it runs yet.
-    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0), comes to its end (1) or waits for a result of the game (2, see <see cref="Call.Wait"/>). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more. <c>wait()</c> gives the turn back to the game until there is a result that a stack waits for, or another call went on with a stack.</para>
+    /// <c>resume(stack) : ended</c> runs it until it suspends itself (0), comes to its end (1) or waits for a result of the game (2, see <see cref="Call.Later"/>). <c>suspend()</c> goes back to whoever resumed this one. <c>end(stack)</c> gives one up that is not running. <c>own(stack, owner)</c> lets it end when nobody can reach the object owner any more. <c>wait()</c> gives the turn back to the game until there is a result that a stack waits for, or another call went on with a stack.</para>
     /// <para>All stacks share the steps of the call that resumes them, and count against the same <see cref="Limits"/>. A trap or an exception that leaves the call ends those that were running. The others stay for later calls, until <see cref="Stop"/>.</para>
     /// </summary>
     public sealed class Stacks
@@ -241,7 +241,7 @@ namespace WasmCore
                 Fail.Trap("no stack waits for the game");
             if (came == 1)
             {
-                Pending wait = c.Wait();
+                Pending wait = c.Later();
                 wait.Group = this;
                 wait.Turns = Turns;
             }
@@ -330,7 +330,7 @@ namespace WasmCore
             // Both lists have it, or none.
             store.Add(one);
             all[i] = one;
-            store.Take(Bytes);
+            store.Charge(Bytes);
             next = i + 1;
             return next;
         }
@@ -343,7 +343,7 @@ namespace WasmCore
 #if !WASM_NO_PAUSE
             Set(one, null);
 #endif
-            store.Take(-Bytes - one.Bytes);
+            store.Charge(-Bytes - one.Bytes);
             // It may stand in the middle of the stack of another object of this class.
             if (!one.IsOpen)
                 store.Lost(one.Frames, 0, one.Calls, one.Registers, 0);
@@ -583,7 +583,7 @@ namespace WasmCore
                 c.Frames = new int[c.Calls];
                 c.Registers = registers;
                 c.High = null;
-                Take(bytes - c.Bytes);
+                Charge(bytes - c.Bytes);
                 c.Bytes = bytes;
             }
             Array.Copy(Stack, at, c.Registers, 0, c.Size);

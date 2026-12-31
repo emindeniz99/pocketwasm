@@ -66,15 +66,15 @@ from there. On a server's processor QuickJS with a library of 52 KB was ready af
 ```csharp
 var saved = gameObject.AddComponent<WasmSavedStart>();
 saved.Version = SavedStart.VersionOf(library);    // another library is another start
-saved.First = instance => { scripts.First(instance); scripts.Run(library); };
-saved.Again = scripts.Use;
+saved.First = instance => { scripts.Start(instance); scripts.Run(library); };
+saved.Restored = scripts.StartRestored;
 ```
 
-*Functions* of the component calls functions of the module without any C#. *Version* is for what the start uses: `SavedStart.VersionOf` makes it of the text of the library, so nobody has to raise a number. When a class with `[Guest]` has other members after an update of the app, `scripts.Use` refuses the state, and the start is a first one by itself. A new module needs no new version, and a damaged file is written again.
+*Functions* of the component calls functions of the module without any C#. *Version* is for what the start uses: `SavedStart.VersionOf` makes it of the text of the library, so nobody has to raise a number. When a class with `[Guest]` has other members after an update of the app, `scripts.StartRestored` refuses the state, and the start is a first one by itself. A new module needs no new version, and a damaged file is written again.
 
-- **Without a long frame:** set *Start Milliseconds* to 2 and give the component `Starts` in place of `First`, as in [your first script](first-script.md#without-a-stutter). Another thread reads the state, and the first start is saved when all of it is done. That one frame writes the file.
+- **Without a long frame:** set *Start Milliseconds Per Frame* to 2 and give the component `StartStep` in place of `First`, as in [your first script](first-script.md#without-a-stutter). Another thread reads the state, and the first start is saved when all of it is done. That one frame writes the file.
 - What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
-- Unity does not copy a function, so a copy of a template or prefab has no `First` and no `Again`. Set them in an `Awake` of the same object. A start without `First` has a file of its own.
+- Unity does not copy a function, so a copy of a template or prefab has no `First` and no `Restored`. Set them in an `Awake` of the same object. A start without `First` has a file of its own.
 - The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
 - A player who changes the file changes what the scripts do, as with every file on a device. Let a server decide what is worth money, and keep secrets out of the engine.
 
@@ -83,7 +83,7 @@ saved.Again = scripts.Use;
 With the tick *Saved states*, which a new project does not have, `b.Instance.Save()` gives the state of a module as bytes. To go on from one, set `Make` before the component starts:
 
 ```csharp
-b.Make = (module, imports, store) => Instance.Continue(state, module, imports, store);
+b.Make = (module, imports, store) => Instance.FromState(state, module, imports, store);
 ```
 
 A call of *Frame Function* that needs more than *Million Steps Per Frame* goes on in the next frame, and the function is called again after its end, with the seconds since the last call. The game draws and plays meanwhile. `Call` of the
@@ -105,7 +105,7 @@ Calls of one component wait for each other, because a frame can end in the middl
 
 [The README](../docs/use.md#calls-over-many-frames) has the rule, and `AnyOrder` for modules that need none.
 
-A C# function may give its result later, such as after a download. It says so with `Pending later = c.Wait();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
+A C# function may give its result later, such as after a download. It says so with `Pending later = c.Later();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 
 ## What was tried
 

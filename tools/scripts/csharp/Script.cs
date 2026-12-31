@@ -202,7 +202,7 @@ namespace WasmCore.Scripts
         protected long Work;
 
         /// <summary>The steps that one call may take.</summary>
-        public virtual long MostSteps
+        public virtual long MaxSteps
         {
             get { return long.MaxValue; }
         }
@@ -218,7 +218,7 @@ namespace WasmCore.Scripts
             ScriptException thrown = null;
             try
             {
-                for (int count = 0; count < TimersAtOnce && Steps - steps < MostSteps; count++)
+                for (int count = 0; count < TimersAtOnce && Steps - steps < MaxSteps; count++)
                 {
                     Timer next = null;
                     foreach (Timer one in timers)
@@ -284,7 +284,7 @@ namespace WasmCore.Scripts
         }
 
         /// <summary>Translates functions before their first call, for some milliseconds, and says whether all are done. The module keeps what it made, so a script that a loading thread makes and prepares, and that nobody ever starts, shortens the start of the next one with the same <see cref="Module"/>.</summary>
-        public abstract bool Prepare(double milliseconds = double.MaxValue);
+        public abstract bool WarmUp(double milliseconds = double.MaxValue);
 
         /// <summary>Whether the script exports a function with this name.</summary>
         public abstract bool Has(string name);

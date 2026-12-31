@@ -112,7 +112,7 @@ namespace WasmCore
             // Only a whole group is there and counts: after a device without memory the next try writes over what this one left.
             count = most;
             if (Store != null)
-                Store.Take(bytes);
+                Store.Charge(bytes);
         }
 
         // A type outside of the group by its number here (kind 1), one inside by its place in the group (kind 2). The other kinds are higher. No part is 0.

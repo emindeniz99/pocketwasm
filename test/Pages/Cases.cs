@@ -403,10 +403,10 @@ static class Pages
             var events = new OneClass.Events(new OneClass.Screens());
             string code =
                 "return tostring(events:has('openScreen')) .. tostring(events:has('language')) .. tostring(events:openScreen('shop', '')) .. tostring(pcall(events.language, events))";
-            scripts = new ScriptHost().Give(events);
+            scripts = new ScriptHost().Add(events);
             engine = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module));
             engine.Call("_initialize");
-            scripts.First(engine);
+            scripts.Start(engine);
             Is("blocks for events as one class", scripts.Run(code) + "", "truefalsetruefalse");
         }
     }
@@ -417,15 +417,15 @@ static class Pages
         Debug.Lines.Clear();
         WasmBehaviour made = WasmBehaviour.Create(new GameObject(), asset),
             engine = made;
-        made.StartMilliseconds = 0.1f;
+        made.StartMillisecondsPerFrame = 0.1f;
         var Script = new TextAsset
         {
             name = name,
             text = File.ReadAllText(Path.Combine(walk, "Assets", name + ".txt")),
         };
-        ScriptHost scripts = new ScriptHost().Give(new ShopGame());
+        ScriptHost scripts = new ScriptHost().Add(new ShopGame());
         scripts.AddTo(made.Imports);
-        //@ unity/first-script.md: engine.Starts =
+        //@ unity/first-script.md: engine.StartStep =
         //@ unity/first-script.md: void Begin(WasmBehaviour engine)    // all is there
         made.Started += Begin;
         int frames = 0;
@@ -440,14 +440,14 @@ static class Pages
     static string Waits(Module module)
     {
         var stage = new ManyFrames.Stage();
-        ScriptHost scripts = new ScriptHost().Give(stage);
+        ScriptHost scripts = new ScriptHost().Add(stage);
         var engine = new Instance(module, scripts.AddTo(new Imports()));
         engine.Call("_initialize");
         string library =
             "looked = 0 function solve() for i = 0, 9999 do if i % 1000 == 0 then stage.nextFrame() end looked = looked + 1 end end";
         for (bool isDone = false; !isDone; )
         {
-            //@ docs/script-host.md: bool isReady = scripts.First(
+            //@ docs/script-host.md: bool isReady = scripts.StartFor(
             isDone = isReady;
         }
         scripts.Call("solve");
@@ -462,16 +462,16 @@ static class Pages
 
     static async Task<string> KeptScripts(OneClass.Game game, Module module, string path, string library)
     {
-        ScriptHost scripts = new ScriptHost().Give(game);
+        ScriptHost scripts = new ScriptHost().Add(game);
         Imports imports = scripts.AddTo(new Imports());
         Task NextFrame() => Task.CompletedTask;
         //@ docs/script-host.md: var saved = new SavedStart(path, 1);
-        return scripts.Call("twice", 21) + (saved.WasSaved ? " kept" : " first");
+        return scripts.Call("twice", 21) + (saved.WasRestored ? " kept" : " first");
     }
 
     static object SavedScripts(OneClass.Game game, Module module, string path, string library)
     {
-        ScriptHost scripts = new ScriptHost().Give(game);
+        ScriptHost scripts = new ScriptHost().Add(game);
         Imports imports = new Wasi().AddTo(scripts.AddTo(new Imports()), module);
         //@ docs/script-host.md: Instance engine = new SavedStart(
         return scripts.Call("twice", 21);

@@ -1,4 +1,4 @@
-// #define NO_LISTS as the first line: no program can list or remove a folder, and MostBytes counts only what programs wrote since the start. A game that does neither itself is some 80 KB smaller then, zipped: so much of .NET is behind Directory.GetFiles and Directory.Delete.
+// #define NO_LISTS as the first line: no program can list or remove a folder, and MaxBytes counts only what programs wrote since the start. A game that does neither itself is some 80 KB smaller then, zipped: so much of .NET is behind Directory.GetFiles and Directory.Delete.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -19,7 +19,7 @@ using WasmCore;
 public sealed class RealFolder
 {
     /// <summary>How many bytes the files may have together before no program can write more. Less than 0: no limit.</summary>
-    public long MostBytes = 64 << 20;
+    public long MaxBytes = 64 << 20;
 
     const int Denied = 2,
         BadFile = 8,
@@ -209,11 +209,11 @@ public sealed class RealFolder
     // Whether there is room for so many bytes more. They count then.
     bool Grows(long bytes)
     {
-        if (MostBytes < 0)
+        if (MaxBytes < 0)
             return true;
         if (used < 0)
             used = Sum(root);
-        if (bytes > 0 && used + bytes > MostBytes)
+        if (bytes > 0 && used + bytes > MaxBytes)
             return false;
         used += bytes;
         return true;

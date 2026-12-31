@@ -94,7 +94,7 @@ namespace Fuzz
                 Prepare();
             var kinds = new Kinds();
             kinds.Make("Ada");
-            var host = new GuestHost { MostBytes = 1 << 20, MostObjects = 100 };
+            var host = new GuestHost { MaxBytes = 1 << 20, MaxObjects = 100 };
             var one = new Instance(
                 new Module(forwards, false),
                 kinds.AddTo(new Imports(), host),

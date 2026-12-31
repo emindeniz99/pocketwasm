@@ -154,7 +154,7 @@ static class Program
                 Arguments = new[] { p[0] },
                 Environment = new[] { "PWD=/" },
                 Write = (stream, bytes) => said.Append(Encoding.UTF8.GetString(bytes)),
-                Sleep = (c, time) => sleeps = c.Wait(),
+                Sleep = (c, time) => sleeps = c.Later(),
             };
             var http = new WasiHttp(
                 new HttpRules
@@ -168,7 +168,7 @@ static class Program
                 {
                     asked += q.Method + " " + q.Url + " ";
                     answer(
-                        new HttpAnswer
+                        new WasiResponse
                         {
                             Status = 200,
                             Headers = new[] { "content-type", "application/json" },

@@ -15,7 +15,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | What | Who has it | What says the form | Who raises it |
 |---|---|---|---|
 | a state of `Save`, and in it a saved start | phones, servers | `WCS3` at the front, and a sum of the module | **you,** in `Snapshot.cs`. Forget it, and `test/Versions` fails |
-| what a saved start used: classes with `[Guest]` | phones | the sum in the engine, which `scripts.Use` compares | nobody |
+| what a saved start used: classes with `[Guest]` | phones | the sum in the engine, which `scripts.StartRestored` compares | nobody |
 | what a saved start used: a library | phones | `SavedStart.VersionOf(text)` | nobody. Somebody, when the game gives a number of its own |
 | a kept file: a module, a saved start, or what events note (`UnityGame`) | phones | `WCK1`, its length and a sum | **you,** in `KeptFile.cs`. The test fails |
 | that a kept module was checked | phones | a sum of the validator's code, and the ticks | `tools/forms.py` finds that code in all files, with what it calls, and writes the sum. `test/check.sh` fails until it did |

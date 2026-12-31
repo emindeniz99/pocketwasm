@@ -95,10 +95,10 @@ namespace Tests
         {
             var kinds = new Kinds();
             kinds.Heroes.Add("Ada", new Hero { Name = "Ada" });
-            var scripts = new ScriptHost { MostBytes = 1 << 20, MostObjects = 50 }.Give(kinds);
+            var scripts = new ScriptHost { MaxBytes = 1 << 20, MaxObjects = 50 }.Add(kinds);
             scripts.Failed += e => { };
             var engine = new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()));
-            scripts.First(engine);
+            scripts.Start(engine);
             Function send = engine.Function("send");
             int members = ((IGuest)kinds).Type.Text.Split('\n').Length;
             var r = new Random(7);
@@ -144,7 +144,7 @@ namespace Tests
             );
             Is(most < 3 << 20, "C# made " + most + " bytes for one call");
             // Members that wait stay in the list; nobody answers them.
-            Is(scripts.Objects <= scripts.MostObjects * 5 / 4, "objects");
+            Is(scripts.Objects <= scripts.MaxObjects * 5 / 4, "objects");
 
             // A text whose length is below zero, for a member that takes one.
             string[] lines = ((IGuest)kinds).Type.Text.Split('\n');
@@ -186,23 +186,23 @@ namespace Tests
                     }
                     if (e is ScriptError && e.InnerException is WasmTrap)
                     {
-                        // Nothing runs after a trap without Remember: a new one.
+                        // Nothing runs after a trap without Checkpoint: a new one.
                         kinds = new Kinds();
-                        scripts = new ScriptHost { MostBytes = 1 << 20 }.Give(kinds);
+                        scripts = new ScriptHost { MaxBytes = 1 << 20 }.Add(kinds);
                         engine = new Instance(engine.Module, scripts.AddTo(new Imports()));
-                        scripts.First(engine);
+                        scripts.Start(engine);
                     }
                 }
             foreach (int place in new[] { -1, 262144, int.MinValue })
             {
-                scripts = new ScriptHost().Give(new Kinds());
+                scripts = new ScriptHost().Add(new Kinds());
                 engine = new Instance(engine.Module, scripts.AddTo(new Imports()));
-                scripts.First(engine);
+                scripts.Start(engine);
                 engine.Call("set", place, 1024);
                 Is(Fails(() => scripts.Run("")) is ScriptError, "an answer at " + place);
-                scripts = new ScriptHost().Give(new Kinds());
+                scripts = new ScriptHost().Add(new Kinds());
                 engine = new Instance(engine.Module, scripts.AddTo(new Imports()));
-                scripts.First(engine);
+                scripts.Start(engine);
                 engine.Call("set", 0, place);
                 Is(Fails(() => scripts.Run("")) is ScriptError, "room at " + place);
                 Traps(
@@ -217,9 +217,9 @@ namespace Tests
 
             // The game catches that a script inside of a script was stopped. The outer one cannot go on either, although its engine would give an answer.
             kinds = new Kinds();
-            var twice = new ScriptHost().Give(kinds);
+            var twice = new ScriptHost().Add(kinds);
             engine = new Instance(engine.Module, twice.AddTo(new Imports()));
-            twice.First(engine);
+            twice.Start(engine);
             engine.Memory.Write(2048, new byte[] { 3, 1, 0, 0, 0, 8, 0, 0, 0, 0 });
             engine.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
             engine.Call("set", 4096, 8192);
@@ -241,12 +241,12 @@ namespace Tests
         }
 #endif
 
-        // A stop takes back all that an engine changed since Remember, each time, and the store has the room again.
+        // A stop takes back all that an engine changed since Checkpoint, each time, and the store has the room again.
         public static void Changes(byte[] file)
         {
-            ScriptHost scripts = new ScriptHost().Give(new Kinds());
+            ScriptHost scripts = new ScriptHost().Add(new Kinds());
             var store = new Store(new Limits { Fuel = 100000, Bytes = 1 << 20 });
-            scripts.First(new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()), store));
+            scripts.Start(new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()), store));
             string run(string script)
             {
                 try
@@ -259,7 +259,7 @@ namespace Tests
                 }
             }
             Same(run(""), "20100", "an engine that changes, its start");
-            scripts.Remember();
+            scripts.Checkpoint();
             long used = store.BytesUsed;
             for (int i = 0; i < 50; i++)
             {
@@ -298,14 +298,14 @@ namespace Tests
                     continue;
                 byte[] file = (byte[])liar.Clone();
                 file[After(file, names[i])] = liar[After(liar, names[k])];
-                var scripts = new ScriptHost().Give(new Kinds());
+                var scripts = new ScriptHost().Add(new Kinds());
                 var engine = new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()));
                 engine.Call("sum", BitConverter.ToInt32(scripts.Beginning(), 0));
                 engine.Call("set", 4096, 8192);
                 engine.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
-                Action begin = () => scripts.First(engine);
+                Action begin = () => scripts.Start(engine);
                 if (uses > 0)
-                    begin = () => scripts.Use(engine);
+                    begin = () => scripts.StartRestored(engine);
                 string what = names[k] + " as " + names[i];
                 if (shapes[i] == shapes[k])
                 {
@@ -317,11 +317,11 @@ namespace Tests
                 Traps(TrapKind.Unlinkable, "another function " + names[i], begin, what);
             }
             Same(refused, 80, "other shapes");
-            var one = new ScriptHost().Give(new Kinds());
+            var one = new ScriptHost().Add(new Kinds());
             Traps(
                 TrapKind.Unlinkable,
                 "no memory",
-                () => one.First(new Instance(new WasmCore.Module(mute), one.AddTo(new Imports()))),
+                () => one.Start(new Instance(new WasmCore.Module(mute), one.AddTo(new Imports()))),
                 "an engine without a memory"
             );
         }
@@ -348,7 +348,7 @@ namespace Tests
             string[] lines = ((IGuest)kinds).Type.Text.Split('\n');
             foreach (bool isSame in new[] { true, false })
             {
-                var scripts = new ScriptHost().Give(kinds);
+                var scripts = new ScriptHost().Add(kinds);
                 Instance make(int uses)
                 {
                     var engine = new Instance(module, scripts.AddTo(new Imports()));
@@ -361,36 +361,41 @@ namespace Tests
                 }
                 Instance old = make(Array.IndexOf(lines, "m back2") - 1);
                 if (isSame)
-                    scripts.Use(old);
+                    scripts.StartRestored(old);
                 else
                 {
                     Traps(
                         TrapKind.Unlinkable,
                         "another version",
-                        () => scripts.Use(old),
+                        () => scripts.StartRestored(old),
                         "another version that asks the game"
                     );
                     // Its object stays with nobody, and neither does what broke it.
                     old = make(Array.IndexOf(lines, "g sword") - 1);
                     old.Memory.Write(2048, new byte[10]);
-                    Is(Fails(() => scripts.Use(old)) is WasmTrap, "another version that asks for an object");
+                    Is(Fails(() => scripts.StartRestored(old)) is WasmTrap, "another version that asks for an object");
                     Same(scripts.Objects, 1, "objects of an engine that was not taken");
                     old = make(Array.IndexOf(lines, "m text") - 1);
                     old.Memory.Write(2048, new byte[] { 6, 255, 255, 255, 255, 0, 0, 0, 0, 0 });
-                    Traps(TrapKind.Trap, "values that are none", () => scripts.Use(old), "one that sends no values");
+                    Traps(
+                        TrapKind.Trap,
+                        "values that are none",
+                        () => scripts.StartRestored(old),
+                        "one that sends no values"
+                    );
                     old = make(-1);
-                    scripts.First(old);
+                    scripts.Start(old);
                 }
                 old.Call("use", -1);
                 Same(scripts.Run(""), null, "a script after an engine that asks the game while it forgets");
             }
-            var stopped = new ScriptHost().Give(kinds);
+            var stopped = new ScriptHost().Add(kinds);
             var ends = new Instance(module, stopped.AddTo(new Imports()));
             ends.Call("use", -2);
             // A good answer, if somebody asked it for one.
             ends.Call("set", 4096, 8192);
             ends.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
-            Traps(TrapKind.Trap, "unreachable", () => stopped.First(ends), "an engine that ends in its start");
+            Traps(TrapKind.Trap, "unreachable", () => stopped.Start(ends), "an engine that ends in its start");
             Is(Fails(() => stopped.Run("")) is ScriptError, "a script in an engine that ended in its start");
         }
 

@@ -591,7 +591,7 @@ static class Tasks_
         Func<Services> give = () =>
         {
             sleepers.Clear();
-            return new Services { Files = FileSystem(), Sleep = (call, time) => sleepers.Add(call.Wait()) };
+            return new Services { Files = FileSystem(), Sleep = (call, time) => sleepers.Add(call.Later()) };
         };
         Action wake = () =>
         {

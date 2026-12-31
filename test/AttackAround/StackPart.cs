@@ -372,7 +372,7 @@ static unsafe class StackPart
         yield return ("QuickJS starts, all its functions compiled", () =>
         {
             var i = new Instance(q, new Imports { MissingFunctionsTrap = true });
-            while (!i.Prepare()) { }
+            while (!i.WarmUp()) { }
         });
         Instance one = Turns(Read("turns"), Fresh());
         yield return ("a call", () => one.Call("turn", 0));

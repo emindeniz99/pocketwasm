@@ -44,7 +44,7 @@ static class FilesPart
             {
                 Files = FileSystem(),
                 Folder = folder,
-                MostBytes = most,
+                MaxBytes = most,
             };
             Instance = new Instance(app, Services.AddTo(new Imports()), new Store(limits));
         }

@@ -237,7 +237,7 @@ namespace Tests
                     new Store(new Limits { Fuel = 100000000, Bytes = 16 << 20 })
                 );
                 plugin.Call("how", how);
-                return echo = new Echo(plugin, canLack: true, new GuestHost { MostBytes = 1 << 20 });
+                return echo = new Echo(plugin, canLack: true, new GuestHost { MaxBytes = 1 << 20 });
             }
 
             Same(Start(0).Text("x"), "text", "an honest answer");

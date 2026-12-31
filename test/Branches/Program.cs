@@ -172,7 +172,7 @@ static class Program
                 if (one.Kind == ExternKind.Memory)
                     imports.Add(one.Module, one.Name, new Memory(store, (int)one.Min, (int)Math.Min(one.Max, 65536)));
             var made = new Instance(module, imports, store);
-            made.Prepare();
+            made.WarmUp();
             long cells = 0,
                 functions = 0;
             ulong sum = 0;
@@ -250,12 +250,20 @@ static class Program
         )
         {
             string[] words = one.Split(' ');
-            Same(some.Gives("own", words[0], words.Length > 2 ? words[1] : null), words[^1] == "yes", "gives " + one);
+            Same(
+                some.CanImport("own", words[0], words.Length > 2 ? words[1] : null),
+                words[^1] == "yes",
+                "gives " + one
+            );
         }
         string its = other.Function("f").Signature;
-        Same(some.Gives("other", "f", its) + " " + some.Gives("other", "f", "l" + its), "True False", "of an instance");
-        Same(some.AddUnknown("own").Gives("own", "nothing", ":"), true, "with an answer for what is not there");
-        Same(both.Gives("else", "nothing", ":"), true, "with a trap for it");
+        Same(
+            some.CanImport("other", "f", its) + " " + some.CanImport("other", "f", "l" + its),
+            "True False",
+            "of an instance"
+        );
+        Same(some.AddUnknown("own").CanImport("own", "nothing", ":"), true, "with an answer for what is not there");
+        Same(both.CanImport("else", "nothing", ":"), true, "with a trap for it");
         // One of its own around each function of C#. The memory and the functions of an instance stay. A long name of a module has a length of two digits in the key.
         string seen = "";
         some.Add("twelve-chars", "g", "i:", c => 0)
@@ -280,9 +288,13 @@ static class Program
                 return c => was(c) + 1;
             }
         );
-        Same(new Instance(asks, first).Call("f") + " " + first.Gives("a", "more"), "2 True", "a function around one");
+        Same(
+            new Instance(asks, first).Call("f") + " " + first.CanImport("a", "more"),
+            "2 True",
+            "a function around one"
+        );
 #if !WASM_NO_JOIN || !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
-        Same(new Instance(asks, copy).Call("f") + " " + copy.Gives("a", "more"), "1 False", "a copy");
+        Same(new Instance(asks, copy).Call("f") + " " + copy.CanImport("a", "more"), "1 False", "a copy");
 #endif
         string refused = "";
         try
@@ -1229,9 +1241,9 @@ static class Program
             .Export("grow", 0, 0)
             .Bytes();
         var one = new Instance(new Module(grows));
-        one.Prepare();
+        one.WarmUp();
         Same(one.Call("grow", 1), 40000, "a table grows");
-        Same(one.Store.MostSteps - one.Store.Fuel > 10000, true, "and the module pays for the copy");
+        Same(one.Store.MaxSteps - one.Store.Fuel > 10000, true, "and the module pays for the copy");
         Same((int)one.Call("grow", 300000000), -1, "not by 300,000,000");
         // A thing of the game has a number too, and it is not that of a function.
         byte[] holds = new Build()
@@ -1273,7 +1285,7 @@ static class Program
         long second = 1L << 32;
         var one = new Instance(new Module(asks), new Imports().Add("h", "two", ":ii", c =>
             {
-                c.Result(1, second);
+                c.SetResult(1, second);
                 return 1;
             }));
         Same(
@@ -1285,8 +1297,8 @@ static class Program
         var results = new long[2];
         one.Function("f").Call(new long[0], results);
         Same((int)results[0] + " " + (int)results[1], "1 -1", "and one that fits");
-        Same(new Store(new Limits { Fuel = 12345 }).MostSteps, 12345, "MostSteps");
-        Same(new Store(new Limits { Fuel = long.MaxValue }).MostSteps > 1L << 60, true, "MostSteps without a limit");
+        Same(new Store(new Limits { Fuel = 12345 }).MaxSteps, 12345, "MaxSteps");
+        Same(new Store(new Limits { Fuel = long.MaxValue }).MaxSteps > 1L << 60, true, "MaxSteps without a limit");
         // A program that ends with an exception of the game.
         byte[] program = new Build()
             .Type()
@@ -1339,7 +1351,7 @@ static class Program
             .Bytes();
         var one = new Instance(new Module(some));
         Same(
-            one.Prepare(0) + " " + one.Prepare() + " " + one.Prepare(0) + " " + one.Call("f"),
+            one.WarmUp(0) + " " + one.WarmUp() + " " + one.WarmUp(0) + " " + one.Call("f"),
             "False True True 4",
             "Prepare in no time"
         );
@@ -1364,16 +1376,16 @@ static class Program
                 one.Call("large");
                 return 0;
             }));
-        one.Prepare();
+        one.WarmUp();
         var used = new List<long>();
         for (int i = 0; i < 3; i++)
         {
             one.Call("calls");
-            used.Add(one.Store.MostSteps - one.Store.Fuel);
+            used.Add(one.Store.MaxSteps - one.Store.Fuel);
         }
         Same(used[0] - used[1] + " " + (used[1] - used[2]), "0 0", "steps of a call in which the registers grow");
         one.Call("nothing");
-        Same(one.Store.MostSteps - one.Store.Fuel < 10, true, "steps of a function without code beside a long one");
+        Same(one.Store.MaxSteps - one.Store.Fuel < 10, true, "steps of a function without code beside a long one");
     }
 
     // A module that ends itself after it got no more memory: the message says so, whatever C# called in between, and forgets it with the next call.
@@ -1421,7 +1433,7 @@ static class Program
         string said = "";
         var imports = new Imports().Add("h", "f", "i:", c =>
         {
-            said = End(() => one.Prepare());
+            said = End(() => one.WarmUp());
             return 0;
         });
         one = new Instance(new Module(asks), imports);
@@ -1432,14 +1444,14 @@ static class Program
         Execution first = one.Begin("loop", 1000000),
             second = one.Begin("loop", 1000);
         first.Run(100);
-        Same(End(() => one.Prepare()), paused, "Prepare while a call stands still");
+        Same(End(() => one.WarmUp()), paused, "Prepare while a call stands still");
         one.Store.AnyOrder = true;
         second.Run(100);
         // The second one ends, and the first one lies beside the stack.
         second.Stop();
-        Same(End(() => one.Prepare()), paused, "Prepare while a call stands apart");
+        Same(End(() => one.WarmUp()), paused, "Prepare while a call stands apart");
         first.Stop();
-        Same(one.Prepare(), true, "and after them");
+        Same(one.WarmUp(), true, "and after them");
         Execution stops = null;
         one = new Instance(new Module(asks), new Imports().Add("h", "f", "i:", c =>
             {
@@ -1473,8 +1485,8 @@ static class Program
             new Store(),
             c =>
             {
-                first = c.Wait();
-                again = c.Wait();
+                first = c.Later();
+                again = c.Later();
                 return 0;
             },
             out Stacks stacks
@@ -1763,7 +1775,7 @@ static class Program
             new Store(),
             c =>
             {
-                waits = c.Wait();
+                waits = c.Later();
                 return 0;
             },
             out Stacks stacks
@@ -1797,7 +1809,7 @@ static class Program
             Pending waits = null;
             HostFunction host = c =>
             {
-                waits = c.Wait();
+                waits = c.Later();
                 return 0;
             };
             var it = new Instance(new Module(gives), new Imports().Add("h", "f", isSaid ? ":r" : null, host));
@@ -1913,7 +1925,7 @@ static class Program
             {
                 if (grows)
                     large.Call("f");
-                waits = c.Wait();
+                waits = c.Later();
                 return 0;
             },
             out Stacks stacks
@@ -2068,7 +2080,7 @@ static class Program
             );
         long number = one.Call("make", 0, 1);
         Same(
-            End(() => one.Prepare()),
+            End(() => one.WarmUp()),
             "InvalidOperationException: a module of the store has stacks",
             "Prepare beside a stack"
         );
@@ -2076,7 +2088,7 @@ static class Program
         Same(End(() => one.Call("own", number, 0)), "0", "an owner that is null");
         Same(End(() => one.Call("own", number + 5, 0)), "Trap: no such stack", "an owner for no stack");
         stacks.Stop();
-        Same(one.Prepare(), true, "Prepare after it");
+        Same(one.WarmUp(), true, "Prepare after it");
         const string noTable = "Trap: only a module with a table can make a stack";
         var none = new Instance(Read("no-table"), stacks.AddTo(new Imports()), store);
         Same(End(() => none.Call("make")), noTable, "a module without a table");
@@ -2289,7 +2301,7 @@ static class Program
         var services = new Services { Now = () => 5 };
         Instance one = Asks(services);
         long first = one.Call("time", 1);
-        Same(one.Store.MostSteps - one.Store.Fuel < 1000, true, "the time costs less than a file");
+        Same(one.Store.MaxSteps - one.Store.Fuel < 1000, true, "the time costs less than a file");
         Same(
             one.Call("time", 0) + " " + (first != 5) + " " + (one.Call("time", 1) >= first),
             "5 True True",
@@ -2335,7 +2347,7 @@ static class Program
         {
             Files = Read("starts"),
             Folder = own,
-            MostBytes = 1,
+            MaxBytes = 1,
         };
         Instance one = Asks(services);
         string all = "";
@@ -2354,7 +2366,7 @@ static class Program
         {
             Files = Read("starts"),
             Folder = three,
-            MostBytes = 1,
+            MaxBytes = 1,
         };
         Instance two = Asks(other);
         two.Call("time", 0);
@@ -2370,7 +2382,7 @@ static class Program
         {
             Files = Read("starts"),
             Folder = three,
-            MostBytes = 1,
+            MaxBytes = 1,
         };
         File.WriteAllBytes(Path.Combine(three, "files.0"), new byte[2 << 20]);
         two = Asks(other);
@@ -2391,7 +2403,7 @@ static class Program
             // The second time, for the first one translates the function.
             one.Call(name, a);
             one.Call(name, a);
-            return one.Store.MostSteps - one.Store.Fuel;
+            return one.Store.MaxSteps - one.Store.Fuel;
         }
         long none = steps("door", 6, 1, 0, 0);
         Same(steps("door", 6, 1, 0, 30000) - none, 30000, "a program pays once for what it prints");
@@ -2454,7 +2466,7 @@ static class Program
                 {
                     Files = Read("starts"),
                     Folder = full,
-                    MostBytes = 1 << 20,
+                    MaxBytes = 1 << 20,
                 }
             );
             Same(waits.Call("size", 1, 1), -51, "a full disk");
@@ -2512,7 +2524,7 @@ static class Program
         {
             Files = Read("disk"),
             Folder = own,
-            MostBytes = 1 << 20,
+            MaxBytes = 1 << 20,
         };
         var large = new byte[30 << 20];
         new Random(1).NextBytes(large);

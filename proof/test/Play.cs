@@ -94,7 +94,7 @@ static class Play
         Pending asked = null;
         var instance = new Instance(new Module(file), new Imports().Add("", "ask", ":i", c =>
         {
-            asked = c.Wait();
+            asked = c.Later();
             return 0;
         }));
         int both = 0,

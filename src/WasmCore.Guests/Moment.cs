@@ -7,7 +7,7 @@ using ValType = System.Byte;
 
 namespace WasmCore
 {
-    // What ScriptHost.Remember keeps: a copy for this very instance. Snapshot.cs makes bytes that another start of the game can read, which takes ten times as long and is not in every game.
+    // What ScriptHost.Checkpoint keeps: a copy for this very instance. Snapshot.cs makes bytes that another start of the game can read, which takes ten times as long and is not in every game.
     public sealed partial class Instance
     {
         internal sealed class Moment

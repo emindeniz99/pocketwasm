@@ -767,7 +767,7 @@ namespace EventSample
             }
             long begin = script.Steps;
             // All answers together get the steps of one call, and the timers what is left. Those that come meanwhile, and those for which no steps are left, wait for the next frame.
-            for (int n = answers.Count; n > 0 && script != null && script.Steps - begin < script.MostSteps; n--)
+            for (int n = answers.Count; n > 0 && script != null && script.Steps - begin < script.MaxSteps; n--)
             {
                 Answer one = answers.Dequeue();
                 one.Then?.Invoke();

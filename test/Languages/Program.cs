@@ -174,7 +174,7 @@ static class Program
                     Environment = kind == "python" ? new[] { "PYTHONHOME=/" } : new string[0],
                     Folder = folder.Length > 0 ? folder : null,
                     IsReadOnly = false,
-                    MostBytes = 1 << 30,
+                    MaxBytes = 1 << 30,
                     Write = Say,
                 };
                 if (from != null)

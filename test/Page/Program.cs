@@ -152,7 +152,7 @@ static class Program
         else if (what.StartsWith("browser"))
         {
             var alone = new Module(File.ReadAllBytes(Path.Combine(a[0], "alone.wasm")));
-            if (!Browser.Use(alone, out string why))
+            if (!Browser.TryUse(alone, out string why))
             {
                 Is(what, false, why);
                 return 1;

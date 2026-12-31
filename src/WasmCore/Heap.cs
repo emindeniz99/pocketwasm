@@ -148,7 +148,7 @@ namespace WasmCore
             marks = new int[(int)size >> 6];
             heap = all;
             starts = first;
-            Take(more * 33 / 8);
+            Charge(more * 33 / 8);
             return true;
         }
 
@@ -633,7 +633,7 @@ namespace WasmCore
             {
                 Room(n * 4L, "objects");
                 Array.Resize(ref open, n * 2);
-                Take(n * 4L);
+                Charge(n * 4L);
             }
             open[n++] = r;
         }
@@ -696,10 +696,10 @@ namespace WasmCore
 #if !WASM_NO_EXCEPTIONS
             for (int i = 0; i < outside.Length; i++)
                 if (outside[i] is Thrown one && spare[i] == null)
-                    Take(-Size(one));
+                    Charge(-Size(one));
 #if WASM_SWITCHING
                 else if (outside[i] is Suspended c && spare[i] == null)
-                    Take(-c.Bytes);
+                    Charge(-c.Bytes);
 #endif
 #endif
             object[] before = outside;
@@ -775,7 +775,7 @@ namespace WasmCore
                 var other = new object[size];
                 Array.Resize(ref outside, size);
                 spare = other;
-                Take(bytes);
+                Charge(bytes);
                 crowded = nextOutside > 0;
                 chance = size / 4 * 3;
             }

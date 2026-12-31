@@ -40,7 +40,7 @@ static class Script
         string file = Of(of, "quickjs.wasm", "lua.wasm", "python.wasm");
         if (!modules.TryGetValue(file, out Module module))
             modules[file] = module = new Module(File.ReadAllBytes(Path.Combine(folder, file)));
-        var scripts = new ScriptHost().Give(game);
+        var scripts = new ScriptHost().Add(game);
         Imports imports = scripts.AddTo(new Imports());
         if (of != "lua")
             new Wasi().AddTo(imports, module);
@@ -51,7 +51,7 @@ static class Script
         );
         if (module.ExportNames.Contains("_initialize"))
             engine.Call("_initialize");
-        scripts.First(engine);
+        scripts.Start(engine);
         return scripts;
     }
 
@@ -1076,7 +1076,7 @@ static class Script
             s.Printed += t => { };
             s.Failed += e => { };
             s.Run(Of("1", "", ""));
-            s.Remember();
+            s.Checkpoint();
             long before = Allocated.Bytes;
             var watch = Stopwatch.StartNew();
             object got = Get(() => s.Run(Of(js, lua, python)));
@@ -1126,7 +1126,7 @@ static class Script
             {
                 var game = new Game();
                 ScriptHost s = New(game);
-                s.MostQuestions = count;
+                s.MaxQuestions = count;
                 s.Run(
                     Of(
                         "for (let i = 0; i < " + count + "; i++) game.never(); 1",
@@ -1170,7 +1170,7 @@ static class Script
                     "def spin(n):\n  for i in range(n): pass\n  return n"
                 )
             );
-            s.Remember();
+            s.Checkpoint();
             int n = 1000;
             while (End(() => s.Call("spin", n * 2)) == "")
                 n *= 2;

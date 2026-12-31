@@ -53,7 +53,7 @@ namespace Tests
             Same(host.Objects, 0, name + ", objects that stay");
 
             // More than it may hold at a time.
-            host.MostObjects = 5;
+            host.MaxObjects = 5;
             guest.Call("forget", 100);
             Same(kinds.Count, 101, name + ", objects made");
             Same(host.Objects, 0, name + ", objects that stay after 100");
@@ -214,7 +214,7 @@ namespace Tests
 #endif
             Exception e = Fails(() => guest.Call("leaks", 10000));
             Is(
-                e is WasmTrap trap && trap.Kind == TrapKind.Limit && host.Objects == host.MostObjects,
+                e is WasmTrap trap && trap.Kind == TrapKind.Limit && host.Objects == host.MaxObjects,
                 name + ", more than it may hold: " + e
             );
         }
@@ -408,7 +408,7 @@ namespace Tests
                 Instance guest = Start(file, kinds, host, new Limits { Fuel = 100000000, Bytes = 16 << 20 });
                 long before = GC.GetTotalMemory(false);
                 Traps(kind, message, () => guest.Call(name), name);
-                Is(host.Objects <= host.MostObjects, name + ": more objects than it may hold");
+                Is(host.Objects <= host.MaxObjects, name + ": more objects than it may hold");
                 Is(kinds.Log.Count == 0, name + ": the game got it");
                 // The game goes on, also with this guest.
                 Same(guest.Call("honest"), (long)'t', name + ", afterwards");

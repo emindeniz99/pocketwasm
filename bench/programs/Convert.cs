@@ -36,7 +36,7 @@ static class Convert_
             "i:i",
             c =>
             {
-                waits = c.Wait();
+                waits = c.Later();
                 return 0;
             }
         );

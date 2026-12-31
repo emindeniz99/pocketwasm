@@ -23,7 +23,7 @@ for kind in ${KINDS:-editor player}; do
   if [[ "$d" = *WASM_GUESTS* ]]; then
     # The generator runs in this editor's compiler, which can be older than the one that made it.
     mkdir -p "$o/guests"; printf '%s\n' '[WasmCore.Guest("shop")] public sealed partial class Shop { public int Gold { get; set; } public System.Threading.Tasks.Task<string> Ask(string text, int[] numbers) { return null; } }' \
-      'static class Use {' '#if !WASM_NO_GUEST_SCRIPTS' 'static object Scripts(Shop s) { return new WasmCore.ScriptHost().Give(s); }' '#endif' '#if !WASM_NO_GUEST_PLUGINS' 'static object Plugins(Shop s) { return s.AddTo(new WasmCore.Imports()); }' '#endif' '}' > "$o/guests/Shop.cs"
+      'static class Use {' '#if !WASM_NO_GUEST_SCRIPTS' 'static object Scripts(Shop s) { return new WasmCore.ScriptHost().Add(s); }' '#endif' '#if !WASM_NO_GUEST_PLUGINS' 'static object Plugins(Shop s) { return s.AddTo(new WasmCore.Imports()); }' '#endif' '}' > "$o/guests/Shop.cs"
     csc "$o/guests.dll" "$o/guests" "-define:$d" "-analyzer:$package/Runtime/Analyzers/WasmCore.Guests.Generator.dll" "-r:$o/WasmCore.dll"
   fi
   [ "$kind" != editor ] || csc "$o/WasmCore.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"

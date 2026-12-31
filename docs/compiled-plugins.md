@@ -109,7 +109,7 @@ Let the game run `main` before the first call, with `Wasi.Run(plugin)`. Without 
 
 ## Who lets go of an object
 
-A plugin holds each object of the game until it lets go, so C# keeps the object that long. A plugin may hold 10,000, `host.MostObjects`, and one more ends its call.
+A plugin holds each object of the game until it lets go, so C# keeps the object that long. A plugin may hold 10,000, `host.MaxObjects`, and one more ends its call.
 
 | Language | |
 |---|---|
@@ -149,7 +149,7 @@ string thanks = market.Buy(offers[0].Name);
 - **With `[GuestCanFail]`** the plugin gives a `result`, and its error is a `GuestFailed` in C#. The plugin goes on after it. A `WasmTrap` ends a plugin, as everywhere.
 - **The constructor looks for each function**, and a missing one is an error there. `new Market(plugin, canLack: true)` is for plugins that are older than the game: ask `market.Has(nameof(market.Buy))` first.
 - **The types** are those of [the table](guests.md#the-types), without objects of the game and without `Task`. A plugin that waits for an answer inside of such a call ends in a trap; begin its function with `plugin.Begin` instead.
-- **What the plugin gives is checked** like what it gives to a class with `[Guest]`. The limit `MostBytes` is that of the `GuestHost` that you can pass to the constructor.
+- **What the plugin gives is checked** like what it gives to a class with `[Guest]`. The limit `MaxBytes` is that of the `GuestHost` that you can pass to the constructor.
 
 Scripts do not need this: [`scripts.Call("onHit", hero, 5)`](script-host.md#run-and-call) calls any function of theirs.
 

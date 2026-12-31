@@ -222,7 +222,7 @@ namespace WasmCore
                 Store.Spend(was + by >> 2);
             Store.Drops(was * 4L);
             Array.Resize(ref Items, was + (int)by);
-            Store.Take(by * 4);
+            Store.Charge(by * 4);
             for (int i = was; value != 0 && i < Items.Length; i++)
                 Items[i] = value;
             return was;
@@ -354,7 +354,7 @@ namespace WasmCore
             : base(store, ExternKind.Tag)
         {
             Type = type;
-            store.Take(64, "tags");
+            store.Charge(64, "tags");
         }
 
 #if !WASM_NO_FUNCTION_REFERENCES

@@ -7,12 +7,12 @@ Switching.cs
 
 a consumed continuation still counts
 Switching.cs
-< Take(-c.Bytes);
+< Charge(-c.Bytes);
 > ;
 
 a continuation counts nothing
 Switching.cs
-< Take(bytes, "a continuation");
+< Charge(bytes, "a continuation");
 > ;
 
 a handler for a switch takes a suspend
@@ -72,7 +72,7 @@ Heap.cs
 
 a continuation that nobody reaches still counts
 Heap.cs
-< Take(-c.Bytes);
+< Charge(-c.Bytes);
 > ;
 
 C# gives an object for a continuation

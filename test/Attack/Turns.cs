@@ -156,7 +156,7 @@ static class Turns
             try
             {
                 if (may && random.Next(3) > 0)
-                    now.Waits = c.Wait();
+                    now.Waits = c.Later();
             }
             catch (WasmTrap e) when (e.Message.IndexOf("compiled to C#") >= 0)
             {
@@ -625,7 +625,7 @@ static class Turns
                 .Add("env", "table", w.One.Export("table"))
                 .Add("e", "wait", "i:", c =>
                 {
-                    c.Wait();
+                    c.Later();
                     return 0;
                 }),
             w.Store

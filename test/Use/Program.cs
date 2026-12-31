@@ -225,7 +225,7 @@ static class Program
         );
         var first3 = new Instance(several);
         first3.Call("put", 77);
-        var second3 = Instance.Continue(first3.Save(), several);
+        var second3 = Instance.FromState(first3.Save(), several);
         first3.Call("put", 78);
         Func<Instance, string> all3 = x =>
         {
@@ -275,8 +275,8 @@ static class Program
                 what + ": variables and segments"
             );
         };
-        right(Instance.Continue(state, module, null, null), "a new instance");
-        right(Instance.Continue(state, new Module(State().Bytes()), null, null), "of the same file read again");
+        right(Instance.FromState(state, module, null, null), "a new instance");
+        right(Instance.FromState(state, new Module(State().Bytes()), null, null), "of the same file read again");
         // The state goes on from where it was, whatever came meanwhile.
         one.Call("grow", 5);
         one.Call("put", 8, 3);
@@ -311,7 +311,7 @@ static class Program
         Same(one.Store.BytesUsed + "", used + "", "bytes after 3,000 times");
         var small = new Store(new Limits { Bytes = 150000 });
         Same(
-            End(() => Instance.Continue(state, module, null, small)),
+            End(() => Instance.FromState(state, module, null, small)),
             "Limit",
             "a state that is larger than the limit"
         );
@@ -343,18 +343,18 @@ static class Program
         v.Call("set");
         byte[] seven = v.Save();
         v.Restore(two_);
-        Same(v.Call("half") + " " + Instance.Continue(seven, vector).Call("half"), "2 7", "vectors");
+        Same(v.Call("half") + " " + Instance.FromState(seven, vector).Call("half"), "2 7", "vectors");
 #endif
 
         // Several in one store: functions have other numbers there.
         var store = new Store();
         new Instance(module, null, store);
-        right(Instance.Continue(state, module, null, store), "the second one of a store");
+        right(Instance.FromState(state, module, null, store), "the second one of a store");
 
         // The other way round: a state of the second one, for the only one of a store.
         var second = new Instance(module, null, store);
         second.Restore(state);
-        right(Instance.Continue(second.Save(), module), "from the second one of a store");
+        right(Instance.FromState(second.Save(), module), "from the second one of a store");
         // Code has a global that never changes as a number, also the code of another module that imports it from there. A state from a host that gave another one is no state for this one.
         var fixedOne = new Module(
             new Build()
@@ -389,7 +389,7 @@ static class Program
             if (changed[i] == 0x41 && changed[i + 1] == 0xCD)
                 changed[i + 1]++;
         Same(
-            End(() => Instance.Continue(state, new Module(changed))),
+            End(() => Instance.FromState(state, new Module(changed))),
             "Malformed",
             "the state of an older version of the module"
         );
@@ -451,7 +451,7 @@ static class Program
         // No memory, no table, nothing.
         var nothing = new Module(new Build().Type("", "i").Function(0, null, 0x41, 3).Export("f", 0, 0).Bytes());
         Same(
-            Instance.Continue(new Instance(nothing).Save(), nothing, null, null).Call("f") + "",
+            Instance.FromState(new Instance(nothing).Save(), nothing, null, null).Call("f") + "",
             "3",
             "a module without a state"
         );
@@ -467,7 +467,7 @@ static class Program
         );
         var first = new Instance(starts);
         Same(
-            first.Memory[0] + " " + Instance.Continue(first.Save(), starts, null, null).Memory[0],
+            first.Memory[0] + " " + Instance.FromState(first.Save(), starts, null, null).Memory[0],
             "1 1",
             "the start function runs once"
         );
@@ -476,7 +476,7 @@ static class Program
             new Build().Type("", "").Add(2, "e", "f", 0, 0).Add(8, 1).Function(0, null, 0x10, 0).Bytes()
         );
         var count = new Imports().Add("e", "f", ":", c => ++calls);
-        Instance.Continue(new Instance(tells, count).Save(), tells, count);
+        Instance.FromState(new Instance(tells, count).Save(), tells, count);
         Same(calls + "", "1", "calls of C# by the start function");
     }
 
@@ -493,7 +493,7 @@ static class Program
         {
             var cut = new byte[length];
             Array.Copy(state, cut, length);
-            string end = End(() => Instance.Continue(cut, module, null, null));
+            string end = End(() => Instance.FromState(cut, module, null, null));
             Check(end == "Malformed" || end == "Trap", "a state cut at " + length + ": " + end);
         }
         var random = new Random(5);
@@ -514,7 +514,12 @@ static class Program
                         .CopyTo(bad, random.Next(2, bad.Length / 4) * 4);
             string end = End(() =>
             {
-                var x = Instance.Continue(bad, module, null, new Store(new Limits { Fuel = 100000, Bytes = 10 << 20 }));
+                var x = Instance.FromState(
+                    bad,
+                    module,
+                    null,
+                    new Store(new Limits { Fuel = 100000, Bytes = 10 << 20 })
+                );
                 for (int k = 0; k < 8; k++)
                     End(() => x.Call("call", k));
                 x.Call("put", 0, 1);
@@ -705,7 +710,7 @@ static class Program
                 );
                 new Instance(waits, new Imports().Add("h", "f", ":i", c =>
                     {
-                        c.Wait();
+                        c.Later();
                         return 0;
                     }), store).Begin("f").Run(1000);
             }
@@ -728,9 +733,9 @@ static class Program
                         throw new WasmTrap(TrapKind.Unlinkable, "of another game");
                 }
             );
-            return saved.WasSaved
+            return saved.WasRestored
                 + " "
-                + (saved.NotSaved?.GetType().Name ?? "saved")
+                + (saved.SaveError?.GetType().Name ?? "saved")
                 + " "
                 + memory.Pages
                 + " "
@@ -795,7 +800,7 @@ static class Program
                 x => { },
                 x => { }
             );
-            things += (place.Object(one.Call("thing")) ?? "nothing") + " " + saved.WasSaved + ", ";
+            things += (place.Object(one.Call("thing")) ?? "nothing") + " " + saved.WasRestored + ", ";
         }
         Same(things, "nothing False, a sword False, nothing True, ", "an object that the game gives before the start");
 #endif
@@ -813,7 +818,7 @@ static class Program
             sizes +=
                 saved.Start(large, null, () => place, x => x.Call("grow", 6)).Memory.Pages
                 + " "
-                + saved.WasSaved
+                + saved.WasRestored
                 + ", ";
         }
         Same(sizes, "12 False, 6 False, 6 True, ", "a store with room for one of the two instances");
@@ -829,8 +834,8 @@ static class Program
             );
             Same(
                 end
-                    + saved.WasSaved
-                    + saved.NotSaved?.GetType().Name
+                    + saved.WasRestored
+                    + saved.SaveError?.GetType().Name
                     + ((Memory)lends.Export("memory")).ReadInt(4)
                     + Directory.GetFiles(folder, "a.*").Length,
                 "FalseInvalidOperationException451",
@@ -1568,9 +1573,9 @@ static class Program
                 + " "
                 + firsts
                 + " "
-                + s.WasSaved
+                + s.WasRestored
                 + " "
-                + (s.NotSaved == null ? "" : s.NotSaved.GetType().Name)
+                + (s.SaveError == null ? "" : s.SaveError.GetType().Name)
                 + Directory.GetFiles(cache).Length;
         };
         const string anew = "7 5 1 False 1",
@@ -1596,7 +1601,7 @@ static class Program
                         throw new WasmTrap(TrapKind.Unlinkable, "of another game");
                 }
             );
-            looks += asks.WasSaved + " ";
+            looks += asks.WasRestored + " ";
         }
         Same(looks, "first False again first False again True ", "a state that its user refuses");
         foreach (string left in Directory.GetFiles(cache, "plugin-asks*"))
@@ -1664,7 +1669,7 @@ static class Program
                 if (go(one, module).Memory.Pages > 16)
                     throw new Exception("too much memory");
             });
-            if (one.WasSaved)
+            if (one.WasRestored)
                 went++;
             if (end != "")
                 Check(false, "a changed state with the right sum: " + end);
@@ -1708,7 +1713,7 @@ static class Program
             x => new Instance(new Module(puts), new Imports().Add("e", "t", x.Export("t")), x.Store).Call("put")
         );
         Same(
-            one.NotSaved?.GetType().Name + ((Table)refers.Export("t"))[0].Call(),
+            one.SaveError?.GetType().Name + ((Table)refers.Export("t"))[0].Call(),
             "InvalidOperationException7",
             "a state that cannot be saved"
         );
@@ -1724,18 +1729,22 @@ static class Program
         Func<SavedStart> ready = () =>
         {
             var s = new SavedStart(path, 1);
-            s.Prepare(module, mine, store);
+            s.Preload(module, mine, store);
             return s;
         };
         ready().Start(module, mine, store, x => x.Call("count"));
         SavedStart one = ready();
-        Instance goes = one.Continue(module, mine, () => throw new InvalidOperationException("it was ready"));
-        Same((goes != null) + " " + one.WasSaved, "True True", "what was ready");
-        Same((one.Continue(module, mine, store) == goes) + "", "False", "it is for one start");
+        Instance goes = one.Restore(module, mine, () => throw new InvalidOperationException("it was ready"));
+        Same((goes != null) + " " + one.WasRestored, "True True", "what was ready");
+        Same((one.Restore(module, mine, store) == goes) + "", "False", "it is for one start");
         // The file is of the first module, so another one finds nothing there.
         var other = new Module(new Build().Type("", "i").Function(0, null, 0x41, 3).Export("other", 0, 0).Bytes());
         one = ready();
-        Same((one.Continue(other, mine, store) == null) + " " + one.WasSaved, "True False", "ready for another module");
+        Same(
+            (one.Restore(other, mine, store) == null) + " " + one.WasRestored,
+            "True False",
+            "ready for another module"
+        );
         Same(ready().Start(other, mine, store, x => { }).Call("other") + "", "3", "the other module starts");
         ready().Start(module, mine, store, x => x.Call("count"));
         // Other imports: they, and not those of before, are what the module gets.
@@ -1746,20 +1755,20 @@ static class Program
             after = new Imports().Add("a", "f", ":i", c => 2);
         var s2 = new SavedStart(path + "-asks", 1);
         s2.Start(asks, before, store, x => { });
-        s2.Prepare(asks, before, store);
-        Same(s2.Continue(asks, after, store).Call("g") + " " + s2.WasSaved, "2 True", "ready with other imports");
-        s2.Prepare(asks, before, store);
-        s2.Prepare(asks, after, store);
-        Same(s2.Continue(asks, after, store).Call("g") + "", "2", "ready twice, and the last one counts");
+        s2.Preload(asks, before, store);
+        Same(s2.Restore(asks, after, store).Call("g") + " " + s2.WasRestored, "2 True", "ready with other imports");
+        s2.Preload(asks, before, store);
+        s2.Preload(asks, after, store);
+        Same(s2.Restore(asks, after, store).Call("g") + "", "2", "ready twice, and the last one counts");
         // Refused: the start begins anew, once.
-        s2.Prepare(asks, after, store);
+        s2.Preload(asks, after, store);
         int looks = 0;
-        Instance no = s2.Continue(asks, after, store, x =>
+        Instance no = s2.Restore(asks, after, store, x =>
         {
             looks++;
             throw new WasmTrap(TrapKind.Unlinkable, "of another game");
         });
-        Same((no == null) + " " + looks + " " + s2.WasSaved, "True 1 False", "ready, and refused");
+        Same((no == null) + " " + looks + " " + s2.WasRestored, "True 1 False", "ready, and refused");
     }
 #endif
 
@@ -1804,7 +1813,7 @@ static class Program
         byte[] state = one.Save();
         double save = w.Elapsed.TotalMilliseconds;
         w.Restart();
-        var two = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
+        var two = Instance.FromState(state, module, wasi.AddTo(imports(), module), null);
         double again = w.Elapsed.TotalMilliseconds;
         w.Restart();
         double first = Eval(two, "f(12) + ++counter + words.length");
@@ -1840,7 +1849,7 @@ static class Program
                 + Eval(day2, "heroes.length + heroes[1].gold + new Hero().gold")
                 + " "
                 + loaded
-                + library.WasSaved,
+                + library.WasRestored,
             "12 12 1True",
             "QuickJS with a library from a saved start"
         );
@@ -1850,16 +1859,16 @@ static class Program
         );
 #endif
         // Translated ahead of time, in slices.
-        var ready = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
+        var ready = Instance.FromState(state, module, wasi.AddTo(imports(), module), null);
         int slices = 1;
         w.Restart();
-        while (!ready.Prepare(0.3))
+        while (!ready.WarmUp(0.3))
             slices++;
         double prepared = w.Elapsed.TotalMilliseconds;
         w.Restart();
         double afterwards = Eval(ready, "f(12) + ++counter + words.length");
         Check(
-            afterwards == 187 && slices > 3 && ready.Prepare(),
+            afterwards == 187 && slices > 3 && ready.WarmUp(),
             "QuickJS after Prepare: " + afterwards + ", " + slices + " slices"
         );
         Console.WriteLine(
@@ -1874,7 +1883,7 @@ static class Program
         );
         // What it takes after a large event, and how that comes back.
         Func<Instance, string> takes = i => (i.Memory.BytesHeld / 1024) + " of " + (i.Memory.Size / 1024) + " KB";
-        var large = Instance.Continue(state, module, wasi.AddTo(imports(), module), null);
+        var large = Instance.FromState(state, module, wasi.AddTo(imports(), module), null);
         string atStart = takes(large);
         Eval(
             large,
@@ -1952,7 +1961,7 @@ static class Program
         // The function of the game holds the instance, and the instance the function.
         Instance js = null;
         var imports = new Imports { MissingFunctionsTrap = true };
-        js = Instance.Continue(
+        js = Instance.FromState(
             state,
             module,
             new Wasi { Write = (stream, bytes) => js.Memory.Read(0, 1) }.AddTo(imports, module),
@@ -1979,11 +1988,11 @@ static class Program
         var imports = new Imports { MissingFunctionsTrap = true }.Add("env", "host_call", null, c =>
         {
             asked = Bits.Double(js.Call("qjs_get_float64", c.Memory.ReadInt(c.Int(4))));
-            later = c.Wait();
+            later = c.Later();
             return 0;
         });
         new Wasi().AddTo(imports, module);
-        js = Instance.Continue(state, module, imports, null);
+        js = Instance.FromState(state, module, imports, null);
         Func<string, int> put = s =>
         {
             byte[] u = Encoding.UTF8.GetBytes(s + "\0");
@@ -1997,7 +2006,7 @@ static class Program
         Func<Execution, double> number = e => Bits.Double(js.Call("qjs_get_float64", e.Result));
 
         // The same script in one go and in frames, with a script of another instance between two of them: in the same one it could come in the middle of malloc.
-        Instance beside = Instance.Continue(state, module, imports, null);
+        Instance beside = Instance.FromState(state, module, imports, null);
         const string work =
             "var l = []; for (let i = 0; i < 20000; i++) l.push((i * 7919) % 10007); l.sort((a, b) => a - b); l.map(x => x * 2).filter(x => x % 3 == 0).reduce((a, b) => a + b, 0) + JSON.stringify(l).length";
         double want = number(Done(begin(work), 1000000000));

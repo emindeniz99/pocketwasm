@@ -82,9 +82,9 @@ namespace WasmCore.Editor
                 "LowestVersion",
                 "HighestVersion",
                 "TimeoutSeconds",
-                "MostMegabytes",
+                "MaxDownloadMegabytes",
             },
-            file =  { "Asset", "TimeoutSeconds", "MostMegabytes" },
+            file =  { "Asset", "TimeoutSeconds", "MaxDownloadMegabytes" },
             url =  { "Asset" },
             none =  { };
 

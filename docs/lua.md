@@ -78,7 +78,7 @@ The names of the classes stay. A new `Script` runs Lua 5.5 and not 5.2. One line
 | `new Script()`, `new LuaEnv()` | an `Instance` of `lua.wasm` with a `ScriptHost`. Each has memory of its own, and its `Limits` |
 | `DoString(text)` | `scripts.Run(text, "shop.lua")` |
 | `UserData.RegisterType<Hero>()`, `[LuaCallCSharp]` | `[Guest]` on the class, which is `partial` |
-| `script.Globals["game"] = game` | `[Guest("game")]` on the class, and `scripts.Give(game)` before the start |
+| `script.Globals["game"] = game` | `[Guest("game")]` on the class, and `scripts.Add(game)` before the start |
 | `script.Globals["price"] = (Func<string, double>)Price` | a method of that class |
 | `script.Call(script.Globals["buy"], "sword")`, `Global.Get` | `scripts.Call("buy", "sword")` |
 | `Options.DebugPrint` | `scripts.Printed` |
@@ -87,7 +87,7 @@ The names of the classes stay. A new `Script` runs Lua 5.5 and not 5.2. One line
 | a delegate or an event of C# in Lua | not there. C# calls a function of the script |
 | `require` | not there: `Run` the library first |
 | `CoreModules.Preset_HardSandbox` | always so: no files, no network, no `debug` |
-| `AutoYieldCounter` | `Limits.Fuel`, and `scripts.Remember()` once, so that the next script runs |
+| `AutoYieldCounter` | `Limits.Fuel`, and `scripts.Checkpoint()` once, so that the next script runs |
 | `link.xml`, generated wrappers | none. The compiler writes the code of `[Guest]` while it compiles your game |
 
 ## Move your scripts

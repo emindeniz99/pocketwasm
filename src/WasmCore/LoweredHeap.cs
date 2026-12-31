@@ -240,7 +240,7 @@ namespace WasmCore
                 if (missed)
                     return;
                 Array.Resize(ref toFollow, followed * 2);
-                Take(followed * 4L);
+                Charge(followed * 4L);
             }
             toFollow[followed++] = (int)a;
         }

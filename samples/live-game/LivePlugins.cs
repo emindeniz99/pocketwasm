@@ -217,7 +217,7 @@ namespace LiveGame
             }
             // With a Make of your own the functions can come from there, so nobody knows here.
             string lacks = one.Line.Lacks(Module.Parts, (from, name, type) =>
-                plugin.Make != null || plugin.Imports.Gives(from, name, type)
+                plugin.Make != null || plugin.Imports.CanImport(from, name, type)
             );
             if (lacks == null)
                 return;

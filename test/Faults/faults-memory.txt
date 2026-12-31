@@ -3,7 +3,7 @@
 registers count before they are there
 src/WasmCore/Store.cs
 < Room(bytes, "registers"); if (high != null)
-> Take(bytes, "registers"); if (high != null)
+> Charge(bytes, "registers"); if (high != null)
 
 globals of 128 bits grow behind the list that says when
 src/WasmCore/Store.cs
@@ -28,7 +28,7 @@ src/WasmCore/Store.cs
 the code of a function counts before it is there
 src/WasmCore/Compiler.cs
 < store.Room(bytes);
-> store.Take(bytes);
+> store.Charge(bytes);
 
 the objects of a guest grow before their numbers
 src/WasmCore.Guests/GuestMemory.cs

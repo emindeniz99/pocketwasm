@@ -15,8 +15,8 @@
 |---|---:|---|
 | Million Steps | 500 | the start, and each `Call`. Also one call of the frame function, in all its frames together. An error that names `Limits.Fuel` means this field |
 | Million Steps Per Frame | 20 | what the frame function takes of one frame. A call that needs more goes on in the next one |
-| Start Milliseconds | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps* counts for all frames together |
-| Megabytes | 64 | the memory of the module, with what the engine keeps of it |
+| Start Milliseconds Per Frame | 0 | what the start takes of a frame, and another thread reads the file. 0: all in one frame. `Started` comes when all is done. *Million Steps* counts for all frames together |
+| Memory Megabytes | 64 | the memory of the module, with what the engine keeps of it |
 | Lines Per Frame | 100 | what the module may print into the Console in a frame; one more line says how many were left out |
 
 **Set them much lower for a small plugin**, as [your first plugin](first-plugin.md) does: at first an endless loop holds the game up for a second. A step is about one instruction. On a server's processor a million steps took 2 ms as IL2CPP code. `WasmBehaviour.Update` of the sample Orbit took 0.006 ms on an iPad and 0.035 ms on a Moto. The core counts steps and not time, so the same call ends at the same place on each device. A
@@ -79,7 +79,7 @@ public class Ready : MonoBehaviour
 			Files = Files.Module,
 			Folder = folder,
 			Write = (stream, bytes) => Debug.Log(Encoding.UTF8.GetString(bytes)),
-			Sleep = (call, nanoseconds) => StartCoroutine(After(nanoseconds / 1e9f, call.Wait())),
+			Sleep = (call, nanoseconds) => StartCoroutine(After(nanoseconds / 1e9f, call.Later())),
 		};
 		services.AddTo(Plugin.Imports);
 		// A newer plugin may know functions that this game does not have. It starts all the same, and ends in an error when it calls one.
@@ -115,7 +115,7 @@ An app stays on phones for years, and many people never update it. A server can 
 - **The names of your servers,** in *Url* and *Servers*. Take a domain that you will still have in ten years, and one of your own rather than that of a service that you rent.
 - **The public key,** when you sign modules. If you lose the private half, that app takes no new module, ever. If somebody steals it, that app believes them. Keep the key in two places, offline.
 - **What your own C# lets a plugin do.** A plugin can use each function of the game in new ways, and cannot reach what no function gives. Give it more than the first plugin needs, and give each a result, so that `imports.AddUnknown("game")` can answer for those that come later: [the rules for functions that stay](../docs/doors.md).
-- **The limits,** if they are numbers in your app. Read *Million Steps* and *Megabytes* from a file of your server when you think that a later plugin needs more.
+- **The limits,** if they are numbers in your app. Read *Million Steps* and *Memory Megabytes* from a file of your server when you think that a later plugin needs more.
 - **The switch.** A game needs a way to do without a plugin, and to be told so from your server, before the first bad one.
 - **Speed.** A script engine from a server is interpreted, always.
 - **A fault in the engine.** A plugin can go around it, and only a new app repairs it.
@@ -262,7 +262,7 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
   ```csharp
   behaviour.Make = (module, imports, store) =>
   {
-      if (!Browser.Use(module, out string why))
+      if (!Browser.TryUse(module, out string why))
           Debug.Log("interpreted: " + why);
       var instance = new Instance(module, imports, store);
       if (instance.Export("_initialize") is Function start) // with Make the component leaves this to you
@@ -271,7 +271,7 @@ It runs in a browser. Unity builds WebGL without checks of arrays as long as *Pl
   };
   ```
 
-  On other platforms `Use` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
+  On other platforms `TryUse` says `false` and nothing changes. Call `behaviour.Instance.Dispose()` when you destroy the component: a browser has room for some hundred of them. [What it can and what it cannot](../docs/browser.md)
 - **No `Task.Delay` and no `Task.Run`.** A page has no second thread, so they never end, and a plugin that asks such a function waits for ever. Count the frames, and answer with a `TaskCompletionSource`.
 - **Memory comes back between two frames only.** Whatever C# throws away in a frame stays until its end, and a page has 2 GB or less. So a call into a module ends in "more than 256 MB of garbage in one call" before that. Each call has its own 256 MB: spread work that reads many texts or opens many modules over several frames. [What was measured](../docs/research/2026-12-27-a-module-may-not-end-the-page.md)
 - **More is not needed.** *Full Without Stacktrace* checks the whole game. That is 72 KB more, 16 with Brotli, and up to a fifth slower.

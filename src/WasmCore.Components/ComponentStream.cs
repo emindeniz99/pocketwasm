@@ -107,7 +107,7 @@ namespace WasmCore
                 throw new InvalidOperationException(reads ? "this end writes" : "this end reads");
             tasks.MustLive();
             if (!tasks.Store.IsBusy)
-                tasks.Store.Fuel = tasks.Store.MostSteps;
+                tasks.Store.Fuel = tasks.Store.MaxSteps;
         }
 
         /// <summary>What has come: a list of at most so many values, as byte[] for bytes, or of a future a list with its one value. Null when nothing is there yet.</summary>

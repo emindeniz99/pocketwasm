@@ -46,7 +46,7 @@ long sum = instance.Call("add", 2, 3);                                          
 
 ## States and starts
 
-**A state** is all that an instance has in its memory, its variables and its tables: `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.Continue(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
+**A state** is all that an instance has in its memory, its variables and its tables: `byte[] state = instance.Save()`, then `instance.Restore(state)`, or `Instance.FromState(state, module, imports)` for a new instance that starts there. QuickJS is ready after 4 ms instead of 11 that way.
 
 A state that is damaged, too large for the store or of another module ends in a `WasmTrap`, and the instance is as it was. A module that shares a memory, a table or a changing global with another module has no state: `Save` says so. What you made for it alone, as with `store.MemoryFor(module)`, is in it.
 
@@ -79,7 +79,7 @@ void Update()    // two milliseconds in each frame; Run(100000) counts steps ins
 A C# function can say that its result comes later. The module sees a plain call, so a script writes `let page = load(url)` and needs no promise:
 
 ```csharp
-imports.Add("game", "load", "ii:i", c => { Pending later = c.Wait(); StartDownload(c.Text(0), page => later.Done(page)); return 0; });
+imports.Add("game", "load", "ii:i", c => { Pending later = c.Later(); StartDownload(c.Text(0), page => later.Done(page)); return 0; });
 ```
 
 `page` is a number here, as every result: the place where your function wrote the text into the module's memory.
@@ -93,7 +93,7 @@ It works without a thread, so also in a browser. While a call is paused:
 - `call.Stop()` gives it up. The memory of the module stays as it is in the middle of its work, so go on with a saved state or a new instance. A call that waited for C# is no such case for [plugins with `[Guest]`](compiled-plugins.md).
 - A state cannot be saved.
 - **Threads:** a `Module` can serve many at the same time; a `Store` with its instances belongs to one at a time.
-- A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Wait()` in it is a trap.
+- A call that the module makes through C# cannot stop in the middle, because the C# function would have to stop too. It runs to its end on the fuel of `Limits`, and `c.Later()` in it is a trap.
 
 **A plugin can keep many calls of its own** that go on by turns, for tasks, `async` or green threads: [stacks.md](stacks.md).
 
@@ -114,7 +114,7 @@ if (file != null)
 A module can also end the game itself, such as with too much memory on an old phone. For that write down what you start, and clear it afterwards. [The component for Unity](../unity/server.md#a-version-that-does-not-start) does all this.
 
 A module that `Keep` has checked is not checked again, which is most of the time that QuickJS takes to read. For an engine that is ready at once, keep [a started module](../tools/started/README.md).
-`instance.Prepare(2)` in the frames of a loading screen translates the functions before their first call. **The `Module` keeps the translated code** for its next instance in another store, so keep the module when you start it again; it holds that memory until nobody has the module. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
+`instance.WarmUp(2)` in the frames of a loading screen translates the functions before their first call. **The `Module` keeps the translated code** for its next instance in another store, so keep the module when you start it again; it holds that memory until nobody has the module. [Why there is no cache of translated code](research/2026-12-26-translated-code.md).
 
 **To take a version back,** say the highest one too: `loader.Find("quickjs", 3, 3) ?? loader.Keep("quickjs", 3, file, 3)` goes from 4 to 3. With a SHA-256 of your configuration that is not needed: the game takes no other file.
 

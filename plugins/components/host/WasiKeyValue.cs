@@ -22,8 +22,8 @@ namespace WasmCore.Components
         readonly Dictionary<string, byte[]> all = new Dictionary<string, byte[]>();
         long bytes;
 
-        public int MostKeys = 200,
-            MostBytes = 64000,
+        public int MaxKeys = 200,
+            MaxBytes = 64000,
             LettersInKey = 200;
 
         /// <summary>The program may read and not write.</summary>
@@ -57,7 +57,7 @@ namespace WasmCore.Components
             else
             {
                 long now = bytes + Size(key, value) - (old == null ? 0 : Size(key, old));
-                if (key.Length > LettersInKey || now > MostBytes || old == null && all.Count >= MostKeys)
+                if (key.Length > LettersInKey || now > MaxBytes || old == null && all.Count >= MaxKeys)
                     return false;
                 all[key] = value;
                 bytes = now;
@@ -99,8 +99,8 @@ namespace WasmCore.Components
         {
             var read = new WasiValues
             {
-                MostKeys = MostKeys,
-                MostBytes = MostBytes,
+                MaxKeys = MaxKeys,
+                MaxBytes = MaxBytes,
                 LettersInKey = LettersInKey,
             };
             try

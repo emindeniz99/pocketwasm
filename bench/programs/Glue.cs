@@ -20,7 +20,7 @@ static class Program
 		ComponentFile file = new ComponentFile(File.ReadAllBytes(a[0])),
 			plugin = new ComponentFile(File.ReadAllBytes(a[1]));
 #if HTTP
-		var http = new WasiHttp(new HttpRules { Hosts = a }, (q, answer) => answer(new HttpAnswer { Status = q.Url.Length }));
+		var http = new WasiHttp(new HttpRules { Hosts = a }, (q, answer) => answer(new WasiResponse { Status = q.Url.Length }));
 		ComponentInstance one = http.Start(services, file, new[] { plugin }, imports);
 		http.Update();
 #else

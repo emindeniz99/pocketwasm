@@ -26,7 +26,7 @@ namespace WasmCore
             Tasks = tasks;
             Handles = new Slots(tasks.Store);
             Threads = new Slots(tasks.Store);
-            tasks.Store.Take(1000, "an instance of a component");
+            tasks.Store.Charge(1000, "an instance of a component");
         }
 
         // The first thing that a function does which modules can call. It takes about as long as so many instructions.
@@ -67,7 +67,7 @@ namespace WasmCore
                     // The one whose length says when, last.
                     Array.Resize(ref free, i * 2);
                     Array.Resize(ref items, i * 2);
-                    store.Take(i * 100L);
+                    store.Charge(i * 100L);
                 }
                 count++;
             }
@@ -210,7 +210,7 @@ namespace WasmCore
         public void Forget(Thread one)
         {
             waiting.Remove(one);
-            Store.Take(-ThreadBytes);
+            Store.Charge(-ThreadBytes);
         }
 
         // For code that runs while an instance is made.
@@ -301,14 +301,14 @@ namespace WasmCore
             Thread me = Current;
             Current = me.Resumer;
             me.Resumer = null;
-            Store.Take(-ThreadBytes);
+            Store.Charge(-ThreadBytes);
         }
 
         const long ThreadBytes = 600;
 
         public Thread New(Task task, Inst inst)
         {
-            Store.Take(ThreadBytes, "tasks");
+            Store.Charge(ThreadBytes, "tasks");
             return new Thread(task, inst);
         }
 
@@ -317,7 +317,7 @@ namespace WasmCore
         {
             Thread me = Current;
             bool pauses = Store.MayPause;
-            me.Pending = pauses ? c.Wait() : null;
+            me.Pending = pauses ? c.Later() : null;
             start();
             if (pauses)
                 return 0;
@@ -455,9 +455,9 @@ namespace WasmCore
         // Goes on until done says so. False when the steps are used up, or when everything waits for something outside.
         public bool Loop(Func<bool> done, ref long steps, bool sliced)
         {
-            long reserve = sliced ? Store.MostSteps : 0;
+            long reserve = sliced ? Store.MaxSteps : 0;
             isSliced = sliced;
-            steps = Math.Min(steps, Store.MostSteps);
+            steps = Math.Min(steps, Store.MaxSteps);
             // What catches and throws again keeps the stack of each turn between C# and components until the last one is through. So an error is caught where it becomes another one, and nowhere else.
             bool ended = false;
             // The first of a thread takes nothing of the limit. One in the C# function of a component in another store takes a turn, as Inside does for one in the same store.

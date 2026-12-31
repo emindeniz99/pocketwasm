@@ -74,7 +74,7 @@ namespace WasmCore
         Function Fill(Module module, Imports imports, Store store, bool begin)
         {
             long lists = Lists(module);
-            store.Take(lists, "an instance");
+            store.Charge(lists, "an instance");
 #if !WASM_NO_JOIN
             store.Making(lists);
 #endif
@@ -132,7 +132,7 @@ namespace WasmCore
 #endif
             for (int i = 0; i < Elements.Length; i++)
             {
-                store.Take(module.Elements[i].Length * 4L, "elements");
+                store.Charge(module.Elements[i].Length * 4L, "elements");
 #if !WASM_NO_JOIN
                 store.Making(module.Elements[i].Length * 4L);
 #endif
@@ -352,7 +352,7 @@ namespace WasmCore
 
         /// <summary>Translates functions before their first call, for some milliseconds, and says whether all are done. Without it each function is translated when it is called first, which can make a frame late: the largest one of QuickJS takes some milliseconds on a phone. Call it while the game loads.
         /// It takes memory for functions that are never called too, about four times as much as the file has of them.</summary>
-        public bool Prepare(double milliseconds = double.MaxValue)
+        public bool WarmUp(double milliseconds = double.MaxValue)
         {
             Store.Idle();
             var watch = System.Diagnostics.Stopwatch.StartNew();
@@ -410,7 +410,7 @@ namespace WasmCore
             {
                 prepared = 0;
                 for (int i = Module.Imported[0]; i < Items[0].Length; i++)
-                    Store.Take(-Store.Drop((Function)Items[0][i]));
+                    Store.Charge(-Store.Drop((Function)Items[0][i]));
             }
 #if WASM_COMPILED
             if (Module.Native != null)

@@ -46,10 +46,10 @@ public static class Scripts
 	// An engine of its own for each version, with what a repair may take.
 	public static ScriptHost Repair(Repairs repairs, Shop shop, byte[] engine, string by, string script)
 	{
-		var scripts = new ScriptHost().Give(shop).Give(repairs);
+		var scripts = new ScriptHost().Add(shop).Add(repairs);
 		var instance = new Instance(new Module(engine), scripts.AddTo(new Imports()), new Store(new Limits { Fuel = 5000000, Bytes = 16 << 20 }));
 		instance.Call("_initialize");
-		scripts.First(instance);
+		scripts.Start(instance);
 		repairs.Run(by, scripts, script);
 		return scripts;
 	}

@@ -66,22 +66,22 @@ static class Sample
     // Without a state it starts QuickJS and gives its state, for the next one.
     static Func<string, object> QuickJs(Game game, Module module, ref byte[] state)
     {
-        ScriptHost scripts = new ScriptHost().Give(game);
+        ScriptHost scripts = new ScriptHost().Add(game);
         Imports imports = scripts.AddTo(new Imports());
         // Fuel: some tenths of a second. It is the same on each device, a time in milliseconds is not.
         var store = new Store(new Limits { Fuel = 200000000, Bytes = 64 << 20 });
         if (state != null)
         {
-            scripts.Use(Instance.Continue(state, module, imports, store));
+            scripts.StartRestored(Instance.FromState(state, module, imports, store));
             // Where a script that never ends takes the engine back to.
-            scripts.Remember();
+            scripts.Checkpoint();
             return code => scripts.Run(code);
         }
         var instance = new Instance(module, imports, store);
         instance.Call("_initialize");
-        scripts.First(instance);
+        scripts.Start(instance);
         state = instance.Save();
-        scripts.Remember();
+        scripts.Checkpoint();
         return code => scripts.Run(code);
     }
 

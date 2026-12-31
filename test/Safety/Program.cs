@@ -1169,8 +1169,8 @@ static class Program
         );
         answers = c =>
         {
-            c.Result(1, 6);
-            c.Result(2, 8);
+            c.SetResult(1, 6);
+            c.SetResult(2, 8);
             return 5;
         };
         Check(three.Call("f") == 8, "three results");
@@ -1178,7 +1178,7 @@ static class Program
         {
             answers = c =>
             {
-                c.Result(i, 6);
+                c.SetResult(i, 6);
                 return 5;
             };
             Check(End(() => three.Call("f")) == "Trap", "result " + i + " of three");
@@ -1214,7 +1214,7 @@ static class Program
         Pending number = null;
         gives = c =>
         {
-            number = c.Wait();
+            number = c.Later();
             return 0;
         };
         Execution waits = loose.Begin("g");
@@ -1689,7 +1689,7 @@ static class Program
         Pending later = null;
         now = c =>
         {
-            later = c.Wait();
+            later = c.Later();
             return 0;
         };
         x = one.Begin("buy", 1);
@@ -2038,7 +2038,7 @@ static class Program
         Pending later = null;
         now = c =>
         {
-            later = c.Wait();
+            later = c.Later();
             return 8;
         };
         Execution x = one.Begin("catchE", 0);
@@ -2741,7 +2741,7 @@ static class Program
         Pending later = null;
         now = c =>
         {
-            later = c.Wait();
+            later = c.Later();
             return 0;
         };
         Execution x = one.Begin("call", 3, 10);
@@ -3123,7 +3123,7 @@ static class Program
         var at = new Instance(new Module(waits), new Imports().Add("e", "h", ":", c =>
             {
                 if (calls++ < 100000)
-                    c.Wait().Done();
+                    c.Later().Done();
                 return 0;
             }), new Store());
         x = at.Begin("run");
@@ -3200,7 +3200,7 @@ static class Program
         Pending later = null;
         now = c =>
         {
-            later = c.Wait();
+            later = c.Later();
             return 12345;
         };
         x = one.Begin("ask", 1);
@@ -3227,7 +3227,7 @@ static class Program
         Check(x.Run(10) && x.Result == 77, "a C# function alone");
         now = c =>
         {
-            later = c.Wait();
+            later = c.Later();
             later.Done(8);
             return 0;
         };
@@ -3249,14 +3249,14 @@ static class Program
             {
                 if (++often > 100000)
                     throw new InvalidOperationException("for ever");
-                c.Wait().Done();
+                c.Later().Done();
                 return 0;
             })
         ).Begin("loop");
         Check(End(() => x.Run(10000)) == "returned" && !x.IsDone && often <= 10000, "a loop of such calls: " + often);
         now = c =>
         {
-            Pending mine = c.Wait();
+            Pending mine = c.Later();
             var t = new Thread(() =>
             {
                 Thread.Sleep(5);
@@ -3272,7 +3272,7 @@ static class Program
 #if !WASM_NO_TAIL_CALLS
         now = c =>
         {
-            later = c.Wait();
+            later = c.Later();
             return 0;
         };
         x = one.Begin("tail", 1);
@@ -3287,7 +3287,7 @@ static class Program
 #if !WASM_NO_EXCEPTIONS
         now = c =>
         {
-            later = c.Wait();
+            later = c.Later();
             return 0;
         };
         x = one.Begin("try", 1);
@@ -3297,7 +3297,7 @@ static class Program
 #endif
         now = c =>
         {
-            later = c.Wait();
+            later = c.Later();
             throw new InvalidOperationException("mine");
         };
         x = one.Begin("ask", 1);
@@ -3307,7 +3307,7 @@ static class Program
         );
         now = c =>
         {
-            c.Wait();
+            c.Later();
             return 0;
         };
         Check(End(() => one.Call("ask", 1)) == "Trap", "waiting in a call that cannot stop");
@@ -3367,7 +3367,7 @@ static class Program
         {
             if (c.Int(0) == 5)
                 return one.Call("ask", 6);
-            c.Wait();
+            c.Later();
             return 0;
         };
         x = one.Begin("ask", 5);
@@ -3929,7 +3929,7 @@ static class Program
         long Bytes(Instance one)
         {
             long had = GC.GetAllocatedBytesForCurrentThread();
-            one.Prepare();
+            one.WarmUp();
             return GC.GetAllocatedBytesForCurrentThread() - had;
         }
         long made = Bytes(Of(module, 5)),
@@ -4102,7 +4102,7 @@ static class Program
                             one.Store.Fuel = -random.Next(50);
                         if (random.Next(3) > 0)
                             return ran * 2;
-                        later = c.Wait();
+                        later = c.Later();
                         return 0;
                     }), new Store());
                 var written = (Global)one.Export("g");
@@ -4421,7 +4421,7 @@ static class Program
         Check(wrongs == 0, "whole ranges across pieces: " + wrongs + " wrong");
 #if !WASM_NO_SNAPSHOTS
         byte[] state = one.Save();
-        var again = Instance.Continue(state, one.Module);
+        var again = Instance.FromState(state, one.Module);
         Check(again.Memory.Read(0, model.Length).SequenceEqual(model), "a state across pieces");
 #endif
         Check(
@@ -4739,7 +4739,7 @@ static class Program
         {
 #if !WASM_NO_PAUSE
             if (gives == 7)
-                later = c.Wait();
+                later = c.Later();
 #endif
             if (gives == 8)
                 return c.Caller.Call("long", c.Caller.Call("f", 1L << 40));
@@ -5055,7 +5055,7 @@ static class Program
         var imports = new Imports()
             .Add("e", "ask", "i:i", c =>
             {
-                later = c.Wait();
+                later = c.Later();
                 return 0;
             })
             .Add("e", "in", "i:i", c => c.Caller.Call("work", c.Int(0)));
@@ -5852,7 +5852,7 @@ static class Program
             {
                 var module = new Module(bytes, check);
                 if (!check)
-                    new Instance(module, new Imports { MissingFunctionsTrap = true }, new Store()).Prepare();
+                    new Instance(module, new Imports { MissingFunctionsTrap = true }, new Store()).WarmUp();
             }
             catch (WasmTrap e)
             {

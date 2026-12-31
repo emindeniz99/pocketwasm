@@ -178,7 +178,7 @@ static class Objects
             long got = 0;
             string end = Misbehave.End(() =>
             {
-                i = Instance.Continue(changed, m);
+                i = Instance.FromState(changed, m);
                 got = i.Call("call", 5);
             });
             if (end == "returned" && got != 6)

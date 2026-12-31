@@ -709,7 +709,7 @@ static class ValueTests
             {
                 var slow = new ComponentConverter(tool, File.ReadAllBytes(Path.Combine(folder, "values.wasm")))
                 {
-                    MostSteps = 40000,
+                    MaxSteps = 40000,
                 };
                 while (!slow.Run(1)) { }
             }),

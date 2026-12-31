@@ -105,14 +105,14 @@ function onHit(who, damage) return (who.hp - damage) .. " left" end
 using WasmCore;
 
 var game = new Game();
-var scripts = new ScriptHost().Give(game);
+var scripts = new ScriptHost().Add(game);
 scripts.Failed += e => Console.WriteLine("failed: " + e.Message + "\n" + e.Calls);   // behind an await no call of yours can throw it
 
 var engine = new Module(File.ReadAllBytes(args[0]));
 var instance = new Instance(engine, scripts.AddTo(new Imports()), new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 }));
 instance.Call("_initialize");
-scripts.First(instance);
-scripts.Remember();   // where a script that never ends takes the engine back to
+scripts.Start(instance);
+scripts.Checkpoint();   // where a script that never ends takes the engine back to
 
 scripts.Run(File.ReadAllText(args[1]), args[1]);
 for (int frame = 0; scripts.IsWaiting; frame++)   // your Update
@@ -140,7 +140,7 @@ not enough gold
 - **[Scripts in full](script-host.md)** has errors, limits, numbers, a saved start and files that type your scripts in an editor.
 - **[One class for every guest](guests.md)** has all types that a class can use. The same class serves plugins in Rust, C, C++, Go and Kotlin.
 - **[A new version](new-version.md)** of a script while the old one still waits for the player: an engine for each, and the state goes from one to the other.
-- **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Remember()`.
+- **Each call has the `Fuel` of the store.** A script without an end is a `ScriptError`, and the engine goes back to `Checkpoint()`.
 - **A library of yours that takes long to load** loads once on your computer, and the game begins behind it: [tools/started](../tools/started/README.md). On the device do it with [a saved start](script-host.md#save-the-start).
 - **In Unity** the tick *One class for all guests* brings `ScriptHost` and the generator: [your first script](../unity/first-script.md).
 - **Scripts of others,** such as of players: an engine and a store for each, and a class with what they may do. [Plugins of others](plugins-of-others.md).
@@ -150,7 +150,7 @@ not enough gold
 Both run as programs for WASI, with the script as a file. A Unity app needs [the tick *Files for programs*](../unity/settings.md#files-of-a-program) for that. `$WASM/test/Languages/run.sh lua python` builds Lua from its source, fetches Python, and leaves `lua.wasm` and `python.wasm` in `~/.cache/csharp-wasm-core-tests/languages/out`, and `wasi.wasm`, [the plugin for files](../plugins/wasi/README.md), one folder above. The file system is [plugins/files/files.wasm](../plugins/files/README.md).
 
 ```csharp
-var services = new Services { Files = new Module(filesFile), Folder = folder, MostBytes = 64 << 20, Arguments = new[] { "lua", "/hello.lua", "Ada" }, Write = (stream, bytes) => Show(bytes) };
+var services = new Services { Files = new Module(filesFile), Folder = folder, MaxBytes = 64 << 20, Arguments = new[] { "lua", "/hello.lua", "Ada" }, Write = (stream, bytes) => Show(bytes) };
 services.WriteFile("hello.lua", script);
 Instance program = services.Start(new Module(luaFile), new Module(wasiFile), limits: new Limits { Fuel = 1_000_000_000, Bytes = 64 << 20 });
 int code = Services.Run(program);

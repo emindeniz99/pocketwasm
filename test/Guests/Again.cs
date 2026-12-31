@@ -73,11 +73,11 @@ namespace Tests
             s.Run(Library(l));
             for (int i = 0; i < 4; i++)
                 s.Call(i == 3 ? "plain" : "quest", i);
-            s.Remember();
+            s.Checkpoint();
             asked[0].SetResult(0);
             s.Update();
-            Same(said(), "got 0 0", l.Name + ", an answer after Remember");
-            // Question 4 came after Remember, so nobody knows it when the engine went back.
+            Same(said(), "got 0 0", l.Name + ", an answer after Checkpoint");
+            // Question 4 came after Checkpoint, so nobody knows it when the engine went back.
             s.Call("quest", 4);
             asked[1].SetResult(1);
             Is(Fails(() => s.Call("spin")) is ScriptError, l.Name + ", stopped");
@@ -115,7 +115,7 @@ namespace Tests
                 return;
             // One script resumes another one that waits. That is no answer, and after a stop it gets the one that it never had.
             s.Run("one = coroutine.create(quest) coroutine.resume(one, 5)");
-            s.Remember();
+            s.Checkpoint();
             s.Run("coroutine.resume(one)");
             Is(!s.IsWaiting, "Lua, a question that was given up");
             Is(Fails(() => s.Call("spin")) is ScriptError, "Lua, stopped after that");
@@ -162,7 +162,7 @@ namespace Tests
             }
             void Remember()
             {
-                play.Scripts.Remember();
+                play.Scripts.Checkpoint();
                 kept = now.Copy();
                 isOutdated = false;
             }
@@ -265,7 +265,7 @@ namespace Tests
                     {
                         var one = new Instance(Compiled.Partner, new Imports().Add("partner", "ask", ":", c =>
                             {
-                                holds = c.Wait();
+                                holds = c.Later();
                                 return 0;
                             }), play.Engine.Store);
                         partner = one.Begin("wait");

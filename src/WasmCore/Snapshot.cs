@@ -12,7 +12,7 @@ namespace WasmCore
     public sealed partial class Instance
     {
         /// <summary>An instance that goes on where <see cref="Save"/> was called on another one of the same module. Its start function does not run. Where a module has much to do at its start, as QuickJS has, this is faster.</summary>
-        public static Instance Continue(byte[] state, Module module, Imports imports = null, Store store = null)
+        public static Instance FromState(byte[] state, Module module, Imports imports = null, Store store = null)
         {
             var instance = new Instance(module, imports, store, false);
             instance.Restore(state);
@@ -56,7 +56,7 @@ namespace WasmCore
         // "WCS3"
         const int Magic = 0x33534357;
 
-        /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="Continue"/>. Not while the module runs.</summary>
+        /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="FromState"/>. Not while the module runs.</summary>
         /// <exception cref="InvalidOperationException">A table or global refers to a function of another module, to an object of C#, to an exception or, with garbage collection, to an object. Or the module imports a memory, a table or a global that changes, and another module has it too.</exception>
         public byte[] Save()
         {
@@ -255,7 +255,7 @@ namespace WasmCore
 
 #if !WASM_NO_SAVED_START
         // As Continue, for a start that can also begin from the front. had: what Leave needs.
-        internal static Instance Continue(byte[] state, Module module, Imports imports, Store store, out State had)
+        internal static Instance FromState(byte[] state, Module module, Imports imports, Store store, out State had)
         {
             var one = new Instance(module, imports, store, false);
             try

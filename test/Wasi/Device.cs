@@ -55,7 +55,7 @@ static partial class Program
                 {
                     Files = cut,
                     Folder = folder,
-                    MostBytes = most,
+                    MaxBytes = most,
                     Read = n =>
                     {
                         if (Left-- > 0 || Many < int.MaxValue && Many-- <= 0)

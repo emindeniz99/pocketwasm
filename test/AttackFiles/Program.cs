@@ -75,7 +75,7 @@ static partial class Program
                 Files = system,
                 Folder = a[2],
                 Arguments = a[6..],
-                MostBytes = 1L << 30,
+                MaxBytes = 1L << 30,
             };
             var to = Console.OpenStandardOutput();
             s.Write = (stream, b) => to.Write(b);

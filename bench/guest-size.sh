@@ -17,7 +17,7 @@ print("static class More {")
 print(each("static Shop%d s%d = new Shop%d(); "))
 print("public static void Use() { " + each("s%d.G%d(s%d.D%d(1, s%d.E%d(2)) > s%d.F%d(new Offer()).Price); ") + " }")
 print("#if PLUGIN\npublic static void AddTo(WasmCore.Imports i) { " + each("s%d.AddTo(i); ") + " }\n#endif")
-print("#if SCRIPTS\npublic static void Give(WasmCore.ScriptHost s) { " + each("s.Give(s%d); ") + " }\n#endif")
+print("#if SCRIPTS\npublic static void Give(WasmCore.ScriptHost s) { " + each("s.Add(s%d); ") + " }\n#endif")
 print("#if OFFERS\npublic static void Call(WasmCore.Instance i) { " + each("var p%d = new Plug%d(i); p%d.D(p%d.A(1, p%d.B(2)) > p%d.C(new Offer()).Price); ") + " }\n#endif\n}")
 print("#if OFFERS\n" + each('[GuestExports("plug%d")] public sealed partial class Plug%d { public partial int A(int x, string y); public partial string B(double x); public partial Offer C(Offer x); public partial void D(bool x); }\n') + "#endif")
 P

@@ -25,7 +25,7 @@ namespace Tests
         static int Go(ScriptHost s, Instance engine, string library, Action between = null)
         {
             int frames = 1;
-            for (; !s.First(engine, 0, library, "shop"); frames++)
+            for (; !s.StartFor(engine, 0, library, "shop"); frames++)
             {
                 between?.Invoke();
                 if (frames > 100000)
@@ -50,7 +50,7 @@ namespace Tests
             {
                 var kinds = new Kinds();
                 kinds.Heroes.Add("Ada", new Hero { Name = "Ada" });
-                ScriptHost s = new ScriptHost().Give(kinds);
+                ScriptHost s = new ScriptHost().Add(kinds);
                 Instance engine = New(l, s);
                 var printed = new List<string>();
                 s.Printed += printed.Add;
@@ -60,7 +60,7 @@ namespace Tests
                     isIn = true;
                     s.Update();
                     Is(
-                        !many || Fails(() => s.First(engine, 1)) is InvalidOperationException,
+                        !many || Fails(() => s.StartFor(engine, 1)) is InvalidOperationException,
                         l.Name + ", a start in itself"
                     );
                     // A method that the library calls can use what is there already.
@@ -72,13 +72,13 @@ namespace Tests
                     {
                         s.Update();
                         Is(Fails(() => s.Run("")) is InvalidOperationException, l.Name + ", a script in the middle");
-                        Is(Fails(s.Remember) is InvalidOperationException, l.Name + ", Remember in the middle");
+                        Is(Fails(s.Checkpoint) is InvalidOperationException, l.Name + ", Checkpoint in the middle");
                     });
                     Is(frames > 5, l.Name + ", a start in " + frames + " frames");
                 }
                 else
                 {
-                    s.First(engine);
+                    s.Start(engine);
                     s.Run(library);
                 }
                 Same(string.Join("|", printed) + isIn, "readyTrue", l.Name + ", the library ran once");
@@ -120,14 +120,14 @@ namespace Tests
             e = Fails(() => Go(s, engine, "nobody()")) as ScriptError;
             Is(e != null && e.Message.StartsWith("shop:1"), l.Name + ", a mistake in a library: " + e);
             Same(s.Run(one) + "", "1", l.Name + ", a script behind it");
-            Is(Fails(() => s.First(engine, 1)) is InvalidOperationException, l.Name + ", a second start");
+            Is(Fails(() => s.StartFor(engine, 1)) is InvalidOperationException, l.Name + ", a second start");
             // The game loads its component anew in the middle of a start: the other engine is refused as it is behind one, and the first one goes on.
             s = new ScriptHost();
             engine = New(l, s);
             Instance another = New(l, s);
-            bool isDone = s.First(engine, 0, one, "shop");
+            bool isDone = s.StartFor(engine, 0, one, "shop");
             Is(
-                Fails(() => s.First(another, 0, one, "shop")) is InvalidOperationException,
+                Fails(() => s.StartFor(another, 0, one, "shop")) is InvalidOperationException,
                 l.Name + ", another engine in the middle of a start"
             );
             if (!isDone)
@@ -184,22 +184,22 @@ namespace Tests
                 foreach (string what in new[] { "first", "again", "again, not prepared", "refused", "again" })
                 {
                     string name = l.Name + ", a start in halves, " + what;
-                    ScriptHost s = new ScriptHost().Give(new Kinds());
+                    ScriptHost s = new ScriptHost().Add(new Kinds());
                     Imports imports = Play.Imports(l, s);
                     var saved = new SavedStart(folder + "/engine", 1);
                     Func<Store> store = () => new Store(new Limits { Fuel = 2000000000 });
                     if (!what.Contains("not prepared"))
-                        Task.Run(() => saved.Prepare(l.Module, imports, store)).Wait();
+                        Task.Run(() => saved.Preload(l.Module, imports, store)).Wait();
                     int looks = 0;
-                    Instance engine = saved.Continue(l.Module, imports, store, x =>
+                    Instance engine = saved.Restore(l.Module, imports, store, x =>
                     {
                         looks++;
-                        s.Use(x);
+                        s.StartRestored(x);
                         if (what == "refused")
                             throw new WasmTrap(TrapKind.Unlinkable, "of another day");
                     });
                     Is(
-                        engine != null == what.StartsWith("again") && saved.WasSaved == (engine != null),
+                        engine != null == what.StartsWith("again") && saved.WasRestored == (engine != null),
                         name + ": " + (engine != null)
                     );
                     Same(looks, what == "first" ? 0 : 1, name + ", who looked at it");
@@ -208,8 +208,8 @@ namespace Tests
                         engine = new Instance(l.Module, imports, store());
                         Play.Begin(engine);
                         Go(s, engine, l.Of("var gold = 7", "gold = 7", "gold = 7"));
-                        saved.Keep(engine);
-                        Is(saved.NotSaved == null, name + ", saved: " + saved.NotSaved);
+                        saved.Save(engine);
+                        Is(saved.SaveError == null, name + ", saved: " + saved.SaveError);
                     }
                     Same(s.Run(l.Of("gold", "return gold", "gold")) + "", "7", name + ", the library");
                 }

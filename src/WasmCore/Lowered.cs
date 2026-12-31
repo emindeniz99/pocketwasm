@@ -125,7 +125,7 @@ namespace WasmCore
                 Room(i * 12L, "objects of a module");
                 Array.Resize(ref boxedBy, i * 2);
                 Array.Resize(ref boxed, i * 2);
-                Take(i * 12L);
+                Charge(i * 12L);
             }
             boxedBy[i] = of;
             boxed[i] = place;
@@ -160,7 +160,7 @@ namespace WasmCore
                 int size = Ints.Max(256, nextGiven * 2);
                 Room((size - nextGiven) * 16L, "objects of C#");
                 Array.Resize(ref given, size);
-                Take((size - nextGiven) * 16L);
+                Charge((size - nextGiven) * 16L);
             }
             untilSweep--;
             given[nextGiven] = x;

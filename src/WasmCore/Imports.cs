@@ -95,14 +95,14 @@ namespace WasmCore
         /// Says that the result comes later: what the function returns does not count then, the module stops, and <see cref="Execution.Run"/> returns. Keep what this gives, and give it the result with <see cref="Pending.Done"/>.
         /// Read the arguments before, because a <see cref="Call"/> ends with the function. Only for calls that began with <see cref="Function.Begin"/>.
         /// </summary>
-        public Pending Wait()
+        public Pending Later()
         {
             return store.Wait(type, at);
         }
 #endif
 
         /// <summary>Gives a second or later result. Read the arguments before.</summary>
-        public void Result(int i, long value)
+        public void SetResult(int i, long value)
         {
             if ((uint)i >= (uint)type.Results.Length)
                 Fail.Trap("the module takes fewer results than a C# function gives");
@@ -208,7 +208,7 @@ namespace WasmCore
 
         /// <summary>Whether a module that wants this function would start with these imports. So also with <see cref="MissingFunctionsTrap"/> or <see cref="AddUnknown"/>, though nobody gives the function then. A game can look before it loads one: a plan of a server says what each plugin wants (samples/live-game). What <see cref="Services"/> and the like add only when a module starts is not known here; <see cref="Module.Parts"/> names it.</summary>
         /// <param name="signature">As for <see cref="Add(string, string, string, HostFunction)"/>. Null: with any.</param>
-        public bool Gives(string module, string name, string signature = null)
+        public bool CanImport(string module, string name, string signature = null)
         {
             if (!items.TryGetValue(Key(module, name), out object found))
                 return MissingFunctionsTrap

@@ -18,7 +18,7 @@ The module imports them from `stacks-1`. The class `Stacks` gives them to it, an
 
 A stack is a number from 1 on, so 0 can stand for none. A stack can make and resume others. Values go through the memory of the module.
 
-**2 is why one slow answer does not hold up the others.** The game says [`c.Wait()`](use.md#calls-over-many-frames) in a function that a stack called. The stack then stands still like one that suspended itself, and the scheduler goes on with the rest. It resumes the waiting one again whenever it likes: that costs 20 steps and gives 2 until the answer is there. When every stack that is left says 2, call `wait`. Without it the scheduler asks in a circle until the steps of the frame are used up.
+**2 is why one slow answer does not hold up the others.** The game says [`c.Later()`](use.md#calls-over-many-frames) in a function that a stack called. The stack then stands still like one that suspended itself, and the scheduler goes on with the rest. It resumes the waiting one again whenever it likes: that costs 20 steps and gives 2 until the answer is there. When every stack that is left says 2, call `wait`. Without it the scheduler asks in a circle until the steps of the frame are used up.
 
 `own` is for languages with garbage collection, whose programs drop a generator in the middle and do not say so. The owner is some object of the module, such as the generator, by `extern.convert_any`. The registers of the stack may know their own owner, or that of another stack: a circle that nobody else reaches goes as a whole. C and Rust call `end`, and do not import `own`.
 
@@ -82,7 +82,7 @@ Tasks change their turn only where they say so, in `suspend` and where they ask 
 
 ## What holds
 
-- **Every call can use stacks**: one with `Begin` and `Run`, a plain `Call`, and a call that a C# function makes. A stack that one call left can go on in the next. Only `c.Wait()` still needs `Begin`.
+- **Every call can use stacks**: one with `Begin` and `Run`, a plain `Call`, and a call that a C# function makes. A stack that one call left can go on in the next. Only `c.Later()` still needs `Begin`.
 - **All stacks share the steps** of the call that resumes them. A turn costs 20 of them, and a little for its registers.
 - **An exception that leaves a stack ends it and goes to whoever resumed it**, as in the proposal. It ends the call only when nobody takes it.
 - **A trap ends the call and the stacks that were running**, which is the one with the trap and those that wait for it. `Run` throws it, and its `Calls` name the functions of all of them.

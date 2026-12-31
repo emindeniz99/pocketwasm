@@ -151,7 +151,7 @@ static class Program
                 Files = FileSystem(),
                 Folder = folder,
                 Sleep = (call, time) => System.Threading.Thread.Sleep((int)Math.Min(40, time / 1000000 + 1)),
-                MostBytes = 1 << 20,
+                MaxBytes = 1 << 20,
             };
             try
             {
@@ -248,7 +248,7 @@ static class Program
                     new Sleeper
                     {
                         Until = Stopwatch.GetTimestamp() + (long)(time / 1e9 * Stopwatch.Frequency) + 1,
-                        Call = call.Wait(),
+                        Call = call.Later(),
                     }
                 ),
         };

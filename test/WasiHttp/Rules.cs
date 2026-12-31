@@ -61,8 +61,8 @@ static partial class Program
 
     sealed class Raw
     {
-        public readonly List<HttpRequest> Sent = new List<HttpRequest>();
-        public readonly List<Action<HttpAnswer>> Answers = new List<Action<HttpAnswer>>();
+        public readonly List<WasiRequest> Sent = new List<WasiRequest>();
+        public readonly List<Action<WasiResponse>> Answers = new List<Action<WasiResponse>>();
         public readonly List<string> Log = new List<string>();
         public readonly WasiHttp Http;
         public readonly Instance I;
@@ -173,7 +173,7 @@ static partial class Program
         raw.I.Call("wait", 0);
         long id = raw.I.Call("open");
         raw.Send(id, "GET" + rest + "/\n");
-        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Answers[0](new WasiResponse { Status = 200 });
         raw.I.Call("answer", id);
         Same(raw.I.Call("state", id) + "", "200", "an answer that is there");
         raw.I.Call("wait", 0);
@@ -211,7 +211,7 @@ static partial class Program
         // The next program: the old one hears nothing any more, and its requests are gone.
         raw.Send(raw.I.Call("open"), "GET" + rest + "/\n");
         raw.Http.Clear();
-        raw.Answers[1](new HttpAnswer { Status = 200 });
+        raw.Answers[1](new WasiResponse { Status = 200 });
         raw.Http.Update();
         Same(
             first.IsWaiting + " " + Thrown(() => new Instance(module, raw.Http.AddTo(new Imports())).Call("state", 1)),
@@ -334,8 +334,8 @@ static partial class Program
         }
         Same(many + raw.Sent.Count + " " + raw.Stops, "0 0 0 0 -12 -12 4 4", "given up, and still under way");
         // The answer counts once.
-        raw.Answers[0](new HttpAnswer { Status = 200 });
-        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Answers[0](new WasiResponse { Status = 200 });
+        raw.Answers[0](new WasiResponse { Status = 200 });
         many = "";
         raw.Http.Update();
         for (int i = 0; i < 2; i++)
@@ -345,7 +345,7 @@ static partial class Program
         raw.Http.Clear();
         raw.Http.Clear();
         many = raw.Stops + " " + raw.Send(raw.I.Call("open"), head);
-        foreach (Action<HttpAnswer> answer in raw.Answers)
+        foreach (Action<WasiResponse> answer in raw.Answers)
             answer(null);
         raw.Http.Update();
         Same(many + " " + raw.Send(raw.I.Call("open"), head), "5 -12 0", "Clear");
@@ -406,7 +406,7 @@ static partial class Program
                         if (raw.Answers.Count == 0)
                             break;
                         int most = random.Next(raw.Answers.Count);
-                        raw.Answers[most](new HttpAnswer { Status = 200, Body = new byte[random.Next(35000)] });
+                        raw.Answers[most](new WasiResponse { Status = 200, Body = new byte[random.Next(35000)] });
                         if (random.Next(3) > 0)
                             raw.Answers.RemoveAt(most);
                         break;
@@ -416,7 +416,7 @@ static partial class Program
             if (raw.Sent.Count > 100)
                 raw.Sent.Clear();
         }
-        foreach (Action<HttpAnswer> answer in raw.Answers)
+        foreach (Action<WasiResponse> answer in raw.Answers)
             answer(null);
         raw.Http.Update();
         raw.Http.Clear();
@@ -610,14 +610,14 @@ static partial class Program
 #endif
 
         // Answers.
-        string Answer(HttpAnswer answer, HttpRules rules = null)
+        string Answer(WasiResponse answer, HttpRules rules = null)
         {
             var r = new Raw(module, rules ?? New());
             long k = r.I.Call("open");
             r.Send(k, good);
             r.Answers[0](answer);
             // The second one does not count.
-            r.Answers[0](new HttpAnswer { Status = 299 });
+            r.Answers[0](new WasiResponse { Status = 299 });
             r.Http.Update();
             long s = r.I.Call("state", k);
             if (s < 0)
@@ -631,7 +631,7 @@ static partial class Program
         byte[] body = Encoding.UTF8.GetBytes("0123456789");
         Same(
             Answer(
-                new HttpAnswer
+                new WasiResponse
                 {
                     Status = 200,
                     Headers = new[] { "a", "b", "c", "" },
@@ -643,7 +643,7 @@ static partial class Program
         );
         Same(
             Answer(
-                new HttpAnswer
+                new WasiResponse
                 {
                     Status = 204,
                     Headers = new[] { "a\n", "b", "a", "b\nc", "ü", "x", "y", null, "z" },
@@ -654,22 +654,22 @@ static partial class Program
             "headers that are none"
         );
         Same(
-            Answer(null) + Answer(new HttpAnswer()) + Answer(new HttpAnswer { Status = 1000 }),
+            Answer(null) + Answer(new WasiResponse()) + Answer(new WasiResponse { Status = 1000 }),
             "InternalErrorProtocolErrorProtocolError",
             "no answer"
         );
-        Same(Answer(new HttpAnswer { Error = HttpError.TlsError, Status = 200 }), "TlsError", "an error");
+        Same(Answer(new WasiResponse { Error = HttpError.TlsError, Status = 200 }), "TlsError", "an error");
         Same(
             Answer(
-                new HttpAnswer { Status = 200, Body = body },
+                new WasiResponse { Status = 200, Body = body },
                 new HttpRules { Hosts = New().Hosts, BytesReceived = 9 }
             )
                 + Answer(
-                    new HttpAnswer { Status = 200, Body = body },
+                    new WasiResponse { Status = 200, Body = body },
                     new HttpRules { Hosts = New().Hosts, BytesHeld = 9 }
                 )
                 + Answer(
-                    new HttpAnswer { Status = 200, Headers = new[] { "a", "0123456789" } },
+                    new WasiResponse { Status = 200, Headers = new[] { "a", "0123456789" } },
                     new HttpRules { Hosts = New().Hosts, BytesOfHeaders = 12 }
                 ),
             "AnswerTooLongAnswerTooLongAnswerHeadersTooLong",
@@ -678,8 +678,8 @@ static partial class Program
 
         Same(
             Answer(
-                new HttpAnswer { Status = 200, Headers = new[] { "a", "\t", "b", "\x7f", "c", "\u0100", "d_e", "f" } }
-            ) + Answer(new HttpAnswer { Status = 200, Headers = null }),
+                new WasiResponse { Status = 200, Headers = new[] { "a", "\t", "b", "\x7f", "c", "\u0100", "d_e", "f" } }
+            ) + Answer(new WasiResponse { Status = 200, Headers = null }),
             "200|a;\t;d_e;f;|0200|0",
             "which letters a value has"
         );
@@ -700,13 +700,13 @@ static partial class Program
         string many = "";
         for (int i = 0; i < 3; i++)
             many += raw.Send(raw.I.Call("open"), good) + " ";
-        raw.Answers[0](new HttpAnswer { Status = 200 });
-        raw.Answers[1](new HttpAnswer { Status = 200 });
+        raw.Answers[0](new WasiResponse { Status = 200 });
+        raw.Answers[1](new WasiResponse { Status = 200 });
         raw.Http.Update();
         for (int i = 0; i < 3; i++)
             many += raw.Send(raw.I.Call("open"), good) + " ";
         for (int i = 2; i < 4; i++)
-            raw.Answers[i](new HttpAnswer { Status = 200 });
+            raw.Answers[i](new WasiResponse { Status = 200 });
         raw.Http.Update();
         many += raw.Send(raw.I.Call("open"), good);
         Same(many, "0 0 -12 0 0 -12 -12", "at once and in a minute");
@@ -735,12 +735,12 @@ static partial class Program
             id = raw.I.Call("open");
             raw.Send(id, good);
             raw.I.Call("close", id);
-            raw.Answers[i](new HttpAnswer { Status = 200, Body = new byte[600] });
+            raw.Answers[i](new WasiResponse { Status = 200, Body = new byte[600] });
             raw.Http.Update();
         }
         id = raw.I.Call("open");
         raw.Send(id, good);
-        raw.Answers[3](new HttpAnswer { Status = 200, Body = new byte[600] });
+        raw.Answers[3](new WasiResponse { Status = 200, Body = new byte[600] });
         raw.Http.Update();
         Same(raw.I.Call("state", id) + "", "200", "bodies that nobody waits for");
 
@@ -749,7 +749,7 @@ static partial class Program
         id = raw.I.Call("open");
         raw.Http.Update();
         string timed = raw.Send(id, good) + " " + raw.I.Call("state", id);
-        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Answers[0](new WasiResponse { Status = 200 });
         raw.Http.Update();
         System.Threading.Thread.Sleep(30);
         raw.Http.Update();
@@ -766,7 +766,7 @@ static partial class Program
         string times = raw.I.Call("state", id) + " " + raw.I.Call("state", two);
         System.Threading.Thread.Sleep(40);
         raw.Http.Update();
-        raw.Answers[0](new HttpAnswer { Status = 200 });
+        raw.Answers[0](new WasiResponse { Status = 200 });
         raw.Http.Update();
         Same(times + " " + raw.I.Call("state", id), "0 -10 -10", "times");
         raw = new Raw(module, New());
@@ -775,7 +775,7 @@ static partial class Program
         Execution wait = raw.I.Begin("answer", id),
             until = null;
         bool early = wait.Run(1000);
-        var thread = new System.Threading.Thread(() => raw.Answers[0](new HttpAnswer { Status = 201 }));
+        var thread = new System.Threading.Thread(() => raw.Answers[0](new WasiResponse { Status = 201 }));
         thread.Start();
         thread.Join();
         early |= wait.Run(1000);
@@ -793,7 +793,7 @@ static partial class Program
         id = raw.I.Call("open");
         raw.Send(id, good);
         raw.I.Call("close", id);
-        raw.Answers[1](new HttpAnswer { Status = 200 });
+        raw.Answers[1](new WasiResponse { Status = 200 });
         raw.Http.Update();
         Same(raw.I.Call("open").ToString(), id.ToString(), "a closed one that is answered");
 
@@ -820,7 +820,7 @@ static partial class Program
                     raw.I.Call(f[0], with);
                     if (raw.Answers.Count > 0 && random.Next(3) == 0)
                         raw.Answers[random.Next(raw.Answers.Count)](
-                            new HttpAnswer { Status = random.Next(1100), Body = new byte[random.Next(100)] }
+                            new WasiResponse { Status = random.Next(1100), Body = new byte[random.Next(100)] }
                         );
                     raw.Http.Update();
                 }
@@ -832,7 +832,7 @@ static partial class Program
                 }
             }
             all0 += raw.Sent.Count;
-            foreach (HttpRequest q in raw.Sent)
+            foreach (WasiRequest q in raw.Sent)
                 Same(q.Url.StartsWith("https://api.example.com/", StringComparison.Ordinal).ToString(), "True", q.Url);
         }
         Same((all0 > 20).ToString(), "True", "random calls send something");

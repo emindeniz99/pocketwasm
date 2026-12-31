@@ -12,12 +12,12 @@ namespace WasmCore
     public class GuestHost
     {
         /// <summary>The most bytes that the arguments of one call may take in C#.</summary>
-        public int MostBytes = 16 << 20;
+        public int MaxBytes = 16 << 20;
 
         /// <summary>The most objects of C# that the guest may hold at a time.</summary>
-        public int MostObjects = 10000;
+        public int MaxObjects = 10000;
 
-        /// <summary>Hears once when a compiled plugin holds a tenth of <see cref="MostObjects"/>, and which member gave most of them: such a plugin forgets to close them and would end some minutes later. Only in Unity's editor and in development builds, where it is the Console, and outside of Unity, where it is the error output.</summary>
+        /// <summary>Hears once when a compiled plugin holds a tenth of <see cref="MaxObjects"/>, and which member gave most of them: such a plugin forgets to close them and would end some minutes later. Only in Unity's editor and in development builds, where it is the Console, and outside of Unity, where it is the error output.</summary>
         public Action<string> Warned;
 
         // Unity's own == says that a destroyed object is null.
@@ -135,9 +135,9 @@ namespace WasmCore
                 // Within a call its fuel is that of all.
                 bool isFirst = !store.IsBusy;
                 if (isFirst)
-                    store.Fuel = store.MostSteps;
+                    store.Fuel = store.MaxSteps;
                 one.End(isError ? null : one.Task);
-                if (isFirst && (spent += Ints.Max(0, store.MostSteps - store.Fuel)) >= store.MostSteps)
+                if (isFirst && (spent += Ints.Max(0, store.MaxSteps - store.Fuel)) >= store.MaxSteps)
                     return;
             }
         }

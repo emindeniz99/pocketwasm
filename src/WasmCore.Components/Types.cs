@@ -290,7 +290,7 @@ namespace WasmCore
 
         public const int MostWeight = 1000000,
             MostFlat = 16;
-        public const long MostBytes = (1 << 28) - 1;
+        public const long MaxBytes = (1 << 28) - 1;
 
         public CType(Kind kind, CType[] of = null, string[] names = null, uint length = 0)
         {
@@ -467,7 +467,7 @@ namespace WasmCore
         // A pair of a map has the length 1: only what somebody writes down has a limit.
         long Checked(long size)
         {
-            if (size > MostBytes && Length != 1)
+            if (size > MaxBytes && Length != 1)
                 Fail.Invalid("the type exceeds maximum byte size");
             return size;
         }

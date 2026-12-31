@@ -12,7 +12,7 @@ build() { # NAME TICKS SOURCES...: the program, with the core in work/NAME
 case "${1:-}" in
 speed) modules="$("$bench/modules.sh")"; cp "$bench/programs/Ours.cs" "$work/"; python3 "$project/tools/find_code.py" "$work/Ours.cs" "new Module(b)" "Made(b)"
   made() { echo "static partial class Engine { static WasmCore.Module Made(byte[] b) { var m = new WasmCore.Module(b); $2 return m; } }" > "$work/$1.cs"; }
-  made interpreted ""; made browser 'if (!WasmCore.Browser.Use(m, out string why)) throw new System.Exception(why);'
+  made interpreted ""; made browser 'if (!WasmCore.Browser.TryUse(m, out string why)) throw new System.Exception(why);'
   made csharp 'if (!WasmCore.Plain.Attach(m) && !WasmCore.Quick.Attach(m)) throw new System.Exception("not attached");'
   # As C#, the two modules belong to the assembly of the core.
   dotnet build "$project/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary -o "$work/tool" > "$work/tool.log"; mkdir "$work/made" "$work/csharp"
@@ -53,7 +53,7 @@ P
   ;;
 size) none="$(sed -n 's/^none="\(.*\)"$/\1/p' "$bench/size.sh" | sed 's/WASM_NO_VALIDATOR;//')"
   weigh() { node -e 'const z = require("zlib"), f = require("fs"); console.log(process.argv.slice(1).reduce((n, x) => n + z.brotliCompressSync(f.readFileSync(x)).length, 0), f.statSync(process.argv[2]).size)' "$1/app.js" "$1/app.wasm" "$(find "$1/Data" -name global-metadata.dat)"; }
-  sed 's|^#if !WASM_NO_WASI|if (!Browser.Use(module, out string why)) Console.WriteLine(why);\n&|' "$bench/programs/Size.cs" > "$work/Size.cs"
+  sed 's|^#if !WASM_NO_WASI|if (!Browser.TryUse(module, out string why)) Console.WriteLine(why);\n&|' "$bench/programs/Size.cs" > "$work/Size.cs"
   mkdir "$work/empty"; csc "$work/empty" -target:library "-out:$work/empty/WasmCore.dll" "$bench/programs/Empty.cs"; library "$work/core" "$none"; library "$work/both" "$none;WASM_BROWSER"
   read -r base wasm0 <<< "$(weigh "$(build empty "NONE;$none" "$bench/programs/Size.cs")")"
   read -r core wasm <<< "$(weigh "$(build core "NONE;$none" "$bench/programs/Size.cs")")"; echo "$OPT, the core with the validator: $((core - base)) bytes with Brotli, $((wasm - wasm0)) of .wasm"

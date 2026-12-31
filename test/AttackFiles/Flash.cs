@@ -217,8 +217,8 @@ sealed class Box
     public readonly byte[] Memory = new byte[1 << 20];
     public Flash Flash;
     public long Clock = 1000000,
-        MostBytes = 64 << 20,
-        MostOpen = 64;
+        MaxBytes = 64 << 20,
+        MaxOpen = 64;
     public bool IsReadOnly;
     public long Fuel = 1L << 50;
     readonly Limits limits = new Limits
@@ -306,8 +306,8 @@ sealed class Box
             case 1:
                 return Clock += 1000;
             case 7:
-                return a == 0 ? MostBytes
-                    : a == 1 ? MostOpen
+                return a == 0 ? MaxBytes
+                    : a == 1 ? MaxOpen
                     : a == 2 ? 1
                     : IsReadOnly ? 1
                     : 0;

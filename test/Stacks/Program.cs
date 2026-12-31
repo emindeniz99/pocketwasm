@@ -374,12 +374,12 @@ static class Program
             http.AddTo(new Stacks(store).AddTo(new Imports()))
                 .Add("game", "ask", ":", c =>
                 {
-                    c.Wait();
+                    c.Later();
                     return 0;
                 })
                 .Add("game", "now", ":i", c =>
                 {
-                    c.Wait().Done(1);
+                    c.Later().Done(1);
                     return 0;
                 }),
             store
@@ -408,7 +408,7 @@ static class Program
                         // Some answers come at once, and some while the function still runs.
                         if (how == 1 && what % 4 == 0)
                             return Answer(what);
-                        Pending later = c.Wait();
+                        Pending later = c.Later();
                         if (how == 2 && what % 3 == 0)
                             later.Done(Answer(what));
                         else
@@ -533,7 +533,7 @@ static class Program
                 Pending bad = null;
                 thing = c =>
                 {
-                    bad = c.Wait();
+                    bad = c.Later();
                     return 0;
                 };
                 Check(ends("one", 2) == "2", "it asks for an object");

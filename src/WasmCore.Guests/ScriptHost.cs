@@ -25,14 +25,14 @@ namespace WasmCore
 
     /// <summary>
     /// Scripts in an engine that comes as WebAssembly: QuickJS, Lua, or another one that has the functions of plugins/guests/guest.h. C# is the same for all.
-    /// <para><see cref="Give"/> what scripts may use, make the instance with the imports of <see cref="AddTo"/>, then <see cref="First"/>. In each frame call <see cref="GuestHost.Update"/>.</para>
+    /// <para><see cref="Add"/> what scripts may use, make the instance with the imports of <see cref="AddTo"/>, then <see cref="Start"/>. In each frame call <see cref="GuestHost.Update"/>.</para>
     /// </summary>
     public sealed class ScriptHost : GuestHost
     {
         readonly List<IGuest> roots = new List<IGuest>();
 
         /// <summary>The most answers that scripts may wait for at a time. One question more is an error for the script, and the game does not hear of it.</summary>
-        public int MostQuestions = 10000;
+        public int MaxQuestions = 10000;
 
         // The number of a type for the engine is its place here.
         readonly List<GuestType> types = new List<GuestType>();
@@ -95,8 +95,8 @@ namespace WasmCore
         /// <summary>An error that no call of C# can throw: in a script that went on after an answer came, or in a promise that nobody looks at.</summary>
         public event Action<ScriptError> Failed;
 
-        /// <summary>Gives scripts an object of a class with [Guest("name")] under this name. Before <see cref="First"/>.</summary>
-        public ScriptHost Give(object root)
+        /// <summary>Gives scripts an object of a class with [Guest("name")] under this name. Before <see cref="Start"/>.</summary>
+        public ScriptHost Add(object root)
         {
             var guest = root as IGuest;
             if (guest == null || guest.Type.Root == null)
@@ -207,7 +207,7 @@ namespace WasmCore
         // Some that scripts forgot may stand beside the most that they hold. Otherwise each few new ones would cost a look through the whole engine.
         int Places
         {
-            get { return MostObjects + MostObjects / 4; }
+            get { return MaxObjects + MaxObjects / 4; }
         }
 
         void Full()
@@ -233,8 +233,8 @@ namespace WasmCore
                 }
             }
             // Also in a call of the game, which gives one more: it is the scripts that keep them.
-            if (Objects >= MostObjects)
-                throw new ScriptError("scripts hold " + MostObjects + " objects of the game and let none go");
+            if (Objects >= MaxObjects)
+                throw new ScriptError("scripts hold " + MaxObjects + " objects of the game and let none go");
         }
 
         // The name says the form of the bridge. When a byte of it means something else, this becomes guest-2, and an engine of before is refused at its start: tools/forms.py.
@@ -322,8 +322,8 @@ namespace WasmCore
             Packed p = answering = collects ? new Packed(this) : packed;
             int length = c.Int(3);
             c.Spend(20 + ((uint)length >> 2));
-            if ((uint)length > (uint)MostBytes)
-                Fail.Limit("the arguments take more than " + MostBytes + " bytes");
+            if ((uint)length > (uint)MaxBytes)
+                Fail.Limit("the arguments take more than " + MaxBytes + " bytes");
             // What an engine did not fetch.
             p.Discard();
             p.Load(c.Memory.Read(c.Int(2), length));
@@ -333,8 +333,8 @@ namespace WasmCore
             {
                 if (o == null)
                     Fail.State("the game has let go of this object");
-                if (Questions >= MostQuestions && Line(o.Type, c.Int(1))[0] == 'a')
-                    Fail.State("scripts wait for " + MostQuestions + " answers of the game already");
+                if (Questions >= MaxQuestions && Line(o.Type, c.Int(1))[0] == 'a')
+                    Fail.State("scripts wait for " + MaxQuestions + " answers of the game already");
                 o.Call(c.Int(1), p);
             }
             catch (Exception e)
@@ -365,7 +365,7 @@ namespace WasmCore
             return (uint)member < (uint)(lines.Length - 1) ? lines[member + 1] : "  ";
         }
 
-        /// <summary>What <see cref="First"/> tells the engine: a sum in four bytes, then all types and members as text. tools/started takes it as a file and does the start on your computer; the game then begins with <see cref="Use"/>.</summary>
+        /// <summary>What <see cref="Start"/> tells the engine: a sum in four bytes, then all types and members as text. tools/started takes it as a file and does the start on your computer; the game then begins with <see cref="StartRestored"/>.</summary>
         public byte[] Beginning()
         {
             var text = new StringBuilder("    ");
@@ -387,7 +387,7 @@ namespace WasmCore
         }
 
         /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
-        public void First(Instance instance)
+        public void Start(Instance instance)
         {
             Take(instance);
             Function start = Of(instance, "guest_start", "iii:i");
@@ -425,11 +425,11 @@ namespace WasmCore
         // guest_start, or guest_run for the library, while the engine starts over many frames.
         Execution starting;
 
-        /// <summary>As the other <see cref="First(Instance)"/>, over many frames: call it in each frame with the same arguments, until it says true. It goes on for about so many milliseconds. Then no script can run before it is done.
+        /// <summary>As the other <see cref="Start(Instance)"/>, over many frames: call it in each frame with the same arguments, until it says true. It goes on for about so many milliseconds. Then no script can run before it is done.
         /// One step can take longer, when the engine calls a large function for the first time: some milliseconds on a cheap phone.</summary>
         /// <param name="library">A script that belongs to the start, or null. It runs to its end or to its first await, as in <see cref="Run"/>.</param>
         /// <exception cref="ScriptError">A mistake in the library. The engine has started all the same.</exception>
-        public bool First(Instance instance, double milliseconds, string library = null, string name = "library")
+        public bool StartFor(Instance instance, double milliseconds, string library = null, string name = "library")
         {
             if (depth > 0)
                 Fail.State(
@@ -496,7 +496,7 @@ namespace WasmCore
             // Some hundredths of a millisecond.
             while (!starting.Run(20000))
             {
-                if (starting.Steps >= engine.Store.MostSteps)
+                if (starting.Steps >= engine.Store.MaxSteps)
                 {
                     starting.Stop();
                     Fail.Limit(Fail.NoFuel);
@@ -510,7 +510,7 @@ namespace WasmCore
 
         /// <summary>Takes an instance that goes on from a saved state, in which the same things were given in the same order. Objects of the game that scripts held then are gone. As the last argument of SavedStart.Start it is called for each state that was saved.</summary>
         /// <exception cref="WasmTrap">A class with [Guest] has other members than the one of the state. Its scripts would call the wrong ones, for they know each by its number.</exception>
-        public void Use(Instance instance)
+        public void StartRestored(Instance instance)
         {
             Take(instance);
             bool isSame = false;
@@ -584,7 +584,7 @@ namespace WasmCore
         }
 
         /// <summary>Remembers the engine as it is now. When a script has to be stopped at a limit, the engine goes back to this moment, and the next script can run. Who waited then and had no answer still gets it. Who had it since gets an error in its place, and then this moment moves on behind these errors. Without it no script runs any more after that. Takes about a millisecond and as much memory as the engine has.</summary>
-        public void Remember()
+        public void Checkpoint()
         {
             Ready();
             state = engine.Copy();
@@ -610,7 +610,7 @@ namespace WasmCore
                 throw new ScriptError(
                     CanGoBack
                         ? "a script was stopped, and the engine goes back to what it remembered when no other call of its store is open; give scripts a store of their own"
-                        : "a script was stopped before, and Remember was never called"
+                        : "a script was stopped before, and Checkpoint was never called"
                 );
         }
 
@@ -727,8 +727,8 @@ namespace WasmCore
         {
             Memory memory = engine.Memory;
             int length = memory.ReadInt(at);
-            if ((uint)length > (uint)MostBytes)
-                Fail.Limit("the answer takes more than " + MostBytes + " bytes");
+            if ((uint)length > (uint)MaxBytes)
+                Fail.Limit("the answer takes more than " + MaxBytes + " bytes");
             packed.Load(memory.Read(at + 4, length));
             string error;
             try
@@ -804,7 +804,7 @@ namespace WasmCore
                 if (isOutdated)
                 {
                     isOutdated = false;
-                    Remember();
+                    Checkpoint();
                 }
                 return;
             }

@@ -124,7 +124,7 @@ Asks(x) ==
     /\ next' = [next EXCEPT ![x] = @ + 1]
     /\ UNCHANGED <<begun, isDone, how, middle, results, waits, paused, registers, apart, place, pile, running, answers>>
 
-\* A C# function that calls Call.Wait. Its thread may answer before it comes back.
+\* A C# function that calls Call.Later. Its thread may answer before it comes back.
 AsksLater(x) ==
     /\ Works(x) /\ next[x] <= Questions
     /\ waits' = [waits EXCEPT ![x] = next[x]]

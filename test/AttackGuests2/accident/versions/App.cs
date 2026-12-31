@@ -31,26 +31,32 @@ static class App
         Imports New()
         {
             game = new Game();
-            scripts = new ScriptHost().Give(game);
+            scripts = new ScriptHost().Add(game);
             return new Wasi().AddTo(scripts.AddTo(new Imports()), module);
         }
         void First(Instance i)
         {
             i.Call("_initialize");
-            scripts.First(i);
+            scripts.Start(i);
             scripts.Run(lua ? Lua.Replace("game.", "game:") : Js);
         }
         Imports imports = New();
         if (a[0] == "save")
         {
-            Instance i = new SavedStart(a[3], 1).Start(module, imports, () => new Store(), First, scripts.Use);
+            Instance i = new SavedStart(a[3], 1).Start(
+                module,
+                imports,
+                () => new Store(),
+                First,
+                scripts.StartRestored
+            );
             File.WriteAllBytes(a[2], i.Save());
             return 0;
         }
         // By hand, as the page says.
         string how = Say(() =>
         {
-            scripts.Use(Instance.Continue(File.ReadAllBytes(a[2]), module, imports));
+            scripts.StartRestored(Instance.FromState(File.ReadAllBytes(a[2]), module, imports));
             return "taken";
         });
         Console.WriteLine("state " + how);
@@ -60,8 +66,8 @@ static class App
         imports = New();
         var saved = new SavedStart(a[3], 1);
         how = Say(() =>
-            saved.Start(module, imports, () => new Store(), First, scripts.Use) == null ? ""
-            : saved.WasSaved ? "from the file"
+            saved.Start(module, imports, () => new Store(), First, scripts.StartRestored) == null ? ""
+            : saved.WasRestored ? "from the file"
             : "anew"
         );
         Console.WriteLine("start " + how);

@@ -652,7 +652,7 @@ static partial class Program
         Test("game/a large WriteFile over the old one, then new files of the program", () =>
         {
             var s = For(New());
-            s.MostBytes = 16 << 20;
+            s.MaxBytes = 16 << 20;
             s.WriteFile("level", new byte[10 << 20]);
             s.WriteFile("level", new byte[10 << 20]);
             var app = new App(s);
@@ -899,13 +899,13 @@ static partial class Program
             {
                 Files = Liar((".get", code.ToArray())),
                 Folder = at,
-                MostBytes = 1 << 20,
+                MaxBytes = 1 << 20,
             };
             string end = End(() => s.ReadFile("a"));
             s.Close();
             long size = Directory.GetFiles(at).Sum(x => new FileInfo(x).Length);
             return size > 4 << 20
-                ? "MostBytes is 1 MB, and after one ReadFile the folder has " + (size >> 20) + " MB"
+                ? "MaxBytes is 1 MB, and after one ReadFile the folder has " + (size >> 20) + " MB"
                 : null;
         });
         Test("stranger/files.wasm that never ends", () =>
@@ -1279,7 +1279,7 @@ static partial class Program
         Test("much/a limit that is full, and deletes", () =>
         {
             var s = For(New());
-            s.MostBytes = 3 << 20;
+            s.MaxBytes = 3 << 20;
             var app = new App(s);
             int n = 0;
             for (; ; n++)
@@ -1323,7 +1323,7 @@ static partial class Program
         Test("much/ReadFile of a file with more than 2 GB", () =>
         {
             var s = For(New());
-            s.MostBytes = 4L << 30;
+            s.MaxBytes = 4L << 30;
             var app = new App(s);
             long f = app.Open("a", Create | Writes);
             if (app["size", f, 3L << 30] < 0)

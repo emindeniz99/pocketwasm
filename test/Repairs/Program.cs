@@ -192,13 +192,13 @@ static class Program
         repairs.TakeOut("js");
 
         // The code of the game throws inside of the repair: the game sees it as without one.
-        var both = new ScriptHost().Give(rules).Give(repairs);
+        var both = new ScriptHost().Add(rules).Add(repairs);
         var engine = new Instance(
             new Module(File.ReadAllBytes(Path.Combine(folder, "lua.wasm"))),
             both.AddTo(new Imports())
         );
         engine.Call("_initialize");
-        both.First(engine);
+        both.Start(engine);
         repairs.Run("lua", both, "function f(x) return rules.tax(x) + 100 end repairs.add('Rules.Tax', 'f')");
         Is("Lua, with the code of the app", rules.Tax(50), 105);
         string threw = "";

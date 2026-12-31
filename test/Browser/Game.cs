@@ -16,7 +16,7 @@ static class Game
     static Module Read(string name, bool far)
     {
         var m = new Module(File.ReadAllBytes(Path.Combine(folder, name)));
-        if (far && !Browser.Use(m, out string why))
+        if (far && !Browser.TryUse(m, out string why))
             throw new Exception(name + ": " + why);
         return m;
     }
@@ -316,7 +316,7 @@ static class Game
         );
         // One that goes on from a state is interpreted.
         byte[] state = new Instance(Read("game.wasm", false), free).Save();
-        Instance goesOn = Instance.Continue(state, m, free);
+        Instance goesOn = Instance.FromState(state, m, free);
         Is("on from a saved state", "False 3", Browser.Runs(goesOn) + " " + goesOn.Call("add", 1, 2));
         long used = i.Store.BytesUsed;
         i.Dispose();
@@ -342,7 +342,7 @@ static class Game
         // A function that waits, in a call that could stop if the interpreter ran it.
         var waits = new Instance(m, new Imports { MissingFunctionsTrap = true }.Add("e", "nothing", "i:i", c =>
             {
-                c.Wait();
+                c.Later();
                 return 0;
             }));
         Is("a function that waits", "Trap", End(() => waits.Begin("many", 1).Run(1000)).Split(':')[0]);
@@ -356,7 +356,7 @@ static class Game
                 return "";
             });
         Module late = new Module(File.ReadAllBytes(Path.Combine(folder, "game.wasm")));
-        bool takes = Browser.Use(late, out string why);
+        bool takes = Browser.TryUse(late, out string why);
         Is(
             "too many",
             "True False True",
@@ -378,7 +378,7 @@ static class Game
         {
             string name = Path.GetFileNameWithoutExtension(file);
             var m = new Module(File.ReadAllBytes(file));
-            bool takes = Browser.Use(m, out string why);
+            bool takes = Browser.TryUse(m, out string why);
             Is(name, name.StartsWith("refused") ? "False" : "True", takes.ToString());
             if (Array.IndexOf(m.ExportNames, "attack") < 0)
                 continue;
@@ -431,7 +431,7 @@ static class Game
                 // With another word behind COUNT: which one it is, for a page that does not come back.
                 if (loud)
                     Console.WriteLine(n + " " + Convert.ToBase64String(b));
-                if (!Browser.Use(m, out string why))
+                if (!Browser.TryUse(m, out string why))
                     continue;
                 if (loud)
                     Console.WriteLine("runs");

@@ -59,9 +59,9 @@ static class Program
         var engine = new Module(File.ReadAllBytes(file));
         string name = Path.GetFileNameWithoutExtension(file) + ": ",
             give = file.Contains("lua") ? "return " : "";
-        ScriptHost scripts = new ScriptHost().Give(game);
-        scripts.Use(new Instance(engine, Of(scripts, engine), new Store(new Limits { Fuel = 100_000_000 })));
-        scripts.Remember();
+        ScriptHost scripts = new ScriptHost().Add(game);
+        scripts.StartRestored(new Instance(engine, Of(scripts, engine), new Store(new Limits { Fuel = 100_000_000 })));
+        scripts.Checkpoint();
         Is(name + "a script with the library", Convert.ToInt32(scripts.Run(give + "buy(3)")), 7);
         Is(name + "and once more", Convert.ToInt32(scripts.Run(give + "buy(2)")), 5);
         Is(name + "the game's function", string.Join(", ", game.Said), "bought 3, bought 2");
@@ -77,11 +77,11 @@ static class Program
         Is(name + "a script without end", end.StartsWith("the script was stopped"), true);
         Is(name + "after it the engine is as it began", Convert.ToInt32(scripts.Run(give + "gold")), 10);
 
-        ScriptHost next = new ScriptHost().Give(new Game()).Give(new Shop());
+        ScriptHost next = new ScriptHost().Add(new Game()).Add(new Shop());
         end = "";
         try
         {
-            next.Use(new Instance(engine, Of(next, engine)));
+            next.StartRestored(new Instance(engine, Of(next, engine)));
         }
         catch (WasmTrap e)
         {
@@ -94,7 +94,7 @@ static class Program
     {
         if (a[0] == "beginning")
         {
-            File.WriteAllBytes(a[1], new ScriptHost().Give(new Game()).Beginning());
+            File.WriteAllBytes(a[1], new ScriptHost().Add(new Game()).Beginning());
             return 0;
         }
         int i = 0;

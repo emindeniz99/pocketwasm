@@ -89,7 +89,7 @@ static class Program
                 if (before-- == 0)
                     Fail.Trap("unreachable");
                 for (int k = 1; k < one.Function.Results.Length; k++)
-                    c.Result(k, number + k);
+                    c.SetResult(k, number + k);
                 return number;
             });
         }

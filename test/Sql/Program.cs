@@ -16,10 +16,10 @@ static class Program
             db.Run("CREATE TABLE hero(id INTEGER PRIMARY KEY, name TEXT, level INTEGER, luck REAL)");
             for (int i = 1; i <= 20; i++)
                 db.Run("INSERT INTO hero(name, level, luck) VALUES(?, ?, ?)", "hero " + i, i * 5, i * 0.25);
-            var scripts = new ScriptHost().Give(new Database(db));
+            var scripts = new ScriptHost().Add(new Database(db));
             var engine = new Instance(new Module(File.ReadAllBytes(a[0])), scripts.AddTo(new Imports()));
             engine.Call("_initialize");
-            scripts.First(engine);
+            scripts.Start(engine);
             Action<string, string> says = (script, want) =>
             {
                 string got;

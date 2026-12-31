@@ -175,7 +175,7 @@ There are no links between files, no terminal and no time zone. [The page about 
 A sleep ends at once when you give no `Sleep`, because nothing may hold up the game. A program in Go looks at the clock and sleeps again until the time has passed, and ends in `Trap: unreachable`: give it one. To let a program sleep, give one and use `Begin`:
 
 ```csharp
-services.Sleep = (call, nanoseconds) => { Pending later = call.Wait(); After(nanoseconds, () => later.Done()); };
+services.Sleep = (call, nanoseconds) => { Pending later = call.Later(); After(nanoseconds, () => later.Done()); };
 ComponentCall run = program.Begin(program.RunName);
 ```
 
@@ -209,7 +209,7 @@ Outside of Unity, `new WasiHttp(rules, send)` takes your own function. It answer
 These three are drafts and can change, so their files name the version. A program built for another draft does not start, and the error names the interface.
 
 ```csharp
-var values = new WasiValues { MostBytes = 64000 };
+var values = new WasiValues { MaxBytes = 64000 };
 values.Load(PlayerPrefs.GetString("shop-plugin", ""));
 var imports = new ComponentImports();
 WasiConfig.AddTo(imports, settings);                                                           // Dictionary<string, string>

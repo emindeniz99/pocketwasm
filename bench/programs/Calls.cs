@@ -110,11 +110,11 @@ static class Calls
     {
         var module = new Module(File.ReadAllBytes(a[0]));
 #if WASM_BROWSER
-        if (!Browser.Use(module, out string why))
+        if (!Browser.TryUse(module, out string why))
             Console.WriteLine("interpreted: " + why);
 #endif
         isLua = Path.GetFileName(a[0]).StartsWith("lua");
-        scripts = new ScriptHost().Give(new Game());
+        scripts = new ScriptHost().Add(new Game());
         instance = new Instance(
             module,
             new Wasi().AddTo(scripts.AddTo(new Imports()), module),
@@ -122,7 +122,7 @@ static class Calls
         );
         if (instance.Export("_initialize") != null)
             instance.Call("_initialize");
-        scripts.First(instance);
+        scripts.Start(instance);
         if (a[1] == "games")
         {
             Games(File.ReadAllText(a[2]));
@@ -155,7 +155,7 @@ static class Calls
                 long at = Stopwatch.GetTimestamp();
                 Run(name, count);
                 best = Math.Min(best, (Stopwatch.GetTimestamp() - at) * 1e9 / Stopwatch.Frequency / count);
-                steps = (instance.Store.MostSteps - instance.Store.Fuel) / (double)(name == "called" ? 1 : count);
+                steps = (instance.Store.MaxSteps - instance.Store.Fuel) / (double)(name == "called" ? 1 : count);
             }
             if (name == "empty")
             {

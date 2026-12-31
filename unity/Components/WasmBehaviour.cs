@@ -61,7 +61,7 @@ namespace WasmCore
         public int TimeoutSeconds = 60;
 
         [Tooltip("For Url: a file that is larger is an error")]
-        public float MostMegabytes = 16;
+        public float MaxDownloadMegabytes = 16;
 
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
         [Tooltip(
@@ -92,10 +92,10 @@ namespace WasmCore
         [Tooltip(
             "The time that the start may take in each frame. A module of a file or a server is then read and checked on another thread, and _initialize and Start Function go on over many frames, so that nothing stands still. Started comes when all is done. 0: all in one frame. In WebGL there is no other thread, and the module is read in one frame"
         )]
-        public float StartMilliseconds;
+        public float StartMillisecondsPerFrame;
 
         [Tooltip("The most memory that the module may use, with what the engine keeps of it")]
-        public int Megabytes = 64;
+        public int MemoryMegabytes = 64;
 
         [Tooltip(
             "The most lines that the module may write into the Console in a frame, where a long one counts as one for each 200 letters. Then one line says how many were left out"
@@ -148,11 +148,11 @@ namespace WasmCore
 #endif
         }
 
-        /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.Continue</c>. Then _initialize is not called.</summary>
+        /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.FromState</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
 
-        /// <summary>What else belongs to the start and can go on over many frames, such as <c>(x, milliseconds) => scripts.First(x, milliseconds, library)</c>: called in each frame until it says true, behind _initialize and before Start Function. With Start Milliseconds at 0 it gets the time for all in one frame. A module that goes on from a saved start has it behind it.</summary>
-        public Func<Instance, double, bool> Starts;
+        /// <summary>What else belongs to the start and can go on over many frames, such as <c>(x, milliseconds) => scripts.StartFor(x, milliseconds, library)</c>: called in each frame until it says true, behind _initialize and before Start Function. With Start Milliseconds Per Frame at 0 it gets the time for all in one frame. A module that goes on from a saved start has it behind it.</summary>
+        public Func<Instance, double, bool> StartStep;
 
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         // Of WasmSavedStart: whether the module goes on from the file, and what saves it when the first start is done.
@@ -450,7 +450,7 @@ namespace WasmCore
                             + ", and the file does not say its version: node tools/sign.mjs about NAME VERSION IN.wasm OUT.wasm"
                         : "it is version " + version + ", and Lowest Version is " + LowestVersion
                 );
-            return new Module(file, true, (long)Megabytes << 20);
+            return new Module(file, true, (long)MemoryMegabytes << 20);
         }
 
         int Highest
@@ -689,7 +689,7 @@ namespace WasmCore
         void Ask()
         {
             isCut = isBack = false;
-            var file = new Receiver { Most = (long)(MostMegabytes * 1e6f) };
+            var file = new Receiver { Most = (long)(MaxDownloadMegabytes * 1e6f) };
             var request = download = new UnityEngine.Networking.UnityWebRequest(Place, "GET", file, null);
             request.timeout = TimeoutSeconds;
             // Another server is none that you chose.
@@ -724,7 +724,7 @@ namespace WasmCore
             {
                 Fail(
                     "load it",
-                    "it has more than " + MostMegabytes + " MB, the most that this component downloads: " + Place
+                    "it has more than " + MaxDownloadMegabytes + " MB, the most that this component downloads: " + Place
                 );
                 return;
             }
@@ -821,7 +821,7 @@ namespace WasmCore
                 Then = then,
             };
 #if !UNITY_WEBGL || UNITY_EDITOR
-            if (StartMilliseconds > 0)
+            if (StartMillisecondsPerFrame > 0)
             {
                 System.Threading.ThreadPool.QueueUserWorkItem(Do, one);
                 return;
@@ -949,7 +949,7 @@ namespace WasmCore
             if (one.Made == null)
             {
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
-                if (Ahead != null && StartMilliseconds > 0 && !one.IsReady)
+                if (Ahead != null && StartMillisecondsPerFrame > 0 && !one.IsReady)
                 {
                     one.IsReady = true;
                     Send(one.Doing, Ahead(module, Imports, one.Store), GoOnStart);
@@ -962,7 +962,7 @@ namespace WasmCore
                 one.HasStarted = IsKept;
 #endif
                 // That was enough for this frame: it makes the memory of the module.
-                if (StartMilliseconds > 0)
+                if (StartMillisecondsPerFrame > 0)
                 {
                     one.Rests = true;
                     return false;
@@ -978,7 +978,10 @@ namespace WasmCore
             }
             if (!one.HasStarted)
             {
-                if (Starts != null && !Starts(made, StartMilliseconds > 0 ? Left(watch) : double.MaxValue))
+                if (
+                    StartStep != null
+                    && !StartStep(made, StartMillisecondsPerFrame > 0 ? Left(watch) : double.MaxValue)
+                )
                     return false;
                 one.HasStarted = true;
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
@@ -1035,14 +1038,14 @@ namespace WasmCore
 
         double Left(System.Diagnostics.Stopwatch watch)
         {
-            return Math.Max(0, StartMilliseconds - watch.Elapsed.TotalMilliseconds);
+            return Math.Max(0, StartMillisecondsPerFrame - watch.Elapsed.TotalMilliseconds);
         }
 
         // A function of the start, and whether it is done.
         bool Goes(Starting one, Function f, System.Diagnostics.Stopwatch watch)
         {
 #if !WASM_NO_PAUSE
-            if (StartMilliseconds > 0)
+            if (StartMillisecondsPerFrame > 0)
             {
                 one.Call = one.Call ?? f.Begin();
                 limits.Fuel = Steps(MillionSteps);
@@ -1066,7 +1069,7 @@ namespace WasmCore
         {
             Module module = next.Module;
             limits.Fuel = Steps(MillionSteps);
-            limits.Bytes = (long)Megabytes << 20;
+            limits.Bytes = (long)MemoryMegabytes << 20;
             Store store = NewStore();
 #if !WASM_NO_WASI
             new Wasi { Arguments = new[] { ModuleName }, Write = Print }.AddTo(Imports, module);
@@ -1316,7 +1319,7 @@ namespace WasmCore
             if (message.Contains("Limits.Fuel"))
                 return " Limits.Fuel is Million Steps of the component";
             if (message.Contains("Limits.Bytes"))
-                return ". Limits.Bytes is Megabytes of the component";
+                return ". Limits.Bytes is Memory Megabytes of the component";
             return "";
         }
 #endif

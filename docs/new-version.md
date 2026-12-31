@@ -102,12 +102,12 @@ Console.WriteLine($"{old.Count} old versions");
 
 ScriptHost Start(string file)
 {
-    var scripts = new ScriptHost().Give(game);
+    var scripts = new ScriptHost().Add(game);
     var store = new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 });
     var instance = new Instance(engine, scripts.AddTo(new Imports()), store);
     instance.Call("_initialize");
-    scripts.First(instance);
-    scripts.Remember();
+    scripts.Start(instance);
+    scripts.Checkpoint();
     scripts.Run(File.ReadAllText("week/" + file), file);
     return scripts;
 }
@@ -212,9 +212,19 @@ A script as text goes the same way: the number belongs into its address. One scr
 
 **Events of `tools/scripts` need none of this.** An event names the functions that it needs, and a game without one of them does not begin it. [New building blocks, and older games](../tools/scripts/docs/building-blocks.md)
 
-**Saved starts begin anew by themselves** when you give `scripts.Use` to `SavedStart` or to *Again* of `WasmSavedStart`. Without it, raise their version with each app that changes a class with `[Guest]`. A state that you saved yourself with `instance.Save()` is refused after such a change: save what `save()` of your script gives, and not the memory of the engine.
+**Saved starts begin anew by themselves** when you give `scripts.StartRestored` to `SavedStart` or to *Restored* of `WasmSavedStart`. Without it, raise their version with each app that changes a class with `[Guest]`. A state that you saved yourself with `instance.Save()` is refused after such a change: save what `save()` of your script gives, and not the memory of the engine.
 
 **A saved state of a compiled plugin goes on** in the next app, for the plugin finds functions by their names. The objects of the game that it held are gone: each use of an old one is a trap, and never another object.
+
+## What a version may change
+
+| | 0.1.0, 0.2.0 and the others before 1.0.0 | From 1.0.0 on |
+|---|---|---|
+| **Your C#:** names, arguments, what a method gives | can break with each second number, and not from 0.1.0 to 0.1.1. [CHANGELOG.md](../CHANGELOG.md) names each change | breaks with the first number only |
+| **Plugins and scripts on your server** | go on. [test/Later](../test/Later/run.sh) keeps an app of each release and runs what comes later in it | the same |
+| **What players have on their phones:** progress, rewards, files of programs | is read | the same |
+
+An app that is out does not change by any of this: it keeps the engine that it was built with. So name one version in your project and update when you want to, not by itself. The first releases come before somebody from outside has reviewed the code, and [SECURITY.md](../SECURITY.md) says so.
 
 ## You update this package
 

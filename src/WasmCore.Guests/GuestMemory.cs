@@ -139,8 +139,8 @@ namespace WasmCore.Generated
         void Take(int count, int size)
         {
             long bytes = (long)(uint)count * size;
-            if ((taken += bytes) > host.MostBytes)
-                Fail.Limit("the arguments of one call take more than " + host.MostBytes + " bytes");
+            if ((taken += bytes) > host.MaxBytes)
+                Fail.Limit("the arguments of one call take more than " + host.MaxBytes + " bytes");
             Spend(bytes >> 2);
         }
 
@@ -392,8 +392,8 @@ namespace WasmCore.Generated
             }
             else
             {
-                if (count >= host.MostObjects)
-                    Fail.Limit("the guest holds " + host.MostObjects + " objects and lets none go");
+                if (count >= host.MaxObjects)
+                    Fail.Limit("the guest holds " + host.MaxObjects + " objects and lets none go");
                 if ((count + 1) * 2 > objects.Length)
                     Grow();
                 // Behind the last one that this guest got, also before it was saved. The places in use are fewer than the free ones, so this looks at two for each object, all in all.
@@ -453,7 +453,7 @@ namespace WasmCore.Generated
         {
             if (isWarned)
                 return;
-            if (count < Ints.Max(100, host.MostObjects / 10))
+            if (count < Ints.Max(100, host.MaxObjects / 10))
                 return;
             isWarned = true;
             var counts = new Dictionary<string, int>();
@@ -482,7 +482,7 @@ namespace WasmCore.Generated
                 + " out of "
                 + most
                 + ". Close each one that it does not need any more, or the plugin ends at "
-                + host.MostObjects;
+                + host.MaxObjects;
             if (host.Warned != null)
                 host.Warned(text);
 #if !UNITY_5_3_OR_NEWER
@@ -508,7 +508,7 @@ namespace WasmCore.Generated
             if (NotNull(task, "a Task").IsCompleted)
                 return end(this, task, to);
 #if !WASM_NO_PAUSE
-            Pending pending = c.Wait();
+            Pending pending = c.Later();
             Instance instance = c.Caller;
             Execution run = instance.Store.Running;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || !UNITY_5_3_OR_NEWER

@@ -59,13 +59,13 @@ namespace WasmCore
             if (next == all.Length)
             {
                 Array.Resize(ref all, next * 2);
-                store.Take(next * 16L, "a joined module");
+                store.Charge(next * 16L, "a joined module");
             }
 #if !WASM_NO_GC
             store.Tidy();
 #endif
             var one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };
-            store.Take(one.Bytes, "a joined module");
+            store.Charge(one.Bytes, "a joined module");
             int id = next;
             all[id] = one;
             try
@@ -75,7 +75,7 @@ namespace WasmCore
 #if !WASM_NO_TRACES
                 module.Name = (caller.Module.Name ?? "wasm") + "/joined";
 #endif
-                store.Take(module.Lists, "a joined module");
+                store.Charge(module.Lists, "a joined module");
                 one.Bytes += module.Lists;
                 c.Spend(module.Lists);
                 if (lastCaller != caller)
@@ -256,7 +256,7 @@ namespace WasmCore
                 one.Caller.Free(f.TypeId) = f.Address;
                 Functions[f.Address] = gone;
             }
-            Take(-one.Bytes);
+            Charge(-one.Bytes);
             one.Count = 0;
             one.Bytes = 0;
 #if !WASM_NO_GC

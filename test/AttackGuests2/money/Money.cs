@@ -143,7 +143,7 @@ static class Money
         foreach (string engine in new[] { "quickjs", "lua" })
         {
             var mine = new Game();
-            var scripts = new ScriptHost().Give(mine);
+            var scripts = new ScriptHost().Add(mine);
             Module module = Read(engine);
             Imports imports = scripts.AddTo(new Imports());
             if (engine == "quickjs")
@@ -151,7 +151,7 @@ static class Money
             var limits = new Limits { Fuel = 500000000, Bytes = 64 << 20 };
             var i = new Instance(module, imports, new Store(limits));
             i.Call("_initialize");
-            scripts.First(i);
+            scripts.Start(i);
             string dot = engine == "lua" ? ":" : ".";
             string Do(string call)
             {
@@ -870,7 +870,7 @@ static class Money
                 gold = i;
         BitConverter.GetBytes(2000000000).CopyTo(state, gold);
         long has = -1;
-        string says = End(() => has = Instance.Continue(state, raw, Plain()).Call("gold"));
+        string says = End(() => has = Instance.FromState(state, raw, Plain()).Call("gold"));
         t.Same("state: one with more gold is taken", has + says, "2000000000");
         a.Call("earn", 1);
         byte[] today = a.Save(),
@@ -879,7 +879,7 @@ static class Money
         t.Same("state: yesterday's is taken", a.Call("gold"), 0);
         t.Check(
             "state: of another module",
-            End(() => Instance.Continue(today, Read("lua"), new ScriptHost().Give(new Game()).AddTo(new Imports())))
+            End(() => Instance.FromState(today, Read("lua"), new ScriptHost().Add(new Game()).AddTo(new Imports())))
                 .StartsWith("WasmTrap")
         );
 
@@ -888,7 +888,7 @@ static class Money
         {
             var saved = new SavedStart(at + "/" + name, version);
             long n = saved.Start(raw, Plain(), () => new Store(new Limits()), x => x.Call("earn", first)).Call("gold");
-            return n + (saved.WasSaved ? " from the file" : "");
+            return n + (saved.WasRestored ? " from the file" : "");
         }
         Starts("mine", 1, 5);
         Starts("theirs", 1, 700);

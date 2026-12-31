@@ -70,7 +70,7 @@ public class Game : MonoBehaviour
 		plugin.FrameFunction = "update";
 		plugin.MillionSteps = 5;
 		plugin.MillionStepsPerFrame = 1;
-		plugin.Megabytes = 4;
+		plugin.MemoryMegabytes = 4;
 		// "iif:": a text, which is its place and its length, and a float. c.Text(0) reads the numbers 0 and 1, so the float is number 2.
 		plugin.Imports.Add("game", "show", "iif:", c => { Debug.Log(c.Text(0) + ": " + c.Float(2)); return 0; });
 		plugin.Started += p => Debug.Log("coins left: " + p.Call("hit", 2));
@@ -132,7 +132,7 @@ It works on your computer and not on a phone? Make a *Development Build*. The Co
 | `unknown import: guest:wallet/wallet.gold` | The plugin wants [a class of the game](#one-class-for-plugins-and-scripts). Call its `AddTo` in `Awake`, or the plugin is for a newer version of the class |
 | `the module exports no function Update` | A wrong name. The next line names those that are there |
 | `takes version 3, which this device kept` | No error: it did not ask the server. For a newer one raise [*Lowest Version*](server.md) |
-| `memory too large: it begins with 2 MB` | *Megabytes* of the component is too low |
+| `memory too large: it begins with 2 MB` | *Memory Megabytes* of the component is too low |
 | `it has the signature ii:i. A start function takes nothing` | A function with numbers is for `Call` in C# |
 | `the function takes 2 arguments and got 1` | `Call` got too few or too many numbers. A text takes two |
 | `the module gives a C# function fewer arguments than it needs` | `c.Text(1)` or `c.Int(2)` reads behind the last number. `c.Text(0)` takes the numbers 0 and 1 |

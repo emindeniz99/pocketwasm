@@ -75,8 +75,8 @@ plugins/components/host/ConvertedComponent.cs
 arguments that wait are not counted
 lies
 plugins/components/host/ConvertedComponent.cs
-< One.Store.Take(Held = One.Taken + 1000, "arguments of calls that wait");
-> One.Store.Take(Held = 1, null);
+< One.Store.Charge(Held = One.Taken + 1000, "arguments of calls that wait");
+> One.Store.Charge(Held = 1, null);
 
 arguments stay until the module says that the call is over
 lies
@@ -87,7 +87,7 @@ plugins/components/host/ConvertedComponent.cs
 objects of the game are not counted
 lies
 plugins/components/host/ConvertedComponent.cs
-< store.Take(i * 100L, "handles");
+< store.Charge(i * 100L, "handles");
 > ;
 
 an object ends while a function of the game has it

@@ -105,7 +105,7 @@ namespace WasmCore
     }
 
     /// <summary>A request that is checked. The game sends it, and adds what the program must not see, such as a key.</summary>
-    public sealed class HttpRequest
+    public sealed class WasiRequest
     {
         public string Method,
             Url;
@@ -117,7 +117,7 @@ namespace WasmCore
         public byte[] Body;
 
         /// <summary>A longer answer is an error, so stop reading there.</summary>
-        public int MostBytes;
+        public int MaxBytes;
         public double Seconds;
 
         /// <summary>Set it in your function, to what ends this request in the network: it is called once when the program gave the request up or its time is over, from the thread of the program. The answer has to come all the same, with any error, and the request counts until then.</summary>
@@ -125,7 +125,7 @@ namespace WasmCore
     }
 
     /// <summary>What came back, or why nothing did.</summary>
-    public sealed class HttpAnswer
+    public sealed class WasiResponse
     {
         public HttpError Error;
         public int Status;
@@ -170,23 +170,23 @@ namespace WasmCore
             public int Length;
             public bool IsSent;
             public long Until;
-            public HttpAnswer Answer;
+            public WasiResponse Answer;
             public byte[] Headers;
             public Pending Wait;
 
             // While the network has it.
-            public HttpRequest Request;
+            public WasiRequest Request;
         }
 
         sealed class Came
         {
             public One To;
-            public HttpAnswer Answer;
+            public WasiResponse Answer;
             public Came Next;
         }
 
         readonly HttpRules rules;
-        readonly Action<HttpRequest, Action<HttpAnswer>> send;
+        readonly Action<WasiRequest, Action<WasiResponse>> send;
 
         // By the number that the plugin has for it, from 1 on.
         readonly List<One> open = new List<One>();
@@ -207,13 +207,13 @@ namespace WasmCore
         bool news;
 
         // Each costs a small object here, so there is an end to it.
-        const int MostOpen = 1000;
+        const int MaxOpen = 1000;
 
         /// <summary>Gets a sentence for each request that the rules stop, for the log. The program only learns that it was denied. It may come some thousand times in a frame, so write no more than some lines of them.</summary>
         public Action<string> Refused;
 
-        /// <param name="send">Sends a request and gives the answer, always and once, now or later and from any thread. It sets <see cref="HttpRequest.Stop"/>. It must not follow a redirect to another server, and must not add cookies of the game: the program sees what comes back.</param>
-        public WasiHttp(HttpRules rules, Action<HttpRequest, Action<HttpAnswer>> send)
+        /// <param name="send">Sends a request and gives the answer, always and once, now or later and from any thread. It sets <see cref="WasiRequest.Stop"/>. It must not follow a redirect to another server, and must not add cookies of the game: the program sees what comes back.</param>
+        public WasiHttp(HttpRules rules, Action<WasiRequest, Action<WasiResponse>> send)
         {
             this.rules = rules ?? throw new ArgumentNullException(nameof(rules));
             this.send = send ?? throw new ArgumentNullException(nameof(send));
@@ -261,7 +261,7 @@ namespace WasmCore
             foreach (One one in open)
                 if (one != null && one.IsSent && one.Answer == null && one.Until <= now)
                 {
-                    Set(one, new HttpAnswer { Error = HttpError.Timeout });
+                    Set(one, new WasiResponse { Error = HttpError.Timeout });
                     Stop(one);
                 }
             if (waits != null && (news || waitsUntil <= now))
@@ -310,7 +310,7 @@ namespace WasmCore
             }
         }
 
-        static int Sent(HttpRequest q)
+        static int Sent(WasiRequest q)
         {
             return q.Body != null ? q.Body.Length : 0;
         }
@@ -325,12 +325,12 @@ namespace WasmCore
             stop();
         }
 
-        void Set(One one, HttpAnswer answer)
+        void Set(One one, WasiResponse answer)
         {
             if (answer.Body.Length > rules.BytesHeld - held - sending)
             {
                 Refuse("bodies of more than " + rules.BytesHeld + " bytes together", HttpError.AnswerTooLong);
-                answer = new HttpAnswer { Error = HttpError.AnswerTooLong };
+                answer = new WasiResponse { Error = HttpError.AnswerTooLong };
             }
             held += answer.Body.Length;
             one.Answer = answer;
@@ -341,17 +341,17 @@ namespace WasmCore
         }
 
         // What the game says is checked too: a program must not get more than the rules allow, whoever answers.
-        HttpAnswer Checked(HttpAnswer a)
+        WasiResponse Checked(WasiResponse a)
         {
             if (a == null)
-                return new HttpAnswer { Error = HttpError.InternalError };
+                return new WasiResponse { Error = HttpError.InternalError };
             if (a.Error != HttpError.None)
-                return new HttpAnswer { Error = a.Error };
+                return new WasiResponse { Error = a.Error };
             if (a.Status < 100 || a.Status > 999)
-                return new HttpAnswer { Error = HttpError.ProtocolError };
-            var r = new HttpAnswer { Status = a.Status, Body = a.Body ?? new byte[0] };
+                return new WasiResponse { Error = HttpError.ProtocolError };
+            var r = new WasiResponse { Status = a.Status, Body = a.Body ?? new byte[0] };
             if (r.Body.Length > rules.BytesReceived)
-                return new HttpAnswer { Error = HttpError.AnswerTooLong };
+                return new WasiResponse { Error = HttpError.AnswerTooLong };
             var headers = new List<string>();
             int length = 0;
             for (int i = 0; a.Headers != null && i + 1 < a.Headers.Length; i += 2)
@@ -362,7 +362,7 @@ namespace WasmCore
                     length += a.Headers[i].Length + a.Headers[i + 1].Length + 2;
                 }
             if (length > rules.BytesOfHeaders)
-                return new HttpAnswer { Error = HttpError.AnswerHeadersTooLong };
+                return new WasiResponse { Error = HttpError.AnswerHeadersTooLong };
             r.Headers = headers.ToArray();
             return r;
         }
@@ -377,8 +377,8 @@ namespace WasmCore
             {
                 c.Spend(1000);
                 int free = Place(null);
-                if (free < 0 && open.Count >= MostOpen)
-                    return Refuse("more than " + MostOpen + " requests that the program keeps", HttpError.LimitReached);
+                if (free < 0 && open.Count >= MaxOpen)
+                    return Refuse("more than " + MaxOpen + " requests that the program keeps", HttpError.LimitReached);
                 if (free < 0)
                 {
                     free = open.Count;
@@ -501,7 +501,7 @@ namespace WasmCore
                 if (waits != null && !waits.IsOver)
                     throw new WasmTrap(TrapKind.Trap, "one program waits twice");
                 waitsUntil = After(c.Long(0) / 1e9);
-                waits = c.Wait();
+                waits = c.Later();
                 return 0;
             });
             // answer(request): until this one has its answer, or somebody closes it. It may not be sent yet.
@@ -511,7 +511,7 @@ namespace WasmCore
                 Take();
                 One one = Find(c.Int(0));
                 if (one.Answer == null)
-                    one.Wait = c.Wait();
+                    one.Wait = c.Later();
                 return 0;
             });
             return imports;
@@ -559,7 +559,7 @@ namespace WasmCore
 
         // ---- the checks. A plugin has done some of them, but a plugin is a download.
 
-        HttpError Check(List<string> lines, One one, bool body, double seconds, out HttpRequest request)
+        HttpError Check(List<string> lines, One one, bool body, double seconds, out WasiRequest request)
         {
             request = null;
             if (lines.Count < 4 || (lines.Count & 1) != 0)
@@ -636,13 +636,13 @@ namespace WasmCore
             if (body && (one.Length > 0 || method != "GET" && method != "HEAD"))
                 Array.Copy(one.Body, content = new byte[one.Length], one.Length);
             LetGo(one);
-            request = new HttpRequest
+            request = new WasiRequest
             {
                 Method = method,
                 Url = url.ToString(),
                 Headers = headers.ToArray(),
                 Body = content,
-                MostBytes = rules.BytesReceived,
+                MaxBytes = rules.BytesReceived,
                 Seconds = seconds,
             };
             return HttpError.None;

@@ -15,9 +15,9 @@ static class Size
 #if !UNMARKED
         var repairs = new Repairs(Many.List);
         repairs.Failed = (by, name, e) => Console.WriteLine(by);
-        scripts.Give(repairs);
+        scripts.Add(repairs);
 #endif
-        scripts.First(new Instance(new Module(File.ReadAllBytes(a[0])), scripts.AddTo(new Imports())));
+        scripts.Start(new Instance(new Module(File.ReadAllBytes(a[0])), scripts.AddTo(new Imports())));
 #if UNMARKED
         scripts.Run(a[1]);
 #else

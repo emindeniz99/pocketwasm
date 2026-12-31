@@ -46,7 +46,7 @@ public class ShopPrices : MonoBehaviour
 		shop.StartFunction = "start";
 		shop.FrameFunction = "frame";
 		shop.MillionSteps = 5;
-		shop.Megabytes = 4;
+		shop.MemoryMegabytes = 4;
 		shop.Started += x => plugin = x;
 	}
 
@@ -116,7 +116,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 |---|---|---|---|
 | The plugin breaks, at its start or in a frame | has the version before, in the same start | a report `Trap` with the function | `--back`, repair, publish the next number |
 | It never ends | waits as long as *Million Steps* takes, then the same | `Limit, out of fuel` | the same |
-| It takes all memory | the same | `Trap` | the same, or raise *Megabytes* |
+| It takes all memory | the same | `Trap` | the same, or raise *Memory Megabytes* |
 | It fails when the game calls it | your price without the plugin for a moment, then the version before | a report, because your class calls `Failed` | the same |
 | It fails a second time on this phone | does not meet that version any more | nothing new | nothing: a new number is tried again |
 | No version works | the game without the plugin | reports of each version | `--off`, then look |
@@ -146,7 +146,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 
 - In an asset: `Resources.Load<WasmFile>("event").Module` is the same one each time, and all copies of a prefab share it. The second start of a sample event takes a sixth of the time ([measured](research/2026-12-27-one-module-for-each-asset.md)).
 - From your server: keep the `Module` that the `Loader` gave, in a field that outlives the scene.
-- Before the first start, on another thread: `var module = new Module(file); new JzScript(module, functions).Prepare();`. When it is done, `new JzScript(module, functions)` on the thread of the game finds all code ready. Unity's own objects belong to the thread of the game, so take `asset.Module` there and hand it over.
+- Before the first start, on another thread: `var module = new Module(file); new JzScript(module, functions).WarmUp();`. When it is done, `new JzScript(module, functions)` on the thread of the game finds all code ready. Unity's own objects belong to the thread of the game, so take `asset.Module` there and hand it over.
 
 **An engine for scripts** takes 100 ms of a cheap phone to start. In the middle of a game let it take [many frames](../unity/first-script.md#without-a-stutter). That is C# of your game, so have it in the app from the first day.
 
@@ -190,7 +190,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Write `{"off":true}` on the real server, with a phone, as at night. Take the time until a second phone obeys. Put it back.
 - [ ] Look at the headers: `live.json` with `Cache-Control: max-age=60`, the `.wasm` files with a year.
 - [ ] Publish a version that breaks on purpose, for 100 percent of a test folder. See the version before come, and the report arrive.
-- [ ] Set *Million Steps* and *Megabytes* for the slowest phone that you support, on that phone.
+- [ ] Set *Million Steps* and *Memory Megabytes* for the slowest phone that you support, on that phone.
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
 - [ ] Look through the ticks: [what your app does not have on this day, no download brings later](../unity/settings.md#the-smallest-app).
 - [ ] Read [the rules of the stores](../README.md#the-rules-of-the-stores) and [the day for security](security-check.md).

@@ -334,7 +334,7 @@ static partial class Program
 
     static ScriptHost Scripts(OpenDoor door, bool lua, ForSpeed fast = null)
     {
-        ScriptHost s = new ScriptHost().Give(door).Give(fast ?? new ForSpeed());
+        ScriptHost s = new ScriptHost().Add(door).Add(fast ?? new ForSpeed());
         var engine = new Module(Bytes(lua ? "lua.wasm" : "quickjs.wasm"));
         var i = new Instance(
             engine,
@@ -342,7 +342,7 @@ static partial class Program
             new Store(new Limits { Fuel = 50000000, Bytes = 64 << 20 })
         );
         i.Call("_initialize");
-        s.First(i);
+        s.Start(i);
         s.Run(
             File.ReadAllText(Path.Combine(folder, lua ? "door.lua.txt" : "door.js.txt")),
             lua ? "door.lua" : "door.js"

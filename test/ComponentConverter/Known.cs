@@ -19,7 +19,7 @@ static class Known
         said.Clear();
         ask = c =>
         {
-            asked[c.Int(0)] = c.Wait();
+            asked[c.Int(0)] = c.Later();
             return 0;
         };
         var store = new Store { AnyOrder = anyOrder };
@@ -137,7 +137,7 @@ static class Known
         {
             ask = d =>
             {
-                d.Wait();
+                d.Later();
                 return 0;
             };
             return one.Call("late", 5);

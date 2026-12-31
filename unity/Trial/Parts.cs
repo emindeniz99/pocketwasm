@@ -139,7 +139,7 @@ namespace WasmTrial
             return new Module(File.ReadAllBytes(In("plugins/files.wasm")));
         }
 
-        // Also what a program that fills its folder up to Services.MostBytes gets, and saves that end in the middle.
+        // Also what a program that fills its folder up to Services.MaxBytes gets, and saves that end in the middle.
         IEnumerator Wasi1()
         {
             return Test(
@@ -282,7 +282,7 @@ namespace WasmTrial
             // The first start has checked it.
             var module = new Module(file, !isSecond);
             double opened = watch.Elapsed.TotalMilliseconds;
-            ScriptHost js = new ScriptHost().Give(new Bridge());
+            ScriptHost js = new ScriptHost().Add(new Bridge());
             Imports imports = js.AddTo(new Imports());
             imports.MissingFunctionsTrap = true;
             new Wasi().AddTo(imports, module);
@@ -294,18 +294,18 @@ namespace WasmTrial
                 first =>
                 {
                     first.Call("_initialize");
-                    js.First(first);
+                    js.Start(first);
                     js.Run("var library = [1, 2, 3].map(x => x * 7)");
                 },
-                js.Use
+                js.StartRestored
             );
             double started = watch.Elapsed.TotalMilliseconds;
             object said = js.Run("library.join() + ' ' + game.hero.heal(2)");
             double ran = watch.Elapsed.TotalMilliseconds;
             Same("a script", said + "", "7,14,21 42");
-            Same("went on from the file", saved.WasSaved.ToString(), isSecond.ToString());
-            if (saved.NotSaved != null)
-                Wrong("not saved: " + saved.NotSaved.Message);
+            Same("went on from the file", saved.WasRestored.ToString(), isSecond.ToString());
+            if (saved.SaveError != null)
+                Wrong("not saved: " + saved.SaveError.Message);
             Say(
                 "QuickJS, ms: reads the file "
                     + read.ToString("F1")

@@ -104,7 +104,7 @@ namespace WasmCore
         {
             Pay(count >> 5);
             if (store != null)
-                store.Take(count, "a component");
+                store.Charge(count, "a component");
             else if ((bytes -= count) < 0)
                 Fail.Limit("the component has too many parts");
         }

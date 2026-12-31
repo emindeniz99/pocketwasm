@@ -172,7 +172,7 @@ def back(id, x): return helper(id, x)";
                 t.Failed += e => untold += e.Message.Contains(behind) ? 1 : 1000;
                 for (int i = 0; i < 40; i++)
                     t.Call("start", i, steps, ends(i));
-                t.Remember();
+                t.Checkpoint();
                 var asked = new List<(TaskCompletionSource<string>, string)>();
                 for (int i = 0; i < g.Asked.Count; i++)
                     asked.Add((g.Asked[i], g.Questions[i]));
@@ -200,7 +200,7 @@ def back(id, x): return helper(id, x)";
                 g.Said.Clear();
                 g.Asked.Clear();
                 g.Questions.Clear();
-                // Question i is that of script i: no other one was asked before Remember.
+                // Question i is that of script i: no other one was asked before Checkpoint.
                 var expected = new List<string>();
                 int silent = 0;
                 for (int i = 0; i < 40; i++)

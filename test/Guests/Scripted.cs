@@ -50,7 +50,7 @@ namespace Tests
         {
             Kinds.Heroes.Add("Ada", new Hero { Name = "Ada" });
             Kinds.Heroes.Add("Boss", new Boss { Name = "Boss" });
-            Scripts = new ScriptHost().Give(Kinds);
+            Scripts = new ScriptHost().Add(Kinds);
             Scripts.Printed += Printed.Add;
             Scripts.Failed += Failed.Add;
             Imports imports = Imports(language, Scripts);
@@ -58,14 +58,14 @@ namespace Tests
 #if !WASM_NO_SNAPSHOTS
             if (state != null)
             {
-                Engine = Instance.Continue(state, language.Module, imports, store);
-                Scripts.Use(Engine);
+                Engine = Instance.FromState(state, language.Module, imports, store);
+                Scripts.StartRestored(Engine);
                 return;
             }
 #endif
             Engine = new Instance(language.Module, imports, store);
             Begin(Engine);
-            Scripts.First(Engine);
+            Scripts.Start(Engine);
         }
     }
 
@@ -100,7 +100,7 @@ namespace Tests
             Objects(l);
             GivenUp(l);
 #if !WASM_BROWSER || !UNITY_WEBGL
-            // An instance in the browser's own engine cannot be saved, so ScriptHost.Remember does not work there.
+            // An instance in the browser's own engine cannot be saved, so ScriptHost.Checkpoint does not work there.
             Limits(l);
             Time(l);
 #if !WASM_NO_SNAPSHOTS
@@ -455,7 +455,7 @@ namespace Tests
             for (int i = 0; i < 1000 && s.IsWaiting; i++, Kinds.Frame())
                 s.Update();
             int asked = k.Asked.Count;
-            s.MostQuestions = 1;
+            s.MaxQuestions = 1;
             s.Run(
                 l.Of(
                     "kinds.ask('one', []); kinds.ask('two', []).catch(e => kinds.say(e.message)); 1",
@@ -488,7 +488,7 @@ namespace Tests
             }
             var play = new Play(l);
             ScriptHost s = play.Scripts;
-            s.MostObjects = 100;
+            s.MaxObjects = 100;
             // Forgotten at once: the engine tells C#, or C# asks it to look when there are too many.
             s.Run(
                 l.Of(
@@ -677,7 +677,7 @@ namespace Tests
                     "ada = kinds.find('Ada')\nada"
                 )
             );
-            s.Remember();
+            s.Checkpoint();
             int held = s.Objects;
             foreach (
                 (string js, string lua, string python, string what) in new[]
@@ -752,7 +752,7 @@ namespace Tests
             if (l.Name == "Lua")
             {
                 // Stopped by a function of the collector, while C# writes a list that has an object from before.
-                s.MostObjects = 50;
+                s.MaxObjects = 50;
                 for (int i = 0; i < 60; i++)
                     play.Kinds.Heroes["more" + i] = new Hero();
                 Is(
@@ -776,7 +776,7 @@ namespace Tests
             Is(Error(() => play.Scripts.Run("")) != null, l.Name + ", no script after that");
             // Calls from C# to scripts and back without end.
             play = new Play(l);
-            play.Scripts.Remember();
+            play.Scripts.Checkpoint();
             play.Kinds.Back = n => (string)play.Scripts.Call("down", n);
             play.Scripts.Run(
                 l.Of(
@@ -808,7 +808,7 @@ namespace Tests
             if (l.Name != "Lua")
                 return;
             var play = new Play(l);
-            play.Scripts.MostQuestions = 50;
+            play.Scripts.MaxQuestions = 50;
             play.Scripts.Failed += e => { };
             play.Scripts.Run(
                 "for i = 1, 200 do local c = coroutine.create(function() kinds.ask('no', {}) end) coroutine.resume(c) pcall(coroutine.resume, c) end"
@@ -847,12 +847,12 @@ namespace Tests
             byte[] state = play.Engine.Save();
             foreach (bool isRenamed in new[] { false, true })
             {
-                ScriptHost later = new ScriptHost().Give(new LaterKinds(((IGuest)play.Kinds).Type, isRenamed));
+                ScriptHost later = new ScriptHost().Add(new LaterKinds(((IGuest)play.Kinds).Type, isRenamed));
                 Imports imports = Play.Imports(l, later);
                 Traps(
                     TrapKind.Unlinkable,
                     "another version of the game",
-                    () => later.Use(Instance.Continue(state, l.Module, imports)),
+                    () => later.StartRestored(Instance.FromState(state, l.Module, imports)),
                     l.Name + ", a state with other members"
                 );
                 Anew(l, isRenamed);
@@ -860,7 +860,7 @@ namespace Tests
                 // The same object can start an engine anew, as SavedStart does it then.
                 var engine = new Instance(l.Module, imports);
                 Play.Begin(engine);
-                Is(Fails(() => later.First(engine)) == null, l.Name + ", a new start after that");
+                Is(Fails(() => later.Start(engine)) == null, l.Name + ", a new start after that");
             }
         }
 
@@ -877,7 +877,7 @@ namespace Tests
             {
                 for (int i = 0; i < 3; i++)
                 {
-                    ScriptHost scripts = new ScriptHost().Give(new Kinds());
+                    ScriptHost scripts = new ScriptHost().Add(new Kinds());
                     int time = i,
                         looks = 0;
                     // As after a battery that ended in the middle of saving: the second file goes on where the first was refused.
@@ -893,11 +893,11 @@ namespace Tests
                             engine =>
                             {
                                 Play.Begin(engine);
-                                scripts.First(engine);
+                                scripts.Start(engine);
                             },
                             engine =>
                             {
-                                scripts.Use(engine);
+                                scripts.StartRestored(engine);
                                 scripts.Run(l.Of("var x = 1", "x = 1", "x = 1"));
                                 if (looks++ > 0)
                                     return;
@@ -911,7 +911,7 @@ namespace Tests
                         )
                     );
                     Is(
-                        e == null && saved.WasSaved == (i == 2 || two && i == 1),
+                        e == null && saved.WasRestored == (i == 2 || two && i == 1),
                         l.Name + ", a state that the game refuses behind Use, " + i + ": " + e
                     );
                     Is(
@@ -935,11 +935,11 @@ namespace Tests
             {
                 var play = new Play(l, 200000000);
                 play.Scripts.Run(l.Of("var x = 1", "x = 1", "x = 1"));
-                play.Scripts.Remember();
+                play.Scripts.Checkpoint();
                 Pending answer = null;
                 var partner = new Instance(Compiled.Partner, new Imports().Add("partner", "ask", ":", c =>
                     {
-                        answer = c.Wait();
+                        answer = c.Later();
                         return 0;
                     }), play.Engine.Store);
                 Execution waits = partner.Begin("wait");

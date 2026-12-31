@@ -33,14 +33,14 @@ static class Program
     {
         Console.WriteLine(Path.GetFileName(file));
         var module = new Module(engine);
-        var scripts = new ScriptHost().Give(new Game(Window));
+        var scripts = new ScriptHost().Add(new Game(Window));
         scripts.Failed += e => Console.WriteLine("  failed: " + e.Message + "\n" + e.Calls);
         Imports imports = scripts.AddTo(new Imports());
         var instance = new Instance(module, imports, new Store(new Limits { Fuel = 200000000, Bytes = 64 << 20 }));
         // Not in one that tools/started has started, such as Python.
         if (instance.Export("_initialize") != null)
             instance.Call("_initialize");
-        scripts.First(instance);
+        scripts.Start(instance);
 
         scripts.Run(File.ReadAllText(file), Path.GetFileName(file));
         while (scripts.IsWaiting)

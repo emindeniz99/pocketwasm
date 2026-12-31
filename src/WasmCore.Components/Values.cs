@@ -144,7 +144,7 @@ namespace WasmCore
 
         public int Into(Inst inst)
         {
-            inst.Tasks.Store.Take(Bytes, "error contexts");
+            inst.Tasks.Store.Charge(Bytes, "error contexts");
             return inst.Handles.Add(this);
         }
 
@@ -158,7 +158,7 @@ namespace WasmCore
 
         public static void Drop(Inst inst, int k)
         {
-            inst.Tasks.Store.Take(-At(inst, k).Bytes);
+            inst.Tasks.Store.Charge(-At(inst, k).Bytes);
             inst.Handles.Remove(k);
         }
     }
@@ -221,7 +221,7 @@ namespace WasmCore
                 place = (uint)place;
                 count = (uint)count;
             }
-            if (count < 0 || count > CType.MostBytes || count * size > CType.MostBytes)
+            if (count < 0 || count > CType.MaxBytes || count * size > CType.MaxBytes)
                 Fail.Trap(what + " is too long");
             if ((place & align - 1) != 0)
                 Fail.Trap("unaligned pointer");

@@ -76,10 +76,10 @@ namespace WasmTrial
                         if ((n = s.Read(body, at, length - at)) <= 0)
                             return;
                     int milliseconds = 0;
-                    HttpAnswer r;
+                    WasiResponse r;
                     // What came, line by line, so that the app sees what Unity made of a request.
                     if (first[1] == "/seen")
-                        r = new HttpAnswer
+                        r = new WasiResponse
                         {
                             Status = 200,
                             Headers = new[] { "Set-Cookie", "from=server; Path=/" },
@@ -88,9 +88,9 @@ namespace WasmTrial
                             ),
                         };
                     else if (first[1] == "/component")
-                        r = new HttpAnswer { Status = 200, Body = File.ReadAllBytes(In("http/late.wasm")) };
+                        r = new WasiResponse { Status = 200, Body = File.ReadAllBytes(In("http/late.wasm")) };
                     else if (first[1] == "/never")
-                        r = new HttpAnswer { Status = milliseconds = 60000 };
+                        r = new WasiResponse { Status = milliseconds = 60000 };
                     else
                         r = HttpTests.Program.Answer(first[0], first[1], headers.ToArray(), body, out milliseconds);
                     System.Threading.Thread.Sleep(milliseconds);
@@ -134,7 +134,7 @@ namespace WasmTrial
             var o = new GameObject("Network");
             UnityHttp net = UnityHttp.Make(o, new HttpRules { Hosts = new[] { home } });
             string got = null;
-            HttpAnswer a = null;
+            WasiResponse a = null;
             IEnumerator Ask(
                 string method,
                 string path,
@@ -146,13 +146,13 @@ namespace WasmTrial
                 a = null;
                 yield return Send(
                     net,
-                    new HttpRequest
+                    new WasiRequest
                     {
                         Method = method,
                         Url = home + path,
                         Headers = headers ?? new string[0],
                         Body = body,
-                        MostBytes = 1000000,
+                        MaxBytes = 1000000,
                         Seconds = seconds,
                     },
                     x => a = x
@@ -225,9 +225,9 @@ namespace WasmTrial
         }
 
         // A component with an async function that comes from the server becomes a module here, is kept, and asks for two things at the same time, which come over the network some frames later.
-        static IEnumerator Send(UnityHttp net, HttpRequest q, Action<HttpAnswer> answer)
+        static IEnumerator Send(UnityHttp net, WasiRequest q, Action<WasiResponse> answer)
         {
-            HttpAnswer came = null;
+            WasiResponse came = null;
             net.Send(q, x => came = x);
             while (came == null)
                 yield return null;
@@ -236,18 +236,18 @@ namespace WasmTrial
 
         IEnumerator FromServer(string home, UnityHttp net)
         {
-            HttpRequest Get(string path)
+            WasiRequest Get(string path)
             {
-                return new HttpRequest
+                return new WasiRequest
                 {
                     Method = "GET",
                     Url = home + path,
                     Headers = new string[0],
-                    MostBytes = 1000000,
+                    MaxBytes = 1000000,
                     Seconds = 10,
                 };
             }
-            HttpAnswer came = null;
+            WasiResponse came = null;
             yield return Send(net, Get("/component"), x => came = x);
             byte[] tool = File.ReadAllBytes(In("plugins/join.wasm")),
                 file = came?.Body ?? new byte[0];
@@ -326,7 +326,7 @@ namespace WasmTrial
                 Sleep = (call, time) =>
                 {
                     wakes = Time.realtimeSinceStartup + time / 1e9f;
-                    sleeps = call.Wait();
+                    sleeps = call.Later();
                 },
             };
             ComponentInstance one = net.Http.Start(
@@ -378,7 +378,7 @@ namespace HttpTests
 {
     static partial class Program
     {
-        internal static HttpAnswer Answer(
+        internal static WasiResponse Answer(
             string method,
             string path,
             string[] headers,

@@ -247,7 +247,7 @@ namespace WasmCore.Extism
                 later?.Done(answer);
             });
             if (!done)
-                later = c.Wait();
+                later = c.Later();
             return answer;
         }
     }

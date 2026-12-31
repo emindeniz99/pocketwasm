@@ -83,7 +83,7 @@ static class Walk
             int answer = runs.Number * 10 + k;
             if (random.Next(3) == 0)
                 return answer;
-            runs.Asks[k] = c.Wait();
+            runs.Asks[k] = c.Later();
             // With the answer at once the call goes on in the same Run.
             runs.IsHere[k] = random.Next(4) == 0;
             if (runs.IsHere[k])

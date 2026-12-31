@@ -2,7 +2,7 @@
 
 Every iPhone and nearly every Android phone can run WebAssembly: its browser does. So why bring an engine? As read and measured on 2026-12-27, [on an iPad and an Android phone too](#on-devices).
 
-**Take the phone's engine** when the module and all that it touches can live in a web page: a mini game, a page of an event, a tool with its own screen. It makes machine code there and is many times as fast. **In a WebGL build** it is the browser's too, and [`Browser.Use`](browser.md) gives it your modules.
+**Take the phone's engine** when the module and all that it touches can live in a web page: a mini game, a page of an event, a tool with its own screen. It makes machine code there and is many times as fast. **In a WebGL build** it is the browser's too, and [`Browser.TryUse`](browser.md) gives it your modules.
 
 **Take this core** when your C# calls the module in the middle of a frame and needs the answer in the next line.
 

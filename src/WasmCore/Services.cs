@@ -37,7 +37,7 @@ namespace WasmCore
         /// <summary>The time in nanoseconds since 1970. Without it, the clock of the system.</summary>
         public Func<long> Now;
 
-        /// <summary>Lets the program sleep for so many nanoseconds. With <c>call.Wait()</c> the program pauses until the game says <c>Done()</c>. Without it a sleep ends at once, because nothing here may hold up the game.</summary>
+        /// <summary>Lets the program sleep for so many nanoseconds. With <c>call.Later()</c> the program pauses until the game says <c>Done()</c>. Without it a sleep ends at once, because nothing here may hold up the game.</summary>
         public Action<Call, long> Sleep;
 
         /// <summary>Gives functions of your own in the place of those here, each time a module gets them: plugins/files/RealFolder.cs, or files from a pack of your game.</summary>

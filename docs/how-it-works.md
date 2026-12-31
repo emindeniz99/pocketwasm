@@ -145,7 +145,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | Limit | Counted in | |
 |---|---|---|
 | Steps, `Limits.Fuel` | `Store.Run`: `pc++` pays for an instruction, and a jump changes `Fuel` by its length, so what it skips costs nothing. Each jump that is made and `Enter` look whether some are left; a loop costs nothing by itself | Work whose size a module chooses pays with `Store.Spend` before it begins: ranges, compiling, collecting, growing, catching. C# functions pay with `Call.Spend` |
-| Memory, `Limits.Bytes` | `Store.Take`, and `Store.Has` before something that can still fail | memories, tables, objects, code (8 bytes a cell), functions, globals, types, segments, exceptions, joined modules. `Memory.Grow` counts what a module asked for, not what it touched |
+| Memory, `Limits.Bytes` | `Store.Charge`, and `Store.Has` before something that can still fail | memories, tables, objects, code (8 bytes a cell), functions, globals, types, segments, exceptions, joined modules. `Memory.Grow` counts what a module asked for, not what it touched |
 | Not in it | | copies for a C# function, which only have to fit beside the rest (`Store.Fits`), the file, the lists of `Module` (`maxBytes`), the stack of the store, and what reading and compiling take for a moment |
 | Garbage, in WebGL only | `Store.Drops` in `Garbage.cs`: before each function of C#, and where the main loop drops something | what C# uses more than at the start of the call, or of this part of a paused one, may be 256 MB beside what the store counts. Unity collects between two frames only |
 | Registers and depth, `Limits.Registers`, `Limits.Depth` | `Store.Run` at `Enter` and `Call` | the stack of the thread does not grow with them |
@@ -153,7 +153,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 | Work of the validator | `Validator.Work` | in proportion to the file, with a fixed amount on top |
 | Fixed sizes | `Module.ReadType`, `Validator.Body`, `Module.ReadGroup`, `Memory.Grow`, `Table.Grow`, `Store.NewArray` | 1,000 parameters, 50,000 variables, 10,000 fields, 4 GB, 2^28 elements, 1 GB for an array |
 
-A count that is taken first and a check that throws after it was the most common fault in the attacks: the bytes stayed counted. So: ask with `Has`, do the work, then `Take`.
+A count that is taken first and a check that throws after it was the most common fault in the attacks: the bytes stayed counted. So: ask with `Room` or `Has`, do the work, then `Charge`.
 
 ## What stays behind
 

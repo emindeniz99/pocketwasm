@@ -162,7 +162,7 @@ static class Plug
         );
 
         // Lists of records at random places, with lengths that nearly fit.
-        guest = Start(module, game, host = new GuestHost { MostBytes = 1 << 20 }, new Limits { Bytes = 16 << 20 });
+        guest = Start(module, game, host = new GuestHost { MaxBytes = 1 << 20 }, new Limits { Bytes = 16 << 20 });
         long hero = guest.Call("find");
         var random = new Random(8);
         int good = 0,

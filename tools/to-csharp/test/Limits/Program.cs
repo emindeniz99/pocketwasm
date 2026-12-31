@@ -61,7 +61,7 @@ static class Program
                     i.Call("endless");
                     return 0;
                 case 7:
-                    later = c.Wait();
+                    later = c.Later();
                     return 0;
                 case 6:
                     try
@@ -101,7 +101,7 @@ static class Program
             fuel = "Limit: out of fuel: more steps than Limits.Fuel. An endless loop?";
         var few = new Limits { Fuel = 10000000 };
         Instance i = Make(few);
-        i.Prepare();
+        i.WarmUp();
 #if !ENABLE_IL2CPP
         // The core is a library of its own there, and does not show this.
         int twice = 0;

@@ -1348,7 +1348,7 @@ static class Misbehave
                 Instance one = null;
                 var w = Stopwatch.StartNew();
                 string end = End(() =>
-                    one = Instance.Continue(
+                    one = Instance.FromState(
                         changed,
                         module,
                         imports,
@@ -1386,9 +1386,9 @@ static class Misbehave
         // Of a module that differs in one byte.
         byte[] near = (byte[])b.Clone();
         near[near.Length - 2] ^= 1;
-        string of = End(() => Instance.Continue(state, new Module(near, false), imports, null));
+        string of = End(() => Instance.FromState(state, new Module(near, false), imports, null));
         t.Check("state-of-another-module", of == "Malformed", of);
-        t.Same("state-null", End(() => Instance.Continue(new byte[0], module, imports, null)), "Malformed");
+        t.Same("state-null", End(() => Instance.FromState(new byte[0], module, imports, null)), "Malformed");
         // A state must not change what the module has declared constant: other code relies on it.
         int index = -1;
         for (int i = 12; i + 8 < state.Length; i += 8)
@@ -1401,7 +1401,7 @@ static class Misbehave
         var store = new Store();
         var neighbour = new Instance(module, imports, store);
         neighbour.Memory[5] = 77;
-        var second = Instance.Continue(state, module, imports, store);
+        var second = Instance.FromState(state, module, imports, store);
         second.Memory[5] = 1;
         second.Call("g");
         t.Same(

@@ -6,7 +6,7 @@ What it cannot do itself it asks from the class `Services` in the game, whose fi
 **In Unity the app needs the tick *Files for programs*** when a program opens files. *Full* and *Tiny* have it. No download brings it later. [A whole script for Unity](../../unity/settings.md#files-of-a-program).
 
 ```csharp
-var services = new Services { Files = new Module(filesFile), Arguments = new[] { "scores", "Ada", "120" }, Folder = folder, MostBytes = 1 << 20, Write = (stream, bytes) => Show(bytes) };
+var services = new Services { Files = new Module(filesFile), Arguments = new[] { "scores", "Ada", "120" }, Folder = folder, MaxBytes = 1 << 20, Write = (stream, bytes) => Show(bytes) };
 Instance program = services.Start(new Module(scoresFile), new Module(wasiFile));
 int code = Services.Run(program);
 services.Close();
@@ -22,12 +22,12 @@ services.Close();
 - **What a program wrote is on the disk when it closes the file,** calls `fd_sync` or ends, and after `services.Flush()`. Call that from `OnApplicationPause`: the system may end a game in the background. A program that writes a log line by line loses the lines since then.
 - **A file takes the place of another in one step**, so a program that writes a new file, closes it and renames it never leaves half a file, whenever the game ends. `fd_sync` returns when the system says that the file is on the disk. On iOS that means less: `fsync` there does not wait for the memory chips, and C# cannot ask for more. When the app or the system ends, everything is there; when the power goes in that moment, the last changes may be missing.
 - **A change that fails did not happen.** When the device has no room, the program gets an error and `WriteFile` an exception, and the old file and its name are still there. On a full disk a program can still delete files.
-- `MostBytes` limits what all files in the folder take together, and `MostOpen` how many are open. A file counts as a multiple of 4,096 bytes, and each file or folder 2,048 more for its name: 1,000 files of one byte count 6 MB. A file that the program removed counts until it is closed.
+- `MaxBytes` limits what all files in the folder take together, and `MaxOpen` how many are open. A file counts as a multiple of 4,096 bytes, and each file or folder 2,048 more for its name: 1,000 files of one byte count 6 MB. A file that the program removed counts until it is closed.
 - Each call for a file takes 5,000 steps of `Limits.Fuel` and what the file system runs, and 200,000 for each time that something has to be on the disk, so a program cannot keep the disk busy for long. With the usual ten billion steps it can do that 50,000 times. When the steps end in the middle of a change, what the program had written and not closed is gone, as if the app had ended.
 - Each new, renamed, removed or closed file writes the whole index. That is meant for tens or hundreds of files. Close the services of one program before another one uses the folder.
 - There is no network, and there are no other programs to start.
 
-`Sleep` lets a program sleep without holding up the game: `Sleep = (call, nanoseconds) => { Pending later = call.Wait(); After(nanoseconds, () => later.Done()); }` with `program.Begin("_start")`.
+`Sleep` lets a program sleep without holding up the game: `Sleep = (call, nanoseconds) => { Pending later = call.Later(); After(nanoseconds, () => later.Done()); }` with `program.Begin("_start")`.
 
 A saved state does not hold open files. Save between two runs, or when the program has closed its files.
 

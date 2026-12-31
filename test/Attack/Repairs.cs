@@ -196,8 +196,8 @@ static class Repairs
     {
         var imports = new Imports().Add("e", "h", null, c =>
         {
-            c.Result(1, 7);
-            c.Result(2, 8);
+            c.SetResult(1, 7);
+            c.SetResult(2, 8);
             return 6;
         });
         const int registers = 1000;

@@ -244,7 +244,7 @@ Limit: out of steps
 - **All customers together** can take the number of customers times 16 MB, when all call at once. If that is too much, let a second `SemaphoreSlim` hold the calls of all.
 - **To switch a customer off,** take them out of the dictionary, or put a `Customer` with another module in; use a `ConcurrentDictionary` then. A call that runs keeps the module that it began with. Count the traps of a customer, if one that always fails is to go by itself.
 - **Read a plugin when it is uploaded:** `new Module(file)` throws a `WasmTrap` for a wrong one. A file made for it can take 44 times its size in memory, so limit the size, and what it may take: `new Module(file, true, 16 << 20)`.
-- **A function that waits,** for a database say: `Pending later = c.Wait();` in the function, `later.Done(result)` from any thread, and in the loop `if (call.IsWaiting) await Task.Delay(1); else await Task.Yield();`. [More](use.md#calls-over-many-frames)
+- **A function that waits,** for a database say: `Pending later = c.Later();` in the function, `later.Done(result)` from any thread, and in the loop `if (call.IsWaiting) await Task.Delay(1); else await Task.Yield();`. [More](use.md#calls-over-many-frames)
 
 **What a plugin costs,** on .NET 10, Linux x64 with 4 cores, for `shout.wasm` (32 KB) and for QuickJS (660 KB):
 

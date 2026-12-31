@@ -236,7 +236,7 @@ namespace WasmCore
             if (x.Number != 0 && i < outside.Length && outside[i] == x)
                 return x.Number;
             x.Number = Outside(x);
-            if (Take(Size(x)))
+            if (Charge(Size(x)))
                 return x.Number;
             // What was not counted may not stay there, also when the collection ends without fuel: the next one takes it off the count.
             bool counted = false;
@@ -245,7 +245,7 @@ namespace WasmCore
                 // Its own place is above used, and what it holds is kept with it there.
                 Stack[used] = x.Number;
                 Collect(used + 1);
-                Take(Size(x), "exceptions");
+                Charge(Size(x), "exceptions");
                 counted = true;
             }
             finally
@@ -266,14 +266,14 @@ namespace WasmCore
                 return x.Number;
             while (nextCaught < caught.Length && caught[nextCaught] != null)
                 nextCaught++;
-            if (nextCaught == caught.Length || !Take(Size(x)))
+            if (nextCaught == caught.Length || !Charge(Size(x)))
             {
                 // Counted behind the collection, which can end the call: only what stands in the list is taken off the count again.
                 Collect(x, used);
                 nextCaught = 0;
                 while (nextCaught < caught.Length && caught[nextCaught] != null)
                     nextCaught++;
-                Take(Size(x), "exceptions");
+                Charge(Size(x), "exceptions");
             }
             caught[nextCaught] = x;
             return x.Number = FirstReference + nextCaught++;
@@ -308,7 +308,7 @@ namespace WasmCore
                 if (one != null && one.Number >= 0 && caught[one.Number - FirstReference] == null)
                 {
                     one.Number = 0;
-                    Take(-Size(one));
+                    Charge(-Size(one));
                 }
             // Only here, where the list and the count are right again: without fuel the call ends.
             Spend(all);
@@ -316,7 +316,7 @@ namespace WasmCore
             {
                 Room(old.Length * 64L, "exceptions");
                 Array.Resize(ref caught, old.Length * 2);
-                Take(old.Length * 64L);
+                Charge(old.Length * 64L);
             }
         }
 

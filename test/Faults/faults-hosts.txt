@@ -152,8 +152,8 @@ WasmCore/WasiHttp.cs
 
 http: a request whose time is over goes on
 WasmCore/WasiHttp.cs
-< Set(one, new HttpAnswer { Error = HttpError.Timeout }); Stop(one);
-> Set(one, new HttpAnswer { Error = HttpError.Timeout });
+< Set(one, new WasiResponse { Error = HttpError.Timeout }); Stop(one);
+> Set(one, new WasiResponse { Error = HttpError.Timeout });
 
 http: the requests of the program before go on
 WasmCore/WasiHttp.cs
@@ -178,7 +178,7 @@ WasmCore/WasiHttp.cs
 http: a second answer counts too
 WasmCore/WasiHttp.cs
 < if (one.Request == null) continue;
-> if (one.Request == null) one.Request = new HttpRequest();
+> if (one.Request == null) one.Request = new WasiRequest();
 
 http: an answer behind the end of the time counts
 WasmCore/WasiHttp.cs
@@ -257,7 +257,7 @@ components/host/WasiKeyValue.cs
 
 values: a damaged text replaces what was there
 components/host/WasiKeyValue.cs
-< MostKeys = MostKeys,
+< MaxKeys = MaxKeys,
 > 
 
 log: a minute has no limit
@@ -302,8 +302,8 @@ unity/Components/UnityHttp.cs
 
 unity: a file is read in the frame
 unity/Components/WasmBehaviour.cs
-< if (StartMilliseconds > 0) { System.Threading.ThreadPool
-> if (StartMilliseconds < 0) { System.Threading.ThreadPool
+< if (StartMillisecondsPerFrame > 0) { System.Threading.ThreadPool
+> if (StartMillisecondsPerFrame < 0) { System.Threading.ThreadPool
 
 unity: another thread asks Unity for the folder
 unity/Components/WasmBehaviour.cs
@@ -342,8 +342,8 @@ unity/Components/WasmBehaviour.cs
 
 unity: a start is saved before all of it is done
 unity/Components/WasmSavedStart.cs
-< if (behaviour.Starts == null) Save(instance); else
-> Save(instance); if (behaviour.Starts != null)
+< if (behaviour.StartStep == null) Save(instance); else
+> Save(instance); if (behaviour.StartStep != null)
 
 unity: what a saved start has behind it is done once more
 unity/Components/WasmBehaviour.cs

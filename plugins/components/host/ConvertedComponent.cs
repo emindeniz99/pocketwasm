@@ -177,7 +177,7 @@ namespace WasmCore.Converted
                 case 1:
                     if (a == 3 && asked == wanted)
                         throw Trap("deadlock detected: event loop cannot make further progress");
-                    idle = c.Wait();
+                    idle = c.Later();
                     stands = a != 2;
                     return 0;
                 // What C# wants next.
@@ -245,7 +245,7 @@ namespace WasmCore.Converted
                     // The one whose length says when, last. They count when they are there.
                     Array.Resize(ref next, i * 2);
                     Array.Resize(ref things, i * 2);
-                    store.Take(i * 100L, "handles");
+                    store.Charge(i * 100L, "handles");
                 }
                 used++;
             }
@@ -447,8 +447,8 @@ namespace WasmCore.Converted
             if (Held == 0)
             {
                 // The game has the arguments until it gives the result, and the component chose how many calls wait at a time.
-                One.Store.Take(Held = One.Taken + 1000, "arguments of calls that wait");
-                pending = Core.Wait();
+                One.Store.Charge(Held = One.Taken + 1000, "arguments of calls that wait");
+                pending = Core.Later();
             }
             return this;
         }
@@ -472,7 +472,7 @@ namespace WasmCore.Converted
         // The function is over, and with it what was only lent to it.
         internal void End()
         {
-            One.Store.Take(-Held, null);
+            One.Store.Charge(-Held, null);
             Held = 0;
             for (; Lent != null; Lent = Lent.Next)
                 if (Lent.Of is Held it)
@@ -697,7 +697,7 @@ namespace WasmCore.Converted
             }
             ComponentCall one = Begin(name, arguments);
             // It comes back early when an older call is done.
-            long all = Store.MostSteps,
+            long all = Store.MaxSteps,
                 before = Tasks.Steps(),
                 left = all;
             while (!one.Run(left))

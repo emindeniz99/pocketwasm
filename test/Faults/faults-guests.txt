@@ -7,7 +7,7 @@ src/WasmCore.Guests/GuestMemory.cs
 
 no limit for what the arguments take
 src/WasmCore.Guests/GuestMemory.cs
-- if ((taken += bytes) > host.MostBytes)
+- if ((taken += bytes) > host.MaxBytes)
 + if ((taken += bytes) < 0)
 
 a list outside of the memory
@@ -47,7 +47,7 @@ src/WasmCore.Guests/ScriptHost.cs
 
 objects without end
 src/WasmCore.Guests/GuestMemory.cs
-- if (count >= host.MostObjects)
+- if (count >= host.MaxObjects)
 + if (count < 0)
 
 objects without end for an engine
@@ -512,7 +512,7 @@ src/WasmCore.Guests/GuestHost.cs
 
 questions without end
 src/WasmCore.Guests/ScriptHost.cs
-- if (Questions >= MostQuestions &&
+- if (Questions >= MaxQuestions &&
 + if (Questions < 0 &&
 
 a question that a script gave up stays
@@ -522,8 +522,8 @@ src/WasmCore.Guests/ScriptHost.cs
 
 a full table is looked through for each object
 src/WasmCore.Guests/ScriptHost.cs
-- return MostObjects + MostObjects / 4;
-+ return MostObjects;
+- return MaxObjects + MaxObjects / 4;
++ return MaxObjects;
 
 a name that is two names
 src/WasmCore.Guests/Packed.cs
@@ -597,7 +597,7 @@ plugins/guests/quickjs.c
 
 one Update gives answers without end
 src/WasmCore.Guests/GuestHost.cs
-- >= store.MostSteps) return;
+- >= store.MaxSteps) return;
 + < 0) return;
 
 an array of texts is the list of arguments
@@ -1043,8 +1043,8 @@ src/WasmCore.Guests/GuestHost.cs
 
 again, an answer counts as given only when its script came to its end
 src/WasmCore.Guests/GuestHost.cs
-- isError = one.Given++ > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(isError ? null : one.Task);
-+ isError = one.Given > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MostSteps; one.End(isError ? null : one.Task); one.Given++;
+- isError = one.Given++ > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MaxSteps; one.End(isError ? null : one.Task);
++ isError = one.Given > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MaxSteps; one.End(isError ? null : one.Task); one.Given++;
 
 again, who waited since before a stop is not asked for any more
 src/WasmCore.Guests/GuestHost.cs
@@ -1076,7 +1076,7 @@ src/WasmCore.Guests/GuestHost.cs
 - one.Next = null;
 + ;
 
-again, a question that was open at Remember counts as gone after a second stop
+again, a question that was open at Checkpoint counts as gone after a second stop
 src/WasmCore.Guests/GuestHost.cs
 - { one.IsOut = false; Add(one); }
 + { Add(one); }
@@ -1086,7 +1086,7 @@ src/WasmCore.Guests/ScriptHost.cs
 - broken = null; ForgetTasks(); packed.Clear();
 + broken = null; packed.Clear();
 
-again, the objects of Remember change with those of now
+again, the objects of Checkpoint change with those of now
 src/WasmCore.Guests/ScriptHost.cs
 - objects = (object[])objectsThen.Clone();
 + objects = objectsThen;
@@ -1208,7 +1208,7 @@ src/WasmCore.Guests/ScriptHost.cs
 
 a start over many frames, each frame has the steps of a whole call
 src/WasmCore.Guests/ScriptHost.cs
-- if (starting.Steps >= engine.Store.MostSteps)
+- if (starting.Steps >= engine.Store.MaxSteps)
 + if (starting.Steps < 0)
 
 a start over many frames, a script runs in the middle
@@ -1238,8 +1238,8 @@ src/WasmCore.Guests/ScriptHost.cs
 
 a start over many frames, a state that was refused is read and asked once more
 src/WasmCore/SavedStart.cs
-- else if (!Goes(instance, again)) instance = null;
-+ else if (!Goes(instance, again)) { Find(module, imports, store, again); instance = ready; ready = null; }
+- else if (!Goes(instance, restored)) instance = null;
++ else if (!Goes(instance, restored)) { Find(module, imports, store, restored); instance = ready; ready = null; }
 
 a start over many frames, a state that was refused runs all the same
 src/WasmCore/SavedStart.cs

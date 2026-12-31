@@ -388,7 +388,7 @@ static class UnityPart
         Pending later = null;
         b = Slow("waits", c =>
         {
-            later = c.Wait();
+            later = c.Later();
             return 0;
         });
         Frames(3);
@@ -414,7 +414,7 @@ static class UnityPart
         t.Same("the answer after the object is gone", end + Lines(), "");
         b = Slow("waits", c =>
         {
-            later = c.Wait();
+            later = c.Later();
             return 0;
         });
         Frames(50);
@@ -433,7 +433,7 @@ static class UnityPart
             "calls back",
             c =>
             {
-                c.Wait();
+                c.Later();
                 return 0;
             },
             c =>
@@ -593,7 +593,7 @@ static class UnityPart
         Frames(1);
         t.Same(
             "a saved start",
-            a.Call("begun") + " " + b.Call("begun") + " " + b.GetComponent<WasmSavedStart>().WasSaved + Lines(),
+            a.Call("begun") + " " + b.Call("begun") + " " + b.GetComponent<WasmSavedStart>().WasRestored + Lines(),
             "101 101 True"
         );
         // The device has no place for the folder: a file has its name. A module that cannot be saved still runs.

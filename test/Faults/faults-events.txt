@@ -57,8 +57,8 @@ samples/live-game/LivePlugins.cs
 
 needs: a Make of the game does not count
 samples/live-game/LivePlugins.cs
-< plugin.Make != null || plugin.Imports.Gives(from, name, type)
-> plugin.Imports.Gives(from, name, type)
+< plugin.Make != null || plugin.Imports.CanImport(from, name, type)
+> plugin.Imports.CanImport(from, name, type)
 
 needs: functions that may be missing are missing
 src/WasmCore/Imports.cs

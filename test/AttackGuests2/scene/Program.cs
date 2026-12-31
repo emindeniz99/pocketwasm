@@ -27,7 +27,7 @@ static class Program
         b.Imports.Add("game", "tell", "i:", c => 0)
             .Add("game", "ask", ":i", c =>
             {
-                SceneLife.Asked.Add(c.Wait());
+                SceneLife.Asked.Add(c.Later());
                 return 0;
             });
     }

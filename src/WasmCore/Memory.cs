@@ -314,7 +314,7 @@ namespace WasmCore
                 return -1;
             }
 #endif
-            Store.Take(more);
+            Store.Charge(more);
             this.size = size;
             return was;
         }

@@ -24,7 +24,7 @@ The large door is the small one and a second file. A script or plugin for the sm
 2. Give it to your guests. It opens the assembly that the file is in; for others write `new OpenDoor(typeof(Player).Assembly, typeof(Shop).Assembly)`.
 
 ```csharp
-scripts.Give(new OpenDoor());                                     // JavaScript, Lua, Python
+scripts.Add(new OpenDoor());                                     // JavaScript, Lua, Python
 new Instance(plugin, new OpenDoor().AddTo(new Imports(), host));  // Rust, C, C++, Go, Kotlin
 ```
 

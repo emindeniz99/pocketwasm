@@ -57,7 +57,7 @@ public class ShopScripts : MonoBehaviour
 
 	void Awake()
 	{
-		scripts = new ScriptHost().Give(new ShopGame());
+		scripts = new ScriptHost().Add(new ShopGame());
 		scripts.Failed += e => Debug.LogError(e.Message + "\n" + e.Calls);    // mistakes after an await
 		var engine = GetComponent<WasmBehaviour>();
 		scripts.AddTo(engine.Imports);
@@ -66,8 +66,8 @@ public class ShopScripts : MonoBehaviour
 
 	void Begin(WasmBehaviour engine)
 	{
-		scripts.First(engine.Instance);
-		scripts.Remember();    // a script that never ends takes the engine back to here
+		scripts.Start(engine.Instance);
+		scripts.Checkpoint();    // a script that never ends takes the engine back to here
 		scripts.Run(Script.text, Script.name);
 		Debug.Log(scripts.Call("buy", "sword", 30));
 		Debug.Log(scripts.Call("buy", "castle", 500));
@@ -117,19 +117,19 @@ def buy(item, price):
 
 The start of an engine holds one frame: 20 ms on a PC, and more than 100 on a cheap phone. Behind a loading screen nobody sees it. In the middle of a game let it take many frames:
 
-1. Set ***Start Milliseconds*** of the component **WebAssembly** to 2, the time that the start may take in each frame. Another thread reads the engine then.
+1. Set ***Start Milliseconds Per Frame*** of the component **WebAssembly** to 2, the time that the start may take in each frame. Another thread reads the engine then.
 2. In `Awake` say what belongs to the start, with your script as its library:
 
 ```csharp
-engine.Starts = (x, milliseconds) => scripts.First(x, milliseconds, Script.text, Script.name);
+engine.StartStep = (x, milliseconds) => scripts.StartFor(x, milliseconds, Script.text, Script.name);
 ```
 
-3. Take `First` and `Run` out of `Begin`. `Started` comes when all is done, and the first `Call` finds the functions of your script:
+3. Take `Start` and `Run` out of `Begin`. `Started` comes when all is done, and the first `Call` finds the functions of your script:
 
 ```csharp
 void Begin(WasmBehaviour engine)    // all is there
 {
-	scripts.Remember();
+	scripts.Checkpoint();
 	Debug.Log(scripts.Call("buy", "sword", 30));
 	Debug.Log(scripts.Call("buy", "castle", 500));
 }

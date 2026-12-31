@@ -6,7 +6,7 @@ namespace WasmCore
 {
     /// <summary>
     /// A call that can stop in the middle and go on later, such as in the next frame: <see cref="Function.Begin"/> makes it, <see cref="Run"/> goes on with it. It needs no thread.
-    /// It stops when the steps of a <see cref="Run"/> are used up, or when a C# function says with <see cref="Call.Wait"/> that its result comes later.
+    /// It stops when the steps of a <see cref="Run"/> are used up, or when a C# function says with <see cref="Call.Later"/> that its result comes later.
     /// Any number of them can be paused. Each counts against <see cref="Limits.Bytes"/> with its registers. One that began later has to end first, see <see cref="Store.AnyOrder"/>.
     /// </summary>
     public sealed class Execution
@@ -106,7 +106,7 @@ namespace WasmCore
         }
     }
 
-    /// <summary>The result of a C# function that comes later: see <see cref="Call.Wait"/>.</summary>
+    /// <summary>The result of a C# function that comes later: see <see cref="Call.Later"/>.</summary>
     public sealed class Pending
     {
         internal FuncType Type;
@@ -359,7 +359,7 @@ namespace WasmCore
 #endif
             if (bytes <= x.Held)
                 return;
-            Take(bytes - x.Held, "a paused call");
+            Charge(bytes - x.Held, "a paused call");
             x.Held = bytes;
         }
 

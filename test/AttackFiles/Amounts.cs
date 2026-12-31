@@ -14,7 +14,7 @@ static partial class Program
             var s = For(at);
             var app = new App(s);
             Console.WriteLine(
-                letter == "" ? "empty files with short names, MostBytes 64 MB:" : "with names of 740 bytes:"
+                letter == "" ? "empty files with short names, MaxBytes 64 MB:" : "with names of 740 bytes:"
             );
             int n = 0;
             var watch = Stopwatch.StartNew();

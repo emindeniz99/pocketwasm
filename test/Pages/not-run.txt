@@ -93,5 +93,5 @@ docs/repairs.md | function price(item, level) | the same
 plugins/languages/README.md | plugins/languages/alone/build.sh out | pages.py runs both with test/Pages/later.rs, and test/Later/run.sh with ten languages
 docs/script-host.md | async function solve() { | test/Guests/Starts.cs plays a script like it in JavaScript, Lua and Python
 docs/open-door.md | An event three years later. | test/OpenDoor/run.sh runs it: unity/Samples/OpenDoor/later.js.txt
-docs/open-door.md | scripts.Give(new OpenDoor()); | test/OpenDoor/Program.cs gives the door in these two ways
+docs/open-door.md | scripts.Add(new OpenDoor()); | test/OpenDoor/Program.cs gives the door in these two ways
 docs/open-door.md | What only the large door can | test/OpenDoor/run.sh runs it: unity/Samples/OpenDoorLarge/later.js.txt

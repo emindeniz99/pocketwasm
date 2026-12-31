@@ -106,7 +106,7 @@ static class Program
         // A state of version 1 for the module of version 2.
         byte[] state = v1.Save();
         end = End(() =>
-            Instance.Continue(state, Of("plugin2"), new Wasi().AddTo(game.AddTo(new Imports()), Of("plugin2")))
+            Instance.FromState(state, Of("plugin2"), new Wasi().AddTo(game.AddTo(new Imports()), Of("plugin2")))
         );
         tests.Check("the memory of version 1 for version 2", end.Contains("not one of this module"), end);
 
@@ -170,7 +170,7 @@ static class Program
         }
         ScriptHost s = Scripts(game, kind == "lua", out Instance engine);
         s.Run(kind == "lua" ? Lua1 : Js1);
-        s.Remember();
+        s.Checkpoint();
         s.Call("event");
         s.Call("event");
         return new[] { new WeakReference(engine), new WeakReference(s), new WeakReference(engine.Store) };
@@ -232,14 +232,14 @@ function show() return 'gold ' .. state.gold end";
     static ScriptHost Scripts(Game game, bool lua, out Instance engine, Store store = null)
     {
         Module module = Of(lua ? "lua" : "quickjs");
-        var s = new ScriptHost().Give(game);
+        var s = new ScriptHost().Add(game);
         Imports imports = s.AddTo(new Imports());
         if (!lua)
             new Wasi().AddTo(imports, module);
         engine = new Instance(module, imports, store ?? new Store(new Limits { Fuel = 200000000 }));
         if (module.ExportNames.Contains("_initialize"))
             engine.Call("_initialize");
-        s.First(engine);
+        s.Start(engine);
         return s;
     }
 
@@ -252,7 +252,7 @@ function show() return 'gold ' .. state.gold end";
         var game = new Game();
         ScriptHost v1 = Scripts(game, lua, out _);
         v1.Run(first);
-        v1.Remember();
+        v1.Checkpoint();
         v1.Call("earn", 37);
         v1.Call("event");
         ScriptHost v2 = Scripts(game, lua, out _);
@@ -364,7 +364,7 @@ function show() return 'gold ' .. state.gold end";
                     i.Call("earn", version * 10);
                 }
             );
-            was = saved.WasSaved;
+            was = saved.WasRestored;
             return p.Call("version") * 1000 + p.Call("gold");
         }
         long a = from(1, out bool w1),
@@ -386,7 +386,7 @@ function show() return 'gold ' .. state.gold end";
             Imports imports = null;
             void begin()
             {
-                s = new ScriptHost().Give(game);
+                s = new ScriptHost().Add(game);
                 imports = s.AddTo(new Imports());
             }
             begin();
@@ -397,12 +397,12 @@ function show() return 'gold ' .. state.gold end";
                 i =>
                 {
                     i.Call("_initialize");
-                    s.First(i);
+                    s.Start(i);
                     s.Run("function library() return " + version + " end");
                 }
             );
-            if (start.WasSaved)
-                s.Use(engine);
+            if (start.WasRestored)
+                s.StartRestored(engine);
             if (version == 8)
                 tests.Note(
                     "a new library with the old number of SavedStart: the engine has library " + s.Call("library")
@@ -422,7 +422,7 @@ function show() return 'gold ' .. state.gold end";
         {
             var game = new Game();
             Module module = Of(lua ? "lua" : "quickjs");
-            var s = new ScriptHost().Give(game);
+            var s = new ScriptHost().Add(game);
             Imports imports = s.AddTo(new Imports());
             if (!lua)
                 new Wasi().AddTo(imports, module);
@@ -430,7 +430,7 @@ function show() return 'gold ' .. state.gold end";
                 buy = lua ? "function buy() return game.pay(30) end" : "function buy() { return game.pay(30) }";
             // As the page says: the game never says that its classes changed.
             var start = new SavedStart(path + ".start", 1);
-            var again = new ScriptHost().Give(game);
+            var again = new ScriptHost().Add(game);
             Imports its = again.AddTo(new Imports());
             if (!lua)
                 new Wasi().AddTo(its, module);
@@ -444,10 +444,10 @@ function show() return 'gold ' .. state.gold end";
                     {
                         if (module.ExportNames.Contains("_initialize"))
                             i.Call("_initialize");
-                        again.First(i);
+                        again.Start(i);
                         again.Run(buy);
                     },
-                    again.Use
+                    again.StartRestored
                 );
             }
             begin();
@@ -455,29 +455,29 @@ function show() return 'gold ' .. state.gold end";
             var engine = new Instance(module, imports);
             if (module.ExportNames.Contains("_initialize"))
                 engine.Call("_initialize");
-            s.First(engine);
+            s.Start(engine);
             s.Run(buy);
             File.WriteAllBytes(path, engine.Save());
 #else
             tests.Same(
                 "a saved start of the last version of the app, " + (lua ? "lua" : "js"),
-                start.WasSaved + " " + again.Call("buy") + " " + game.Gold,
+                start.WasRestored + " " + again.Call("buy") + " " + game.Gold,
                 "False paid 70"
             );
-            again = new ScriptHost().Give(game);
+            again = new ScriptHost().Add(game);
             its = again.AddTo(new Imports());
             if (!lua)
                 new Wasi().AddTo(its, module);
             begin();
             tests.Same(
                 "the start after that, " + (lua ? "lua" : "js"),
-                start.WasSaved + " " + again.Call("buy") + " " + game.Gold,
+                start.WasRestored + " " + again.Call("buy") + " " + game.Gold,
                 "True paid 40"
             );
             object got = null;
             string end = End(() =>
             {
-                s.Use(Instance.Continue(File.ReadAllBytes(path), module, imports));
+                s.StartRestored(Instance.FromState(File.ReadAllBytes(path), module, imports));
                 got = s.Call("buy");
             });
             tests.Check(

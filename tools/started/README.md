@@ -34,17 +34,17 @@ node out/start.mjs quickjs.wasm -o started.wasm --with out/scripts.mjs -- game.s
 `game.start` tells the engine what your classes with `[Guest]` have. Your C# writes it, in a test or in the editor of Unity, with the same objects in the same order as the game gives them:
 
 ```csharp
-File.WriteAllBytes("game.start", new ScriptHost().Give(game).Beginning());
+File.WriteAllBytes("game.start", new ScriptHost().Add(game).Beginning());
 ```
 
-The library may use the game in its functions, and not while it loads. In the game, `ScriptHost` begins with `Use` and not with `First`:
+The library may use the game in its functions, and not while it loads. In the game, `ScriptHost` begins with `StartRestored` and not with `Start`:
 
 ```csharp
-var scripts = new ScriptHost().Give(game);
-scripts.Use(new Instance(started, scripts.AddTo(new Imports())));
+var scripts = new ScriptHost().Add(game);
+scripts.StartRestored(new Instance(started, scripts.AddTo(new Imports())));
 ```
 
-Run the tool again when your classes have other members. `Use` ends in a `WasmTrap` when you forgot it, before a script calls the wrong one.
+Run the tool again when your classes have other members. `StartRestored` ends in a `WasmTrap` when you forgot it, before a script calls the wrong one.
 
 For another start write a file for `--with`. `imports` gives functions to the module, `begin` does the start, and what stands behind `--` comes as a list:
 

@@ -150,7 +150,7 @@ static class Program
             Pending pending = null;
             var one = new Instance(module, new Imports().Add("h", "ask", ":i", c =>
                 {
-                    Volatile.Write(ref pending, c.Wait());
+                    Volatile.Write(ref pending, c.Later());
                     return 0;
                 }), new Store());
             bool isOver = false;

@@ -1053,7 +1053,7 @@ namespace WasmCore
         // C# has the arguments until it gives the result, which can be long after this call.
         public void Keep()
         {
-            by.Inst.Tasks.Store.Take(held + 1000, "arguments of calls that wait");
+            by.Inst.Tasks.Store.Charge(held + 1000, "arguments of calls that wait");
             kept = held + 1000;
         }
 
@@ -1133,7 +1133,7 @@ namespace WasmCore
             State = state;
             if (IsResolved)
             {
-                by.Inst.Tasks.Store.Take(-kept);
+                by.Inst.Tasks.Store.Charge(-kept);
                 kept = 0;
             }
 #if !WASM_NO_ASYNC

@@ -31,8 +31,8 @@ services.WriteFile("levels/1.txt", bytes);
 
 - **One `Services` for each folder.** A second one gets an `IOException`, also from another program. Call `Close` before you make a new one, and before you copy or back up the folder: the three files belong together.
 - **One thread at a time.** A second one gets an `InvalidOperationException`, and nothing is changed.
-- **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and [has an end](#what-it-costs), but it can throw the saves away, and take 1 MB more than `MostBytes` at each start.
-- **`ReadFile` takes as much memory as the file has.** A program can make one of the size of `MostBytes` in one call, so ask for names that you know.
+- **Check `files.wasm` like code when it comes from a server,** by its SHA-256 or its signature. A wrong one reaches nothing outside of the folder and [has an end](#what-it-costs), but it can throw the saves away, and take 1 MB more than `MaxBytes` at each start.
+- **`ReadFile` takes as much memory as the file has.** A program can make one of the size of `MaxBytes` in one call, so ask for names that you know.
 
 ## The file
 
@@ -48,7 +48,7 @@ Its SHA-256, for your loader when the file comes from a server: `3e2c8b4e65478da
 | `files.1`, `files.2` | two lists of all names, sizes and blocks. Each change goes behind the end of both, 4,096 bytes for a small one, and one of them is flushed, in turns. After 8 changes, or when they take a quarter of the list, a list is written anew |
 | `files.0.damaged` and two more | what stood there when nobody could read either list |
 
-Beside the content that is up to 72 KB with few names, whatever `MostBytes` says.
+Beside the content that is up to 72 KB with few names, whatever `MaxBytes` says.
 
 - **A change happens or it does not.** After a start there is what was there before a rename, a new file or `WriteFile`, or after it, and no mixture. That holds for the app that is killed, the battery that dies, a flush that the disk refuses, a full disk, and any two of them in a row. An error means that it did not happen, with one exception: when the disk refuses to flush a change, refuses once more to flush that it was taken back, and the battery dies then, it may be there after all, and whole. Bytes that a program writes over others in a file are there one by one, as in any file system.
 - **What a start shows stays,** also when the app before was killed in the middle of a change and the battery dies after the start. Only bytes that a program wrote over others and did not flush can still go, when the disk refused them before.
@@ -67,7 +67,7 @@ Beside the content that is up to 72 KB with few names, whatever `MostBytes` says
 Copy [`RealFolder.cs`](RealFolder.cs) into the game. A program sees a folder of the device as it is, and so do your editor and your other tools.
 
 ```csharp
-var folder = new RealFolder(path) { MostBytes = 50 << 20 };
+var folder = new RealFolder(path) { MaxBytes = 50 << 20 };
 var services = new Services { More = folder.AddTo, Arguments = new[] { "scores", "Ada", "120" } };
 int code = Services.Run(services.Start(program, wasi));
 folder.Close();
@@ -75,7 +75,7 @@ folder.Close();
 
 - **Not for programs of others.** It keeps a mistake inside the folder: `..`, an absolute path and a link are refused. Nobody has attacked it.
 - **When the battery ends in the middle of a write,** a file has what the device made of it. Write beside the old file and rename, as in any program.
-- **`MostBytes` is no wall.** What somebody else writes there meanwhile does not count. Less than 0 is no limit.
+- **`MaxBytes` is no wall.** What somebody else writes there meanwhile does not count. Less than 0 is no limit.
 
 It passes the same official tests of WASI as `files.wasm`, and knows no links either. In Unity the times of files are set to the microsecond, so two of those tests do not hold there: they ask for 100 nanoseconds. With `#define NO_LISTS` as its first line no program can list or remove a folder, and a game that does neither itself is 80 KB smaller. So much of .NET stands behind `Directory.GetFiles` and `Directory.Delete`. In a game that does not use `System.IO` at all it adds 10 KB more (`bench/own-files.sh`).
 
@@ -100,7 +100,7 @@ The number instead of a name is on purpose: no guest can say another path with i
 There was no release before, so nobody has shipped one, and there is no code to read it. It has a file of the device for each file of the program, and `index.0`, `index.1` or `index.room`.
 
 - **The program finds no files,** as at a first start, and no error says so.
-- **Nothing is lost:** the old files stay as they are, beside `files.0`, and a build with the old core still reads them. They keep their room on the device, which `MostBytes` does not count.
+- **Nothing is lost:** the old files stay as they are, beside `files.0`, and a build with the old core still reads them. They keep their room on the device, which `MaxBytes` does not count.
 - **A game that has shipped the old core after all** needs a reader for that format first, and nobody has written one. Do not update the core in it before.
 
 ## What it costs

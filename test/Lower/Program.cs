@@ -586,7 +586,7 @@ static class Program
                 .AddTo(new Imports())
                 .Add("game", "later", null, c =>
                 {
-                    waits = c.Wait();
+                    waits = c.Later();
                     return 0;
                 })
                 .Add("game", "make", null, c =>

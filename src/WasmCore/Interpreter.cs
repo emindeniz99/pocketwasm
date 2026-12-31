@@ -71,7 +71,7 @@ namespace WasmCore
             if (made != null)
             {
                 Spend(made.Steps);
-                Take(made.Code.Length * 8L, "code");
+                Charge(made.Code.Length * 8L, "code");
                 f.Take(made);
                 return;
             }

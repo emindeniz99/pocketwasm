@@ -100,14 +100,14 @@ static class Program
         host.Update();
 #endif
 #if SCRIPTS
-        var scripts = new ScriptHost().Give(game);
+        var scripts = new ScriptHost().Add(game);
         More.Give(scripts);
         scripts.AddTo(imports);
 #endif
         var instance = new Instance(module, imports, new Store(new Limits { Fuel = 1000000 }));
         Console.WriteLine(instance.Call("run", 41) + " " + instance.Memory.Pages);
 #if SCRIPTS
-        scripts.First(instance);
+        scripts.Start(instance);
         Console.WriteLine(scripts.Run(a[1]));
         Console.WriteLine(scripts.Call("f", 1, "text"));
         scripts.Update();

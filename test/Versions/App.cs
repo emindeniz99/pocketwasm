@@ -69,7 +69,7 @@ static class App
         var imports = new Imports().Add("game", "seven", ":i", c => 7);
         return state == null
             ? new Instance(module, imports, new Store())
-            : Instance.Continue(state, module, imports, new Store());
+            : Instance.FromState(state, module, imports, new Store());
     }
 
     // The module looks at itself: 0, or the number of the first thing that is not as "change" left it.
@@ -82,7 +82,7 @@ static class App
 
     static ScriptHost Scripts(string engine, out Module module, out Imports imports)
     {
-        var s = new ScriptHost().Give(new Game());
+        var s = new ScriptHost().Add(new Game());
         module = new Module(Module_(engine));
         imports = s.AddTo(new Imports());
         new Wasi().AddTo(imports, module);
@@ -107,7 +107,7 @@ static class App
         {
             if (module.ExportNames.Contains("_initialize"))
                 i.Call("_initialize");
-            s.First(i);
+            s.Start(i);
             s.Run(lua ? "kept = 'yes'" : "var kept = 'yes'");
         }
         Func<Store> store = () => new Store(new Limits { Fuel = 100000000, Bytes = 64 << 20 });
@@ -117,8 +117,8 @@ static class App
         else
         {
             var saved = new SavedStart(start, 1);
-            saved.Start(module, imports, store, First, s.Use);
-            wasSaved = saved.WasSaved;
+            saved.Start(module, imports, store, First, s.StartRestored);
+            wasSaved = saved.WasRestored;
         }
         return Asks(s, lua);
     }
@@ -137,7 +137,7 @@ static class App
                 () => new Store(),
                 x => x.Memory.Write(8, Encoding.UTF8.GetBytes(text))
             );
-            got += Encoding.UTF8.GetString(i.Memory.Read(8, 3)) + (start.WasSaved ? " saved " : " ");
+            got += Encoding.UTF8.GetString(i.Memory.Read(8, 3)) + (start.WasRestored ? " saved " : " ");
         }
         return got == "one one saved two " ? "right" : got;
     }

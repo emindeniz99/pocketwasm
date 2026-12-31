@@ -72,9 +72,9 @@ namespace WasmCore.Scripts
                     throw Strange(name + " is " + wasm.Function(name).Signature);
         }
 
-        public override bool Prepare(double milliseconds = double.MaxValue)
+        public override bool WarmUp(double milliseconds = double.MaxValue)
         {
-            return wasm.Prepare(milliseconds);
+            return wasm.WarmUp(milliseconds);
         }
 
         protected override void RunTop()
@@ -92,7 +92,7 @@ namespace WasmCore.Scripts
             }
         }
 
-        public override long MostSteps
+        public override long MaxSteps
         {
             get { return limits.Fuel; }
         }

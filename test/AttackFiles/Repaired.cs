@@ -263,7 +263,7 @@ static partial class Program
                 {
                     Files = liar,
                     Folder = at,
-                    MostBytes = 1 << 20,
+                    MaxBytes = 1 << 20,
                 };
                 End(() => s.FileNames());
                 End(s.Close);
@@ -271,7 +271,7 @@ static partial class Program
                 sizes += (size >> 10) + " ";
             }
             return size > 3 << 20
-                ? "MostBytes is 1 MB, and after each start the folder has this many KB: " + sizes
+                ? "MaxBytes is 1 MB, and after each start the folder has this many KB: " + sizes
                 : null;
         });
         // The program before is dead by its own fault, and what others have open lives.

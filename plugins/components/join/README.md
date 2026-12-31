@@ -82,7 +82,7 @@ Debug.Log(run.Results[0]);    // 0: it ended well
 ```
 
 - **The result is numbers**, all that the canonical ABI has for it: a pair gives two, and `result<u32, error>` gives 0 or 1 and then the value. An async function that gives a text or a list needs `ConvertedComponent.cs`, and the converter says so: its memory is the component's again as soon as it gave them. A function without async gives a place in the memory, as above.
-- **A function of the game may take its time** with `c.Wait()`. Other calls can begin meanwhile. The one that began last ends first, unless you set `Store.AnyOrder`. With that, call the module only while its open calls say `IsWaiting`: a slice can end in the middle of its work.
+- **A function of the game may take its time** with `c.Later()`. Other calls can begin meanwhile. The one that began last ends first, unless you set `Store.AnyOrder`. With that, call the module only while its open calls say `IsWaiting`: a slice can end in the middle of its work.
 - **What a call leaves behind** goes on during the next call. `program.Begin("all tasks")` goes on with it when there is no next one, and ends when nobody waits for the game any more.
 
 `ComponentInstance` is for all other types: `Call`, `Begin`, `Stop` and `ComponentStream` are those of the loader. The converter and `ConvertedComponent.cs` belong together: a module that another version of `join.wasm` made ends in a reason that says so.
@@ -116,7 +116,7 @@ A component ends in a reason, in a module that the core refuses, or in a module 
 - Types that are more than 100 deep, which would use up the stack of the game's thread.
 - Functions for memory and for the time after a result whose types are not those of the standard.
 - A value of more than 64 MB, or many lists that lie in the same place.
-- A file that takes for ever: `MostSteps`, by its size.
+- A file that takes for ever: `MaxSteps`, by its size.
 - An exception that leaves a component, data outside of its memory.
 - A module that no converter made, or whose functions lie. C# believes no number that comes from the module: values that are none, more of them than bytes, lists in lists without end, a call or an object that is not there. All end in one reason.
 - An object of the game in the place of another type, or one that ends while a function of the game still has it. A resource of one component in another one.

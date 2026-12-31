@@ -23,7 +23,7 @@ static partial class Program
         File.WriteAllText(Path.Combine(outside, "secret"), "of the game");
         Directory.CreateDirectory(Path.Combine(root, "d"));
         File.WriteAllText(Path.Combine(root, "d/old"), "0123456789");
-        var folder = new RealFolder(root) { MostBytes = 1000 };
+        var folder = new RealFolder(root) { MaxBytes = 1000 };
         var app = new App(new Services { More = folder.AddTo });
         string up = "../" + Path.GetFileName(outside) + "/secret";
         foreach (
@@ -80,7 +80,7 @@ static partial class Program
         Same(app.Write(f, "x"), -8, "real: closed by the game");
 
         // A folder with something open in it gets another name.
-        folder = new RealFolder(root) { MostBytes = -1 };
+        folder = new RealFolder(root) { MaxBytes = -1 };
         app = new App(new Services { More = folder.AddTo });
         app.Change(1, "a").ToString();
         f = app.Open("a", IsFolder);

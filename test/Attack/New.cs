@@ -776,10 +776,10 @@ static class New
             null,
             new Store(new Limits { Registers = 2000 })
         );
-        string first = Misbehave.End(() => one.Prepare()),
+        string first = Misbehave.End(() => one.WarmUp()),
             second = Misbehave.End(() =>
             {
-                if (!one.Prepare())
+                if (!one.WarmUp())
                     throw new Exception("not done");
             });
         t.Same("Prepare goes on behind a function that it cannot translate", first + ", " + second, "Limit, returned");
@@ -1253,7 +1253,7 @@ static class New
 #if !WASM_NO_SNAPSHOTS
         // The state goes into another instance.
         byte[] state = one.Save();
-        var next = Instance.Continue(state, one.Module);
+        var next = Instance.FromState(state, one.Module);
         bool same = true;
         for (int j = 0; j < 3; j++)
             same &= ((Memory)next.Export("m" + j)).Read(0, model[j].Length).SequenceEqual(model[j]);
@@ -1410,7 +1410,7 @@ static class New
                 {
                     Files = FileSystem(),
                     Folder = folder,
-                    MostBytes = most,
+                    MaxBytes = most,
                 };
                 one = new Instance(module, services.AddTo(new Imports()), new Store());
             };
@@ -1771,7 +1771,7 @@ static class New
                     {
                         Files = FileSystem(),
                         Folder = copy,
-                        MostBytes = most,
+                        MaxBytes = most,
                     };
                     var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
                     All_(root, "", files);
@@ -1880,7 +1880,7 @@ static class New
                 {
                     Files = FileSystem(),
                     Folder = folder,
-                    MostBytes = 1 << 20,
+                    MaxBytes = 1 << 20,
                 };
                 Instance one = services.Start(
                     program,
@@ -2086,7 +2086,7 @@ static class New
             {
                 Files = FileSystem(),
                 Folder = folder,
-                MostBytes = 1L << 30,
+                MaxBytes = 1L << 30,
             };
             var types = new Dictionary<string, string>
             {

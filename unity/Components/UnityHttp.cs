@@ -15,7 +15,7 @@ namespace WasmCore
         public WasiHttp Http { get; private set; }
 
         /// <summary>Adds what the program must not see, such as a key, to each request before it goes out.</summary>
-        public Action<HttpRequest, UnityWebRequest> Before;
+        public Action<WasiRequest, UnityWebRequest> Before;
 
         /// <summary>Whether cookies stay as they are. Then a program sends those of the game and of other programs to the servers that it may ask.</summary>
         public bool KeepsCookies;
@@ -57,11 +57,11 @@ namespace WasmCore
 
         // With a callback and not as a coroutine: that would keep 23 KB of .NET with the stripping level Minimal, and end with this object.
         /// <summary>Sends one request of the game in the same way, without the rules: with <see cref="Before"/>, without cookies and without following a redirect. <paramref name="answer"/> gets what came, some frames later, or at once when Unity refuses the request.</summary>
-        public void Send(HttpRequest q, Action<HttpAnswer> answer)
+        public void Send(WasiRequest q, Action<WasiResponse> answer)
         {
             UnityWebRequest ask = null;
             UnityWebRequestAsyncOperation sent = null;
-            var got = new WasmBehaviour.Receiver { Most = q.MostBytes };
+            var got = new WasmBehaviour.Receiver { Most = q.MaxBytes };
             // Unity refuses more than the standard does, such as a header with a parenthesis that does not close. That may not come out of the call of a module.
             string at = "the address";
             try
@@ -94,7 +94,7 @@ namespace WasmCore
             if (sent == null)
             {
                 ask?.Dispose();
-                answer(new HttpAnswer { Error = HttpError.ProtocolError });
+                answer(new WasiResponse { Error = HttpError.ProtocolError });
                 return;
             }
             q.Stop = ask.Abort;
@@ -102,13 +102,13 @@ namespace WasmCore
             {
                 q.Stop = null;
                 Forget(q);
-                HttpAnswer a = Came(ask, got);
+                WasiResponse a = Came(ask, got);
                 ask.Dispose();
                 answer(a);
             };
         }
 
-        static HttpAnswer Came(UnityWebRequest ask, WasmBehaviour.Receiver got)
+        static WasiResponse Came(UnityWebRequest ask, WasmBehaviour.Receiver got)
         {
             // Unity's documentation says of redirectLimit 0 that a redirect ends "with a system error". It does not say which result and
             // responseCode that gives, and it was not tried on each platform. So a code of a redirect is an answer, whatever the result is.
@@ -117,9 +117,9 @@ namespace WasmCore
             bool answered =
                 ask.result == UnityWebRequest.Result.Success || ask.result == UnityWebRequest.Result.ProtocolError;
             if (got.IsFull)
-                return new HttpAnswer { Error = HttpError.AnswerTooLong };
+                return new WasiResponse { Error = HttpError.AnswerTooLong };
             if (code <= 0 || !answered && !elsewhere)
-                return new HttpAnswer { Error = HttpError.Unavailable };
+                return new WasiResponse { Error = HttpError.Unavailable };
             var headers = new List<string>();
             foreach (KeyValuePair<string, string> one in ask.GetResponseHeaders() ?? new Dictionary<string, string>())
             {
@@ -129,7 +129,7 @@ namespace WasmCore
                 headers.Add(one.Key);
                 headers.Add(one.Value);
             }
-            return new HttpAnswer
+            return new WasiResponse
             {
                 Status = code,
                 Headers = headers.ToArray(),
@@ -138,7 +138,7 @@ namespace WasmCore
         }
 
         // In a browser this does nothing, for there the cookies are the browser's.
-        void Forget(HttpRequest q)
+        void Forget(WasiRequest q)
         {
             if (!KeepsCookies)
                 UnityWebRequest.ClearCookieCache(new Uri(q.Url));

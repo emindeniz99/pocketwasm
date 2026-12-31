@@ -60,7 +60,7 @@ public class SceneLife : MonoBehaviour
         });
         b.Imports.Add("game", "ask", ":i", c =>
         {
-            Asked.Add(c.Wait());
+            Asked.Add(c.Later());
             return 0;
         });
     }

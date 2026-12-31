@@ -527,7 +527,7 @@ sealed class Model
             var box = new Box(module, flash);
             bool tight = kinds.Contains('t') && random.Next(2) == 0;
             if (tight)
-                box.MostBytes = random.Next(30000, 200000);
+                box.MaxBytes = random.Next(30000, 200000);
             char what = kinds[random.Next(kinds.Length)];
             while ("otr".Contains(what) && kinds.Trim('o', 't', 'r') != "")
                 what = kinds[random.Next(kinds.Length)];

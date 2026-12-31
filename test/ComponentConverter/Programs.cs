@@ -52,7 +52,7 @@ static class Programs
                 read += r.Length;
                 return r;
             },
-            Sleep = (call, time) => sleepers.Add((DateTime.UtcNow.AddTicks(time / 100 + 1), call.Wait())),
+            Sleep = (call, time) => sleepers.Add((DateTime.UtcNow.AddTicks(time / 100 + 1), call.Later())),
         };
         if (p[1].Length > 0)
         {

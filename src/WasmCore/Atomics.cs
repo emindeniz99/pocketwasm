@@ -300,7 +300,7 @@ namespace WasmCore
             // Nothing else runs while this call does. So it can wait only when it can stop.
             if (CanStop)
             {
-                Pending p = c.Wait();
+                Pending p = c.Later();
                 p.Memory = memory;
                 p.Place = at;
                 long now = time < 0 ? 0 : Time();

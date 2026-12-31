@@ -59,7 +59,7 @@ last = 0 function event() last = #game.ask('farm?') end function result() return
         Imports imports = new Imports();
         if (IsScript)
         {
-            Host = scripts = new ScriptHost().Give(game).Give(kind == 2 ? (object)new Quiz() : new Farm());
+            Host = scripts = new ScriptHost().Add(game).Add(kind == 2 ? (object)new Quiz() : new Farm());
             scripts.AddTo(imports);
         }
         else
@@ -81,9 +81,9 @@ last = 0 function event() last = #game.ask('farm?') end function result() return
             Plugin.Call("_initialize");
         if (scripts == null)
             return;
-        scripts.First(Plugin);
+        scripts.Start(Plugin);
         scripts.Run(kind == 2 ? Quiz : Farm);
-        scripts.Remember();
+        scripts.Checkpoint();
     }
 
     public bool IsScript

@@ -77,7 +77,7 @@ static partial class Program
         for (int i = 4; i < a.Length; i++)
             files.Add(File.ReadAllBytes(a[i]));
         string home = "http://127.0.0.1:8080";
-        Action<HttpRequest, Action<HttpAnswer>> send = Fake;
+        Action<WasiRequest, Action<WasiResponse>> send = Fake;
 #if NET
         if (a[1] == "real")
             home = Serve(out send);
@@ -105,7 +105,7 @@ static partial class Program
         services.Sleep = (call, time) =>
         {
             wakes = Stopwatch.GetTimestamp() + (long)(time / 1e9 * Stopwatch.Frequency);
-            sleeps = call.Wait();
+            sleeps = call.Later();
         };
         var watch = Stopwatch.StartNew();
         string end = "";
@@ -169,10 +169,10 @@ static partial class Program
 
     // ---- the server
 
-    static HttpAnswer Server(string method, string path, string[] headers, byte[] body, out int milliseconds)
+    static WasiResponse Server(string method, string path, string[] headers, byte[] body, out int milliseconds)
     {
         milliseconds = 0;
-        var r = new HttpAnswer { Status = 200 };
+        var r = new WasiResponse { Status = 200 };
         string text = "";
         if (path == "/scores" || path == "/scores?level=3")
         {
@@ -235,10 +235,10 @@ static partial class Program
             }
     }
 
-    static void Fake(HttpRequest q, Action<HttpAnswer> answer)
+    static void Fake(WasiRequest q, Action<WasiResponse> answer)
     {
         string path = q.Url.Substring(q.Url.IndexOf('/', 8));
-        HttpAnswer r = Server(q.Method, path, q.Headers, q.Body, out int milliseconds);
+        WasiResponse r = Server(q.Method, path, q.Headers, q.Body, out int milliseconds);
         later.Add(
             new Later
             {

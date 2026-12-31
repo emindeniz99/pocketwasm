@@ -90,7 +90,7 @@ static class Program
                 )
             );
 #if WASM_BROWSER
-            if (!WasmCore.Browser.Use(engine, out string why))
+            if (!WasmCore.Browser.TryUse(engine, out string why))
                 Console.WriteLine("interpreted: " + why);
 #endif
             Scripted.All(

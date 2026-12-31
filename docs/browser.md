@@ -1,6 +1,6 @@
 # Modules in the browser's own engine
 
-A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives it a module, and the C# of the game stays the same.
+A WebGL game runs inside an engine for WebAssembly already. `Browser.TryUse` gives it a module, and the C# of the game stays the same.
 
 **Take it when a module calculates much: from about 1 ms in each frame, or a script engine such as QuickJS.** Such a module runs 14 to 19 times as fast. Leave a module interpreted when it does little between its calls of C#, when you save its state, or when one call has to go on in the next frame.
 
@@ -12,7 +12,7 @@ A WebGL game runs inside an engine for WebAssembly already. `Browser.Use` gives 
 | An endless loop ends | yes | yes |
 | A wrong module ends in a `WasmTrap` | yes | yes |
 | `Begin` and `Run(steps)` | stops after the steps and goes on later | one `Run` does the whole call |
-| `Call.Wait` | yes | no, a `WasmTrap` |
+| `Call.Later` | yes | no, a `WasmTrap` |
 | Save a state, `Stacks`, `Joiner` | yes | no |
 
 So the browser pays off after 20 ms of interpreted work in Chromium, 40 in Firefox and 60 in WebKit: that is what the start takes longer. A function that you call from C# has to run for some 50 to 100 instructions before the browser is quicker.
@@ -37,7 +37,7 @@ public sealed class Enemies : IDisposable
         string why = "it does not calculate much";
 #if WASM_BROWSER
         // The only lines that know of the browser. Without them, and on a phone, all below is the same.
-        if (isHeavy && Browser.Use(module, out why))
+        if (isHeavy && Browser.TryUse(module, out why))
             why = null;
 #endif
         Engine = why == null ? "the browser's engine" : "the interpreter: " + why;
@@ -77,14 +77,14 @@ public sealed class Enemies : IDisposable
 
 ## Scripts
 
-**In WebGL give the script engine to the browser.** Call `Browser.Use(module, out why)` before you make the instance for a `ScriptHost`.
+**In WebGL give the script engine to the browser.** Call `Browser.TryUse(module, out why)` before you make the instance for a `ScriptHost`.
 
 | | Browser's engine |
 |---|---|
 | Scripts, times as fast as interpreted | 22 in Chromium, 10 to 22 in Safari's engine |
 | Calls between scripts and C# | 2 to 4 |
 | Larger with gzip, with Brotli | 24 KB, 13 KB |
-| `ScriptHost.Remember` | no: after a script hit a limit, make a new engine |
+| `ScriptHost.Checkpoint` | no: after a script hit a limit, make a new engine |
 
 Results, errors and questions that wait are the same ([measured](research/2026-12-27-later-on-the-web.md)). A plugin or a script that comes from a server after the game was built runs in a browser too: 44 of 44, in 14 languages, on *Tiny*.
 
@@ -96,15 +96,15 @@ Results, errors and questions that wait are the same ([measured](research/2026-1
 
 - **Choose for each module**, before its first instance. One game can have both kinds at the same time.
 - **A long call takes its whole time in one frame.** Interpreted, `Run(100000)` spreads the sample's call over 24 parts. In the browser it is one, and `Fuel` is what ends it. Give a call less work, or less fuel.
-- **`Use` reads the module again.** That is 10 ms for 676 KB in Chromium and 16 in `jsc`, beside the 9 of `new Module`. Do it while the game loads.
-- **Dispose of instances.** Chromium has room for some 124 memories in a page, Firefox for more than 300. From 100 on `Use` says `false`, and an instance that finds no room ends in a `WasmTrap` that says how many are there. The collector of C# gives them back too, but late.
+- **`TryUse` reads the module again.** That is 10 ms for 676 KB in Chromium and 16 in `jsc`, beside the 9 of `new Module`. Do it while the game loads.
+- **Dispose of instances.** Chromium has room for some 124 memories in a page, Firefox for more than 300. From 100 on `TryUse` says `false`, and an instance that finds no room ends in a `WasmTrap` that says how many are there. The collector of C# gives them back too, but late.
 - **Memory is copied.** `Memory.Read` of 1 KB takes 500 ns, `ReadInt` 14. What `Read` gives is a copy, so a change of the module does not show in it.
 - **Words of errors.** The kind is right. The text is what the browser said, or the standard's words where that is clear. Firefox says "index out of bounds" for a memory and for a table. `Calls` is empty.
 - **Fuel** is near that of the interpreter and not the same number.
 
 ## What stays interpreted
 
-`Use` says `false`, and why, for a module that
+`TryUse` says `false`, and why, for a module that
 
 - imports a memory, a table, a variable or a tag, or has several memories, addresses of 64 bits, small pages or a shared memory;
 - makes objects (GC): no browser lets a page limit their memory. A table of exceptions is refused for the same reason;
@@ -112,7 +112,7 @@ Results, errors and questions that wait are the same ([measured](research/2026-1
 - writes code for itself with `Joiner`, uses `Stacks`, or was made by [tools/lower](../tools/lower/README.md): its collector has to see the variables of all functions;
 - is too large for the browser, more than 8 MB in Chrome, or uses something that the browser does not know.
 
-An instance in the browser cannot be saved, so `ScriptHost.Remember` is an error there, and a module that goes on from a saved state is interpreted. Another module cannot take its memory or its table: that is an `Unlinkable` with those words. A C# function that it calls cannot `Wait`.
+An instance in the browser cannot be saved, so `ScriptHost.Checkpoint` is an error there, and a module that goes on from a saved state is interpreted. Another module cannot take its memory or its table: that is an `Unlinkable` with those words. A C# function that it calls cannot `Wait`.
 
 ## Why nothing runs without a counter
 

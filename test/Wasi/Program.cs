@@ -1048,7 +1048,7 @@ static partial class Program
             {
                 Files = system,
                 Folder = wide_,
-                MostBytes = long.MaxValue,
+                MaxBytes = long.MaxValue,
             }
         );
         long f = far.Open("a", Create | Reads | Writes);
@@ -1201,7 +1201,7 @@ static partial class Program
         {
             Files = system,
             Folder = New(),
-            MostBytes = 200000,
+            MaxBytes = 200000,
         };
         for (int i = 0; i < 10; i++)
         {
@@ -1522,7 +1522,7 @@ static partial class Program
             {
                 Files = liar,
                 Folder = inner,
-                MostBytes = 100000,
+                MaxBytes = 100000,
             }
         );
         var random = new Random(5);
@@ -1815,7 +1815,7 @@ static partial class Program
         {
             Check(
                 start.Start(module, null, () => new Store(), one => one.Call("fill")).Memory[large - 1] == 1
-                    && start.NotSaved is IOException
+                    && start.SaveError is IOException
                     && Room_(),
                 "a state that finds no room"
             );
@@ -1891,7 +1891,7 @@ static partial class Program
             var start = new SavedStart(Path.Combine(New(), "state"), 1);
             Check(
                 EndOf(() => start.Start(module, null, () => new Store(), one => one.Call("fill"))) == ""
-                    && start.NotSaved is IOException,
+                    && start.SaveError is IOException,
                 "a state that is too long"
             );
 #endif
@@ -1994,8 +1994,8 @@ static partial class Program
         {
             Files = system,
             Folder = root,
-            MostBytes = 60000,
-            MostOpen = 10,
+            MaxBytes = 60000,
+            MaxOpen = 10,
         };
         services.WriteFile("old", new byte[10000]);
         services.Close();
@@ -2050,7 +2050,7 @@ static partial class Program
             {
                 Files = system,
                 Folder = small,
-                MostBytes = most,
+                MaxBytes = most,
             }
         );
         for (made = 0; made < 1000; made++)
@@ -2074,7 +2074,7 @@ static partial class Program
             {
                 Files = system,
                 Folder = New(),
-                MostBytes = 6144,
+                MaxBytes = 6144,
             }
         );
         f = app.Open("a", Create | Writes);
@@ -2096,8 +2096,8 @@ static partial class Program
             {
                 Files = system,
                 Folder = inner,
-                MostBytes = 200000,
-                MostOpen = 8,
+                MaxBytes = 200000,
+                MaxOpen = 8,
             }
         );
         string[] names =
@@ -2405,7 +2405,7 @@ static partial class Program
             Sleep = (call, n) =>
             {
                 nanoseconds = n;
-                later = call.Wait();
+                later = call.Later();
             },
         }.Start(new Module(b.Bytes()), plugin);
         Execution run = sleeper.Begin("go");
@@ -2527,7 +2527,7 @@ static partial class Program
             one.Call("go");
         }
         Same(one.Store.BytesUsed, used, "what counts after 200 links");
-        Check(one.Prepare(), "Prepare after a link");
+        Check(one.WarmUp(), "Prepare after a link");
         // One that imports the missing function from this one gets what this one gets. When it links itself, it changes nobody else.
         Module far = new Module(
             new Build()

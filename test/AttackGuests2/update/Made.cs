@@ -97,11 +97,11 @@ static class Made
             string said = Play(game =>
             {
                 var module = new Module(File.ReadAllBytes(Path.Combine(folder, (lua ? "lua" : "quickjs") + ".wasm")));
-                ScriptHost s = new ScriptHost().Give(game);
+                ScriptHost s = new ScriptHost().Add(game);
                 var i = new Instance(module, new Wasi().AddTo(s.AddTo(new Imports()), module), new Store());
                 if (module.ExportNames.Contains("_initialize"))
                     i.Call("_initialize");
-                s.First(i);
+                s.Start(i);
                 s.Run(text, "event");
             });
             tests.Note((lua ? "lua " : "js  ") + text + " -> " + said);

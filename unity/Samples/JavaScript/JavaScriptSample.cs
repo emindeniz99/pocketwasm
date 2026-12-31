@@ -61,7 +61,7 @@ namespace WasmCore.Samples
             if (Engine == null)
                 Reset();
 #endif
-            scripts = new ScriptHost().Give(new ScriptedGame()).Give(new Phone());
+            scripts = new ScriptHost().Add(new ScriptedGame()).Add(new Phone());
             scripts.Failed += Show;
 
             // The same in the Inspector: a component WebAssembly and a component WebAssembly Saved Start.
@@ -74,15 +74,15 @@ namespace WasmCore.Samples
                 saved.Version = saved.Version * 31 + c;
             saved.First = engine =>
             {
-                scripts.First(engine);
+                scripts.Start(engine);
                 scripts.Run(library, "heroes.txt");
             };
             // A state from before an update of the app is of no use when ScriptedGame has other members now. This finds out.
-            saved.Again = scripts.Use;
+            saved.Restored = scripts.StartRestored;
             quickjs.Started += x =>
             {
-                Debug.Log(saved.WasSaved ? "QuickJS goes on from the device" : "QuickJS starts for the first time");
-                scripts.Remember();
+                Debug.Log(saved.WasRestored ? "QuickJS goes on from the device" : "QuickJS starts for the first time");
+                scripts.Checkpoint();
                 try
                 {
                     scripts.Run(Script);

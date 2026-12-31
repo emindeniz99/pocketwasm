@@ -22,19 +22,19 @@ namespace AOT
 namespace WasmCore
 {
     /// <summary>
-    /// The browser's own WebAssembly for modules of a WebGL game, 14 to 19 times as fast as the interpreter. On all other platforms, and for modules that it does not take, <see cref="Use"/> says false and all stays as it is.
+    /// The browser's own WebAssembly for modules of a WebGL game, 14 to 19 times as fast as the interpreter. On all other platforms, and for modules that it does not take, <see cref="TryUse"/> says false and all stays as it is.
     /// The browser cannot stop a module. So the core writes a counter into it first, and no module runs there without one.
     /// </summary>
     public static class Browser
     {
         /// <summary>How many instances with a memory may be there at once. Chrome keeps a large range of addresses free for each, and gave a page 124 on a computer.</summary>
-        public const int Most = 100;
+        public const int MaxInstances = 100;
 
 #if UNITY_WEBGL && !UNITY_EDITOR
         /// <summary>From now on the browser runs the instances that you make of the module. False when it cannot, and then the module is interpreted.
         /// It reads the whole module here, some 20 ms for a file of 700 KB. An instance needs an <see cref="Instance.Dispose"/>, for the browser does not know when C# forgets it.</summary>
         /// <param name="why">For the log: why not.</param>
-        public static bool Use(Module module, out string why)
+        public static bool TryUse(Module module, out string why)
         {
             why = module.Made == null ? Refusal(module) : null;
             return why == null;
@@ -44,7 +44,7 @@ namespace WasmCore
         {
             if (IntPtr.Size != 4)
                 return "this build of Unity has addresses of 64 bits";
-            if (module.Items[2].Length > 0 && Guest.Memories >= Most)
+            if (module.Items[2].Length > 0 && Guest.Memories >= MaxInstances)
                 return Guest.Memories + " instances are in the browser already. Dispose those that are over";
             byte[] bytes = Counter.Write(module, out string why);
             if (bytes == null)

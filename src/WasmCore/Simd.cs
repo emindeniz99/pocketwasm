@@ -314,7 +314,7 @@ namespace WasmCore
             if (high == null)
             {
                 var made = new long[Stack.Length];
-                Take(Ints.Max(0, Stack.Length - Cell.Window - 1024) * 8L, "registers");
+                Charge(Ints.Max(0, Stack.Length - Cell.Window - 1024) * 8L, "registers");
                 high = made;
             }
             return high;

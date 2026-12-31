@@ -92,7 +92,7 @@ Types.cs
 
 texts of error contexts are not counted
 Values.cs
-< inst.Tasks.Store.Take(Bytes, "error contexts");
+< inst.Tasks.Store.Charge(Bytes, "error contexts");
 > ;
 
 arguments of calls that wait are not counted

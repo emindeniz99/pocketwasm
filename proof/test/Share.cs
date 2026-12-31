@@ -62,7 +62,7 @@ static class Share
                             throw new InvalidOperationException("the game has an error");
                         if (random.Next(3) == 0)
                             return answer;
-                        of.Asks[k] = c.Wait();
+                        of.Asks[k] = c.Later();
                         of.IsHere[k] = random.Next(5) == 0;
                         if (of.IsHere[k])
                             of.Asks[k].Done(answer);

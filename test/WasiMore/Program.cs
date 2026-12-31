@@ -91,7 +91,7 @@ static class Program
             "saved and loaded"
         );
         string small = second.Load("no") + " " + second.Count;
-        second.MostKeys = 2;
+        second.MaxKeys = 2;
         Same(small + " " + second.Load(text) + " " + second.Count, "False 3 False 3", "a wrong text changes nothing");
         var random = new Random(1);
         for (int i = 0; i < 2000; i++)
@@ -124,7 +124,7 @@ static class Program
             imports,
             new Dictionary<string, WasiValues>
             {
-                ["small"] = new WasiValues { MostKeys = 3, MostBytes = 1000 },
+                ["small"] = new WasiValues { MaxKeys = 3, MaxBytes = 1000 },
                 ["fixed"] = fixedOne,
             }
         );

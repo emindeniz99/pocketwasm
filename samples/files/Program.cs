@@ -24,7 +24,7 @@ static class Program
                 Files = files,
                 Arguments = ("scores " + round).Split(' '),
                 Folder = folder, // all that the program sees
-                MostBytes = 100000, // all that it may fill
+                MaxBytes = 100000, // all that it may fill
                 Write = (stream, bytes) => said += Encoding.UTF8.GetString(bytes),
             };
             int code = Services.Run(

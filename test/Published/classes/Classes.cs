@@ -80,7 +80,7 @@ static class Program
             var http = new WasiHttp(new HttpRules { Hosts = new[] { "example.com" } }, (q, answer) =>
             {
                 if (!isLate)
-                    answer(new HttpAnswer { Status = 200, Body = Encoding.UTF8.GetBytes("<p>hello</p>") });
+                    answer(new WasiResponse { Status = 200, Body = Encoding.UTF8.GetBytes("<p>hello</p>") });
             });
             Imports imports = http.AddTo(
                 new Services

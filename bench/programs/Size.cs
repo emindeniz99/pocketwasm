@@ -37,7 +37,7 @@ static class Program
 #if SAVED_START
 		Instance instance = new SavedStart(a[0], 3).Start(module, imports, () => new Store(new Limits { Fuel = 1000000 }), x => x.Call("start"));
 #elif SNAPSHOT
-		var instance = Instance.Continue(new Instance(module, imports).Save(), module, imports, new Store(new Limits { Fuel = 1000000 }));
+		var instance = Instance.FromState(new Instance(module, imports).Save(), module, imports, new Store(new Limits { Fuel = 1000000 }));
 #else
 		var instance = new Instance(module, imports, new Store(new Limits { Fuel = 1000000 }));
 #endif

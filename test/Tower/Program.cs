@@ -50,12 +50,12 @@ static class Tower
 
     static int Main(string[] a)
     {
-        ScriptHost js = new ScriptHost().Give(game);
+        ScriptHost js = new ScriptHost().Add(game);
         var module = new Module(File.ReadAllBytes(a[0]));
         Imports imports = new Wasi().AddTo(js.AddTo(new Imports()), module);
         var instance = new Instance(module, imports);
         instance.Call("_initialize");
-        js.First(instance);
+        js.Start(instance);
         Want("JavaScript", js, "game.log('left ' + game.pay(1))", "left 99", 99);
 
         // Fengari looks for the names of a browser.

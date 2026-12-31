@@ -36,7 +36,7 @@ static class Program
         Imports imports = new Wasi().AddTo(shop.AddTo(new Imports(), host), module);
         store = store ?? new Store(new Limits { Fuel = 50000000, Bytes = 32 << 20 });
         if (state != null)
-            return Instance.Continue(state, module, imports, store);
+            return Instance.FromState(state, module, imports, store);
         var p = new Instance(module, imports, store);
         p.Call("_initialize");
         return p;
@@ -173,7 +173,7 @@ static class Program
     {
         var module = new Module(Bytes("shop1"));
         var shop = new Shop();
-        var host = new GuestHost { MostObjects = 50 };
+        var host = new GuestHost { MaxObjects = 50 };
         Instance p = Plugin(module, shop, host);
         string end = End(() =>
         {
@@ -294,7 +294,7 @@ static class Program
             string of = lua ? ", lua" : ", js";
             shop = new Shop();
             Hero old = shop.Chief;
-            var s = new ScriptHost().Give(shop);
+            var s = new ScriptHost().Add(shop);
             var engine = new Module(Bytes(lua ? "lua" : "quickjs"));
             var i = new Instance(
                 engine,
@@ -303,13 +303,13 @@ static class Program
             );
             if (engine.ExportNames.Contains("_initialize"))
                 i.Call("_initialize");
-            s.First(i);
+            s.Start(i);
             s.Run(
                 lua
                     ? "kept = shop.boss() function hp() return kept.hp end"
                     : "var kept = shop.boss(); function hp() { return kept.hp }"
             );
-            s.Remember();
+            s.Checkpoint();
             old.IsGone = true;
             end = End(() => s.Call("hp"));
             t.Check("a script with a destroyed boss" + of, end.Contains("destroyed"), end);
@@ -383,7 +383,7 @@ static class Program
         End(() => d.Restore(state));
         t.Same("another instance with the same globals", says(e) + says(d), eight + eight);
         // With the values of before it comes back.
-        t.Same("Continue in a new store", says(Instance.Continue(state, module, game(three, 5), three)), five);
+        t.Same("Continue in a new store", says(Instance.FromState(state, module, game(three, 5), three)), five);
         // A state that ends in the middle: whatever stands in the globals then, the code has the same.
         var four = new Store();
         Instance g = new Instance(module, game(four, 10), four);

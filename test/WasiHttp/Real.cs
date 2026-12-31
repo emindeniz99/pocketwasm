@@ -13,7 +13,7 @@ using WasmCore;
 
 static partial class Program
 {
-    static string Serve(out Action<HttpRequest, Action<HttpAnswer>> send)
+    static string Serve(out Action<WasiRequest, Action<WasiResponse>> send)
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
@@ -41,7 +41,7 @@ static partial class Program
         return "http://127.0.0.1:" + ((IPEndPoint)listener.LocalEndpoint).Port;
     }
 
-    static async Task Ask(HttpClient client, HttpRequest q, Action<HttpAnswer> answer)
+    static async Task Ask(HttpClient client, WasiRequest q, Action<WasiResponse> answer)
     {
         try
         {
@@ -70,10 +70,10 @@ static partial class Program
             var body = new MemoryStream();
             var part = new byte[16384];
             using Stream from = await got.Content.ReadAsStreamAsync(stop.Token);
-            for (int n; body.Length <= q.MostBytes && (n = await from.ReadAsync(part, stop.Token)) > 0; )
+            for (int n; body.Length <= q.MaxBytes && (n = await from.ReadAsync(part, stop.Token)) > 0; )
                 body.Write(part, 0, n);
             answer(
-                new HttpAnswer
+                new WasiResponse
                 {
                     Status = (int)got.StatusCode,
                     Headers = headers.ToArray(),
@@ -83,12 +83,12 @@ static partial class Program
         }
         catch (OperationCanceledException)
         {
-            answer(new HttpAnswer { Error = HttpError.Timeout });
+            answer(new WasiResponse { Error = HttpError.Timeout });
         }
         catch (HttpRequestException e)
         {
             answer(
-                new HttpAnswer
+                new WasiResponse
                 {
                     Error = e.HttpRequestError switch
                     {
@@ -140,7 +140,7 @@ static partial class Program
             }
             var body = new byte[length];
             s.ReadExactly(body);
-            HttpAnswer r = Server(first[0], first[1], headers.ToArray(), body, out int milliseconds);
+            WasiResponse r = Server(first[0], first[1], headers.ToArray(), body, out int milliseconds);
             Thread.Sleep(milliseconds);
             var said = new StringBuilder(
                 "HTTP/1.1 " + r.Status + " X\r\nConnection: close\r\nContent-Length: " + r.Body.Length

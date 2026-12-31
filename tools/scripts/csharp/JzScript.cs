@@ -116,14 +116,14 @@ namespace WasmCore.Scripts
 
         static readonly char[] vectors = { 'v', 'r', 'e' };
 
-        public override long MostSteps
+        public override long MaxSteps
         {
             get { return limits.Fuel; }
         }
 
-        public override bool Prepare(double milliseconds = double.MaxValue)
+        public override bool WarmUp(double milliseconds = double.MaxValue)
         {
-            return wasm.Prepare(milliseconds);
+            return wasm.WarmUp(milliseconds);
         }
 
         // Each call from C# has all the steps again.
@@ -347,7 +347,7 @@ namespace WasmCore.Scripts
 #if !WASM_NO_PAUSE
             if (r != null && r == Asked)
             {
-                pending = c.Wait();
+                pending = c.Later();
                 return 0;
             }
 #endif

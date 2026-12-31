@@ -44,7 +44,7 @@ namespace WasmCore
 		public Imports Imports; public Memory Memory = new Memory();
 		public byte[] State;
 		public Instance(Module module, Imports imports, Store store = null) { Imports = imports; }
-		public static Instance Continue(byte[] state, Module module, Imports imports, Store store) { return new Instance(module, imports, store) { State = state }; }
+		public static Instance FromState(byte[] state, Module module, Imports imports, Store store) { return new Instance(module, imports, store) { State = state }; }
 		public byte[] Save() { return State; }
 		public Execution Begin(string name, params long[] arguments) { return new Execution { Result = arguments.Length }; }
 		public long Call(string name, params long[] arguments) { return Imports.Function(new Call()) + arguments.Length; }

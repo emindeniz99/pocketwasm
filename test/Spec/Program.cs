@@ -318,7 +318,7 @@ static class Program
             var m = new Module(File.ReadAllBytes(Path.Combine(folder, file, name)));
 #if WASM_BROWSER
             // Whatever the browser takes runs there: test/Browser.
-            if (Browser.Use(m, out string why))
+            if (Browser.TryUse(m, out string why))
                 inBrowser++;
             else if (verbose)
                 Console.WriteLine(file + ":" + line + ": not in the browser: " + why);

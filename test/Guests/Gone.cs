@@ -119,10 +119,10 @@ namespace Tests
         public static void Scripts(Language l)
         {
             var scene = new Scene();
-            ScriptHost s = new ScriptHost().Give(scene);
+            ScriptHost s = new ScriptHost().Add(scene);
             var engine = new Instance(l.Module, Play.Imports(l, s));
             Play.Begin(engine);
-            s.First(engine);
+            s.Start(engine);
             object? run(string code) => s.Run((l.Name == "Lua" && !code.Contains(" = ") ? "return " : "") + code);
             string none = l.Of("null", "nil", "None");
             run("foe = scene.find()");
@@ -193,10 +193,10 @@ namespace Tests
 #if !WASM_NO_GUEST_PLUGINS
         static Instance Start(Module module, Scene scene, byte[]? state = null)
         {
-            Imports imports = scene.AddTo(new Imports(), new GuestHost { MostObjects = 300 });
+            Imports imports = scene.AddTo(new Imports(), new GuestHost { MaxObjects = 300 });
 #if !WASM_NO_SNAPSHOTS
             if (state != null)
-                return Instance.Continue(state, module, imports);
+                return Instance.FromState(state, module, imports);
 #endif
             return new Instance(module, imports);
         }

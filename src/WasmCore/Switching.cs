@@ -287,7 +287,7 @@ namespace WasmCore
 
         void Consume(Suspended c)
         {
-            Take(-c.Bytes);
+            Charge(-c.Bytes);
             c.Bytes = c.Size = c.Calls = 0;
             c.First = null;
             c.Registers = c.High = null;
@@ -302,7 +302,7 @@ namespace WasmCore
             if (crowded || !Has(bytes))
                 Collect(used);
             int r = Outside(c);
-            Take(bytes, "a continuation");
+            Charge(bytes, "a continuation");
             Drops(bytes);
             c.Bytes += bytes;
             return r;
@@ -320,7 +320,7 @@ namespace WasmCore
             int r = Reference(next, fp + f.Frame);
             long bytes = c.Bytes;
             Consume(c);
-            Take(bytes);
+            Charge(bytes);
             next.Bytes += bytes;
             return r;
         }

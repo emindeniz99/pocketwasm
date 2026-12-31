@@ -164,7 +164,7 @@ namespace WasmCore
                 End = code.Length,
             };
             // Only now: code that is wrong, or for which the device has no memory, is gone again.
-            Store.Take(bytes);
+            Store.Charge(bytes);
             return made.Address;
         }
     }

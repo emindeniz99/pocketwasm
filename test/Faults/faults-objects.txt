@@ -422,7 +422,7 @@ NewCode.cs
 
 new code costs nothing
 NewCode.cs
-< Store.Take(bytes);
+< Store.Charge(bytes);
 > 
 
 new code counts before its function has its place
@@ -433,7 +433,7 @@ NewCode.cs
 new code that is wrong stays counted
 NewCode.cs
 < Store.Room(bytes + 128, "new code");
-> Store.Take(bytes, "new code");
+> Store.Charge(bytes, "new code");
 
 an environment names what is not there
 NewCode.cs
@@ -458,7 +458,7 @@ References.cs
 a heap that has no fuel to grow stays counted
 Heap.cs
 < Spend(size >> 4);
-> Take(more * 33 / 8); Spend(size >> 4); Take(-more * 33 / 8);
+> Charge(more * 33 / 8); Spend(size >> 4); Charge(-more * 33 / 8);
 
 an exception that is not counted stays in the list
 Exceptions.cs
@@ -482,7 +482,7 @@ Instance.cs
 
 the types of a store are not counted
 References.cs
-< if (Store != null) Store.Take(bytes);
+< if (Store != null) Store.Charge(bytes);
 > 
 
 the objects of states that come back pile up
@@ -507,8 +507,8 @@ Instance.cs
 
 a joined module is counted before a collection that can end the call
 Joiner.cs
-< store.Tidy();\n#endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");
-> #endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Take(one.Bytes, "a joined module");\n\t\t\tstore.Tidy();
+< store.Tidy();\n#endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Charge(one.Bytes, "a joined module");
+> #endif\n\t\t\tvar one = new Joined { Caller = caller, Bytes = bytes.Length * 2L };\n\t\t\tstore.Charge(one.Bytes, "a joined module");\n\t\t\tstore.Tidy();
 
 a jump of a cast does not look at the fuel
 Interpreter.cs

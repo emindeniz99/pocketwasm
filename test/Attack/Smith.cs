@@ -170,7 +170,7 @@ static class Smith
                 One =
 #if !WASM_NO_SNAPSHOTS
                     state != null
-                        ? Instance.Continue(state, module, imports, Store)
+                        ? Instance.FromState(state, module, imports, Store)
                         :
 #endif
                         new Instance(module, imports, Store);

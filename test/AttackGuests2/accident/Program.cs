@@ -36,14 +36,14 @@ static class Program
     {
         if (!modules.TryGetValue(engine, out Module module))
             modules[engine] = module = new Module(File.ReadAllBytes(Path.Combine(folder, engine + ".wasm")));
-        var scripts = new ScriptHost().Give(game);
+        var scripts = new ScriptHost().Add(game);
         var i = new Instance(
             module,
             new Wasi().AddTo(scripts.AddTo(new Imports()), module),
             new Store(new Limits { Fuel = fuel, Bytes = 64 << 20 })
         );
         i.Call("_initialize");
-        scripts.First(i);
+        scripts.Start(i);
         return scripts;
     }
 
@@ -293,14 +293,14 @@ static class Program
                     ? "hero = nil function use() return hero.hp end"
                     : "var hero = null; function use() { return hero.hp }"
             );
-            s.Remember();
+            s.Checkpoint();
             s.Run(Code("hero = game.find()"));
             t.Check(
                 name + "an endless script is stopped",
                 End(() => s.Run(lua ? "while true do end" : "for (;;) {}")).Contains("stopped")
             );
             t.Check(
-                name + "then the script has what it had at Remember",
+                name + "then the script has what it had at Checkpoint",
                 Get(() => s.Call("use")).Contains(lua ? "nil value" : "null"),
                 Get(() => s.Call("use"))
             );
@@ -312,10 +312,10 @@ static class Program
                     ? "hero = game:find() function use() return hero.hp end"
                     : "var hero = game.find(); function use() { return hero.hp }"
             );
-            s.Remember();
+            s.Checkpoint();
             s.Run("hero = " + (lua ? "nil" : "null"));
             End(() => s.Run(lua ? "while true do end" : "for (;;) {}"));
-            t.Same(name + "a hero from before Remember is there again", Get(() => s.Call("use")), "7");
+            t.Same(name + "a hero from before Checkpoint is there again", Get(() => s.Call("use")), "7");
         }
     }
 
@@ -450,7 +450,7 @@ static class Program
         Instance New(Game game, byte[] state = null)
         {
             Imports imports = game.AddTo(new Imports(), new GuestHost());
-            return state == null ? new Instance(module, imports) : Instance.Continue(state, module, imports);
+            return state == null ? new Instance(module, imports) : Instance.FromState(state, module, imports);
         }
         var ada = new Game { Ada = new Hero { Hp = 100 } };
         Instance i = New(ada);

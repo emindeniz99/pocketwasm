@@ -80,7 +80,7 @@ static class Program
         Func<bool> isOnTheWay = () =>
             Scene.All.OfType<WasmBehaviour>().Any(b => starting.GetValue(b) != null || away.GetValue(b) != null);
         foreach (WasmBehaviour b in Scene.All.OfType<WasmBehaviour>())
-            b.StartMilliseconds = spread;
+            b.StartMillisecondsPerFrame = spread;
         Scene.Frame();
         var watch = Stopwatch.StartNew();
         while (isOnTheWay())
@@ -407,11 +407,11 @@ static class Program
         );
 #endif
         WasmBehaviour small = Make("test");
-        small.Megabytes = 0;
+        small.MemoryMegabytes = 0;
         Frames(1);
         Is(
             "too little memory names the field",
-            Lines().EndsWith(Field(". Limits.Bytes is Megabytes of the component")),
+            Lines().EndsWith(Field(". Limits.Bytes is Memory Megabytes of the component")),
             true
         );
         small = Make("test");
@@ -533,14 +533,14 @@ static class Program
         Is("after a million steps, not those of a call", rounds > 50000 && rounds <= 1000000 ? "" : rounds + "", "");
 #endif
         b = Make("test");
-        b.Megabytes = 4;
+        b.MemoryMegabytes = 4;
         Frames(1);
         long most = 0;
         while (b.Call("grow", 1) != -1 && most < 1000)
             most++;
         Is("memory ends at 4 MB", most > 50 && most < 64, true);
         b = Make("test");
-        b.Megabytes = 0;
+        b.MemoryMegabytes = 0;
         Frames(1);
         Is("no memory at all", Lines().StartsWith("Error: WebAssembly: test: could not start it: Limit: "), true);
     }
@@ -692,7 +692,7 @@ static class Program
         UnityWebRequest.Slow = true;
         UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[50000000];
         b = From(WasmSource.Url, "https://example.com/large.wasm");
-        b.MostMegabytes = 3;
+        b.MaxDownloadMegabytes = 3;
         int frames = 0;
         while (b.Error == null && frames < 100)
         {
@@ -1345,15 +1345,15 @@ static class Program
         Func<int, bool, string, string> ask = (code, isDown, value) =>
         {
             (UnityWebRequest.Code, UnityWebRequest.IsDown) = (code, isDown);
-            HttpAnswer came = null;
+            WasiResponse came = null;
             net.Send(
-                new HttpRequest
+                new WasiRequest
                 {
                     Method = "POST",
                     Url = "https://api.example.com/" + (code == 404 ? "none" : "gold"),
                     Headers = new[] { "x-a", value, "x-none", "" },
                     Body = new byte[] { 65, 66 },
-                    MostBytes = code == 201 ? 3 : 100,
+                    MaxBytes = code == 201 ? 3 : 100,
                     Seconds = 0.2,
                 },
                 x => came = x
@@ -1401,7 +1401,7 @@ static class Program
         // An address that the rules take and Unity does not: an exception here would come out of the call of the module.
         HttpError odd = HttpError.None;
         net.Send(
-            new HttpRequest
+            new WasiRequest
             {
                 Method = "GET",
                 Url = "https://[:::]/",
@@ -1418,12 +1418,12 @@ static class Program
         // The same for a request of a game's own C#: Stop ends it, and it answers.
         UnityWebRequest.Slow = true;
         UnityWebRequest.Server["https://api.example.com/gold"] = new byte[9000000];
-        var long_ = new HttpRequest
+        var long_ = new WasiRequest
         {
             Method = "GET",
             Url = "https://api.example.com/gold",
             Headers = new string[0],
-            MostBytes = 9000000,
+            MaxBytes = 9000000,
             Seconds = 30,
         };
         odd = HttpError.None;
@@ -1575,7 +1575,7 @@ static class Program
         Frames(5);
         byte[] state = b.Instance.Save();
         b = Make("test", "frame");
-        b.Make = (module, imports, store) => Instance.Continue(state, module, imports, store);
+        b.Make = (module, imports, store) => Instance.FromState(state, module, imports, store);
         Frames(2);
         Is("goes on from a saved state", b.Call("begun") + " " + b.Call("frames"), "101 7");
 #endif
@@ -1882,9 +1882,9 @@ static class Program
 #if WASM_NO_SNAPSHOTS || WASM_NO_SAVED_START
         const string never =
             "Warning: WebAssembly: program: saved starts are not in this game, so it begins from the front each time. Project Settings > WebAssembly has the tick \"Saved starts\"";
-        Is("a saved start of nothing", saves.WasSaved + Lines(), "False" + Field(never));
+        Is("a saved start of nothing", saves.WasRestored + Lines(), "False" + Field(never));
 #else
-        Is("a saved start of nothing", saves.WasSaved + Lines(), "False");
+        Is("a saved start of nothing", saves.WasRestored + Lines(), "False");
 #endif
         WasmBehaviour.Create(new GameObject(), Asset("names")).StartFunction = "none";
         Frames(1);
@@ -1992,7 +1992,7 @@ static class Program
         Pending asks = null;
         one.Imports.Add("game", "ask", ":i", c =>
         {
-            asks = c.Wait();
+            asks = c.Later();
             return 0;
         });
         Frames(2);
@@ -2011,7 +2011,7 @@ static class Program
             WasmBehaviour b = Make("calls", frame);
             b.Imports.Add("game", "ask", ":i", c =>
             {
-                asked = c.Wait();
+                asked = c.Later();
                 return 0;
             });
             b.MillisecondsPerFrame = 1000;
@@ -2212,7 +2212,7 @@ static class Program
             Scene.Clear();
             Lines();
             WasmBehaviour b = Make("slow", "frame", start);
-            b.StartMilliseconds = milliseconds;
+            b.StartMillisecondsPerFrame = milliseconds;
             b.Imports.Add("game", "ask", ":i", c => 0);
             return b;
         };
@@ -2270,7 +2270,7 @@ static class Program
         Pending asks = null;
         one.Imports.Add("game", "ask", ":i", c =>
         {
-            asks = c.Wait();
+            asks = c.Later();
             return 0;
         });
         until(() => asks != null);
@@ -2328,7 +2328,7 @@ static class Program
             int steps = 0;
             started = 0;
             b.Started += x => started++;
-            b.Starts = (x, left) =>
+            b.StartStep = (x, left) =>
             {
                 Is("the time of a frame", milliseconds == 0 ? left > 1e9 : left < 0.21, "True");
                 x.Call("frame");
@@ -2462,7 +2462,7 @@ static class Program
                 var s = b.gameObject.AddComponent<WasmSavedStart>();
                 s.FileName = milliseconds == 0 ? "at-once" : "slowly";
                 int steps = 0;
-                b.Starts = (x, left) =>
+                b.StartStep = (x, left) =>
                 {
                     Is("nothing is saved before", Directory.GetFiles("cache", "wasm-" + s.FileName + ".*").Length, 0);
                     Is("its time", left < 0.21 || milliseconds == 0 && left > 1e9, "True");
@@ -2472,7 +2472,7 @@ static class Program
                 goes(b);
                 Is(
                     "a start that goes on in C#, " + milliseconds + " " + i,
-                    s.WasSaved + " " + steps + " " + (b.Call("count") - steps) + Lines(),
+                    s.WasRestored + " " + steps + " " + (b.Call("count") - steps) + Lines(),
                     i == 0
                         ? "False " + (milliseconds == 0 ? 1 : 3) + " 1101"
                         : "True 0 " + (1101 + (milliseconds == 0 ? 1 : 3))
@@ -2484,7 +2484,7 @@ static class Program
             WasmBehaviour b = slow("start", 0.2f);
             b.gameObject.AddComponent<WasmSavedStart>().FileName = how;
             int steps = 0;
-            b.Starts = (x, left) =>
+            b.StartStep = (x, left) =>
             {
                 if (++steps == 2 && how == "fails")
                     throw new InvalidCastException("mine");
@@ -2531,7 +2531,7 @@ static class Program
                         Frames(1);
                         System.Threading.Thread.Sleep(5);
                     }
-                    (b.Asset, b.StartFunction, b.StartMilliseconds) = (Asset("test"), "", milliseconds);
+                    (b.Asset, b.StartFunction, b.StartMillisecondsPerFrame) = (Asset("test"), "", milliseconds);
                     for (int i = 0; i < loads; i++)
                         b.Load();
                     goes(b);
@@ -2583,7 +2583,7 @@ static class Program
         WasmBehaviour behaviour = Make("test", "frame", "start");
         behaviour.Make = (module, imports, store) =>
         {
-            if (!Browser.Use(module, out string why))
+            if (!Browser.TryUse(module, out string why))
                 Debug.Log("interpreted: " + why);
             var instance = new Instance(module, imports, store);
             if (instance.Export("_initialize") is Function start)
@@ -2626,7 +2626,7 @@ static class Program
             };
             firsts = 0;
             Frames(3);
-            return b.Call("begun") + " " + b.Call("frames") + " " + firsts + " " + s.WasSaved + Lines();
+            return b.Call("begun") + " " + b.Call("frames") + " " + firsts + " " + s.WasRestored + Lines();
         };
         // Two calls of the first part, and three frames.
         const string first = "101 5 1 False";
@@ -2638,7 +2638,7 @@ static class Program
         string file = Directory.GetFiles("cache", "wasm-test.first.*").Single();
         File.WriteAllBytes(file, File.ReadAllBytes(file).SkipLast(9).ToArray());
         Is("a file that is cut off", start(2, "") + "," + start(2, ""), first + "," + on);
-        // What looks at a state can refuse it, as ScriptHost.Use does after an update of the app.
+        // What looks at a state can refuse it, as ScriptHost.StartRestored does after an update of the app.
         foreach (bool isRight in new[] { true, false, true })
         {
             WasmBehaviour b = Make("test", "frame");
@@ -2646,7 +2646,7 @@ static class Program
             s.FileName = "looked";
             s.First = x => x.Call("frame");
             int looks = 0;
-            s.Again = x =>
+            s.Restored = x =>
             {
                 looks++;
                 if (!isRight)
@@ -2656,7 +2656,7 @@ static class Program
             Frames(1);
             Is(
                 "a state that somebody looks at, " + isRight,
-                s.WasSaved + " " + looks + Lines(),
+                s.WasRestored + " " + looks + Lines(),
                 (there && isRight) + " " + (there ? 1 : 0)
             );
         }
@@ -2761,9 +2761,9 @@ static class Program
             {
                 (
                     WasmSource.Asset,
-                    "Place PublicKey SignedName LowestVersion HighestVersion TimeoutSeconds MostMegabytes"
+                    "Place PublicKey SignedName LowestVersion HighestVersion TimeoutSeconds MaxDownloadMegabytes"
                 ),
-                (WasmSource.File, "Asset TimeoutSeconds MostMegabytes"),
+                (WasmSource.File, "Asset TimeoutSeconds MaxDownloadMegabytes"),
                 (WasmSource.Url, "Asset"),
             }
         )

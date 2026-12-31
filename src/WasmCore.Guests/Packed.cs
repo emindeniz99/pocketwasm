@@ -122,8 +122,8 @@ namespace WasmCore.Generated
         /// <summary>What a value of the guest takes in C#.</summary>
         void Take(long bytes)
         {
-            if ((taken += bytes) > scripts.MostBytes)
-                throw new WrongValue("the arguments take more than " + scripts.MostBytes + " bytes");
+            if ((taken += bytes) > scripts.MaxBytes)
+                throw new WrongValue("the arguments take more than " + scripts.MaxBytes + " bytes");
         }
 
         /// <summary>The next argument begins.</summary>

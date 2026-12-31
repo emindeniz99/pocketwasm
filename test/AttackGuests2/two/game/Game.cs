@@ -67,14 +67,14 @@ static class Program
         foreach (bool lua in new[] { false, true })
         {
             var module = new Module(File.ReadAllBytes(Path.Combine(a[0], lua ? "lua.wasm" : "quickjs.wasm")));
-            var s = new ScriptHost().Give(new Game()).Give(new Root());
+            var s = new ScriptHost().Add(new Game()).Add(new Root());
             Imports imports = s.AddTo(new Imports());
             if (!lua)
                 new Wasi().AddTo(imports, module);
             var engine = new Instance(module, imports);
             if (module.ExportNames.Contains("_initialize"))
                 engine.Call("_initialize");
-            s.First(engine);
+            s.Start(engine);
             int number = 0;
             void Same(string js, string code, string want)
             {

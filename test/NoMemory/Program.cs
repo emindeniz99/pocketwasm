@@ -181,7 +181,7 @@ static class Program
         yield return ("continue", () =>
         {
             if (w.Saved != null)
-                Instance.Continue(w.Saved, w.Made[0].Module, w.Imports, w.Store);
+                Instance.FromState(w.Saved, w.Made[0].Module, w.Imports, w.Store);
             return "";
         });
     }
@@ -214,7 +214,7 @@ static class Program
     {
         string first = e.StackTrace.Split('\n').First(l => !l.Contains(" Gate.") && !l.Contains(".Writer."));
         return first.Contains(".Save()")
-            || first.Contains(".Continue(")
+            || first.Contains(".FromState(")
             || first.Contains(".Module..ctor(")
             || first.Contains(".TypeList..ctor(")
             || first.Contains(".Instance..ctor(")

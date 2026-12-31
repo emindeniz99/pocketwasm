@@ -891,12 +891,12 @@ static class Tests
     static void ScriptCalls(byte[] quickjs)
     {
         var calls = new LastCalls("shop.login");
-        var scripts = new ScriptHost().Give(new Shop());
+        var scripts = new ScriptHost().Add(new Shop());
         Imports imports = scripts.AddTo(new Imports());
         imports.Each(calls.Each);
         var engine = new Instance(new WasmCore.Module(quickjs), imports);
         engine.Call("_initialize");
-        scripts.First(engine);
+        scripts.Start(engine);
         try
         {
             scripts.Run(

@@ -72,7 +72,7 @@ static partial class Program
     static string Uses(string at, int names, Action<string> say = null)
     {
         var s = For(at);
-        s.MostBytes = 1L << 32;
+        s.MaxBytes = 1L << 32;
         string last = "";
         long since = Worked();
         string slow = null;
@@ -327,7 +327,7 @@ static partial class Program
             foreach (string list in new[] { "files.1", "files.2" })
                 File.WriteAllBytes(Path.Combine(at, list), Many(5000, 'x'));
             var s = For(at);
-            s.MostBytes = 1L << 32;
+            s.MaxBytes = 1L << 32;
             string end = End(() => s.WriteFile("new", T("x")));
             s.Close();
             long aside = new FileInfo(Path.Combine(at, "files.0.damaged")).Length;

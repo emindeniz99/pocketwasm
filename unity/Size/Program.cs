@@ -94,13 +94,13 @@ static class Program
             });
 #if WASM_BROWSER
             var file = new Module(new byte[8]);
-            if (!Browser.Use(file, out string why))
+            if (!Browser.TryUse(file, out string why))
                 Debug.Log(why);
 #endif
             b.Started += x => Debug.Log(x.Call("add", 2, 3));
 #if !WASM_NO_SNAPSHOTS
             b.Make = (module, imports, store) =>
-                Instance.Continue(new Instance(module, imports).Save(), module, imports, store);
+                Instance.FromState(new Instance(module, imports).Save(), module, imports, store);
 #endif
 #endif
             Use(new Module(new byte[8]), new Imports());
@@ -160,8 +160,8 @@ static class Program
         host.Update();
 #endif
 #if !WASM_NO_GUEST_SCRIPTS
-        ScriptHost scripts = new ScriptHost().Give(game);
-        scripts.First(new Instance(module, scripts.AddTo(imports)));
+        ScriptHost scripts = new ScriptHost().Add(game);
+        scripts.Start(new Instance(module, scripts.AddTo(imports)));
         scripts.Run("a");
         scripts.Call("b", game.Ada, 5);
         scripts.Update();

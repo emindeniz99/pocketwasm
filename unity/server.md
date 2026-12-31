@@ -31,13 +31,13 @@ public class Download : MonoBehaviour
 		plugin.FrameFunction = "update";
 		plugin.MillionSteps = 5;
 		plugin.MillionStepsPerFrame = 1;
-		plugin.Megabytes = 4;
+		plugin.MemoryMegabytes = 4;
 		plugin.Imports.Add("game", "show", "iif:", c => { Debug.Log(c.Text(0) + ": " + c.Float(2)); return 0; });
 	}
 }
 ```
 
-A download ends in an error after *Timeout Seconds*, 60 at first, or above *Most Megabytes*, 16 at first. It ends without a word when its object goes, such as with the scene.
+A download ends in an error after *Timeout Seconds*, 60 at first, or above *Max Download Megabytes*, 16 at first. It ends without a word when its object goes, such as with the scene.
 
 **To ask again,** call `Load()` of the component, such as from a button *Try again*. It starts from the front, also after an error, and what runs then ends. After a download that failed, the component also asks once each time when the app comes back to the front.
 

@@ -55,13 +55,13 @@ static class Script
         );
         if (module.ExportNames.Contains("_initialize"))
             engine.Call("_initialize");
-        scripts.First(engine);
+        scripts.Start(engine);
         return engine;
     }
 
     static ScriptHost New(Game game, Limits limits = null)
     {
-        var scripts = new ScriptHost().Give(game);
+        var scripts = new ScriptHost().Add(game);
         Start(scripts, limits);
         return scripts;
     }
@@ -117,7 +117,7 @@ static class Script
         // A game calls onHit of each script, and this script has none.
         var game = new Game();
         ScriptHost s = New(game);
-        s.MostObjects = 500;
+        s.MaxObjects = 500;
         int before = s.Objects;
         for (int i = 0; i < 300; i++)
             End(() => s.Call("onHit", new Hero()));
@@ -302,13 +302,13 @@ static class Script
             2.0
         );
 
-        // Remember in the middle: a method of the game that a script calls when its libraries are there.
+        // Checkpoint in the middle: a method of the game that a script calls when its libraries are there.
         game = new Game();
         s = New(game, new Limits { Fuel = 50000000, Bytes = 64 << 20 });
         s.Failed += e => { };
         game.Back = n =>
         {
-            s.Remember();
+            s.Checkpoint();
             return "";
         };
         end = End(() =>
@@ -330,19 +330,19 @@ static class Script
                 one += End(s.Update);
             }
             tests.Same(
-                "a script that waits, after Remember in the middle of a call",
+                "a script that waits, after Checkpoint in the middle of a call",
                 one + string.Join("", game.Said),
                 "ab"
             );
         }
         else
             tests.Check(
-                "Remember in the middle of a call says no",
+                "Checkpoint in the middle of a call says no",
                 end.Contains("Error") || end.Contains("Exception"),
                 end
             );
 
-        // Something waited when Remember was called.
+        // Something waited when Checkpoint was called.
         game = new Game();
         s = New(game, new Limits { Fuel = 50000000, Bytes = 64 << 20 });
         s.Run(
@@ -352,12 +352,12 @@ static class Script
                 "game.say(await game.read())"
             )
         );
-        s.Remember();
+        s.Checkpoint();
         End(() => s.Run(Of("for (;;);", "while true do end", "while True: pass")));
         game.Texts[0].SetResult("it came");
         s.Update();
         tests.Same(
-            "an answer for a script from before Remember, after another one was stopped",
+            "an answer for a script from before Checkpoint, after another one was stopped",
             string.Join("", game.Said),
             "it came"
         );
@@ -561,7 +561,7 @@ static class Script
             end == "" ? Get(() => none.Run(Of("1 + 1", "return 1 + 1", "1 + 1"))) : end,
             2.0
         );
-        var empty = new ScriptHost().Give(new Empty());
+        var empty = new ScriptHost().Add(new Empty());
         end = End(() => Start(empty));
         tests.Same(
             "a class that has nothing yet",
@@ -598,7 +598,7 @@ static class Script
         // Lists of a million, both ways.
         var game = new Game();
         ScriptHost s = New(game, new Limits { Fuel = 20000000000, Bytes = 256 << 20 });
-        s.MostBytes = 64 << 20;
+        s.MaxBytes = 64 << 20;
         var clock = Stopwatch.StartNew();
         tests.Same(
             "a million numbers to C#",
@@ -633,7 +633,7 @@ static class Script
         );
         tests.Note("lists of a million: " + clock.ElapsedMilliseconds + " ms");
 
-        // What C# makes of an answer: MostBytes is the limit that the page names.
+        // What C# makes of an answer: MaxBytes is the limit that the page names.
         foreach (
             (string what, string js, string lua, string python) in new[]
             {
@@ -658,7 +658,7 @@ static class Script
             }
         )
         {
-            s.MostBytes = 16 << 20;
+            s.MaxBytes = 16 << 20;
             s.Run(
                 Of(
                     "function big() { " + js.Replace("; new", "; return new") + " }",
@@ -671,7 +671,7 @@ static class Script
             long made = Allocated.Bytes - before;
             tests.Check(
                 "what C# makes for " + what,
-                made < 4L * s.MostBytes,
+                made < 4L * s.MaxBytes,
                 (made >> 20) + " MB for a limit of 16 MB" + (got is string ? ", " + got : "")
             );
         }
@@ -679,7 +679,7 @@ static class Script
         // What an answer costs a script, when it has 1 MB.
         game.Page = new string('z', 1 << 20);
         s = New(game, new Limits { Fuel = 300000000, Bytes = 64 << 20 });
-        s.Remember();
+        s.Checkpoint();
         string end = "";
         double cost = Cost.Milliseconds(() =>
             end = End(() =>
@@ -691,7 +691,7 @@ static class Script
         // Questions without end. The game answers them all at once.
         game = new Game();
         s = New(game, new Limits { Fuel = 100000000000, Bytes = 256 << 20 });
-        s.MostQuestions = 20000;
+        s.MaxQuestions = 20000;
         s.Run(
             Of(
                 "for (let i = 0; i < 20000; i++) game.ask()",
@@ -730,7 +730,7 @@ static class Script
         // Stopped in the middle of a script that C# called from a callback, while something waits, with and without a state.
         foreach (bool remembers in new[] { true, false })
         {
-            string how = remembers ? ", with Remember" : ", without Remember";
+            string how = remembers ? ", with Checkpoint" : ", without Checkpoint";
             var game = new Game();
             ScriptHost s = New(game, new Limits { Fuel = 100000000, Bytes = 64 << 20 });
             s.Failed += e => { };
@@ -742,7 +742,7 @@ static class Script
                 )
             );
             if (remembers)
-                s.Remember();
+                s.Checkpoint();
             int held = s.Objects;
             game.Back = n => (string)s.Call("down", n);
             string end = End(() => s.Call("down", 5));
@@ -822,7 +822,7 @@ static class Script
         var game = new Game();
         ScriptHost s = New(game);
         // 50 with the quarter for those that nobody holds any more.
-        s.MostObjects = 40;
+        s.MaxObjects = 40;
         object got = Get(() =>
             s.Run(
                 "collectgarbage('stop') setmetatable({}, {__gc = function() other = game.find() end}) for i = 1, 49 do game.make() end local good, e = pcall(function() one = game.find() end) return good and tostring(other == one) or e"
@@ -951,7 +951,7 @@ static class Script
         // The collector runs a function of a script while a list of the game is read, and that one calls the game.
         var game = new Game();
         ScriptHost s = New(game);
-        s.MostObjects = 50;
+        s.MaxObjects = 50;
         s.Run(
             "import gc, weakref\nclass Litter:\n  def __del__(self): game.text('x' * 5000)\ndef litter():\n  a = Litter(); a.me = a\ndef run():\n  for i in range(300):\n    for j in range(20): litter()\n    if game.low(1) != 1 or len(game.holes(50)) != 50 or game.find() is not game.find(): return i\n  return 'good'"
         );
@@ -1053,7 +1053,7 @@ static class Script
             s = New(game = new Game(), new Limits { Fuel = 2000000000, Bytes = 64 << 20 });
             s.Failed += e => { };
             s.Run("def give(x): return x");
-            s.Remember();
+            s.Checkpoint();
             string said = Get(() => s.Run(code)) + "";
             tests.Note(code.Split('\n')[0] + ": " + said);
             tests.Same("a sum, after " + code, Get(() => s.Run("1 + 1")), 2.0);
@@ -1183,7 +1183,7 @@ static class Script
         {
             ScriptHost one = New(new Game(), new Limits { Fuel = 200000000, Bytes = 64 << 20 });
             one.Failed += e => { };
-            one.Remember();
+            one.Checkpoint();
             object got = Get(() => one.Run(code));
             // An error has more behind these words.
             string is_ = (got ?? "null") + "",
@@ -1216,7 +1216,7 @@ static class Script
         {
             ScriptHost one = New(new Game(), new Limits { Fuel = 200000000, Bytes = 64 << 20 });
             one.Failed += e => { };
-            one.Remember();
+            one.Checkpoint();
             string end = Get(() => one.Run(code)) + "";
             tests.Check(
                 "a script that ends badly: " + code,

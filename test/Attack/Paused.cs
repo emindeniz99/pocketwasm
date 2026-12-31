@@ -148,7 +148,7 @@ static class Paused
             Pending wait = null;
             try
             {
-                wait = c.Wait();
+                wait = c.Later();
             }
             catch (WasmTrap e) when (e.Message.IndexOf("compiled to C#") >= 0) { }
             if (wait != null)
@@ -160,7 +160,7 @@ static class Paused
         }
 #endif
         for (int i = 1; i < results.Length; i++)
-            c.Result(i, results[i]);
+            c.SetResult(i, results[i]);
         return results.Length > 0 ? results[0] : 0;
     }
 

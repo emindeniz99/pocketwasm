@@ -227,7 +227,7 @@ static class Program
                         Module module = Read(p[2 + i]);
 #if WASM_BROWSER
                         // The modules of "make.js alone", in the browser's own engine: test/Browser.
-                        if (Browser.Use(module, out string why))
+                        if (Browser.TryUse(module, out string why))
                             inBrowser++;
                         else if (wrong == 0)
                             Differs("seed " + seed, "the browser takes it", why);

@@ -18,7 +18,7 @@ namespace LaterTests
 
         // Whom a plugin may ask, and who answers. In a game of Unity the component does it, with the field Servers.
         readonly WasiHttp http = new WasiHttp(new HttpRules { Hosts = new[] { "later.example" } }, (request, answer) =>
-            answer(new HttpAnswer { Status = 200, Body = Encoding.UTF8.GetBytes(request.Method + " " + request.Url) })
+            answer(new WasiResponse { Status = 200, Body = Encoding.UTF8.GetBytes(request.Method + " " + request.Url) })
         );
         readonly StringBuilder said = new StringBuilder();
         readonly Stopwatch clock = Stopwatch.StartNew();
@@ -80,7 +80,7 @@ namespace LaterTests
 
         void Later(Call call, double milliseconds)
         {
-            waits.Add((clock.Elapsed.TotalMilliseconds + milliseconds, call.Wait()));
+            waits.Add((clock.Elapsed.TotalMilliseconds + milliseconds, call.Later()));
         }
 
         // The game's own functions, under a name for modules and one for components. One without a signature takes numbers of 32 and of 64 bits.

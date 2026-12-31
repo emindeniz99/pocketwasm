@@ -139,7 +139,7 @@ static class StatesPart
             string end = Tests.End(() =>
             {
                 if ((k & 1) == 0)
-                    i = Instance.Continue(state, module, imports, store);
+                    i = Instance.FromState(state, module, imports, store);
                 else
                 {
                     i = new Instance(module, imports, store);
@@ -196,7 +196,7 @@ static class StatesPart
             // A good state after the damaged one, in the same store.
             end = Tests.End(() =>
             {
-                var fresh = Instance.Continue(states[1], module, With(store), store);
+                var fresh = Instance.FromState(states[1], module, With(store), store);
                 if (fresh.Call("global", 3) != 15)
                     throw new Exception("a wrong value: " + fresh.Call("global", 3));
             });
@@ -240,7 +240,7 @@ static class StatesPart
         Instance n3 = Neighbour(s3);
         t.Same(
             "a state with less than the smallest table",
-            Tests.End(() => Instance.Continue(less, module, With(s3), s3)) + " " + ((Table)n3.Export("shared")).Length,
+            Tests.End(() => Instance.FromState(less, module, With(s3), s3)) + " " + ((Table)n3.Export("shared")).Length,
             "WasmTrap Malformed 2"
         );
         string bad = "";
@@ -358,8 +358,8 @@ static class StatesPart
                 );
                 sum = i.Call("sum", 0);
             });
-            was = saved.WasSaved;
-            not = saved.NotSaved;
+            was = saved.WasRestored;
+            not = saved.SaveError;
         };
         go(path, 1, null);
         long right = sum;

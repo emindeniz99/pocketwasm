@@ -43,7 +43,7 @@ sealed class EngineScript : Script
     }
 
     // This engine has nothing to make ahead.
-    public override bool Prepare(double milliseconds = double.MaxValue)
+    public override bool WarmUp(double milliseconds = double.MaxValue)
     {
         return true;
     }

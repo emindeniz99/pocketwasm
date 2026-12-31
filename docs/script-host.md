@@ -17,10 +17,10 @@
 ## Run and call
 
 ```csharp
-var scripts = new ScriptHost().Give(game);
+var scripts = new ScriptHost().Add(game);
 var engine = new Instance(module, scripts.AddTo(new Imports())); // the engines ask for nothing else
 engine.Call("_initialize"); // not for Python, which comes started
-scripts.First(engine);
+scripts.Start(engine);
 
 scripts.Run(File.ReadAllText("shop.lua"), "shop.lua");
 object answer = scripts.Call("onHit", hero, 5); // a global function of the script
@@ -33,25 +33,25 @@ scripts.Update(); // in each frame: answers that came
 
 ## Errors and limits
 
-**Errors.** A script's error is a `ScriptError`. Its message begins with the place, such as `shop:2:8: TypeError: not a function`, and `Calls` has the functions on the way there. *Out of memory* means the store's `Bytes`, *Megabytes* in Unity. A member that your class does not have is `undefined` in JavaScript and no error, so let [your editor](#in-an-editor) check the names. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
+**Errors.** A script's error is a `ScriptError`. Its message begins with the place, such as `shop:2:8: TypeError: not a function`, and `Calls` has the functions on the way there. *Out of memory* means the store's `Bytes`, *Memory Megabytes* in Unity. A member that your class does not have is `undefined` in JavaScript and no error, so let [your editor](#in-an-editor) check the names. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear. A script that has much to do [waits for the next frame](#a-script-that-has-much-to-do) by itself.
 
-**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Remember()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. [What comes back and what does not](#what-a-stop-takes-back). While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
+**After a limit.** A script that runs for ever is stopped at the store's `Fuel`. The engine then stands in the middle of its work, and no script can run. Call `scripts.Checkpoint()` once after your libraries are loaded, while no script runs: a stopped script takes the engine back to that moment, and the next one runs. [What comes back and what does not](#what-a-stop-takes-back). While a call of another plugin in the same store waits, the engine cannot go back. It tries again in each `Update` and before the next script, and until then each script is an error that says so. With a store of its own for the engine this never happens. A function that calls itself without end is an error that the script can catch, and needs none of this.
 
 ### What a stop takes back
 
-The engine goes back to `Remember()`, and your game does not. So this holds, for any number of stops:
+The engine goes back to `Checkpoint()`, and your game does not. So this holds, for any number of stops:
 
-- **Who waited at `Remember()` and had no answer yet still gets it,** also when it came while the engine was stopped.
-- **Each answer reaches a script once.** So no reward behind an `await` comes twice. A script that had its answer after `Remember()` stands at that `await` again, and gets an error there: *the answer to this question came before that and does not come again*. That is also so when the script was stopped right behind its answer.
+- **Who waited at `Checkpoint()` and had no answer yet still gets it,** also when it came while the engine was stopped.
+- **Each answer reaches a script once.** So no reward behind an `await` comes twice. A script that had its answer after `Checkpoint()` stands at that `await` again, and gets an error there: *the answer to this question came before that and does not come again*. That is also so when the script was stopped right behind its answer.
 - **That error comes once,** in the next `Update()` and before all answers. A script that catches it can go on, such as by asking your class how far the player is. One that does not catch it ends, and `Failed` tells you which one it was. Give nothing in such a `catch`: the script may have given its reward already.
 - **What scripts did since then is gone:** their variables, and the questions that they asked. The player may still see such a question, and the answer reaches nobody. Those scripts say nothing, for the engine does not know them any more. A `ScriptError` whose `InnerException` is a `WasmTrap` is the sign for it: start your event again.
-- **A number means the same object as before.** Scripts have the objects that they held at `Remember()`, and those that came later are free.
+- **A number means the same object as before.** Scripts have the objects that they held at `Checkpoint()`, and those that came later are free.
 
-Behind such errors `ScriptHost` calls `Remember()` by itself, so the next stop does not take the engine back in front of them. One case is left in which a script waits for ever, with the objects in its variables: it was stopped once more in the middle of that error, or while a call of another plugin in the same store waited.
+Behind such errors `ScriptHost` calls `Checkpoint()` by itself, so the next stop does not take the engine back in front of them. One case is left in which a script waits for ever, with the objects in its variables: it was stopped once more in the middle of that error, or while a call of another plugin in the same store waited.
 
-What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. The later your last `Remember()`, the less is lost: it takes less than a millisecond for JavaScript and Lua. After `Use` with a saved state nobody waits: the questions of the last start are gone.
+What your class did stays done. A script that keeps "has the reward" in a variable of its own forgets that, and gives it once more when the game calls it once more. Keep such things in C#. The later your last `Checkpoint()`, the less is lost: it takes less than a millisecond for JavaScript and Lua. After `StartRestored` with a saved state nobody waits: the questions of the last start are gone.
 
 [A model of this](../proof/README.md) was checked in every order of steps, and a test goes such ways at random in all three languages.
 
@@ -59,10 +59,10 @@ What your class did stays done. A script that keeps "has the reward" in a variab
 
 What scripts or their engine do wrong is never another exception than these two:
 
-- **`ScriptError`** out of `Run`, `Call` and `Update`: an error of a script, a stop, scripts that hold more than `MostObjects` objects of your game, also when it is your call that gives one more, and each script after a stop without `Remember()`.
-- **`WasmTrap`** out of `First` and `Use`: a file that is no script engine, or a state of another version of your game. `First` with another instance works after such a `Use`.
+- **`ScriptError`** out of `Run`, `Call` and `Update`: an error of a script, a stop, scripts that hold more than `MaxObjects` objects of your game, also when it is your call that gives one more, and each script after a stop without `Checkpoint()`.
+- **`WasmTrap`** out of `Start` and `StartRestored`: a file that is no script engine, or a state of another version of your game. `Start` with another instance works after such a `StartRestored`.
 
-An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#, such as a script before `First`.
+An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#, such as a script before `Start`.
 
 ## Answers that come later
 
@@ -80,14 +80,14 @@ For Python put `game.pyi` and `__builtins__.pyi` into the first folder of the pr
 
 ## Start over many frames
 
-QuickJS needs some 10 milliseconds on a PC to start and to run a first library, and up to 100 on a cheap phone. A player sees that as a jerk. Give `First` a time and call it in each frame, until it says true:
+QuickJS needs some 10 milliseconds on a PC to start and to run a first library, and up to 100 on a cheap phone. A player sees that as a jerk. Give `Start` a time and call it in each frame, until it says true:
 
 ```csharp
-bool isReady = scripts.First(engine, 2, library, "library.js"); // for 2 milliseconds
+bool isReady = scripts.StartFor(engine, 2, library, "library.js"); // for 2 milliseconds
 ```
 
 - **The library** is a script that belongs to the start, or `null`. A mistake in it is a `ScriptError`, and the engine runs all the same.
-- **Until it is ready** `Run`, `Call` and `Remember` are an error that says so. `Update` does no harm.
+- **Until it is ready** `Run`, `Call` and `Checkpoint` are an error that says so. `Update` does no harm.
 - **The limit** for all frames together is the store's `Fuel`.
 - **One step can take longer than you asked,** for the engine makes code of each of its functions when it is called for the first time. The largest takes a millisecond on a PC.
 - **Reading and checking the file** takes as long as the rest. `new Module(file)` can run on another thread, and with [`SavedStart`](#save-the-start) so can the state.
@@ -135,28 +135,28 @@ When your libraries take long, start them once and go on from there:
 Instance engine = new SavedStart(path, 1).Start(module, imports, () => new Store(), first =>
 {
     first.Call("_initialize"); // not for Python
-    scripts.First(first);
+    scripts.Start(first);
     scripts.Run(library, "library.js");
-}, scripts.Use);
+}, scripts.StartRestored);
 ```
 
-**Without a long frame** take its halves. `Prepare` reads the file, on another thread if you like. `Continue` gives the engine, or null at the first start, and `Keep` saves it when it is ready:
+**Without a long frame** take its halves. `Preload` reads the file, on another thread if you like. `Restore` gives the engine, or null at the first start, and `Save` saves it when it is ready:
 
 ```csharp
 var saved = new SavedStart(path, 1);
-await Task.Run(() => saved.Prepare(module, imports, () => new Store()));
-Instance engine = saved.Continue(module, imports, () => new Store(), scripts.Use);
+await Task.Run(() => saved.Preload(module, imports, () => new Store()));
+Instance engine = saved.Restore(module, imports, () => new Store(), scripts.StartRestored);
 if (engine == null)
 {
     engine = new Instance(module, imports);
     engine.Call("_initialize"); // not for Python
-    while (!scripts.First(engine, 2, library, "library.js"))
+    while (!scripts.StartFor(engine, 2, library, "library.js"))
         await NextFrame();
-    saved.Keep(engine);
+    saved.Save(engine);
 }
 ```
 
-A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.Use` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.Use(Instance.Continue(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held. Later they mean nobody: each use is a trap, for the next game goes on counting where the state ended. So save it while `host.Objects` is 0.
+A script knows each member of your classes by a number, and these numbers are in the saved state. When the next version of your game has other members, `scripts.StartRestored` refuses the state and the start runs anew. You have to raise the number of `SavedStart` only for a new library. The same holds for a state of `engine.Save()` that you keep yourself: `scripts.StartRestored(Instance.FromState(state, module, imports))` ends in a `WasmTrap` then. A compiled plugin finds the functions of the game by their names. Its state has the numbers of the objects that it held. Later they mean nobody: each use is a trap, for the next game goes on counting where the state ended. So save it while `host.Objects` is 0.
 
 ## The three engines
 

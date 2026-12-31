@@ -25,7 +25,7 @@ namespace WasmCore.Converted
         public byte[] Result { get; private set; }
 
         /// <summary>The most steps for one component. The constructor sets it by the size of the files: real ones take 10 to 90 for each byte, and may take 500.</summary>
-        public long MostSteps = 20000000;
+        public long MaxSteps = 20000000;
 
         /// <summary>For a game that knows the functions of the component and their types when it is built: the module looks like one that never was a component, and <see cref="ComponentInstance"/> does not take it. Use <see cref="Result"/> then.</summary>
         public bool IsKnown;
@@ -37,7 +37,7 @@ namespace WasmCore.Converted
             this.tool = tool;
             this.files = files;
             foreach (byte[] file in files)
-                MostSteps += 500L * file.Length;
+                MaxSteps += 500L * file.Length;
         }
 
         /// <summary>Goes on for about so many milliseconds, and says whether it is done.</summary>
@@ -63,7 +63,7 @@ namespace WasmCore.Converted
                 var watch = Stopwatch.StartNew();
                 while (!join.Run(slice))
                 {
-                    if ((steps += slice) > MostSteps)
+                    if ((steps += slice) > MaxSteps)
                         throw new WasmTrap(TrapKind.Limit, "the component takes too long to become a module");
                     if (watch.Elapsed.TotalMilliseconds >= milliseconds)
                         return false;

@@ -478,11 +478,11 @@ globals()['pass'] = pass_",
             if (!File.Exists(file))
                 continue;
             var module = new Module(File.ReadAllBytes(file));
-            var scripts = new ScriptHost().Give(border);
+            var scripts = new ScriptHost().Add(border);
             var instance = new Instance(module, new Wasi().AddTo(scripts.AddTo(new Imports()), module));
             if (instance.Export("_initialize") != null)
                 instance.Call("_initialize");
-            scripts.First(instance);
+            scripts.Start(instance);
             scripts.Run(engine == "lua" ? Lua : engine == "python" ? Python : JavaScript);
             foreach (string name in new[] { "empty", "number", "text", "rows", "pass", "property", "write", "json_number", "json_text", "json_rows", "json_pass" })
                 if (engine == "quickjs" || !name.StartsWith("json"))

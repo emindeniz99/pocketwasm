@@ -76,11 +76,11 @@ static class Program
         var watch = Stopwatch.StartNew();
         var game = new Game { Out = to };
         var module = new Module(file);
-        var scripts = new ScriptHost().Give(game);
+        var scripts = new ScriptHost().Add(game);
         var store = new Store(new Limits { Fuel = 50_000_000, Bytes = 32 << 20 });
         var engine = new Instance(module, scripts.AddTo(new Imports()), store);
         engine.Call("_initialize");
-        scripts.First(engine);
+        scripts.Start(engine);
         scripts.Run(Encoding.UTF8.GetString(Bytes("shop.js")), "shop.js");
         double ready = watch.Elapsed.TotalMilliseconds;
         for (int visit = 0; visit < 2; visit++)

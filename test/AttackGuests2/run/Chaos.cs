@@ -164,7 +164,7 @@ static class Chaos
             : Js;
         var game = new Game();
         ScriptHost s = Script.New(game, l, out Instance engine, new Limits { Fuel = 30000000, Bytes = 64 << 20 });
-        s.MostObjects = 2000;
+        s.MaxObjects = 2000;
         s.Printed += t => { };
         s.Failed += e => { };
         s.Run(
@@ -250,7 +250,7 @@ static class Chaos
                 Do();
                 if (goesBack && i % 50 == 20)
                 {
-                    s.Remember();
+                    s.Checkpoint();
                     left = s.Objects;
                 }
                 if (goesBack && i % 50 == 45)

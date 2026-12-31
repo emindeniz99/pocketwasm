@@ -46,7 +46,7 @@ public class ShopScripts : MonoBehaviour
     void Awake()
     {
         Shop = new ShopGame();
-        Scripts = new ScriptHost().Give(Shop);
+        Scripts = new ScriptHost().Add(Shop);
         var engine = GetComponent<WasmBehaviour>();
         Scripts.AddTo(engine.Imports);
         engine.Started += Begin;
@@ -54,8 +54,8 @@ public class ShopScripts : MonoBehaviour
 
     void Begin(WasmBehaviour engine)
     {
-        Scripts.First(engine.Instance);
-        Scripts.Remember();
+        Scripts.Start(engine.Instance);
+        Scripts.Checkpoint();
         Scripts.Run(Text, "shop.js");
     }
 
@@ -286,7 +286,7 @@ static class Program
                 ("Million Steps Per Frame 0", b => b.MillionStepsPerFrame = 0),
                 ("Million Steps Per Frame -1", b => b.MillionStepsPerFrame = -1),
                 ("Milliseconds Per Frame 0", b => b.MillisecondsPerFrame = 0),
-                ("Megabytes 0", b => b.Megabytes = 0),
+                ("Megabytes 0", b => b.MemoryMegabytes = 0),
                 ("Lines Per Frame 0", b => b.LinesPerFrame = 0),
             }
         )
@@ -403,7 +403,7 @@ static class Program
             var game = new ShopGame();
             ScriptHost New()
             {
-                var scripts = new ScriptHost().Give(game);
+                var scripts = new ScriptHost().Add(game);
                 var module = new Module(File.ReadAllBytes(Path.Combine(engines, engine + ".wasm")), false);
                 var i = new Instance(
                     module,
@@ -412,7 +412,7 @@ static class Program
                 );
                 if (i.Export("_initialize") is Function)
                     i.Call("_initialize");
-                scripts.First(i);
+                scripts.Start(i);
                 return scripts;
             }
             ScriptHost host = New();
@@ -485,7 +485,7 @@ static class Program
             );
             b.Load();
             Frames(1);
-            t.Check("and its saved start", saved.WasSaved, "it began anew");
+            t.Check("and its saved start", saved.WasRestored, "it began anew");
             Engine.Quit();
         }
     }

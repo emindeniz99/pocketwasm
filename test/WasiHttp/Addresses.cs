@@ -129,7 +129,7 @@ static partial class Program
                 if (raw.Sent.Count == 0)
                     continue;
                 string url = raw.Sent[0].Url;
-                foreach (Action<HttpAnswer> answer in raw.Answers)
+                foreach (Action<WasiResponse> answer in raw.Answers)
                     answer(null);
                 raw.Sent.Clear();
                 raw.Answers.Clear();

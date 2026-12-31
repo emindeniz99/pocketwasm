@@ -125,7 +125,7 @@ public static class Starts
                 var one = new Instance(module, new Imports { MissingFunctionsTrap = true });
                 ReadyCode.Zero();
                 long from = Stopwatch.GetTimestamp();
-                while (!one.Prepare(1000)) { }
+                while (!one.WarmUp(1000)) { }
                 all.Add(new Round { All = Ms(from) });
             }
             double best = double.MaxValue;

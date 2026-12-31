@@ -271,7 +271,7 @@ static class Lines
             var fresh = new Store();
             string end = Misbehave.End(() =>
             {
-                Instance i = Instance.Continue(changed, m, imports(fresh), fresh);
+                Instance i = Instance.FromState(changed, m, imports(fresh), fresh);
                 i.Call("fill");
                 got = i.Call("read");
             });

@@ -19,7 +19,7 @@ faults = [
     ('Script.cs', 'else if (!game.ContainsKey(function))', 'else if (false)'),
     ('Script.cs', 'else thrown = thrown ?? e;', 'else throw e;'),
     ('Script.cs', 'if (Unhandled != null) Unhandled(e); else thrown', 'thrown'),
-    ('Script.cs', ' && Steps - steps < MostSteps', ''),
+    ('Script.cs', ' && Steps - steps < MaxSteps', ''),
     ('Script.cs', '((uint)Guid.NewGuid().GetHashCode() & 0xFFFFFFF)', '1'),
     ('Script.cs', 'l > 1L << 53 || ', ''),
     ('JzScript.cs', 'b ? True : False', 'b ? False : True'),

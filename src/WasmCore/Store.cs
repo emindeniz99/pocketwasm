@@ -105,7 +105,7 @@ namespace WasmCore
         const long MostFuel = long.MaxValue / 2;
 
         /// <summary>What <see cref="Limits.Fuel"/> gives to a call from outside.</summary>
-        public long MostSteps
+        public long MaxSteps
         {
             get { return Ints.Min(limits.Fuel, MostFuel / 2); }
         }
@@ -124,7 +124,7 @@ namespace WasmCore
         }
 
         // False when the limit does not allow it.
-        internal bool Take(long bytes)
+        internal bool Charge(long bytes)
         {
             if (!Has(bytes))
                 return false;
@@ -140,9 +140,9 @@ namespace WasmCore
         }
 
         /// <summary>Counts bytes that C# keeps for a module against <see cref="Limits.Bytes"/>, or ends in a <see cref="WasmTrap"/> that names <paramref name="what"/>. Less than 0 gives them back.</summary>
-        public void Take(long bytes, string what)
+        public void Charge(long bytes, string what)
         {
-            if (!Take(bytes))
+            if (!Charge(bytes))
                 Fail.Memory(what);
         }
 
@@ -164,7 +164,7 @@ namespace WasmCore
             long bytes = (most - deep) * 12L;
             Room(bytes, "waiting calls");
             Array.Resize(ref frames, most * 3 + 3);
-            Take(bytes);
+            Charge(bytes);
             deep = most;
         }
 
@@ -205,7 +205,7 @@ namespace WasmCore
             Room(bytes, "registers");
 #endif
             Array.Resize(ref Stack, size + Cell.Window);
-            Take(bytes);
+            Charge(bytes);
             // What is new is clean. Up to the old end nobody knows.
             if (unclean > Cell.Window)
                 unclean += size - had;
@@ -340,7 +340,7 @@ namespace WasmCore
         {
             if (!types.TryGetValue(type.Key, out FuncType known))
             {
-                Take(300 + type.Key.Length * 8L, "types");
+                Charge(300 + type.Key.Length * 8L, "types");
                 known = new FuncType(type.Params, type.Results) { Id = types.Count };
                 types.Add(type.Key, known);
             }
@@ -357,7 +357,7 @@ namespace WasmCore
             Room(128, "functions");
             if (functionCount == Functions.Length)
                 Array.Resize(ref Functions, functionCount * 2);
-            Take(128);
+            Charge(128);
             f.Address = functionCount;
             Functions[functionCount++] = f;
 #if !WASM_NO_JOIN
@@ -377,7 +377,7 @@ namespace WasmCore
 #endif
                 Array.Resize(ref Globals, globalCount * 2);
             }
-            Take(64);
+            Charge(64);
             Globals[globalCount] = value;
             return globalCount++;
         }
@@ -387,7 +387,7 @@ namespace WasmCore
             Room(64, "tables");
             if (tableCount == tables.Length)
                 Array.Resize(ref tables, tableCount * 2);
-            Take(64);
+            Charge(64);
             tables[tableCount] = table;
             return tableCount++;
         }
