@@ -1068,6 +1068,7 @@ namespace UnityEngine
     public static partial class Application
     {
         public static RuntimePlatform platform = RuntimePlatform.LinuxPlayer;
+        public static string absoluteURL = "";
         public static int targetFrameRate = -1;
     }
 
