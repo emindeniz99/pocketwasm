@@ -1,14 +1,15 @@
-// The editor for the script. What it proposes and says comes from TypeScript, which runs in tools.js and knows game.d.ts.
+// The editor for the script. What it proposes and says comes from TypeScript, which runs in tools.js and knows game.d.ts. tools/page has the same editor without that.
 import { autocompletion, closeBrackets, closeBracketsKeymap, completionKeymap, pickedCompletion } from '@codemirror/autocomplete'
 import { defaultKeymap, history, historyKeymap, indentWithTab } from '@codemirror/commands'
 import { javascript } from '@codemirror/lang-javascript'
 import { bracketMatching, indentOnInput, indentUnit, syntaxHighlighting } from '@codemirror/language'
 import { lintGutter, setDiagnostics } from '@codemirror/lint'
+import { Compartment } from '@codemirror/state'
 import { EditorView, hoverTooltip, keymap, lineNumbers } from '@codemirror/view'
 import { classHighlighter } from '@lezer/highlight'
 
-/** ask({ help, script, pos }) gives what TypeScript says there. */
-export function editor(parent, label, changed, ask) {
+/** ask({ help, script, pos }) gives what TypeScript says there; without it nothing is proposed. */
+export function editor(parent, label, changed, ask, language = javascript({ typescript: true })) {
   const propose = async (context) => {
     const word = context.matchBefore(/[\w$]*/), before = context.state.sliceDoc(Math.max(0, word.from - 1), word.from)
     if (!context.explicit && word.from === word.to && !'."\''.includes(before)) return null
@@ -33,11 +34,11 @@ export function editor(parent, label, changed, ask) {
     const { text, from, to } = await ask({ help: 'what', script: view.state.doc.toString(), pos })
     return text ? { pos: from, end: to, create: () => ({ dom: Object.assign(document.createElement('div'), { textContent: text, className: 'say' }) }) } : null
   })
-  const view = new EditorView({
+  const written = new Compartment(), view = new EditorView({
     parent,
     extensions: [
-      lineNumbers(), history(), bracketMatching(), closeBrackets(), indentOnInput(), indentUnit.of('  '), lintGutter(), javascript({ typescript: true }), syntaxHighlighting(classHighlighter), hover,
-      autocompletion({ override: [propose] }), keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
+      lineNumbers(), history(), bracketMatching(), closeBrackets(), indentOnInput(), indentUnit.of('  '), lintGutter(), written.of(language), syntaxHighlighting(classHighlighter),
+      ask ? [hover, autocompletion({ override: [propose] })] : [], keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...completionKeymap, indentWithTab]),
       EditorView.contentAttributes.of({ 'aria-label': label, spellcheck: 'false' }), EditorView.updateListener.of(u => { if (u.docChanged) changed() }),
     ],
   })
@@ -45,6 +46,7 @@ export function editor(parent, label, changed, ask) {
   return {
     get text() { return view.state.doc.toString() },
     set text(insert) { view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert } }) },
+    set language(language) { view.dispatch({ effects: written.reconfigure(language) }) },
     /** Shows mistakes where they are. */
     mark(list) { view.dispatch(setDiagnostics(view.state, list.map(m => { const from = place(m), word = view.state.wordAt(from); return { from, to: word && word.from === from ? word.to : Math.min(from + 1, view.state.doc.length), severity: m.level, message: m.text } }))) },
     /** The column where the words of a line begin. */
