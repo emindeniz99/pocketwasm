@@ -158,14 +158,31 @@ namespace PocketWasm.Samples.Games
         public int Back = 0x1b2030,
             Last; // the number of the newest thing
         public List<Thing> Things = new List<Thing>();
-        public Dictionary<int, Thing> Known = new Dictionary<int, Thing>();
         public Dictionary<string, string[]> Pictures = new Dictionary<string, string[]>();
 
         public void Add(Thing t)
         {
             t.Id = ++Last;
             Things.Add(t);
-            Known.Add(t.Id, t);
+        }
+
+        /// <summary>The thing with this number, or null when it is gone or on its way out.</summary>
+        // They stand in the order of their numbers. A Dictionary of int would be 20 KB of machine code more.
+        public Thing Find(int id)
+        {
+            int from = 0,
+                to = Things.Count;
+            while (from < to)
+            {
+                int half = (from + to) / 2;
+                if (Things[half].Id < id)
+                    from = half + 1;
+                else
+                    to = half;
+            }
+            return from < Things.Count && Things[from].Id == id && !Things[from].IsLeaving && !Things[from].IsGone
+                ? Things[from]
+                : null;
         }
 
         /// <param name="actors">Only the things that are in a group.</param>
@@ -173,7 +190,6 @@ namespace PocketWasm.Samples.Games
         {
             var w = (World)MemberwiseClone();
             w.Things = new List<Thing>(Things.Count);
-            w.Known = new Dictionary<int, Thing>();
             w.Pictures = new Dictionary<string, string[]>(Pictures);
             foreach (Thing t in Things)
             {
@@ -183,7 +199,6 @@ namespace PocketWasm.Samples.Games
                 Thing copy = t.Copy();
                 copy.IsHeld = false;
                 w.Things.Add(copy);
-                w.Known.Add(copy.Id, copy);
             }
             return w;
         }

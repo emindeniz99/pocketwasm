@@ -495,6 +495,11 @@ static class Program
             Frames(60);
         }
         Is("sparks are used again", Scene.Made.Count - before < 200, true);
+        Run("stage.picture('flag', ['rrrr', 'wwww']); stage.add('flag', 0, 0, 40, 20)");
+        Frames(1);
+        Transform flag = Scene.All.OfType<SpriteRenderer>().Last(s => s.sprite?.texture.width == 4).transform;
+        // The sprite is 1 wide and half as high.
+        Is("a picture that is not square", flag.localScale.x + " " + flag.localScale.y, "40 40");
         ScriptGames.Answer look = Do("look");
         Has("the screen as text", look.text, "\"words\":\"Go\"");
         Is(
@@ -549,11 +554,14 @@ static class Program
                 all = 0,
                 steps = 0,
                 mostSteps = 0;
+            long bytes = 0;
             var times = new List<double>();
             for (int i = 0; i < 600; i++)
             {
-                long begin = Stopwatch.GetTimestamp();
+                long begin = Stopwatch.GetTimestamp(),
+                    had = GC.GetAllocatedBytesForCurrentThread();
                 Frames(1);
+                bytes += GC.GetAllocatedBytesForCurrentThread() - had;
                 times.Add((Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency);
                 long now = Calls(out long s, out int things);
                 most = Math.Max(most, now - calls);
@@ -564,6 +572,14 @@ static class Program
             }
             times.Sort();
             Calls(out _, out int count);
+            var changes = new List<double>();
+            for (int i = 0; i < 9; i++)
+            {
+                var watch = Stopwatch.StartNew();
+                Do("script", name, Text(name));
+                changes.Add(watch.Elapsed.TotalMilliseconds);
+            }
+            changes.Sort();
             Console.WriteLine(
                 name
                     + ": calls for each frame "
@@ -576,10 +592,13 @@ static class Program
                     + mostSteps
                     + "; a whole frame "
                     + times[300].ToString("0.00")
-                    + " ms, the slowest of 100 "
-                    + times[594].ToString("0.00")
-                    + "; things "
+                    + " ms in the middle; things "
                     + count
+                    + "; garbage "
+                    + bytes / 600
+                    + " bytes; a changed script holds one frame for "
+                    + changes[4].ToString("0.0")
+                    + " ms"
             );
         }
     }

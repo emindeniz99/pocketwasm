@@ -26,6 +26,7 @@ namespace PocketWasm.Samples.Games
             public string[] Rows;
             public Sprite Plain,
                 White;
+            public float High = 1; // where the sprite is 1 wide
         }
 
         const int Points = 128, // of a shape, each way
@@ -38,7 +39,7 @@ namespace PocketWasm.Samples.Games
         readonly Font font;
         readonly Dictionary<string, Look> looks = new Dictionary<string, Look>();
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
-        readonly Stack<Body> free = new Stack<Body>();
+        readonly List<object> free = new List<object>();
         readonly Body message;
         float messageTime;
 
@@ -114,7 +115,7 @@ namespace PocketWasm.Samples.Games
             {
                 var body = (Body)one;
                 body.At.SetActive(false);
-                free.Push(body);
+                free.Add(body);
             }
             stage.Bodies.Clear();
             foreach (Thing t in w.Things)
@@ -143,7 +144,14 @@ namespace PocketWasm.Samples.Games
             var body = (Body)t.Body;
             if (body == null)
             {
-                t.Body = body = free.Count > 0 ? free.Pop() : NewBody();
+                if (free.Count == 0)
+                    body = NewBody();
+                else
+                {
+                    body = (Body)free[free.Count - 1];
+                    free.RemoveAt(free.Count - 1);
+                }
+                t.Body = body;
                 body.At.SetActive(true);
             }
             Transform at = body.At.transform;
@@ -185,7 +193,7 @@ namespace PocketWasm.Samples.Games
                 return;
             }
             picture.drawMode = SpriteDrawMode.Simple;
-            picture.transform.localScale = new Vector3(width, height, 1);
+            picture.transform.localScale = new Vector3(width, height / look.High, 1);
         }
 
         void Write(Body body, string text, float size, float most, Color color, int order)
@@ -268,6 +276,7 @@ namespace PocketWasm.Samples.Games
                 look.Plain = look.White = Shape(name);
             else
             {
+                look.High = (float)rows.Length / rows[0].Length;
                 look.Plain = Drawn(rows, false);
                 look.White = Drawn(rows, true);
             }
@@ -369,8 +378,8 @@ namespace PocketWasm.Samples.Games
             };
             texture.SetPixels32(points);
             texture.Apply(true, true);
-            // A sprite is 1 wide. One that is not square is 1 high too: the thing says how large it is.
-            var sprite = Sprite.Create(
+            // 1 wide.
+            return Sprite.Create(
                 texture,
                 new Rect(0, 0, width, height),
                 new Vector2(0.5f, 0.5f),
@@ -379,7 +388,6 @@ namespace PocketWasm.Samples.Games
                 SpriteMeshType.FullRect,
                 new Vector4(border, border, border, border)
             );
-            return sprite;
         }
 
         // ---- sounds
@@ -390,11 +398,7 @@ namespace PocketWasm.Samples.Games
             if (!clips.TryGetValue(name, out AudioClip clip))
             {
                 if (clips.Count > 100)
-                {
-                    foreach (AudioClip one in clips.Values)
-                        UnityEngine.Object.Destroy(one);
-                    clips.Clear();
-                }
+                    ForgetSounds();
                 const int rate = 22050;
                 float[] wave = Wave(from, to, seconds, tone, rate);
                 clip = AudioClip.Create(name, wave.Length, 1, rate, false);
@@ -402,6 +406,13 @@ namespace PocketWasm.Samples.Games
                 clips.Add(name, clip);
             }
             speaker.PlayOneShot(clip, 0.5f);
+        }
+
+        void ForgetSounds()
+        {
+            foreach (KeyValuePair<string, AudioClip> one in clips)
+                UnityEngine.Object.Destroy(one.Value);
+            clips.Clear();
         }
 
         internal static float[] Wave(float from, float to, float seconds, Tone tone, int rate)
@@ -434,10 +445,9 @@ namespace PocketWasm.Samples.Games
 
         public void Destroy()
         {
-            foreach (Look one in looks.Values)
-                Forget(one);
-            foreach (AudioClip one in clips.Values)
-                UnityEngine.Object.Destroy(one);
+            foreach (KeyValuePair<string, Look> one in looks)
+                Forget(one.Value);
+            ForgetSounds();
             if (root != null)
                 UnityEngine.Object.Destroy(root);
         }

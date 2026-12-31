@@ -34,7 +34,7 @@ namespace PocketWasm.Samples.Games
             foreach (Thing old in World.Things)
                 if (old.Body != null)
                 {
-                    if (!old.IsGone && next.Known.TryGetValue(old.Id, out Thing now) && now.Body == null)
+                    if (!old.IsGone && next.Find(old.Id) is Thing now && now.Body == null)
                         now.Body = old.Body;
                     else
                         Bodies.Add(old.Body);
@@ -125,7 +125,6 @@ namespace PocketWasm.Samples.Games
             if (!(Find(thing) is Thing t))
                 return;
             t.IsLeaving = true;
-            World.Known.Remove(t.Id);
             if (seconds <= 0)
                 t.IsGone = true;
             else
@@ -304,7 +303,6 @@ namespace PocketWasm.Samples.Games
             t.MoveY = To(t.Y, t.Y + (float)high * 2, 0.8, Way.Smooth);
             t.MoveX = To(t.X, t.X, 0.8, Way.Smooth);
             t.IsOurs = t.IsLeaving = true;
-            World.Known.Remove(t.Id);
             t.Fades = To(1, 0, 0.8, Way.Straight);
         }
 
@@ -362,7 +360,7 @@ namespace PocketWasm.Samples.Games
         public int[] Near(double x, double y, double radius, string group)
         {
             All(group, some);
-            var far = new float[some.Count];
+            var far = new double[some.Count];
             var ids = new int[some.Count];
             int count = 0;
             foreach (Thing t in some)
@@ -372,10 +370,16 @@ namespace PocketWasm.Samples.Games
                     d = dx * dx + dy * dy;
                 if (d > radius * radius)
                     continue;
-                far[count] = (float)d;
-                ids[count++] = t.Id;
+                // Into its place. Array.Sort with two arrays would be some KB of code of .NET.
+                int at = count++;
+                for (; at > 0 && far[at - 1] > d; at--)
+                {
+                    far[at] = far[at - 1];
+                    ids[at] = ids[at - 1];
+                }
+                far[at] = d;
+                ids[at] = t.Id;
             }
-            Array.Sort(far, ids, 0, count);
             Array.Resize(ref ids, count);
             return ids;
         }
@@ -464,13 +468,12 @@ namespace PocketWasm.Samples.Games
         void Leave(Thing t, double seconds)
         {
             t.IsOurs = t.IsLeaving = true;
-            World.Known.Remove(t.Id);
             t.Scales = To(1, 0, seconds, Way.Straight);
         }
 
         internal Thing Find(int thing)
         {
-            return World.Known.TryGetValue(thing, out Thing t) ? t : null;
+            return World.Find(thing);
         }
 
         void All(string group, List<Thing> to)
@@ -692,7 +695,10 @@ namespace PocketWasm.Samples.Games
                 }
                 fromX = x;
                 fromY = y;
-                if (World.Pace > 0 && World.Things.Exists(one => one.IsSteered && !one.IsLeaving))
+                bool isSteered = false;
+                foreach (Thing one in World.Things)
+                    isSteered |= one.IsSteered && !one.IsLeaving;
+                if (World.Pace > 0 && isSteered)
                 {
                     ring = Ours("ring", x, y, 0.2f);
                     knob = Ours("circle", x, y, 0.09f);

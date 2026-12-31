@@ -8,12 +8,30 @@ ticks="$(python3 "$project/unity/parts.py" tiny);WASM_GUESTS;WASM_NO_GUEST_PLUGI
 "$project/unity/stage.sh" "$work/package" > /dev/null
 for one in CoreModule SharedInternalsModule UnityWebRequestModule TextRenderingModule AudioModule InputLegacyModule JSONSerializeModule; do cp "$UNITY/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed/UnityEngine.$one.dll" "$dll/engine/"; done
 ONLY=package TICKS="$ticks" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$work/package" "$work/csc" > /dev/null; mv "$work"/csc/player/PocketWasm*.dll "$dll/"
-of() { # NAME LEVEL DEFINES: zipped bytes. The code of the app stays whole, as in Unity below the level High
-  { echo "-define:WASM;$ticks;$3"; echo "-analyzer:$work/package/Runtime/Analyzers/PocketWasm.Guests.Generator.dll"; echo "$project/unity/Size/Program.cs"; [ "$1" = without ] || sources "$work/package/Samples~/ScriptGames" | grep -v /Checks.cs; } > "$work/$1.rsp"
-  local out; out="$(il2cpp "games-$1" "$dll" "@$work/$1.rsp" "$2")"; size_of "$out" | awk '{ print $3 + $4 }'; rm -r "${out:?}"
+# A game that has sprites, texts, sounds, a finger and saved data already, as nearly each one has. Without them the C# of Unity's own modules would count for the host.
+cat > "$work/Uses.cs" <<'C'
+using UnityEngine;
+public class Uses : MonoBehaviour
+{
+    void Update()
+    {
+        var o = new GameObject("o");
+        o.AddComponent<SpriteRenderer>().sprite = Sprite.Create(new Texture2D(2, 2), new Rect(0, 0, 2, 2), new Vector2(0, 0));
+        o.AddComponent<TextMesh>().text = JsonUtility.ToJson(this) + PlayerPrefs.GetString("a", "");
+        o.AddComponent<AudioSource>().PlayOneShot(AudioClip.Create("a", 100, 1, 22050, false), 1);
+        if (Input.GetMouseButton(0) || Input.GetKey(KeyCode.A))
+            Camera.main.orthographic = true;
+    }
 }
+C
+of() { # NAME LEVEL DEFINES FILE..: zipped bytes. The code of the app stays whole, as in Unity below the level High
+  local name="$1" level="$2" more="$3" out; shift 3
+  { echo "-define:WASM;$ticks;$more"; echo "-analyzer:$work/package/Runtime/Analyzers/PocketWasm.Guests.Generator.dll"; echo "$project/unity/Size/Program.cs"; printf '%s\n' "$@"; } > "$work/$name.rsp"
+  out="$(il2cpp "games-$name" "$dll" "@$work/$name.rsp" "$level")"; size_of "$out" | awk '{ print $3 + $4 }'; rm -r "${out:?}"
+}
+mapfile -t host < <(sources "$work/package/Samples~/ScriptGames" | grep -v /Checks.cs)
 for level in ${LEVELS:-Minimal Experimental}; do
-  a=$(of without "$level" NONE); b=$(of with "$level" NONE); c=$(of live "$level" DEVELOPMENT_BUILD)
-  echo "$level: without the host $a, with it $((b - a)) more, and with Live Link of a development build $((c - b)) more"
+  a=$(of plain "$level" NONE); b=$(of uses "$level" NONE "$work/Uses.cs"); c=$(of host "$level" NONE "$work/Uses.cs" "${host[@]}"); d=$(of live "$level" DEVELOPMENT_BUILD "$work/Uses.cs" "${host[@]}")
+  echo "$level: the C# of Unity for sprites, texts, sounds and input $((b - a)); the host $((c - b)) more; Live Link in a development build $((d - c)) more"
 done
 for one in "$project"/unity/Samples/ScriptGames/Resources/*.txt "$project"/plugins/guests/engines/*.wasm; do echo "$(basename "$one"): $(wc -c < "$one") bytes, zipped $(gzip -9c "$one" | wc -c)"; done
