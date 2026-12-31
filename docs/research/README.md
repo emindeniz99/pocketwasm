@@ -16,6 +16,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [When a whole game is made of scripts](2026-12-31-scripts-of-a-whole-game.md)
 - [The engine as one file: Java, Node and Cloudflare](2026-12-31-the-engine-as-one-file.md)
 - [The games made of scripts in a real Unity, in the browser](2026-12-31-the-games-in-a-real-unity.md)
+- [The original QuickJS, and what our changes were worth](2026-12-31-the-original-quickjs.md)
 - [The same plugin on a server: Java, Node and Cloudflare](2026-12-31-the-same-plugin-on-a-server.md)
 - [What cannot come later](2026-12-31-what-cannot-come-later.md)
 - [Windows that a server sends after the release](2026-12-31-windows-from-a-server.md)
