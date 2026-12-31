@@ -7,6 +7,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [A game that is made of scripts, and changes while you type](2026-12-31-a-game-made-of-scripts.md)
 - [A page to try PocketWasm in the browser](2026-12-31-a-page-to-try-it.md)
 - [A second look at what cannot come later](2026-12-31-a-second-look-at-later.md)
+- [A plan: one script for apps of different ages](2026-12-31-apps-of-different-ages.md)
 - [The names before the first release](2026-12-31-names-before-the-release.md)
 - [The new names and the open doors on devices](2026-12-31-new-names-and-open-doors-on-devices.md)
 - [On an iPhone](2026-12-31-on-an-iphone.md)

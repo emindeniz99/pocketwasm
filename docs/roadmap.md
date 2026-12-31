@@ -4,10 +4,13 @@ As of 2026-12-31. The order can change, and [an issue](https://github.com/eminde
 
 ## Before 0.1.0
 
-1. All checks green on GitHub.
-2. The repository becomes public.
-3. Somebody installs it from the public address as a stranger would, in Unity and in .NET.
-4. **0.1.0, for games:** the Unity package, the package for .NET as a file, the script engines. [The steps](versions.md#a-release-step-by-step).
+There is no hurry: it comes when it is good.
+
+1. **What no later version can bring into an app that players have:** windows from a server on real phones, [a question of a plugin whether the app has a function](research/2026-12-31-apps-of-different-ages.md), and large collections of scripts that start fast.
+2. [The demo](https://emindeniz99.github.io/pocketwasm/) shows what the engine is for: more games, a better editor beside them, an event with a window.
+3. All checks green on GitHub, and on a phone with Android and one with iOS.
+4. Somebody installs it from the public address as a stranger would, in Unity and in .NET.
+5. **0.1.0, for games:** the Unity package, the package for .NET as a file, the script engines. [The steps](versions.md#a-release-step-by-step).
 
 ## 0.2: the same plugins on a server
 
@@ -41,6 +44,8 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 
 - **Save, and see it in the running game,** on the phone too: [tools/live](../unity/script-games.md#change-a-game-while-it-plays) does it for the sample *Script games*, and no real phone has tried it yet.
 - **Windows from a server in a real app:** [the sample](../unity/windows.md) runs on a stand-in for Unity. [A Mac and two phones](../unity/MAC.md#windows-from-a-server) have to load the first real file, also with stripping *High*.
+- **One script for all ages of an app:** [the plan](research/2026-12-31-apps-of-different-ages.md). Type files that write themselves, that know what an old app lacks, and a check before an upload.
+- **Scripts in TypeScript,** which Unity and the tools turn into JavaScript, and perhaps the phone.
 - **A debugger for scripts:** stop at a line, look at the values, go on.
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.
