@@ -19,8 +19,10 @@ __attribute__((export_name("_start"))) void start(void)
 	unsigned long long now;
 	clock_time_get(0, 1, &now);
 	char year[4];
-	// Good enough for a greeting: a year of 365.2425 days.
-	for (int i = 3, y = 1970 + now / 31556952000000000ull; i >= 0; i--, y /= 10) year[i] = '0' + y % 10;
+	// Right until 2100, which has no 29 February.
+	int days = now / 86400000000000ull, y = 1970;
+	for (int long_one; days >= 365 + (long_one = y % 4 == 0); y++) days -= 365 + long_one;
+	for (int i = 3; i >= 0; i--, y /= 10) year[i] = '0' + y % 10;
 	Part line[] = { { "Hello from ", 11 }, { names[0], length(names[0]) }, { ", in the year ", 14 }, { year, 4 }, { "\n", 1 } };
 	fd_write(1, line, 5, &written);
 	proc_exit(0);
