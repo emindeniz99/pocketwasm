@@ -81,4 +81,4 @@ call(player, 'add_LevelUp', up);
 - **Closed from the start:** files, processes, reflection, the network, `AndroidJavaObject`, `Application.OpenURL` and `Quit`. The list keeps accidents out. It is no wall against somebody who writes plugins to harm you.
 - **Generic methods, functions with a result and new lists** are not there.
 
-No phone and no whole Unity project has run either door yet. [What was measured](research/2026-12-28-the-open-door.md)
+Both doors [ran on an Android phone and an iPad](research/2026-12-31-new-names-and-open-doors-on-devices.md), with Minimal and with High. [What was measured](research/2026-12-28-the-open-door.md)

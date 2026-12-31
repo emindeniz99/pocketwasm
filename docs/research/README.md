@@ -6,6 +6,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 - [The names before the first release](2026-12-31-names-before-the-release.md)
 - [The same script as text and compiled](2026-12-31-scripts-as-text-or-compiled.md)
+- [The new names and the open doors on devices](2026-12-31-new-names-and-open-doors-on-devices.md)
 
 ## 2026-12-29
 
