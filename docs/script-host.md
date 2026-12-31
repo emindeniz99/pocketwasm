@@ -293,7 +293,7 @@ For new scripts, for another account or another language you need no new app and
 
 **QuickJS collects all at once,** in one frame, when its memory has grown by half. It needs that only for circles, things that point at each other: 20,000 frames without them had no such moment. Lua reads as slowly and collects in small steps, 19 ms at worst.
 
-**`scripts.Collect()` does it when you say so.** Call it behind your loading screen, and after a large window closed. It puts the next one off and does not end them: a script that makes circles in each frame fills half of a small memory in seconds.
+**`scripts.Collect()` does it when you say so.** Call it behind your loading screen, and after a large window closed. It puts the next one off and does not end them: a script that makes circles in each frame fills half of a small memory in seconds. **In Lua the first one after a lot was forgotten is long:** 0.33 s on a cheap phone after 60,000 rows, where QuickJS took a millisecond, for it had collected them before. So it belongs behind the loading screen, and not on a button.
 
 **It also gives free memory back,** which the engine otherwise keeps for ever. After 60,000 rows that no script needs any more QuickJS holds 0.4 MB in place of 18, and Lua 0.3 in place of 21. `Memory.BytesHeld` of the instance falls at once, and the app's memory after some collections of C#. When a script keeps a few of the rows, nearly nothing comes back: memory goes in pages of 64 KB, and each has something in it. Python does not do this.
 
