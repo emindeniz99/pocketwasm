@@ -1,0 +1,164 @@
+// Towers: beetles walk along the way, and you build towers beside it. Tap an empty place, tap a tower to make it better.
+
+const TOWER_PRICE = 20
+const RANGE = 26
+const SHOTS_PER_SECOND = 1.4
+const BEETLE_SPEED = 13
+
+stage.view(90, 140, '#3f6b4b')
+
+stage.picture('beetle', [
+  '.k....k.',
+  '..kkkk..',
+  '.vvkvvv.',
+  'kvvkvvvk',
+  '.vvkvvv.',
+  'kvvkvvvk',
+  '.vvkvvv.',
+  '..k..k..'])
+stage.picture('tower', [
+  '.s.ss.s.',
+  '.ssssss.',
+  '.sSkkSs.',
+  '..ssss..',
+  '..sSSs..',
+  '..ssss..',
+  '.ssssss.',
+  'ssSssSss'])
+
+// The way, x and y of each corner, and the places for towers.
+const way = [-55, 45, 25, 45, 25, 15, -25, 15, -25, -15, 25, -15, 25, -45, -55, -45]
+const spots = [[8, 30], [-8, 30], [38, 30], [-38, 2], [0, 0], [38, 0], [-8, -30], [10, -30], [38, -30]]
+
+// state.towers: which spot, how good, and when it shoots again.
+function start() {
+  state = { wave: 1, gold: 45, lives: 10, left: 6, next: 2, towers: [], beetles: {} }
+}
+
+let goldText, livesText, waveText
+let places = {}            // the thing of each spot, and which spot it is
+
+function build() {
+  for (let i = 0; i + 3 < way.length; i += 2) {
+    const [x, y, toX, toY] = way.slice(i, i + 4)
+    const road = stage.add('box', (x + toX) / 2, (y + toY) / 2, Math.abs(toX - x) + 10, Math.abs(toY - y) + 10, '#c9a26b')
+    stage.layer(road, -5)
+  }
+  goldText = stage.text('', -26, 63, 7, 'yellow')
+  livesText = stage.text('', 26, 63, 7, 'red')
+  waveText = stage.text('Wave ' + state.wave, 0, 63, 6)
+  spots.forEach(([x, y], spot) => {
+    places[stage.button('', x, y, 13, 13, '#55875f')] = spot
+  })
+  state.towers.forEach(show)
+  count()
+}
+
+function count() {
+  stage.count(goldText, state.gold, 0.3, 'Gold ')
+  stage.label(livesText, 'Lives ' + state.lives)
+}
+
+let pictures = {}
+
+function show(tower) {
+  const [x, y] = spots[tower.spot]
+  stage.remove(pictures[tower.spot] || 0)
+  const id = pictures[tower.spot] = stage.add('tower', x, y + 1, 12)
+  stage.layer(id, 4)
+  stage.label(id, tower.level > 1 ? '' + tower.level : '')
+  stage.scale(id, 0.5)
+  stage.scale(id, 1, 0.3)
+}
+
+function frame(seconds) {
+  state.next -= seconds
+  if (state.left > 0 && state.next <= 0) beetle()
+  for (const tower of state.towers) {
+    tower.wait -= seconds
+    if (tower.wait <= 0) shoot(tower)
+  }
+  if (state.left === 0 && Object.keys(state.beetles).length === 0) {
+    state.wave++
+    state.left = 5 + state.wave * 2
+    state.next = 3
+    stage.label(waveText, 'Wave ' + state.wave)
+    stage.scale(waveText, 1.8)
+    stage.scale(waveText, 1, 0.6)
+    stage.sound(400, 800, 0.4)
+  }
+}
+
+function beetle() {
+  state.left--
+  state.next = Math.max(0.4, 1.4 - state.wave * 0.1)
+  const id = stage.add('beetle', way[0], way[1], 9)
+  stage.group(id, 'beetles')
+  stage.path(id, way.slice(2), BEETLE_SPEED + state.wave)    // once, for the whole way
+  state.beetles[id] = 1 + state.wave
+}
+
+function shoot(tower) {
+  const [x, y] = spots[tower.spot]
+  const target = stage.near(x, y, RANGE + tower.level * 2, 'beetles')[0]
+  // Nobody there: look again soon, and not in each frame.
+  tower.wait = target ? 1 / SHOTS_PER_SECOND : 0.15
+  if (!target) return
+  const [toX, toY] = stage.place(target)
+  const shot = stage.add('circle', x, y + 5, 3, 3, 'orange')
+  stage.move(shot, toX, toY, 0.12, 'straight')
+  stage.sound(500, 200, 0.07, 'square')
+  hurt(target, tower.level, toX, toY)
+}
+
+function hurt(id, power, x, y) {
+  stage.flash(id)
+  state.beetles[id] -= power
+  if (state.beetles[id] > 0) return
+  delete state.beetles[id]
+  stage.remove(id, 0.15)
+  stage.burst(x, y, 'violet')
+  stage.rise('+3', x, y, 'yellow')
+  stage.sound(250, 90, 0.12, 'noise')
+  state.gold += 3
+  count()
+}
+
+// The end of a way: a shot, or a beetle that got through.
+function arrived(thing) {
+  stage.remove(thing)
+  if (!state.beetles[thing]) return
+  delete state.beetles[thing]
+  state.lives--
+  stage.shake(4)
+  stage.sound(200, 60, 0.3, 'saw')
+  if (state.lives > 0) return count()
+  stage.rise('Again!', 0, 0, 'red', 14)
+  for (const id of stage.near(0, 0, 999, 'beetles')) stage.remove(id, 0.3)
+  Object.values(pictures).forEach(id => stage.remove(id, 0.3))
+  pictures = {}
+  start()
+  count()
+  stage.label(waveText, 'Wave 1')
+}
+
+function touch(what, x, y, thing) {
+  if (what === 'press' && thing in places) buildAt(places[thing])
+}
+
+function buildAt(spot) {
+  const [x, y] = spots[spot]
+  const tower = state.towers.find(t => t.spot === spot)
+  const price = TOWER_PRICE * (tower ? tower.level + 1 : 1)
+  if (state.gold < price) {
+    stage.rise('It costs ' + price, x, y + 8, 'red')
+    return
+  }
+  state.gold -= price
+  if (tower) tower.level++
+  else state.towers.push({ spot, level: 1, wait: 0 })
+  show(tower || state.towers[state.towers.length - 1])
+  stage.burst(x, y, 'white')
+  stage.sound(200, 500, 0.15, 'square')
+  count()
+}

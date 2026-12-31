@@ -1,0 +1,671 @@
+// The sample Script Games on the stand-in for Unity: each game reaches a goal, a changed script takes effect and keeps its state, errors and endless loops leave the game playing, and tools/live sends scripts from outside.
+//   games ENGINES RESOURCES        the tests. ENGINES has quickjs.wasm and lua.wasm
+//   games ENGINES RESOURCES cost   calls, steps and time for each frame of the games
+//   games ENGINES RESOURCES play ADDRESS CODE [SECONDS]   a game without a window that tools/live can talk to
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Threading.Tasks;
+using PocketWasm;
+using PocketWasm.Samples;
+using UnityEngine;
+using UnityEngine.Networking;
+using Debug = UnityEngine.Debug;
+
+static class Program
+{
+    static int bad,
+        good;
+    static string engines;
+    static readonly Dictionary<string, WasmFile> files = new Dictionary<string, WasmFile>();
+    static ScriptGames game;
+    static readonly List<string> said = new List<string>();
+
+    static void Is(string what, object got, object wanted)
+    {
+        if (Equals(got + "", wanted + ""))
+        {
+            good++;
+            return;
+        }
+        bad++;
+        Console.WriteLine("FAILED " + what + "\n  got:    " + got + "\n  wanted: " + wanted);
+    }
+
+    static void Has(string what, string text, string part)
+    {
+        Is(what, text.Contains(part, StringComparison.Ordinal) ? part : text, part);
+    }
+
+    static WasmFile Engine(string name)
+    {
+        if (!files.TryGetValue(name, out WasmFile file))
+            files[name] = file = new WasmFile { bytes = File.ReadAllBytes(Path.Combine(engines, name)) };
+        return file;
+    }
+
+    static ScriptGames New(string first)
+    {
+        Scene.Clear();
+        said.Clear();
+        PlayerPrefs.All.Clear();
+        Time.Step = 1f / 60;
+        game = new GameObject().AddComponent<ScriptGames>(g =>
+        {
+            g.JavaScript = Engine("quickjs.wasm");
+            g.Lua = Engine("lua.wasm");
+            g.Games = first == null ? new string[0] : new[] { first };
+        });
+        game.Said += (kind, text) => said.Add(kind + ": " + text);
+        Frames(1);
+        return game;
+    }
+
+    static void Frames(int count)
+    {
+        for (int i = 0; i < count; i++)
+            Scene.Frame();
+    }
+
+    static ScriptGames.Answer Do(string what, string name = "", string code = "", bool on = false)
+    {
+        return game.Do(
+            new ScriptGames.Command
+            {
+                @do = what,
+                name = name,
+                code = code,
+                on = on,
+            }
+        );
+    }
+
+    // A line in the script that plays.
+    static string Run(string code)
+    {
+        ScriptGames.Answer a = Do("run", "", code);
+        return a.ok ? a.text : "error: " + a.text;
+    }
+
+    static string Said()
+    {
+        string all = string.Join(" | ", said);
+        said.Clear();
+        return all;
+    }
+
+    // A finger from one place to another, both as the script counts.
+    static void Pull(double x, double y, double toX, double toY)
+    {
+        game.Do(
+            new ScriptGames.Command
+            {
+                @do = "touch",
+                x = (float)x,
+                y = (float)y,
+                toX = (float)toX,
+                toY = (float)toY,
+                seconds = 0.2f,
+            }
+        );
+        Frames(20);
+    }
+
+    static void Tap(double x, double y)
+    {
+        Pull(x, y, x, y);
+    }
+
+    // What the player sees written.
+    static string Seen(bool withHost = true)
+    {
+        return string.Join(
+            " | ",
+            Scene
+                .All.OfType<TextMesh>()
+                .Where(t => t.gameObject.activeSelf && t.transform.parent.gameObject.activeSelf)
+                .Select(t => t.text)
+                .Where(t => withHost || !t.Contains("arena.js"))
+                .OrderBy(t => t, StringComparer.Ordinal)
+        );
+    }
+
+    // ---- the games
+
+    static void Arena()
+    {
+        New("arena.js");
+        Has("the arena begins", Said(), "note: arena.js begins from the front.");
+        Has("it shows its words", Seen(), "Wave 1");
+        int frames = 0;
+        // The hero shoots by himself, and the player runs in circles.
+        for (; frames < 6000 && Run("state.shop") != "true"; frames += 30)
+        {
+            Input.Keys.Clear();
+            Input.Keys.Add(
+                new[] { KeyCode.UpArrow, KeyCode.RightArrow, KeyCode.DownArrow, KeyCode.LeftArrow }[frames / 30 % 4]
+            );
+            Frames(30);
+        }
+        Input.Keys.Clear();
+        Is("the first wave is done", frames < 6000 && Run("state.wave") != "0", true);
+        Frames(60);
+        Has("the shop is open", Seen(), "Next wave");
+        string monsters = Run("Object.keys(state.monsters).length");
+        Is("nobody is left", monsters, "0");
+        Run("state.gold = 100");
+        string power = Run("state.power");
+        Tap(0, 14);
+        Is("stronger shots", Run("state.power") != power && double.Parse(Run("state.gold")) < 100, true);
+        string wave = Run("state.wave");
+        Tap(0, -24);
+        Is("the next wave", Run("state.wave"), double.Parse(wave) + 1);
+        Frames(120);
+        Is("monsters come again", Run("stage.near(0, 0, 999, 'monsters').length") != "0", true);
+        Is("no word of an error", Said(), "");
+        Is("it had sounds", AudioSource.Played > 20, true);
+    }
+
+    static void Steering()
+    {
+        New("arena.js");
+        // As a player: the mouse, in pixels. The middle of the screen is 270, 480.
+        Frames(5);
+        Input.mousePosition = new Vector2(270, 480);
+        Input.IsDown = true;
+        Frames(1);
+        Input.mousePosition = new Vector2(370, 480);
+        Frames(30);
+        double x = double.Parse(Run("stage.place(state.hero)[0]"));
+        Input.IsDown = false;
+        Frames(2);
+        Is("half a second to the right with 38 in a second", Math.Abs(x - 19) < 1.5, true);
+        double then = double.Parse(Run("stage.place(state.hero)[0]"));
+        Frames(30);
+        Is("and it stands", Math.Abs(double.Parse(Run("stage.place(state.hero)[0]")) - then) < 0.01, true);
+    }
+
+    static void Board()
+    {
+        New("board.lua");
+        Is(
+            "six seeds",
+            Run("(function() local n = 0 for _, l in ipairs(state.cells) do n = n + l end return n end)()"),
+            6
+        );
+        // Pull equal ones together until somebody can be served.
+        int moves = 0;
+        for (; moves < 200 && Run("state.served") == "0"; moves++)
+        {
+            int[] cells = Run("state.cells").Trim('[', ']').Split(',').Select(int.Parse).ToArray(),
+                orders = Run("state.orders").Trim('[', ']').Split(',').Select(int.Parse).ToArray();
+            int order = Array.FindIndex(orders, o => cells.Contains(o));
+            if (order >= 0)
+            {
+                Tap((order - 1) * 31, 52);
+                continue;
+            }
+            int from = -1,
+                to = -1;
+            for (int i = 0; i < cells.Length && from < 0; i++)
+                if (cells[i] > 0 && (to = Array.IndexOf(cells, cells[i], i + 1)) > 0)
+                    from = i;
+            if (from < 0)
+            {
+                Tap(-22, -69);
+                continue;
+            }
+            Pull(X(from), Y(from), X(to), Y(to));
+            Is("a better plant", Run("state.cells[" + (to + 1) + "]"), cells[from] + 1);
+        }
+        Is("somebody got a plant", Run("state.served") + " " + (int.Parse(Run("state.gold")) >= 8), "1 True");
+        Frames(60);
+        Has("the counter ran up", Seen(), "Gold " + Run("state.gold"));
+        Is("no word of an error", Said().Replace("note: board.lua begins from the front.", ""), "");
+        double X(int cell) => (cell % 5 - 2) * 16;
+        double Y(int cell) => 28 - cell / 5 * 16;
+    }
+
+    // ---- a script changes
+
+    static string Text(string name)
+    {
+        return Resources.Load<TextAsset>(name).text;
+    }
+
+    static void Change()
+    {
+        New("arena.js");
+        Frames(200);
+        // It stands still, so that nothing else changes.
+        Run("stage.pace(0); state.gold = 77; state.hp = 3");
+        string monsters = Run("stage.near(0, 0, 999, 'monsters')"),
+            place = Run("stage.place(state.hero)");
+        Said();
+        string code = Text("arena.js").Replace("'Gold '", "'Coins '").Replace("..gggg..", "..rrrr..");
+        ScriptGames.Answer a = Do("script", "arena.js", code);
+        Is("a change", a.ok + " " + a.text, "True arena.js has changed, and its state is still there.");
+        Frames(40);
+        Has("the new words are there", Seen(), "Coins 77");
+        Is("the old ones are not", Seen().Contains("Gold"), false);
+        Has("the state stays", Seen(), "Life 3");
+        Is(
+            "the monsters stay",
+            monsters.Trim('[', ']').Split(',').All(m => Run("stage.near(0, 0, 999, 'monsters')").Contains(m)),
+            true
+        );
+        Is("the hero stays", Run("stage.place(state.hero)"), place);
+        Is(
+            "a slime of the same thing is red now",
+            Scene
+                .All.OfType<SpriteRenderer>()
+                .Any(s => s.sprite?.texture.Points.Any(p => p.r == 0xe5 && p.g == 0x48) == true),
+            true
+        );
+        a = Do("script", "arena.js", code, true);
+        Frames(30);
+        Is("from the front", a.text + Run("state.gold"), "arena.js begins from the front.0");
+        // The state of another form: the new script cannot live with it, and begins anew.
+        code =
+            "function start() { state = { list: [1] } } function build() { stage.text('n' + state.list.length, 0, 0, 9) }";
+        a = Do("script", "arena.js", code);
+        Has(
+            "a state of another form",
+            a.ok + " " + a.text,
+            "True arena.js begins from the front. It could not go on with the old state: arena.js, in build: arena.js:1:"
+        );
+        Frames(1);
+        Has("and it runs", Seen(), "n1");
+        // Lua.
+        New("board.lua");
+        Run("state.gold = 5");
+        a = Do("script", "board.lua", Text("board.lua").Replace("New seed", "One seed"));
+        Frames(60);
+        Is("a change in Lua", a.ok + " " + a.text, "True board.lua has changed, and its state is still there.");
+        Is("its button and its state", Seen().Contains("One seed") && Seen().Contains("Gold 5"), true);
+        // What cannot be kept is said, and the game goes on.
+        Run("state.f = function() end");
+        a = Do("script", "board.lua", Text("board.lua"));
+        Has(
+            "a function in the state",
+            a.ok + " " + a.text,
+            "True board.lua begins from the front. Its state could not be kept"
+        );
+    }
+
+    static void Errors()
+    {
+        New("arena.js");
+        Frames(100);
+        Run("state.gold = 9");
+        Said();
+        string things = Run("stage.near(0, 0, 999, 'monsters').length"),
+            seen = Seen(false);
+        ScriptGames.Answer a = Do(
+            "script",
+            "arena.js",
+            Text("arena.js").Replace("state.next -= seconds", "state.next -= second")
+        );
+        Is(
+            "an error in frame",
+            a.ok + " " + a.text,
+            "False arena.js, in frame: arena.js:"
+                + (1 + Text("arena.js").Split('\n').ToList().FindIndex(l => l.Contains("state.next -= seconds")))
+                + ":17: ReferenceError: second is not defined"
+        );
+        Has("it says who plays on", Said(), "The script from before plays on.");
+        Frames(1);
+        Is(
+            "and all is as before",
+            Run("state.gold") + Run("stage.near(0, 0, 999, 'monsters').length") + Seen(false),
+            "9" + things + seen
+        );
+        a = Do("script", "arena.js", "function frame( {");
+        Has("a script that is none", a.ok + a.text, "Falsearena.js: arena.js:1:");
+        Frames(400);
+        Is("the game goes on", Run("state.gold") != "" && Run("state.next") != "", true);
+        // Later, in the middle of the game: once in the log, and the frames go on.
+        Said();
+        a = Do(
+            "script",
+            "arena.js",
+            Text("arena.js").Replace("state.safe -= seconds", "state.safe -= seconds; if (state.bad) nobody()"),
+            true
+        );
+        Is("it runs at first", a.ok, true);
+        Run("state.bad = true");
+        Said();
+        Frames(100);
+        Has("the error of a later frame", Said(), "error: arena.js, in frame: arena.js:");
+        Frames(100);
+        Is("once, and not in each frame", Said(), "");
+        Run("state.bad = false");
+        Frames(10);
+        Is("then all is well", Said(), "");
+        Run("stage.pace(0); state.gold = 51");
+        a = Do("script", "x.lua", "function build() stage.nobody() end");
+        Has("an error in Lua", a.text, "x.lua, in build: x.lua:1: ");
+        Is("another game that fails leaves this one", Run("state.gold"), 51);
+        a = Do("script", "arena.js", "stage.add('cat', 0, 0, 5)");
+        Has("a picture that is not there", a.text, "arena.js:1:6: Error: no picture \"cat\": call picture first");
+        a = Do("script", "arena.js", "stage.move(1, NaN, 0)");
+        Has("no number", a.text, "not a number that the stage can take: NaN");
+        a = Do("script", "arena.js", "for (;;) stage.add('box', 0, 0, 5)");
+        Has("too many things", a.text, "there are 1500 things already");
+        Is("and the arena still plays", Run("state.gold"), 51);
+    }
+
+    static void Loops()
+    {
+        New("arena.js");
+        Frames(100);
+        Run("state.gold = 9");
+        Said();
+        string code = Text("arena.js").Replace("state.wait -= seconds", "while (true) {}");
+        var watch = Stopwatch.StartNew();
+        ScriptGames.Answer a = Do("script", "arena.js", code);
+        Is(
+            "an endless loop",
+            a.ok + " " + a.text,
+            "False arena.js, in frame: stopped after 10 million steps. An endless loop?"
+        );
+        Console.WriteLine("  an endless loop held the game for " + watch.ElapsedMilliseconds + " ms, on this machine");
+        Said();
+        Frames(300);
+        Is("the arena plays on", Run("state.gold") != "0" && Said() == "", true);
+        // One that begins later: the engine is lost, and a new one goes on from a second ago.
+        a = Do(
+            "script",
+            "arena.js",
+            Text("arena.js").Replace("state.wait -= seconds", "state.wait -= seconds; if (state.bad) for (;;);"),
+            true
+        );
+        Run("state.gold = 500");
+        Frames(70);
+        string monsters = Run("Object.keys(state.monsters).length");
+        Said();
+        Run("state.bad = true");
+        Frames(1);
+        Is(
+            "a loop in the middle of the game",
+            Said(),
+            "error: arena.js, in frame: stopped after 10 million steps. An endless loop? | note: The game goes on from a second ago."
+        );
+        Is("with its state", Run("state.gold >= 500 && state.gold < 510"), "true");
+        Is(
+            "what the state knows is there, and nothing else",
+            Run(
+                "JSON.stringify(Object.keys(state.monsters).map(Number).sort()) === JSON.stringify(stage.near(0, 0, 999, 'monsters').sort())"
+            ),
+            "true"
+        );
+        // Again and again: the script from before takes its place.
+        Said();
+        New("arena.js");
+        Frames(400);
+        Do(
+            "script",
+            "arena.js",
+            Text("arena.js")
+                .Replace("state.wait -= seconds", "state.wait -= seconds; if (seconds > 0 && state.bad) for (;;);")
+        );
+        Run("state.bad = 1");
+        Frames(61);
+        Said();
+        Frames(120);
+        Is("no loop is left", Said(), "");
+        Is("it plays", Run("typeof state.gold"), "\"number\"");
+        // In a touch, and in Lua.
+        New("board.lua");
+        Do(
+            "script",
+            "board.lua",
+            Text("board.lua")
+                .Replace("elseif thing == seedButton then", "elseif thing == seedButton then while true do end")
+        );
+        Run("state.gold = 7");
+        Frames(70);
+        Said();
+        Tap(-22, -69);
+        Has("a loop behind a button", Said(), "error: board.lua, in touch: stopped after 10 million steps");
+        Frames(5);
+        Has("the board plays on", Seen(), "Gold 7");
+        a = Do("run", "", "while true do end");
+        Is("a loop from the terminal", a.ok + Run("state.gold"), "False7");
+        // A memory without end.
+        a = Do("script", "board.lua", "local t = {} while true do t[#t + 1] = string.rep('x', 100000) .. #t end");
+        Is("all of the memory", a.ok + " " + (Run("state.gold") == "7"), "False True");
+    }
+
+    static void Stages()
+    {
+        New(null);
+        ScriptGames.Answer a = Do(
+            "script",
+            "a.js",
+            "function build() { a = stage.add('box', 0, 0, 10); b = stage.add('circle', 50, 0, 10); stage.group(b, 'b') } "
+                + "function arrived(x) { console.log('there ' + (x === a)) } function touch(...x) { console.log(x.slice(0, 1) + ' ' + (x[3] === c)) } let c = 0"
+        );
+        Is("a game of one line", a.ok, true);
+        Said();
+        Run("stage.move(a, 30, 0, 0.5, 'straight')");
+        Frames(15);
+        double x = double.Parse(Run("stage.place(a)[0]"));
+        Is("half of the way", Math.Abs(x - 15) < 1, true);
+        Frames(20);
+        Is("the end", Run("stage.place(a)") + Said(), "[30,0]print: there true");
+        Run("stage.path(a, [30, 20, 0, 20], 100)");
+        Frames(40);
+        Is("a path", Run("stage.place(a)") + Said(), "[0,20]print: there true");
+        Run("stage.pace(0); stage.move(a, 0, 0, 0.1)");
+        Frames(20);
+        Is("a stopped game", Run("stage.place(a)"), "[0,20]");
+        Run("stage.pace(1)");
+        Frames(20);
+        Is("and on", Run("stage.place(a)"), "[0,0]");
+        Said();
+        Run("stage.chase(a, b, 50)");
+        Frames(120);
+        Is("it comes near", Run("stage.group(a, 'a'); stage.hits('a', 'b').length"), 2);
+        Is("the nearest first", Run("stage.near(50, 0, 99, 'a').length + stage.near(-90, 0, 9, 'a').length"), 1);
+        Run("c = stage.button('Go', 0, -30, 30, 10); stage.add('star', 0, -30, 5)");
+        Tap(0, -30);
+        Is("a button below a picture", Said(), "print: press true");
+        Run("wall = stage.add('box', 0, -30, 50); stage.layer(wall, 10)");
+        Tap(0, -30);
+        Is("a window covers it", Said(), "print: down false | print: up false");
+        Run("stage.remove(wall)");
+        Pull(0, -30, 40, 40);
+        Is("the finger leaves the button", Said(), "");
+        Run("stage.remove(a); stage.move(a, 1, 1, 1); stage.flash(a); stage.label(a, 'x')");
+        Is("one that is gone", Run("stage.place(a).length"), 0);
+        Run("stage.save('best', '12')");
+        Is(
+            "what is kept",
+            Run("stage.load('best') + stage.load('other')") + PlayerPrefs.All["script-games/a.js/best"],
+            "\"12\"12"
+        );
+        int before = Scene.Made.Count;
+        for (int i = 0; i < 20; i++)
+        {
+            Run("stage.burst(0, 0, 'red', 40); stage.rise('+1', 0, 0)");
+            Frames(60);
+        }
+        Is("sparks are used again", Scene.Made.Count - before < 200, true);
+        ScriptGames.Answer look = Do("look");
+        Has("the screen as text", look.text, "\"words\":\"Go\"");
+        Is(
+            "wrong colours and letters",
+            Run("stage.add('box', 0, 0, 1, 1, 'mauve')").Contains("no colour \"mauve\""),
+            true
+        );
+        Is("a hole and a shape", Run("stage.picture('x', ['.w', 'zz'])").Contains("no colour has the letter z"), true);
+        Is("no such command", Do("jump").text, "no command jump");
+    }
+
+    // The towers of docs and more: towers.js has to be winnable by a player who builds.
+    static void Towers()
+    {
+        New("towers.js");
+        Has("the towers begin", Seen(), "Wave 1");
+        string first = Run("spots[0]"),
+            second = Run("spots[1]");
+        foreach (string spot in new[] { first, second })
+        {
+            double[] at = spot.Trim('[', ']').Split(',').Select(double.Parse).ToArray();
+            Tap(at[0], at[1]);
+        }
+        Is("two towers", Run("state.towers.length"), 2);
+        int frames = 0;
+        for (; frames < 6000 && Run("state.wave") == "1"; frames += 30)
+            Frames(30);
+        Is("the first wave is gone", Run("state.wave") + " " + (double.Parse(Run("state.lives")) > 0), "2 True");
+        Is("no word of an error", Said().Replace("note: towers.js begins from the front.", ""), "");
+    }
+
+    // ---- the numbers
+
+    static void Cost()
+    {
+        foreach (string name in new[] { "arena.js", "board.lua", "towers.js" })
+        {
+            New(name);
+            if (name == "arena.js")
+                // A full screen: the tenth wave.
+                Run("state.wave = 9; state.hp = 999; nextWave()");
+            if (name == "towers.js")
+                Run("state.gold = 999; for (const i in spots) buildAt(Number(i)); state.wave = 5");
+            Frames(300);
+            long calls = Calls(out _, out _),
+                most = 0,
+                all = 0,
+                steps = 0,
+                mostSteps = 0;
+            var times = new List<double>();
+            for (int i = 0; i < 600; i++)
+            {
+                long begin = Stopwatch.GetTimestamp();
+                Frames(1);
+                times.Add((Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency);
+                long now = Calls(out long s, out int things);
+                most = Math.Max(most, now - calls);
+                all += now - calls;
+                steps += s;
+                mostSteps = Math.Max(mostSteps, s);
+                calls = now;
+            }
+            times.Sort();
+            Calls(out _, out int count);
+            Console.WriteLine(
+                name
+                    + ": calls for each frame "
+                    + (all / 600.0).ToString("0.0")
+                    + ", most "
+                    + most
+                    + "; steps of frame() "
+                    + steps / 600
+                    + ", most "
+                    + mostSteps
+                    + "; a whole frame "
+                    + times[300].ToString("0.00")
+                    + " ms, the slowest of 100 "
+                    + times[594].ToString("0.00")
+                    + "; things "
+                    + count
+            );
+        }
+    }
+
+    static long Calls(out long steps, out int things)
+    {
+        string look = Do("look").text;
+        steps = Field(look, "steps");
+        things = look.Split("\"id\":").Length - 1;
+        return Field(look, "calls");
+    }
+
+    static long Field(string json, string name)
+    {
+        int at = json.IndexOf("\"" + name + "\":", StringComparison.Ordinal) + name.Length + 3;
+        return long.Parse(json.Substring(at, json.IndexOf(',', at) - at));
+    }
+
+    // ---- a game for tools/live
+
+    static void Play(string address, string code, double seconds)
+    {
+        var web = new HttpClient();
+        UnityWebRequest.Outside = async q =>
+        {
+            var m = new HttpRequestMessage(new HttpMethod(q.method), q.Url);
+            if (q.Body != null)
+                m.Content = new ByteArrayContent(q.Body);
+            foreach (string one in q.Asks)
+                m.Headers.TryAddWithoutValidation(
+                    one.Substring(0, one.IndexOf(':')),
+                    one.Substring(one.IndexOf(':') + 2)
+                );
+            HttpResponseMessage r = await web.SendAsync(m).ConfigureAwait(false);
+            var headers = r.Headers.ToDictionary(h => h.Key, h => h.Value.First(), StringComparer.OrdinalIgnoreCase);
+            return ((int)r.StatusCode, await r.Content.ReadAsByteArrayAsync().ConfigureAwait(false), headers);
+        };
+        New(null);
+        game.gameObject.AddComponent<LiveLink>(l =>
+        {
+            l.Address = address;
+            l.Code = code;
+        });
+        var watch = Stopwatch.StartNew();
+        double last = 0;
+        int shown = 0;
+        while (watch.Elapsed.TotalSeconds < seconds)
+        {
+            Time.Step = (float)(watch.Elapsed.TotalSeconds - last);
+            last = watch.Elapsed.TotalSeconds;
+            Frames(1);
+            // What Unity's Console would show.
+            for (; shown < Debug.Lines.Count; shown++)
+                Console.WriteLine(Debug.Lines[shown]);
+            System.Threading.Thread.Sleep(15);
+        }
+    }
+
+    static int Main(string[] a)
+    {
+        engines = a[0];
+        string folder = Path.Combine(Path.GetTempPath(), "script-games-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(folder, "Assets"));
+        engines = Path.GetFullPath(engines);
+        foreach (string file in Directory.GetFiles(a[1]))
+            File.Copy(file, Path.Combine(folder, "Assets", Path.GetFileName(file)));
+        Directory.SetCurrentDirectory(folder);
+        try
+        {
+            if (a.Length > 2 && a[2] == "cost")
+                Cost();
+            else if (a.Length > 2)
+                Play(a[3], a[4], a.Length > 5 ? double.Parse(a[5]) : 1e9);
+            else
+                foreach (Action test in new Action[] { Stages, Arena, Steering, Board, Change, Errors, Loops, Towers })
+                    try
+                    {
+                        test();
+                    }
+                    catch (Exception e)
+                    {
+                        Is(test.Method.Name, e, "no exception");
+                    }
+        }
+        finally
+        {
+            Directory.SetCurrentDirectory("/");
+            Directory.Delete(folder, true);
+        }
+        if (a.Length == 2)
+            Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
+        return bad == 0 ? 0 : 1;
+    }
+}

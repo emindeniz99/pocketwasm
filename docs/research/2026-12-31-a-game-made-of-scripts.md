@@ -33,7 +33,7 @@ Not there, on purpose: physics, a camera that follows, a list that scrolls, pict
 1. The script keeps what it wants to keep in the global table `state`: numbers, texts, lists, tables.
 2. The new script gets an engine of its own. The old one waits beside it.
 3. The host gives it the old `state`. Things that are in a group stay where they are: they are the actors. All others go, and `build()` makes them anew. So a new colour of a window shows at once, and no enemy jumps.
-4. `build()` and one `frame(0)` run. When both went well, the new script has the game.
+4. `build()` and one frame run. When both went well, the new script has the game.
 
 | | |
 |---|---|

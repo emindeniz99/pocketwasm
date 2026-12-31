@@ -200,6 +200,9 @@ namespace UnityEngine
     public class Transform : Component
     {
         public Vector3 position { get; set; }
+        public Vector3 localPosition { get; set; }
+        public Vector3 localScale { get; set; }
+        public Vector3 localEulerAngles { get; set; }
         public Transform parent { get; private set; }
 
         public void SetParent(Transform parent, bool worldPositionStays)
@@ -250,6 +253,8 @@ namespace UnityEngine
     public class MeshRenderer : Component
     {
         public Material material { get; set; }
+        public Material sharedMaterial { get; set; }
+        public int sortingOrder { get; set; }
     }
 
     public class TextAsset : Object
@@ -259,7 +264,24 @@ namespace UnityEngine
 
     public partial class Texture2D : Texture { }
 
-    public class Font : Object { }
+    public struct CharacterInfo
+    {
+        public int advance;
+    }
+
+    public class Font : Object
+    {
+        public Material material = new Material(null);
+
+        public void RequestCharactersInTexture(string characters, int size) { }
+
+        // Each letter is half as wide as high.
+        public bool GetCharacterInfo(char ch, out CharacterInfo info, int size)
+        {
+            info = new CharacterInfo { advance = size / 2 };
+            return true;
+        }
+    }
 
     public enum TextAnchor
     {
@@ -318,6 +340,13 @@ namespace UnityEngine
     public class GameObject : Object
     {
         public Transform transform { get; }
+        public bool activeSelf { get; private set; } = true;
+
+        public void SetActive(bool value)
+        {
+            Alive();
+            activeSelf = value;
+        }
 
         public GameObject()
             : this("") { }
@@ -368,15 +397,264 @@ namespace UnityEngine
     }
 
 #if !TRIAL
+    // What the sample Script Games shows a game with.
+    public struct Rect
+    {
+        public float x,
+            y,
+            width,
+            height;
+
+        public Rect(float x, float y, float width, float height)
+        {
+            this.x = x;
+            this.y = y;
+            this.width = width;
+            this.height = height;
+        }
+    }
+
+    public struct Vector4
+    {
+        public float x,
+            y,
+            z,
+            w;
+
+        public Vector4(float x, float y, float z, float w)
+        {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.w = w;
+        }
+    }
+
+    public struct Color32
+    {
+        public byte r,
+            g,
+            b,
+            a;
+
+        public Color32(byte r, byte g, byte b, byte a)
+        {
+            this.r = r;
+            this.g = g;
+            this.b = b;
+            this.a = a;
+        }
+    }
+
+    public static class Mathf
+    {
+        public static float Min(float a, float b)
+        {
+            return Math.Min(a, b);
+        }
+    }
+
+    public enum FilterMode
+    {
+        Point,
+        Bilinear,
+    }
+
+    public enum TextureWrapMode
+    {
+        Repeat,
+        Clamp,
+    }
+
+    public enum TextureFormat
+    {
+        RGBA32 = 4,
+    }
+
+    public partial class Texture2D
+    {
+        public readonly int width,
+            height;
+        public Color32[] Points; // not in Unity: what was given
+        public FilterMode filterMode { get; set; }
+        public TextureWrapMode wrapMode { get; set; }
+
+        public Texture2D() { }
+
+        public Texture2D(int width, int height, TextureFormat textureFormat, bool mipChain)
+        {
+            this.width = width;
+            this.height = height;
+        }
+
+        public void SetPixels32(Color32[] colors)
+        {
+            if (colors.Length != width * height)
+                throw new ArgumentException("SetPixels32: as many as the texture has");
+            Points = colors;
+        }
+
+        public void Apply(bool updateMipmaps, bool makeNoLongerReadable) { }
+    }
+
+    public enum SpriteMeshType
+    {
+        FullRect,
+        Tight,
+    }
+
+    public class Sprite : Object
+    {
+        public Texture2D texture { get; private set; }
+        public Vector4 border { get; private set; }
+
+        public static Sprite Create(
+            Texture2D texture,
+            Rect rect,
+            Vector2 pivot,
+            float pixelsPerUnit,
+            uint extrude,
+            SpriteMeshType meshType,
+            Vector4 border
+        )
+        {
+            return new Sprite { texture = texture, border = border };
+        }
+    }
+
+    public enum SpriteDrawMode
+    {
+        Simple,
+        Sliced,
+    }
+
+    public class SpriteRenderer : Component
+    {
+        public Sprite sprite { get; set; }
+        public Color color { get; set; }
+        public int sortingOrder { get; set; }
+        public SpriteDrawMode drawMode { get; set; }
+        public Vector2 size { get; set; }
+    }
+
+    public enum TextAlignment
+    {
+        Left,
+        Center,
+        Right,
+    }
+
+    public class TextMesh : Component
+    {
+        public string text { get; set; } = "";
+        public Font font { get; set; }
+        public int fontSize { get; set; }
+        public float characterSize { get; set; }
+        public TextAnchor anchor { get; set; }
+        public TextAlignment alignment { get; set; }
+        public Color color { get; set; }
+    }
+
+    public enum CameraClearFlags
+    {
+        Skybox,
+        SolidColor,
+    }
+
+    public class Camera : Behaviour
+    {
+        public static Camera main
+        {
+            get { return null; }
+        }
+        public bool orthographic { get; set; }
+        public float orthographicSize { get; set; }
+        public CameraClearFlags clearFlags { get; set; }
+        public Color backgroundColor { get; set; }
+    }
+
+    public static class Screen
+    {
+        public static int width = 540,
+            height = 960;
+    }
+
+    public enum KeyCode
+    {
+        UpArrow = 273,
+        DownArrow,
+        RightArrow,
+        LeftArrow,
+    }
+
+    public static class Input
+    {
+        public static Vector2 mousePosition;
+        public static bool IsDown; // not in Unity
+        public static readonly HashSet<KeyCode> Keys = new HashSet<KeyCode>(); // not in Unity
+
+        public static bool GetMouseButton(int button)
+        {
+            return IsDown;
+        }
+
+        public static bool GetKey(KeyCode key)
+        {
+            return Keys.Contains(key);
+        }
+    }
+
+    public class AudioListener : Behaviour { }
+
+    public class AudioClip : Object
+    {
+        float[] wave;
+
+        public static AudioClip Create(string name, int lengthSamples, int channels, int frequency, bool stream)
+        {
+            return new AudioClip { name = name, wave = new float[lengthSamples] };
+        }
+
+        public bool SetData(float[] data, int offsetSamples)
+        {
+            data.CopyTo(wave, offsetSamples);
+            return true;
+        }
+    }
+
+    public class AudioSource : Behaviour
+    {
+        public static int Played; // not in Unity
+
+        public void PlayOneShot(AudioClip clip, float volumeScale)
+        {
+            Played++;
+        }
+    }
+
+    public enum RuntimePlatform
+    {
+        LinuxPlayer = 13,
+    }
+
+    public static partial class Application
+    {
+        public static RuntimePlatform platform
+        {
+            get { return RuntimePlatform.LinuxPlayer; }
+        }
+    }
+
     public static class Time
     {
+        public static float Step = 0.25f; // not in Unity: how long a frame is
         public static float deltaTime
         {
-            get { return 0.25f; }
+            get { return Step; }
         }
         public static float unscaledDeltaTime
         {
-            get { return 0.25f; }
+            get { return Step; }
         }
         public static double realtimeSinceStartupAsDouble
         {
@@ -784,20 +1062,31 @@ namespace UnityEngine
                 Send(b, "Update");
             }
             foreach (IEnumerator r in Routines.ToArray())
-            {
-#if !TRIAL
-                // Before the first step there is no Current.
-                if (Waits.TryGetValue(r, out double end) && Clock < end)
-                    continue;
-                Waits.Remove(r);
-#endif
-                if (!r.MoveNext())
+                if (!GoesOn(r))
                     Routines.Remove(r);
+        }
+
+        // One step of a coroutine, or none while it waits. False: it is at its end.
+        static bool GoesOn(IEnumerator r)
+        {
 #if !TRIAL
-                else if (r.Current is WaitForSecondsRealtime wait)
-                    Waits[r] = wait.End;
+            // Before the first step there is no Current.
+            if (Waits.TryGetValue(r, out double end) && Clock < end)
+                return true;
+            Waits.Remove(r);
 #endif
-            }
+            if (
+                r.Current is AsyncOperation one && Loading.Contains(one)
+                || r.Current is IEnumerator inner && GoesOn(inner)
+            )
+                return true;
+            if (!r.MoveNext())
+                return false;
+#if !TRIAL
+            if (r.Current is WaitForSecondsRealtime wait)
+                Waits[r] = wait.End;
+#endif
+            return true;
         }
 
         public static void Clear()
@@ -879,6 +1168,8 @@ namespace UnityEngine.Networking
         }
     }
 
+    public class DownloadHandlerBuffer : DownloadHandler { }
+
     public class UploadHandlerRaw
     {
         internal readonly byte[] Data;
@@ -897,7 +1188,9 @@ namespace UnityEngine.Networking
 
         public string GetResponseHeader(string name)
         {
-            return Headers.TryGetValue(name, out string value) ? value : null;
+            return (outside == null ? Headers : outside.Result.headers).TryGetValue(name, out string value)
+                ? value
+                : null;
         }
 
         public enum Result
@@ -907,6 +1200,42 @@ namespace UnityEngine.Networking
             ConnectionError,
             ProtocolError,
             DataProcessingError,
+        }
+
+        // Not in Unity: a real server in place of the dictionary, which gives the status and the bytes and fills the headers. The project then has the setting that allows http.
+        public static Func<
+            UnityWebRequest,
+            System.Threading.Tasks.Task<(int status, byte[] body, Dictionary<string, string> headers)>
+        > Outside;
+        System.Threading.Tasks.Task<(int status, byte[] body, Dictionary<string, string> headers)> outside;
+        public string method { get; private set; } = "GET";
+        public string Url
+        {
+            get { return url; }
+        }
+        public byte[] Body
+        {
+            get { return uploadHandler?.Data; }
+        }
+        public List<string> Asks
+        {
+            get { return headers; }
+        }
+
+        bool NextOutside()
+        {
+            if (!outside.IsCompleted && !isAborted)
+                return false;
+            if (isAborted || outside.IsFaulted)
+            {
+                result = Result.ConnectionError;
+                error = isAborted ? "Request aborted" : "Cannot connect to destination host";
+                return true;
+            }
+            result = outside.Result.status >= 400 ? Result.ProtocolError : Result.Success;
+            error = outside.Result.status >= 400 ? "HTTP/1.1 " + outside.Result.status : null;
+            downloadHandler.Take(outside.Result.body, 0, outside.Result.body.Length);
+            return true;
         }
 
         string url;
@@ -951,6 +1280,7 @@ namespace UnityEngine.Networking
             get
             {
                 return Code != 0 ? Code
+                    : outside != null ? (outside.IsCompletedSuccessfully ? outside.Result.status : 0)
                     : result == Result.Success ? 200
                     : result == Result.ProtocolError ? 404
                     : 0;
@@ -971,6 +1301,8 @@ namespace UnityEngine.Networking
 
         internal bool Next()
         {
+            if (outside != null)
+                return NextOutside();
             if (isAborted)
             {
                 result = Result.ConnectionError;
@@ -1006,6 +1338,7 @@ namespace UnityEngine.Networking
         {
             // Unity's C# reads it here, and throws for what .NET takes for no address.
             this.url = new Uri(url).OriginalString;
+            this.method = method;
         }
 
         public UnityWebRequest(string url, string method, DownloadHandler downloadHandler, object uploadHandler)
@@ -1022,6 +1355,13 @@ namespace UnityEngine.Networking
 
         public UnityWebRequestAsyncOperation SendWebRequest()
         {
+            if (Outside != null)
+            {
+                outside = Outside(this);
+                var to = new UnityWebRequestAsyncOperation { Of = this };
+                Scene.Loading.Add(to);
+                return to;
+            }
             // As Unity does where "Allow downloads over HTTP" says no.
             if (url.StartsWith("http://", StringComparison.Ordinal))
                 throw new InvalidOperationException("Insecure connection not allowed");

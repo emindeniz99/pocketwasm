@@ -1,0 +1,178 @@
+-- Garden board: pull two equal plants together, and a better one grows. Give people what they ask for.
+
+local COLUMNS, ROWS, SIZE = 5, 6, 16
+local HIGHEST = 7           -- the best plant
+local START_SEEDS = 6
+local BETTER_PRICE = 40     -- seeds that begin one step higher
+
+stage.view(96, 150, "#7cc47f")
+
+-- A letter is a colour, a capital one is darker, a dot is a hole.
+local plants = {
+  { "......", "......", "..nn..", ".nnNn.", ".nNnn.", "..nn.." },
+  { "......", "..g.g.", "...g..", "...G..", "..nnn.", ".nnnnn" },
+  { "..g...", ".ggg..", "..g.g.", "..Gg..", "..G...", ".nnnn." },
+  { ".y.y..", "yoyoy.", ".yoy..", "..G.g.", "..Gg..", "..G..." },
+  { ".rr.rr", "rrrrrr", "rrrrrr", ".rrrr.", "..rG..", "..GG.." },
+  { ".gggg.", "gggrgg", "grgggg", ".gggg.", "..nn..", "..nn.." },
+  { "y.yy.y", "yyyyyy", "yryyry", "yyyyyy", ".oooo.", "oooooo" },
+}
+for level, rows in ipairs(plants) do stage.picture("plant" .. level, rows) end
+
+local items = {}            -- the thing in each cell. Made by build, so it needs no place in state
+local orderButtons = {}
+local goldText, seedButton, betterButton
+
+local function placeOf(cell)
+  local column, row = (cell - 1) % COLUMNS, (cell - 1) // COLUMNS
+  return (column - (COLUMNS - 1) / 2) * SIZE, 28 - row * SIZE
+end
+
+local function cellAt(x, y)
+  local column = math.floor(x / SIZE + COLUMNS / 2)
+  local row = math.floor((28 - y) / SIZE + 0.5)
+  if column < 0 or column >= COLUMNS or row < 0 or row >= ROWS then return nil end
+  return row * COLUMNS + column + 1
+end
+
+-- A new thing for a cell. It grows out of the ground.
+local function put(cell, level)
+  state.cells[cell] = level
+  local x, y = placeOf(cell)
+  local item = stage.add("plant" .. level, x, y, SIZE * 0.8)
+  stage.drag(item)
+  stage.layer(item, 2)
+  stage.scale(item, 0.2)
+  stage.scale(item, 1, 0.3)
+  items[cell] = item
+end
+
+local function newOrder()
+  return math.min(HIGHEST, math.random(2, 3) + state.served // 3)
+end
+
+local function seed()
+  local free = {}
+  for cell, level in ipairs(state.cells) do
+    if level == 0 then free[#free + 1] = cell end
+  end
+  if #free == 0 then
+    stage.rise("The garden is full", 0, -60, "red")
+    return
+  end
+  put(free[math.random(#free)], state.first)
+  stage.sound(300, 500, 0.08)
+end
+
+-- What stays when you change this script. A list has numbers or texts, and 0 for an empty place.
+function start()
+  state = { cells = {}, orders = {}, gold = 0, served = 0, first = 1 }
+  for cell = 1, COLUMNS * ROWS do state.cells[cell] = 0 end
+  for i = 1, 3 do state.orders[i] = newOrder() end
+  for _ = 1, START_SEEDS do seed() end
+end
+
+local function showOrders()
+  for i, wanted in ipairs(state.orders) do
+    local x = (i - 2) * 31
+    for _, old in ipairs(orderButtons[i] or {}) do stage.remove(old) end
+    local card = stage.button("", x, 52, 28, 22, "#fef3c7")
+    local picture = stage.add("plant" .. wanted, x, 54, 13)
+    local price = stage.text("+" .. wanted * wanted * 2, x, 45, 5, "brown")
+    stage.layer(picture, 4)
+    stage.layer(price, 4)
+    orderButtons[i] = { card, picture, price }
+  end
+end
+
+-- All that is on the screen, from state alone. The host calls it after start and after each change.
+function build()
+  for _, old in pairs(items) do stage.remove(old) end
+  for cell, level in ipairs(state.cells) do
+    local x, y = placeOf(cell)
+    stage.layer(stage.add("box", x, y, SIZE - 1, SIZE - 1, cell % 2 == 0 and "#5da862" or "#68b46d"), -1)
+    if level > 0 then put(cell, level) end
+  end
+  goldText = stage.text("", 0, 69, 7, "#7c2d12")
+  stage.count(goldText, state.gold, 0.3, "Gold ")
+  seedButton = stage.button("New seed", -22, -69, 42, 9, "brown")
+  betterButton = stage.button("Better seeds, " .. BETTER_PRICE * state.first, 22, -69, 42, 9, "violet")
+  showOrders()
+end
+
+local function merge(from, to)
+  local level = state.cells[to] + 1
+  local x, y = placeOf(to)
+  stage.remove(items[from])
+  stage.remove(items[to])
+  state.cells[from] = 0
+  items[from] = nil
+  put(to, level)
+  stage.flash(items[to])
+  stage.burst(x, y, "yellow", 6 + level * 2)
+  stage.sound(300 + level * 80, 600 + level * 160, 0.15)
+end
+
+local function back(cell)
+  local x, y = placeOf(cell)
+  stage.move(items[cell], x, y, 0.2, "over")
+end
+
+-- A plant was let go over another place, or over a card.
+local function drop(from, x, y)
+  local to = cellAt(x, y)
+  if not to or to == from then return back(from) end
+  if state.cells[to] == 0 then
+    state.cells[to], state.cells[from] = state.cells[from], 0
+    items[to], items[from] = items[from], nil
+    back(to)
+  elseif state.cells[to] == state.cells[from] and state.cells[to] < HIGHEST then
+    merge(from, to)
+  else
+    back(from)
+  end
+end
+
+local function serve(i)
+  local wanted = state.orders[i]
+  for cell, level in ipairs(state.cells) do
+    if level == wanted then
+      local x = (i - 2) * 31
+      stage.move(items[cell], x, 54, 0.25)
+      stage.remove(items[cell], 0.4)
+      state.cells[cell], items[cell] = 0, nil
+      state.gold = state.gold + wanted * wanted * 2
+      state.served = state.served + 1
+      state.orders[i] = newOrder()
+      stage.count(goldText, state.gold, 0.6, "Gold ")
+      stage.rise("+" .. wanted * wanted * 2, x, 60, "yellow")
+      stage.burst(x, 54, "pink", 14)
+      stage.sound(600, 1400, 0.25)
+      return showOrders()
+    end
+  end
+  stage.rise("Grow one first", (i - 2) * 31, 60, "red")
+end
+
+function touch(what, x, y, thing)
+  if what == "drop" then
+    for cell, item in pairs(items) do
+      if item == thing then return drop(cell, x, y) end
+    end
+  elseif what ~= "press" then
+    return
+  elseif thing == seedButton then
+    seed()
+  elseif thing == betterButton and state.first < 4 then
+    local price = BETTER_PRICE * state.first
+    if state.gold < price then return stage.rise("Too little gold", 22, -60, "red") end
+    state.gold = state.gold - price
+    state.first = state.first + 1
+    stage.count(goldText, state.gold, 0.4, "Gold ")
+    stage.label(betterButton, "Better seeds, " .. BETTER_PRICE * state.first)
+  else
+    for i, parts in ipairs(orderButtons) do
+      if parts[1] == thing then return serve(i) end
+    end
+  end
+end
