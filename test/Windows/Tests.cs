@@ -608,6 +608,20 @@ windows.show(w, 'list/0', false)
         string all = Lines();
         Has("a mistake in onWindow is told", all, "Error: oh");
         Has("and the next press comes", all, "\nbutton");
+
+        // Each window that opened or closed was a red line in the console, in a script that only shows something.
+        foreach (string engine in new[] { "quickjs.wasm", "lua.wasm" })
+        {
+            New("windows.open('w')", engine, Prefab("w", "button", "close"));
+            Frames(1);
+            Is("a script without onWindow, " + engine, Open() + "; " + Lines(), "Dim w; ");
+            Press("w/button");
+            Frames(1);
+            Has("a button that nobody hears", Lines(), "no function onWindow");
+            Press("w/close");
+            Frames(1);
+            Is("and it closes", Open() + "; " + Lines(), "; ");
+        }
     }
 
     // Windows wait for their turn, or lie over each other.
@@ -1109,6 +1123,19 @@ windows.show(w, 'list/0', false)
             Lines() + UnityEditor.BuildPipeline.Built.Count,
             "Error: No window, for it has no component Window Parts: Assets/bare.prefab0"
         );
+
+        // On a phone a text of TextMeshPro was empty in an app without these files, and no server can bring them.
+        System.Type look = typeof(BuildWindows).Assembly.GetType("PocketWasm.Samples.TextsOfWindows");
+        var build = (UnityEditor.Build.IPreprocessBuildWithReport)Activator.CreateInstance(look);
+        build.OnPreprocessBuild(null);
+        Has(
+            "an app without the files of TextMeshPro",
+            Lines(),
+            "Warning: Windows from a server cannot show texts of TextMeshPro in this app"
+        );
+        Resources.Given["TMP Settings"] = new TMPro.TMP_Settings();
+        build.OnPreprocessBuild(null);
+        Is("and one with them", Lines(), "");
     }
 
     // ---- what it costs

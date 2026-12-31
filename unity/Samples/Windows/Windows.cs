@@ -502,7 +502,16 @@ namespace PocketWasm.Samples
             {
                 Told one = told[0];
                 told.RemoveAt(0);
-                scripts.Call("onWindow", one.Window, one.Part, one.Number);
+                try
+                {
+                    scripts.Call("onWindow", one.Window, one.Part, one.Number);
+                }
+                catch (ScriptError e)
+                {
+                    // A script that only shows something needs no onWindow. A button that nobody hears is a mistake.
+                    if (one.Part != "opened" && one.Part != "closed" || !e.Message.Contains("no function onWindow"))
+                        throw;
+                }
             }
         }
 

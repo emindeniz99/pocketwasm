@@ -1165,7 +1165,7 @@ namespace UnityEngine
         {
             if (Given.TryGetValue(path, out Object given) && given is T)
                 return (T)given;
-            if (typeof(T) == typeof(GameObject) || typeof(T) == typeof(Sprite))
+            if (typeof(T) == typeof(GameObject) || typeof(T) == typeof(Sprite) || typeof(T).Name == "TMP_Settings")
                 return null;
             if (typeof(T) == typeof(Shader))
                 return Directory.GetFiles("Assets", path + ".shader", SearchOption.AllDirectories).Length > 0
@@ -1960,6 +1960,8 @@ namespace TMPro
 
     public class TextMeshProUGUI : TMP_Text { }
 
+    public class TMP_Settings : UnityEngine.ScriptableObject { }
+
     public class TMP_InputField : UnityEngine.UI.Selectable
     {
         public UnityEngine.Events.UnityEvent<string> onEndEdit { get; } = new UnityEngine.Events.UnityEvent<string>();
@@ -2303,8 +2305,19 @@ namespace UnityEditor
     }
 }
 
+namespace UnityEditor.Build.Reporting
+{
+    public sealed class BuildReport { }
+}
+
 namespace UnityEditor.Build
 {
+    public interface IPreprocessBuildWithReport
+    {
+        int callbackOrder { get; }
+        void OnPreprocessBuild(Reporting.BuildReport report);
+    }
+
     public struct NamedBuildTarget
     {
         public static readonly NamedBuildTarget Standalone = new NamedBuildTarget { TargetName = "Standalone" },

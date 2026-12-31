@@ -64,6 +64,7 @@ In Lua it is the same without `await`: `windows.load` and `windows.play` wait by
 
 - **A step** has `part`, or the whole window without it, and what changes: `x`, `y`, `to` another part, `size`, `turn`, `alpha`. Then `seconds`, `ease` (`smooth`, `straight`, `over`, `bounce`), `wait`, and `together` for one that begins with the step before.
 - **A part in a row** is `offers/2/price`. Rows count from 0.
+- **To wait,** play a step without a movement: `await windows.play(offer, [{ seconds: 1 }])`. There is no `setTimeout`.
 - **`onWindow` hears** `buy` and 0 for a button, `offers/buy` and 2 for the button in the third row, `sound` and 1 for a switch, and `opened` and `closed` for the window. In Lua write it above the first line that waits.
 - **Pictures** come from the window's file, then from `Resources`. For an atlas of your game set `Windows.Pictures`.
 - **Prices, goods and gold belong into a class of your game,** beside `windows`: `new ScriptHost().Add(Windows).Add(shop)`. A player can change what a script keeps.
@@ -75,6 +76,7 @@ A wrong name is an error in the script that lists the right ones, and the game g
 - [ ] **The sample,** and one component as `WindowsSample.cs` in your first scene. Make it your own: `Play(text)` begins a script, and the text can come from your server.
 - [ ] **Address:** the folder on your server, such as `https://example.com/windows`. It is in the app for good.
 - [ ] **`link.xml` of the sample,** somewhere below `Assets`. Unity takes out of an app what no scene uses, and a scroll view that only a later window has is then missing. The file keeps the usual parts of Unity UI. Add your own components, such as a label that knows the language.
+- [ ] **The base files of TextMeshPro,** when a window may ever have such a text: *Window > TextMeshPro > Import TMP Essential Resources*, 0.6 MB in the app. Without them the text stays empty on a phone, even when the window brings its own font. The build of the app warns you.
 - [ ] **Other modules of Unity** that such windows may have, such as particles. `link.xml` cannot hold a whole module: one object in a scene that uses it can.
 - [ ] **Never rename** `WindowParts`, its fields, its namespace or the assembly of the sample after the release. Windows on your server find the class by these names. That is also true for each component of yours in a window.
 - [ ] **A window that needs nothing new,** sent once from a test server to the release build, on each system. Do this before the release: afterwards nobody can repair it.
@@ -86,7 +88,7 @@ Give a changed window a **new name,** such as `offer-3`. The device keeps the ol
 1. Open the project with the version of Unity that made the app.
 2. Choose the prefabs in the Project window, then *Assets > Build Windows For A Server*. It makes a file for Android, iOS, the web and this computer, for each whose module the editor has.
 3. **Read the Console.** It says what each window wants of the app, and how large each file is. The app in the store must have each of these classes.
-4. Put the folders on your server: the app asks for `Address/android/offer-3`, and for `ios`, `web` or `other`. The editor takes `other`.
+4. Put the folders on your server: the app asks for `Address/android/offer-3`, and for `ios`, `web` or `other`. The editor takes `other`. Only the files without an ending are asked for: leave out the `.manifest` ones, and the one named like its folder.
 5. Send the script that opens it.
 
 In a build script it is one line for all systems:
@@ -123,9 +125,17 @@ BuildPipeline.BuildAssetBundles("out/windows/web", new[] { file }, BuildAssetBun
 - **A window with 100 texts and pictures** is two calls, `open` and `fill`, and 49,000 steps of JavaScript or 34,000 of Lua. A cheap phone does 20 million in about half a second, so this is a thousandth of a second or two. With a call for each part it is 100 calls and two to four times the steps.
 - **A movement** is one call. After that the script does nothing until the end.
 
-These are from a stand-in for Unity. What Unity itself needs for the same window comes on top, and nobody has measured it yet: [how it was measured](../docs/research/2026-12-31-windows-from-a-server.md).
+These are from a stand-in for Unity: [how it was measured](../docs/research/2026-12-31-windows-from-a-server.md).
 
-**The first window is slow in Unity itself:** fonts, layout and shaders come to life with it. Load the windows of the day behind the loading screen, open one there and close it again:
+**A window is slow the first time, in Unity itself:** letters of a new size, shaders and the layout come to life with it. The frame in which it opens, on a cheap Android phone:
+
+| | The first time | Again |
+|---|---:|---:|
+| the offer of the sample | 62 to 64 ms | 9 to 10 |
+| its shop, after the offer | 10 ms | 10 |
+| a window with 20 rows and TextMeshPro, after both | 170 to 206 ms | 15 to 17 |
+
+So load the windows of the day behind the loading screen, and open **each** there once. One window warms up only what the others share with it:
 
 ```js
 // behind the loading screen

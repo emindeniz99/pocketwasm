@@ -113,5 +113,21 @@ namespace PocketWasm.Samples
         }
 #endif
     }
+
+#if WASM_SAMPLE_TMP
+    /// <summary>Looks at each build of the app. Without its base files a text of TextMeshPro stays empty in a window from a server, and nobody can bring them into an app that is out.</summary>
+    sealed class TextsOfWindows : UnityEditor.Build.IPreprocessBuildWithReport
+    {
+        public int callbackOrder => 0;
+
+        public void OnPreprocessBuild(UnityEditor.Build.Reporting.BuildReport report)
+        {
+            if (Resources.Load<TMPro.TMP_Settings>("TMP Settings") == null)
+                Debug.LogWarning(
+                    "Windows from a server cannot show texts of TextMeshPro in this app: choose Window > TextMeshPro > Import TMP Essential Resources, and build again. After the release nobody can repair it. When you never want such texts, this is no mistake."
+                );
+        }
+    }
+#endif
 }
 #endif

@@ -11,6 +11,7 @@
     <type fullname="UnityEngine.UI.Scrollbar" preserve="all"/>
     <type fullname="UnityEngine.UI.ScrollRect" preserve="all"/>
     <type fullname="UnityEngine.UI.InputField" preserve="all"/>
+    <type fullname="UnityEngine.UI.Dropdown" preserve="all"/>
     <type fullname="UnityEngine.UI.Mask" preserve="all"/>
     <type fullname="UnityEngine.UI.RectMask2D" preserve="all"/>
     <type fullname="UnityEngine.UI.Outline" preserve="all"/>
@@ -26,6 +27,7 @@
   <assembly fullname="Unity.TextMeshPro" ignoreIfMissing="1" ignoreIfUnreferenced="1">
     <type fullname="TMPro.TextMeshProUGUI" preserve="all"/>
     <type fullname="TMPro.TMP_InputField" preserve="all"/>
+    <type fullname="TMPro.TMP_Dropdown" preserve="all"/>
     <type fullname="TMPro.TMP_FontAsset" preserve="all"/>
     <type fullname="TMPro.TMP_SpriteAsset" preserve="all"/>
   </assembly>
