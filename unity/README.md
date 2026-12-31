@@ -15,7 +15,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.pocketwasm
 
 `Packages/com.emindeniz99.pocketwasm/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. The same command replaces it with a newer one: [what to look at then](../docs/new-version.md#you-update-this-package).
 
-*Window > Package Manager > In Project > WebAssembly > Samples* has nine samples. In newer versions, such as 6000.3, the Package Manager is below *Window > Package Management*. Import one, add its component to an empty object and press Play:
+*Window > Package Manager > In Project > WebAssembly > Samples* has ten samples. In newer versions, such as 6000.3, the Package Manager is below *Window > Package Management*. Import one, add its component to an empty object and press Play:
 
 - **Orbit**: a plugin in C moves a cube in each frame, and calls two functions of the game.
 - **Offer**: JavaScript that [JZ](https://github.com/dy/jz) compiled to WebAssembly chooses an offer of the shop. It gets and gives numbers only.
@@ -23,6 +23,7 @@ node unity/stage.mjs MyGame/Packages/com.emindeniz99.pocketwasm
 - **JavaScript**: scripts as text, without a build step. QuickJS runs them, `Engines/quickjs.wasm` of the package. Needs the tick *One class for all guests* of [the settings](settings.md#other-ticks). When the project has the part *Saved starts* too, the started engine stays on the device, and the second Play goes on from there. Without it one yellow line says so, and the sample runs all the same.
 - **Script games**: five games that are only a script each, on one small host in C#. Change a line while you play, and the game changes. [How](script-games.md)
 - **Windows**: an offer and a shop that a script fills, opens and moves. Put it into your app before the release, and your server can send new windows later. Needs the package Unity UI. [How](windows.md)
+- **Event demo**: the home screen of a small game, with an offer that runs out, rewards for seven days and a lucky wheel. All of that is one script on the sample *Windows*, so import both. [What is in which file](windows.md#a-small-game-that-does-it)
 - **Open door, small** and **Open door, large**: no scene, but files to copy, one of the two or none: [your own plugins and scripts find the classes of the game by their names](../docs/open-door.md), also years after the release.
 - **Wasi**: a program that prints. WASI is what such programs ask for the time, random numbers and a place to print. It comes from the core or from a plugin of 4 KB in its place, which can come from a server. It needs *Services* of the settings, which a new project has. Programs that open files need more: [Files of a program](settings.md#files-of-a-program).
 

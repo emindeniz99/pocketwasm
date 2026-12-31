@@ -152,6 +152,21 @@ await windows.play(first, [{ seconds: 0.1 }])     // Unity has to draw it once
 windows.close(first)
 ```
 
+## A small game that does it
+
+The sample *Event demo* is a home screen with three events. [The page to try PocketWasm](../tools/page/README.md#change-a-game-that-is-in-the-store) has it too, with a form beside it. Import *Windows* and *Event demo*, put the component *Event Demo* on an empty object and press Play. After two seconds an offer flies in.
+
+| File | What you take from it |
+|---|---|
+| `events.js` | all three events, 223 lines: who gets which offer, when it runs out, which day comes next, where the wheel stops |
+| `events.json` | what changes from week to week: texts, prices, rewards, chances. Your server sends it alone, some 400 bytes |
+| `Garden.cs` | what scripts may do in the game: ask for coins, pay, give, keep a text, put a button on the home screen. **The coins stay in C#** |
+| `EventScript.cs` | runs one script with its windows, and ends it when it never stops |
+| `EventDemo.cs` | starts a new script and keeps the old one until the new one has shown its window. After an endless loop the one before goes on |
+| the others | the pictures, the garden and the three windows, made in code. In your game a designer makes them |
+
+**For a real game change three things:** take the time from your server and not from the phone, keep the start of the offer too, or it begins anew with the app, and let your server work out what the wheel gave. The same seed gives the same spins there.
+
 ## Limits
 
 - **20 windows** that are open or wait, **200 rows** in a list, 200 steps in one call.
