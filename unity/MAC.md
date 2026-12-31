@@ -1,6 +1,6 @@
 # To try on a Mac
 
-Three things: an app that tries the engine on a phone by itself, a short list for an eye, and [the games made of scripts](#the-games-made-of-scripts), which no real Unity has seen yet. Never commit or upload Unity's files or a build.
+Four things: an app that tries the engine on a phone by itself, a short list for an eye, [the games made of scripts](#the-games-made-of-scripts), and [windows from a server](#windows-from-a-server), of which no real Unity has loaded a file yet. Never commit or upload Unity's files or a build.
 
 ## The app that tries everything
 
@@ -138,3 +138,67 @@ Import the sample *Script games*. In a new scene put *Script Games* and *Live Li
 **4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for the three games, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. What does the line in the corner say: 60, 90, 120? On an iPhone with 120 once with *Enable ProMotion Support* and once without. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
 
 **5. A release** of the same scene: `serve --lan` hears nothing of it, and `strings` of the app finds no `X-Live-Sum`.
+
+## Windows from a server
+
+The sample [Windows](windows.md) ran on the stand-in for Unity only, and was compiled with the compiler and the DLLs of 6000.0. The question is what a stripped app does with a file that was made after it.
+
+**1. The project,** with Unity 6000.3 and once with 2022.3:
+
+```sh
+"$UNITY" -batchmode -quit -createProject ~/windows
+node unity/stage.mjs ~/windows/Packages/com.emindeniz99.pocketwasm
+```
+
+Install the package *Unity UI*, and in 2022.3 *TextMeshPro*. *Project Settings > WebAssembly*: *Tiny* and *One class for all guests*. Import the sample *Windows*, put *Windows Sample* on an empty object in a new scene, and save it.
+
+**2. In the editor.** Press Play:
+
+1. The offer flies in from below over a dark layer, and its chest jumps. Nothing is pink, no text is cut off.
+2. *Get it*: the chest flies to the title and gets small, the window fades, and the shop comes with three rows. *A chest* costs too much, and its button is grey.
+3. Escape closes the shop. The Console has no red line.
+4. *Tools > WebAssembly > Example Windows As Prefabs*: two prefabs are in `Assets`. Open one, take a part off the list, and choose *Fill From Children* in the menu ⋮: it is back. Give two parts one name: a yellow line. Undo works.
+
+**3. The app first.** Write `https://` and the name of a server of yours into *Address*. Put the text of step 5 into *Script*. Build for Android, iOS and the web, each with *Managed Stripping Level* **Minimal** and again with **High**, and install all six. **Do not build them again.**
+
+**4. Then a new window,** which the apps have never seen. A copy of `offer-1.prefab` with the name `late-1`, and in it:
+
+- a *Scroll View* with twenty rows, `list`, with a *Vertical Layout Group* and a *Content Size Fitter*;
+- a *Toggle*, a *Slider* and an *Input Field*;
+- one text with TextMeshPro and a font that the app does not have;
+- a picture of your own, and one with the material *UI/Default* and a *Mask*;
+- an *Animator* with a clip `Win`, on a part `chest`.
+
+Make a second one, `late-2`, with a *Particle System* and a script that you write now. Choose both, then *Assets > Build Windows For A Server*. **Keep what the Console says:** what the windows want, and how large the files are. Put the four folders on the server.
+
+**5. The script** that the apps have:
+
+```js
+for (const name of ['late-1', 'late-2', 'late-3']) {
+  const start = Date.now()
+  try {
+    await windows.load(name)
+    const w = windows.open(name, true)      // over the one before
+    console.log(`${name}: ${Date.now() - start} ms`)
+    windows.rows(w, 'list', ['name'], [...Array(20).keys()].map(i => 'row ' + i))
+    console.log('clip ' + await windows.clip(w, 'chest', 'Win'))
+    await windows.play(w, [{ y: 200, seconds: 0.5 }, { y: 0, seconds: 0.5, ease: 'bounce' }])
+  } catch (e) { console.log(`${name}: ${e.message}`) }
+}
+function onWindow(window, part, number) { console.log(`${window} ${part} ${number}`) }
+```
+
+**6. Look, for each of the six apps:**
+
+| | Wanted |
+|---|---|
+| `late-1` | all of it is there and nothing pink: the list scrolls, the switch, slider and field answer, the mask cuts, the text has its font, the clip plays |
+| `late-2` | the app does not crash. What is missing, and what does the log say? This is the line for the page |
+| `late-3`, which is not on the server | an error with 404 and the address |
+| flight mode, second start | Android and iOS show `late-1` from the device. The web says that it did not come |
+| the app of the first build with files from a **newer** version of Unity | does it load? Nobody has tried it here |
+| `link.xml` taken out, *High*, a new build | what is missing then? It says whether the file is worth its size |
+| back key of an Android phone | closes the upper window |
+| leave the scene in the middle of a download, and in the frame after it | no error, no crash |
+
+**7. The first window.** With the Profiler on a cheap Android phone: how long is the frame in which `offer` opens for the first time, and how long the second time? Then once behind a loading screen, as [the page](windows.md#what-it-costs) says: is the first one that the player sees fast then?

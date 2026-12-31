@@ -205,6 +205,7 @@ static class Program
                 Parts,
                 Example,
                 Fill,
+                Page,
                 Mistakes,
                 Rows,
                 Events,
@@ -394,6 +395,41 @@ globalThis.away = () => windows.picture(w, 'picture', '')
             typeof(WindowsSample)
                 .GetField("scripts", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
                 .GetValue(sample);
+    }
+
+    // The script that unity/windows.md shows, and its lines for a loading screen.
+    static void Page()
+    {
+        string page = File.ReadAllText(Path.Combine(resources, "../../../windows.md"));
+        string block(string first)
+        {
+            int start = page.IndexOf(first, StringComparison.Ordinal);
+            return page.Substring(start, page.IndexOf("```", start, StringComparison.Ordinal) - start);
+        }
+        Resources.Given.Clear();
+        GameObject offer = Prefab("offer-2", "text", "button", "picture");
+        // The names that the page has.
+        offer.GetComponent<WindowParts>().Parts[0].Name = "title";
+        offer.GetComponent<WindowParts>().Parts[1].Name = "buy";
+        New("", "quickjs.wasm", offer);
+        Resources.Given["chest"] = new Sprite { name = "chest" };
+        Lines();
+        Play(block("await windows.load('offer-2')\nconst first"));
+        Is("the page: drawn once", Open(), "Dim offer-2");
+        Frames(4);
+        // It has no onWindow of its own there.
+        Is("and gone", Open(), "");
+        Lines();
+        Play(block("await windows.load('offer-2')     "));
+        Frames(20);
+        Is(
+            "the page: the window",
+            Words("offer-2/text") + ", " + Words("offer-2/button") + " " + Place("offer-2") + Lines(),
+            "Two days only, Get it 0 0"
+        );
+        Press("offer-2/button");
+        Frames(20);
+        Is("the page: bought", Open() + Lines(), "");
     }
 
     // What a script does wrong is an error with words, in the script, and it goes on.
@@ -747,7 +783,12 @@ windows.show(w, 'list/0', false)
             Hear
                 + "const all = await Promise.all([windows.load('gift-2'), windows.load('gift-2')]); windows.forget('gift-2'); console.log(all); await windows.load('gift-2'); windows.open('gift-2'); try { windows.forget('gift-2') } catch (e) { console.log(e.message) }"
         );
-        Frames(12);
+        // Of two that wait for one task .NET goes on with one on another thread. Unity has all of it on the main thread.
+        for (int i = 0; i < 5000 && Debug.Lines.Count < 3; i++)
+        {
+            Frames(1);
+            System.Threading.Thread.Sleep(1);
+        }
         Is(
             "two at once are one, and forget makes it come again",
             Lines() + " " + (UnityWebRequest.Asked - asked),
@@ -871,6 +912,7 @@ windows.show(w, 'list/0', false)
         ScriptHost host = Host();
         Frames(1);
         Lines();
+        host.Call("move", "[{\"x\":300}]", 1);
         host.Call("move", "[{\"part\":\"box\",\"x\":100}]", 1);
         Is("without a time it is there at once, from its place", Place("w/box"), "110 20");
         host.Call(
@@ -1024,6 +1066,13 @@ windows.show(w, 'list/0', false)
         Host().Call("late");
         Frames(1);
         Is("a clip that is none", Lines(), "the part box has no clip Lose");
+        Host().Run("windows.clip(windows.open('w'), 'box', 'Win').catch(e => console.log(e.message))", "waits");
+        Frames(1);
+        Has(
+            "a window that waits",
+            Lines(),
+            "the part box cannot play a clip while it is hidden, or its window waits for its turn"
+        );
     }
 
     // The menu that makes the files for a server.

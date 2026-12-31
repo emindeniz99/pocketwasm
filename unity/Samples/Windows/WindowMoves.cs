@@ -163,6 +163,11 @@ namespace PocketWasm.Samples
         public Task<bool> Clip(int window, string part, string name)
         {
             Part p = Find(window, part);
+            // Unity knows no clip of an Animator that is hidden.
+            if (!p.Object.activeInHierarchy)
+                throw new InvalidOperationException(
+                    "the part " + part + " cannot play a clip while it is hidden, or its window waits for its turn"
+                );
             var play = new Playing
             {
                 Window = Get(window),

@@ -40,6 +40,7 @@ The page itself is plain files, on GitHub Pages at first. The Worker comes later
 All of them have to work from a terminal, so that an AI agent can use them as well as a person. [tools/run](../tools/run/README.md) is the first one.
 
 - **Save, and see it in the running game,** on the phone too: [tools/live](../unity/script-games.md#change-a-game-while-it-plays) does it for the sample *Script games*, and no real phone has tried it yet.
+- **Windows from a server in a real app:** [the sample](../unity/windows.md) runs on a stand-in for Unity. [A Mac and two phones](../unity/MAC.md#windows-from-a-server) have to load the first real file, also with stripping *High*.
 - **A debugger for scripts:** stop at a line, look at the values, go on.
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.

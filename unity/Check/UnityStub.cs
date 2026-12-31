@@ -507,6 +507,10 @@ namespace UnityEngine
     {
         public Transform transform { get; }
         public bool activeSelf { get; private set; } = true;
+        public bool activeInHierarchy
+        {
+            get { return activeSelf && (transform.parent == null || transform.parent.gameObject.activeInHierarchy); }
+        }
 
         public void SetActive(bool value)
         {

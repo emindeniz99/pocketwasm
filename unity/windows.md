@@ -60,7 +60,7 @@ In Lua it is the same without `await`: `windows.load` and `windows.play` wait by
 | `typed(window, part)` | what the player wrote into a field |
 | `move(window, steps, times)` | moves, and the script goes on. `times` 0: until the window closes |
 | `play(window, steps)` | moves, and waits. `false` when the window was closed before |
-| `clip(window, part, name)` | plays a clip of an *Animator* or *Animation* on that part, and waits |
+| `clip(window, part, name)` | plays a clip of an *Animator* or *Animation* on that part, and waits. When your game stops its time, set the *Update Mode* of the *Animator* to *Unscaled Time* |
 
 - **A step** has `part`, or the whole window without it, and what changes: `x`, `y`, `to` another part, `size`, `turn`, `alpha`. Then `seconds`, `ease` (`smooth`, `straight`, `over`, `bounce`), `wait`, and `together` for one that begins with the step before.
 - **A part in a row** is `offers/2/price`. Rows count from 0.

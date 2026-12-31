@@ -49,6 +49,7 @@ A plugin in C fills a chest, a script in JavaScript asks the player and sells a 
 | in Unity, 2022.3 or 6000.0 and later: the package, one command | [Install](unity/README.md#install) |
 | in Unity: rules as text in JavaScript or Lua, no compiler | [Your first script](unity/first-script.md) |
 | in Unity: a whole game as a script, which you change while it plays | [Games made of scripts](unity/script-games.md) |
+| in Unity: new windows from your server after the release | [Windows from a server](unity/windows.md) |
 | in Unity: a plugin in C or Rust | [Your first plugin](unity/first-plugin.md) |
 | events for players, made by a designer | [From an idea to a phone](tools/scripts/docs/idea-to-phone.md) |
 | a .NET program or a server | [In a .NET program or server](docs/net.md) |

@@ -49,6 +49,12 @@ unity/first-script.md | void OnApplicationPause(bool pauses) | test/Guests/Scrip
 docs/guests.md | public void Pay(int price) { Gold -= price; } | the class of the next block, in short
 unity/MAC.md | "$UNITY" -batchmode -quit -createProject ~/script-games | needs a Mac with Unity
 unity/script-games.md | node $WASM/tools/live/live.mjs serve | test/ScriptGames/live.mjs starts the server and sends scripts
+unity/MAC.md | "$UNITY" -batchmode -quit -createProject ~/windows | needs a Mac with Unity
+unity/MAC.md | mkdir -p ~/windows/server | the same
+unity/windows.md | await windows.load('offer-2')                 // from | test/Windows plays it
+unity/windows.md | await windows.load('offer-2') | test/Windows plays it
+unity/windows.md | PocketWasm.Samples.BuildWindows.Build | needs the editor of Unity; unity/unity-csc.sh compiles the class
+unity/windows.md | var file = new AssetBundleBuild | the same
 unity/script-games.md | live="node $WASM/tools/live/live.mjs" | test/ScriptGames/live.mjs plays each of these commands
 unity/script-games.md | stage.view(100, 100) | test/ScriptGames/Tests.cs plays the three games, which use all of these functions
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
