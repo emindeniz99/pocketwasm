@@ -148,6 +148,8 @@ namespace PocketWasm.Samples.Games
                 return;
             t.Before = Short(before);
             t.Counts = To(t.Number, Number(value), seconds, Way.Smooth);
+            if (t.Counts == null)
+                t.Number = Number(value);
             Counted(t, 0);
         }
 
@@ -738,6 +740,7 @@ namespace PocketWasm.Samples.Games
                 t.Scales = To(t.Scale, 1, 0.2, Way.Over);
                 bool isDrop = t.IsHeld;
                 t.IsHeld = false;
+                t.HasChanged = true;
                 if (isDrop || Under(x, y, true) == t)
                     Touched?.Invoke(isDrop ? "drop" : "press", x, y, t.Id);
             }

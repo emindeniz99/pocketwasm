@@ -8,6 +8,7 @@ namespace PocketWasm.Samples.Games
     sealed class Thing
     {
         public int Id,
+            Rank, // among those of its layer, 1 to MostRanks
             Layer,
             Color,
             FlashColor,
@@ -90,14 +91,32 @@ namespace PocketWasm.Samples.Games
             Shake,
             ShakeTime;
         public int Back = 0x1b2030,
-            Last; // the number of the newest thing
+            Last, // the number of the newest thing
+            lastRank;
+
+        /// <summary>Unity has 16 bits for what is above what, and 61 layers share them.</summary>
+        public const int MostRanks = 498;
+
         public List<Thing> Things = new List<Thing>();
         public Dictionary<string, string[]> Pictures = new Dictionary<string, string[]>();
 
         public void Add(Thing t)
         {
             t.Id = ++Last;
+            t.Rank = ++lastRank;
             Things.Add(t);
+            if (lastRank < MostRanks)
+                return;
+            // Those that are left move together, or a new text would lie below an old button.
+            int n = 0;
+            foreach (Thing one in Things)
+                if (!one.IsGone && !one.IsOurs)
+                {
+                    one.Rank = Math.Min(++n, MostRanks);
+                    one.HasChanged = true;
+                }
+            // With more of them than that the newest ones lie in any order.
+            lastRank = Math.Min(n, MostRanks - 100);
         }
 
         /// <summary>The thing with this number, or null when it is gone or on its way out.</summary>

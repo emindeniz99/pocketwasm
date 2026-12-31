@@ -174,8 +174,8 @@ namespace PocketWasm.Samples.Games
             at.localPosition = new Vector3(t.X, t.Y, 0);
             at.localScale = new Vector3(t.Scale, t.Scale, 1);
             at.localEulerAngles = new Vector3(0, 0, t.Angle);
-            // Things of one layer stand in the order in which they were made. Unity has 16 bits for it.
-            int order = t.Layer * 1000 + t.Id % 499 * 2;
+            // Things of one layer stand in the order in which they were made, and what the finger pulls is above them.
+            int order = t.Layer * 1000 + (t.IsHeld ? World.MostRanks + 1 : t.Rank) * 2;
             bool isFlash = t.FlashTime > 0;
             Color color = Paint(isFlash ? t.FlashColor : t.Color, t.Alpha);
             body.Picture.gameObject.SetActive(!t.IsText);

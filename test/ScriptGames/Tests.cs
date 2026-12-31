@@ -120,6 +120,21 @@ static class Program
         Pull(x, y, x, y);
     }
 
+    // Which place in the order of drawing a thing of the script has.
+    static int Above(string thing)
+    {
+        string[] place = Run("stage.place(" + thing + ")").Trim('[', ']').Split(',');
+        return Scene
+            .All.OfType<SpriteRenderer>()
+            .Single(s =>
+                s.gameObject.activeSelf
+                && s.transform.parent.gameObject.activeSelf
+                && Math.Abs(s.transform.parent.localPosition.x - double.Parse(place[0])) < 0.01
+                && Math.Abs(s.transform.parent.localPosition.y - double.Parse(place[1])) < 0.01
+            )
+            .sortingOrder;
+    }
+
     // What the player sees written.
     static string Seen(bool withHost = true)
     {
@@ -522,6 +537,37 @@ static class Program
         Is("half of the way", Math.Abs(x - 15) < 1, true);
         Frames(20);
         Is("the end", Run("stage.place(a)") + Said(), "[30,0]print: there true");
+        // What lies above what. After 499 things a new one was below the old ones.
+        Run("n = stage.text('', 0, 40, 8); stage.count(n, 7, 0, 'Gold ')");
+        Frames(1);
+        Has("a number at once", Seen(), "Gold 7");
+        Is("the newer one is above", Above("b") > Above("a"), true);
+        Run("stage.drag(a)");
+        int wrong = 0;
+        for (int i = 0; i < 520; i++)
+        {
+            Run("if (c) stage.remove(c); c = stage.add('circle', 50, 20, 10)");
+            Frames(1);
+            if (Above("c") < Above("b") || Above("b") < Above("a"))
+                wrong++;
+        }
+        Is("also after 499 things", wrong, 0);
+        game.Do(
+            new ScriptGames.Command
+            {
+                @do = "touch",
+                x = 30,
+                toX = 30,
+                seconds = 0.5f,
+            }
+        );
+        Frames(5);
+        Is("what the finger pulls is above all of its layer", Above("a") > Above("c") && Above("a") < 1000, true);
+        Frames(40);
+        Is("and then in its place again", Above("a") < Above("b"), true);
+        Run("stage.remove(c); stage.remove(n); c = 0");
+        Said();
+
         Run("stage.path(a, [30, 20, 0, 20], 100)");
         Frames(40);
         Is("a path", Run("stage.place(a)") + Said(), "[0,20]print: there true");
