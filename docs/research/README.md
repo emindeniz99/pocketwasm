@@ -2,6 +2,10 @@
 
 Each page is true for its day and is not changed when the code goes on. What holds today stands in [the decisions](../decisions.md), with links to these pages. `tools/research.py` writes this list.
 
+## 2027-01-01
+
+- [The editor of the demo page in Safari](2027-01-01-the-editor-in-safari.md)
+
 ## 2026-12-31
 
 - [A game that is made of scripts, and changes while you type](2026-12-31-a-game-made-of-scripts.md)

@@ -1,0 +1,30 @@
+(async () => {
+  const native = (what, o = {}) => webkit.messageHandlers.native.postMessage({ do: what, ...o }), sleep = ms => new Promise(r => setTimeout(r, ms)), say = (...a) => native('say', { text: a.join(' ') })
+  addEventListener('error', e => say('ERROR', e.message)); addEventListener('unhandledrejection', e => say('ERROR', e.reason?.message ?? e.reason))
+  const isGame = location.pathname.includes('/game/'), until = async (what, ms = 20000) => { const t = performance.now(); while (performance.now() - t < ms) { const r = what(); if (r) return Math.round(performance.now() - t); await sleep(50) } return 'NOT IN ' + ms }
+  const field = () => document.querySelector('.monaco-editor .native-edit-context, .monaco-editor textarea') ?? document.querySelector('.cm-content'), rows = () => [...document.querySelectorAll('.cm-tooltip-autocomplete li, .suggest-widget.visible .monaco-list-row')]
+  // Where the line that is written is, and what is to be seen of the page. Both count from the same corner.
+  const see = async (when) => { const v = visualViewport, c = document.querySelector('.cm-cursor-primary, .cm-cursor, .monaco-editor .cursor')?.getBoundingClientRect(), p = document.querySelector('.writer').getBoundingClientRect(), s = getSelection()?.rangeCount ? getSelection().getRangeAt(0).getBoundingClientRect() : null, line = c?.height ? c : s
+    const top = v.pageTop - scrollY, low = top + v.height; await say(when + ':', `seen ${Math.round(top)} to ${Math.round(low)} of ${innerHeight}, zoom ${v.scale.toFixed(2)}, editor ${Math.round(p.top)} to ${Math.round(p.bottom)}, line at ${line ? Math.round(line.top) + ' to ' + Math.round(line.bottom) : 'nowhere'}: ${line && line.top >= top - 1 && line.bottom <= low + 1 ? 'SEEN' : 'NOT SEEN'}, ${document.querySelector('.writer').classList.contains('low') ? 'low' : 'not low'}, scrolled ${Math.round(scrollY)}`) }
+  const mark = async n => { await say('PICTURE', n); await sleep(7000) }
+  const ready = isGame ? () => document.querySelectorAll('#tabs button').length : () => !/loads/.test(document.getElementById('state')?.textContent ?? 'loads'); await until(ready, 60000); await sleep(isGame ? 4000 : 500)
+  await say('ready', Math.round(performance.now()), 'ms', innerWidth + 'x' + innerHeight, 'dark', matchMedia('(prefers-color-scheme: dark)').matches, 'coarse', matchMedia('(pointer: coarse)').matches, 'wider than the screen', document.documentElement.scrollWidth > innerWidth)
+  await see('before'); await mark('begin')
+  for (const monaco of [false, true]) {
+    if (monaco) { document.querySelector('.choice input').click(); await say('=== VS Code, there after', await until(() => document.querySelector('.monaco-editor .view-line')), 'ms'); await sleep(800) } else await say('=== the plain one')
+    if (isGame) { [...document.querySelectorAll('#tabs button')].find(b => b.textContent === 'arena.ts').click(); await sleep(1500) } else { document.querySelector('#examples button').click(); await sleep(400); language.value = 'ts'; language.dispatchEvent(new Event('change', { bubbles: true })); await sleep(400) }
+    const go = async n => { if (isGame) scriptPage.show(n, 0) }
+    await go(30); await sleep(300); const f = field(); f.blur(); await native('keys'); await sleep(300); f.focus(); if (!isGame && !monaco) { getSelection().collapse(document.querySelectorAll('.cm-line')[7], 0) } await sleep(2200); await see('the keyboard is open'); await mark((monaco ? 'monaco' : 'plain') + '-keyboard')
+    await say('typed:', await native('type', { text: isGame ? 'stage.' : 'game.' }), '| suggestions after', await until(() => rows().length, 12000), 'ms:', rows().slice(0, 6).map(r => r.innerText.replace(/\s+/g, ' ').trim()).join(' | ')); await sleep(500)
+    const l = document.querySelector('.cm-tooltip-autocomplete, .suggest-widget.visible')?.getBoundingClientRect(), v = visualViewport; await say('the list:', l ? `${Math.round(l.top)} to ${Math.round(l.bottom)}, ${l.bottom <= v.pageTop - scrollY + v.height + 1 && l.top >= v.pageTop - scrollY - 1 ? 'all of it is seen' : 'NOT all of it is seen'}` : 'none'); await see('while it is written'); await mark((monaco ? 'monaco' : 'plain') + '-list')
+    await native('delete', { n: isGame ? 6 : 5 }); await sleep(900); await native('type', { text: 'const wrong: number = "x"\n' }); await say('a wrong type:', await until(() => !document.querySelector('.wrong-types').hidden && /assign|expected/.test(document.querySelector('.wrong-types').textContent), 9000), 'ms,', document.querySelector('.wrong-types').textContent); if (isGame) await say('the game says:', message.textContent)
+    // Many lines, as somebody writes them: does the page follow?
+    await native('type', { text: '\n\n\n\n\n\n\n\n\n\n\n\n' }); await sleep(600); await see('twelve lines further'); await mark((monaco ? 'monaco' : 'plain') + '-lines')
+    await native('hide'); await sleep(1800); await see('the keyboard is away'); await mark((monaco ? 'monaco' : 'plain') + '-away')
+    if (isGame) { document.getElementById('back').click(); await sleep(1000); await say('changed back:', message.textContent) }
+  }
+  if (isGame) { const look = () => new Promise(r => ask({ do: 'look' }, r)); for (const n of ['arena.js', 'board.lua', 'towers.js', 'weather.lua', 'quiz.js']) { [...document.querySelectorAll('#tabs button')].find(b => b.textContent === n).click(); await sleep(1800); await say(n, '|', message.textContent, '|', JSON.parse((await look()).text).game) }
+    for (const n of ['weather.lua', 'quiz.js']) { [...document.querySelectorAll('#tabs button')].find(b => b.textContent === n).click(); await sleep(1500); document.getElementById('loop').click(); await sleep(2500); await say('a loop,', n, '|', message.textContent); document.getElementById('back').click(); await sleep(900) }
+    [...document.querySelectorAll('button')].find(b => b.textContent === 'Share').click(); await sleep(1500); await say('Share:', document.querySelector('.foot [role=status]').textContent, '| address', location.href.length, 'letters') }
+  await say('SELF END'); for (;;) { await sleep(30000); await say('alive', Math.round(performance.now() / 1000), 's') }
+})()
