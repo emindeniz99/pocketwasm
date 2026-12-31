@@ -109,7 +109,26 @@ static class Program
             s.Script = new TextAsset { text = script };
             s.Address = "https://example.com/windows/";
         });
-        Frames(2);
+        Frames(1);
+        Begin();
+    }
+
+    // Until the script has run. The module is read on another thread and starts over some frames, more of them while other tests run.
+    static void Begin()
+    {
+        bool hasStarted = false;
+        sample.gameObject.GetComponent<WasmBehaviour>().Started += x => hasStarted = true;
+        for (int i = 0; i < 5000 && !hasStarted; i++)
+        {
+            Frames(1);
+            System.Threading.Thread.Sleep(1);
+        }
+    }
+
+    static void Play(string script)
+    {
+        sample.Play(script);
+        Begin();
     }
 
     static void Frames(int count)
@@ -344,7 +363,7 @@ globalThis.away = () => windows.picture(w, 'picture', '')
         sample.End();
         Resources.Given["star"] = star;
         Lines();
-        sample.Play(sample.Script.text);
+        Play(sample.Script.text);
         Frames(2);
         Is("no mistake", Lines(), "1 opened 0");
         Is(
@@ -659,18 +678,19 @@ windows.show(w, 'list/0', false)
         );
         Lines();
         Press("w/button");
+        Resources.Given["v"] = Prefab("v");
         sample.Play(Hear + "windows.open('v')");
         Is("a new script begins without windows", Open(), "");
-        Resources.Given["v"] = Prefab("v");
-        Frames(2);
+        Begin();
+        Frames(1);
         Is("and hears nothing of the old ones", Open() + "; " + Lines(), "Dim v; 1 opened 0");
         Is("nothing is left on the canvas", sample.Canvas.transform.childCount, 2);
-        sample.Play("windows.open('v'); while (true);");
+        Play("windows.open('v'); while (true);");
         Frames(3);
         Has("an endless loop ends", Lines(), "fuel");
         Is("and its windows go", Open() + sample.Canvas.transform.childCount + (sample.Windows == null), "0True");
         Frames(3);
-        sample.Play("windows.open('v'); null.x");
+        Play("windows.open('v'); null.x");
         Frames(3);
         Has("a mistake", Lines(), "The script of the windows: ");
         Is("leaves the script alive with its window", Open(), "Dim v");
@@ -699,7 +719,7 @@ windows.show(w, 'list/0', false)
         var gem = new Sprite { name = "gem" };
         // Unity has more in a file than the window.
         Serve("gift-2", gem, new GameObject("other"), gift);
-        sample.Play(Get);
+        Play(Get);
         Frames(6);
         Is("a window of the server, with its picture", Lines() + "; " + Open(), "came\n1 opened 0; Dim gift-2");
         Is("its picture", At("gift-2/picture").GetComponent<Image>().sprite == gem, true);
@@ -714,7 +734,7 @@ windows.show(w, 'list/0', false)
         );
         Is("one file is open", AssetBundle.Open.Count, 1);
         int asked = UnityWebRequest.Asked;
-        sample.Play("windows.forget('gift-2')\n" + Get);
+        Play("windows.forget('gift-2')\n" + Get);
         Is("the file is let go with the script", AssetBundle.Open.Count, 0);
         Frames(6);
         Is(
@@ -722,11 +742,11 @@ windows.show(w, 'list/0', false)
             Lines() + "; " + Open() + " " + (UnityWebRequest.Asked - asked),
             "came\n1 opened 0; Dim gift-2 1"
         );
-        sample.Play(
+        asked = UnityWebRequest.Asked;
+        Play(
             Hear
                 + "const all = await Promise.all([windows.load('gift-2'), windows.load('gift-2')]); windows.forget('gift-2'); console.log(all); await windows.load('gift-2'); windows.open('gift-2'); try { windows.forget('gift-2') } catch (e) { console.log(e.message) }"
         );
-        asked = UnityWebRequest.Asked;
         Frames(12);
         Is(
             "two at once are one, and forget makes it come again",
@@ -737,7 +757,7 @@ windows.show(w, 'list/0', false)
         // In the middle of a download, and in the middle of reading.
         for (int frames = 1; frames < 5; frames++)
         {
-            sample.Play(Get);
+            Play(Get);
             Frames(frames);
             Lines();
             sample.End();
@@ -748,7 +768,7 @@ windows.show(w, 'list/0', false)
                 "00"
             );
         }
-        New("await windows.load('mine'); windows.open('mine')");
+        New("");
         sample.End();
         GameObject mine = Prefab("mine");
         sample.Play(
@@ -758,6 +778,7 @@ windows.show(w, 'list/0', false)
         sample.Windows.Finds = name => System.Threading.Tasks.Task.FromResult(name == "mine" ? mine : null);
         sample.Windows.Address = "";
         Lines();
+        Begin();
         Frames(3);
         Is(
             "a game that finds its prefabs itself",
@@ -773,7 +794,7 @@ windows.show(w, 'list/0', false)
             New("");
             Lines();
             server();
-            sample.Play(Get);
+            Play(Get);
             Frames(frames);
             return Lines();
         }
@@ -813,7 +834,7 @@ windows.show(w, 'list/0', false)
         Is("and after", Lines(), "the window gift-2 did not come: nothing came in 30 seconds: " + file);
         New("");
         sample.Address = "http://example.com";
-        sample.Play(Get);
+        Play(Get);
         Frames(3);
         Is("http", Lines(), "Insecure connection not allowed: http://example.com/other/gift-2");
         New(
@@ -904,9 +925,33 @@ windows.show(w, 'list/0', false)
         );
         Frames(202);
         Is("without an end", SizeOf("w/box"), 4);
-        host.Call("move", "[{\"part\":\"box\",\"size\":1}]", 1);
+        // While it goes on elsewhere, and back again.
+        host.Call(
+            "move",
+            "[{\"part\":\"box\",\"size\":1,\"wait\":0.3},{\"part\":\"text\",\"size\":4,\"seconds\":0.1}]",
+            1
+        );
+        Frames(4);
+        Is("a step that has to wait takes nothing yet", SizeOf("w/box"), 4);
         Frames(20);
-        Is("until another step has it", Lines(), "");
+        Is("then the endless one has lost it for good", SizeOf("w/box") + " " + SizeOf("w/text") + Lines(), "2 4");
+        for (int i = 0; i < 300; i++)
+            host.Call(
+                "move",
+                "[{\"part\":\"box\",\"turn\":9,\"seconds\":1},{\"part\":\"box\",\"turn\":0,\"seconds\":1}]",
+                0
+            );
+        Frames(1);
+        Is("a script that begins it again and again does not fill the memory", Lines(), "");
+        try
+        {
+            host.Run("for (let i = 0; i < 300; i++) windows.move(1, [{ part: 'box', wait: 9, x: 5 }])", "many");
+            Is("too many", "no error", "an error");
+        }
+        catch (ScriptError e)
+        {
+            Has("too many", e.Message, "200 movements go on already");
+        }
         try
         {
             host.Call("move", "[{\"part\":\"box\",\"x\":5,\"seconds\":1,\"ease\":\"wild\"}]", 1);
@@ -920,6 +965,19 @@ windows.show(w, 'list/0', false)
 
     static void MovesEnd()
     {
+        // Behind a loading screen, so that Unity has drawn it once: windows.md.
+        New(
+            Hear
+                + "const first = windows.open('a')\nawait windows.play(first, [{ seconds: 0.1 }])\nwindows.close(first)\nconsole.log('ready')",
+            "quickjs.wasm",
+            Prefab("a")
+        );
+        Is("a step that changes nothing takes its time", Open() + Lines(), "Dim a");
+        Frames(1);
+        Is("one more", Open(), "Dim a");
+        Frames(3);
+        Is("then the script goes on", Open() + Lines(), "1 opened 0\nready");
+
         New(
             Hear
                 + "const a = windows.open('a'), b = windows.open('b')\nwindows.play(b, [{ part: 'text', x: 10, seconds: 0.5 }]).then(x => console.log('b ' + x))\nwindows.play(a, [{ x: 10, seconds: 60 }]).then(x => console.log('a ' + x))\nglobalThis.close = w => windows.close(w)",
@@ -987,6 +1045,7 @@ windows.show(w, 'list/0', false)
             said,
             "gift-2 wants of the app: PocketWasm.Samples.WindowParts, UnityEngine.UI.Button, UnityEngine.UI.Image, UnityEngine.UI.Text"
         );
+        Has("how large each file is", said, "web/gift-2: 12 KB");
         Has("which system is missing", said, "Warning: Not built: this editor has no module for iOS");
         Directory.Delete(to, true);
         UnityEditor.BuildPipeline.Built.Clear();

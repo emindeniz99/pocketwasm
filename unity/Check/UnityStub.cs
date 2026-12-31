@@ -2037,7 +2037,10 @@ namespace UnityEditor
         )
         {
             foreach (AssetBundleBuild one in builds)
+            {
                 Built.Add(targetPlatform + " " + outputPath + "/" + one.assetBundleName);
+                File.WriteAllBytes(outputPath + "/" + one.assetBundleName, new byte[12345]);
+            }
             return new AssetBundleManifest();
         }
     }

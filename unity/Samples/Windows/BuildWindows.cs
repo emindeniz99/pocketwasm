@@ -7,7 +7,7 @@ using UnityEngine;
 namespace PocketWasm.Samples
 {
     /// <summary>Makes the files for a server: choose the prefabs of windows in the Project window, then Assets > Build Windows For A Server. Each prefab is one file, for each system whose module this editor has. Its name is that of the prefab.</summary>
-    static class BuildWindows
+    public static class BuildWindows
     {
         [MenuItem("Assets/Build Windows For A Server")]
         static void Choose()
@@ -73,6 +73,12 @@ namespace PocketWasm.Samples
                     BuildAssetBundleOptions.ChunkBasedCompression | BuildAssetBundleOptions.StrictMode,
                     target
                 );
+                // A font or a large picture is in here, also one that the app has already.
+                foreach (AssetBundleBuild one in files)
+                {
+                    long bytes = new FileInfo(Path.Combine(to, folder, one.assetBundleName)).Length;
+                    Debug.Log(folder + "/" + one.assetBundleName + ": " + bytes / 1000 + " KB");
+                }
             }
             Debug.Log("The windows are in " + to);
         }

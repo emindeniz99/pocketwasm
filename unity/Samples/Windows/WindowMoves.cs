@@ -46,9 +46,16 @@ namespace PocketWasm.Samples
     // Movement of windows: told once, and C# does the rest.
     public sealed partial class Windows
     {
-        const int MostSteps = 200;
+        const int MostSteps = 200,
+            MostPlays = 200,
+            // What a step can change.
+            ToX = 0,
+            ToY = 1,
+            ToSize = 2,
+            ToTurn = 3,
+            ToAlpha = 4;
 
-        // A step on its way. What it does not change is null.
+        // A step on its way.
         sealed class Act
         {
             public Part Part = null!;
@@ -57,11 +64,8 @@ namespace PocketWasm.Samples
             public float Start,
                 Length;
             public bool HasBegun;
-            public Tween? X,
-                Y,
-                Size,
-                Turn,
-                Alpha;
+            public readonly Tween?[] Values = new Tween?[5];
+            public bool[] IsOut = null!; // the step says nothing of it, or a newer call has it now
         }
 
         // The steps of one call, or a clip.
@@ -98,6 +102,10 @@ namespace PocketWasm.Samples
             Window w = Get(window);
             if (steps.Length > MostSteps)
                 throw new ArgumentException(steps.Length + " steps, and " + MostSteps + " are the most");
+            if (plays.Count >= MostPlays)
+                DropOver();
+            if (plays.Count >= MostPlays)
+                throw new InvalidOperationException(MostPlays + " movements go on already");
             var p = new Playing { Window = w, Times = Math.Max(0, times) };
             float before = 0; // where the step before begins
             foreach (Step s in steps)
@@ -112,6 +120,14 @@ namespace PocketWasm.Samples
                         Step = s,
                         Start = start,
                         Length = length,
+                        IsOut = new[]
+                        {
+                            s.X == null && s.Y == null && s.To == null,
+                            s.X == null && s.Y == null && s.To == null,
+                            s.Size == null,
+                            s.Turn == null,
+                            s.Alpha == null,
+                        },
                     }
                 );
                 foreach (double? value in new[] { s.X, s.Y, s.Size, s.Turn, s.Alpha })
@@ -178,6 +194,11 @@ namespace PocketWasm.Samples
             // What a listener adds has its first step in the next frame.
             for (int i = 0, count = plays.Count; i < count; i++)
                 Go(plays[i], seconds);
+            DropOver();
+        }
+
+        void DropOver()
+        {
             for (int i = plays.Count - 1; i >= 0; i--)
                 if (IsOver(plays[i]))
                 {
@@ -190,7 +211,9 @@ namespace PocketWasm.Samples
         static bool IsOver(Playing p)
         {
             if (p.Animator == null)
-                return p.Times == 1 && p.Clock >= p.End;
+                return p.Times == 1
+                    ? p.Clock >= p.End
+                    : p.Times == 0 && p.Acts.TrueForAll(a => Array.TrueForAll(a.IsOut, isOut => isOut));
             // The clip begins one frame after Play. One that goes round is over after its first time.
             AnimatorStateInfo now = p.Animator.GetCurrentAnimatorStateInfo(0);
             return p.Clock > 0.1f && (!now.IsName(p.Clip) || now.normalizedTime >= 1);
@@ -242,41 +265,40 @@ namespace PocketWasm.Samples
                 x = at.x + there.x - here.x + (float)(s.X ?? 0);
                 y = at.y + there.y - here.y + (float)(s.Y ?? 0);
             }
-            bool goes = s.X != null || s.Y != null || a.To != null;
-            a.X = goes ? New(a, at.x, x) : null;
-            a.Y = goes ? New(a, at.y, y) : null;
+            Take(p, a, ToX, at.x, x);
+            Take(p, a, ToY, at.y, y);
             float whole = part.HomeSize.x == 0 ? 1 : part.HomeSize.x;
-            a.Size = s.Size == null ? null : New(a, its.localScale.x / whole, (float)s.Size);
+            Take(p, a, ToSize, its.localScale.x / whole, (float)(s.Size ?? 0));
             // An angle comes back from Unity as 0 to 360.
             float turned = its.localEulerAngles.z - part.HomeTurn;
-            turned -= (float)Math.Round(turned / 360) * 360;
-            a.Turn = s.Turn == null ? null : New(a, turned, (float)s.Turn);
-            if (s.Alpha != null)
-            {
-                if (part.Group == null)
-                    part.Group =
-                        part.Object.GetComponent<CanvasGroup>() is CanvasGroup g && g != null
-                            ? g
-                            : part.Object.AddComponent<CanvasGroup>();
-                a.Alpha = New(a, part.Group.alpha, (float)s.Alpha);
-            }
-            // The newest one has the part: two that pull at it would make it tremble.
-            foreach (Playing other in plays)
-            foreach (Act b in other.Acts)
-            {
-                if (b == a || b.Part.Object != part.Object || other == p && b.Start + b.Length > a.Start)
-                    continue;
-                if (goes)
-                    b.X = b.Y = null;
-                b.Size = a.Size == null ? b.Size : null;
-                b.Turn = a.Turn == null ? b.Turn : null;
-                b.Alpha = a.Alpha == null ? b.Alpha : null;
-            }
+            Take(p, a, ToTurn, turned - (float)Math.Round(turned / 360) * 360, (float)(s.Turn ?? 0));
+            if (s.Alpha == null)
+                return;
+            if (part.Group == null)
+                part.Group =
+                    part.Object.GetComponent<CanvasGroup>() is CanvasGroup g && g != null
+                        ? g
+                        : part.Object.AddComponent<CanvasGroup>();
+            Take(p, a, ToAlpha, part.Group.alpha, (float)s.Alpha);
         }
 
-        static Tween New(Act a, float from, float to)
+        // The newest call has a part: two that pull at it would make it tremble. An older one that goes round does not get it back.
+        void Take(Playing p, Act a, int what, float from, float to)
         {
-            return new Tween
+            if (a.IsOut[what])
+                return;
+            foreach (Playing other in plays)
+            {
+                foreach (Act b in other.Acts)
+                    if (b != a && b.Part.Object == a.Part.Object)
+                    {
+                        b.Values[what] = null;
+                        b.IsOut[what] |= other != p;
+                    }
+                if (other == p)
+                    break;
+            }
+            a.Values[what] = new Tween
             {
                 From = from,
                 To = to,
@@ -294,18 +316,19 @@ namespace PocketWasm.Samples
         static void Set(Act a, float seconds)
         {
             RectTransform at = a.Part.At!;
-            if (a.X != null && a.Y != null)
-                at.anchoredPosition = new Vector2(At(a.X, seconds), At(a.Y, seconds));
-            if (a.Size != null)
+            Tween?[] v = a.Values;
+            if (v[ToX] is Tween x && v[ToY] is Tween y)
+                at.anchoredPosition = new Vector2(At(x, seconds), At(y, seconds));
+            if (v[ToSize] is Tween size)
             {
-                float size = At(a.Size, seconds);
+                float now = At(size, seconds);
                 Vector3 whole = a.Part.HomeSize;
-                at.localScale = new Vector3(whole.x * size, whole.y * size, whole.z);
+                at.localScale = new Vector3(whole.x * now, whole.y * now, whole.z);
             }
-            if (a.Turn != null)
-                at.localEulerAngles = new Vector3(0, 0, a.Part.HomeTurn + At(a.Turn, seconds));
-            if (a.Alpha != null && a.Part.Group != null)
-                a.Part.Group.alpha = At(a.Alpha, seconds);
+            if (v[ToTurn] is Tween turn)
+                at.localEulerAngles = new Vector3(0, 0, a.Part.HomeTurn + At(turn, seconds));
+            if (v[ToAlpha] is Tween alpha && a.Part.Group != null)
+                a.Part.Group.alpha = At(alpha, seconds);
         }
 
         // The window goes, and who waits for its movement hears it.
