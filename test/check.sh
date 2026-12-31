@@ -102,6 +102,8 @@ if part guests; then
   start script-games "$here/ScriptGames/run.sh"
   # Windows that a server sends later, filled and moved by a script.
   start windows "$here/Windows/run.sh"
+  # The game of the demo page: an offer, daily rewards and a wheel, with those windows.
+  start event-demo "$here/EventDemo/run.sh"
   start guests-attack "$here/AttackGuests/run.sh"; start guests-attack2 "$here/AttackGuests2/run.sh"
 fi
 if part pages; then

@@ -55,7 +55,7 @@ all("unity/Samples", "Samples~"); files.delete("Samples~/build.sh");
 for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/PocketWasm/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));
 for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samples~/Event/${one}.txt`);
 // A game for WebGL has no checks of arrays without it, and here a script chooses the numbers.
-for (const one of ["ScriptGames", "Windows"]) put("src/PocketWasm/Checks.cs", `Samples~/${one}/Checks.cs`);
+for (const one of ["ScriptGames", "Windows", "EventDemo"]) put("src/PocketWasm/Checks.cs", `Samples~/${one}/Checks.cs`);
 // How a number gets from one value to another in some time: both samples move things.
 put("unity/Samples/ScriptGames/Tween.cs", "Samples~/Windows/Tween.cs");
 // The large door is the small one and a file more. A project that imports both samples has two of each class, and the compiler says so.

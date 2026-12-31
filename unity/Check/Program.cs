@@ -286,6 +286,14 @@ static class Program
         {
             Is("OpenWindows", e, "no exception");
         }
+        try
+        {
+            OpenEvents();
+        }
+        catch (Exception e)
+        {
+            Is("OpenEvents", e, "no exception");
+        }
         // Also with Tiny: the tools take exceptions out of an event.
         foreach (Action test in new Action[] { Event, EventFromServer })
             try
@@ -3459,6 +3467,10 @@ static class Program
         foreach (string name in new[] { "windows.js", "windows.lua" })
         {
             Scene.Clear();
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+            // As a project has it that imported them. Without it the editor warns.
+            Resources.Given["TMP Settings"] = new TMPro.TMP_Settings();
+#endif
             var sample = new GameObject().AddComponent<PocketWasm.Samples.WindowsSample>();
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
             string engine = name == "windows.js" ? "quickjs" : "lua";
@@ -3477,6 +3489,29 @@ static class Program
             );
 #endif
         }
+    }
+
+    // That it starts. test/EventDemo plays it.
+    static void OpenEvents()
+    {
+        Scene.Clear();
+        var sample = new GameObject().AddComponent<PocketWasm.Samples.Events.EventDemo>();
+#if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+        sample.Engine = (WasmFile)Import("Packages/com.emindeniz99.pocketwasm/Engines/quickjs.wasm");
+        Frames(2);
+        // By itself it comes after two seconds of a real clock.
+        sample.Do(new PocketWasm.Samples.Events.EventDemo.Command { @do = "open", name = "offer" });
+        Is("the event demo shows its offer", Lines() + Seen().Contains("Spring flowers"), "True");
+        UnityEngine.Object.Destroy(sample.gameObject);
+        Is("nothing of it stays", Scene.All.OfType<UnityEngine.UI.Text>().Count(), 0);
+#else
+        Frames(2);
+        Is(
+            "the event demo says what is missing",
+            Lines(),
+            "Error: This sample needs the package Unity UI (com.unity.ugui) and Project Settings > WebAssembly, tick \"One class for all guests\""
+        );
+#endif
     }
 
     // ---- the sample Event, touched as a player does

@@ -1,0 +1,12 @@
+{
+  "offers": {
+    "new": { "title": "Spring flowers", "picture": "tulip", "count": 3, "price": 120, "seconds": 3600 },
+    "big": { "title": "A whole orchard", "picture": "tree", "count": 10, "price": 9000, "seconds": 172800 }
+  },
+  "days": [["coin", 50], ["seed", 5], ["coin", 100], ["sprout", 3], ["tulip", 2], ["coin", 250], ["tree", 1]],
+  "missed": "again",
+  "wheel": {
+    "price": 50, "seed": 7,
+    "prizes": [["coin", 20, 35], ["seed", 3, 25], ["sprout", 2, 20], ["coin", 200, 10], ["pumpkin", 1, 8], ["tree", 1, 2]]
+  }
+}

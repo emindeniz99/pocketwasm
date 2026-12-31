@@ -20,7 +20,7 @@
   body { margin: 0 auto; padding: 2.5rem 1.5rem 3rem; max-width: 78rem; background: var(--page); color: var(--text); }
   h1 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 .6rem; } h2 { font-size: 1rem; margin: 0; }
   p { margin: 0; max-width: 46rem; } .quiet { color: var(--quiet); font-size: .9rem; } a { color: var(--main); text-underline-offset: .15em; }
-  header p + p { margin-top: .5rem; }
+  header p + p { margin-top: .5rem; } .large { display: inline-block; margin-top: .6rem; padding: .6rem 1rem; border: 1px solid var(--main); border-radius: 8px; font-weight: 600; text-decoration: none; }
   nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 2rem 0 1.25rem; border-bottom: 1px solid var(--line); }
   nav > :is(a, button) { all: unset; box-sizing: border-box; cursor: pointer; padding: .5rem 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--quiet); }
   nav > :is(a, button):hover { color: var(--text); } nav > button[aria-selected=true] { color: var(--text); border-color: var(--main); font-weight: 600; }
@@ -63,6 +63,7 @@
   <h1>Try PocketWasm</h1>
   <p>PocketWasm is an engine in C# that brings new rules, events and plugins into a Unity or .NET game that players have already. Write a script here and run it in that engine, without installing anything.</p>
   <p class="quiet">All of it runs in your browser, and nothing that you write goes to a server. Your first visit loads {{size}}. <a href="https://github.com/emindeniz99/pocketwasm">The code on GitHub</a> · <span id="state" role="status">The engine loads</span></p>
+  <p id="to-events" hidden><a class="large" href="events/index.html">See what it is for: change an offer in a game that is in the store</a></p>
 </header>
 <nav role="tablist" aria-label="What to try">
   <button id="to-write" type="button" role="tab" aria-controls="write" aria-selected="true">A script</button>

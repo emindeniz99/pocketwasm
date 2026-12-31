@@ -130,6 +130,7 @@ addEventListener('drop', e => { at('drop').classList.remove('over'); if (e.dataT
 
 const tabs = [...document.querySelectorAll('[role=tab]')]
 if (!kit.games) at('to-games').remove()
+if (kit.events) at('to-events').hidden = false
 function tab(name) {
   for (const b of tabs) { const here = b.id === 'to-' + name; b.ariaSelected = String(here); b.tabIndex = here ? 0 : -1; at(b.id.slice(3)).hidden = !here }
 }

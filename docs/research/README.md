@@ -9,6 +9,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 ## 2026-12-31
 
+- [A demo that a producer understands in ten seconds](2026-12-31-a-demo-of-events.md)
 - [A game that is made of scripts, and changes while you type](2026-12-31-a-game-made-of-scripts.md)
 - [A page to try PocketWasm in the browser](2026-12-31-a-page-to-try-it.md)
 - [A second look at what cannot come later](2026-12-31-a-second-look-at-later.md)

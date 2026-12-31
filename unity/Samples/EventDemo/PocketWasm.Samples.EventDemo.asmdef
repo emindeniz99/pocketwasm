@@ -1,0 +1,26 @@
+{
+  "name": "PocketWasm.Samples.EventDemo",
+  "rootNamespace": "",
+  "references": [
+    "PocketWasm",
+    "PocketWasm.Unity",
+    "PocketWasm.Samples.Windows",
+    "UnityEngine.UI",
+    "Unity.InputSystem"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.ugui",
+      "expression": "",
+      "define": "WASM_SAMPLE_UI"
+    }
+  ],
+  "noEngineReferences": false
+}

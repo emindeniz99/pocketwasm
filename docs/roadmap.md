@@ -32,7 +32,7 @@ The steps:
 The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them and small Unity games whose scripts change while they play. [The maintainer publishes it](publish-page.md). Still to come:
 
 - **A script that runs on a Worker too, with both answers side by side,** is built and waits for [its publishing](publish-server.md). A plugin could follow.
-- **A game for events:** the panel writes an offer, and the game beside it shows it.
+- **[A game for events](../tools/page/README.md#change-a-game-that-is-in-the-store)** is built, with a form beside it: an offer, daily rewards, a lucky wheel. [A Mac](../unity/MAC.md#the-build-for-the-demo-page) has to build it and look at it, and then it can go online. The panel could write such an offer later.
 
 The page itself is plain files, on GitHub Pages at first.
 
