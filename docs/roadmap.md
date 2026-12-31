@@ -19,7 +19,7 @@ The game and its server shall give the same answer to the same plugin, event or 
 
 The steps:
 
-1. **A trial first:** PocketWasm itself as one WebAssembly file, in Java, in Node and in a Worker of Cloudflare. Does it run, how large is it, how long does it take? [What is known so far](research/2026-12-31-the-same-plugin-on-a-server.md). Speed matters less than on a phone: a server mostly checks things.
+1. **The trial is done, and it runs in all three:** Java, Node and the program that Cloudflare runs Workers with. One file of 3.3 MB, 1.2 zipped, and 26 questions gave the same bytes as in .NET. An event with its tests takes about 15 ms in Node and below a second in Java. [The numbers, and what is risky](research/2026-12-31-the-engine-as-one-file.md).
 2. **One list of cases for all.** Each platform plays it, and each answer has to be that of PocketWasm in a game. The engines that Java and Node have themselves play it too, as a second opinion.
 3. **An example to copy for each:** Java, Node, Cloudflare Workers and .NET, with plugins, events in TypeScript, JavaScript and Lua.
 4. **Packages** on Maven and npm about a month later. Other languages when somebody asks.
