@@ -8,8 +8,22 @@ export function lowerer(tool) {
   return (module) => ask(compiled, module, e => e.lower(module.length, 0, 0, 0))
 }
 
-/** What an app has to have so that a module starts there: words of its Module.Parts, such as "gc", and "module name il:d" for each function that the game gives. samples/live-game writes it into the plan. */
-export const needs = (tool, module) => new TextDecoder().decode(ask(new WebAssembly.Module(tool), module, e => e.needs())).split('\n').filter(Boolean)
+const listed = (tool, module) => new TextDecoder().decode(ask(new WebAssembly.Module(tool), module, e => e.needs())).split('\n').filter(Boolean)
+// "game HAS-gift :i" asks for "game gift", and "[static]hero.HAS-fly" for "[method]hero.fly": the rule of Imports.Asked in C#. With another type it is no question of today.
+function question(line) {
+  const [from, name = '', type] = line.split(' '), isMethod = name.startsWith('[static]'), at = isMethod ? name.indexOf('.') + 1 : 0
+  if (type !== ':i' || name.indexOf('HAS-') !== at) return null
+  return from + ' ' + (isMethod ? '[method]' + name.slice(8, at) : '') + name.slice(at + 4)
+}
+
+/** The functions that a module asks for before it calls them, "game gift" for each: it starts in an app without them too. */
+export const asks = (tool, module) => listed(tool, module).map(question).filter(Boolean)
+
+/** What an app has to have so that a module starts there: words of its Module.Parts, such as "gc", and "module name il:d" for each function that the game gives. samples/live-game writes it into the plan. What the module asks for is not in it, and what it calls without asking is. */
+export const needs = (tool, module) => {
+  const all = listed(tool, module), asked = all.map(question)
+  return all.filter((one, i) => !asked[i] && !asked.includes(one.split(' ', 2).join(' ')))
+}
 
 function ask(compiled, module, what) {
   // A new one each time: its memory would keep the largest module.
