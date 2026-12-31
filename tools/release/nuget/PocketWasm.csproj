@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The package for .NET: the engine with bindings for guests, scripts and components in one assembly, and the generator for [Guest]. ../release.sh makes it. -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <RootNamespace>PocketWasm</RootNamespace>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS;WASM_COMPONENTS</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <!-- A member without a comment, a comment that names only some parameters, a link that fits two methods. -->
+    <NoWarn>$(NoWarn);CS0419;CS1573;CS1591</NoWarn>
+    <PackageId>PocketWasm</PackageId>
+    <Authors>emindeniz99</Authors>
+    <Description>A small WebAssembly engine in safe C#: plugins in Rust, C and other languages, and scripts in JavaScript and Lua, with limits on steps and memory. No native code, no dependencies. Unity has a package of its own.</Description>
+    <PackageTags>webassembly wasm wasi interpreter plugins scripting sandbox javascript lua</PackageTags>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/emindeniz99/pocketwasm</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/emindeniz99/pocketwasm.git</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PackageReleaseNotes>https://github.com/emindeniz99/pocketwasm/blob/main/CHANGELOG.md</PackageReleaseNotes>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- The same bytes on each computer. -->
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs;../../../src/PocketWasm.Components/*.cs" />
+    <None Include="README.md;../../../LICENSE;../../../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" PrivateAssets="all" />
+  </ItemGroup>
+  <Target Name="PackGenerator" BeforeTargets="_GetPackageFiles" DependsOnTargets="ResolveReferences">
+    <ItemGroup>
+      <None Include="@(Analyzer)" Condition="'%(Filename)' == 'PocketWasm.Guests.Generator'" Pack="true" PackagePath="analyzers/dotnet/cs" />
+    </ItemGroup>
+  </Target>
+</Project>

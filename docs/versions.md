@@ -49,6 +49,19 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 3. `test/Versions/remake.sh` with the next number, now 3, makes the next folder of files. **The folder before it stays:** players have those files, and the test goes on to look that they are read or known as foreign.
 4. Say in `CHANGELOG.md` what players lose. A saved start or a kept module is made anew, and nobody notices. **Files of `Services` and the kept files with the notes of events are what a player made:** the new version has to read the form before. Else each player begins anew, and gets all rewards again.
 
+## A release, step by step
+
+For the maintainer. Nobody can take back a version that others have.
+
+1. `LONG=1 test/check.sh` and `test/check.sh sizes languages`, and the app of `unity/Trial` on a phone.
+2. In `CHANGELOG.md` *Unreleased* becomes `## 0.1.0 - 2027-01-31`, with the day. `unity/package.json` has the same number. `git grep -n "no release\|no package yet" -- '*.md'` finds the sentences that are no longer true.
+3. `test/Later/run.sh freeze 0.1.0`, as below.
+4. `tools/release/release.sh try OUT` makes all files and uses them as somebody who installs them. `test/check.sh core` does it too.
+5. On `main`, when *check* is green: *Actions > release > Run workflow* on GitHub, with the number. It publishes the release, and the Unity package as branch `upm` and tag `upm/0.1.0`.
+6. Install it as a stranger: in Unity *Package Manager > Install package from git URL* with `https://github.com/emindeniz99/pocketwasm.git#upm/0.1.0`, and `PocketWasm.0.1.0.nupkg` from a folder in a .NET program.
+
+**Later, when there are accounts for it:** the `.nupkg` fits [nuget.org](https://www.nuget.org/packages/manage/upload) as it is. [OpenUPM](https://openupm.com/packages/add/) takes the repository with the tag prefix `upm/`.
+
 ## When there is a release
 
 Keep the app that players get: `test/Later/run.sh freeze 0.1.0` writes the engine and the game of `test/Later`, with *Tiny*, into `test/Later/frozen/0.1.0`, 150 KB for .NET. Nobody changes such a folder. `test/check.sh languages` gives all plugins of the day to each of these apps, as a server would in some years. Until there is a release the state of 2026-12-27 stands for one, and goes when 0.1.0 comes.
