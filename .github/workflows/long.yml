@@ -34,6 +34,8 @@ jobs:
             run: pnpm --dir tools/scripts install --frozen-lockfile && pnpm --dir tools/scripts/panel install --frozen-lockfile && tools/scripts/test/run.sh
           - name: the page to try it
             run: pnpm --dir tools/scripts install --frozen-lockfile && pnpm --dir tools/scripts/panel install --frozen-lockfile && pnpm --dir tools/page install --frozen-lockfile && node tools/page/build.mjs -o "$RUNNER_TEMP/page" && node tools/page/test.mjs "$RUNNER_TEMP/page" && node test/ScriptGames/page.mjs "$RUNNER_TEMP/template"
+          - name: the engine as one file, and the Worker
+            run: pnpm --dir tools/scripts install --frozen-lockfile && pnpm --dir samples/server/worker install --frozen-lockfile && tools/server/build.sh "$RUNNER_TEMP/server" && node tools/server/test/test.mjs "$RUNNER_TEMP/server"
           - name: Mono
             run: test/check.sh core spec components && test/mono.sh
     steps:

@@ -23,18 +23,18 @@ The game and its server shall give the same answer to the same plugin, event or 
 The steps:
 
 1. **The trial is done, and it runs in all three:** Java, Node and the program that Cloudflare runs Workers with. One file of 3.3 MB, 1.2 zipped, and 26 questions gave the same bytes as in .NET. An event with its tests takes about 15 ms in Node and below a second in Java. [The numbers, and what is risky](research/2026-12-31-the-engine-as-one-file.md).
-2. **One list of cases for all.** Each platform plays it, and each answer has to be that of PocketWasm in a game. The engines that Java and Node have themselves play it too, as a second opinion.
-3. **An example to copy for each:** Java, Node, Cloudflare Workers and .NET, with plugins, events in TypeScript, JavaScript and Lua.
+2. **One list of cases for all.** [It is there](../tools/server/test/cases.mjs), and .NET, the Worker and the page give the same bytes for its 110 cases. Java is next. Each platform plays it, and each answer has to be that of PocketWasm in a game. The engines that Java and Node have themselves play it too, as a second opinion.
+3. **An example to copy for each:** Java, Node, Cloudflare Workers and .NET, with plugins, events in TypeScript, JavaScript and Lua. [The one for Cloudflare](../samples/server/worker/README.md) is there, for scripts and events.
 4. **Packages** on Maven and npm about a month later. Other languages when somebody asks.
 
 ## A page to try it
 
 The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them and small Unity games whose scripts change while they play. [The maintainer publishes it](publish-page.md). Still to come:
 
-- A plugin that runs on a Worker too, with both answers side by side.
+- **A script that runs on a Worker too, with both answers side by side,** is built and waits for [its publishing](publish-server.md). A plugin could follow.
 - **A game for events:** the panel writes an offer, and the game beside it shows it.
 
-The page itself is plain files, on GitHub Pages at first. The Worker comes later.
+The page itself is plain files, on GitHub Pages at first.
 
 ## Tools for who writes scripts and plugins
 

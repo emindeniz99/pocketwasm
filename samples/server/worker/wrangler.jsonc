@@ -1,0 +1,23 @@
+{
+  "name": "pocketwasm",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false,
+  "rules": [{ "type": "Text", "globs": ["**/*.lua"], "fallthrough": true }],
+  // How often one visitor may ask, by the address, in each place of Cloudflare.
+  "ratelimits": [{ "name": "VISITORS", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } }],
+  // Nothing of what visitors send is kept: no logs of requests.
+  "observability": { "enabled": false },
+  "vars": {
+    // The page that may ask from a browser.
+    "PAGE": "https://emindeniz99.github.io",
+    // The most that one request may use. 500,000 steps fit into the 10 ms of the free plan. On the paid one take 20000000, which is some 0.15 seconds at most.
+    "STEPS": 500000,
+    // The engine needs some 50 beside it, and a Worker has 128.
+    "MEGABYTES": 32
+  }
+  // On the paid plan also this, a second wall behind the first one. The free plan refuses it.
+  // , "limits": { "cpu_ms": 1000 }
+}

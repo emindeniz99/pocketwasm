@@ -1290,3 +1290,8 @@ free memory stays with the engine
 plugins/guests/heap.h
 - given += to - from; }
 + break; }
+
+the clock of the game loses a millisecond
+src/PocketWasm.Guests/ScriptHost.cs
+- return whole * 1000000 + (long)((milliseconds - whole) * 1000000);
++ return (long)(milliseconds * 1000000);

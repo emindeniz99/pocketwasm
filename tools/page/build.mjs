@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the page on which visitors try PocketWasm, a folder of plain files for any web server, with the event panel in it. FOLDER of --game is a WebGL build with an index.html; without it the page has no link to one. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor.
+// build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--aot]: makes the page on which visitors try PocketWasm, a folder of plain files for any web server, with the event panel in it. FOLDER of --game is a WebGL build with an index.html; without it the page has no link to one. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
 // Needs `pnpm install --frozen-lockfile` here, in ../scripts and in ../scripts/panel, and the SDK of .NET 10. --aot, for both engines: ../scripts/README.md says what it brings and needs.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -11,11 +11,13 @@ import { engine, licences, typescript } from '../scripts/panel/parts.mjs'
 import { fill, games, names, sample, withEditor } from './template.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../..'), panel = path.join(here, '../scripts/panel')
-const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, aot: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, aot: { type: 'boolean' } } })
 const out = path.resolve(values.output), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
 if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
 for (const [folder, name] of [['tools/page', 'monaco-editor'], ['tools/scripts/panel', 'esbuild'], ['tools/scripts', 'typescript']]) if (!fs.existsSync(path.join(root, folder, 'node_modules', name))) stop(`run pnpm --dir ${folder} install --frozen-lockfile first`)
 if (values.game && !fs.existsSync(path.join(values.game, 'index.html'))) stop(`${values.game} has no index.html`)
+// http only for a try on this computer.
+if (values.server && !/^(https:\/\/[a-z0-9.-]+|http:\/\/127\.0\.0\.1:\d+)$/.test(values.server)) stop(`--server is an address such as https://pocketwasm.NAME.workers.dev, with nothing behind it, and not ${values.server}`)
 const { build } = await import(path.join(panel, 'node_modules/esbuild/lib/main.js'))
 fs.mkdirSync(path.join(out, 'engines'), { recursive: true })
 
@@ -23,7 +25,7 @@ execFileSync('node', [path.join(panel, 'build.mjs'), '-o', path.join(out, 'panel
 // The folder editor is whole by itself: whoever has another build of the games puts it beside that. page.js and games.js take writer.js from there, which loads the rest when somebody needs it.
 const inputs = {}, at = (f) => path.join(here, 'page', f), bundle = async (folder, files) => Object.assign(inputs, (await build({
   entryPoints: files, outdir: path.join(out, folder), external: ['./writer.js', './editor/writer.js'], nodePaths: ['.', panel].map(p => path.resolve(here, p, 'node_modules')), alias: typescript.alias, plugins: [typescript.plugin('esnext')], loader: { '.d.ts': 'text', '.d.lua': 'text', '.ttf': 'file' },
-  metafile: true, bundle: true, minify: true, format: 'esm', target: 'es2024', legalComments: 'none', logLevel: 'warning',
+  metafile: true, bundle: true, minify: true, format: 'esm', target: 'es2024', legalComments: 'none', logLevel: 'warning', define: { SERVER: JSON.stringify(values.server) },
 })).metafile.inputs)
 await bundle('', [at('page.js'), at('engine.js')])
 await bundle('editor', { writer: at('writer.js'), games: at('games.js'), knows: at('knows.js'), monaco: at('monaco.js'), 'monaco-worker': 'monaco-editor/editor/editor.worker', editor: at('editor.css') })
@@ -62,6 +64,14 @@ for (const f of fs.readdirSync(out, { recursive: true })) if (/\.(br|gz)$/.test(
 // What a first visit loads until the first script can run, as a server sends it that zips.
 const first = ['page.js', 'editor/writer.js', 'editor/editor.css', 'engine.js', 'kit.json', 'engines/quickjs.wasm', ...fs.readdirSync(path.join(out, '_framework')).map(f => '_framework/' + f)].map(f => fs.readFileSync(path.join(out, f)))
 const mb = (n) => (n / 1e6).toFixed(1) + '\u00a0MB', zipped = mb(first.reduce((n, b) => n + gzipSync(b).length, 0)), plain = mb(first.reduce((n, b) => n + b.length, 0))
-fs.writeFileSync(path.join(out, 'index.html'), text(here, 'page/index.html').replace('{{size}}', zipped))
+let html = text(here, 'page/index.html')
+const change = (from, to) => { if (html.split(from).length !== 2) stop(`page/index.html does not have this once: ${from}`); html = html.replace(from, () => to) }
+change('{{size}}', zipped)
+if (values.server) {
+  change("content=\"default-src 'self';", `content="default-src 'self'; connect-src 'self' ${values.server};`)
+  change('<!-- Nothing leaves this page. -->', '<!-- A script leaves this page for this one server, when the visitor presses the button for it. Nothing else does. -->')
+  change('All of it runs in your browser, and nothing that you write goes to a server.', 'All of it runs in your browser. Only <em>Run it on a server too</em> sends your script to a server, which keeps nothing of it.')
+}
+fs.writeFileSync(path.join(out, 'index.html'), html)
 const all = fs.readdirSync(out, { recursive: true }).map(f => fs.statSync(path.join(out, f))).filter(s => s.isFile())
 console.log(`${out}: ${all.length} files, ${mb(all.reduce((n, s) => n + s.size, 0))}. A first visit loads ${zipped} zipped, ${plain} if not.`.replaceAll('\u00a0', ' '))

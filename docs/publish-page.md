@@ -31,6 +31,10 @@ The page links to [games](../unity/script-games.md) that Unity built. **The buil
 5. `sha256sum "$name" > tools/page/games.sum`, and commit it. The workflow takes no other file.
 6. Publish as above.
 
+## The button for a server
+
+*Run it on a server too* is on the page as soon as the variable `SERVER` of the repository has the address of a Worker: [publish-server.md](publish-server.md).
+
 ## Take it back
 
 | You want | |

@@ -2,6 +2,7 @@
 import { worker } from '../../scripts/panel/page/worker.js'
 import { fromAddress, share } from './address.js'
 import { writer } from './editor/writer.js'
+import { alsoOnServer } from './server.js'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
 const kit = await (await fetch('kit.json')).json(), engine = worker('engine.js')
@@ -36,7 +37,7 @@ async function run(button, steps, list, job) {
   const late = setTimeout(() => { button.textContent = 'Stop'; list.replaceChildren(make('li', { className: 'waits' }, make('span'), make('div', { textContent: document.documentElement.dataset.ready ? 'It runs' : 'The engine loads' }))) }, 150)
   let stopped = false
   stop = () => { stopped = true; engine.again() }
-  const { said, error } = await engine.ask({ ...job, words: [...job.words, '-steps', millions.value, '-memory', '64'] }).catch(e => ({ error: e.message }))
+  const { said, error } = await engine.ask({ ...job, words: [...job.words, '-steps', millions.value, '-memory', SERVER && job.megabytes || '64'] }).catch(e => ({ error: e.message }))
   clearTimeout(late); stop = null; button.textContent = label
   const all = stopped ? [{ name: 'error', text: 'You stopped it.' }] : error !== undefined ? [{ name: 'error', text: error }] : facts(said)
   show(list, all)
@@ -84,6 +85,14 @@ async function fromHere() {
   } catch { at('shared').textContent = 'The script in this address is broken: a part of it may be missing.'; return false }
 }
 addEventListener('hashchange', fromHere)
+
+// build.mjs --server puts an address in the place of SERVER. Without it nothing of this is in the page.
+if (SERVER) alsoOnServer({ at, make, show, run, ready: () => engine.ready, async script() {
+  // As runScript: what the engine gets of TypeScript is JavaScript.
+  const { script: text, mistakes = [] } = await script.check()
+  if (text === null) throw new Error(mistakes.map(m => (m.line ? `Line ${m.line}: ` : '') + m.text).join('\n'))
+  return { language: script.language === 'lua' ? 'lua' : 'js', text }
+} }, SERVER)
 
 // ---- a plugin
 

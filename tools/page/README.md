@@ -41,6 +41,10 @@ The page with scripts and the games have the same one, `page/writer.js`. The bui
 - **The switch *Editor of VS Code*** loads [Monaco](https://github.com/microsoft/monaco-editor). It proposes and marks the same, and the browser remembers the choice. It is there on phones too.
 - **What loads when,** zipped: some 170 KB with the page, 1.1 MB with the first letter that somebody writes in JavaScript or TypeScript, and 1.3 MB with the switch. All of it is from this folder.
 
+## The same on a server
+
+`--server https://ADDRESS` gives the page a button more, *Run it on a server too*. It sends the script to [the Worker](../../samples/server/worker/README.md) at that address, runs it in the browser with the same limits, clock and seed, and shows both beside each other: equal or not, line by line, and the time of each. The page may ask this address and no other. **Without the option nothing of it is in the page.** All of it is in `page/server.js`, and [the test of the server](../server/README.md#test-it) presses the button. [How to publish the server](../../docs/publish-server.md).
+
 ## Games made of scripts
 
 `--game FOLDER` copies a WebGL build into the folder `game`, and the page has a link to its `index.html`. The build of the sample [Script games](../../unity/script-games.md#on-a-web-page) has a page of its own: small games, each with its script beside it.
