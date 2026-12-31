@@ -30,7 +30,7 @@ The page is there: [tools/page](../tools/page/README.md) runs scripts and plugin
 
 - A plugin that runs on a Worker too, with both answers side by side.
 - **A small Unity game in the browser with this engine, and its script beside it.** Change a line, and the game changes at once. Write an endless loop, and the game plays on. [The game and its page](../unity/script-games.md) are written; [a Mac has to build them](../unity/MAC.md#the-games-made-of-scripts).
-- **A better editor beside the games,** which have a plain field for text now: that of the panel for everybody. And on a computer Monaco, the editor of VS Code, for who chooses it: it loads only then, for it is several times as large and not made for phones. It can say what `stage` and `game` have while somebody types.
+- **A better editor beside the games,** which have a plain field for text now: suggestions from the types of `stage`, a game in TypeScript, a link that carries a changed game, and Monaco, the editor of VS Code, as a switch. It loads only when somebody chooses it, on phones and tablets too.
 - **A second one for events only:** the panel writes an offer, and the game beside it shows it.
 
 The page itself is plain files, on GitHub Pages at first. The Worker comes later.
