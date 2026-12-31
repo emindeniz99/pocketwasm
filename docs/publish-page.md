@@ -24,7 +24,7 @@ A visitor who was there before can see the old page for some minutes, for Pages 
 
 The page links to [three games](../unity/script-games.md) that Unity built. **The build is not in git:** it is `games.zip` in the release `demo-build`, a preview that is no version of the engine. It is needed anew only when the C# of the games or of the engine changed, and not for a script.
 
-1. Build it on a computer with Unity and its WebGL module: [the third part of this list](../unity/MAC.md#the-games-made-of-scripts).
+1. Build it on a computer with Unity and its WebGL module: [the third part of this list](../unity/MAC.md#the-games-made-of-scripts). **Unity writes the path of its own folder into the build,** 16 times in messages of its C++. This in an editor script before the build takes it out: `PlayerSettings.SetAdditionalIl2CppArgs("--compiler-flags=-fmacro-prefix-map=" + EditorApplication.applicationContentsPath + "=Unity");`
 2. Zip what is inside of the folder, with `index.html` at the top: `cd ~/script-games/web && zip -qr -X ../games.zip .`
 3. The first time: `gh release create demo-build --prerelease --latest=false --title "Build of the demo page" --notes "The games of the demo page, built by Unity. No version of PocketWasm." games.zip`. Later: `gh release upload demo-build games.zip --clobber`.
 4. Write the sum into `tools/page/games.sum`: `sha256sum games.zip > tools/page/games.sum`, on a Mac `shasum -a 256`. Commit it. The workflow takes no other file.
