@@ -21,7 +21,7 @@ for (const one of ['offer', 'gift']) {
   if (p.wrong.length) throw new Error(p.wrong.join('\n'))
   write('event-' + one, { do: 'tests', plan: p }, Buffer.from(wasm))
 }
-for (const [engine, file] of [['quickjs', 'shop.js'], ['lua', 'shop.lua']]) for (const [name, args, more] of [['start', [20]], ['work', [10000]], ['breaks', ['gold']], ['forever', [], { steps: 1e7 }], ['deep', [1500]], ['deep', [1e6], { called: 'deeper' }]]) {
+for (const [engine, file] of [['quickjs', 'shop.js'], ['lua', 'shop.lua']]) for (const [name, args, more] of [['start', [20]], ['work', [10000]], ['breaks', ['gold']], ['forever', [], { steps: 1e7 }], ['deep', [1500]], ['deep', [1e6], { called: 'deeper' }], ...engine === 'lua' ? [['nested', [150]], ['nested', [1000], { called: 'nested-far' }]] : []]) {
   const { called = name, ...rest } = more ?? {}
   write(`${engine}-${called}`, { do: engine, name: file, function: name, arguments: args, live: true, ...rest }, path.join(here, file))
 }

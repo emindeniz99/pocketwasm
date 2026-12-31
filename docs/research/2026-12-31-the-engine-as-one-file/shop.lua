@@ -14,3 +14,4 @@ function work(rounds) local s, seen = 0, {}; for i = 0, rounds - 1 do s = (s + i
 function breaks(name) local player = nil; return player[name] end
 function forever() while true do end end
 function deep(n) return n > 0 and 1 + deep(n - 1) or 0 end
+function nested(n) if n == 0 then return 0 end; local fine, value = pcall(nested, n - 1); return fine and value + 1 or value end
