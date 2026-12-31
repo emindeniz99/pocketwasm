@@ -46,11 +46,22 @@ interface kinds {
         /// Takes some points.
         hit: func(damage: s32) -> s32;
         friend: func(other: borrow<hero>) -> hero;
+
+        // Whether this app has it. A plugin that asks starts in an older app too.
+        HAS-name: static func() -> bool;
+        HAS-set-name: static func() -> bool;
+        HAS-hp: static func() -> bool;
+        HAS-hit: static func() -> bool;
+        HAS-friend: static func() -> bool;
     }
 
     resource item {
         name: func() -> string;
         set-name: func(value: string);
+
+        // Whether this app has it. A plugin that asks starts in an older app too.
+        HAS-name: static func() -> bool;
+        HAS-set-name: static func() -> bool;
     }
 
     back2: func(n: s32, x: list<string>) -> string;
@@ -113,6 +124,63 @@ interface kinds {
     /// The answer can take a while, and the caller waits.
     later: func();
     optional: func(a: string, b: s32, c: option<string>, d: rarity-value, e: f32) -> string;
+
+    // Whether this app has it. A plugin that asks starts in an older app too.
+    HAS-back2: func() -> bool;
+    HAS-gold: func() -> bool;
+    HAS-set-gold: func() -> bool;
+    HAS-count: func() -> bool;
+    HAS-best: func() -> bool;
+    HAS-set-best: func() -> bool;
+    HAS-bool: func() -> bool;
+    HAS-u8: func() -> bool;
+    HAS-s8: func() -> bool;
+    HAS-u16: func() -> bool;
+    HAS-s16: func() -> bool;
+    HAS-u32: func() -> bool;
+    HAS-s32: func() -> bool;
+    HAS-u64: func() -> bool;
+    HAS-s64: func() -> bool;
+    HAS-f32: func() -> bool;
+    HAS-f64: func() -> bool;
+    HAS-text: func() -> bool;
+    HAS-bytes: func() -> bool;
+    HAS-rarity: func() -> bool;
+    HAS-side: func() -> bool;
+    HAS-maybe: func() -> bool;
+    HAS-maybe-text: func() -> bool;
+    HAS-point: func() -> bool;
+    HAS-price: func() -> bool;
+    HAS-thing: func() -> bool;
+    HAS-maybe-thing: func() -> bool;
+    HAS-things: func() -> bool;
+    HAS-texts: func() -> bool;
+    HAS-lists: func() -> bool;
+    HAS-holes: func() -> bool;
+    HAS-rarities: func() -> bool;
+    HAS-sides: func() -> bool;
+    HAS-say: func() -> bool;
+    HAS-many: func() -> bool;
+    HAS-sixteen: func() -> bool;
+    HAS-seventeen: func() -> bool;
+    HAS-sided: func() -> bool;
+    HAS-letters: func() -> bool;
+    HAS-pay: func() -> bool;
+    HAS-check: func() -> bool;
+    HAS-broken: func() -> bool;
+    HAS-nothing: func() -> bool;
+    HAS-find: func() -> bool;
+    HAS-make: func() -> bool;
+    HAS-all: func() -> bool;
+    HAS-sword: func() -> bool;
+    HAS-use: func() -> bool;
+    HAS-strength: func() -> bool;
+    HAS-ask: func() -> bool;
+    HAS-load: func() -> bool;
+    HAS-get: func() -> bool;
+    HAS-soon: func() -> bool;
+    HAS-later: func() -> bool;
+    HAS-optional: func() -> bool;
 }
 
 world guest {

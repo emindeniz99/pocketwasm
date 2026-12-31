@@ -1,0 +1,72 @@
+// Made from Game in C#. Change it there.
+package guest:game;
+
+interface game {
+    resource hero {
+        name: func() -> string;
+        fly: func(high: s32) -> s32;
+
+        // Whether this app has it. A plugin that asks starts in an older app too.
+        HAS-name: static func() -> bool;
+        HAS-fly: static func() -> bool;
+    }
+
+    record offer {
+        name: string,
+        price: s32,
+    }
+
+    resource boss-object {
+        name: func() -> string;
+        hit: func(points: s32) -> s32;
+
+        // Whether this app has it. A plugin that asks starts in an older app too.
+        HAS-name: static func() -> bool;
+        HAS-hit: static func() -> bool;
+    }
+
+    enum mood {
+        sad,
+        happy,
+    }
+
+    record picture-offer {
+        name: string,
+        price: s32,
+        picture: string,
+        mood: mood,
+    }
+
+    gold: func() -> s32;
+    log: func(text: string);
+    find: func(name: string) -> hero;
+    offers: func() -> list<offer>;
+    /// A gift for the player.
+    gift: func(count: s32);
+    boss: func() -> boss-object;
+    offers-with-pictures: func() -> list<picture-offer>;
+    sell: func(name: string) -> result<string, string>;
+    /// The answer can take a while, and the caller waits.
+    dice: func(text: string) -> s32;
+    night: func() -> s32;
+    has-night: func() -> bool;
+    set-has-night: func(value: bool);
+
+    // Whether this app has it. A plugin that asks starts in an older app too.
+    HAS-gold: func() -> bool;
+    HAS-log: func() -> bool;
+    HAS-find: func() -> bool;
+    HAS-offers: func() -> bool;
+    HAS-gift: func() -> bool;
+    HAS-boss: func() -> bool;
+    HAS-offers-with-pictures: func() -> bool;
+    HAS-sell: func() -> bool;
+    HAS-dice: func() -> bool;
+    HAS-has-night: func() -> bool;
+    HAS-set-has-night: func() -> bool;
+    // has-night is something else: import HAS-night by hand.
+}
+
+world guest {
+    import game;
+}
