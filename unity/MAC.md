@@ -100,7 +100,7 @@ The sample [Script games](script-games.md) ran on the stand-in for Unity only, a
 "$UNITY" -batchmode -quit -createProject ~/script-games
 node unity/stage.mjs ~/script-games/Packages/com.emindeniz99.pocketwasm
 mkdir -p ~/script-games/Assets/WebGLTemplates
-cp -R "unity/Samples/ScriptGames/WebPage~" ~/script-games/Assets/WebGLTemplates/ScriptGames
+cp -R ~/script-games/Packages/com.emindeniz99.pocketwasm/Samples~/ScriptGames/WebPage~ ~/script-games/Assets/WebGLTemplates/ScriptGames
 ```
 
 Open it. *Project Settings*:
