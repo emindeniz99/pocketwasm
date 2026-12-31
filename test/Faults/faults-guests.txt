@@ -632,8 +632,18 @@ src/PocketWasm.Guests/Generator/GuestGenerator.cs
 
 a saved state of another version of the game goes on
 src/PocketWasm.Guests/ScriptHost.cs
-- isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);
-+ isSame = (int)Of(instance, "guest_forget", ":i").Call() != 0 || true;
+- if (sum == BitConverter.ToInt32(Beginning(), 0))
++ if (sum != 0)
+
+an engine that has started starts once more
+src/PocketWasm.Guests/ScriptHost.cs
+- if (room.Call(one) == 0)
++ if (room.Call(one) >= 0)
+
+the library of an engine that has started does not run
+src/PocketWasm.Guests/ScriptHost.cs
+- if (library == null) return true;
++ if (library == null || isNew) return true;
 
 the sum of the members knows only how many letters they have
 src/PocketWasm.Guests/ScriptHost.cs
@@ -1108,8 +1118,8 @@ src/PocketWasm.Guests/ScriptHost.cs
 
 an engine that asks the game while it forgets leaves its answer behind
 src/PocketWasm.Guests/ScriptHost.cs
-- finally { End(); if (!isSame)
-+ finally { depth--; if (!isSame)
+- finally { End(); if (!isWell)
++ finally { depth--; if (!isWell)
 
 an engine that was not taken leaves its trap behind
 src/PocketWasm.Guests/ScriptHost.cs
@@ -1218,8 +1228,8 @@ src/PocketWasm.Guests/ScriptHost.cs
 
 a start over many frames, scripts run in an engine that did not start
 src/PocketWasm.Guests/ScriptHost.cs
-- Take(instance); isStopped = true; late = null;
-+ Take(instance); late = null;
+- isStopped = !HasStarted(); late = null;
++ isStopped = HasStarted(); late = null;
 
 a start over many frames, an exception of a listener is lost
 src/PocketWasm.Guests/ScriptHost.cs

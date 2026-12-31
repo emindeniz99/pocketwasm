@@ -93,7 +93,73 @@ namespace Tests
             NextFrame(l);
 #endif
             Kept(l);
+#if !WASM_NO_SNAPSHOTS
+            Started(l);
+#endif
         }
+
+#if !WASM_NO_SNAPSHOTS
+        // A server sends an engine that has started already, and an app that knows only Start takes it. The file of tools/started stands where a state stands: its own test has such files.
+        static void Started(Language l)
+        {
+            string gold = l.Of("gold", "return gold", "gold");
+            var first = new ScriptHost().Add(new Kinds());
+            Instance engine = New(l, first);
+            first.Start(engine);
+            first.Run(l.Of("var gold = 7", "gold = 7", "gold = 7"));
+            byte[] state = engine.Save();
+            Func<ScriptHost, Instance> again = s =>
+                Instance.FromState(
+                    state,
+                    l.Module,
+                    Play.Imports(l, s),
+                    new Store(new Limits { Fuel = 2000000000, Bytes = 64 << 20 })
+                );
+            var scripts = new ScriptHost().Add(new Kinds());
+            scripts.Start(again(scripts));
+            Same(scripts.Run(gold) + "", "7", l.Name + ", Start with an engine that has started");
+            scripts.Checkpoint();
+            Same(
+                scripts.Run(l.Of("kinds.make('Ada').name", "return kinds.make('Ada').name", "kinds.make('Ada').name"))
+                    + "",
+                "Ada",
+                l.Name + ", the game's functions there"
+            );
+#if !WASM_NO_PAUSE
+            scripts = new ScriptHost().Add(new Kinds());
+            Go(scripts, again(scripts), null);
+            Same(scripts.Run(gold) + "", "7", l.Name + ", StartFor with an engine that has started");
+            scripts = new ScriptHost().Add(new Kinds());
+            Go(scripts, again(scripts), l.Of("gold += 1", "gold = gold + 1", "gold += 1"));
+            Same(scripts.Run(gold) + "", "8", l.Name + ", its library runs, once");
+#endif
+            // Its scripts would call the wrong members. The host takes a new engine behind that.
+            foreach (bool many in new[] { false, true })
+            {
+#if WASM_NO_PAUSE
+                if (many)
+                    continue;
+#endif
+                scripts = new ScriptHost();
+                Instance old = again(scripts);
+                Exception e = Fails(() =>
+                {
+#if !WASM_NO_PAUSE
+                    if (many)
+                        scripts.StartFor(old, 1);
+                    else
+#endif
+                    scripts.Start(old);
+                });
+                Is(
+                    e is WasmTrap && e.Message.Contains("started for another version of the game"),
+                    l.Name + ", an engine that was started for other classes: " + e
+                );
+                scripts.Start(New(l, scripts));
+                Same(scripts.Run(l.Of("1", "return 1", "1")) + "", "1", l.Name + ", a new engine behind it");
+            }
+        }
+#endif
 
 #if !WASM_NO_PAUSE
         static void Wrong(Language l)

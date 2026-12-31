@@ -37,14 +37,14 @@ node out/start.mjs quickjs.wasm -o started.wasm --with out/scripts.mjs -- game.s
 File.WriteAllBytes("game.start", new ScriptHost().Add(game).Beginning());
 ```
 
-The library may use the game in its functions, and not while it loads. In the game, `ScriptHost` begins with `StartRestored` and not with `Start`:
+The library may use the game in its functions, and not while it loads. In the game nothing changes: `Start` and `StartFor` of `ScriptHost` see that the engine has started. It has no `_initialize` any more.
 
 ```csharp
 var scripts = new ScriptHost().Add(game);
-scripts.StartRestored(new Instance(started, scripts.AddTo(new Imports())));
+scripts.Start(new Instance(started, scripts.AddTo(new Imports())));
 ```
 
-Run the tool again when your classes have other members. `StartRestored` ends in a `WasmTrap` when you forgot it, before a script calls the wrong one.
+Run the tool again when your classes have other members. `Start` ends in a `WasmTrap` when you forgot it, before a script calls the wrong one. The tool prints a word for these members, such as `members-1a2b3c4d`, with which [the kit for a live game](../../docs/live-game.md#all-your-scripts-as-one-plugin) keeps the file from other apps. [What it saves with many scripts](../../docs/script-host.md#many-scripts-in-a-file-that-has-started)
 
 For another start write a file for `--with`. `imports` gives functions to the module, `begin` does the start, and what stands behind `--` comes as a list:
 

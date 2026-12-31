@@ -10,7 +10,8 @@ dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:
 dotnet "$out/program/started.dll" beginning "$out/game.start"
 engines="$here/../../../plugins/guests/engines"; quickjs="$engines/quickjs.wasm"; echo 'var gold = 10; function buy(price) { game.log("bought " + price); return gold -= price }' > "$out/library.js"
 echo 'gold = 10 function buy(price) game.log("bought " .. price) gold = gold - price return gold end' > "$out/library.lua"
-for one in quickjs:js lua:lua; do start "$engines/${one%:*}.wasm" -o "$out/${one%:*}.wasm" --with "$out/tool/scripts.mjs" -- "$out/game.start" "$out/library.${one#*:}"; done
+for one in quickjs:js lua:lua; do start "$engines/${one%:*}.wasm" -o "$out/${one%:*}.wasm" --with "$out/tool/scripts.mjs" -- "$out/game.start" "$out/library.${one#*:}" > "$out/${one%:*}.txt"; done
+word="members-$(od -An -tx4 -N4 "$out/game.start" | tr -d ' ')"; grep -qx "for apps with $word" "$out/lua.txt" || { echo "WRONG the word for the kit is not $word: $(cat "$out/lua.txt")"; code=1; }
 # The same start makes the same file, so a file that did not change is not downloaded again.
 start "$quickjs" -o "$out/again.wasm" --with "$out/tool/scripts.mjs" -- "$out/game.start" "$out/library.js" > /dev/null; cmp "$out/quickjs.wasm" "$out/again.wasm" || code=1
 refuses() { # WORDS ARGUMENTS...

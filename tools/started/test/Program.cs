@@ -60,7 +60,7 @@ static class Program
         string name = Path.GetFileNameWithoutExtension(file) + ": ",
             give = file.Contains("lua") ? "return " : "";
         ScriptHost scripts = new ScriptHost().Add(game);
-        scripts.StartRestored(new Instance(engine, Of(scripts, engine), new Store(new Limits { Fuel = 100_000_000 })));
+        scripts.Start(new Instance(engine, Of(scripts, engine), new Store(new Limits { Fuel = 100_000_000 })));
         scripts.Checkpoint();
         Is(name + "a script with the library", Convert.ToInt32(scripts.Run(give + "buy(3)")), 7);
         Is(name + "and once more", Convert.ToInt32(scripts.Run(give + "buy(2)")), 5);
@@ -81,7 +81,7 @@ static class Program
         end = "";
         try
         {
-            next.StartRestored(new Instance(engine, Of(next, engine)));
+            next.Start(new Instance(engine, Of(next, engine)));
         }
         catch (WasmTrap e)
         {

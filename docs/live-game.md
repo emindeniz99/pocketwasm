@@ -91,6 +91,68 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
 - **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
 
+## All your scripts as one plugin
+
+The kit takes a script engine that [has started already](../tools/started/README.md), with your scripts in it. They are a plugin then: with versions, some players first, a way back and the switch, which scripts as text do not have. The game does not read them at each start. [How to make the file, and what it saves](script-host.md#many-scripts-in-a-file-that-has-started).
+
+```csharp GameScripts.cs
+using System;
+using LiveGame;
+using UnityEngine;
+using PocketWasm;
+
+[Guest("game")]
+public sealed partial class ScriptedGame
+{
+	public int Gold { get; private set; } = 100;
+	public void Give(int gold) { Gold += Math.Max(0, Math.Min(gold, 1000)); }
+}
+
+public class GameScripts : MonoBehaviour
+{
+	public LivePlugins Live;
+	public readonly ScriptedGame Game = new ScriptedGame();
+	ScriptHost scripts;    // null: the game goes on without them
+
+	void Start()
+	{
+		// The file knows each member of your classes by a number. This word says which ones this app has.
+		Live.Words += " members-" + BitConverter.ToUInt32(new ScriptHost().Add(Game).Beginning(), 0).ToString("x8");
+		Live.Use("scripts", Prepare, () => scripts = null);
+	}
+
+	void Prepare(WasmBehaviour engine)
+	{
+		scripts = null;
+		var mine = new ScriptHost().Add(Game);
+		mine.Failed += e => Debug.LogError(e.Message + "\n" + e.Calls);
+		mine.AddTo(engine.Imports);
+		engine.MemoryMegabytes = 64;
+		engine.StartStep = (x, milliseconds) => mine.StartFor(x, milliseconds);    // for a new engine and for one that has started
+		engine.Started += x => { mine.Checkpoint(); scripts = mine; };
+	}
+
+	void Update() { scripts?.Update(); }
+
+	public double Price(double price)
+	{
+		if (scripts == null)
+			return price;    // without the scripts
+		try { return Convert.ToDouble(scripts.Call("price", price)); }
+		catch (ScriptError e) { Live.Failed("scripts", e); return price; }
+	}
+}
+```
+
+```sh
+node out/start.mjs quickjs.wasm -o scripts.wasm --with out/scripts.mjs -- app-2.1.start shop.js events.js     # says members-1a2b3c4d
+node samples/live-game/publish.mjs LIVE scripts 7 scripts.wasm --only members-1a2b3c4d --key key.pem
+```
+
+- **`--only` keeps the file from an app with other members.** It has the version before then. Without the word such an app downloads the file, ends its start with *the engine was started for another version of the game*, and goes back to the version before, with a report. Then `--back`, before you publish the file once more with its word.
+- **Your next app has other members?** Make a file for each: the same scripts with `app-2.1.start` as version 8 and with `app-2.2.start` as version 9, each with its word. More players for one of them: `publish.mjs LIVE scripts 8 --percent 100`. So keep the `.start` file of each app that you release.
+- **`Prepare` comes again** when a version fails, with a new engine. What your scripts showed is still there: [begin anew](script-host.md#begin-the-scripts-anew).
+
 ## Apps of different ages
 
 Version 2 of your app gives plugins a new function, `game.gift`, and shop 6 calls it. Half of the players still have version 1. Publish shop 6 as always:
@@ -221,7 +283,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Set *Million Steps* and *Memory Megabytes* for the slowest phone that you support, on that phone.
 - [ ] Tell your crash reporter which plugins run. In `Prepare` of the kit `shop.LowestVersion` is the version, and `Prepare` of `UnityEvents` has the name of the event and `host.Version`. When a phone ends the app because its memory is full, no line of C# runs any more, and the kit sees that only in the start of a new version.
 - [ ] **Saving when the app goes to the background.** A plugin that exports [`app_event`](doors.md#what-the-app-tells-a-module) hears of it by itself, and a script as text from [four lines of yours](../unity/first-script.md#go-on). Your game gives plugins a folder? Then call `services.Flush()` in your `OnApplicationPause` too, and let the plugin close its files in `app_event`: Unity does not say which of the two comes first.
-- [ ] You send scripts as text? They have no switch, no first ten percent and no way back, unless you write them. The kit is for plugins as files, and events have their own.
+- [ ] You send scripts as text? They have no switch, no first ten percent and no way back, unless you write them. [As a file that has started](#all-your-scripts-as-one-plugin) they are a plugin of the kit. Events have their own.
 - [ ] A server shall check later what a player did? Then your game has to send what it needs: the version of the script, the seed, each call with its time, and each answer. [Run it again on a server](script-host.md#run-it-again-on-a-server).
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
 - [ ] Look through the ticks: [what your app does not have on this day, no download brings later](../unity/settings.md#the-smallest-app).
@@ -267,6 +329,17 @@ A plugin of a later day can use what your game gives today. Go through this list
 - [ ] **Your server:** a request over the connection that the game has, with the player's session. If you have a connection that stays open, `send` and `received` too.
 - [ ] **Numbers for you:** send a name and some values to your analytics.
 - [ ] **The phone:** language, battery, network, the player's time zone, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these seven for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
+- [ ] **What happens later:** a number for a function of the script in each method that reports more than once, and [one function that C# calls with it](script-host.md#one-function-for-all-that-happens).
+- [ ] **Time:** a call in each frame with its seconds, one each second, and a wait for so many seconds.
+- [ ] **The back key,** and who gets it first.
+- [ ] **The screen:** its size, its safe area, and a word when it turns.
+- [ ] **Typed text:** a field with a title and a longest length, as a question that the script waits for.
+- [ ] **What opened the app:** the link or the notification, also one that comes while the game runs.
+- [ ] **Scenes:** go to one by its name, and wait until it is there.
+- [ ] **Downloads of your own files,** such as asset bundles: by name, with progress and an end.
+- [ ] **Numbers and dates in the player's language:** scripts write `1234567.5` for all.
+- [ ] **Rows of your tables:** one by table and number. [Large tables stay in C#](script-host.md#large-tables).
+- [ ] **All away, and anew:** close what scripts made, [start their engine again](script-host.md#begin-the-scripts-anew), and `scripts.Collect()` behind the loading screen.
 - [ ] **One function with a name and a text,** such as `ask(name, json)`, which today answers "unknown". An app that you update later can put something behind it, and plugins can ask for it without a new type.
 - [ ] **What nobody foresees:** [the open door](open-door.md), a file to copy, lets plugins and scripts of your own team find each class of the game by its name, for 16 KB. The large one also reaches Unity and waits, for 140, and its list has to be right before the release.
 

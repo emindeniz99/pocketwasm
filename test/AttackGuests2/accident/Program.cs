@@ -492,7 +492,7 @@ static class Program
             t.Check(
                 name + ": a state of before is " + (isRefused ? "refused" : "taken"),
                 isRefused
-                    ? lines["state"].StartsWith("WasmTrap: the state is from another version")
+                    ? lines["state"].StartsWith("WasmTrap: the engine was started for another version")
                     : lines["state"] == "taken",
                 lines["state"]
             );
@@ -503,7 +503,7 @@ static class Program
             );
             t.Check(
                 name + ": who forgets Use hears it",
-                lines["without"].Contains("call First or Use"),
+                lines["without"].Contains("call Start or StartRestored"),
                 lines["without"]
             );
             if (!isRefused)

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh: the kit for a live game, played on the stand-in for Unity: what docs/live-game.md says can go wrong, each line of it. Needs the SDK of .NET 10, node, pnpm and wasm-tools. Half a minute.
+# run.sh: the kit for a live game, played on the stand-in for Unity: what docs/live-game.md says can go wrong, each line of it. Needs the SDK of .NET 10, node, pnpm, wasm-tools, and cargo with the target wasm32-unknown-unknown. Half a minute.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/live-game.XXXX")"; mkdir -p "$out/modules" "$out/run/persistent"
 [ -d "$core/tools/scripts/node_modules/jz" ] || pnpm --dir "$core/tools/scripts" install --frozen-lockfile >&2
@@ -33,9 +33,13 @@ wasm-tools parse -o "$out/modules/restless.wasm" - <<< '(module (func (export "a
 wasm-tools parse -o "$out/modules/polite.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (memory 1) (data (i32.const 0) "bye\n") (func (export "app_event") (param i32) (if (i32.eq (local.get 0) (i32.const 4)) (then (drop (call $move (i32.const 1) (i32.const 0) (i32.const 4) (i32.const 1) (i64.const -1)))))) (func (export "start")) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 13))'
 printf 'no module' > "$out/modules/damaged.wasm"
 node "$core/tools/sign.mjs" new-key "$out/key.pem" | sed -n 's/^base64: //p' | tr -d '\n' > "$out/key.txt"
-# The class of the page, as it stands there.
-mkdir "$out/page"; awk '/^```csharp ShopPrices.cs/ { on = 1; next } /^```/ { on = 0 } on' "$core/docs/live-game.md" > "$out/page/ShopPrices.cs"
-dotnet build "$here/test" "-p:Page=$out/page/ShopPrices.cs" -c Release -v q -nologo -clp:NoSummary -o "$out/bin" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
+# The two classes of the page, as they stand there.
+mkdir "$out/page"; for one in ShopPrices GameScripts; do awk -v "begin=\`\`\`csharp $one.cs" '$0 == begin { on = 1; next } /^```/ { on = 0 } on' "$core/docs/live-game.md" > "$out/page/$one.cs"; done
+dotnet build "$here/test" "-p:Page=$out/page/*.cs" -c Release -v q -nologo -clp:NoSummary -o "$out/bin" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
+# Scripts of a game as files that have started: two versions, one that breaks, one for a game with other members.
+"$core/tools/started/build.sh" "$out/tool"; dotnet "$out/bin/live.dll" beginning "$out/game.start" "$out/other.start"
+scripts() { echo "$3" > "$out/$1.js"; node "$out/tool/start.mjs" "$core/plugins/guests/engines/quickjs.wasm" -o "$out/modules/$1.wasm" --with "$out/tool/scripts.mjs" -- "$out/$2.start" "$out/$1.js"; }
+{ scripts double game 'function price(x) { return x * 2 }'; scripts triple game 'function price(x) { game.give(5); return x * 3 }'; scripts endless game 'function price(x) { for (;;); }'; scripts stranger other 'function price(x) { return x * 5 }'; } > "$out/started.txt"
 code=0; (cd "$out/run" && dotnet "$out/bin/live.dll" "$out" "$here/publish.mjs" "$core/plugins/guests/engines/quickjs.wasm") > "$out/said.txt" || code=1
 echo "what the team reads:"; node "$core/tools/scripts/reports.mjs" "$out/failed.txt" | sed 's/^/  /'
 cat "$out/said.txt"; exit $code

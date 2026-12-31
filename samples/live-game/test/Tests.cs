@@ -155,6 +155,12 @@ static class Tests
 
     static int Main(string[] a)
     {
+        if (a[0] == "beginning")
+        {
+            File.WriteAllBytes(a[1], new ScriptHost().Add(new ScriptedGame()).Beginning());
+            File.WriteAllBytes(a[2], new ScriptHost().Add(new Shop()).Beginning());
+            return 0;
+        }
         top = a[0];
         tool = a[1];
         Days();
@@ -171,6 +177,7 @@ static class Tests
         Limits();
         Calls();
         ScriptCalls(File.ReadAllBytes(a[2]));
+        AllScripts(a[2]);
         File.WriteAllLines(Path.Combine(top, "failed.txt"), sent);
         Console.WriteLine("live game: " + good + " right, " + bad + " wrong");
         return bad == 0 ? 0 : 1;
@@ -1071,6 +1078,73 @@ static class Tests
         string last = calls.ToString();
         many.Call();
         Is("the calls behind two billion", calls.ToString(), last);
+    }
+
+    // The scripts of a game as one plugin: the class of the page, and files that tools/started made.
+    static void AllScripts(string quickjs)
+    {
+        GameScripts game = null;
+        double price()
+        {
+            Begin(0);
+            game = new GameObject().AddComponent<GameScripts>();
+            game.Live = live;
+            for (int i = 0; i < 12; i++)
+                Scene.Frame();
+            Take();
+            return game.Price(10);
+        }
+        string word = File.ReadLines(Path.Combine(top, "started.txt")).First(x => x.StartsWith("for apps with "))[14..];
+        string add(int version, string file, string more = "") =>
+            Publish("scripts " + version + " " + file + " --percent 100 " + more);
+        string made(string name) => Path.Combine(top, "modules", name + ".wasm");
+        Fresh();
+        Is("scripts, none yet", price(), 10.0);
+        Is(
+            "scripts for these members alone",
+            add(1, made("double"), "--only " + word),
+            "scripts 1: 100 percent, only for phones with " + word + ". The others have no scripts"
+        );
+        price();
+        Is("scripts from a file that has started", price(), 20.0);
+        add(2, made("triple"), "--only " + word);
+        price();
+        Is("the next version of the scripts", price(), 30.0);
+        Is("what a script gave", game.Game.Gold, 105);
+        // For a newer app. This one does not even download it.
+        int reports = sent.Count;
+        add(3, made("stranger"), "--only members-00000000");
+        price();
+        Is("scripts for another app", price(), 30.0);
+        Is("they are no failure", sent.Count, reports);
+        // Somebody forgot the word.
+        add(4, made("stranger"));
+        price();
+        Is("scripts for other members, without the word", price(), 30.0);
+        Is("a report of them", sent.Last().Contains("started for another version of the game"), true);
+        // Below a version for all the tool keeps none, so a bad one is taken back before the next one.
+        Publish("scripts --back");
+        // A script that never ends, when the game calls it.
+        add(5, made("endless"));
+        price();
+        Is("an endless script: the price of the game", price(), 10.0);
+        for (int i = 0; i < 12; i++)
+            Scene.Frame();
+        Is("the version before takes over", game.Price(10), 30.0);
+        Publish("scripts --back");
+        Is(
+            "an engine that has not started, and has no such script",
+            add(6, quickjs).StartsWith("scripts 6: 100"),
+            true
+        );
+        price();
+        Is("the price of the game then", price(), 10.0);
+        for (int i = 0; i < 12; i++)
+            Scene.Frame();
+        Is("and the version before again", game.Price(10), 30.0);
+        Publish("scripts --off");
+        price();
+        Is("scripts, off", price(), 10.0);
     }
 
     static string[] hides = new string[0];

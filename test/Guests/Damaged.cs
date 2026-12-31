@@ -293,14 +293,14 @@ namespace Tests
             for (int k = 0; k < 8; k++)
             for (int uses = 0; uses < 2; uses++)
             {
-                // The one that is not asked for: First does not forget, and Use does not start.
-                if (names[i] == (uses > 0 ? "guest_start" : "guest_forget"))
+                // StartRestored does not start. Start asks an engine that has room for bytes already whether it has started.
+                if (uses > 0 && names[i] == "guest_start")
                     continue;
                 byte[] file = (byte[])liar.Clone();
                 file[After(file, names[i])] = liar[After(liar, names[k])];
                 var scripts = new ScriptHost().Add(new Kinds());
                 var engine = new Instance(new PocketWasm.Module(file), scripts.AddTo(new Imports()));
-                engine.Call("sum", BitConverter.ToInt32(scripts.Beginning(), 0));
+                engine.Call("sum", uses > 0 ? BitConverter.ToInt32(scripts.Beginning(), 0) : 0);
                 engine.Call("set", 4096, 8192);
                 engine.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
                 Action begin = () => scripts.Start(engine);
@@ -316,7 +316,7 @@ namespace Tests
                 refused++;
                 Traps(TrapKind.Unlinkable, "another function " + names[i], begin, what);
             }
-            Same(refused, 80, "other shapes");
+            Same(refused, 87, "other shapes");
             var one = new ScriptHost().Add(new Kinds());
             Traps(
                 TrapKind.Unlinkable,
@@ -398,6 +398,7 @@ namespace Tests
                         "one that sends no values"
                     );
                     old = make(-1);
+                    old.Call("sum", 0);
                     scripts.Start(old);
                 }
                 old.Call("use", -1);
