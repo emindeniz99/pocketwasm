@@ -12,6 +12,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [The same script as text and compiled](2026-12-31-scripts-as-text-or-compiled.md)
 - [The engine as one file: Java, Node and Cloudflare](2026-12-31-the-engine-as-one-file.md)
 - [The same plugin on a server: Java, Node and Cloudflare](2026-12-31-the-same-plugin-on-a-server.md)
+- [What cannot come later](2026-12-31-what-cannot-come-later.md)
 
 ## 2026-12-29
 

@@ -1,0 +1,127 @@
+--- a/samples/live-game/LivePlan.cs
++++ b/samples/live-game/LivePlan.cs
+@@ -35,6 +35,8 @@
+         /// <summary>For how many of a hundred players.</summary>
+         public int percent = 100;
+         public bool off;
++        public float millionSteps;
++        public int megabytes;
+ 
+         /// <summary>What an app has to have for this version: words of Module.Parts, and "game gift i:" for a function that the game gives. publish.mjs reads it out of the file. A later plan may name what this app has never heard of, and that is something it lacks.</summary>
+         public string[] needs = new string[0];
+--- a/samples/live-game/LivePlugins.cs
++++ b/samples/live-game/LivePlugins.cs
+@@ -29,6 +29,11 @@
+         public string Reports = "";
+ 
+         [Tooltip(
++            "What else is true of this phone, in words of yours with one blank between them, such as slow or tester. A line of the plan can ask for them"
++        )]
++        public string Words = "";
++
++        [Tooltip(
+             "Functions whose values never go into a report, such as game.login. No text ever does, and no number above 999,999"
+         )]
+         public string[] Hidden = new string[0];
+@@ -203,6 +208,10 @@
+             plugin.LowestVersion = plugin.HighestVersion = one.Line.version;
+             one.Calls = null;
+             one.Prepare(plugin);
++            if (one.Line.millionSteps > 0)
++                plugin.MillionSteps = one.Line.millionSteps;
++            if (one.Line.megabytes > 0)
++                plugin.MemoryMegabytes = one.Line.megabytes;
+             if (Reports.Length > 0)
+             {
+                 LastCalls calls = one.Calls = new LastCalls(Hidden);
+@@ -216,7 +225,7 @@
+                 );
+             }
+             // With a Make of your own the functions can come from there, so nobody knows here.
+-            string lacks = one.Line.Lacks(Module.Parts, (from, name, type) =>
++            string lacks = one.Line.Lacks(Module.Parts + Known(), (from, name, type) =>
+                 plugin.Make != null || plugin.Imports.CanImport(from, name, type)
+             );
+             if (lacks == null)
+@@ -235,6 +244,23 @@
+             Begin(one);
+         }
+ 
++        // What a plan can name of this phone, beside the parts of the engine.
++        const string SystemWord =
++#if UNITY_ANDROID
++            " android";
++#elif UNITY_IOS
++            " ios";
++#elif UNITY_WEBGL
++            " web";
++#else
++            " other";
++#endif
++
++        string Known()
++        {
++            return " app-" + Application.version.Replace(' ', '-') + SystemWord + (Words == "" ? "" : " " + Words);
++        }
++
+         static void Leave(One one)
+         {
+             one.Plugin = null;
+--- a/samples/live-game/run.sh
++++ b/samples/live-game/run.sh
+@@ -23,6 +23,7 @@
+ wasm-tools parse -o "$out/modules/pays.wasm" - <<< '(module (import "game" "pay" (func $pay (param i32 i64) (result i32))) (func (export "start") (drop (call $pay (i32.const 99) (i64.const 1)))) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 8))'
+ # Threads, which no app has without a define of its own.
+ wasm-tools parse -o "$out/modules/threads.wasm" - <<< '(module (memory 1 1 shared) (func (export "start") i32.const 0 i32.atomic.load drop) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 6))'
++wasm-tools parse -o "$out/modules/large.wasm" - <<< '(module (memory 96) (func (export "start")) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 6))'
+ printf 'no module' > "$out/modules/damaged.wasm"
+ node "$core/tools/sign.mjs" new-key "$out/key.pem" | sed -n 's/^base64: //p' | tr -d '\n' > "$out/key.txt"
+ # The class of the page, as it stands there.
+--- a/samples/live-game/test/Tests.cs
++++ b/samples/live-game/test/Tests.cs
+@@ -156,6 +156,7 @@
+     {
+         top = a[0];
+         tool = a[1];
++        Gaps();
+         Days();
+         Server();
+         Plugins();
+@@ -172,6 +173,37 @@
+         return bad == 0 ? 0 : 1;
+     }
+ 
++    static void Say(string what)
++    {
++        Console.WriteLine("  " + what);
++    }
++
++    static void Gaps()
++    {
++        Fresh();
++        New(1, "good");
++        New(2, "large");
++        Say("6 MB, 4 in Prepare:           price " + Second() + "; " + Lines().Split('\n')[0]);
++        Say("  the phone remembers:        " + string.Join(" ", PlayerPrefs.All.Values.Where(x => (x + "").Contains("shop/"))));
++        foreach (string more in new[] { "\"megabytes\": 8, ", "\"megabytes\": 5, " })
++        {
++            Fresh();
++            New(1, "good");
++            New(2, "large");
++            string text = File.ReadAllText(Path.Combine(folder, "live.json"));
++            Answer(text.Insert(text.IndexOf("\"percent\""), more));
++            Say("the same, " + more + "price " + Second());
++        }
++        foreach (string word in new[] { "app-" + Application.version, "app-0.0", "other", "ios", "slow" })
++        {
++            Fresh();
++            New(1, "good");
++            New(2, "better");
++            Wants("\"" + word + "\"");
++            Say("version 2 needs " + word + ": price " + Second());
++        }
++    }
++
+     // Versions, and the switch.
+     static void Days()
+     {
