@@ -175,6 +175,7 @@ static class Program
 #endif
                 Prints,
                 Alone,
+                Again,
                 Asks,
                 Disturbed,
                 Parts,
@@ -289,6 +290,48 @@ static class Program
         Speed();
         Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
         return bad == 0 ? 0 : 1;
+    }
+
+    // A server that plays a plugin again gives it the clock and the random bytes of the player: docs/script-host.md has these lines.
+    static void Again()
+    {
+#if !WASM_NO_SERVICES
+        string play(bool isOurs)
+        {
+            WasmBehaviour plugin = Make("chance");
+            long millisecondsOfYours = 1767225600000;
+            if (isOurs)
+            {
+                uint x = 1234; // the seed
+                plugin.Imports.Add("app", "time", "i:l", c => millisecondsOfYours * 1000000); // nanoseconds, for both clocks
+                plugin.Imports.Add("app", "random", "ii:", c =>
+                {
+                    c.Spend(c.Int(1)); // the plugin says how many bytes
+                    for (int i = 0; i < c.Int(1); i++)
+                        c.Memory[c.Int(0) + i] = (byte)((x = x * 1664525 + 1013904223) >> 24);
+                    return 0;
+                });
+            }
+            Frames(2);
+            string said = plugin.Call("random") + " " + plugin.Call("random") + " " + plugin.Call("time", 0);
+            // Clock 1 counts from some moment.
+            said += " " + plugin.Call("time", 1);
+            foreach (string far in isOurs ? new[] { "all", "beyond" } : new string[0])
+                try
+                {
+                    said += " " + plugin.Call(far);
+                }
+                catch (WasmTrap e)
+                {
+                    said += " " + e.Kind;
+                }
+            return said;
+        }
+        Is("a plugin has another chance each time", play(false) != play(false), true);
+        string first = play(true);
+        Is("with that of the game the same", play(true), first);
+        Is("and its clocks", first.Contains(" 1767225600000000000 1767225600000000000 Trap Trap"), true);
+#endif
     }
 
     static void Runs()

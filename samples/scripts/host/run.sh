@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../../.."; tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1
 [ -d "$tools/node_modules/jz" ] || pnpm --dir "$tools" install --frozen-lockfile >&2
 cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/host.XXXX")"; all=()
-for f in "$here"/{wants,blocks}.ts "$here"/../templates/*.ts; do node "$tools/build.mjs" "$f" -o "$out/$(basename "$f" .ts).wasm" > /dev/null & all+=($!); done
+for f in "$here"/{wants,blocks,chance}.ts "$here"/../templates/*.ts; do node "$tools/build.mjs" "$f" -o "$out/$(basename "$f" .ts).wasm" > /dev/null & all+=($!); done
 for one in "${all[@]}"; do wait "$one"; done
 cp "$here"/../templates/*.schema.json "$out/"
 node -e 'import(process.argv[1] + "/rules.mjs").then(async r => (await import("node:fs")).writeFileSync(process.argv[2], JSON.stringify(r.read((await import("node:fs")).readFileSync(process.argv[1] + "/" + r.from, "utf8")))))' "$(realpath "$here/..")" "$out/rules.json"

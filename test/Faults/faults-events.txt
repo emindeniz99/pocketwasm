@@ -100,6 +100,16 @@ samples/live-game/LivePlugins.cs
 < + Words;
 > + "";
 
+again: the game gets an event when it has begun already
+samples/scripts/host/UnityEvents.cs
+< Prepare?.Invoke(one.About.name, one.Host, one.Script); one.Host.Begin(one.Script); one.Script.Call("start", one.About.Start());
+> one.Host.Begin(one.Script); one.Script.Call("start", one.About.Start()); Prepare?.Invoke(one.About.name, one.Host, one.Script);
+
+zone: the minutes are those of another day
+samples/scripts/host/UnityGame.cs
+< (long)(Now * 10000), DateTimeKind.Utc
+> 0, DateTimeKind.Utc
+
 limits: the memory of the plan does not count
 samples/live-game/LivePlugins.cs
 < one.Line.megabytes > 0

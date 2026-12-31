@@ -126,6 +126,7 @@ public class LiveEvents : MonoBehaviour
 - **The game asks for one file, `all.json`,** which has each `NAME.json` in it with its own signature. `approve.mjs` and `sign.mjs` write it into `live/`. For files of the panel, run `node tools/scripts/gather.mjs FOLDER` before you upload the folder. Do two people publish? [Ask before each upload](after-release.md#two-people-publish).
 - **One object of your game is behind all events.** Then the limits of a player count for all of them together, and only one window is open at a time: the others wait, and also give some peace after a closed one.
 - **Your game draws several badges and offers.** Each call says the name of the event that it is from. A window with `null` in place of its content goes, because its event has ended. `DemoGame` draws one of each and is for a try of one event.
+- **Your server shall check what an event gave?** `events.Prepare = (name, host, script) => { script.Seed = seed; }`, before the first `Look`, gives each event the start of its random numbers, and `host.Draw` there says what `giveDrawn` draws. Send the seed home: [run it again on a server](../../../docs/script-host.md#run-it-again-on-a-server).
 - **Players of a test build get events from another folder and server.** An order for the channel `test` in the folder of the players would take the event from them, so `approve.mjs` refuses it.
 - **A template of your own that saves a day** takes a day after tomorrow for none: `if (kept.day >= today && kept.day - today < 2) return`. Else one start with a wrong clock ends it for a year.
 

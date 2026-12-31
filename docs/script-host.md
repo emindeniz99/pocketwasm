@@ -136,9 +136,25 @@ scripts.Seed = 1234;                      // before Start: what random numbers b
 scripts.Clock = () => millisecondsOfYours; // since 1970, for Date and for the first random number of JavaScript
 ```
 
-With the same script, the same calls in the same order and the same answers of your game, both give the same results after the same number of steps. **Send home what the server needs:** the version of the script, the seed, and each call with its arguments and its time. The scripts of events have the same two, `script.Seed` and `script.Clock`.
+With the same script, the same calls in the same order and the same answers of your game, both give the same results after the same number of steps. **Send home what the server needs:** the version of the script, the seed, and each call with its arguments and its time. The scripts of events have the same two, `script.Seed` and `script.Clock`. `UnityEvents` hands each script over before it starts: `events.Prepare = (name, host, script) => script.Seed = 1234;`.
 
-Both have to be in your app from its first version on, for no server can add them later. A plugin that has no engine for scripts needs neither: it does the same each time, unless you give it the time or random numbers yourself.
+Both have to be in your app from its first version on, for no server can add them later.
+
+**A plugin without an engine for scripts** has a clock and random bytes from the component in Unity, `app.time` and `app.random`, and they are others each time. Give it yours before it starts, in `Prepare` of [the kit](live-game.md) or in an `Awake`. A function under the same name takes the place of ours:
+
+```csharp
+uint x = 1234;                                                           // the seed
+plugin.Imports.Add("app", "time", "i:l", c => millisecondsOfYours * 1000000); // nanoseconds, for both clocks
+plugin.Imports.Add("app", "random", "ii:", c =>
+{
+    c.Spend(c.Int(1));                                                   // the plugin says how many bytes
+    for (int i = 0; i < c.Int(1); i++)
+        c.Memory[c.Int(0) + i] = (byte)((x = x * 1664525 + 1013904223) >> 24);
+    return 0;
+});
+```
+
+In a .NET program they stand behind `services.AddTo(imports)`. A plugin that gets neither does the same each time.
 
 ## Save the start
 

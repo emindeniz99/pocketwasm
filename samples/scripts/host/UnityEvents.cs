@@ -54,6 +54,9 @@ namespace EventSample
             isOver;
         float asked;
 
+        /// <summary>Gets each event before its script starts: the name, the host and the script. Here a game sets <c>script.Seed</c>, which a server needs to play the event again, and <c>host.Draw</c>. Set it before the first <see cref="Look"/>.</summary>
+        public Action<string, EventHost, JzScript> Prepare;
+
         // An answer that did not come in this time does not come: Unity ends the coroutines of a game whose object is switched off, without a word.
         const float Lost = 120;
 
@@ -218,6 +221,7 @@ namespace EventSample
                 if (game.HasServerTime)
                     one.Script.Clock = () => game.Now;
                 one.Script.Unhandled = e => Say(one, e);
+                Prepare?.Invoke(one.About.name, one.Host, one.Script);
                 one.Host.Begin(one.Script);
                 one.Script.Call("start", one.About.Start());
             });
