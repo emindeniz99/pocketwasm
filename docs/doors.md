@@ -6,7 +6,7 @@ An app with this engine stays on phones for years, and a plugin of a later day h
 
 1. **The name is the number.** A function is a module name and a name, such as `app.time`. Its types and its meaning never change. Something new gets a new name.
 2. **Numbers and bytes only.** A text is a place and a length in the memory of the module, as UTF-8. C# reads no format.
-3. **What an app does not have answers with -52.** A module that asks for `app.tomorrow` starts in an app of today, and the function gives -52, as a number of 32 or 64 bits. That is the error "function not supported" of WASI. A function that is there never gives -52, and one without a result does nothing. So each new function has a result, and a plugin calls it once with harmless arguments to know.
+3. **What an app does not have answers with -52.** A module that asks for `app.tomorrow` starts in an app of today, and the function gives -52, as a number of 32 or 64 bits. That is the error "function not supported" of WASI. A function that is there never gives -52, and one without a result does nothing. So each new function has a result, and a plugin calls it once with harmless arguments to know, or [asks for it](#what-a-module-asks-the-app).
 4. **An error is a number below 0,** out of a list that only grows at its end.
 5. **An answer may come later.** Each function can hold up the call until the game has an answer: the game goes on, and so do the other stacks of the module. That works in a call over many frames, `Begin`.
 
@@ -16,6 +16,27 @@ Rule 3 holds for the modules `app` and `http`, and for `guest`, which [script en
 __attribute__((import_module("app"), import_name("tomorrow"))) int tomorrow(int what);
 int isThere(void) { return tomorrow(0) != -52; }
 ```
+
+## What a module asks the app
+
+**Whether the app has a function,** one of your game or one of the engine. A module imports the question as a function that takes nothing and gives a number of 32 bits, 1 or 0:
+
+```c
+__attribute__((import_module("game"), import_name("HAS-gift"))) int has_gift(void);
+__attribute__((import_module("game"), import_name("gift"))) void gift(int count);
+
+if (has_gift()) gift(5);
+```
+
+- **`HAS-` stands before the name of the function,** and the module is that of the function. The game does nothing for it.
+- **To ask is what lets the function be missing.** The module starts without it. A function that it imports and never asks for is needed as before.
+- **A call of a function that is not there ends the plugin,** with `nothing gives the function game.gift. A plugin can ask for it first`. Of the modules `app` and `http` it gives -52, as rule 3 says.
+- **An object of the game:** `[static]hero.HAS-fly` asks for `[method]hero.fly`, for a `.wit` file can write that name. The functions of a class that the app does not know may be missing in a module that asks for anything: nobody can have such an object. Ask for what gives it.
+- **The answer is about the name.** The same name with other types is an error at the start, as always.
+- **It stays the same for as long as the plugin runs.**
+- **With another type,** `HAS-gift` is a function that no app of today has. So a later kind of question is refused, and never answered wrongly.
+
+A plugin with `game.wit` or `game.kt` writes none of this by hand: [`if game::has_gift()`](compiled-plugins.md#one-plugin-for-apps-of-different-ages). [Why it is this rule](research/2026-12-31-plugins-that-ask.md)
 
 ## What the app tells a module
 
@@ -88,4 +109,4 @@ It was measured on 2026-12-27. Files have one door between C# and `files.wasm` a
 ## How it stays so
 
 - `test/Later/frozen` has the engine of an app as it shipped, with *Tiny*. `test/Later/run.sh frozen` gives it all plugins of today.
-- `tools/forms.py` stops when somebody changes the list of functions here or their types, or a number of `app_event`.
+- `tools/forms.py` stops when somebody changes the list of functions here or their types, the form of a question, or a number of `app_event`.

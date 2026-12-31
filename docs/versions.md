@@ -27,6 +27,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | stacks of plugins | servers | the same: `stacks-1` | **you** |
 | the functions `app` and `http` of `Services` and `WasiHttp` | servers | nothing: [they never change](doors.md). A new one has a new name, and an old app answers it with -52 | nobody |
 | the function `app_event` of a plugin, and its numbers | servers | nothing: [they never change](doors.md#what-the-app-tells-a-module). A new number comes behind the last, and a plugin passes over one that it does not know | nobody |
+| what a plugin asks: `HAS-gift` for `gift`, and `[static]hero.HAS-fly` for `[method]hero.fly`, of the type `:i` | servers | nothing: [it never changes](doors.md#what-a-module-asks-the-app). With another type it is a function that apps of before do not have. The generator writes it, `Imports.Asked` in the core reads it, and so does `needs` in `tools/scripts/lower.mjs` | nobody |
 | the words of `Module.Parts` | servers | each word. A new part has a new one | nobody |
 | the words of an exception in a Kotlin plugin | servers | the import `guest.again`, which `guest.kt` has. A game of before does not start such a plugin, and the error names it | **you,** as `guest.again-2` |
 | C# that `to-csharp` wrote | projects | `Compiled.Form2`. An old file does not compile, and its line says why | **you,** as `Form3` |

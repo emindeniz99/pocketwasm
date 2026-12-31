@@ -1,6 +1,6 @@
 # A plan: one script for apps of different ages
 
-**Not built yet.** The owner of the project decided on 2026-12-31 what this page says. The question came from iOS: there, code asks `if #available(iOS 17, *)`, and the compiler complains when somebody forgets it. Players update an app for months, and a script on a server meets all of its versions.
+**Not built yet, but for number 6:** [a plugin asks what the app has](2026-12-31-plugins-that-ask.md). The owner of the project decided on 2026-12-31 what this page says. The question came from iOS: there, code asks `if #available(iOS 17, *)`, and the compiler complains when somebody forgets it. Players update an app for months, and a script on a server meets all of its versions.
 
 ## What works today
 
