@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# build-java.sh ENGINE.wasm OUT: brings Endive, compiles engine.wasm to classes ahead of time (OUT/engine.jar) and the two programs of this folder (OUT/classes). Needs a JDK of 17 or newer.
+# build-java.sh ENGINE.wasm OUT: brings Endive, compiles engine.wasm to classes ahead of time (OUT/engine.jar) and the two programs of this folder (OUT/classes). Run here with JDK 21.
 # Then: java -cp "OUT/jars/*:OUT/engine.jar:OUT/classes" Host times - QUESTIONS ahead
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; engine="$(realpath "$1")"; mkdir -p "$2"; out="$(cd "$2" && pwd)"; mkdir -p "$out/jars" "$out/tools"

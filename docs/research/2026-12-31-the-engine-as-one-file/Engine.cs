@@ -97,23 +97,16 @@ static class Engine
         Imports imports = wasi.AddTo(new Imports(), module);
         foreach (Item one in module.Imports)
             if (one.Kind == ExternKind.Function && !imports.CanImport(one.Module, one.Name))
-                imports.Add(
-                    one.Module,
-                    one.Name,
-                    null,
-                    c =>
-                    {
-                        ValType[] types = one.Function.Params;
-                        var said = new string[types.Length];
-                        for (int i = 0; i < said.Length; i++)
-                            said[i] = Say(types[i], c.Long(i));
-                        string answer = Game(q, r, one.Name, "[" + string.Join(",", said) + "]");
-                        ValType[] back = one.Function.Results;
-                        return back.Length == 0
-                            ? 0
-                            : Bits64(back[0], double.Parse(answer, CultureInfo.InvariantCulture));
-                    }
-                );
+                imports.Add(one.Module, one.Name, null, c =>
+                {
+                    ValType[] types = one.Function.Params;
+                    var said = new string[types.Length];
+                    for (int i = 0; i < said.Length; i++)
+                        said[i] = Say(types[i], c.Long(i));
+                    string answer = Game(q, r, one.Name, "[" + string.Join(",", said) + "]");
+                    ValType[] back = one.Function.Results;
+                    return back.Length == 0 ? 0 : Bits64(back[0], double.Parse(answer, CultureInfo.InvariantCulture));
+                });
         var instance = new Instance(module, imports, store);
         if (function == "_start")
             return "exit code " + Wasi.Run(instance);
