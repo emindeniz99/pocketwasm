@@ -10,12 +10,12 @@ The smallest module that shows it, what you expected, and what V8 or wasmtime sa
 
 You need Linux, or macOS with bash 4 or newer, and:
 
-- the .NET SDK 10, node 22, Python 3, git, curl
-- clang 18 with lld (`apt-get install clang lld`)
-- [wasm-tools](https://github.com/bytecodealliance/wasm-tools/releases) 1.264.0 on the `PATH`
-- Rust with the targets `wasm32-wasip1`, `wasm32-wasip2`, `wasm32-wasip3` and `wasm32-unknown-unknown`
+- git, curl, and clang 18 with lld and llvm (`apt-get install clang lld llvm`)
+- [mise](https://mise.jdx.dev/installing-mise.html), and once `mise install` in this folder. It brings what [mise.toml](mise.toml) names, in the versions of `mise.lock`: .NET, Node, pnpm, Python, Rust with its targets, wasm-tools and ninja. Then `mise exec -- test/check.sh`, or [let your shell do it](https://mise.jdx.dev/getting-started.html#activate-mise)
 
-On a Mac: `brew install bash coreutils ninja`, and `$(brew --prefix)/opt/coreutils/libexec/gnubin` first on the `PATH`. Apple's clang has no WebAssembly, so take clang and lld of [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) 24 or of `brew install llvm lld`, and put them before Apple's.
+Without mise, install the same tools by hand.
+
+On a Mac: `brew install bash coreutils`, and `$(brew --prefix)/opt/coreutils/libexec/gnubin` first on the `PATH`. Apple's clang has no WebAssembly, so take clang and lld of [wasi-sdk](https://github.com/WebAssembly/wasi-sdk/releases) 24 or of `brew install llvm lld`, and put them before Apple's.
 
 ```sh
 test/check.sh                  # everything on .NET, 20 minutes with 4 cores; the first time also 1.5 GB of downloads
@@ -38,7 +38,7 @@ The part `languages` takes up to 10 GB below `~/.cache/pocketwasm-tests`; the ot
 | `test/Sanitizers/run.sh`, `test/Fuzz/run.sh TARGET`, `test/Faults/memory.py` | clang's sanitizers over the machine code of Unity, an hour of fuzzing for one target, faults on a device without memory: [proof/tools.md](proof/tools.md) |
 | `test/Faults/plant.py`, `hosts.py`, `components.py`, `browser.py` | do the tests notice faults? The first takes an hour, the second needs go. Nothing beside them, for a slow test looks like one that noticed something |
 | `test/Faults/table.py` | which tests notice which fault, all of them: before you join or drop a test. Hours. [What it said](docs/research/2026-12-28-fewer-tests.md) |
-| `tools/scripts/test/run.sh` | events in TypeScript and the panel; after `npm ci --ignore-scripts` in `tools/scripts`, and in its `panel` with [Playwright](https://playwright.dev) |
+| `tools/scripts/test/run.sh` | events in TypeScript and the panel; after `pnpm install --frozen-lockfile` in `tools/scripts`, and in its `panel` with [Playwright](https://playwright.dev) |
 | `tools/sizes.py` | measures what each part adds to a game and writes all tables that show it, ten minutes. `tools/sizes.py check` fails when they are of another core |
 | `bench/size.sh`, `bench/speed.sh` | two states of the core side by side: what they add, and how fast they are |
 

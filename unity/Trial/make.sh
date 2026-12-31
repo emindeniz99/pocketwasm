@@ -27,7 +27,7 @@ echo "The ticks are those of Assets/Trial/defines.txt." > "$to/ProjectSettings/W
 filled() { FILL=1 "$test/$1/run.sh" 2> "$work/$1.log" | tail -1 > "$work/$1" || { echo "test/$1/run.sh:" >&2; tail -5 "$work/$1.log" >&2; return 1; }; }
 all=(); for one in Wasi ComponentPrograms WasiHttp WasiMore Use ComponentConverter; do filled $one & all+=($!); done
 python3 "$test/Spec/prepare.py" > /dev/null & all+=($!); python3 "$test/Components/prepare.py" > "$work/Components" & all+=($!)
-tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1; [ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
+tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1; [ -d "$tools/node_modules/jz" ] || pnpm --dir "$tools" install --frozen-lockfile >&2
 for event in offer daily wheel questions hunt; do node "$tools/build.mjs" "$project/samples/scripts/templates/$event.ts" -o "$to/Assets/Resources/trial/$event.wasm" > /dev/null & all+=($!); done
 dotnet build "$project/tools/to-csharp" -c Release -v q -nologo -clp:NoSummary > "$work/tool.log" & all+=($!)
 for one in "${all[@]}"; do wait "$one"; done
