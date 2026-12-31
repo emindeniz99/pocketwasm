@@ -9,7 +9,7 @@ For the maintainer. [The demo page](publish-page.md) can run a script a second t
 | price | nothing | 5 dollars a month for the account |
 | requests | 100,000 a day, then none until midnight UTC | 10 million a month, then 0.30 dollars a million |
 | processor time | 10 ms for each request | 30 million ms a month, then 0.02 dollars a million |
-| what fits | scripts with at most 500,000 steps: all examples of the page | 20 million steps, and events with many tests |
+| what fits | scripts with at most 500,000 steps: the examples of the page, only *Too much memory* ends for lack of steps, in the browser beside it too | 20 million steps, and events with many tests |
 | **at most** | **nothing, whatever happens** | **no fixed limit by itself:** set one, below |
 
 [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) and [limits](https://developers.cloudflare.com/workers/platform/limits/), read on 2026-12-31. **Begin with the free plan.** The settings in the repository are for it.

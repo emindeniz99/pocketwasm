@@ -3,7 +3,7 @@
 2026-12-31. The demo page shall show that a script gives the same result on a phone, in a browser and on a server. The server is a Worker of Cloudflare, with [PocketWasm as one file](2026-12-31-the-engine-as-one-file.md). Does it give the same bytes, does it fit into Cloudflare's free plan, and what can a stranger do to it?
 
 - **The same bytes in all three.** 110 cases in .NET 10, in workerd and on the page, and 6,114 files of the official JavaScript tests in .NET and in the one file: none differs.
-- **The free plan is enough for the examples of the page,** with a limit of 500,000 steps. It is not enough for 20 million steps, nor for an event with three tests.
+- **The free plan is enough for the examples of the page,** with a limit of 500,000 steps. Only *Too much memory* ends for lack of steps then, for 16 MB take 1.2 million. It is not enough for 20 million steps, nor for an event with three tests.
 - **It is not online.** Nobody has tried a real Worker at Cloudflare. All numbers are from workerd, the program that Cloudflare runs Workers with, on a computer of ours.
 
 ## What was built
