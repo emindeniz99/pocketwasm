@@ -13,6 +13,8 @@ namespace Tests
     {
         Common,
         Rare,
+
+        [Since("1.10")]
         VeryRare,
     }
 
@@ -129,6 +131,8 @@ namespace Tests
         public string Back2(int n, string[] x) => Back!(n);
 
         public double Gold { get; set; } = 100;
+
+        [Since("1.2")]
         public int Count { get; private set; }
         public Rarity Best = Tests.Rarity.VeryRare;
 
@@ -316,6 +320,7 @@ namespace Tests
         }
 
         [GuestCanFail]
+        [Since("1.2")]
         public async Task<string> Get(string name)
         {
             await Delay(20);

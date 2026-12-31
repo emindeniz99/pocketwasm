@@ -731,7 +731,7 @@ plugins/guests/python/python.c
 + 
 
 the file for Python forgets that an answer comes later
-src/PocketWasm.Guests/Generator/Files.cs
+src/PocketWasm.Guests/Generator/ScriptTypes.cs
 - m.IsLater ? "async "
 + m.IsLater ? ""
 

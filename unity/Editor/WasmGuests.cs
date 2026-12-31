@@ -143,14 +143,15 @@ namespace PocketWasm.Editor
                     continue;
                 var all = (string[])made.GetField("All").GetValue(null);
                 for (int i = 0; i < all.Length; i += 2)
-                    // One file says for all classes that scripts in Python know them.
-                    files[all[i]] =
-                        all[i] == Builtins && files.TryGetValue(Builtins, out string other)
-                            ? other
-                                + string.Concat(
-                                    all[i + 1].Split('\n').Where(l => l != "" && l[0] != '#').Select(l => l + "\n")
-                                )
-                            : all[i + 1];
+                    if (!all[i].EndsWith(".scripts.txt", StringComparison.Ordinal))
+                        // One file says for all classes that scripts in Python know them.
+                        files[all[i]] =
+                            all[i] == Builtins && files.TryGetValue(Builtins, out string other)
+                                ? other
+                                    + string.Concat(
+                                        all[i + 1].Split('\n').Where(l => l != "" && l[0] != '#').Select(l => l + "\n")
+                                    )
+                                : all[i + 1];
             }
             return files;
         }

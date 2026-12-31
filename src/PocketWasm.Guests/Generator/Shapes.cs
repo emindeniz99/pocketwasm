@@ -164,6 +164,12 @@ namespace PocketWasm.Guests.Generator
             return a != null && a.ConstructorArguments.Length == 1 ? a.ConstructorArguments[0].Value as string : null;
         }
 
+        /// <summary>What [Since("1.3")] says, or null.</summary>
+        public static string SinceOf(ISymbol s)
+        {
+            return Mark(s, "SinceAttribute")?.ConstructorArguments.FirstOrDefault().Value as string;
+        }
+
         /// <summary>The name for scripts: Gold is gold, HPMax is hpMax.</summary>
         public static string NameOf(ISymbol s)
         {

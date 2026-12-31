@@ -119,3 +119,13 @@ public sealed partial class NameOfAnother
 {
     public partial void F();
 }
+
+[Guest("aged"), Since("the first one")]
+public sealed partial class Aged
+{
+    [Since("1.3")]
+    public int Right => 1;
+
+    [Since("v1.3")]
+    public int Wrong => 1;
+}

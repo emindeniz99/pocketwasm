@@ -1,0 +1,16 @@
+# What scripts can use of scene. Files for apps of different ages are made of it: do not change it.
+game scene: Scene
+    get nearest: @Foe
+    call find(): @Foe
+    call seek(): option<@Foe>
+    call all(): list<@Foe>
+    call last(): @Blow
+    call wait(): @Foe; later
+    call take(foe: @Foe)
+object Foe
+    both hp: s32
+    call hit(by: s32): s32
+    call bite(): s32; can fail
+struct Blow
+    field who: @Foe
+    field points: s32

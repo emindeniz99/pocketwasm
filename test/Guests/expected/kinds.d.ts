@@ -1,5 +1,8 @@
 // Made from Kinds in C#. Change it there.
-/** How rare a thing is. */
+/**
+ * How rare a thing is.
+ * "veryRare": since app 1.10. An older one takes it for an error.
+ */
 type Rarity = "common" | "rare" | "veryRare";
 
 type Side = "left" | "right" | "middle";
@@ -43,6 +46,7 @@ interface Item {
 declare const kinds: {
 	back2(n: number, x: string[]): string;
 	gold: number;
+	/** @since 1.2 */
 	readonly count: number;
 	best: Rarity;
 	bool(x: boolean): boolean;
@@ -92,7 +96,10 @@ declare const kinds: {
 	strength(team: Hero[], last?: Hero | null): number;
 	ask(text: string, buttons: string[]): Promise<number | null>;
 	load(name: string): Promise<string>;
-	/** @throws an Error with the reason when it does not work */
+	/**
+	 * @since 1.2
+	 * @throws an Error with the reason when it does not work
+	 */
 	get(name: string): Promise<string>;
 	soon(x: number): Promise<number>;
 	later(): Promise<void>;

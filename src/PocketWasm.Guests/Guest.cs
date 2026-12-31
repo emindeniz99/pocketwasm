@@ -30,6 +30,21 @@ namespace PocketWasm
     public sealed class GuestCanFailAttribute : Attribute { }
 
     /// <summary>
+    /// The version of your app that was the first one with this member: <c>[Since("1.3")]</c>. The files for scripts say it, and while an older app counts, an editor for code asks for a question before the call.
+    /// <para>Unity knows it by itself for each app whose number it has seen: docs/new-version.md. So write it for apps of before, or because you want to read it here. No finished game has it.</para>
+    /// </summary>
+    [AttributeUsage(
+        AttributeTargets.Class | AttributeTargets.Method | AttributeTargets.Property | AttributeTargets.Field,
+        Inherited = false
+    )]
+    [System.Diagnostics.Conditional("UNITY_EDITOR"), System.Diagnostics.Conditional("GUEST_FILES")]
+    public sealed class SinceAttribute : Attribute
+    {
+        /// <param name="version">As in Project Settings > Player, such as "1.3".</param>
+        public SinceAttribute(string version) { }
+    }
+
+    /// <summary>
     /// The functions that a compiled plugin offers to the game. The class is partial, and so is each of its methods: <c>public partial string Greet(string name);</c>. A source generator writes them, and a constructor that takes the plugin.
     /// <para>With <see cref="GuestCanFailAttribute"/> a method throws a <see cref="GuestFailed"/> when the plugin gives an error.</para>
     /// </summary>
