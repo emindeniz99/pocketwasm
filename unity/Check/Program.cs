@@ -175,8 +175,10 @@ static class Program
 #endif
                 Prints,
                 Alone,
+                Again,
                 Asks,
                 Disturbed,
+                Happens,
                 Parts,
                 Translated,
                 Later,
@@ -289,6 +291,48 @@ static class Program
         Speed();
         Console.WriteLine((bad == 0 ? "PASS: " : "FAIL: ") + good + " good, " + bad + " bad");
         return bad == 0 ? 0 : 1;
+    }
+
+    // A server that plays a plugin again gives it the clock and the random bytes of the player: docs/script-host.md has these lines.
+    static void Again()
+    {
+#if !WASM_NO_SERVICES
+        string play(bool isOurs)
+        {
+            WasmBehaviour plugin = Make("chance");
+            long millisecondsOfYours = 1767225600000;
+            if (isOurs)
+            {
+                uint x = 1234; // the seed
+                plugin.Imports.Add("app", "time", "i:l", c => millisecondsOfYours * 1000000); // nanoseconds, for both clocks
+                plugin.Imports.Add("app", "random", "ii:", c =>
+                {
+                    c.Spend(c.Int(1)); // the plugin says how many bytes
+                    for (int i = 0; i < c.Int(1); i++)
+                        c.Memory[c.Int(0) + i] = (byte)((x = x * 1664525 + 1013904223) >> 24);
+                    return 0;
+                });
+            }
+            Frames(2);
+            string said = plugin.Call("random") + " " + plugin.Call("random") + " " + plugin.Call("time", 0);
+            // Clock 1 counts from some moment.
+            said += " " + plugin.Call("time", 1);
+            foreach (string far in isOurs ? new[] { "all", "beyond" } : new string[0])
+                try
+                {
+                    said += " " + plugin.Call(far);
+                }
+                catch (WasmTrap e)
+                {
+                    said += " " + e.Kind;
+                }
+            return said;
+        }
+        Is("a plugin has another chance each time", play(false) != play(false), true);
+        string first = play(true);
+        Is("with that of the game the same", play(true), first);
+        Is("and its clocks", first.Contains(" 1767225600000000000 1767225600000000000 Trap Trap"), true);
+#endif
     }
 
     static void Runs()
@@ -714,7 +758,7 @@ static class Program
         UnityEngine.Object.Destroy(b);
         Frames(3);
         Is("gone while it loads", b.Instance == null, true);
-        Is("a time for a download", UnityWebRequest.LastTimeout, 60);
+        Is("a time for a download", UnityWebRequest.LastTimeout, 300);
         Is("and no other server", UnityWebRequest.LastRedirects, 0);
         UnityWebRequest.Slow = true;
         UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[50000000];
@@ -732,9 +776,42 @@ static class Program
             "TrueError: WebAssembly: large.wasm: could not load it: it has more than 3 MB, the most that this component downloads: https://example.com/large.wasm"
         );
         UnityWebRequest.Slow = false;
+        UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[70000000];
         b = From(WasmSource.Url, "https://example.com/large.wasm");
         Frames(3);
-        Is("one that is too large and comes at once", Lines().Contains("it has more than 16 MB"), true);
+        Is("one that is too large and comes at once", Lines().Contains("it has more than 64 MB"), true);
+#if !UNITY_WEBGL || UNITY_EDITOR
+        // A network that swallows all, and one that is slow: 10 seconds pass in a frame.
+        Time.Step = 10;
+        UnityWebRequest.IsSilent = true;
+        b = From(WasmSource.Url, url);
+        Frames(3);
+        Is("nothing came yet", b.Error == null, true);
+        Frames(3);
+        Is(
+            "nothing came",
+            Lines(),
+            "Error: WebAssembly: plugin.wasm: could not load it: nothing came in 30 seconds: " + url
+        );
+        b = From(WasmSource.Url, url);
+        b.TimeoutSeconds = 0;
+        Frames(9);
+        Is("without a limit it waits", b.Error == null, true);
+        UnityEngine.Object.Destroy(b);
+        Frames(1);
+        UnityWebRequest.IsSilent = false;
+        UnityWebRequest.Slow = true;
+        UnityWebRequest.Server["https://example.com/large.wasm"] = new byte[9000000];
+        b = From(WasmSource.Url, "https://example.com/large.wasm");
+        b.MemoryMegabytes = 1;
+        Frames(8);
+        Is("one that comes slowly is not given up", b.Error == null, true);
+        Frames(4);
+        Is("and is there in the end", Lines().Contains("nothing came"), false);
+        Is("and was read", b.Error != null, true);
+        UnityWebRequest.Slow = false;
+        Time.Step = 0.25f;
+#endif
 #if !WASM_NO_LOADER
 #if WASM_SIGNATURES
         string key = Key();
@@ -858,6 +935,8 @@ static class Program
         UnityWebRequest.Server[url] = file(3);
         WasmBehaviour three = go(3, 0);
         Is("version 3 ends at its start: the one before runs", runs(three), "1, asked 1");
+        Scene.Return(true);
+        Is("and hears that the app goes away, for the error is not its own", three.Call("told"), 1);
         Is("and 3 keeps its mark until that one has started", marks + " " + all("trial-*").Length, "2 0");
         string[] said = Lines().Split(" | ");
         Is(
@@ -1177,6 +1256,161 @@ static class Program
         Frames(1);
         Is("a line without an end is cut", Lines().Split('|').Length, 2);
 #endif
+    }
+
+    // What happens to the app, for a module that has a function for it: docs/doors.md.
+    static void Happens()
+    {
+        var heard = new List<long>();
+        Func<string> all = () =>
+        {
+            string text = string.Join(" ", heard);
+            heard.Clear();
+            return text;
+        };
+        Func<string, WasmBehaviour> make = name =>
+        {
+            foreach (WasmBehaviour old in Scene.All.OfType<WasmBehaviour>().ToArray())
+                UnityEngine.Object.Destroy(old);
+            Frames(1);
+            all();
+            WasmBehaviour one = Make(name);
+            one.Imports.Add("game", "heard", "i:", c =>
+            {
+                heard.Add(c.Int(0));
+                return 0;
+            });
+            one.Imports.Add("game", "again", ":", c =>
+            {
+                one.Load();
+                return 0;
+            });
+            one.Imports.Add("game", "ask", ":i", c => 7);
+            return one;
+        };
+        WasmBehaviour b = make("hears");
+        Scene.Return();
+        Frames(2);
+        Scene.Return();
+        Is("Unity says at the start that the app is in front", all(), "");
+        Scene.Return(true);
+        Is("it goes to the background", all(), "1");
+        Scene.Return();
+        Is("it is back", all(), "2");
+        Application.RunShort();
+        Is("memory is short", all(), "3");
+        Loads(b);
+        Is("another one takes its place", all(), "4");
+        b.Call("leave");
+        Frames(1);
+        Is("one that asked for that itself", all(), "");
+        UnityEngine.Object.Destroy(b);
+        Frames(1);
+        Application.RunShort();
+        Is("its object goes", all(), "4");
+        Is("and nothing is said", Lines(), "");
+
+        // A name as components have them, and a function that means something else.
+        b = make("hears-2");
+        Frames(2);
+        Scene.Return(true);
+        Is("app-event", all(), "1");
+        b = make("hears-3");
+        Frames(2);
+        Scene.Return(true);
+        Is("another type", all() + b.Error + Lines(), "");
+
+        // 20 million steps, and what the game calls itself has its own limit after it.
+        const string no = "Error: WebAssembly: hears: could not call app_event, which is not called any more: ";
+        b = make("hears");
+        b.FrameFunction = "frame";
+        Frames(2);
+        b.Call("mode", 2, 1);
+        Scene.Return(true);
+        long turns = b.Instance.Call("turns");
+        Is("one without an end", turns > 1000000 && turns < 20000000, true);
+        Is("and the Console", Lines().StartsWith(no + "Limit: out of fuel") && b.Error != null, true);
+        heard.Clear();
+        b.Instance.Call("work", turns * 2);
+        Is("and the game's own call", all(), "200");
+        b.Call("mode", 0, 1);
+        Scene.Return();
+        Is("after its error it hears no more", all(), "");
+        Frames(1);
+        Is("and its frames go on", all(), "100");
+        b = make("hears");
+        Frames(2);
+        b.Call("mode", 1, 1);
+        Loads(b);
+        Is("an error in the last call", Lines().Split('\n')[0] + (b.Instance != null), no + "Trap: unreachableTrue");
+        b.MillionSteps = 0.001f;
+        b.Call("mode", 2, 1);
+        Scene.Return(true);
+        Is("a plugin with fewer steps", b.Call("turns") < 1000, true);
+        Lines();
+        b = make("hears");
+        b.FrameFunction = "breaks";
+        Frames(2);
+        Scene.Return(true);
+        Is("after another error", all(), "");
+        Lines();
+
+#if !WASM_NO_PAUSE
+        // Calls that stand in the middle of their work.
+        b = make("hears");
+        Pending asked = null;
+        b.Imports.Add("game", "ask", ":i", c =>
+        {
+            asked = c.Later();
+            return 0;
+        });
+        b.FrameFunction = "frame";
+        b.MillisecondsPerFrame = 0.001f;
+        Frames(2);
+        b.Call("mode", 0, 100000);
+        Frames(1);
+        heard.Clear();
+        Frames(1);
+        Scene.Return(true);
+        Is("the frame ends first", all(), "100 1");
+        Scene.Return();
+        Is("and it is back", all(), "2");
+        b.FrameFunction = "";
+        Loads(b);
+        heard.Clear();
+        int over = 0;
+        // So little time for a frame that a call does not begin in each one.
+        Action begins = () =>
+        {
+            while (!b.Instance.Begin("turns").IsWaiting)
+                Frames(1);
+        };
+        b.Begin("work", (call, error) => over++, 100000);
+        begins();
+        Scene.Return(true);
+        Scene.Return();
+        Application.RunShort();
+        Is("a call of Begin stands in the middle", over + all(), "0");
+        for (int i = 0; i < 1000 && over == 0; i++)
+            Frames(1);
+        Frames(2);
+        Is("it hears that it is back when that is over, once", all(), "200 2");
+        b.Begin("ask", null);
+        while (asked == null)
+            Frames(1);
+        Scene.Return(true);
+        Is("a call that waits for the game holds nothing up", all(), "1");
+        asked.Done(300);
+        while (heard.Count == 0)
+            Frames(1);
+        Is("and goes on", all(), "300");
+        b.Begin("work", null, 100000);
+        begins();
+        UnityEngine.Object.Destroy(b);
+        Frames(1);
+        Is("no last call in the middle of another", all() + Lines(), "");
+#endif
+        Scene.Clear();
     }
 
     // Downloads that something else gets in the way of: the app sleeps, the device refuses, the name is none.
@@ -3140,6 +3374,16 @@ static class Program
             "the phone",
             phone.Substring(phone.IndexOf(" | ") + 3) + " | " + GUIUtility.systemCopyBuffer,
             "Turkish,0.5,mobile | opens https://example.com | no tel:1 | no http://example.com | no  https://example.com | no null | a code"
+        );
+        Environment.SetEnvironmentVariable("TZ", "America/New_York");
+        TimeZoneInfo.ClearCachedData();
+        string zone = play(
+            "game.log([Date.UTC(2026, 6, 2), Date.UTC(2026, 11, 2)].map(at => phone.minutesFromUtc(at)).join()); try { phone.minutesFromUtc(1e18) } catch { game.log('no such time') }"
+        );
+        Is(
+            "the player's time in July and December",
+            zone.Substring(zone.IndexOf(" | ")),
+            " | -240,-300 | no such time"
         );
         UnityEngine.Application.internetReachability = NetworkReachability.NotReachable;
         Is("no network", play("game.log(phone.network)").EndsWith(" | none"), true);

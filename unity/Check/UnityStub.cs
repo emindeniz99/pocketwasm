@@ -706,9 +706,15 @@ namespace UnityEngine
                 return Path.GetFullPath("cache");
             }
         }
-        public static string version
+        public static string version = "2.1";
+
+        public delegate void LowMemoryCallback();
+        public static event LowMemoryCallback lowMemory;
+
+        // Not in Unity: the phone says it.
+        public static void RunShort()
         {
-            get { return "2.1"; }
+            lowMemory?.Invoke();
         }
 
 #if !TRIAL
@@ -1273,6 +1279,7 @@ namespace UnityEngine.Networking
         public static bool Slow; // the answer comes a megabyte in each frame
         public static int LastTimeout;
         public static bool IsDown; // no server answers
+        public static bool IsSilent; // the connection stands, and nothing comes
         public static readonly List<string> Sent = new List<string>(); // what was sent with POST
         public UploadHandlerRaw uploadHandler { get; set; }
         byte[] rest;
@@ -1334,6 +1341,8 @@ namespace UnityEngine.Networking
                 error = "Request aborted";
                 return true;
             }
+            if (IsSilent)
+                return false;
             if (result == Result.ProtocolError || result == Result.ConnectionError)
                 return true;
             if (rest == null)

@@ -23,6 +23,14 @@ M
 wasm-tools parse -o "$out/modules/pays.wasm" - <<< '(module (import "game" "pay" (func $pay (param i32 i64) (result i32))) (func (export "start") (drop (call $pay (i32.const 99) (i64.const 1)))) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 8))'
 # Threads, which no app has without a define of its own.
 wasm-tools parse -o "$out/modules/threads.wasm" - <<< '(module (memory 1 1 shared) (func (export "start") i32.const 0 i32.atomic.load drop) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 6))'
+# Six megabytes, and some 6 million steps at the start.
+wasm-tools parse -o "$out/modules/large.wasm" - <<< '(module (memory 96) (func (export "start")) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 6))'
+shop busy 9 "(local i32) (loop (br_if 0 (i32.lt_s (local.tee 0 (i32.add (local.get 0) (i32.const 1))) (i32.const 3000000))))" ""
+# Less than the app allows: two megabytes and some 2 million steps.
+wasm-tools parse -o "$out/modules/light.wasm" - <<< '(module (memory 32) (func (export "start") (local i32) (loop (br_if 0 (i32.lt_s (local.tee 0 (i32.add (local.get 0) (i32.const 1))) (i32.const 600000))))) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 7))'
+# One that breaks when the app goes to the background, and one with a last word.
+wasm-tools parse -o "$out/modules/restless.wasm" - <<< '(module (func (export "app_event") (param i32) unreachable) (func (export "start")) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 12))'
+wasm-tools parse -o "$out/modules/polite.wasm" - <<< '(module (import "app" "move" (func $move (param i32 i32 i32 i32 i64) (result i32))) (memory 1) (data (i32.const 0) "bye\n") (func (export "app_event") (param i32) (if (i32.eq (local.get 0) (i32.const 4)) (then (drop (call $move (i32.const 1) (i32.const 0) (i32.const 4) (i32.const 1) (i64.const -1)))))) (func (export "start")) (func (export "frame")) (func (export "price") (param i32) (result i32) i32.const 13))'
 printf 'no module' > "$out/modules/damaged.wasm"
 node "$core/tools/sign.mjs" new-key "$out/key.pem" | sed -n 's/^base64: //p' | tr -d '\n' > "$out/key.txt"
 # The class of the page, as it stands there.

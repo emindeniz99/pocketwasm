@@ -8,6 +8,7 @@ You need Rust, `rustup target add wasm32-unknown-unknown`, and the .NET SDK 10 t
 
 - **Which functions the game gives,** with their types and the name in front, here `game`.
 - **Which functions of yours it calls,** and when: once, each frame, at a touch.
+- **Whether it calls `app_event`,** in which you save [when the app goes to the background](doors.md#what-the-app-tells-a-module). A game in Unity does it by itself.
 - **The limits:** `Fuel`, the steps of one call, and `Bytes`, the memory. A step is about one instruction.
 - **The parts that their game left out.** Plain Rust needs none of them. Do not turn on target features such as `simd128` before you asked.
 - **How a text goes from the game to you,** if one does. [One way](net.md#a-server-with-plugins-of-customers), with a function `make`.

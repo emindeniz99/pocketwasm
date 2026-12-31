@@ -5,7 +5,7 @@
 | File | Holds | Licence |
 |---|---|---|
 | `quickjs.wasm` | [QuickJS-ng](https://github.com/quickjs-ng/quickjs) 0.18.0, changed by [quickjs.patch](../quickjs.patch) | MIT |
-| `lua.wasm` | [Lua](https://www.lua.org) 5.5.1 | MIT |
+| `lua.wasm` | [Lua](https://www.lua.org) 5.5.1, changed by [lua.patch](../lua.patch) | MIT |
 | both | [wasi-libc](https://github.com/WebAssembly/wasi-libc) with [musl](https://musl.libc.org) and a part of cloudlibc | MIT, BSD with two clauses |
 | both | the code between them and C#, of this project | [as the project](../../../LICENSE) |
 

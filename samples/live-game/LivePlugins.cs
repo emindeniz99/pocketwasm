@@ -29,6 +29,11 @@ namespace LiveGame
         public string Reports = "";
 
         [Tooltip(
+            "What else is true of this phone, in words of yours with a blank between them, such as slow or tester. Set them before the first plugin starts. The plan can have a version for these phones alone, as for app-2.1 and ios, which it knows by itself"
+        )]
+        public string Words = "";
+
+        [Tooltip(
             "Functions whose values never go into a report, such as game.login. No text ever does, and no number above 999,999"
         )]
         public string[] Hidden = new string[0];
@@ -203,6 +208,15 @@ namespace LiveGame
             plugin.LowestVersion = plugin.HighestVersion = one.Line.version;
             one.Calls = null;
             one.Prepare(plugin);
+            // The plugin is newer than this app, and so may be what it needs.
+            if (one.Line.millionSteps > 0)
+                plugin.MillionSteps = one.Line.millionSteps;
+            if (one.Line.megabytes > 0)
+                plugin.MemoryMegabytes = one.Line.megabytes;
+            if (one.Line.downloadMegabytes > 0)
+                plugin.MaxDownloadMegabytes = one.Line.downloadMegabytes;
+            if (one.Line.timeoutSeconds > 0)
+                plugin.TimeoutSeconds = one.Line.timeoutSeconds;
             if (Reports.Length > 0)
             {
                 LastCalls calls = one.Calls = new LastCalls(Hidden);
@@ -216,7 +230,7 @@ namespace LiveGame
                 );
             }
             // With a Make of your own the functions can come from there, so nobody knows here.
-            string lacks = one.Line.Lacks(Module.Parts, (from, name, type) =>
+            string lacks = one.Line.Lacks(Known(), (from, name, type) =>
                 plugin.Make != null || plugin.Imports.CanImport(from, name, type)
             );
             if (lacks == null)
@@ -233,6 +247,22 @@ namespace LiveGame
             plugin.enabled = false;
             Destroy(plugin);
             Begin(one);
+        }
+
+        // What a line of the plan can ask for beside functions. A word never changes its meaning, for plans of years name it.
+        string Known()
+        {
+            return Module.Parts + " app-" + Application.version.Replace(' ', '-')
+#if UNITY_IOS
+                + " ios "
+#elif UNITY_ANDROID
+                + " android "
+#elif UNITY_WEBGL
+                + " web "
+#else
+                + " other "
+#endif
+                + Words;
         }
 
         static void Leave(One one)

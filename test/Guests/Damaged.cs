@@ -340,6 +340,20 @@ namespace Tests
             }
         }
 
+        // An app stays on phones for years, and an engine of a later day can ask for a function more. One whose bridge has another form is refused.
+        public static void Newer(byte[] newer, byte[] another)
+        {
+            var one = new ScriptHost();
+            one.Start(new Instance(new PocketWasm.Module(newer), one.AddTo(new Imports())));
+            Same(one.Run("x"), null, "an engine that does without what this app lacks");
+            Traps(
+                TrapKind.Unlinkable,
+                "guest-2.zone",
+                () => new Instance(new PocketWasm.Module(another), new ScriptHost().AddTo(new Imports())),
+                "an engine with another bridge"
+            );
+        }
+
         // An engine that asks the game while it forgets, or that ends in its start.
         public static void Starts(byte[] file)
         {

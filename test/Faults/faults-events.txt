@@ -27,7 +27,7 @@ samples/scripts/host/EventStage.cs
 
 needs: an app takes a file whose parts it lacks
 samples/live-game/LivePlan.cs
-< Array.IndexOf(parts.Split(' '), one) < 0
+< Array.IndexOf(parts.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries), one) < 0
 > false
 
 needs: a word of later is passed over
@@ -82,8 +82,63 @@ samples/live-game/publish.mjs
 
 needs: publish.mjs writes none
 samples/live-game/publish.mjs
-< off: false, needs: wants
+< off: false, needs: [...only, ...wants.filter(one => !only.includes(one))]
 > off: false
+
+needs: a plan cannot name the app
+samples/live-game/LivePlugins.cs
+< + " app-"
+> + " app"
+
+needs: a plan cannot name the system
+samples/live-game/LivePlugins.cs
+< + " other "
+> + " "
+
+needs: the words of the game are not asked
+samples/live-game/LivePlugins.cs
+< + Words;
+> + "";
+
+again: the game gets an event when it has begun already
+samples/scripts/host/UnityEvents.cs
+< Prepare?.Invoke(one.About.name, one.Host, one.Script); one.Host.Begin(one.Script); one.Script.Call("start", one.About.Start());
+> one.Host.Begin(one.Script); one.Script.Call("start", one.About.Start()); Prepare?.Invoke(one.About.name, one.Host, one.Script);
+
+zone: the minutes are those of another day
+samples/scripts/host/UnityGame.cs
+< (long)(Now * 10000), DateTimeKind.Utc
+> 0, DateTimeKind.Utc
+
+limits: the memory of the plan does not count
+samples/live-game/LivePlugins.cs
+< one.Line.megabytes > 0
+> one.Line.megabytes > 99
+
+limits: the steps of the plan do not count
+samples/live-game/LivePlugins.cs
+< one.Line.millionSteps > 0
+> one.Line.millionSteps > 99
+
+limits: the plan does not say how large a file may be
+samples/live-game/LivePlugins.cs
+< plugin.MaxDownloadMegabytes = one.Line.downloadMegabytes;
+> ;
+
+limits: the plan does not say how long a download may take
+samples/live-game/LivePlugins.cs
+< plugin.TimeoutSeconds = one.Line.timeoutSeconds;
+> ;
+
+limits: the plan can only give more
+samples/live-game/LivePlugins.cs
+< plugin.MemoryMegabytes = one.Line.megabytes;
+> plugin.MemoryMegabytes = System.Math.Max(plugin.MemoryMegabytes, one.Line.megabytes);
+
+needs: a blank too many is a word
+samples/live-game/LivePlan.cs
+< StringSplitOptions.RemoveEmptyEntries), one)
+> StringSplitOptions.None), one)
 
 last calls: the number of a player goes into a report
 samples/live-game/LastCalls.cs

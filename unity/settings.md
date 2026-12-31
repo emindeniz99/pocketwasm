@@ -115,7 +115,7 @@ An app stays on phones for years, and many people never update it. A server can 
 - **The names of your servers,** in *Url* and *Servers*. Take a domain that you will still have in ten years, and one of your own rather than that of a service that you rent.
 - **The public key,** when you sign modules. If you lose the private half, that app takes no new module, ever. If somebody steals it, that app believes them. Keep the key in two places, offline.
 - **What your own C# lets a plugin do.** A plugin can use each function of the game in new ways, and cannot reach what no function gives. Give it more than the first plugin needs, and give each a result, so that `imports.AddUnknown("game")` can answer for those that come later: [the rules for functions that stay](../docs/doors.md).
-- **The limits,** if they are numbers in your app. Read *Million Steps* and *Memory Megabytes* from a file of your server when you think that a later plugin needs more.
+- **The limits,** if they are numbers in your app. [The kit for a live game](../docs/live-game.md#publish) takes *Million Steps* and *Memory Megabytes* from its plan. Without the kit read them from a file of your server.
 - **The switch.** A game needs a way to do without a plugin, and to be told so from your server, before the first bad one.
 - **Speed.** A script engine from a server is interpreted, always.
 - **A fault in the engine.** A plugin can go around it, and only a new app repairs it.

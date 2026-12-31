@@ -146,14 +146,16 @@ export interface Facts {
   platform: string        // "ios", "android", "web", "other"
   app: string             // the version that the store shows
   days: number            // whole days since the first start
+  minutesFromUtc: number  // how far the player's clock is ahead of UTC now: 180 in Istanbul, 0 when the game does not know
 }
 export function facts(): Facts
 /** One of so many groups, from 0. For the same test it stays the same for this player. */
 export function group(test: string, groups: number): number
 ```
 
-For "only for new players", "only on Android", or two texts of which one sells better.
+For "only for new players", "only on Android", "tonight from 20 to 22", or two texts of which one sells better.
 
+- **`Date` is UTC in a script,** on each device and on a server. For the player's own time add the minutes, and then ask for UTC: `new Date(Date.now() + facts().minutesFromUtc * 60000).getUTCHours()`. A player can set their zone. The clock of your server still says when it is, and the zone moves that by 14 hours at most.
 - `group` draws nothing. It mixes a number that the host saved once with the name of the test, so two tests do not have the same players in group 0. A game with accounts gives `IEventFacts.Player`, and then the group is the same on a second phone.
 - **An account that comes later keeps its group.** The host saves the first number that it gets, so whoever plays first and logs in then stays in the group of before. A second phone that knows the account from the start can have another group. Keep `Load` and `Save` of the player on your server, and it has the same one.
 - **`IEventFacts.Secret` goes with `Player`:** 16 letters or more that only your team knows. Without it, a script that asks for forty groups finds the number of the account in a second. The host does not start with an account and no secret. Your server finds the group of a player with `EventHost.GroupOf`.

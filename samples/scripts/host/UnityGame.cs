@@ -122,6 +122,12 @@ namespace EventSample
                         : "other",
                     app = Application.version,
                     days = (int)Math.Max(0, today - first),
+                    minutesFromUtc = (int)
+                        TimeZoneInfo
+                            .Local.GetUtcOffset(
+                                new DateTime(621355968000000000 + (long)(Now * 10000), DateTimeKind.Utc)
+                            )
+                            .TotalMinutes,
                 };
             }
         }

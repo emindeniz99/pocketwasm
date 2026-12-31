@@ -19,6 +19,7 @@ Your server has a small file, `live.json`. The game asks for it at the start, wh
 - **Some players first:** 1, 10, then 100 percent. A player stays in the same part, so who has it at 10 has it at 100.
 - **A way back by itself:** a version that fails at two starts is left alone on that phone. The version before takes its place, and when that one fails too, the game goes on without the plugin.
 - **An older app keeps the version before** when the new one wants a function or a part of the engine that this app does not have.
+- **A version for some phones alone:** one version of your app, one system, or phones that your game gives a word.
 - **A report** with plugin, version, app and phone: one a day for a version, three a day in all. It has the kind of the error and the functions on the way there, and nothing that a player wrote or is called.
 
 ## Build it in
@@ -69,6 +70,10 @@ public class ShopPrices : MonoBehaviour
 ```sh
 node samples/live-game/publish.mjs LIVE shop 5 shop.wasm --key key.pem     # version 5, for 1 percent
 node samples/live-game/publish.mjs LIVE shop --percent 10                  # and later 100
+node samples/live-game/publish.mjs LIVE shop --megabytes 8                 # it may use 8 MB, whatever your app says
+node samples/live-game/publish.mjs LIVE shop --million-steps 2             # and 2 million steps for a call
+node samples/live-game/publish.mjs LIVE shop --download-megabytes 100      # its file may have 100 MB
+node samples/live-game/publish.mjs LIVE shop --timeout-seconds 900         # and take 15 minutes on a slow network
 node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
 node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
 node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
@@ -82,8 +87,9 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 - **Your testers first:** copy the whole `LIVE` folder as `TEST`, publish there, give it `--percent 100`, and upload it beside the other, such as `https://example.com/test/1/`. In the game, set `Address` to it for your own accounts in an `Awake`, before the kit starts. Then publish the same file in `LIVE` for 1 percent. It has to be the whole folder: at its first start with the new address, a phone still asks for the version that it had.
 - **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
 - **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
+- **A later plugin may need more than your app allows,** and one that holds phones up less. These four limits stand in the plan and count in place of *Memory Megabytes*, *Million Steps*, *Max Download Megabytes* and *Timeout Seconds* of your `Prepare`, from the next start on; 0 takes them out again. Give them together with the new file: a version that failed twice on a phone is left alone there, also when it gets more later. Who holds your server can raise them, and there is no ceiling in the app: it is your server.
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
-- **`live.json` has no signature.** Who can write on your server can switch plugins off and choose among the versions that you signed. They cannot bring one of their own when you have a key.
+- **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
 
 ## Apps of different ages
 
@@ -108,6 +114,26 @@ shop 6: 1 percent. An app without game gift i: has version 5, shop 5: 100 percen
 
 [How to make the folders](new-version.md#a-new-version-of-the-app). Events need neither: [an event names its functions](../tools/scripts/docs/after-release.md), and an older game does not begin it, without a report.
 
+### Only one app breaks
+
+The reports say `apps: 2.1 (41)`, and everybody with app 2.0 is well. Give app 2.1 the version before, and leave the others alone. Shop 5 breaks, shop 4 was good:
+
+```sh
+node samples/live-game/publish.mjs LIVE shop 6 LIVE/shop.4.wasm --only app-2.1 --percent 100 --key key.pem
+```
+
+```text
+shop 6: 100 percent, only for phones with app-2.1. The others have version 5
+shop 5: 100 percent
+```
+
+- **It needs a number of its own.** It is the file of version 4 with the number 6: a phone leaves a number alone that it has passed over.
+- **The words:** `app-2.1` is the version of your app, with `-` for a blank. `ios`, `android`, `web` and `other` are the system. Several words in quotes, `--only "app-2.1 ios"`, have to be true together.
+- **Words of your own:** set **Words** in an `Awake`, such as `Live.Words = SystemInfo.systemMemorySize < 3000 ? "slow" : ""`. Then `--only slow` is a version for these phones. Nobody can add a word to an app that is out, so think of them before the release.
+- **More players for version 5** go by its number now: `publish.mjs LIVE shop 5 --percent 100`.
+- **The next version is for all again,** also for app 2.1. Try it there. `--back` takes the line for app 2.1 away.
+- **No plugin at all for one app** is not in the kit: `--off` is for everybody.
+
 ## What can go wrong
 
 Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) does it again in half a minute, on .NET with a stand-in for Unity. A Moto and an iPad [ran the kit too](research/2026-12-28-the-last-run-on-two-devices.md), all 18 steps right.
@@ -116,7 +142,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 |---|---|---|---|
 | The plugin breaks, at its start or in a frame | has the version before, in the same start | a report `Trap` with the function | `--back`, repair, publish the next number |
 | It never ends | at its start waits as long as *Million Steps* takes, then the same. In a frame the game plays on meanwhile, and the end comes later: lower *Million Steps* brings it sooner | `Limit, out of fuel` | the same |
-| It takes all memory | the same | `Trap` | the same, or raise *Memory Megabytes* |
+| It takes all memory | the same | `Trap` | the same, or `--megabytes` with the next number |
 | It fails when the game calls it | your price without the plugin for a moment, then the version before | a report, because your class calls `Failed` | the same |
 | It fails a second time on this phone | does not meet that version any more | nothing new | nothing: a new number is tried again |
 | No version works | the game without the plugin | reports of each version | `--off`, then look |
@@ -129,6 +155,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | The disk is full | the plugin all the same, loaded at each start | a warning in the Console | nothing |
 | A file that your key did not sign | the version before | a report `Malformed, the module is not signed` | find out who put it there |
 | An app of three years ago gets a plugin for the new one | the version before. The new one is not even downloaded | nothing: it is no failure | [nothing, or a folder for each app](#apps-of-different-ages) |
+| It breaks in one version of your app, or on iOS alone | the version that you give these phones | reports that name the app and the phone | [a version for them](#only-one-app-breaks) |
 | The clock of the player is wrong | nothing: the kit uses it for the three reports of a day only | | |
 | A bad version is live | has it until the game looks again | your support | `{"off":true}`, then `--back`, and upload |
 
@@ -192,6 +219,10 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Look at the headers: `live.json` with `Cache-Control: max-age=60`, the `.wasm` files with a year.
 - [ ] Publish a version that breaks on purpose, for 100 percent of a test folder. See the version before come, and the report arrive.
 - [ ] Set *Million Steps* and *Memory Megabytes* for the slowest phone that you support, on that phone.
+- [ ] Tell your crash reporter which plugins run. In `Prepare` of the kit `shop.LowestVersion` is the version, and `Prepare` of `UnityEvents` has the name of the event and `host.Version`. When a phone ends the app because its memory is full, no line of C# runs any more, and the kit sees that only in the start of a new version.
+- [ ] **Saving when the app goes to the background.** A plugin that exports [`app_event`](doors.md#what-the-app-tells-a-module) hears of it by itself, and a script as text from [four lines of yours](../unity/first-script.md#go-on). Your game gives plugins a folder? Then call `services.Flush()` in your `OnApplicationPause` too, and let the plugin close its files in `app_event`: Unity does not say which of the two comes first.
+- [ ] You send scripts as text? They have no switch, no first ten percent and no way back, unless you write them. The kit is for plugins as files, and events have their own.
+- [ ] A server shall check later what a player did? Then your game has to send what it needs: the version of the script, the seed, each call with its time, and each answer. [Run it again on a server](script-host.md#run-it-again-on-a-server).
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
 - [ ] Look through the ticks: [what your app does not have on this day, no download brings later](../unity/settings.md#the-smallest-app).
 - [ ] Read [the rules of the stores](../README.md#the-rules-of-the-stores) and [the day for security](security-check.md).
@@ -209,6 +240,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] Before a new app with other functions for plugins: does it need [a folder of its own](#apps-of-different-ages)? The old folder stays as long as players have the old app.
 - [ ] You update this package: [what happens to old files, and five steps](new-version.md#you-update-this-package).
 - [ ] Twice a year: try the switch again, send a report by hand, and look whether both people still find the key.
+- [ ] Twice a year: ask your server with the oldest phone that you support. It has the certificates and the encryption of its year, and the kit follows no redirect. So the old address has to answer such a phone by itself.
 - [ ] Never write over a `.wasm` that is on the server. `publish.mjs` refuses it.
 - [ ] A phone that nobody has updated for three years still asks its old address. Keep the domain.
 
@@ -234,7 +266,7 @@ A plugin of a later day can use what your game gives today. Go through this list
 - [ ] **The next frame:** [`nextFrame`](script-host.md#a-script-that-has-much-to-do), some ten lines. A long script takes breaks with it, and no download can bring it later. Compiled plugins need nothing: the engine pauses them by itself.
 - [ ] **Your server:** a request over the connection that the game has, with the player's session. If you have a connection that stays open, `send` and `received` too.
 - [ ] **Numbers for you:** send a name and some values to your analytics.
-- [ ] **The phone:** language, battery, network, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these six for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
+- [ ] **The phone:** language, battery, network, the player's time zone, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these seven for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
 - [ ] **One function with a name and a text,** such as `ask(name, json)`, which today answers "unknown". An app that you update later can put something behind it, and plugins can ask for it without a new type.
 - [ ] **What nobody foresees:** [the open door](open-door.md), a file to copy, lets plugins and scripts of your own team find each class of the game by its name, for 16 KB. The large one also reaches Unity and waits, for 140, and its list has to be right before the release.
 

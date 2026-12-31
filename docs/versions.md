@@ -21,16 +21,17 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | that a kept module was checked | phones | a sum of the validator's code, and the ticks | `tools/forms.py` finds that code in all files, with what it calls, and writes the sum. `test/check.sh` fails until it did |
 | that a module of the project was checked | the Library folder of Unity | the number that the compiler gives the code of the package | nobody |
 | the files of `Services` | phones | `WFS1` in `files.c`. A later form is an error, and the files stay | **you.** Also the code that reads the form before |
-| the bridge between `ScriptHost` and an engine | engines on servers and in projects | the name of the module that the engine asks for: `guest` | **you,** as `guest-2` |
+| the bridge between `ScriptHost` and an engine | engines on servers and in projects | the name of the module that the engine asks for: `guest`. A function more is no other form: an app without it answers with -52 | **you,** as `guest-2` |
 | modules that `tools/lower` translated | servers | the same: `lower` | **you,** as `lower-2` |
 | events and scripts that JZ made | servers | the same: `host` | **you,** as `host-2` |
 | stacks of plugins | servers | the same: `stacks-1` | **you** |
 | the functions `app` and `http` of `Services` and `WasiHttp` | servers | nothing: [they never change](doors.md). A new one has a new name, and an old app answers it with -52 | nobody |
+| the function `app_event` of a plugin, and its numbers | servers | nothing: [they never change](doors.md#what-the-app-tells-a-module). A new number comes behind the last, and a plugin passes over one that it does not know | nobody |
 | the words of `Module.Parts` | servers | each word. A new part has a new one | nobody |
 | the words of an exception in a Kotlin plugin | servers | the import `guest.again`, which `guest.kt` has. A game of before does not start such a plugin, and the error names it | **you,** as `guest.again-2` |
 | C# that `to-csharp` wrote | projects | `Compiled.Form2`. An old file does not compile, and its line says why | **you,** as `Form3` |
 | a profile for `to-csharp` | projects | a sum of the module in its first line | nobody |
-| `needs` in `live.json` of [the kit](live-game.md#apps-of-different-ages) | servers | each word. An app that does not know one passes over the line. So a new condition is a new word there, and never another field: an old app would not see that | nobody |
+| `needs` in `live.json` of [the kit](live-game.md#apps-of-different-ages) | servers | each word, also `app-2.1`, `ios`, `android`, `web` and `other`, which a phone says of itself. An app that does not know one passes over the line. So a new condition is a new word there, and never another field: an old app would not see that. `megabytes`, `millionSteps`, `downloadMegabytes` and `timeoutSeconds` beside it are no conditions | nobody |
 | orders of events | servers | a word in `functions`, such as `order-2`. A game that has no such function does not begin the event | **you,** when a new field is a limit or a condition |
 | what events note, `NAME/given` and others | phones | nothing. It is JSON: a field that is missing has the value that the class gives it, and one that is not known is passed over | nobody. Never give a field another meaning: give it another name |
 | plugins compiled against a `[Guest]` class | servers | the types of its functions, and the structs and enums that `wit-bindgen` or `wasm-tools` wrote into the plugin | [the game's team](new-version.md#a-new-version-of-the-app). A plugin whose struct changed does not start, and the error names the struct. One without that note, such as from Go without `wasm-tools component embed`, starts and reads it wrongly |

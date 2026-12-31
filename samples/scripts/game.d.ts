@@ -107,8 +107,8 @@ declare module "game" {
   export interface Happening { name: "levelWon" | "levelLost" | "coinsSpent"; value: number; text: string }
 
   // ---- who plays, and where
-  /** language: tr; country: TR, or empty when the game does not know; platform: ios, android, web, other; app: the version of the game; days: since the first start. */
-  export interface Facts { language: string; country: string; platform: string; app: string; days: number }
+  /** language: tr; country: TR, or empty when the game does not know; platform: ios, android, web, other; app: the version of the game; days: since the first start; minutesFromUtc: how far the player's clock is ahead of UTC now, 180 in Istanbul, and 0 when the game does not know. Date is UTC here. */
+  export interface Facts { language: string; country: string; platform: string; app: string; days: number; minutesFromUtc: number }
   /** @since 2 */
   export function facts(): Facts
   /** One of so many groups, from 0. For the same test it stays the same for this player.

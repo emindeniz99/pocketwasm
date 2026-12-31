@@ -39,6 +39,8 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 | `print`, `failed` | a line, an error that no call of C# can give |
 | `time(clock)`, `seed()` | nanoseconds, of clock 0 since 1970, of 1 since some moment. Four random bytes. With these two an engine needs no WASI |
 
+**An engine may ask for a function more,** and an app that does not have it answers with -52. So one file is right for old and new apps. Ask once at the start, with harmless arguments, and give each new function a result: [the rules](doors.md#the-rules).
+
 ## Tests
 
 `test/Guests/run.sh` sends each type both ways through Rust, C, Kotlin (when there is Java), JavaScript, Lua and Python, with modules that lie and 50,000 damaged values, and calls a function for each type that a plugin in Rust or Kotlin offers. Python takes minutes to build, so the tests say `LEFT OUT Python` until `WITH_PYTHON=1` allowed that once. `test/Verifier/run.sh` does so with 764 calls of a finished program and compares each answer with V8. `test/Guests/types/run.sh` asks TypeScript and LuaLS. `test/AttackGuests/run.sh` tries to break all of it: names that C# or a guest keeps for itself, endless recursion, handlers that throw. [What it found](research/2026-12-26-attacks-on-the-guests.md) is repaired. `test/Faults/guests.py` plants mistakes in the code and looks whether the tests find them.

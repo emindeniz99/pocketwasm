@@ -60,7 +60,7 @@ def notice(fault, folder, filled):
         made = subprocess.run([project / "plugins/guests/kotlin.sh", modules / "kotlin.wasm", *sorted((copy / "test/Guests/expected").glob("*.kt")), *sorted((copy / "test/Guests/kotlin").glob("*.kt"))], capture_output=True, text=True)
         if made.returncode:
             return "MISPLACED: does not compile: " + (made.stdout + made.stderr)[-300:]
-    engines = {"quickjs.c": ["quickjs"], "quickjs.patch": ["quickjs"], "lua.c": ["lua"], "python.c": ["python"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
+    engines = {"quickjs.c": ["quickjs"], "quickjs.patch": ["quickjs"], "lua.c": ["lua"], "lua.patch": ["lua"], "lua-settings.h": ["lua"], "python.c": ["python"], "guest.h": ["quickjs", "lua"]}.get(Path(file).name, [])
     for engine in engines:
         made = subprocess.run([copy / "plugins/guests/build.sh", engine, modules / (engine + ".wasm")], capture_output=True, text=True)
         if made.returncode:

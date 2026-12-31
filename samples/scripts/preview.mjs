@@ -92,7 +92,7 @@ export function game(player, show, answer, rules) {
     showView: (parts) => { may('showView', parts); draw(changed([], parts)) },
     changeView: (parts) => { may('changeView', parts); if (view === null) throw new Error('there is no view to change'); draw(changed(view, parts)) },
     hideView: () => { view = null; isDrawn = false; later.view = null; show('view', null) },
-    facts: () => ({ language: 'en', country: '', platform: 'android', app: '1.0.0', days: 0, ...player.facts }),
+    facts: () => ({ language: 'en', country: '', platform: 'android', app: '1.0.0', days: 0, minutesFromUtc: -new Date().getTimezoneOffset(), ...player.facts }),
     // The game mixes better; here the same test and player give the same group too.
     group: (test, groups) => may('group', test, groups) ?? [...test + '/' + (player.id ?? player.name)].reduce((n, c) => (n * 31 + c.charCodeAt(0)) % 1000003, 7) % groups,
     // The page writes each call down, so these need nothing more.

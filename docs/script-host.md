@@ -136,9 +136,25 @@ scripts.Seed = 1234;                      // before Start: what random numbers b
 scripts.Clock = () => millisecondsOfYours; // since 1970, for Date and for the first random number of JavaScript
 ```
 
-With the same script, the same calls in the same order and the same answers of your game, both give the same results after the same number of steps. **Send home what the server needs:** the version of the script, the seed, and each call with its arguments and its time. The scripts of events have the same two, `script.Seed` and `script.Clock`.
+With the same script, the same calls in the same order and the same answers of your game, both give the same results after the same number of steps. **Send home what the server needs:** the version of the script, the seed, and each call with its arguments and its time. The scripts of events have the same two, `script.Seed` and `script.Clock`. `UnityEvents` hands each script over before it starts: `events.Prepare = (name, host, script) => script.Seed = 1234;`.
 
-Both have to be in your app from its first version on, for no server can add them later. A plugin that has no engine for scripts needs neither: it does the same each time, unless you give it the time or random numbers yourself.
+Both have to be in your app from its first version on, for no server can add them later.
+
+**A plugin without an engine for scripts** has a clock and random bytes from the component in Unity, `app.time` and `app.random`, and they are others each time. Give it yours before it starts, in `Prepare` of [the kit](live-game.md) or in an `Awake`. A function under the same name takes the place of ours:
+
+```csharp
+uint x = 1234;                                                           // the seed
+plugin.Imports.Add("app", "time", "i:l", c => millisecondsOfYours * 1000000); // nanoseconds, for both clocks
+plugin.Imports.Add("app", "random", "ii:", c =>
+{
+    c.Spend(c.Int(1));                                                   // the plugin says how many bytes
+    for (int i = 0; i < c.Int(1); i++)
+        c.Memory[c.Int(0) + i] = (byte)((x = x * 1664525 + 1013904223) >> 24);
+    return 0;
+});
+```
+
+In a .NET program they stand behind `services.AddTo(imports)`. A plugin that gets neither does the same each time.
 
 ## Save the start
 
@@ -177,7 +193,7 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 
 | | JavaScript | Lua | Python |
 |---|---|---|---|
-| Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
+| Engine | QuickJS-ng 0.18 from its source, with [our patch](../plugins/guests/quickjs.patch) that makes scripts [twice as fast here](research/2026-12-27-quickjs-in-half-the-time.md) | Lua 5.5.1 from lua.org, with [three lines of ours](../plugins/guests/lua.patch) | CPython 3.15.3 from python.org, some minutes and 500 MB the first time |
 | File | 813 KB, 308 zipped | 276 KB, 108 zipped | 8,621 KB, 2,994 zipped |
 | Parts of the core that it needs | none | none | none |
 | Read, then started, on a PC | 9 and 5 ms | 4 and 2 ms | 41 and 14 ms |
@@ -185,7 +201,7 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 | Nine small games, geometric mean of their times | 35 ms | 22 ms | 41 ms |
 | Left out | | `io`, `os`, `package`, `debug`, `dofile`, compiled scripts | files, sockets, threads, `asyncio`, `ctypes`, `sqlite3`, `pip` |
 
-**They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, set `scripts.Clock`. An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
+**They run in every app that has `ScriptHost`,** also in the smallest, and so does one that your server sends. The time and the first random numbers come from `ScriptHost`. For another time, such as that of your server, set `scripts.Clock`. `Date` is UTC on each device. What time it is where the player is, only your game can say: `MinutesFromUtc` of [Phone.cs](../unity/Samples/JavaScript/Phone.cs). An engine of somebody else can want more. [`lower.mjs`](../tools/lower/README.md) takes exceptions and other parts out of it, and [`alone.mjs`](../plugins/languages/README.md#a-plugin-that-needs-no-c-from-here) puts WASI into it.
 
 **You come from MoonSharp or xLua?** [lua.md](lua.md) compares them, says when to keep them, and what to change in your scripts.
 

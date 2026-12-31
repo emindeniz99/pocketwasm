@@ -44,12 +44,12 @@ static class Tests
         return all;
     }
 
-    // What the team does, and then the upload.
+    // What the team does, and then the upload. A + is a blank inside of an argument.
     static string Publish(string words)
     {
         var start = new ProcessStartInfo("node") { RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (string one in (tool + " " + folder + " " + words).Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            start.ArgumentList.Add(one);
+            start.ArgumentList.Add(one.Replace('+', ' '));
         using Process p = Process.Start(start);
         string said = p.StandardOutput.ReadToEnd() + p.StandardError.ReadToEnd();
         p.WaitForExit();
@@ -118,6 +118,7 @@ static class Tests
         typeof(WasmBehaviour).GetField("marks", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, "");
         live = new GameObject().AddComponent<LivePlugins>();
         live.Address = Address;
+        live.Words = words;
         live.Reports = Home;
         live.PublicKey = key;
         live.ComesWith = comesWith == null ? null : new TextAsset { text = comesWith };
@@ -165,11 +166,197 @@ static class Tests
         Keys();
         Tool();
         Needs();
+        Happens();
+        Words();
+        Limits();
         Calls();
         ScriptCalls(File.ReadAllBytes(a[2]));
         File.WriteAllLines(Path.Combine(top, "failed.txt"), sent);
         Console.WriteLine("live game: " + good + " right, " + bad + " wrong");
         return bad == 0 ? 0 : 1;
+    }
+
+    static string words = "";
+
+    // One app breaks and the others do not, and a report says which.
+    static void Words()
+    {
+        Fresh();
+        int had = sent.Count;
+        New(5, "better");
+        Start();
+        Is("version 5 is for all", Start(), "200");
+        Is(
+            "a version for one app",
+            New(6, "good", "--only app-2.1 --percent 100"),
+            "shop 6: 100 percent, only for phones with app-2.1. The others have version 5, shop 5: 100 percent"
+        );
+        Is("this app has it", Second(), "100");
+        Application.version = "2.2";
+        Is("and no more when the player updates the app", Start(), "200");
+        Application.version = "2.1 beta";
+        Is("a version is one word", Start(), "200");
+        Application.version = "2.1";
+        Is("it is no failure", PlayerPrefs.All.ContainsKey("live.failed") + " " + (sent.Count - had), "False 0");
+        foreach (
+            var (asked, own, price) in new[]
+            {
+                ("ios", "", "200"),
+                ("other", "", "100"),
+                ("app-2.1+other", "", "100"),
+                ("app-2.1+ios", "", "200"),
+                ("slow", "", "200"),
+                ("slow", "tester slow", "100"),
+                ("slow", "slower", "200"),
+                ("tester+app-2.1", " slow  tester ", "100"),
+            }
+        )
+        {
+            Fresh();
+            words = own;
+            New(1, "better");
+            New(2, "good", "--percent 100 --only " + asked);
+            Start();
+            Is("a version for " + asked + ", and the phone is " + own, Start(), price);
+        }
+        // A blank too many in the words of the game is none.
+        Wants("\"\"");
+        Start();
+        Is("no word", Start(), "200");
+        words = "";
+
+        Fresh();
+        New(1, "good", "--percent 10");
+        New(2, "better", "--only slow+ios --percent 100");
+        Is(
+            "the other line gets its players",
+            Publish("shop 1 --percent 50"),
+            "shop 2: 100 percent, only for phones with slow and ios. The others have version 1, shop 1: 50 percent"
+        );
+        Is("no such line", Publish("shop 3 --percent 50").Contains("no version 3 of shop"), true);
+        Is("a number alone", Publish("shop 1").Contains("--percent N"), true);
+        Is("words for a version that is there", Publish("shop --only slow").Contains("a new version"), true);
+        Is(
+            "the next one is for all again",
+            New(3, "best"),
+            "shop 3: 100 percent, shop 2: 100 percent, only for phones with slow and ios. The others have version 1, shop 1: 50 percent"
+        );
+        Is("and then those lines go", New(4, "best"), "shop 4: 100 percent, shop 3: 100 percent");
+        Fresh();
+        Is(
+            "nobody else has one",
+            New(1, "good", "--only slow"),
+            "shop 1: 1 percent, only for phones with slow. The others have no shop"
+        );
+    }
+
+    // The app says 4 MB and 5 million steps, and the plan of a later day may say something else.
+    static void Limits()
+    {
+        foreach (
+            var (module, more, price) in new[]
+            {
+                ("large", "", "100"),
+                ("large", "--megabytes 5", "100"),
+                ("large", "--megabytes 8", "6"),
+                ("large", "--megabytes 8 --million-steps 0.001", "6"),
+                ("busy", "", "100"),
+                ("busy", "--megabytes 64", "100"),
+                ("busy", "--million-steps 20", "9"),
+                ("busy", "--million-steps 5.5", "100"),
+                ("light", "", "7"),
+                ("light", "--megabytes 0 --million-steps 0", "7"),
+                ("light", "--megabytes 1", "100"),
+                ("light", "--million-steps 0.5", "100"),
+                ("light", "--download-megabytes 0.00001", "100"),
+                ("light", "--download-megabytes 1", "7"),
+            }
+        )
+        {
+            Fresh();
+            New(1, "good");
+            New(2, module, "--percent 100 " + more);
+            Start();
+            Is(module + " with " + more, Start(), price);
+        }
+        Fresh();
+        Is(
+            "publish says the limits",
+            New(1, "good", "--megabytes 8 --million-steps 2.5 --only slow"),
+            "shop 1: 1 percent, with 8 MB and 2.5 million steps, only for phones with slow. The others have no shop"
+        );
+        Is(
+            "another limit",
+            Publish("shop --megabytes 6"),
+            "shop 1: 1 percent, with 6 MB and 2.5 million steps, only for phones with slow. The others have no shop"
+        );
+        New(2, "good", "--megabytes 3");
+        Is(
+            "all four",
+            Publish("shop --million-steps 2 --download-megabytes 100.5 --timeout-seconds 900"),
+            "shop 2: 1 percent, with 3 MB and 2 million steps and 100.5 MB to download and 900 seconds for the download, shop 1: 1 percent, with 6 MB and 2.5 million steps, only for phones with slow. The others have no shop"
+        );
+        Publish("shop --million-steps 0 --download-megabytes 0 --timeout-seconds 0");
+        Is(
+            "that of a version",
+            Publish("shop 1 --million-steps 9"),
+            "shop 2: 1 percent, with 3 MB, shop 1: 1 percent, with 6 MB and 9 million steps, only for phones with slow. The others have no shop"
+        );
+        Is(
+            "and those of the app again",
+            Publish("shop --megabytes 0"),
+            "shop 2: 1 percent, shop 1: 1 percent, with 6 MB and 9 million steps, only for phones with slow. The others have no shop"
+        );
+        Is("no more than it says", File.ReadAllText(Path.Combine(folder, "live.json")).Split("megabytes").Length, 2);
+        foreach (
+            string no in new[]
+            {
+                "--megabytes 1.5",
+                "--megabytes eight",
+                "--megabytes=-1",
+                "--million-steps=-1",
+                "--million-steps many",
+                "--download-megabytes=-1",
+                "--timeout-seconds 1.5",
+            }
+        )
+            Is(no, Publish("shop " + no).Contains(" is a "), true);
+        // Of the last download: that of the plan has 10.
+        foreach (string more in new[] { "", "--timeout-seconds 900" })
+        {
+            Fresh();
+            New(1, "good", "--percent 100 " + more);
+            Start(2);
+            Is("seconds for a download " + more, UnityWebRequest.LastTimeout, more == "" ? 300 : 900);
+        }
+    }
+
+    // What the component tells a plugin by itself: docs/doors.md.
+    static void Happens()
+    {
+        Fresh();
+        New(1, "good");
+        Start();
+        New(2, "restless");
+        Start();
+        for (int i = 0; i < 2; i++)
+        {
+            Is("one that breaks when the app goes to the background", Start(), "12");
+            Scene.Return(true);
+            Scene.Return();
+            for (int k = 0; k < 6; k++)
+                Scene.Frame();
+            Is("the version before takes its place", Now(), "100");
+        }
+        Is("and twice is enough", Start(), "100");
+        Fresh();
+        New(1, "polite");
+        Is("a plugin with a last word", Start() + Lines(), "13");
+        Publish("shop --off");
+        Scene.Return();
+        for (int k = 0; k < 6; k++)
+            Scene.Frame();
+        Is("it hears that it is switched off", Lines(), "shop.1.wasm: bye");
     }
 
     // Versions, and the switch.
@@ -668,6 +855,7 @@ static class Tests
         UnityWebRequest.Asked = 0;
         live = new GameObject().AddComponent<LivePlugins>();
         live.Address = Address;
+        live.Words = words;
         live.Reports = Home;
         live.Hidden = hides;
         Newer game = new GameObject().AddComponent<Newer>();
@@ -728,7 +916,7 @@ static class Tests
         Is(
             "a file for threads",
             New(2, "threads"),
-            "shop 2: 100 percent. An app without atomics has version 1, shop 1: 100 percent"
+            "shop 2: 100 percent, only for phones with atomics. The others have version 1, shop 1: 100 percent"
         );
         With(none);
         Is("a part that the app does not have", With(none), "100, asked 1 " + says.Replace("game gift :", "atomics"));

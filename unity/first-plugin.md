@@ -92,6 +92,22 @@ void Greet(WasmBehaviour plugin, string name)
 }
 ```
 
+## The app goes to the background
+
+A phone may end it there without another word. A plugin that exports `app_event` hears of it in time to save, and your C# does nothing for that. In C:
+
+```c
+__attribute__((export_name("app_event"))) void app_event(int what) { if (what == 1) show("saved", 5, coins); }
+```
+
+In Rust:
+
+```rust
+#[no_mangle] pub unsafe extern "C" fn app_event(what: i32) { if what == 1 { say("saved", COINS as f32); } }
+```
+
+1 is "it goes to the background". It also hears that the app is back, that memory is short, and that the plugin itself ends: [all numbers, and how long it may take](../docs/doors.md#what-the-app-tells-a-module).
+
 ## One class for plugins and scripts
 
 With the tick *One class for all guests* in [the settings](settings.md#other-ticks) you write no letters for types. Mark a class with `[Guest("wallet")]`, and its public members are there for plugins in Rust, C, C++, Go and Kotlin, and for scripts in JavaScript and Lua:

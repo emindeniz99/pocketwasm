@@ -36,11 +36,17 @@ namespace LiveGame
         public int percent = 100;
         public bool off;
 
-        /// <summary>What an app has to have for this version: words of Module.Parts, and "game gift i:" for a function that the game gives. publish.mjs reads it out of the file. A later plan may name what this app has never heard of, and that is something it lacks.</summary>
+        /// <summary>The limits for this version, in place of <c>MillionSteps</c>, <c>MemoryMegabytes</c>, <c>MaxDownloadMegabytes</c> and <c>TimeoutSeconds</c> of your Prepare. 0: as Prepare says. Who can write the plan can raise them.</summary>
+        public float millionSteps,
+            downloadMegabytes;
+        public int megabytes,
+            timeoutSeconds;
+
+        /// <summary>What an app has to have for this version: words of Module.Parts, and "game gift i:" for a function that the game gives. publish.mjs reads it out of the file. With --only also words of the phone: app-2.1, ios, android, web or other, and those of <c>LivePlugins.Words</c>. A later plan may name what this app has never heard of, and that is something it lacks.</summary>
         public string[] needs = new string[0];
 
         /// <summary>The first of its needs that this app lacks, or null.</summary>
-        /// <param name="parts">Module.Parts.</param>
+        /// <param name="parts">The words of this phone, with blanks between them.</param>
         /// <param name="gives">Whether the game gives a function: module, name, and its type, or null.</param>
         public string Lacks(string parts, Func<string, string, string, bool> gives)
         {
@@ -50,7 +56,7 @@ namespace LiveGame
                 string[] words = one.Split(' ');
                 if (
                     words.Length == 1
-                        ? Array.IndexOf(parts.Split(' '), one) < 0
+                        ? Array.IndexOf(parts.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries), one) < 0
                         : words.Length > 3 || !gives(words[0], words[1], words.Length > 2 ? words[2] : null)
                 )
                     return one;
