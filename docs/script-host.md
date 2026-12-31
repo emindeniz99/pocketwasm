@@ -123,7 +123,11 @@ buttons.onPress("buy", on(function(name) print(name .. " was pressed") end))
 
 ## In an editor
 
-`game.d.ts` types JavaScript and TypeScript, `game.d.lua` works with [LuaLS](https://luals.github.io), and `game.pyi` with [pyright](https://github.com/microsoft/pyright) and Pylance in VS Code. A wrong name or a missing check for null is a warning while you type. TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
+`game.d.ts` types JavaScript and TypeScript, `game.d.lua` works with [LuaLS](https://luals.github.io), and `game.pyi` with [pyright](https://github.com/microsoft/pyright) and Pylance in VS Code. A wrong name or a missing check for null is a warning while you type.
+
+**Unity writes them by itself.** Choose the folder of your scripts once, with *Tools > WebAssembly > Write Files For Guests*. After each compile that changes a class with `[Guest]`, Unity writes the files that say something else than before, and a line in the Console names them. The folder stands in `ProjectSettings/WebAssemblyGuests.txt`, so the whole team has it. A file of a class that is gone stays, and the Console asks you to delete it. In a .NET program `PocketWasm.Generated.GuestFiles.Write(folder)` writes them, with the define `GUEST_FILES`.
+
+TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
 
 **Without a `tsconfig.json`** TypeScript takes the types of a browser too, and a class that scripts begin with as `name` or `event` stands there already. Set `"lib": ["es2022"]`, or take another name.
 

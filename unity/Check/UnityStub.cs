@@ -2081,8 +2081,11 @@ namespace UnityEditor
 
         public static string Folder = ""; // what the user chooses
 
+        public static string From; // where the panel for it began
+
         public static string SaveFolderPanel(string title, string folder, string defaultName)
         {
+            From = folder;
             return Folder;
         }
     }
@@ -2178,10 +2181,47 @@ namespace UnityEditor
         }
 #endif
 
+        // One of the processes that only import.
+        public static bool IsWorker;
+
+        public static bool IsAssetImportWorkerProcess()
+        {
+            return IsWorker;
+        }
+
+        public static int Refreshed;
+
+        public static void Refresh()
+        {
+            Refreshed++;
+        }
+
         public static void RegisterCustomDependency(string dependency, UnityEngine.Hash128 hashOfValue)
         {
             Known[dependency] = hashOfValue + "";
         }
+    }
+
+    /// <summary>What the editor keeps until it ends.</summary>
+    public static class SessionState
+    {
+        public static readonly Dictionary<string, bool> Kept = new Dictionary<string, bool>();
+
+        public static bool GetBool(string key, bool defaultValue)
+        {
+            return Kept.TryGetValue(key, out bool value) ? value : defaultValue;
+        }
+
+        public static void SetBool(string key, bool value)
+        {
+            Kept[key] = value;
+        }
+    }
+
+    public static class EditorApplication
+    {
+        public delegate void CallbackFunction();
+        public static CallbackFunction delayCall;
     }
 
     public enum SettingsScope

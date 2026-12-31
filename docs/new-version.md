@@ -251,7 +251,7 @@ There is no release yet, so nobody has done this with a real game. [Tests](../te
 1. Read [CHANGELOG.md](../CHANGELOG.md) from your version on.
 2. Close Unity and [install the package](../unity/README.md#install) over the old one.
 3. Look at *Project Settings > WebAssembly*. A part that is new comes with its tick on. So a project with *Tiny* says *Custom* then: choose *Tiny* again, or keep the part.
-4. Choose *Tools > WebAssembly > Write Files For Guests* and compare. Files that are the same need no new plugins.
+4. Look with git at the folder of [the files for scripts and plugins](script-host.md#in-an-editor), which Unity writes after the compile. Files that are the same need no new plugins.
 5. Build the app, and install it over the one that players have, on a phone where somebody has played. Look at the rewards, the saves and one event.
 
 **Back to the package before:** saved starts, kept modules and states are made anew. If the new package wrote the files of programs in a later form, the old app cannot read them: `ReadFile` throws an `IOException`, and the files stay as they are for the day when the new app comes back. Notes of events in a later form count as none in the old app, so a player can get a reward again. The changelog will name such a version.

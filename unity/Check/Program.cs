@@ -3270,20 +3270,142 @@ static class Program
         Frames(1);
         Is("a class with [Guest]", b.Call("twice"), 42);
 #if UNITY_EDITOR
-        WasmGuests.Write();
-        Is("no folder, no files", Lines(), "");
-        EditorUtility.Folder = Path.GetFullPath("persistent");
-        WasmGuests.Write();
-        Is("says where", Lines(), "WebAssembly: the files for plugins and scripts are in " + EditorUtility.Folder);
-        Is(
-            "files for guests",
-            string.Join(" ", Directory.GetFiles("persistent", "shop.*").Select(Path.GetFileName).OrderBy(x => x)),
-            "shop.d.lua shop.d.ts shop.kt shop.pyi shop.wit"
-        );
-        EditorUtility.Folder = null;
+        GuestFilesTests();
 #endif
 #endif
     }
+
+#if UNITY_EDITOR && WASM_GUESTS
+    // The files for editors of code: a folder once, and then each compile that changes something.
+    static void GuestFilesTests()
+    {
+        const string chosen = "ProjectSettings/WebAssemblyGuests.txt";
+        Directory.CreateDirectory("ProjectSettings");
+        Func<string, string> names = folder =>
+            string.Join(" ", Directory.GetFiles(folder, "shop.*").Select(Path.GetFileName).OrderBy(x => x));
+        WasmGuests.Compiled();
+        WasmGuests.Write();
+        Is("no folder, no files", Lines() + File.Exists(chosen), "False");
+        Directory.CreateDirectory("scripts");
+        EditorUtility.Folder = Path.GetFullPath("scripts");
+        WasmGuests.Write();
+        Is(
+            "says where",
+            Lines(),
+            "WebAssembly: the files for scripts and plugins are in scripts. Unity writes them again when your classes change"
+        );
+        Is("files for guests", names("scripts"), "shop.d.lua shop.d.ts shop.kt shop.pyi shop.wit");
+        Is("the settings have the way from the project", File.ReadAllLines(chosen).Last(), "scripts");
+        Is(
+            "scripts in Python know each class",
+            File.ReadAllText("scripts/__builtins__.pyi").Contains("from shop import *"),
+            true
+        );
+        // A compile that changes nothing writes nothing, also when git made other line ends.
+        string types = File.ReadAllText("scripts/shop.d.ts");
+        File.WriteAllText("scripts/shop.d.ts", types.Replace("\n", "\r\n"));
+        foreach (string one in Directory.GetFiles("scripts"))
+            File.SetLastWriteTimeUtc(one, new DateTime(2020, 1, 1));
+        WasmGuests.Compiled();
+        Is(
+            "a compile without a change",
+            Lines() + Directory.GetFiles("scripts").Count(f => File.GetLastWriteTimeUtc(f).Year != 2020),
+            "0"
+        );
+        // The class has another member now.
+        string[] all = PocketWasm.Generated.GuestFiles.All;
+        int at = Array.IndexOf(all, "shop.d.ts") + 1;
+        string before = all[at];
+        all[at] = before.Replace("gold", "silver");
+        AssetDatabase.IsWorker = true;
+        WasmGuests.Compiled();
+        Is(
+            "a process that only imports writes nothing",
+            Lines() + File.ReadAllText("scripts/shop.d.ts").Contains("silver"),
+            "False"
+        );
+        AssetDatabase.IsWorker = false;
+        WasmGuests.Compiled();
+        Is("a compile with one", Lines(), "WebAssembly: your classes have changed, and so have shop.d.ts in scripts");
+        Is("has it", File.ReadAllText("scripts/shop.d.ts"), all[at]);
+        // And another name.
+        int[] places = Enumerable
+            .Range(0, all.Length / 2)
+            .Select(i => 2 * i)
+            .Where(i => all[i].StartsWith("shop."))
+            .ToArray();
+        foreach (int i in places)
+            all[i] = all[i].Replace("shop.", "store.");
+        WasmGuests.Compiled();
+        Is(
+            "files whose class is gone",
+            Lines(),
+            "Warning: WebAssembly: shop.d.lua, shop.d.ts, shop.kt, shop.pyi, shop.wit in scripts belong to a class that this game no longer has. Delete them: a script that uses it looks right in an editor and fails in the game"
+                + " | WebAssembly: your classes have changed, and so have store.d.lua, store.d.ts, store.kt, store.pyi, store.wit in scripts"
+        );
+        File.WriteAllText("scripts/mine.d.ts", "declare const mine: number;");
+        WasmGuests.Compiled();
+        Is("says it once", Lines(), "");
+        foreach (int i in places)
+            all[i] = all[i].Replace("store.", "shop.");
+        all[at] = before;
+        // Below Assets a .kt file would be a part of an Android app.
+        Directory.CreateDirectory("Assets/Scripts");
+        EditorUtility.Folder = Path.GetFullPath("Assets/Scripts");
+        AssetDatabase.Refreshed = 0;
+        WasmGuests.Write();
+        Is(
+            "below Assets",
+            EditorUtility.From
+                + " "
+                + names("Assets/Scripts")
+                + " "
+                + File.ReadAllLines(chosen).Last()
+                + " "
+                + (EditorApplication.delayCall == AssetDatabase.Refresh)
+                + " "
+                + Lines().EndsWith(". Those for Kotlin are not, for Unity would build them into an Android app"),
+            Path.GetFullPath("scripts") + " shop.d.lua shop.d.ts shop.pyi shop.wit Assets/Scripts True True"
+        );
+        EditorApplication.delayCall = null;
+        // The folder is gone.
+        Directory.Delete("Assets/Scripts", true);
+        WasmGuests.Compiled();
+        WasmGuests.Compiled();
+        Is(
+            "without the folder",
+            Lines() + Directory.Exists("Assets/Scripts"),
+            "Warning: WebAssembly: the folder Assets/Scripts for the files of scripts and plugins is not there. Choose another one in Project Settings > WebAssembly, or stop writing them thereFalse"
+        );
+        // The page of settings.
+        Func<string, string> press = button =>
+        {
+            GUILayout.Press = button;
+            EditorGUILayout.Shown.Clear();
+            WasmSettings.Page().guiHandler("");
+            GUILayout.Press = null;
+            EditorApplication.CallbackFunction later = EditorApplication.delayCall;
+            EditorApplication.delayCall = null;
+            later?.Invoke();
+            return EditorGUILayout.Shown.Single(l => l.StartsWith("Files that tell"));
+        };
+        Is(
+            "the page",
+            press("Stop writing them")
+                .EndsWith("in Assets/Scripts. Unity writes them after each compile that changes them."),
+            true
+        );
+        Is("the page, stopped", press("Choose their folder").EndsWith("nobody has chosen a folder yet."), true);
+        EditorUtility.Folder = Path.GetFullPath("scripts");
+        press("Choose another folder");
+        Is("chosen on the page", File.ReadAllLines(chosen).Last(), "scripts");
+        Lines();
+        EditorUtility.Folder = null;
+        File.Delete(chosen);
+        Directory.Delete("scripts", true);
+        SessionState.Kept.Clear();
+    }
+#endif
 
     static void Samples()
     {

@@ -84,7 +84,7 @@ There are two more functions: `frame(seconds)` in each frame, and `arrived(thing
 - **A thing in a group stays** when the script changes: `stage.group(id, 'monsters')`. All others go, and `build` makes them anew.
 - **Pictures are text:** `stage.picture('heart', ['.r.r.', 'rrrrr', '.rrr.', '..r..'])`. Letters are colours. Beside them there are circle, box, ring, triangle, diamond, star and glow.
 - **No emoji:** in a browser Unity has the letters of its own font only.
-- **All 29 functions** with a line for each: `Stage.cs` of the sample, or *Tools > WebAssembly > Write Files For Guests*, which writes `stage.d.ts` and `stage.d.lua` for your editor.
+- **All 29 functions** with a line for each: `Stage.cs` of the sample, or `stage.d.ts` and `stage.d.lua` for your editor, which Unity writes into the folder that you choose with *Tools > WebAssembly > Write Files For Guests*.
 
 The host is yours. When your game wants more, write a public method into `Stage.cs`, and scripts have it.
 

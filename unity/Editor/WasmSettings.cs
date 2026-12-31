@@ -285,7 +285,7 @@ namespace PocketWasm.Editor
                 IsExtra = true,
                 Text =
                     "write [Guest] on a class of the game, and plugins in Rust, C, C++ or Go and scripts in JavaScript or Lua can use it. "
-                    + "The menu Tools > WebAssembly writes the files for who makes them. With the stripping level High the size above is for a game that does not use it yet",
+                    + "Unity writes the files for who makes them: choose their folder below, once. With the stripping level High the size above is for a game that does not use it yet",
                 Without = "C# with [Guest] does not compile",
             },
             new Part
@@ -487,6 +487,10 @@ namespace PocketWasm.Editor
             foreach (Part p in Parts)
                 if (p.IsExtra && (p.Inside == null || IsTicked(Parts.First(x => x.Symbol == p.Inside))))
                     Show(p, isHigh);
+#if WASM_GUESTS
+            EditorGUILayout.Space();
+            WasmGuests.Show();
+#endif
             EditorGUILayout.Space();
             Text(
                 "KB are what a phone downloads, measured with the stripping level "
