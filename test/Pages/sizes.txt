@@ -19,3 +19,4 @@ unity/settings.md | Then the app is 550 to 620 KB smaller | docs/sizes.md: Unity
 docs/repairs.md | The first marked function, in a game that has scripts | docs/research/2026-12-28-repairs.md
 docs/sql.md | and up to 18 KB in the app | commit 086c58624, docs/research/2026-12-28-sql-for-guests.md there
 docs/open-door.md | in the app with Minimal, Unity's default | test/OpenDoor/size.sh
+unity/windows.md | of code in the app, zipped, beside the 308 KB of QuickJS | docs/research/2026-12-31-windows-from-a-server.md, and gzip -9 of the files in plugins/guests/engines

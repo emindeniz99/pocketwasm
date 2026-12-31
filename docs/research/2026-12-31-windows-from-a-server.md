@@ -28,8 +28,8 @@ A camera, physics, lists of thousands of rows, a language for layouts, sounds. A
 
 | | |
 |---|---:|
-| C# in the app, machine code and metadata, zipped, for ARM64 | SAMPLE |
-| what `link.xml` keeps on top, at most | LINK |
+| C# in the app, machine code and metadata, zipped, for ARM64, with *Minimal* and with *High* | 67 KB |
+| what `link.xml` keeps on top, at most | 62 KB with *Minimal*, 70 with *High* |
 | lines with code: component, windows, loading, movement | 780 |
 | the example and its component | 195 |
 | the menu for the editor, not in an app | 70 |

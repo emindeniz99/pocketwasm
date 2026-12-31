@@ -119,11 +119,16 @@ BuildPipeline.BuildAssetBundles("out/windows/web", new[] { file }, BuildAssetBun
 
 ## What it costs
 
-SIZES
+- **67 KB** of code in the app, zipped, beside the 308 KB of QuickJS or the 108 of Lua. `link.xml` keeps up to 70 KB more of Unity UI.
+- **A window with 100 texts and pictures** is two calls, `open` and `fill`, and 49,000 steps of JavaScript or 34,000 of Lua. A cheap phone does 20 million in about half a second, so this is a thousandth of a second or two. With a call for each part it is 100 calls and two to four times the steps.
+- **A movement** is one call. After that the script does nothing until the end.
+
+These are from a stand-in for Unity. What Unity itself needs for the same window comes on top, and nobody has measured it yet: [how it was measured](../docs/research/2026-12-31-windows-from-a-server.md).
 
 **The first window is slow in Unity itself:** fonts, layout and shaders come to life with it. Load the windows of the day behind the loading screen, open one there and close it again:
 
 ```js
+// behind the loading screen
 await windows.load('offer-2')
 const first = windows.open('offer-2')
 await windows.play(first, [{ seconds: 0.1 }])     // Unity has to draw it once

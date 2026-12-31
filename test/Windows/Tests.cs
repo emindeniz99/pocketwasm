@@ -414,7 +414,7 @@ globalThis.away = () => windows.picture(w, 'picture', '')
         New("", "quickjs.wasm", offer);
         Resources.Given["chest"] = new Sprite { name = "chest" };
         Lines();
-        Play(block("await windows.load('offer-2')\nconst first"));
+        Play(block("// behind the loading screen"));
         Is("the page: drawn once", Open(), "Dim offer-2");
         Frames(4);
         // It has no onWindow of its own there.

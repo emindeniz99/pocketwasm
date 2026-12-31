@@ -50,9 +50,9 @@ docs/guests.md | public void Pay(int price) { Gold -= price; } | the class of th
 unity/MAC.md | "$UNITY" -batchmode -quit -createProject ~/script-games | needs a Mac with Unity
 unity/script-games.md | node $WASM/tools/live/live.mjs serve | test/ScriptGames/live.mjs starts the server and sends scripts
 unity/MAC.md | "$UNITY" -batchmode -quit -createProject ~/windows | needs a Mac with Unity
-unity/MAC.md | mkdir -p ~/windows/server | the same
+unity/MAC.md | for (const name of ['late-1' | needs an app and a server; test/Windows plays the same functions
 unity/windows.md | await windows.load('offer-2')                 // from | test/Windows plays it
-unity/windows.md | await windows.load('offer-2') | test/Windows plays it
+unity/windows.md | // behind the loading screen | test/Windows plays it
 unity/windows.md | PocketWasm.Samples.BuildWindows.Build | needs the editor of Unity; unity/unity-csc.sh compiles the class
 unity/windows.md | var file = new AssetBundleBuild | the same
 unity/script-games.md | live="node $WASM/tools/live/live.mjs" | test/ScriptGames/live.mjs plays each of these commands
