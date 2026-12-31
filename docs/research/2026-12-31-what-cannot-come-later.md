@@ -12,6 +12,8 @@
 | [4](#4-limits-in-the-plan) | give a later plugin more memory or steps | two fields in `LivePlan.cs`, two lines in `LivePlugins.cs` |
 | [5](#5-an-engine-that-asks-for-more) | run a later script engine that asks `ScriptHost` for something new | one line in `ScriptHost.cs` |
 
+**All five were built the same evening**, with the three lines for the check list and the text of `0/0` in Lua. In the plan the limits have no ceiling, the owner's choice: [the decisions](../decisions.md). The rest of this page is as it was before that.
+
 And [three lines for the check list](#three-lines-for-the-check-list), without code.
 
 ## Before 0.1.0
