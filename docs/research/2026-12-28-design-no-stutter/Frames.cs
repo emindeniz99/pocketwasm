@@ -142,22 +142,22 @@ public sealed class Frames : MonoBehaviour
         var b = o.AddComponent<WasmBehaviour>();
         (b.Asset, b.Place) = (asset, place);
         b.Source = from == "file" ? WasmSource.File : WasmSource.Asset;
-        b.StartMilliseconds = many ? Milliseconds : 0;
-        var host = new ScriptHost().Give(new FramesGame());
+        b.StartMillisecondsPerFrame = many ? Milliseconds : 0;
+        var host = new ScriptHost().Add(new FramesGame());
         host.Failed += e => wrong = e.Message;
         host.AddTo(b.Imports);
         // The library belongs to the start, and a kept start has it behind it.
-        b.Starts = (x, left) => host.First(x, left, script, "first");
+        b.StartStep = (x, left) => host.StartFor(x, left, script, "first");
         if (from == "kept")
         {
             var saved = o.AddComponent<WasmSavedStart>();
             saved.FileName = engine + (many ? "-many" : "-one");
-            saved.Again = host.Use;
+            saved.Restored = host.StartRestored;
         }
         b.Started += x =>
         {
             scripts = host;
-            host.Remember();
+            host.Checkpoint();
             // The first thing that a game asks of it.
             host.Call("buy", "potion");
             isDone = true;
