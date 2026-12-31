@@ -62,9 +62,19 @@ namespace PocketWasm
         {
             Store.Idle();
             Here("saved");
+            // Twice: how long the state is, and then into an array of that length. One that grows took up to five times the room.
             var w = new Writer();
+            int sum = Reader.Sum(Module.Bytes, Module.Bytes.Length);
+            Write(w, sum);
+            w.Begin();
+            Write(w, sum);
+            return w.Bytes;
+        }
+
+        void Write(Writer w, int sum)
+        {
             w.Int(Magic);
-            w.Int(Reader.Sum(Module.Bytes, Module.Bytes.Length));
+            w.Int(sum);
             w.Int(Given);
             foreach (Extern one in Items[3])
             {
@@ -117,7 +127,6 @@ namespace PocketWasm
                         w.Int(Memory.At(m, from << 2));
                 }
             }
-            return w.Done();
         }
 
         /// <summary>Brings back a state that <see cref="Save"/> gave, of an instance of the same module. Not while the module runs. When it ends in an exception, nothing changed.</summary>
@@ -445,35 +454,33 @@ namespace PocketWasm
             return address;
         }
 
+        // Without an array it only counts.
         sealed class Writer
         {
-            byte[] b = new byte[1024];
-            int n;
+            public byte[] Bytes;
+            long n;
 
-            void Room(int more)
+            public void Begin()
             {
-                if (n + (long)more <= b.Length)
-                    return;
                 // The longest array of C#.
-                const int most = 0x7FFFFFC7;
-                if (n + (long)more > most)
+                if (n > 0x7FFFFFC7)
                     Fail.State("the state is larger than an array of C# can be");
-                Array.Resize(ref b, (int)Ints.Min(Ints.Max(b.Length * 2L, n + more), most));
+                Bytes = new byte[n];
+                n = 0;
             }
 
             public void Int(int x)
             {
-                Room(4);
-                b[n++] = (byte)x;
-                b[n++] = (byte)(x >> 8);
-                b[n++] = (byte)(x >> 16);
-                b[n++] = (byte)(x >> 24);
-            }
-
-            public byte[] Done()
-            {
-                Array.Resize(ref b, n);
-                return b;
+                byte[] b = Bytes;
+                if (b != null)
+                {
+                    int at = (int)n;
+                    b[at] = (byte)x;
+                    b[at + 1] = (byte)(x >> 8);
+                    b[at + 2] = (byte)(x >> 16);
+                    b[at + 3] = (byte)(x >> 24);
+                }
+                n += 4;
             }
         }
     }
