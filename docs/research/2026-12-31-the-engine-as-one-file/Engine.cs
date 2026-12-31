@@ -40,12 +40,9 @@ static class Engine
             Bytes = (long)(double)(q["megabytes"] ?? 64.0) << 20,
         };
         if ((string)q["do"] == "tests")
-            return Player.Play(q["plan"], game => new JzScript(new Module(file), game, limits));
-        if ((string)q["do"] == "prepare")
         {
-            Started("quickjs", q);
-            Started("lua", q);
-            return "ready";
+            var event_ = new Module(file);
+            return Player.Play(q["plan"], game => new JzScript(event_, game, limits));
         }
         var r = new JsonObject { ["prints"] = new JsonArray(), ["calls"] = new JsonArray() };
         Store store = new Store(limits);
@@ -245,6 +242,18 @@ static class Border
         if (room.Length < length)
             room = GC.AllocateUninitializedArray<byte>(length, true);
         return Place(room);
+    }
+
+    // For tools/started: both engines for scripts have started and run one line, and the file goes on from there.
+    [UnmanagedCallersOnly(EntryPoint = "prepare")]
+    static void Prepare()
+    {
+        foreach (string one in new[] { "quickjs", "lua" })
+        {
+            string line = one == "lua" ? "return 'a' .. 1" : "JSON.stringify({ a: `${1}` })";
+            byte[] question = Encoding.UTF8.GetBytes("{\"do\":\"" + one + "\",\"name\":\"start\"}\n" + line);
+            Engine.Bytes(question, question.Length);
+        }
     }
 
     // The question stands in room. Gives the place of the answer: four bytes with its length, then the text.

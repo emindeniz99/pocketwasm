@@ -23,7 +23,10 @@ final class PocketWasm {
     memory = instance.memory();
     room = instance.export("room");
     ask = instance.export("ask");
-    instance.export("_initialize").apply();
+    // Not there in a file that has started already.
+    var exports = module.exportSection();
+    for (int i = 0; i < exports.exportCount(); i++)
+      if (exports.getExport(i).name().equals("_initialize")) instance.export("_initialize").apply();
   }
 
   private String said(int at) { return memory.readString(at + 4, memory.readInt(at)); }
