@@ -5,6 +5,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 ## 2026-12-31
 
 - [The names before the first release](2026-12-31-names-before-the-release.md)
+- [The same script as text and compiled](2026-12-31-scripts-as-text-or-compiled.md)
 
 ## 2026-12-29
 
