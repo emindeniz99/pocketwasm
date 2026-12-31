@@ -10,7 +10,7 @@ An app with this engine stays on phones for years, and a plugin of a later day h
 4. **An error is a number below 0,** out of a list that only grows at its end.
 5. **An answer may come later.** Each function can hold up the call until the game has an answer: the game goes on, and so do the other stacks of the module. That works in a call over many frames, `Begin`.
 
-Rule 3 holds for the modules `app` and `http`. For the functions of your own game say it once, in the app that you ship: `imports.AddUnknown("game")`. A function that has the right name and other types is still an error at the start, for it would read the numbers wrongly.
+Rule 3 holds for the modules `app` and `http`, and for `guest`, which [script engines](another-engine.md) ask. For the functions of your own game say it once, in the app that you ship: `imports.AddUnknown("game")`. A function that has the right name and other types is still an error at the start, for it would read the numbers wrongly.
 
 ```c
 __attribute__((import_module("app"), import_name("tomorrow"))) int tomorrow(int what);

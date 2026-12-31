@@ -247,10 +247,11 @@ namespace PocketWasm
         // The name says the form of the bridge. When a byte of it means something else, this becomes guest-2, and an engine of before is refused at its start: tools/forms.py.
         const string Bridge = "guest";
 
-        /// <summary>Adds the functions that an engine needs.</summary>
+        /// <summary>Adds the functions that an engine needs. One of a later day can ask for more: it starts all the same, and each function that is not here answers with <see cref="Imports.NotThere"/>.</summary>
         public Imports AddTo(Imports imports)
         {
             return imports
+                .AddUnknown(Bridge)
                 .Add(Bridge, "call", "iiiii:i", Called)
                 .Add(Bridge, "answer", "i:", c =>
                 {

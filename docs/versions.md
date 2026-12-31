@@ -21,7 +21,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 | that a kept module was checked | phones | a sum of the validator's code, and the ticks | `tools/forms.py` finds that code in all files, with what it calls, and writes the sum. `test/check.sh` fails until it did |
 | that a module of the project was checked | the Library folder of Unity | the number that the compiler gives the code of the package | nobody |
 | the files of `Services` | phones | `WFS1` in `files.c`. A later form is an error, and the files stay | **you.** Also the code that reads the form before |
-| the bridge between `ScriptHost` and an engine | engines on servers and in projects | the name of the module that the engine asks for: `guest` | **you,** as `guest-2` |
+| the bridge between `ScriptHost` and an engine | engines on servers and in projects | the name of the module that the engine asks for: `guest`. A function more is no other form: an app without it answers with -52 | **you,** as `guest-2` |
 | modules that `tools/lower` translated | servers | the same: `lower` | **you,** as `lower-2` |
 | events and scripts that JZ made | servers | the same: `host` | **you,** as `host-2` |
 | stacks of plugins | servers | the same: `stacks-1` | **you** |

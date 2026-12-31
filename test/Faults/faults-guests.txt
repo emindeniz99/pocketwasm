@@ -1250,3 +1250,13 @@ another engine goes on with the start of the first
 src/PocketWasm.Guests/ScriptHost.cs
 - bool isNew = starting == null || engine != instance,
 + bool isNew = starting == null,
+
+an engine of a later day that asks for a function more
+src/PocketWasm.Guests/ScriptHost.cs
+- .AddUnknown(Bridge)
++ .AddUnknown("none")
+
+a number that is none has a sign in Lua
+plugins/guests/lua-settings.h
+- return n == n ? n : __builtin_fabs(n);
++ return n;

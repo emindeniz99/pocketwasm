@@ -33,7 +33,8 @@ cp "$cache/guests-rust/wasm32-unknown-unknown/release/guest.wasm" "$out/rust.was
 "$WIT_BINDGEN" c "$wit" -w guest --out-dir "$out/c" > "$out/c.txt" 2>&1 || { cat "$out/c.txt"; exit 1; }
 "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -Wl,--export=__stack_pointer -I "$out/c" "$here/c/plugin.c" "$out/c/guest.c" "$out/c/guest_component_type.o" -o "$out/c.wasm"
 if "$here/../../plugins/guests/kotlin.sh" "$out/kotlin.wasm" "$here/expected"/{guest,kinds,echo}.kt "$here"/kotlin/*.kt; then "$here/../../tools/lower/build.sh" "$out/lower" >&2; node "$out/lower/lower.mjs" "$out/kotlin.wasm" "$out/kotlin-lowered.wasm" > "$out/lower.txt" || { cat "$out/lower.txt"; exit 1; }; else [ $? = 3 ]; fi
-for one in lies liar mute changes offers partner words gone; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
+for one in lies liar mute newer changes offers partner words gone; do "$WASM_TOOLS" parse "$here/$one.wat" -o "$out/$one.wasm"; done
+sed 's/"guest" "zone"/"guest-2" "zone"/' "$here/newer.wat" | "$WASM_TOOLS" parse - -o "$out/newer-2.wasm"
 # A plugin in Kotlin for a new project of Unity: docs/compiled-plugins.md.
 if [ -f "$out/kotlin.wasm" ]; then
   "$here/../../plugins/languages/alone/build.sh" "$out/alone" >&2; mkdir "$out/new"; cp "$out/partner.wasm" "$out/new/"

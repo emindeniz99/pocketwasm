@@ -138,6 +138,7 @@ static class Program
         Offered.Lies(file("offers.wasm"));
         Damaged.All(file("liar.wasm"), 50000);
         Damaged.Shapes(file("liar.wasm"), file("mute.wasm"));
+        Damaged.Newer(file("newer.wasm"), file("newer-2.wasm"));
         Damaged.Starts(file("liar.wasm"));
     }
 #endif
