@@ -20,7 +20,7 @@ const style = `
   .beside .other { background: color-mix(in srgb, var(--bad) 13%, transparent); } #both { margin-top: 1.25rem; } #equal { font-weight: 600; } #equal.yes { color: var(--main); }
   @media (max-width: 40rem) { .beside { grid-template-columns: minmax(0, 1fr); } .beside > section + section { border-left: 0; border-top: 1px solid var(--line); } }`
 
-/** Puts the button and the place for both results into the page. page: what page.js has: at, make, show, run, ready, script(). address: that of the Worker. */
+/** Puts the button and the place for both results into the page. page: what page.js has: at, make, show, run, ready, script(), which gives { language, text } as the engine takes them or throws what is wrong. address: that of the Worker. */
 export function alsoOnServer({ at, make, show, run, ready, script }, address) {
   const list = (id) => make('ul', { id, className: 'said' }), side = (name, id) => { const time = make('span'); return { time, list: list(id), whole: make('section', {}, make('h3', {}, name + ' ', time)) } }
   const here = side('In your browser', 'here'), there = side('On a server of Cloudflare', 'there'), equal = make('span', { id: 'equal', role: 'status' }), less = make('span', { id: 'less', className: 'quiet' })
@@ -42,11 +42,11 @@ export function alsoOnServer({ at, make, show, run, ready, script }, address) {
   const say = (text, good) => { equal.textContent = text; equal.className = good ? 'yes' : 'error' }, ms = (time) => `${Math.max(1, Math.round(time))} ms`
 
   button.onclick = async () => {
-    const { language, text } = script(), name = 'script.' + language
     both.hidden = false; delete both.dataset.ended; equal.className = less.textContent = ''; equal.textContent = 'The server runs it'
     for (const one of [here, there]) { one.list.replaceChildren(); one.time.textContent = '' }
     button.disabled = true
     try {
+      const { language, text } = await script(), name = 'script.' + language
       // The server first: it may allow less than the visitor asks for, and the run here gets the same.
       const asked = at('steps').value * 1e6 || 2e7, { answer, time } = await ask({ language, script: text, name, clock: Date.now(), seed: Math.random() * 2 ** 31 | 0, steps: asked, megabytes: 64 })
       await ready()

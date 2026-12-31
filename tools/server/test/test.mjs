@@ -31,7 +31,7 @@ const port = 8787, address = values.worker ?? `http://127.0.0.1:${port}`
 const site = http.createServer((q, r) => {
   const file = path.join(values.page ?? work, path.normalize(new URL(q.url, 'http://x').pathname.replace(/\/$/, '/index.html')))
   if (!fs.existsSync(file)) return r.writeHead(404).end()
-  r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json' }[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
+  r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' }[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
 })
 await new Promise(yes => site.listen(0, '127.0.0.1', yes))
 const home = `http://127.0.0.1:${site.address().port}`
