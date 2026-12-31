@@ -45,7 +45,7 @@ namespace LiveGame
         /// <summary>What an app has to have for this version: words of Module.Parts, and "game gift i:" for a function that the game gives. publish.mjs reads it out of the file. With --only also words of the phone: app-2.1, ios, android, web or other, and those of <c>LivePlugins.Words</c>. A later plan may name what this app has never heard of, and that is something it lacks.</summary>
         public string[] needs = new string[0];
 
-        /// <summary>The first of its needs that this app lacks, or null.</summary>
+        /// <summary>The first of its needs that this app lacks, or null. "game [method]boss.hit i:" is no need where nobody knows a boss: a plugin that asks for what gives one starts there. One that does not ask needs that function too, and it stands in the list.</summary>
         /// <param name="parts">The words of this phone, with blanks between them.</param>
         /// <param name="gives">Whether the game gives a function: module, name, and its type, or null.</param>
         public string Lacks(string parts, Func<string, string, string, bool> gives)
@@ -54,6 +54,10 @@ namespace LiveGame
             foreach (string one in needs ?? new string[0])
             {
                 string[] words = one.Split(' ');
+                const string drop = "[resource-drop]";
+                string of = words.Length < 2 ? "" : words[1].Split('.')[0].Replace("[method]", drop);
+                if (of.StartsWith(drop, StringComparison.Ordinal) && !gives(words[0], of, null))
+                    continue;
                 if (
                     words.Length == 1
                         ? Array.IndexOf(parts.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries), one) < 0

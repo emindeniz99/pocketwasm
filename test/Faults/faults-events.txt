@@ -189,3 +189,13 @@ needs: to ask lets each function be missing
 tools/scripts/lower.mjs
 < !asked[i] && !asked.includes(one.split(' ', 2).join(' '))
 > !asked.some(x => x)
+
+needs: a method of a class that the app does not know holds a plugin back
+samples/live-game/LivePlan.cs
+< of.StartsWith(drop, StringComparison.Ordinal) && !gives(words[0], of, null)
+> false
+
+needs: a class without the method that a plugin wants is enough
+samples/live-game/LivePlan.cs
+< of.StartsWith(drop, StringComparison.Ordinal) && !gives(words[0], of, null)
+> of.StartsWith(drop, StringComparison.Ordinal)
