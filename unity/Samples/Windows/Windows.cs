@@ -91,9 +91,14 @@ namespace PocketWasm.Samples
         int last;
 
         // What the script has not heard yet.
-        readonly List<int> toldWindows = new List<int>();
-        readonly List<string> toldParts = new List<string>();
-        readonly List<double> toldNumbers = new List<double>();
+        sealed class Told
+        {
+            public int Window;
+            public string Part = "";
+            public double Number;
+        }
+
+        readonly List<Told> told = new List<Told>();
 
         /// <summary>Finds a picture that neither the window's file nor Resources has, such as in an atlas of the game.</summary>
         [GuestHidden]
@@ -451,7 +456,7 @@ namespace PocketWasm.Samples
             if (o.GetComponent<Toggle>() is Toggle t && t != null)
                 t.onValueChanged.AddListener(on => Tell(window, whole, on ? 1 : 0));
             if (o.GetComponent<Slider>() is Slider s && s != null)
-                s.onValueChanged.AddListener(value => Tell(window, whole, value));
+                s.onValueChanged.AddListener(value => Tell(window, whole, value, true));
             if (o.GetComponent<InputField>() is InputField f && f != null)
                 f.onEndEdit.AddListener(words => Tell(window, whole, words.Length));
 #if WASM_SAMPLE_TMP
@@ -461,20 +466,26 @@ namespace PocketWasm.Samples
         }
 
         // The script hears it in the next Frame, and never in the middle of a call of its own.
-        void Tell(int window, string part, double number)
+        void Tell(int window, string part, double number, bool isSlider = false)
         {
             // A slider says each step of the finger. The last one counts.
-            int i = toldParts.Count - 1;
-            if (i >= 0 && toldWindows[i] == window && toldParts[i] == part && number != 0)
-            {
-                toldNumbers[i] = number;
-                return;
-            }
-            if (toldParts.Count >= MostEvents)
-                return;
-            toldWindows.Add(window);
-            toldParts.Add(part);
-            toldNumbers.Add(number);
+            if (
+                isSlider
+                && told.Count > 0
+                && told[told.Count - 1] is Told one
+                && one.Window == window
+                && one.Part == part
+            )
+                one.Number = number;
+            else if (told.Count < MostEvents)
+                told.Add(
+                    new Told
+                    {
+                        Window = window,
+                        Part = part,
+                        Number = number,
+                    }
+                );
         }
 
         /// <summary>In each frame, before scripts.Update: things move, downloads go on, and the script hears what the player did. An error of its onWindow comes out of here as a ScriptError, and the next call has the rest.</summary>
@@ -487,15 +498,11 @@ namespace PocketWasm.Samples
             for (int i = shown.Count - 1; i >= 0; i--)
                 if (shown[i].Parts.Root == null)
                     CloseByPlayer(shown[i].Id);
-            for (int count = toldParts.Count; count > 0 && toldParts.Count > 0; count--)
+            for (int count = told.Count; count > 0 && told.Count > 0; count--)
             {
-                int window = toldWindows[0];
-                string part = toldParts[0];
-                double number = toldNumbers[0];
-                toldWindows.RemoveAt(0);
-                toldParts.RemoveAt(0);
-                toldNumbers.RemoveAt(0);
-                scripts.Call("onWindow", window, part, number);
+                Told one = told[0];
+                told.RemoveAt(0);
+                scripts.Call("onWindow", one.Window, one.Part, one.Number);
             }
         }
 
@@ -507,9 +514,7 @@ namespace PocketWasm.Samples
                 Close(waiting[0].Id);
             while (shown.Count > 0)
                 Close(shown[0].Id);
-            toldWindows.Clear();
-            toldParts.Clear();
-            toldNumbers.Clear();
+            told.Clear();
             if (dim != null)
                 UnityEngine.Object.Destroy(dim);
             EndLoads();

@@ -539,9 +539,14 @@ windows.show(w, 'list/0', false)
         Is("opened", Lines(), "1 opened 0");
         third.GetComponent<Button>().onClick.Invoke();
         third.GetComponentsInChildren<Button>(true).Last().onClick.Invoke();
+        third.GetComponentsInChildren<Button>(true).Last().onClick.Invoke();
         third.GetComponentsInChildren<Toggle>(true).Last().onValueChanged.Invoke(true);
         Frames(1);
-        Is("the row, a button in it, and a switch in it", Lines(), "1 list 2\n1 list/button 2\n1 list/2/switch 1");
+        Is(
+            "the row, a button in it, and a switch in it",
+            Lines(),
+            "1 list 2\n1 list/button 2\n1 list/button 2\n1 list/2/switch 1"
+        );
         int made = Scene.Made.Count;
         Host().Call("rows", "x");
         Is("fewer", seen(), "x+buy x");
@@ -577,7 +582,7 @@ windows.show(w, 'list/0', false)
         Press("w/button");
         At("w/switch").GetComponent<Toggle>().onValueChanged.Invoke(true);
         At("w/switch").GetComponent<Toggle>().onValueChanged.Invoke(false);
-        for (int i = 1; i < 5; i++)
+        for (int i = 3; i >= 0; i--)
             At("w/slider").GetComponent<Slider>().onValueChanged.Invoke(i);
         At("w/field").GetComponent<InputField>().onEndEdit.Invoke("abc");
         Is("the script hears nothing in the middle of a frame", Lines(), "");
@@ -585,7 +590,7 @@ windows.show(w, 'list/0', false)
         Is(
             "each press, the last place of a slider",
             Lines(),
-            "1 button 0\n1 button 0\n1 switch 1\n1 switch 0\n1 slider 4\n1 field 3"
+            "1 button 0\n1 button 0\n1 switch 1\n1 switch 0\n1 slider 0\n1 field 3"
         );
         Press("w/close");
         Frames(1);
