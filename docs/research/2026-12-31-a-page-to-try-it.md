@@ -40,4 +40,4 @@ The first result comes from [test.mjs](../../tools/page/test.mjs), the runs from
 
 ## Later the same day: on GitHub Pages
 
-The workflow ran without a change, in four minutes. **Pages does zip `.wasm` files,** so a first visit loads 3.1 MB. From a machine in a data centre the engine was ready after 0.5 to 1.4 s, and a game after 1.2 to 1.7 s more, in Chromium with the size of a computer and of a phone. No error, and nothing asked another address.
+The workflow ran without a change, in four minutes. **Pages does zip `.wasm` files,** so a first visit loads 3.1 MB. From a machine in a data centre the engine was ready after 0.5 to 1.4 s, and a game after 1.2 to 1.7 s more, in Chromium with the size of a computer and of a phone. No error.
