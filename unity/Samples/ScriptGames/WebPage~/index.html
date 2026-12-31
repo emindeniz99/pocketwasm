@@ -24,10 +24,32 @@
   <span id="time"></span>
 </footer>
 <script>
-const at = id => document.getElementById(id), code = at("code"), message = at("message");
+const at = id => document.getElementById(id), code = at("code");
 const texts = {}, own = {};      // of each game: the text now, and as it came
-let unity, game, timer, wrongLine = 0, next = 1;
+let unity, game, timer, wrongLine = 0, next = 1, turn = 0;
 const asked = new Map();
+// By then a module of the page has run, or did not load.
+const isReady = new Promise(then => document.addEventListener("DOMContentLoaded", then));
+
+// What this page asks of the field for the script. A module beside this page can put an editor in its place and change these: tools/page/page/games.js of the repository does.
+const page = window.scriptPage = {
+  read: () => code.value,
+  write(text) { code.value = text; count(); },
+  begin(text, name) { page.write(text); code.scrollTop = 0; },          // the text of another game
+  mark(line, column, text) { wrongLine = line; count(); },               // a mistake, or 0 for none
+  // A place that somebody has to see. On a phone the keyboard would come with the focus, and hide the game.
+  show(line, length) {
+    const from = code.value.split("\n").slice(0, line - 1).join("\n").length + 1;
+    if (matchMedia("(pointer: fine)").matches) code.focus();
+    code.setSelectionRange(from, from + length);
+    code.scrollTop = (line - 6) * 19;
+  },
+  games: async built => built,                                           // the texts by their names, such as { "arena.js": "..." }. The first one begins
+  make: async (text, name, isNew) => text,                               // what the engine gets. null: nothing, for it has a mistake
+  // And this is for such a module.
+  texts, own, open, send, say,
+  changed() { texts[game] = page.read(); clearTimeout(timer); timer = setTimeout(() => send(false), 350); },
+};
 
 // A command for the game, and what to do with its answer. Commands: ScriptGames.cs, class Command.
 function ask(command, then) {
@@ -37,12 +59,11 @@ function ask(command, then) {
 }
 
 function say(text, isError) {
-  message.textContent = text;
-  message.className = isError ? "error" : "";
+  at("message").textContent = text;
+  at("message").className = isError ? "error" : "";
   // "arena.js:12:5: ..." marks line 12.
-  const place = isError && text.match(/\.(?:js|lua):(\d+)[: ]/);
-  wrongLine = place ? Number(place[1]) : 0;
-  count();
+  const [, line, column] = isError && text.match(/\.(?:js|ts|lua):(\d+)(?::(\d+))?/) || [];
+  page.mark(Number(line || 0), Number(column || 0), text);
 }
 
 function count() {
@@ -62,41 +83,41 @@ window.scriptGames = (kind, text) => {
   else if (kind !== "ready") say(text, kind === "error");
 };
 
-function send(isNew, then) {
+async function send(isNew) {
   clearTimeout(timer);
-  texts[game] = code.value;
-  ask({ do: "script", name: game, code: code.value, on: isNew }, then);
+  const name = game, mine = ++turn, script = await page.make(texts[name] = page.read(), name, isNew);
+  // Somebody wrote on, or went to another game.
+  if (script !== null && mine === turn) ask({ do: "script", name, code: script, on: isNew });
 }
 
 function open(name) {
   game = name;
-  code.value = texts[name];
-  code.scrollTop = 0;
+  page.begin(texts[name], name);
   for (const tab of at("tabs").children) tab.setAttribute("aria-selected", tab.textContent === name);
   send(true);
 }
 
-code.oninput = () => { count(); clearTimeout(timer); timer = setTimeout(() => send(false), 350); };
+code.oninput = () => { count(); page.changed(); };
 code.onscroll = () => { at("numbers").scrollTop = code.scrollTop; };
 code.onkeydown = e => {
-  // Ctrl+S sends at once. Tab writes two blanks, and Escape before it leaves the text.
-  if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); send(false); }
+  // Tab writes two blanks, and Escape before it leaves the text.
   if (e.key === "Escape") code.leaves = true;
   else if (e.key === "Tab" && !e.shiftKey && !code.leaves) { e.preventDefault(); code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end"); code.oninput(); }
   else if (e.key !== "Shift") code.leaves = false;
 };
-at("back").onclick = () => { code.value = own[game]; send(false); };
+// Ctrl+S sends at once.
+at("paper").addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && e.key === "s") { e.preventDefault(); send(false); } });
+at("back").onclick = () => { page.write(own[game]); send(false); };
 at("again").onclick = () => send(true);
 at("engine").onchange = () => ask({ do: "engine", on: at("engine").checked }, a => { if (!a.ok) { at("engine").checked = false; say("This build has no part for it: " + a.text, true); } });
 at("rate").onchange = () => ask({ do: "rate", x: Number(at("rate").value) });
 at("loop").onclick = () => {
   const loop = game.endsWith(".lua") ? "  while true do end  -- without an end\n" : "  while (true) {}  // without an end\n";
-  const begin = code.value.indexOf("\n", code.value.search(/^function build\(/m)) + 1;
-  if (code.value.includes(loop) || !begin) return send(false);
-  code.setRangeText(loop, begin, begin, "start");
-  code.focus();
-  code.setSelectionRange(begin, begin + loop.length - 1);
-  code.scrollTop = (code.value.slice(0, begin).split("\n").length - 6) * 19;
+  const text = page.read(), begin = text.indexOf("\n", text.search(/^function build\(/m)) + 1;
+  if (!text.includes(loop) && begin) {
+    page.write(text.slice(0, begin) + loop + text.slice(begin));
+    page.show(text.slice(0, begin).split("\n").length, loop.length - 1);
+  }
   send(false);
 };
 
@@ -116,19 +137,20 @@ loader.onload = () => createUnityInstance(at("unity-canvas"), {
   companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
   productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
   productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
-}, part => say(`The game loads: ${Math.round(part * 100)} %`)).then(instance => {
+}, part => say(`The game loads: ${Math.round(part * 100)} %`)).then(async instance => {
   unity = instance;
-  ask({ do: "games" }, answer => {
-    Object.assign(texts, JSON.parse(answer.text));
-    Object.assign(own, texts);
-    for (const name of Object.keys(texts)) {
+  await isReady;
+  ask({ do: "games" }, async answer => {
+    Object.assign(own, await page.games(JSON.parse(answer.text)));
+    for (const name of Object.keys(own)) {
+      texts[name] ??= own[name];
       const tab = document.createElement("button");
       tab.role = "tab";
       tab.textContent = name;
       tab.onclick = () => open(name);
       at("tabs").append(tab);
     }
-    open(Object.keys(texts)[0]);
+    open(page.first ?? Object.keys(own)[0]);
   });
 }, error => say(String(error), true));
 document.body.append(loader);
