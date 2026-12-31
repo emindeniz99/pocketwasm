@@ -1,6 +1,6 @@
 # To try on a Mac
 
-Four things: an app that tries the engine on a phone by itself, a short list for an eye, [the games made of scripts](#the-games-made-of-scripts), and [windows from a server](#windows-from-a-server), of which no real Unity has loaded a file yet. Never commit or upload Unity's files or a build.
+Five things: an app that tries the engine on a phone by itself, a short list for an eye, [the games made of scripts](#the-games-made-of-scripts), [windows from a server](#windows-from-a-server), and [the build for the demo page](#the-build-for-the-demo-page) with the event demo, which no real Unity has shown yet. Never commit or upload Unity's files or a build.
 
 ## The app that tries everything
 
@@ -202,3 +202,46 @@ function onWindow(window, part, number) { console.log(`${window} ${part} ${numbe
 | leave the scene in the middle of a download, and in the frame after it | no error, no crash |
 
 **7. The first window.** With the Profiler on a cheap Android phone: how long is the frame in which `offer` opens for the first time, and how long the second time? Then once behind a loading screen, as [the page](windows.md#what-it-costs) says: is the first one that the player sees fast then?
+
+## The build for the demo page
+
+One build has the games made of scripts and the sample *Event demo*, for two pages: `game/` and `events/`. **Nobody has seen the event demo in Unity yet.** [Its pictures](../docs/research/2026-12-31-a-demo-of-events.md) come from the stand-in, which knows boxes, texts and turns, and not how Unity draws them.
+
+**1. Build,** with the version of Unity that made the last one. In 2022.3 write `UGUI=1.0.0` in front of the first line.
+
+```sh
+tools/page/unity/make.sh ~/demo-page
+"$UNITY" -batchmode -quit -buildTarget WebGL -projectPath ~/demo-page -executeMethod DemoBuild.Prepare
+"$UNITY" -batchmode -quit -buildTarget WebGL -projectPath ~/demo-page -executeMethod DemoBuild.Build
+node tools/page/build.mjs -o out/page --aot --game ~/demo-page/web
+node tools/page/test-events.mjs out/page
+node tools/page/test.mjs out/page
+```
+
+[`DemoBuild.cs`](../tools/page/unity/Editor/DemoBuild.cs) has all settings. It was compiled against the DLLs of 6000.0 and never ran. When a line of it is wrong, set by hand what stands there. Two guesses to look at first: whether the editor takes `com.unity.ugui` in the version of `Packages/manifest.json`, and whether the seven modules there are enough. `test-events.mjs` plays the build too: its lines with *Unity* have to be right.
+
+**2. In the editor.** Open the project, make a new scene, put *Event Demo* on an empty object and press Play. Beside it the pictures of the report:
+
+| Look at | Wanted |
+|---|---|
+| the garden | sky, hills, two trees, seven beds. The buttons of the events at the upper corners, each with its text and a red point |
+| the offer, after two seconds | flies in from below, the light behind the tulip turns slowly, the clock counts down. **No text is cut off, none stands in two lines, all are thick** |
+| *120* | the tulip grows and goes, three tulips fly to their bed, the coins count down to 380 |
+| *Day 1* | four cards and three below them, the first with a green edge. *Take day 1*: a tick on it, coins fly to the purse, and the button is dark |
+| *Wheel* | six pieces without a gap between them, each as large as its percent, with a picture that fits into it. *Spin*: it runs out softly, the pointer is on what the Console names, and its field below jumps twice |
+| the window *Game* at 390 x 340 and at 1080 x 2400 | all of each window is there, and its cross can be pressed |
+| Escape | closes the window |
+
+**3. In the browser,** `python3 -m http.server 8080 --directory out/page`, in Chrome, Safari and Firefox. Then on an iPhone and an Android phone from an `https` address, for [Safari is slow without it](../docs/research/2026-12-31-the-games-in-a-real-unity.md#a-page-over-plain-http-is-slow-in-safari):
+
+1. `events/`: how many seconds until the offer is there, the first time and again? `game/` still opens the games.
+2. From one page to the other: Unity's files come from the browser's own store, and not over the network.
+3. **Pull the price.** Does the window follow the finger? Write down what stands behind *on the screen after*.
+4. Write a title: the letters go into the field and not into the game. On both phones the game stays above the keyboard and gets smaller. Is the title in the window large enough to read?
+5. A finger that pulls the price does not pull the page, and one beside the form does.
+6. *How it is made*, *Write an endless loop*: how long does the game stand still, on a phone too? Five times, for [the first one is slow in Safari](../docs/research/2026-12-31-the-games-in-a-real-unity.md#in-the-browser-point-by-point).
+7. Leave the page open for ten minutes on a phone. Does it get warm? Then the game should draw less often while nothing moves.
+
+**4. The size.** The four files in `web/Build`, beside the 6.51 MB of the games alone. Once more with `STRIPPING=High` in front of both lines of Unity, in a new project: is it smaller, and does all of the above still work? Then take that one.
+
+**5. Real pictures** of the four windows for the report, then [upload it](../docs/publish-page.md#the-games-made-of-scripts).

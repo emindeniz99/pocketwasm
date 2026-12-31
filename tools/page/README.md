@@ -19,6 +19,7 @@ Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet
 | A script | JavaScript, TypeScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
 | Your plugin | a `.wasm` file, what it wants and has, and a call. A `.js`, `.ts` or `.lua` file that somebody drops opens as a script |
 | Games made of scripts | only with `--game FOLDER`, see below |
+| Change a game that is in the store | only with `--game FOLDER` and a build that has it, [see below](#change-a-game-that-is-in-the-store) |
 | Events for a game | [the event panel](../scripts/README.md#the-panel), in the folder `panel` |
 
 - **An example** is a file in `examples`. Its first line is its name on the page.
@@ -53,8 +54,19 @@ The page with scripts and the games have the same one, `page/writer.js`. The bui
 
 *Share* works as on the page with scripts. A script that somebody shared is shown, and the game plays its own until the visitor presses *Play it*.
 
+## Change a game that is in the store
+
+The page `events/`: a form, what goes to the players, and a small game in which the windows appear, the sample [Event demo](../../unity/windows.md#a-small-game-that-does-it). A visitor pulls a price, and the window follows. [Who it is for, and what they see when](../../docs/research/2026-12-31-a-demo-of-events.md).
+
+- **One build of Unity has the games and this.** `unity/make.sh` writes the project for it, and `unity/DemoPage.cs` looks at the address of the page to see which of the two begins. A visitor of both loads it once.
+- **The build puts `pages.json` beside its `index.html`.** Without that file there is no page `events/` and no link to it.
+- **The script, the values and the pictures** are those of the sample in the repository now. Only a change of C# needs a new build.
+- **To try it without Unity:** `node tools/page/test-events.mjs out/page serve` prints an address. The C# of the sample then runs in .NET on a stand-in for Unity, and the page shows what that draws, ten times a second.
+
 ## Test
 
 `node tools/page/test.mjs out/page` opens the page in Chromium with [Playwright](https://playwright.dev): each example, stops, marked lines, shared addresses, plugins, the panel, both editors in all three languages, a phone with its keyboard, and that nothing asks another address. The games are played twice: with one that only answers, and with those from Unity when the folder has them. A second folder behind it gets pictures. The numbers in [the report](../../docs/research/2026-12-31-a-page-to-try-it.md) come from there.
+
+`node tools/page/test-events.mjs out/page` plays [the page with the event demo](#change-a-game-that-is-in-the-store) in the same way: each of its parts, a phone with its keyboard, scripts that fail, and the build from Unity when the folder has one with the demo.
 
 [How to publish it](../../docs/publish-page.md) on GitHub Pages.

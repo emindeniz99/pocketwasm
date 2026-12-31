@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--aot]: makes the page on which visitors try PocketWasm, a folder of plain files for any web server, with the event panel in it. FOLDER of --game is a WebGL build with an index.html; without it the page has no link to one. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
+// A build that has the file pages.json with "events" in it, which tools/page/unity writes, has the sample Event demo too, and gets a second page, in the folder events, for the same files of Unity.
 // Needs `pnpm install --frozen-lockfile` here, in ../scripts and in ../scripts/panel, and the SDK of .NET 10. --aot, for both engines: ../scripts/README.md says what it brings and needs.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -8,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import { engine, licences, typescript } from '../scripts/panel/parts.mjs'
-import { fill, games, names, sample, withEditor } from './template.mjs'
+import { events, fill, games, names, sample, withEditor } from './template.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../..'), panel = path.join(here, '../scripts/panel')
 const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, aot: { type: 'boolean' } } })
@@ -28,7 +29,7 @@ const inputs = {}, at = (f) => path.join(here, 'page', f), bundle = async (folde
   metafile: true, bundle: true, minify: true, format: 'esm', target: 'es2024', legalComments: 'none', logLevel: 'warning', define: { SERVER: JSON.stringify(values.server) },
 })).metafile.inputs)
 await bundle('', [at('page.js'), at('engine.js')])
-await bundle('editor', { writer: at('writer.js'), games: at('games.js'), knows: at('knows.js'), monaco: at('monaco.js'), 'monaco-worker': 'monaco-editor/editor/editor.worker', editor: at('editor.css') })
+await bundle('editor', { writer: at('writer.js'), games: at('games.js'), events: at('events.js'), knows: at('knows.js'), monaco: at('monaco.js'), 'monaco-worker': 'monaco-editor/editor/editor.worker', editor: at('editor.css') })
 // Monaco has copies of its packages inside, which esbuild does not name. Their licences come from the packages.
 const monaco = fs.realpathSync(path.join(here, 'node_modules/monaco-editor'))
 for (const name of Object.keys(JSON.parse(text(monaco, 'package.json')).dependencies)) inputs[path.join(monaco, '..', name, 'package.json')] = {}
@@ -36,13 +37,14 @@ for (const name of Object.keys(JSON.parse(text(monaco, 'package.json')).dependen
 const made = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'page-'))
 try { execFileSync('dotnet', ['run', '--project', path.join(here, 'types'), '-c', 'Release', '--artifacts-path', path.join(made, 'work'), '--', made], { encoding: 'utf8', stdio: 'pipe' }) }
 catch (e) { stop('what scripts see cannot be written:\n' + (e.stdout ?? e.message)) }
-for (const f of ['stage.d.ts', 'stage.d.lua', 'game.d.ts', 'game.d.lua']) fs.copyFileSync(path.join(made, f), path.join(out, 'editor', f))
+for (const f of ['stage.d.ts', 'stage.d.lua', 'game.d.ts', 'game.d.lua', 'windows.d.ts', 'garden.d.ts']) fs.copyFileSync(path.join(made, f), path.join(out, 'editor', f))
 fs.rmSync(made, { recursive: true })
 for (const f of ['state.d.ts', 'state.d.lua']) fs.copyFileSync(at(f), path.join(out, 'editor', f))
 
 const engines = path.join(root, 'plugins/guests/engines')
 for (const f of ['quickjs.wasm', 'lua.wasm']) fs.copyFileSync(path.join(engines, f), path.join(out, 'engines', f))
 fs.copyFileSync(path.join(root, 'samples/try/loot.wasm'), path.join(out, 'loot.wasm'))
+let hasEvents = false
 if (values.game) {
   fs.cpSync(values.game, path.join(out, 'game'), { recursive: true })
   const given = names(text(values.game, 'index.html'))
@@ -50,6 +52,8 @@ if (values.game) {
   if (given) {
     fs.copyFileSync(path.join(sample, 'WebPage~/style.css'), path.join(out, 'game/style.css'))
     fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), await games()))
+    hasEvents = fs.existsSync(path.join(values.game, 'pages.json')) && JSON.parse(text(values.game, 'pages.json')).includes('events')
+    if (hasEvents) { fs.mkdirSync(path.join(out, 'events')); fs.writeFileSync(path.join(out, 'events/index.html'), events(given)) }
   } else console.error(`${values.game} is no build with the page of the sample Script games, so its page stays as it is`)
 }
 try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', { inputs }, engine(path.join(here, 'engine'), out, values.aot), [['the script engines', text(engines, 'LICENSES.md')], ['codicon.ttf, the icons in Monaco', 'By Microsoft, https://github.com/microsoft/vscode-codicons. Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode']])) }
@@ -57,7 +61,7 @@ catch (e) { stop(e.message) }
 
 const examples = fs.readdirSync(path.join(here, 'examples')).sort().map(f => { const all = text(here, 'examples', f).trimEnd(); return { language: path.extname(f).slice(1), title: all.split('\n')[0].replace(/^(\/\/|--) /, ''), text: all } })
 const offered = text(here, 'engine/Game.cs')
-fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ steps: 20, examples, offered: offered.slice(offered.indexOf('[Guest')), games: !!values.game }))
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ steps: 20, examples, offered: offered.slice(offered.indexOf('[Guest')), games: !!values.game, events: hasEvents }))
 
 // The same files zipped are for servers that look for them. Pages of GitHub zips by itself.
 for (const f of fs.readdirSync(out, { recursive: true })) if (/\.(br|gz)$/.test(f) && !f.startsWith('game')) fs.rmSync(path.join(out, f))

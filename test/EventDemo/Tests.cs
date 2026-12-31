@@ -1,6 +1,7 @@
 // The sample Event demo on the stand-in for Unity: a player touches the offer, the rewards of seven days and the wheel, somebody changes the values and the script, and the clock goes on.
 //   events ENGINES RESOURCES                   the tests. ENGINES has quickjs.wasm
 //   events ENGINES RESOURCES pictures FOLDER   the screens as SVG
+//   events ENGINES RESOURCES cost              the steps of the script for what somebody does on the page
 //   events ENGINES RESOURCES play FILE         the game for a page without Unity: Play.cs
 using System;
 using System.Collections.Generic;
@@ -190,6 +191,8 @@ static class Program
         Resources.Given["events.json"] = new TextAsset { text = values };
         if (args.Length > 3 && args[2] == "pictures")
             return Pictures(args[3]);
+        if (args.Length > 2 && args[2] == "cost")
+            return Cost();
         if (args.Length > 3 && args[2] == "play")
             return Play.Run(args[3]);
         foreach (
@@ -207,6 +210,7 @@ static class Program
                 Looks,
                 Plants,
                 Ends,
+                TwoPages,
             }
         )
             try
@@ -444,6 +448,14 @@ static class Program
             false
         );
 
+        int spent = Garden().Spent;
+        Touch(At("wheel/spin"));
+        Touch(At("wheel/spin"));
+        Seconds(1);
+        Touch(At("wheel/spin"));
+        Seconds(4);
+        Is("three touches are one spin", Garden().Spent - spent + Said().Substring(7, 15), "1Seed 8, spin 9:");
+
         // Closed while it spins: the prize comes all the same.
         Do("values", "wheel", With("\"price\": 50", "\"price\": 0").Replace("35]", "0]").Replace("25]", "1000000]"));
         Is(
@@ -528,6 +540,7 @@ static class Program
             true
         );
         Is("changes nothing", Words("offer/title"), "Spring flowers");
+        Is("nor for the next script", Do("player", "offer", "new") + Words("offer/title"), "Spring flowers");
         answer = Do("values", "offer", With("\"tulip\", \"count\"", "\"tulpe\", \"count\""));
         Is(
             "a picture that is not there",
@@ -748,6 +761,64 @@ static class Program
         Is("nothing of it stays", Scene.Made.Count(o => o.name != "EventSystem"), 0);
         Frames(3);
         demo = null;
+    }
+
+    // One build for the page of the games and for this one.
+    static void TwoPages()
+    {
+        foreach (
+            string address in new[] { "https://example.com/try/game/", "https://example.com/try/events/index.html#x" }
+        )
+        {
+            Application.absoluteURL = address;
+            var games = new GameObject();
+            var events = new GameObject();
+            games.SetActive(false);
+            events.SetActive(false);
+            new GameObject().AddComponent<DemoPage>(p =>
+            {
+                p.Games = games;
+                p.Events = events;
+            });
+            Is(
+                address,
+                games.activeSelf + " " + events.activeSelf,
+                address.Contains("events") ? "False True" : "True False"
+            );
+        }
+    }
+
+    // ---- steps
+
+    static object Field(object of, string name)
+    {
+        return of.GetType()
+            .GetField(name, System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+            .GetValue(of);
+    }
+
+    // Of the last call of the script.
+    static int Cost()
+    {
+        New();
+        void say(string what)
+        {
+            var engine = (Instance)Field(Field(Field(demo, "now"), "scripts"), "engine");
+            Console.WriteLine(what + ": " + (20000000 - engine.Store.Fuel).ToString("N0") + " steps");
+        }
+        Do("script", "", script);
+        say("the values, the first time");
+        Do("open", "offer");
+        say("the offer opens");
+        Do("values", "", With("\"price\": 120", "\"price\": 95"));
+        say("another price, with the window open");
+        Do("open", "days");
+        say("the seven days open");
+        Do("open", "wheel");
+        say("the wheel opens");
+        Do("call", "many", "", 1000);
+        say("1,000 spins");
+        return 0;
     }
 
     // ---- pictures

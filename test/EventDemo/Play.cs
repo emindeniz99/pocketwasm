@@ -83,6 +83,9 @@ static class Play
             Scene.Frame();
             Thread.Sleep(8);
         }
+        // Who started this can have thrown its folder away.
+        if (!Directory.Exists(Path.GetDirectoryName(file)))
+            return 0;
         File.WriteAllLines(
             file,
             PlayerPrefs.All.Select(one => one.Key + "\t" + System.Text.Json.JsonSerializer.Serialize(one.Value))

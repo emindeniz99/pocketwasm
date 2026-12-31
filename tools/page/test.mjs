@@ -22,7 +22,7 @@ const server = http.createServer((q, r) => {
   const [, first, rest] = /^\/(page|game-page|own)\/([^?]*)/.exec(decodeURIComponent(q.url)) ?? [], name = path.normalize('/' + (!rest || rest.endsWith('/') ? (rest ?? '') + 'index.html' : rest))
   const file = first === 'own' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : path.join(first === 'game-page' && name.startsWith('/game/') ? stand : root, name)
   if (!first || !fs.existsSync(file)) return r.writeHead(404).end()
-  r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(first === 'game-page' && name === '/kit.json' ? JSON.stringify({ ...kit, games: true }) : fs.readFileSync(file))
+  r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(first === 'game-page' && name === '/kit.json' ? JSON.stringify({ ...kit, games: true, events: true }) : fs.readFileSync(file))
 })
 await new Promise(yes => server.listen(0, '127.0.0.1', yes))
 const site = `http://127.0.0.1:${server.address().port}/`, home = site + 'page/', browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {}), outside = [], errors = []
@@ -42,7 +42,7 @@ const marked = (page) => page.evaluate(() => [...document.querySelectorAll('#scr
 const t0 = performance.now(), page = await visit(home), first = await run(page)
 console.log(`the first result after ${Math.round(performance.now() - t0)} ms, from an empty cache and a server on this machine, with a load of ${os.loadavg()[0].toFixed(1)} on ${os.cpus().length} cores`)
 is('the first example runs before anybody waits for the engine', first.includes('Ada has level 7') && /result\s+50\n/.test(first) && /cost\s+\d+ steps, \d+ KB of memory/.test(first), first)
-is('no link to games that are not there', kit.games || await page.locator('#to-games').count() === 0, 'a link')
+is('no link to games that are not there', kit.games || await page.locator('#to-games').count() === 0, 'a link'); is('nor to the event demo', kit.events || !await page.isVisible('#to-events'), 'a link')
 
 const says = {
   'A price for a player': ['Ada has level 7', /result\s+50\n/],
@@ -118,7 +118,7 @@ await page.click('#to-write'); await drop('#script .cm-content', 'mine.lua', Buf
 await page.click('text="Events for a game"'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel', page.url() === home + 'panel/index.html' && await page.innerText('h1') === 'Events', page.url())
 
 { // With games beside it.
-  const with_ = await visit(site + 'game-page/'); await with_.click('#to-games'); await with_.waitForURL('**/game/index.html'); await with_.waitForSelector('#tabs [role=tab]'); is('the games', await with_.title() === 'Games', with_.url()); await with_.context().close()
+  const with_ = await visit(site + 'game-page/'); is('the way to the event demo', await with_.getAttribute('#to-events:not([hidden]) a', 'href') === 'events/index.html', 'no link'); await with_.click('#to-games'); await with_.waitForURL('**/game/index.html'); await with_.waitForSelector('#tabs [role=tab]'); is('the games', await with_.title() === 'Games', with_.url()); await with_.context().close()
 }
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, ...kind === 'firefox' ? {} : { isMobile: true } }

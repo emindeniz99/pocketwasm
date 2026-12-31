@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const here = path.dirname(fileURLToPath(import.meta.url))
+const here = path.dirname(fileURLToPath(import.meta.url)), demo = path.join(here, '../../unity/Samples/EventDemo')
 export const sample = path.join(here, '../../unity/Samples/ScriptGames')
 
 /** What Unity does with a template, as far as this one needs it. */
@@ -44,4 +44,15 @@ export function withEditor(page, games) {
 <script type="application/json" id="texts">${JSON.stringify(games).replaceAll('<', '\\u003c')}</script>
 <script type="module" src="../editor/games.js"></script>
 </head>`)
+}
+
+/** The page of the event demo, for the build whose names these are. It lies in a folder beside `game` and `editor`. The script, the values and the pictures are those of the sample. */
+export function events(names) {
+  const text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), code = text(demo, 'Pictures.cs'), script = text(demo, 'Resources/events.js.txt'), pictures = {}, colours = {}
+  for (const [, heads, rows] of code.matchAll(/^((?:[a-z]+ +)+[a-z]+)\n((?:[.a-zA-Z]{12}(?: |\n)){12,})/gm)) heads.split(/ +/).forEach((name, i) => { pictures[name] = rows.trim().split('\n').map(row => row.split(' ')[i]) })
+  const letters = /Letters = "(\w+)"/.exec(code)[1], hex = n => '#' + n.map(c => Math.floor(c).toString(16).padStart(2, '0')).join('')
+  ;[...code.slice(code.indexOf('int[] colors')).matchAll(/0x([0-9a-f]{6})/g)].slice(0, letters.length).forEach(([, all], i) => { const c = all.match(/../g).map(two => parseInt(two, 16)); colours[letters[i]] = hex(c); colours[letters[i].toUpperCase()] = hex(c.map(one => one * 5 / 8)) })
+  const build = { loader: names.LOADER_FILENAME, data: names.DATA_FILENAME, framework: names.FRAMEWORK_FILENAME, code: names.CODE_FILENAME, symbols: names.SYMBOLS_FILENAME, company: names.COMPANY_NAME, product: names.PRODUCT_NAME, version: names.PRODUCT_VERSION }
+  const all = { kit: JSON.stringify({ script, values: JSON.parse(text(demo, 'Resources/events.json.txt')), pictures, colours, build }).replaceAll('<', '\\u003c'), lines: script.trim().split('\n').length }
+  return text(here, 'page/events.html').replace(/\{\{(\w+)\}\}/g, (_, name) => all[name])
 }

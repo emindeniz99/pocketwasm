@@ -11,7 +11,7 @@
     <NoWarn>$(NoWarn);0649;0067;0414;0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Guests/*.cs;../../unity/Components/*.cs;../../unity/Check/UnityStub.cs;../../unity/Samples/Windows/*.cs;../../unity/Samples/EventDemo/*.cs;../../unity/Samples/ScriptGames/Tween.cs" />
+    <Compile Include="*.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Guests/*.cs;../../unity/Components/*.cs;../../unity/Check/UnityStub.cs;../../unity/Samples/Windows/*.cs;../../unity/Samples/EventDemo/*.cs;../../unity/Samples/ScriptGames/Tween.cs;../../tools/page/unity/DemoPage.cs" />
     <ProjectReference Include="../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

@@ -97,8 +97,7 @@ namespace PocketWasm.Samples.Events
             RectTransform at = Make.Place(null, name, 0, 0, width, 1110);
             // As a prefab it is not in the scene.
             at.gameObject.SetActive(false);
-            // No touch goes through the window to the garden.
-            Make.Box(at, Wood, 76).raycastTarget = true;
+            Make.Box(at, Wood, 76);
             Make.Box(Make.Place(at, "Paper", 0, 0, width - 44, 1066), Paper, 56);
             return at;
         }
