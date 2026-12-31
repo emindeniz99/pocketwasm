@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the panel, a folder of plain files for any web server. FOLDER of --game has game.d.ts, preview.mjs, rules.mjs, offer.ts with its tests as the first example, templates/, and, when there are some, languages/ for the texts of its templates and pictures/ with NAME.png.
-// Needs `npm ci --ignore-scripts` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs eight to nine times as fast and has 0.9 MB more; needs `dotnet workload install wasm-tools`.
+// Needs `pnpm install --frozen-lockfile` here and in the folder above, and the SDK of .NET 10. --aot: the engine runs eight to nine times as fast and has 0.9 MB more; needs `dotnet workload install wasm-tools`.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // scriptc/build.mjs SCRIPT [-o FILE] [--game game.d.ts]: makes a WebAssembly module of a script in strict TypeScript with scriptc by Vercel Labs. Ends with 1 when the script has a mistake.
-// Needs `npm ci --ignore-scripts` in this folder and in the one above, and zig 0.16 in the PATH (python3 -m pip install ziglang==0.16.0 brings one).
+// Needs `pnpm install --frozen-lockfile` in this folder and in the one above, and zig 0.16 in the PATH (python3 -m pip install ziglang==0.16.0 brings one).
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'

@@ -30,7 +30,7 @@ if part core; then
   start checks python3 "$here/../tools/checks.py"
   # Events are made simple by lower.wasm: an older one lacks the repairs of tools/lower.
   if [ -d "$here/../tools/scripts/node_modules/jz" ] && command -v cargo > /dev/null; then start lower-file env CHECK=1 "$here/../tools/scripts/lower.sh"
-  else echo "NOT TRIED lower-file: npm ci --prefix tools/scripts --ignore-scripts, and cargo"; fi
+  else echo "NOT TRIED lower-file: pnpm --dir tools/scripts install --frozen-lockfile, and cargo"; fi
   start grows "$here/grows.sh"
   python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"

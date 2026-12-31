@@ -1,0 +1,8 @@
+# 7 days, in minutes: others find a bad release first.
+minimumReleaseAge: 10080
+minimumReleaseAgeIgnoreMissingTime: false
+trustPolicy: no-downgrade
+# pnpm calls jz a possible takeover. Somebody else had the name in 2016 and published one version; all others are its author's.
+# On 2026-12-31 all 408 files of 1.0.3 that the source has too were the same as tag v1.0.3 of github.com/dy/jz. The two others, dist/jz.js and dist/interop.js, are not used here.
+trustPolicyExclude:
+  - jz@1.0.3
