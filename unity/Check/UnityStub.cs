@@ -703,10 +703,7 @@ namespace UnityEngine
                 return Path.GetFullPath("cache");
             }
         }
-        public static string version
-        {
-            get { return "2.1"; }
-        }
+        public static string version = "2.1";
 
 #if !TRIAL
         public static SystemLanguage systemLanguage = SystemLanguage.Turkish;

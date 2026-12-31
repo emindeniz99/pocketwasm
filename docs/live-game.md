@@ -19,6 +19,7 @@ Your server has a small file, `live.json`. The game asks for it at the start, wh
 - **Some players first:** 1, 10, then 100 percent. A player stays in the same part, so who has it at 10 has it at 100.
 - **A way back by itself:** a version that fails at two starts is left alone on that phone. The version before takes its place, and when that one fails too, the game goes on without the plugin.
 - **An older app keeps the version before** when the new one wants a function or a part of the engine that this app does not have.
+- **A version for some phones alone:** one version of your app, one system, or phones that your game gives a word.
 - **A report** with plugin, version, app and phone: one a day for a version, three a day in all. It has the kind of the error and the functions on the way there, and nothing that a player wrote or is called.
 
 ## Build it in
@@ -108,6 +109,26 @@ shop 6: 1 percent. An app without game gift i: has version 5, shop 5: 100 percen
 
 [How to make the folders](new-version.md#a-new-version-of-the-app). Events need neither: [an event names its functions](../tools/scripts/docs/after-release.md), and an older game does not begin it, without a report.
 
+### Only one app breaks
+
+The reports say `apps: 2.1 (41)`, and everybody with app 2.0 is well. Give app 2.1 the version before, and leave the others alone. Shop 5 breaks, shop 4 was good:
+
+```sh
+node samples/live-game/publish.mjs LIVE shop 6 LIVE/shop.4.wasm --only app-2.1 --percent 100 --key key.pem
+```
+
+```text
+shop 6: 100 percent, only for phones with app-2.1. The others have version 5
+shop 5: 100 percent
+```
+
+- **It needs a number of its own.** It is the file of version 4 with the number 6: a phone leaves a number alone that it has passed over.
+- **The words:** `app-2.1` is the version of your app, with `-` for a blank. `ios`, `android`, `web` and `other` are the system. Several words in quotes, `--only "app-2.1 ios"`, have to be true together.
+- **Words of your own:** set **Words** before the first plugin starts, such as `Live.Words = SystemInfo.systemMemorySize < 3000 ? "slow" : ""`. Then `--only slow` is a version for these phones. Nobody can add a word to an app that is out, so think of them before the release.
+- **More players for version 5** go by its number now: `publish.mjs LIVE shop 5 --percent 100`.
+- **The next version is for all again,** also for app 2.1. Try it there. `--back` takes the line for app 2.1 away.
+- **No plugin at all for one app** is not in the kit: `--off` is for everybody.
+
 ## What can go wrong
 
 Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) does it again in half a minute, on .NET with a stand-in for Unity. A Moto and an iPad [ran the kit too](research/2026-12-28-the-last-run-on-two-devices.md), all 18 steps right.
@@ -129,6 +150,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | The disk is full | the plugin all the same, loaded at each start | a warning in the Console | nothing |
 | A file that your key did not sign | the version before | a report `Malformed, the module is not signed` | find out who put it there |
 | An app of three years ago gets a plugin for the new one | the version before. The new one is not even downloaded | nothing: it is no failure | [nothing, or a folder for each app](#apps-of-different-ages) |
+| It breaks in one version of your app, or on iOS alone | the version that you give these phones | reports that name the app and the phone | [a version for them](#only-one-app-breaks) |
 | The clock of the player is wrong | nothing: the kit uses it for the three reports of a day only | | |
 | A bad version is live | has it until the game looks again | your support | `{"off":true}`, then `--back`, and upload |
 

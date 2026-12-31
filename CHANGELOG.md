@@ -22,6 +22,7 @@ There is no release yet. The first one will have:
 - [A page](tools/page/README.md) on which anybody tries a script or a plugin in the browser, with the event panel in the same folder. `tools/run` also writes lists and objects that a script gives.
 - `Save()` asks for the room of the state once. It took up to five times as much before: 83 MB for a state of 17.
 - `Seed` and `Clock` of `ScriptHost`, and `Seed` of the scripts of events: with the same two, the same calls and the same answers a script does the same again. [So a server can check what a player did](docs/script-host.md#run-it-again-on-a-server).
+- The plan of [a live game](docs/live-game.md#only-one-app-breaks) can give one version of your app, one system, or phones with a word of your own another version of a plugin: `publish.mjs LIVE shop 6 old.wasm --only app-2.1`. The reports said which app breaks, and nobody could act on it.
 - What time it is where the player is: `MinutesFromUtc` in the sample `Phone.cs` for plugins and scripts, and `facts().minutesFromUtc` for events. `Date` of a script stays UTC, on a phone and on a server.
 - A number that is none is the text `nan` in Lua on each device. A PC wrote `-nan` for `0/0` and a phone `nan`, so a server that compared the two texts found a difference.
 - `Begin` of the Unity component runs a call over many frames and gives the result to a function. No coroutine is needed, which Unity would end with its object.
