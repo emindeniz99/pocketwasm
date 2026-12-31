@@ -25,10 +25,7 @@
 <script>
 const at = id => document.getElementById(id), code = at("code"), message = at("message");
 const texts = {}, own = {};      // of each game: the text now, and as it came
-// In a frame of a page from the same server that page has the editor, and this one shows the game alone.
-const isFramed = parent !== window && (() => { try { return parent.location.origin === location.origin; } catch { return false; } })();
-if (isFramed) document.body.className = "framed";
-let unity, game, timer, wrongLine = 0, next = 1, isSending = false;
+let unity, game, timer, wrongLine = 0, next = 1;
 const asked = new Map();
 
 // A command for the game, and what to do with its answer. Commands: ScriptGames.cs, class Command.
@@ -41,8 +38,6 @@ function ask(command, then) {
 function say(text, isError) {
   message.textContent = text;
   message.className = isError ? "error" : "";
-  // An error in the middle of the game. That of a script that was just sent comes with its answer.
-  if (isError && game && !isSending) tellPage(false, text);
   // "arena.js:12:5: ..." marks line 12.
   const place = isError && text.match(/\.(?:js|lua):(\d+)[: ]/);
   wrongLine = place ? Number(place[1]) : 0;
@@ -69,30 +64,8 @@ window.scriptGames = (kind, text) => {
 function send(isNew, then) {
   clearTimeout(timer);
   texts[game] = code.value;
-  isSending = true;       // the answer comes before SendMessage is back
   ask({ do: "script", name: game, code: code.value, on: isNew }, then);
-  isSending = false;
 }
-
-// ---- the page around the frame. It sends { pocketwasm: "script", language: "js" or "lua", text }, and hears { pocketwasm: "said", ok, error, line, column }. What is not known is null.
-
-function tellPage(ok, text) {
-  if (!isFramed) return;
-  const [, line, column] = (!ok && text.match(/\.(?:js|lua):(\d+)(?::(\d+))?:/)) || [];
-  parent.postMessage({ pocketwasm: "said", ok, error: ok ? null : text, line: line ? Number(line) : null, column: column ? Number(column) : null }, location.origin);
-}
-
-let early;                // came before the game was there
-addEventListener("message", e => {
-  if (!isFramed || e.origin !== location.origin || e.source !== parent || e.data?.pocketwasm !== "script") return;
-  if (!game) { early = e; return; }
-  const { language, text } = e.data, end = "." + language;
-  // The same name is a change, and the state stays.
-  const name = game.endsWith(end) ? game : Object.keys(texts).find(one => one.endsWith(end)) ?? "script" + end, isNew = name !== game;
-  game = name;
-  code.value = String(text);
-  send(isNew, answer => tellPage(answer.ok, answer.text));
-});
 
 function open(name) {
   game = name;
@@ -155,7 +128,6 @@ loader.onload = () => createUnityInstance(at("unity-canvas"), {
       at("tabs").append(tab);
     }
     open(Object.keys(texts)[0]);
-    if (early) dispatchEvent(new MessageEvent("message", early));
   });
 }, error => say(String(error), true));
 document.body.append(loader);

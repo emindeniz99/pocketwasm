@@ -19,10 +19,4 @@ footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: cente
 #message.error { color: var(--bad); }
 #time, label { color: var(--quiet); }
 @media (max-width: 760px) { body { grid-template: auto 55vh 38vh auto / 1fr; height: auto; } #paper { margin: 8px 14px 0; order: 1; } }
-/* In a frame of a page that has the editor. */
-.framed { grid-template: 1fr auto / 1fr; height: 100vh; }
-.framed header, .framed #paper { display: none; }
-.framed #screen { padding: 0; }
-.framed canvas { border-radius: 0; }
-.framed footer { grid-column: auto; min-height: 0; padding: 6px 10px; font-size: 13px; }
 select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }

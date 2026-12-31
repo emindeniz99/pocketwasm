@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the page on which visitors try PocketWasm, a folder of plain files for any web server, with the event panel in it. FOLDER of --game is a WebGL build with an index.html, and with script.js, the script that it begins with; without it the page has no tab for a game.
+// build.mjs [-o FOLDER] [--game FOLDER] [--aot]: makes the page on which visitors try PocketWasm, a folder of plain files for any web server, with the event panel in it. FOLDER of --game is a WebGL build with an index.html, such as that of the sample Script games; without it the page has no link to one.
 // Needs `pnpm install --frozen-lockfile` in ../scripts and in ../scripts/panel, and the SDK of .NET 10. --aot, for both engines: ../scripts/README.md says what it brings and needs.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -13,7 +13,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here
 const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, aot: { type: 'boolean' } } })
 const out = path.resolve(values.output), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
 if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
-if (values.game && !['index.html', 'script.js'].every(f => fs.existsSync(path.join(values.game, f)))) stop(`${values.game} needs an index.html and a script.js`)
+if (values.game && !fs.existsSync(path.join(values.game, 'index.html'))) stop(`${values.game} has no index.html`)
 const { build } = await import(path.join(panel, 'node_modules/esbuild/lib/main.js'))
 fs.mkdirSync(path.join(out, 'engines'), { recursive: true })
 
@@ -28,7 +28,7 @@ catch (e) { stop(e.message) }
 
 const examples = fs.readdirSync(path.join(here, 'examples')).sort().map(f => { const all = text(here, 'examples', f).trimEnd(); return { language: path.extname(f).slice(1), title: all.split('\n')[0].replace(/^(\/\/|--) /, ''), text: all } })
 const offered = text(here, 'engine/Game.cs')
-fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ steps: 20, examples, offered: offered.slice(offered.indexOf('[Guest')), game: values.game ? { script: text(values.game, 'script.js') } : null }))
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ steps: 20, examples, offered: offered.slice(offered.indexOf('[Guest')), games: !!values.game }))
 
 // The same files zipped are for servers that look for them. Pages of GitHub zips by itself.
 for (const f of fs.readdirSync(out, { recursive: true })) if (/\.(br|gz)$/.test(f) && !f.startsWith('game')) fs.rmSync(path.join(out, f))
