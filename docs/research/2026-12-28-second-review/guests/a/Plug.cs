@@ -1,4 +1,4 @@
-using System; using System.IO; using System.Text; using System.Collections.Generic; using WasmCore;
+using System; using System.IO; using System.Text; using System.Collections.Generic; using PocketWasm;
 static partial class P {
   static int E(int size){ switch(rnd.Next(12)){ case 0: return 0; case 1: return -1; case 2: return size; case 3: return size-rnd.Next(1,40); case 4: return int.MaxValue-rnd.Next(8); case 5: return int.MinValue+rnd.Next(8); case 6: return rnd.Next(64); case 7: return unchecked((int)0xFFFFFFF0)+rnd.Next(16); case 8: return rnd.Next(); default: return rnd.Next(size); } }
   public static void PlugFuzz(int seed, int n){

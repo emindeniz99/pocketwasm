@@ -4,9 +4,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using WasmCore;
+using PocketWasm;
 #if WASM_CONVERTED
-using WasmCore.Converted;
+using PocketWasm.Converted;
 #endif
 
 sealed class Mix

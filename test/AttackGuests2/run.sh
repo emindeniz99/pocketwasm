@@ -2,7 +2,7 @@
 # run.sh: the second attack on the bindings for guests, against known.txt. Brings its tools itself, each by its hash: test/Guests, test/AttackGuests.
 # ONLY: names, files, plug, js, lua, python, crowd, chaos, two, many, update, component, scene, money, accident, week, release, joined or partners. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$cache/attack-guests2"; mkdir -p "$out/modules" "$out/rust/src"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; out="$cache/attack-guests2"; mkdir -p "$out/modules" "$out/rust/src"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 . "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server" PYRIGHT="$tools/tools/pyright/package/index.js"
 want() { [ -z "${ONLY:-}" ] || [ "$ONLY" = "$1" ]; }
 build() { dotnet build "$here/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1" > "$out/$1.txt" || { grep -m 5 error "$out/$1.txt" | sort -u >&2; exit 1; }; }
@@ -71,7 +71,7 @@ if want week; then
   # Games and editors do not speak English: a comma for the decimal point, and a minus that no compiler knows.
   (cd "$files/a" && dotnet "$out/week/week.dll" "$out/modules" "$here/known.txt" tr-TR) > "$said/week-component" 2>&1 &
   (cd "$files/b" && dotnet "$out/money/money.dll" "$files" "$here/known.txt" week sv-SE) > "$said/week-events" 2>&1 &
-  "$here/week/generator.sh" "$out/money/WasmCore.Guests.Generator.dll" "$files/names" > "$said/week-generator" 2>&1 & wait
+  "$here/week/generator.sh" "$out/money/PocketWasm.Guests.Generator.dll" "$files/names" > "$said/week-generator" 2>&1 & wait
 fi
 if want release; then
   build money; files="$(mktemp -d "$out/release.XXXX")"; mkdir "$files/phone" "$files/team"; "$here/money/build.sh" "$files" "$out/modules" || exit 1
@@ -89,7 +89,7 @@ if want accident; then
   build accident; files="$(mktemp -d "$out/accident.XXXX")"; engines="$core/plugins/guests/engines"; guest() { dotnet "$out/accident/accident.dll" "$engines" "$here/known.txt" "$@"; }
   "$WASM_TOOLS" parse "$here/accident/holds.wat" -o "$files/holds.wasm"
   (dotnet "$out/accident/accident.dll" files "$files" && "$core/plugins/guests/kotlin.sh" "$files/kotlin.wasm" "$files"/{game,market,guest}.kt "$here/accident/plugin.kt" >&2; [ $? = 3 ] || guest kotlin "$files/kotlin.wasm" > "$said/accident-kotlin" 2>&1) &
-  ("$here/accident/versions.sh" "$files/versions" "$engines" "$out/accident" "$out/accident/WasmCore.Guests.Generator.dll" >&2; guest versions "$files/versions/said" > "$said/accident-versions" 2>&1) &
+  ("$here/accident/versions.sh" "$files/versions" "$engines" "$out/accident" "$out/accident/PocketWasm.Guests.Generator.dll" >&2; guest versions "$files/versions/said" > "$said/accident-versions" 2>&1) &
   guest numbers > "$said/accident-numbers" 2>&1 & guest dead > "$said/accident-dead" 2>&1 & guest holds "$files/holds.wasm" > "$said/accident-holds" 2>&1 & wait
 fi
 if want partners; then

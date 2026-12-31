@@ -1,7 +1,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 // What scripts may use of the game: the public members, and nothing else.
 [Guest("game")]

@@ -2,7 +2,7 @@
 // One run of this program is one frame, so all cases together have to fit into a page: run.sh gives each a page of its own.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {

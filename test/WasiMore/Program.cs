@@ -4,10 +4,10 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using WasmCore;
-using WasmCore.Components;
+using PocketWasm;
+using PocketWasm.Components;
 #if WASM_CONVERTED
-using WasmCore.Converted;
+using PocketWasm.Converted;
 #endif
 
 static class Program

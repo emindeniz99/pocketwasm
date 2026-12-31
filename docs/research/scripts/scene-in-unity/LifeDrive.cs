@@ -5,7 +5,7 @@ using System.Reflection;
 using UnityEngine;
 using UnityEngine.Networking;
 using UnityEngine.SceneManagement;
-using WasmCore;
+using PocketWasm;
 
 public class LifeDrive : MonoBehaviour
 {

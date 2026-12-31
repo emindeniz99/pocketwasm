@@ -13,7 +13,7 @@ if sys.argv[1:2] in (["-h"], ["-help"], ["--help"]):
 project = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 cache.mkdir(parents=True, exist_ok=True)
 named = sys.argv[sys.argv.index("-name") + 1] if "-name" in sys.argv else ""
 faults = [("nothing", None, "", "")]

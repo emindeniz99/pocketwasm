@@ -1,10 +1,10 @@
 # How right are scripts on the core?
 
-Asked on 2026-12-25: a game's team writes events in JavaScript, JZ 1.0.3 compiles them, WasmCore runs them. How often is the result wrong, and whose fault is it?
+Asked on 2026-12-25: a game's team writes events in JavaScript, JZ 1.0.3 compiles them, PocketWasm runs them. How often is the result wrong, and whose fault is it?
 
 ## How it was measured
 
-[conformance](../../conformance) puts WasmCore in the place of V8's `WebAssembly` object in Node 22.24: an add-on made of the core's sources by NativeAOT, with all ticks, and `webassembly.mjs` around it. JZ's test programs run unchanged. What fails runs once more on V8: a test that passes there is a fault of the core, or of the stand-in. The core is that of commit 6454eb9a, x64.
+[conformance](../../conformance) puts PocketWasm in the place of V8's `WebAssembly` object in Node 22.24: an add-on made of the core's sources by NativeAOT, with all ticks, and `webassembly.mjs` around it. JZ's test programs run unchanged. What fails runs once more on V8: a test that passes there is a fault of the core, or of the stand-in. The core is that of commit 6454eb9a, x64.
 
 `JZ=<JZ's repository at v1.0.3> node conformance/run.mjs own`, `262` or `builtins` repeats it. On four processors the language part of test262 takes 51 minutes, the builtins 11, and JZ's own tests about two and a half hours, because JZ compiles each test anew.
 

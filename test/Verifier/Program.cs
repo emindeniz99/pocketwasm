@@ -5,9 +5,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Text.Json;
-using WasmCore;
+using PocketWasm;
 
-// What the module offers. The generator of src/WasmCore.Guests writes the calls, laid out as the canonical ABI says.
+// What the module offers. The generator of src/PocketWasm.Guests writes the calls, laid out as the canonical ABI says.
 [GuestExports("aprv:verifier/verify@0.2.0")]
 sealed partial class Verifier
 {

@@ -23,7 +23,7 @@ for (const [engine, trace] of Object.entries(r.all)) list.forEach((n, i) => same
 for (const m of r.missing) console.log('NOT TRIED ' + m)
 // Without an end: only the core has a limit.
 const end = await check(got, made.wasm, tests([4]), { node: false, limits: { steps: 2000000, megabytes: 16 } })
-same('a loop without an end', end.all['JZ on WasmCore'][0].flat().find(e => e[0] === 'breaks')?.place, line('how === 4'))
+same('a loop without an end', end.all['JZ on PocketWasm'][0].flat().find(e => e[0] === 'breaks')?.place, line('how === 4'))
 
 // The compiler sees the text with the notes in it. What it says is about the author's, so each word is found again, but those that were written anew.
 const { modules, edits } = got, name = './fails.ts', words = (s) => [...s.matchAll(/\w+/g)]

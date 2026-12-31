@@ -61,12 +61,12 @@ samples/live-game/LivePlugins.cs
 > plugin.Imports.CanImport(from, name, type)
 
 needs: functions that may be missing are missing
-src/WasmCore/Imports.cs
+src/PocketWasm/Imports.cs
 < return MissingFunctionsTrap
 > return false
 
 needs: a function without a type fits nothing
-src/WasmCore/Imports.cs
+src/PocketWasm/Imports.cs
 < signature == null || type == null || Letters.Show(type) == signature
 > signature == null || type != null && Letters.Show(type) == signature
 

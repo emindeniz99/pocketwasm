@@ -1,6 +1,6 @@
 // Classes for guests in an assembly of their own, as an asmdef of Unity makes one.
 using System.Collections.Generic;
-using WasmCore;
+using PocketWasm;
 
 [assembly: System.Runtime.CompilerServices.InternalsVisibleTo("two")]
 

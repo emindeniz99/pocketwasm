@@ -10,10 +10,10 @@ It interprets, so it is for events, rules and small work in a frame, not for hea
 Each release will have the package as a zip to unpack into the folder `Packages` of your project. There is no release yet. Until then one command in a clone of the repository writes the package there, on Windows, a Mac or Linux. It needs [Node](https://nodejs.org) 18 or later and nothing else. Close Unity first, and write the path of your project in place of `MyGame`:
 
 ```sh
-node unity/stage.mjs MyGame/Packages/com.emindeniz99.csharp-wasm-core
+node unity/stage.mjs MyGame/Packages/com.emindeniz99.pocketwasm
 ```
 
-`Packages/com.emindeniz99.csharp-wasm-core/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. The same command replaces it with a newer one: [what to look at then](../docs/new-version.md#you-update-this-package).
+`Packages/com.emindeniz99.pocketwasm/package.json` is in your project then. Open the project again: *Project Settings* has a page *WebAssembly*. The same command replaces it with a newer one: [what to look at then](../docs/new-version.md#you-update-this-package).
 
 *Window > Package Manager > In Project > WebAssembly > Samples* has seven samples. In newer versions, such as 6000.3, the Package Manager is below *Window > Package Management*. Import one, add its component to an empty object and press Play:
 

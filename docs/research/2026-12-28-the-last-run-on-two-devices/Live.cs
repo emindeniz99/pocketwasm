@@ -5,8 +5,8 @@ using System.Collections;
 using System.IO;
 using LiveGame;
 using UnityEngine;
-using WasmCore;
-using WasmCore.Samples;
+using PocketWasm;
+using PocketWasm.Samples;
 
 public sealed class Live : MonoBehaviour
 {

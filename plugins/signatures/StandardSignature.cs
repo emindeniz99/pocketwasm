@@ -4,12 +4,12 @@ using System.Text;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore
+namespace PocketWasm
 {
     /// <summary>
     /// Which files a game takes that are signed in the format of github.com/WebAssembly/tool-conventions, Signatures.md, as wasmsign2 0.3 and sign.mjs beside this file write it. The signature is the first section, so other tools can check the same file.

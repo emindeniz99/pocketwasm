@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""browser.py [random COUNT [SEED]] [-only PART] [-name TEXT]: plants faults in copies of src/WasmCore/Counter.cs and Glue.cs, which let a browser run modules, and looks whether test/Browser/run.sh notices them.
+"""browser.py [random COUNT [SEED]] [-only PART] [-name TEXT]: plants faults in copies of src/PocketWasm/Counter.cs and Glue.cs, which let a browser run modules, and looks whether test/Browser/run.sh notices them.
 
 Without "random": the faults of faults-browser.txt, all of which have to be noticed; ends with 1 when one gets through. Some minutes.
 random COUNT: so many small changes at places chosen by SEED. It prints those that nobody noticed: some change nothing that can be seen, such as what a step costs, the others show what no test covers.
@@ -19,11 +19,11 @@ here = Path(__file__).resolve().parent
 project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 sdk = Path(os.path.realpath(shutil.which("dotnet"))).parent
 csc = sorted(sdk.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(sdk.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
-CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}
+CORE = {f.name: f.read_text() for f in sorted((project / "src/PocketWasm").glob("*.cs"))}
 SETTINGS = '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}'
 
 

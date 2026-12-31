@@ -9,12 +9,12 @@ main="$here/Deep.cs"; [ "$1" != steps ] || main="$here/Steps.cs"
 if [ "$1" = mono ]; then
   library=/usr/lib/mono/4.5; sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
   # Without ENABLE_MONO, which Unity sets, the core does not know that it is on Mono.
-  dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll "$(generator)" "-out:$work/app.exe" "$project"/src/WasmCore/*.cs "$project"/src/WasmCore.Guests/*.cs "$main"
+  dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll "$(generator)" "-out:$work/app.exe" "$project"/src/PocketWasm/*.cs "$project"/src/PocketWasm.Guests/*.cs "$main"
   run=(mono "$work/app.exe")
 else
   cat > "$work/app.csproj" <<P
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>$ticks</DefineConstants></PropertyGroup>
-<ItemGroup><Compile Include="$project/src/WasmCore/*.cs;$project/src/WasmCore.Guests/*.cs;$main" /><ProjectReference Include="$project/src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" /></ItemGroup></Project>
+<ItemGroup><Compile Include="$project/src/PocketWasm/*.cs;$project/src/PocketWasm.Guests/*.cs;$main" /><ProjectReference Include="$project/src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" /></ItemGroup></Project>
 P
   dotnet build "$work" -c Release -v q -nologo -clp:NoSummary -o "$work/out" > "$work/log" || { grep -m 5 error "$work/log"; exit 1; }; run=(dotnet "$work/out/app.dll")
 fi

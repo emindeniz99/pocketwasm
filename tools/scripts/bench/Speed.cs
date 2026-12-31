@@ -4,8 +4,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 static class Program
 {

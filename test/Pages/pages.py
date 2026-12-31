@@ -27,7 +27,7 @@ root = os.path.dirname(os.path.dirname(here))
 os.chdir(root)
 # Who copies a line of a page has no such folder: test/check.sh.
 os.environ.pop("WASM_OBJ", None)
-cache = os.environ.get("TESTS", os.path.expanduser("~/.cache/csharp-wasm-core-tests"))
+cache = os.environ.get("TESTS", os.path.expanduser("~/.cache/pocketwasm-tests"))
 os.makedirs(cache, exist_ok=True)
 out = tempfile.mkdtemp(prefix="pages.", dir=cache)
 only = sys.argv[1] if len(sys.argv) > 1 else ""
@@ -159,7 +159,7 @@ if only in "lower":
     walk("tools/lower/README.md", place("lower"))
 if only in "unity":
     folder = place("unity/MyGame")
-    package = os.path.join(folder, "Packages/com.emindeniz99.csharp-wasm-core")
+    package = os.path.join(folder, "Packages/com.emindeniz99.pocketwasm")
     r = run(["node", "unity/stage.mjs", package])
     tell("unity/stage.mjs", None if r.returncode == 0 else r.stdout[-800:])
     os.makedirs(os.path.join(folder, "Assets"))
@@ -205,7 +205,7 @@ if not only:
         ["clang", "--target=wasm32", "-O1", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/plugin.wasm"],
         ["clang", "--target=wasm32", "-O1", "-DLATER", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/later.wasm"],
         ["clang", "--target=wasm32", "-O1", "-DGUEST", "-ffreestanding", "-nostdlib", "-Wl,--no-entry", "test/Pages/plugin.c", "-o", f"{folder}/guest.wasm"],
-        ["dotnet", "build", "src/WasmCore.Guests/Generator", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/generator"],
+        ["dotnet", "build", "src/PocketWasm.Guests/Generator", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/generator"],
         ["plugins/guests/build.sh", "lua", f"{folder}/lua.wasm"],
         ["clang", "--target=wasm32", "-O1", "-nostdlib", "-Wl,--no-entry", f"{folder}/stacks.c", "-o", f"{folder}/stacks.wasm"],
         ["dotnet", "build", "tools/to-csharp", "-c", "Release", "-v", "q", "-nologo", "-o", f"{folder}/to-csharp"],

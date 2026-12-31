@@ -1,4 +1,4 @@
-# csharp-wasm-core
+# PocketWasm
 
 **New events, rules and plugins for a game that players have already.** The game downloads a small file and runs it, on iPhones too, without a new version of the app.
 
@@ -27,11 +27,11 @@ Such a file is a program in WebAssembly and ends in `.wasm`. Compilers of Rust, 
 **See it in a minute.** You need the [.NET SDK 10](https://dotnet.microsoft.com/download) and no Unity:
 
 ```sh
-git clone https://github.com/emindeniz99/csharp-wasm-core
+git clone https://github.com/emindeniz99/pocketwasm
 ```
 
 ```sh run
-dotnet run -c Release --project csharp-wasm-core/samples/try
+dotnet run -c Release --project pocketwasm/samples/try
 ```
 
 A plugin in C fills a chest, a script in JavaScript asks the player and sells a potion, an event of 513 bytes chooses an offer for three players, and the engine stops a plugin that never ends:

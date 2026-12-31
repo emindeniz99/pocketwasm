@@ -3,7 +3,7 @@
 # Covers: the MCP server for an AI and the compilers check.mjs/build.mjs (checks.mjs); the preview sandbox of the panel in Chromium (sandbox.mjs); to-csharp on 1,000 modules whose names a stranger chose.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; export NODE_NO_WARNINGS=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
-cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/tools"; mkdir -p "$cache"; code=0
+cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/tools"; mkdir -p "$cache"; code=0
 log="$cache/log.txt"; : > "$log"
 say() { tee -a "$log"; }
 [ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2

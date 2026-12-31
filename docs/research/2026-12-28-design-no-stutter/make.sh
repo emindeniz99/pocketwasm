@@ -16,13 +16,13 @@ pc)
   csc "$dll" -target:library "-out:$dll/UnityEngine.CoreModule.dll" "$project/unity/Check/UnityStub.cs"
   echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("app")]' > "$work/friend.cs"
   # shellcheck disable=SC2046 # one argument per file
-  csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.Unity.dll" "$work/friend.cs" $(sources "$work/package/Components")
+  csc "$dll" -target:library "-define:$ticks" "-out:$dll/PocketWasm.Unity.dll" "$work/friend.cs" $(sources "$work/package/Components")
   { echo "-define:FRAMES_PC;$ticks"; generator; echo "$here/Frames.cs"; echo "$here/Pc.cs"; } > "$work/app.rsp"
   app="$(il2cpp frames "$dll" "@$work/app.rsp" Minimal)"; cp -r "$app/Data" "$work/"; cd "$work"; "$app/app" "$engines" "$here" ;;
 *)
   [ ! -e "$1" ] || { echo "$1 is there already" >&2; exit 1; }
   mkdir -p "$1/Assets/Editor" "$1/Assets/Resources" "$1/Packages"; g="$(cd "$1" && pwd)"
-  node "$project/unity/stage.mjs" "$g/Packages/com.emindeniz99.csharp-wasm-core" > /dev/null
+  node "$project/unity/stage.mjs" "$g/Packages/com.emindeniz99.pocketwasm" > /dev/null
   cp "$here/Frames.cs" "$g/Assets/"; cp "$here/FramesEditor.cs" "$g/Assets/Editor/"; cp "$engines"/{quickjs,lua}.wasm "$g/Assets/Resources/"
   for one in first.js first.lua; do cp "$here/$one" "$g/Assets/Resources/$one.txt"; done
   echo '{ "dependencies": { "com.unity.modules.imgui": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0", "com.unity.modules.jsonserialize": "1.0.0" } }' > "$g/Packages/manifest.json"

@@ -4,8 +4,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using WasmCore;
-using WasmCore.Samples;
+using PocketWasm;
+using PocketWasm.Samples;
 
 /// <summary>What a game would need to do it on the device: 60 lines, and started.wasm.</summary>
 sealed class Tool

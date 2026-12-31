@@ -6,9 +6,9 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 #if QUICK
-using WasmCore.Samples;
+using PocketWasm.Samples;
 #endif
 
 #if HOST

@@ -3,7 +3,7 @@
 # IL2CPP=1: as a program of Unity's il2cpp for x64 with -O3. WASMTIME: the program of that name, to compare. CORE: another checkout to take the core from.
 # Needs clang with lld, and what test/Languages/run.sh csharp tinygo made and brought; python needs python3 with venv for componentize-py (50 MB). What a tool cannot build is NOT TRIED, with the reason.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; C="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/languages"; words="$here/../Languages/programs"
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; C="${TESTS:-$HOME/.cache/pocketwasm-tests}/languages"; words="$here/../Languages/programs"
 export PATH="$C/tools/wasm-tools/wasm-tools-1.264.0-x86_64-linux:$PATH"; K="$(mktemp -d "$C/work/components.XXXX")"
 "$core/plugins/components/build.sh" wasi2 "$K/wasi2.wasm"
 csharp() { [ -f "$C/work/csharp/out/words.wasm" ] || { echo "run test/Languages/run.sh csharp first"; return 1; }; cp "$C/work/csharp/out/words.wasm" "$K/csharp.wasm"; }

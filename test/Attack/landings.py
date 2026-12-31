@@ -3,7 +3,7 @@
 The core has nothing for it: the lines go into a copy of its source, and this stops when one of the places is another one now. --plant: with one of the faults below, to see that it finds them. --names: those of the faults. --tiny: with the parts of Tiny only, and then the program is always landings."""
 import os, shutil, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
-CORE = os.path.join(HERE, "..", "..", "src", "WasmCore")
+CORE = os.path.join(HERE, "..", "..", "src", "PocketWasm")
 sys.path.insert(0, os.path.join(HERE, "..", "..", "tools"))
 from find_code import replace  # noqa: E402
 LINES = [
@@ -39,7 +39,7 @@ while args and args[0].startswith("--"):
         tiny, args = True, args[1:]
     else:
         plant, args = args[1], args[2:]
-cache = os.environ.get("ATTACK") or os.path.join(os.environ.get("TESTS") or os.path.expanduser("~/.cache/csharp-wasm-core-tests"), "attack")
+cache = os.environ.get("ATTACK") or os.path.join(os.environ.get("TESTS") or os.path.expanduser("~/.cache/pocketwasm-tests"), "attack")
 src = os.path.join(cache, "landings-" + (plant or "core") + ("-tiny" if tiny else ""))
 shutil.copytree(CORE, src, dirs_exist_ok=True, ignore=shutil.ignore_patterns("bin", "obj"))
 shutil.copy(os.path.join(HERE, "landings", "Landings.cs"), src)

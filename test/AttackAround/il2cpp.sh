@@ -9,16 +9,16 @@ ulimit -s "${STACK:-8192}"; code=0; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; 
 ticks="$(sed -n 's/.*UNITY_2022_3_OR_NEWER;\(.*\)<.DefineConstants>.*/\1/p' "$bin/around/around.csproj")"
 program() { # NAME, sources of the library, then --, and sources of the program: prints its folder
   local name=$1 library=(); shift; while [ "$1" != -- ]; do library+=("$1"); shift; done; shift; mkdir -p "$dll/$name"; echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("app")]' > "$dll/friend.cs"
-  csc "$dll/$name" -target:library "-define:$ticks;WASM_COMPONENTS" "-out:$dll/$name/WasmCore.dll" "$dll/friend.cs" "${library[@]}" >&2 || return 1
+  csc "$dll/$name" -target:library "-define:$ticks;WASM_COMPONENTS" "-out:$dll/$name/PocketWasm.dll" "$dll/friend.cs" "${library[@]}" >&2 || return 1
   printf '%s\n' "-define:IL2CPP;UNITY_2022_3_OR_NEWER;WASM_COMPONENTS;$ticks" "$@" > "$dll/$name.rsp"; il2cpp "around-$name" "$dll/$name" "@$dll/$name.rsp" Minimal
 }
 shopt -s nullglob
 for part in "$@"; do
   case $part in
-    host) app="$(program host "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$core/unity/Components/WasmFile.cs" "$core"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$here"/{Tests,HostStub,HostPart}.cs)" || { code=1; continue; }; mkdir "$out/host"; arguments=("$here/known.txt" "$bin/host" "$out/host") ;;
-    comp*) [ -d "$core/src/WasmCore.Components" ] || { echo "NOT TRIED: comp, for this core has no components"; continue; }
-      app="$(program comp "$core"/src/WasmCore/*.cs "$core"/src/WasmCore.Components/*.cs -- "$here"/{Tests,CompPart}.cs)" || { code=1; continue; }; arguments=("$here/known.txt" "$bin/components"); [ "$part" = comp ] || arguments+=("${part#comp:}") ;;
-    *) app="$(program around "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs -- "$here"/{Tests,Around,LoaderPart,StatesPart,ScriptsPart,FilesPart,CutPart}.cs "$here/../Wasi/Raw.cs")" || { code=1; continue; }
+    host) app="$(program host "$core"/src/PocketWasm/*.cs "$core"/tools/scripts/csharp/*.cs -- "$core/unity/Components/WasmFile.cs" "$core"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$here"/{Tests,HostStub,HostPart}.cs)" || { code=1; continue; }; mkdir "$out/host"; arguments=("$here/known.txt" "$bin/host" "$out/host") ;;
+    comp*) [ -d "$core/src/PocketWasm.Components" ] || { echo "NOT TRIED: comp, for this core has no components"; continue; }
+      app="$(program comp "$core"/src/PocketWasm/*.cs "$core"/src/PocketWasm.Components/*.cs -- "$here"/{Tests,CompPart}.cs)" || { code=1; continue; }; arguments=("$here/known.txt" "$bin/components"); [ "$part" = comp ] || arguments+=("${part#comp:}") ;;
+    *) app="$(program around "$core"/src/PocketWasm/*.cs "$core"/tools/scripts/csharp/*.cs -- "$here"/{Tests,Around,LoaderPart,StatesPart,ScriptsPart,FilesPart,CutPart}.cs "$here/../Wasi/Raw.cs")" || { code=1; continue; }
       arguments=("$part" "$here/known.txt" "$bin/modules"); [ "$part" != loader ] || arguments=(loader "$here/known.txt"); [ "$part" != states ] || arguments+=(1 "${COUNT:-3000}") ;;
   esac
   run "$app" "${arguments[@]}" > "$out/$part.txt" 2>&1 || { code=1; echo "FAILED $part: $?"; }; echo "== $part"; cut -c1-400 "$out/$part.txt"

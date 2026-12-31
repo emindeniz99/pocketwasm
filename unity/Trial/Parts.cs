@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using UnityEngine.Diagnostics;
-using WasmCore;
+using PocketWasm;
 
 namespace WasmTrial
 {

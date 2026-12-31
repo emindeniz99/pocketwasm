@@ -6,13 +6,13 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using PocketWasm;
+using PocketWasm.Editor;
+using PocketWasm.Samples;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
-using WasmCore.Editor;
-using WasmCore.Samples;
 using Debug = UnityEngine.Debug;
 
 static class Program
@@ -217,7 +217,7 @@ static class Program
         string package = Path.GetFullPath(a[0]);
         modules = Path.GetFullPath(a[1]);
         // The package as a project has it.
-        string inProject = "Packages/com.emindeniz99.csharp-wasm-core/Engines";
+        string inProject = "Packages/com.emindeniz99.pocketwasm/Engines";
         Directory.CreateDirectory(inProject);
         foreach (string file in Directory.GetFiles(Path.Combine(package, "Engines"), "*.wasm"))
             File.Copy(file, Path.Combine(inProject, Path.GetFileName(file)), true);
@@ -1776,7 +1776,7 @@ static class Program
         // An import in the editor puts other bytes into the same object. Who runs stays with the old ones.
         a = Copy("");
         Frames(1);
-        WasmCore.Module old = a.Instance.Module;
+        PocketWasm.Module old = a.Instance.Module;
         file.bytes = Asset("newer").bytes;
         b = Copy("");
         Frames(1);
@@ -2702,8 +2702,8 @@ static class Program
     {
         Is(
             "the ticks and the version of the package are known to Unity",
-            AssetDatabase.Known["WasmCore/ticks"],
-            WasmSettings.Compiled + typeof(WasmCore.Module).Module.ModuleVersionId + ""
+            AssetDatabase.Known["PocketWasm/ticks"],
+            WasmSettings.Compiled + typeof(PocketWasm.Module).Module.ModuleVersionId + ""
         );
         WasmFile file = Asset("test");
         Is(
@@ -3082,7 +3082,7 @@ static class Program
                 sample.Script = script;
 #if !UNITY_EDITOR
             // What the scene has from the editor.
-            sample.Engine = (WasmFile)Import("Packages/com.emindeniz99.csharp-wasm-core/Engines/quickjs.wasm");
+            sample.Engine = (WasmFile)Import("Packages/com.emindeniz99.pocketwasm/Engines/quickjs.wasm");
 #endif
             Frames(3);
             string all = Lines();

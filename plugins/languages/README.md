@@ -2,7 +2,7 @@
 
 Most languages make programs for WASI, and those run with the class `Wasi` or [plugins/wasi](../wasi/README.md) and nothing from here. Some want functions of their own, because they were made for JavaScript. **Will the plugin come after the release, from a server?** Then [put these functions into the plugin](#a-plugin-that-needs-no-c-from-here), and your app needs no file from here.
 
-Each file here gives them to one language. Copy those that your game needs, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) with them, once: [why](../../unity/settings.md#webgl). Nothing in `src` knows them.
+Each file here gives them to one language. Copy those that your game needs, and in Unity [Checks.cs](../../src/PocketWasm/Checks.cs) with them, once: [why](../../unity/settings.md#webgl). Nothing in `src` knows them.
 
 | File | For | With |
 |---|---|---|

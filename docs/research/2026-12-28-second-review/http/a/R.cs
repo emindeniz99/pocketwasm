@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   // As WasmBehaviour with its defaults and no server in the list: 20 million steps for a frame, Refused writes a warning.
   static void NoServers() {

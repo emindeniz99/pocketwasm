@@ -31,7 +31,7 @@ using System.Collections;
 using System.IO;
 using EventSample;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 public class LiveEvent : MonoBehaviour
 {

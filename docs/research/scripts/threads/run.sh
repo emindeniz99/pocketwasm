@@ -7,7 +7,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; cache="${CACHE:-$HOME/.cache/npm-threads}
 [ -f "$cache/needs.txt" ] || python3 "$here/fetch.py"
 build() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$1\"" "-p:Core=$core" "-p:BaseIntermediateOutputPath=$cache/obj-$2/" -o "$cache/$2" > "$cache/build.txt" || { grep -m 5 error "$cache/build.txt"; exit 1; }; }
 # Those with exceptions from before 3.0 too go through Binaryen first. OPT: its wasm-opt, which test/Languages/run.sh downloads.
-opt="${OPT:-$(find "${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/languages/tools/binaryen" -path '*/bin/wasm-opt' | tail -1)}"; mkdir -p "$cache/translated"
+opt="${OPT:-$(find "${TESTS:-$HOME/.cache/pocketwasm-tests}/languages/tools/binaryen" -path '*/bin/wasm-opt' | tail -1)}"; mkdir -p "$cache/translated"
 grep -P '^threads\+old' "$cache/needs.txt" | while IFS=$'\t' read -r _ package file _; do
   name="${package//\//_}_${file//\//_}"; [ -f "$cache/translated/$name" ] || "$opt" -all --disable-compact-imports --translate-to-exnref "$cache/files/$name" -o "$cache/translated/$name"
 done

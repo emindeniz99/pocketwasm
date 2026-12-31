@@ -353,7 +353,7 @@ class Program:
             return V(32, 0)
         if type in ("System.Single", "System.Double"):
             return F(32 if type == "System.Single" else 64, 0)
-        if type == "WasmCore.Ins" or type.startswith(("System.Span`1", "System.ReadOnlySpan`1")):
+        if type == "PocketWasm.Ins" or type.startswith(("System.Span`1", "System.ReadOnlySpan`1")):
             return St(type)
         return None
 
@@ -504,7 +504,7 @@ class Program:
                 push(answer(question(ctx, op[1:3], a, b, op.endswith(".un"))))
             elif op in ARITHMETIC:
                 b, a = pop(), pop()
-                push(product(ctx, a, b) if op == "mul" and a.__class__ is V and name.startswith("WasmCore.Store::Run(") else arithmetic(ctx, op, a, b))
+                push(product(ctx, a, b) if op == "mul" and a.__class__ is V and name.startswith("PocketWasm.Store::Run(") else arithmetic(ctx, op, a, b))
             elif op == "neg":
                 a = pop()
                 push(F(a.w, bv(a) ^ (1 << a.w - 1)) if isinstance(a, F) else V(a.w, -a.v))

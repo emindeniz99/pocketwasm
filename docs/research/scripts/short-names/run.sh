@@ -10,8 +10,8 @@ dotnet build "$tool" -c Release -v q -nologo -clp:NoSummary -o "$tool/out"
 for level in Experimental Minimal; do
   sizes=(); for kind in empty long short; do
     dll="$(mktemp -d "$BENCH/build/dll.XXXX")"
-    if [ $kind = empty ]; then csc "$dll" -target:library "-out:$dll/WasmCore.dll" "$bench/programs/Empty.cs"; else library "$dll" "$ticks"; fi
-    [ $kind != short ] || { dotnet "$tool/out/names.dll" "$dll/WasmCore.dll" "$tool/short.dll"; cp "$tool/short.dll" "$dll/WasmCore.dll"; }
+    if [ $kind = empty ]; then csc "$dll" -target:library "-out:$dll/PocketWasm.dll" "$bench/programs/Empty.cs"; else library "$dll" "$ticks"; fi
+    [ $kind != short ] || { dotnet "$tool/out/names.dll" "$dll/PocketWasm.dll" "$tool/short.dll"; cp "$tool/short.dll" "$dll/PocketWasm.dll"; }
     { echo "-define:NONE;$ticks"; echo "$bench/programs/Size.cs"; } > "$dll/main.rsp"
     read -r code metadata zipped zipped_metadata <<< "$(size_of "$(il2cpp size "$dll" "@$dll/main.rsp" $level)")"; sizes+=($((zipped + zipped_metadata)) "$zipped_metadata")
   done

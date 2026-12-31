@@ -54,7 +54,7 @@ A plugin in Kotlin or Dart does not do this by itself: its objects lie in one ar
 
 ## The repair
 
-`src/WasmCore/Garbage.cs`, for WebGL only. When C# calls into a module, the store remembers what C# uses. Before each function of C#, and wherever the main loop drops something (exceptions, tables, stacks, a memory without pieces), it looks again. **More than 256 MB beside what the store counts ends the call in a `Limit`.** A paused call begins anew with each part, for between them the collector had its time.
+`src/PocketWasm/Garbage.cs`, for WebGL only. When C# calls into a module, the store remembers what C# uses. Before each function of C#, and wherever the main loop drops something (exceptions, tables, stacks, a memory without pieces), it looks again. **More than 256 MB beside what the store counts ends the call in a `Limit`.** A paused call begins anew with each part, for between them the collector had its time.
 
 - It looks at the real number of `GC.GetTotalMemory`, so the garbage of the game's own functions is in it.
 - **The price:** the look takes 1 to 7 ns. A call of a function of C# takes 42 ns in `jsc` and 54 in Chromium, before and after. One that reads a short text takes 175 in `jsc`, before 165, and 182 in Chromium, before and after. The best of three.

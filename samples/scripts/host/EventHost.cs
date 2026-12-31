@@ -1,12 +1,12 @@
 // What a script can call, with a limit for each thing. Copy this folder into your game and change the rules, not the checks. game.d.ts tells the authors of events the same list.
 using System;
 using System.Collections.Generic;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif

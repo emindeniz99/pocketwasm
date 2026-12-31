@@ -4,17 +4,17 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 #if !WASM_COMPONENTS
-using WasmCore.Converted;
+using PocketWasm.Converted;
 #endif
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Components
+namespace PocketWasm.Components
 {
     /// <summary>The values of one program. They stay in memory: when <see cref="HasChanged"/>, keep <see cref="Save"/> where the game keeps the player's other things, once in a while and not for each change.</summary>
     public sealed class WasiValues

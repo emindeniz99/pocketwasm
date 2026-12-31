@@ -52,14 +52,14 @@ host	samples/scripts/host/EventHost.cs:1242:  +  ->  -  in: throw new ArgumentEx
 order	samples/scripts/host/DemoGame.cs:242:  +  ->  -  in: wrong = "goes to " + name + " " + data;
 host	samples/scripts/host/EventBlocks.cs:194: d ^= next; -> ; in: d ^= next;
 host	samples/scripts/host/EventHost.cs:721: false -> true in: return false;
-nobody	src/WasmCore/TwoPlaces.cs:49: ++ -> -- in: for (int i = 0; i < 2; i++)
+nobody	src/PocketWasm/TwoPlaces.cs:49: ++ -> -- in: for (int i = 0; i < 2; i++)
 host	samples/scripts/host/EventHost.cs:1281: Later(a[1], true); -> ; in: Later(a[1], true);
 host	samples/scripts/host/EventHost.cs:201: SecondsToPay = 30; -> ; in: SecondsToPay = 30;
 host	samples/scripts/host/EventOrder.cs:83:  &&  ->  ||  in: if (one?.kind != null && rules.MostOfKind.TryGetValue(one.kind, out int all))
 order	samples/scripts/host/UnityGame.cs:176: ); -> ; in: );
 nobody	samples/scripts/host/UnityGame.cs:226:  <  ->  <=  in: for (int i = 0; i < 5; i++)
 nobody	samples/scripts/host/EventHost.cs:1238: <= -> < in: c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || "/-_.?=&".IndexOf(c) >= 0;
-nobody	src/WasmCore/KeptFile.cs:32: 0 -> 1 in: version = mark = 0;
+nobody	src/PocketWasm/KeptFile.cs:32: 0 -> 1 in: version = mark = 0;
 around	a save that is not on the disk yet
 around	a save over the only good file
 around	a file is taken without its sum
@@ -82,21 +82,21 @@ nobody	samples/scripts/host/UnityGame.cs:15: true -> false in: [assembly: Unity.
 order	samples/scripts/host/DemoGame.cs:326:  +  ->  -  in: Debug.Log("plays " + animation);
 order	samples/scripts/host/DemoGame.cs:418: isRead = true; -> ; in: isRead = true;
 host	samples/scripts/host/EventHost.cs:1354:  -  ->  +  in: what = what.Substring(0, what.Length - 1);
-nobody	src/WasmCore/Loader.cs:93:  <  ->  <=  in: while (r.P < file.Length)
-around	src/WasmCore/Loader.cs:42: Fail.Argument("Windows keeps this name for a device"); -> ; in: Fail.Argument("Windows keeps this name for a device");
-nobody	src/WasmCore/KeptFile.cs:51:  >  ->  >=  in: if (bytes.Length > 0x7FFFFFC7 - More)
+nobody	src/PocketWasm/Loader.cs:93:  <  ->  <=  in: while (r.P < file.Length)
+around	src/PocketWasm/Loader.cs:42: Fail.Argument("Windows keeps this name for a device"); -> ; in: Fail.Argument("Windows keeps this name for a device");
+nobody	src/PocketWasm/KeptFile.cs:51:  >  ->  >=  in: if (bytes.Length > 0x7FFFFFC7 - More)
 nobody	samples/scripts/host/UnityStage.cs:79: ++ -> -- in: int mine = ++one.Moves;
 host	samples/scripts/host/EventStage.cs:115: == -> != in: return things.TryGetValue(id, out Thing now) && now == thing;
-around	src/WasmCore/KeptFile.cs:39: 4 -> 5 in: if (BitConverter.ToInt32(b, 0) != Sign || BitConverter.ToInt32(b, 4) != b.Length)
+around	src/PocketWasm/KeptFile.cs:39: 4 -> 5 in: if (BitConverter.ToInt32(b, 0) != Sign || BitConverter.ToInt32(b, 4) != b.Length)
 around	samples/scripts/host/DemoGame.cs:341: p.Parts.ForEach(Draw); -> ; in: p.Parts.ForEach(Draw);
 around	samples/scripts/host/UnityGame.cs:525: 16 -> 17 in: || Side(file, 16) > picturePixels
-around	src/WasmCore/KeptFile.cs:37:  +  ->  -  in: if (length < Head || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8))
+around	src/PocketWasm/KeptFile.cs:37:  +  ->  -  in: if (length < Head || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8))
 around	samples/scripts/host/DemoGame.cs:364: 0 -> 1 in: int open = Math.Max(0, Math.Min((int)p.value, p.Parts.Count - 1)),
 around	samples/scripts/host/UnityGame.cs:272: held[1]?.Dispose(); -> ; in: held[1]?.Dispose();
 world	samples/scripts/host/UnityEvents.cs:141: == -> != in: else if ((was == null || isLost || about.serial > was.About.serial) && about.IsOn(game.Now))
 host	what is on its way is not noted
 host	samples/scripts/host/EventViews.cs:156: != -> == in: while (i >= 0 && all[i].id != id)
-host	src/WasmCore/TwoPlaces.cs:108:  +  ->  -  in: KeptFile.Write(path + "." + place, version, mark, file);
+host	src/PocketWasm/TwoPlaces.cs:108:  +  ->  -  in: KeptFile.Write(path + "." + place, version, mark, file);
 host	samples/scripts/host/EventHost.cs:737: answers.Enqueue(one); -> ; in: answers.Enqueue(one);
 host	samples/scripts/host/EventHost.cs:1330: >= -> > in: if (!(price >= 0 && price <= 1000000000 && price == Math.Floor(price)))
 host	samples/scripts/host/EventHost.cs:1065: 1 -> 2 in: kept.ids[kept.ids.Length - 1] = id;

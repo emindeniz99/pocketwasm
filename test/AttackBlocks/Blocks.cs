@@ -5,9 +5,9 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using EventSample;
+using PocketWasm;
+using PocketWasm.Scripts;
 using UnityEngine;
-using WasmCore;
-using WasmCore.Scripts;
 
 static class Blocks
 {

@@ -1,8 +1,8 @@
 // An engine that sends bytes which are no values, or values that lie about their size: liar.wat. Each ends in an error for the script or in a WasmTrap, and C# makes nothing large for it.
 using System;
 using System.Collections.Generic;
-using WasmCore;
-using WasmCore.Generated;
+using PocketWasm;
+using PocketWasm.Generated;
 using static Tests.Checks;
 
 namespace Tests
@@ -97,7 +97,7 @@ namespace Tests
             kinds.Heroes.Add("Ada", new Hero { Name = "Ada" });
             var scripts = new ScriptHost { MaxBytes = 1 << 20, MaxObjects = 50 }.Add(kinds);
             scripts.Failed += e => { };
-            var engine = new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()));
+            var engine = new Instance(new PocketWasm.Module(file), scripts.AddTo(new Imports()));
             scripts.Start(engine);
             Function send = engine.Function("send");
             int members = ((IGuest)kinds).Type.Text.Split('\n').Length;
@@ -246,7 +246,7 @@ namespace Tests
         {
             ScriptHost scripts = new ScriptHost().Add(new Kinds());
             var store = new Store(new Limits { Fuel = 100000, Bytes = 1 << 20 });
-            scripts.Start(new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()), store));
+            scripts.Start(new Instance(new PocketWasm.Module(file), scripts.AddTo(new Imports()), store));
             string run(string script)
             {
                 try
@@ -299,7 +299,7 @@ namespace Tests
                 byte[] file = (byte[])liar.Clone();
                 file[After(file, names[i])] = liar[After(liar, names[k])];
                 var scripts = new ScriptHost().Add(new Kinds());
-                var engine = new Instance(new WasmCore.Module(file), scripts.AddTo(new Imports()));
+                var engine = new Instance(new PocketWasm.Module(file), scripts.AddTo(new Imports()));
                 engine.Call("sum", BitConverter.ToInt32(scripts.Beginning(), 0));
                 engine.Call("set", 4096, 8192);
                 engine.Memory.Write(4096, new byte[] { 2, 0, 0, 0, 0, 0 });
@@ -321,7 +321,7 @@ namespace Tests
             Traps(
                 TrapKind.Unlinkable,
                 "no memory",
-                () => one.Start(new Instance(new WasmCore.Module(mute), one.AddTo(new Imports()))),
+                () => one.Start(new Instance(new PocketWasm.Module(mute), one.AddTo(new Imports()))),
                 "an engine without a memory"
             );
         }
@@ -343,7 +343,7 @@ namespace Tests
         // An engine that asks the game while it forgets, or that ends in its start.
         public static void Starts(byte[] file)
         {
-            var module = new WasmCore.Module(file);
+            var module = new PocketWasm.Module(file);
             var kinds = new Kinds { Back = n => "nobody asks for this" };
             string[] lines = ((IGuest)kinds).Type.Text.Split('\n');
             foreach (bool isSame in new[] { true, false })

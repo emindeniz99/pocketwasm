@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 [InitializeOnLoad]
 public static class Walk
 {
-    const string Package = "com.emindeniz99.csharp-wasm-core", Scene = "Assets/Scenes/SampleScene.unity";
+    const string Package = "com.emindeniz99.pocketwasm", Scene = "Assets/Scenes/SampleScene.unity";
     static double until;
     static string Want { get { return SessionState.GetString("walk", ""); } set { SessionState.SetString("walk", value); } }
 
@@ -28,7 +28,7 @@ public static class Walk
 
     public static void Look()
     {
-        var page = (SettingsProvider)Find("WasmCore.Editor.WasmSettings")?.GetMethod("Page", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
+        var page = (SettingsProvider)Find("PocketWasm.Editor.WasmSettings")?.GetMethod("Page", BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, null);
         Say("the page in the project's settings: " + (page == null ? "none" : page.settingsPath + ", '" + page.label + "'"));
         Say("samples: " + string.Join(", ", UnityEditor.PackageManager.UI.Sample.FindByPackage(Package, null).Select(s => s.displayName)));
         Say("symbols: '" + PlayerSettings.GetScriptingDefineSymbols(NamedBuildTarget.FromBuildTargetGroup(EditorUserBuildSettings.selectedBuildTargetGroup)) + "'");
@@ -38,7 +38,7 @@ public static class Walk
     public static void Tick()
     {
         Look();
-        Type page = Find("WasmCore.Editor.WasmSettings");
+        Type page = Find("PocketWasm.Editor.WasmSettings");
         const BindingFlags all = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
         foreach (object part in (Array)page.GetField("Parts", all).GetValue(null))
             if ((string)part.GetType().GetField("Symbol").GetValue(part) == "WASM_GUESTS")
@@ -102,7 +102,7 @@ public static class Walk
         Directory.CreateDirectory("Guests");
         foreach (Assembly one in AppDomain.CurrentDomain.GetAssemblies())
         {
-            Type files = one.GetType("WasmCore.Generated.GuestFiles");
+            Type files = one.GetType("PocketWasm.Generated.GuestFiles");
             if (files != null) files.GetMethod("Write").Invoke(null, new object[] { "Guests" });
         }
         Say("files: " + string.Join(", ", Directory.GetFiles("Guests").Select(Path.GetFileName)));

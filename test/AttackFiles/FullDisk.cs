@@ -2,7 +2,7 @@
 // The first start fills the disk and ends there. The second one finds it full, goes on, and gives all of it back. Each step is said in a line.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class FullDisk
 {

@@ -9,7 +9,7 @@ static class Program
         if (a[0] == "files")
         {
 #if GUEST_FILES
-            WasmCore.Generated.GuestFiles.Write(a[1]);
+            PocketWasm.Generated.GuestFiles.Write(a[1]);
 #endif
             return 0;
         }

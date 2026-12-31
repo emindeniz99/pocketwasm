@@ -2,7 +2,7 @@
 # run.sh: one class of C# for every guest: plugins in Rust and C with what wit-bindgen makes of the generated .wit, one in Kotlin with the generated .kt, plain and through tools/lower, a guest that lies, and scripts in JavaScript, Lua and Python (python.sh). UPDATE=1 writes the folder expected anew.
 # OUT: the folder for it, a new one without it. FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown; brings wasi-sdk, wasm-tools and wit-bindgen, each by its hash.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="${OUT:-$(mktemp -d "$cache/guests.XXXX")}"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="${OUT:-$(mktemp -d "$cache/guests.XXXX")}"
 . "$here/../../plugins/guests/tools.sh"
 build() { dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; return 1; }; }
 if [ -z "${FILL:-}" ]; then
@@ -51,7 +51,7 @@ if [ -f "$out/kotlin.wasm" ]; then
   mkdir "$out/object"; dotnet "$out/given/given.dll" files "$out/object"; "$here/../../plugins/guests/kotlin.sh" "$out/given.wasm" "$out/object"/{object,guest}.kt "$here/programs/given.kt"; dotnet "$out/given/given.dll" "$out/given.wasm"
   # The lines for Kotlin on the page, and its class Market.
   mkdir "$out/lines"; awk -v to="$out/lines/" '/^```/ { if (on) { close(on); on = "" } else if ($0 == "```kotlin") on = to (++k) ".kt"; else if ($0 == "```csharp") on = to "c" (++c) ".txt"; next } on { print > on }' "$here/../../docs/compiled-plugins.md"
-  { printf 'using WasmCore;\nusing OneGame;\n'; cat "$(grep -l 'GuestExports("market")' "$out/lines"/c*.txt)"; } > "$out/lines/Market.cs"
+  { printf 'using PocketWasm;\nusing OneGame;\n'; cat "$(grep -l 'GuestExports("market")' "$out/lines"/c*.txt)"; } > "$out/lines/Market.cs"
   dotnet build "$here/page" -c Release -v q -nologo -clp:NoSummary "-p:Lines=$out/lines/Market.cs" -o "$out/page" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
   mkdir "$out/page-files"; dotnet "$out/page/page.dll" files "$out/page-files"
   for k in 1 2; do "$here/../../plugins/guests/kotlin.sh" "$out/page$k.wasm" "$out/page-files"/{game,market,guest}.kt "$out/lines/$k.kt"; done; dotnet "$out/page/page.dll" "$out/page1.wasm" "$out/page2.wasm" > "$out/page.txt" || { cat "$out/page.txt"; exit 1; }

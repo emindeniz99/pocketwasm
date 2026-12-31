@@ -1,7 +1,7 @@
 // One call, for count.sh: app MODULE FUNCTION NUMBER.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {

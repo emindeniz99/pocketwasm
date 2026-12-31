@@ -1,5 +1,5 @@
 using System;
-using WasmCore;
+using PocketWasm;
 
 static partial class Engine
 {

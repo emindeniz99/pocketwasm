@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
 using LiveGame;
-using WasmCore;
+using PocketWasm;
 
 static class RulesMarks
 {

@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.SceneManagement;
-using WasmCore;
+using PocketWasm;
 
 public sealed partial class Night
 {
@@ -116,7 +116,7 @@ public sealed partial class Night
                 b.FrameFunction = "frame";
                 return Component(b.gameObject);
             });
-            yield return Part("Orbit sample", 60, i => Component(new GameObject("Orbit", typeof(WasmCore.Samples.OrbitSample))));
+            yield return Part("Orbit sample", 60, i => Component(new GameObject("Orbit", typeof(PocketWasm.Samples.OrbitSample))));
             for (int e = 0; e < 5; e++)
             {
                 int which = e;
@@ -159,7 +159,7 @@ public sealed partial class Night
         services = Files();
         yield return Scene(i);
         if (without != "Orbit sample")
-            new GameObject("Orbit").AddComponent<WasmCore.Samples.OrbitSample>();
+            new GameObject("Orbit").AddComponent<PocketWasm.Samples.OrbitSample>();
         if (without != "component")
             WasmBehaviour.Create(new GameObject("Fly"), Resources.Load<WasmFile>("fly")).FrameFunction = "frame";
         yield return Frames(10);
@@ -197,7 +197,7 @@ public sealed partial class Night
         {
             Write("parts.tsv", "cube, round " + round);
             yield return Part("a scene", 200, i => ThenScene(null, i));
-            yield return Part("Orbit sample, then a scene", 200, i => ThenScene(new GameObject("Orbit", typeof(WasmCore.Samples.OrbitSample)), i));
+            yield return Part("Orbit sample, then a scene", 200, i => ThenScene(new GameObject("Orbit", typeof(PocketWasm.Samples.OrbitSample)), i));
             yield return Part("component with a plugin, then a scene", 200, i =>
             {
                 WasmBehaviour b = WasmBehaviour.Create(new GameObject("Fly"), Resources.Load<WasmFile>("fly"));

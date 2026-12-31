@@ -8,7 +8,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; mine="$(dirname "$here")"; project="$(cd "$mine/../.." && pwd)"
 how=$1 test=$2; shift 2
-cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; work="$(mktemp -d "$cache/to-csharp.XXXX")"
+cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; work="$(mktemp -d "$cache/to-csharp.XXXX")"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 ticks="WASM_COMPILED${TICKS:+;$TICKS}"
 # The compiler that dotnet leaves running must not keep the lock.
@@ -47,7 +47,7 @@ PY
     write "$work/lowered.wasm" "$work/Lowered.cs" -class Lowered | grep -q "^0 functions" || { echo "WRONG a module whose objects tools/lower translated becomes C#"; exit 1; }
     "$here/forge.py" "$work/limits.wasm" "$work/linked.wasm" "$work/forged.wasm" ;;
 esac
-mkdir "$work/src"; cp "$project"/src/WasmCore/*.cs "$work/src/"
+mkdir "$work/src"; cp "$project"/src/PocketWasm/*.cs "$work/src/"
 if [ "$test" = limits ]; then
   write "$work/limits.wasm" "$work/src/Whole.cs" -class Whole; write "${arguments[1]}" "$work/src/Plain.cs" -class Plain; write "$work/late.wasm" "$work/src/Late.cs" -class Late
   write "$work/limits.wasm" "$work/src/Second.cs" -class Second -only "$(seq -s, 0 2 80)"; write "$work/limits.wasm" "$work/src/Other.cs" -class Other -only "$(seq -s, 1 2 80)"
@@ -67,7 +67,7 @@ X
 else
   . "$project/bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"
   dll="$(mktemp -d "$BENCH/build/dll.XXXX")"
-  csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.dll" $(sources "$work/src") > "$work/build.txt" || { head -5 "$work/build.txt"; exit 1; }
+  csc "$dll" -target:library "-define:$ticks" "-out:$dll/PocketWasm.dll" $(sources "$work/src") > "$work/build.txt" || { head -5 "$work/build.txt"; exit 1; }
   printf '%s\n' "-define:$ticks" "$program" "$project/test/Slices.cs" "$project/test/Safety/Build.cs" > "$dll/files.rsp"
   app="$(il2cpp "to-csharp-$test" "$dll" "@$dll/files.rsp" Experimental)"; echo "$app"
   # What the main thread of iPhones has.

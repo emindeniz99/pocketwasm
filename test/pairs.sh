@@ -2,7 +2,7 @@
 # pairs.sh [NUMBER...]: builds of the core that have each two parts together, each one without the other, and neither, and in each of them the official tests, random modules against V8, both also in slices, and what test/Safety, test/Use, test/Stacks and the scripts of test/Guests ask, as far as the build has it. A module whose part is not there has to end with the name of the part.
 # The parts and what needs what are those of unity/Editor/WasmSettings.cs. The builds are the same each time. NUMBER: only these. LIST=1: only says what they have. JOBS: so many at a time, without it one for each core. Some six minutes with 4 cores.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; project="$here/.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/pairs.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; project="$here/.."; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/pairs.XXXX")"
 python3 - "$(python3 "$project/unity/parts.py" all)" "$(python3 "$project/unity/parts.py" rules)" > "$out/all" <<'P'
 import itertools, random, sys
 # What only Unity compiles is in unity/check.sh.
@@ -49,7 +49,7 @@ export NODE_NO_WARNINGS=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"
 for one in "$(find "$sdk/packs/Microsoft.NETCore.App.Ref" -type d -name net10.0 | sort -V | tail -1)"/*.dll; do echo "-r:$one"; done > "$out/references"
 for one in 3.0 own threads; do python3 "$here/Spec/prepare.py" $one; done
-dotnet build "$project/src/WasmCore.Guests/Generator" -c Release -v q -nologo -clp:NoSummary -o "$out/generator" > "$out/build.txt" || { cat "$out/build.txt"; exit 1; }
+dotnet build "$project/src/PocketWasm.Guests/Generator" -c Release -v q -nologo -clp:NoSummary -o "$out/generator" > "$out/build.txt" || { cat "$out/build.txt"; exit 1; }
 use="$(FILL=1 "$here/Use/run.sh")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 mkdir "$out/guests"; cp "$project"/plugins/guests/engines/*.wasm "$here"/Guests/script.* "$out/guests/"; sed -n '/^```lua/,/^```/{/^```/!p}' "$project/docs/lua.md" > "$out/guests/older.lua"; for one in partner changes; do wasm-tools parse "$here/Guests/$one.wat" -o "$out/guests/$one.wasm"; done
@@ -58,13 +58,13 @@ one() { # NUMBER TICK...
   local n="$1" at="$out/$1" ticks files code=0 name parts="" objects=""; shift; mkdir "$at"; ticks=" $* "; has() { [[ "$ticks" != *" WASM_NO_$1 "* ]]; }; is() { [[ "$ticks" == *" WASM_$1 "* ]]; }
   build() { dotnet "$csc" -shared -nologo -noconfig -optimize+ -langversion:9.0 -warn:0 "-define:$(IFS=';'; echo "$*");$defines" "@$out/references" "-out:$at/$name" "${files[@]}" > "$at/$name.txt" || { echo "WRONG build $n, $name does not compile: $(grep -m 3 error "$at/$name.txt")"; return 1; }; }
   echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("use")]' > "$at/Friends.cs"
-  name=WasmCore.dll defines="NET"; files=(-target:library "$at/Friends.cs" "$project"/src/WasmCore/*.cs); ! is GUESTS || files+=("$project"/src/WasmCore.Guests/*.cs); ! is COMPONENTS || files+=("$project"/src/WasmCore.Components/*.cs)
+  name=PocketWasm.dll defines="NET"; files=(-target:library "$at/Friends.cs" "$project"/src/PocketWasm/*.cs); ! is GUESTS || files+=("$project"/src/PocketWasm.Guests/*.cs); ! is COMPONENTS || files+=("$project"/src/PocketWasm.Components/*.cs)
   build "$@" || return 1
-  program() { name="$1.dll"; defines="$2"; files=("-r:$at/WasmCore.dll" "${@:3}"); build "${all[@]}" || return 1; echo '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}' > "$at/$1.runtimeconfig.json"; }
+  program() { name="$1.dll"; defines="$2"; files=("-r:$at/PocketWasm.dll" "${@:3}"); build "${all[@]}" || return 1; echo '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}' > "$at/$1.runtimeconfig.json"; }
   # Outside of a page there is no browser, and the tests would look for one.
   local all=(); for name in "$@"; do [ "$name" = WASM_BROWSER ] || all+=("$name"); done
   # The tests of the loader want signed files, so a build without signatures lends that file to them.
-  local lent=(); is SIGNATURES || ! has LOADER || lent=("$project/src/WasmCore/Signature.cs")
+  local lent=(); is SIGNATURES || ! has LOADER || lent=("$project/src/PocketWasm/Signature.cs")
   run() { local what="$1"; shift; "$@" > "$at/$what.txt" 2>&1 || { echo "WRONG build $n, $what: $(grep -m 3 -E 'WRONG|differ|ended in|Unhandled|:[0-9]+: ' "$at/$what.txt" | cut -c1-300)"; code=1; }; }
   program spec NET "$here/Spec/Program.cs" "$here/Slices.cs" "$here/Safety/Build.cs" && program random NET "$here/Random/Program.cs" "$here/Slices.cs" && program safety NET "$here"/Safety/*.cs && program use "NET;WASM_SIGNATURES" "$here/Use/Program.cs" "$here/Safety/Build.cs" ${lent[@]+"${lent[@]}"} || return 1
   # These read what a module with two memories wrote, which is left out without that part.
@@ -79,7 +79,7 @@ one() { # NUMBER TICK...
   ! has VALIDATOR || for name in callbacks edges; do run "safety-$name" dotnet "$at/safety.dll" $name; done
   run use dotnet "$at/use.dll" "$use" short
   if has STACKS && has PAUSE; then program stacks NET "$here/Stacks/Program.cs" "$here/Stacks/Official.cs" && run stacks dotnet "$at/stacks.dll" "$(TICKS="$(IFS=';'; echo "${all[*]}")" FILL=1 "$here/Stacks/run.sh")" 10000 || code=1; fi
-  if is GUESTS && has GUEST_SCRIPTS; then program guests NET "-analyzer:$out/generator/WasmCore.Guests.Generator.dll" "$here"/Guests/*.cs && for name in changes JavaScript Lua; do run "guests-$name" dotnet "$at/guests.dll" "$out/guests" $name; done || code=1; fi
+  if is GUESTS && has GUEST_SCRIPTS; then program guests NET "-analyzer:$out/generator/PocketWasm.Guests.Generator.dll" "$here"/Guests/*.cs && for name in changes JavaScript Lua; do run "guests-$name" dotnet "$at/guests.dll" "$out/guests" $name; done || code=1; fi
   return $code
 }
 export -f one; export out csc here project cache use

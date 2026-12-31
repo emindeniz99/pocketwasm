@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh: started modules on the core: a program in Rust, one with each kind of global, and QuickJS and Lua with a library of a game. Each gives what it gives after its own start. And what the tool refuses, it refuses with a word that says why.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/started"; mkdir -p "$cache"; out="$(mktemp -d "$cache/test.XXXX")"; code=0
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/started"; mkdir -p "$cache"; out="$(mktemp -d "$cache/test.XXXX")"; code=0
 "$here/../build.sh" "$out/tool"; start() { node "$out/tool/start.mjs" "$@"; }
 rustc --edition 2021 --target wasm32-wasip1 --crate-type cdylib -O -C strip=debuginfo -o "$out/counts.wasm" "$here/counts.rs"; wasm-tools parse "$here/globals.wat" -o "$out/globals.wasm"
 pairs=(); for one in counts globals; do start "$out/$one.wasm" -o "$out/$one-started.wasm" --call prepare 2> "$out/$one.txt"; pairs+=("$out/$one.wasm" "$out/$one-started.wasm"); done

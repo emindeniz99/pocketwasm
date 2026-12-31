@@ -3,7 +3,7 @@
 using System;
 using System.Diagnostics;
 using System.Threading;
-using WasmCore;
+using PocketWasm;
 using static Build;
 
 static class Atomics

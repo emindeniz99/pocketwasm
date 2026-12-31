@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     /// <summary>Add it to an empty object and press Play: a plugin in C (orbit.c.txt) moves a cube.</summary>
     public sealed class OrbitSample : MonoBehaviour

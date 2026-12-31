@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace WasmCore;
+namespace PocketWasm;
 
 /// <summary>Writes the functions of a module as C#. The code is flat: each block of WebAssembly is a label, because C# lets a goto jump to any label of the same list of statements.</summary>
 sealed class Writer
@@ -429,7 +429,7 @@ sealed class Writer
             // .NET sets them all to 0 at each call, and clang the ones that it keeps. The interpreter pays the same.
             int variables = locals.Count + slots.Count >> 3;
             // At least what clang takes on x64 and ARM64, with -O3 and -Os: bench/stack.py compares. In a long function it keeps more than the variables, such as places in the memory and what it took over from functions that it calls.
-            int frame = WasmCore.Store.Least + 12 * (locals.Count + slots.Count);
+            int frame = PocketWasm.Store.Least + 12 * (locals.Count + slots.Count);
             frame += Math.Min(600, 2 * total);
             bool leaf = !calls && !loops && total <= Free && frame < 1024;
             var r = new StringBuilder(

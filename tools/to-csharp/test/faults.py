@@ -13,7 +13,7 @@ tool = Path(__file__).resolve().parent.parent
 project = tool.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
-W, C = "tools/to-csharp/src/Writer.cs", "src/WasmCore/Compiled.cs"
+W, C = "tools/to-csharp/src/Writer.cs", "src/PocketWasm/Compiled.cs"
 FAULTS = [
     ("a set does not save the operands that read the old value", W, "if (i != except && stack[i].Reads.Contains(variable)) Settle(i);", ";"),
     ("operands wait across the start of a block", W, "if (!stack[i].Constant || i >= stack.Count - own) Settle(i);", "if (!stack[i].Constant && stack[i].Text[0] != 'a' || i >= stack.Count - own) Settle(i);"),

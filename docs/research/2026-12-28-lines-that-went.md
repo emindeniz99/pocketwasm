@@ -69,7 +69,7 @@ None of the seven builds was without tail calls and with exceptions, so the tria
 
 ## What to do next time
 
-- Ask who sets each number of a comparison, in all of `src`. `nesting` has one meaning in `src/WasmCore`, and another one below `src/WasmCore.Components`.
+- Ask who sets each number of a comparison, in all of `src`. `nesting` has one meaning in `src/PocketWasm`, and another one below `src/PocketWasm.Components`.
 - An attempt that fails also has to end. `far` was right about the code that stays, and wrong about the lists on the way.
 - All of `test/check.sh` runs before the commit, not only the part that the change is about.
 - A build with both conditions costs half an hour to make, and says more than reading.

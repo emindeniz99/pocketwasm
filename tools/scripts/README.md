@@ -14,7 +14,7 @@ Who writes events? [A programmer](docs/programmer.md), [a designer without code]
 
 ## The panel
 
-A page to write, play, check and save events, on WasmCore itself. It is a folder of plain files for any web server; nothing leaves the browser.
+A page to write, play, check and save events, on PocketWasm itself. It is a folder of plain files for any web server; nothing leaves the browser.
 
 You need Node 22, the SDK of .NET 10 and Python 3. All four commands run in this folder, `tools/scripts`. The third one takes about a minute:
 
@@ -111,7 +111,7 @@ declare module "game" {
 
 In `"game"` at the top or in one test, a function has a value, `{ "each": [1, 2] }` for one after the other, or `{ "error": "text" }`.
 
-The tests run on four engines: JZ's module on WasmCore as players get it, the text in Node, the text on our JavaScript engine in C#, and JZ's module on V8. That engine is not public yet: without it the check says so and compares the other three. When WasmCore and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only WasmCore is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
+The tests run on four engines: JZ's module on PocketWasm as players get it, the text in Node, the text on our JavaScript engine in C#, and JZ's module on V8. That engine is not public yet: without it the check says so and compares the other three. When PocketWasm and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only PocketWasm is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
 
 Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file, line and what to do. [test/rules/differences.ts](test/rules/differences.ts) has a line for each of these messages. The most likely ones in an event:
 
@@ -132,11 +132,11 @@ The check sees only what the tests reach. A line that no test runs was only look
 
 - `lower.wasm` is in the repository, so nobody needs Rust. After a change in `tools/lower`, run `./lower.sh`; `test/run.sh` says when it is too old.
 - `build.mjs --simd` and `--tail-calls` leave that step out: such a module needs a game with these parts.
-- `check.mjs` plays the module of the game on WasmCore, and the one that JZ made on V8, so a fault of this step shows too.
+- `check.mjs` plays the module of the game on PocketWasm, and the one that JZ made on V8, so a fault of this step shows too.
 
 ## In C#
 
-[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`, and in Unity [Checks.cs](../../src/WasmCore/Checks.cs) too. `ScriptcScript` is not there with `WASM_NO_WASI`.
+[csharp](csharp) has `Script`, `JzScript` and `ScriptcScript`. Copy the ones that you need beside the core, `Utf8.cs` with `ScriptcScript`, and in Unity [Checks.cs](../../src/PocketWasm/Checks.cs) too. `ScriptcScript` is not there with `WASM_NO_WASI`.
 
 ```csharp
 JzScript script = null;
@@ -187,6 +187,6 @@ node check.mjs gift.ts --module gift.wasm
 
 ## Work on it
 
-`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on WasmCore. `bundle.mjs`, `compile.mjs`, `compare.mjs` and `check/steps.mjs` ask it for nothing and run in a browser too. Reports are in [docs/research](docs/research).
+`test/run.sh` runs the tests; `IL2CPP=1` runs those of C# as a Unity program too. `conformance/run.mjs` runs JZ's own tests and its part of test262 on PocketWasm. `bundle.mjs`, `compile.mjs`, `compare.mjs` and `check/steps.mjs` ask it for nothing and run in a browser too. Reports are in [docs/research](docs/research).
 
 An exception that starts in C# cannot be caught by a module on this core, so the glue gives errors back as a value and throws them itself. When the core learns it, `check` in `glue.mjs` can go.

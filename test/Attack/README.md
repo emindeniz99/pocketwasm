@@ -38,4 +38,4 @@ Run `build.sh` first. It takes the core of another checkout with `CORE=FOLDER`, 
 
 `known.txt` names each fault that stands, with its file, line and cause. Repair one and its test says so: take the line out then.
 
-You need the SDK of .NET 10, Node 22, cargo with the target `wasm32-wasip1`, wasm-tools and csmith. The scripts bring the C compiler and all sources into `~/.cache/csharp-wasm-core-tests/attack`.
+You need the SDK of .NET 10, Node 22, cargo with the target `wasm32-wasip1`, wasm-tools and csmith. The scripts bring the C compiler and all sources into `~/.cache/pocketwasm-tests/attack`.

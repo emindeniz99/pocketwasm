@@ -1,4 +1,4 @@
-using System; using System.Collections.Generic; using System.IO; using System.Text; using WasmCore;
+using System; using System.Collections.Generic; using System.IO; using System.Text; using PocketWasm;
 static partial class P {
   static List<HttpRequest> sent = new List<HttpRequest>(); static List<Action<HttpAnswer>> answers = new List<Action<HttpAnswer>>();
   static List<string> log = new List<string>();

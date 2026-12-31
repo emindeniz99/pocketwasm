@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # build.sh: builds the programs of this folder for .NET, makes the modules, and prints the folder. ONLY=comp: only the part for components. CORE: the project that is attacked, such as another checkout; this one without it.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/around"
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/around"
 out="$cache/$(echo "$core" | sha256sum | cut -c1-10)"; mkdir -p "$out/around" "$out/unity" "$out/modules"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1 NODE_NO_WARNINGS=1
 ticks="WASM_SIGNATURES;WASM_SAMPLE_UI"
-[ ! -f "$core/src/WasmCore/SavedStart.cs" ] || ticks="$ticks;SAVED_START"
+[ ! -f "$core/src/PocketWasm/SavedStart.cs" ] || ticks="$ticks;SAVED_START"
 if [ -f "$core/plugins/wasi/build.sh" ]; then ticks="$ticks;FILES"; "$core/plugins/wasi/build.sh" "$out/modules/files.wasm" >&2; fi
 for f in "$here"/modules/*.wat; do wasm-tools parse "$f" -o "$out/modules/$(basename "$f" .wat).wasm"; done
 [ -d "$core/tools/scripts/node_modules/jz" ] || npm ci --prefix "$core/tools/scripts" --ignore-scripts --no-audit --no-fund >&2
@@ -21,7 +21,7 @@ project() { # NAME, the sources
 P
   dotnet build "$out/$1" -c Release -v q -nologo -clp:NoSummary -o "$out/$1/bin" > "$out/$1/log.txt" || { grep -m 10 error "$out/$1/log.txt" | sort -u >&2; return 1; }
 }
-[ "${ONLY:-}" = comp ] || project around "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/FilesPart.cs;$here/../Wasi/Raw.cs;$here/CutPart.cs" & one=$!
+[ "${ONLY:-}" = comp ] || project around "$core/src/PocketWasm/*.cs;$core/tools/scripts/csharp/*.cs;$here/Tests.cs;$here/Around.cs;$here/LoaderPart.cs;$here/StatesPart.cs;$here/ScriptsPart.cs;$here/FilesPart.cs;$here/../Wasi/Raw.cs;$here/CutPart.cs" & one=$!
 if [ -z "${ONLY:-}" ] && [ -f "$here/UnityPart.cs" ]; then
   "$core/unity/stage.sh" "$out/package" > /dev/null
   # A new folder each time: make.sh writes no key over one that is there.
@@ -31,11 +31,11 @@ fi
 if [ -z "${ONLY:-}" ] && [ -f "$core/samples/scripts/host/EventHost.cs" ]; then
   mkdir -p "$out/host"; cp "$core/samples/scripts/game.d.ts" "$core"/samples/scripts/templates/*.schema.json "$here"/modules/host/*.ts "$out/host/"
   for f in "$here"/modules/host/*.ts; do node "$core/tools/scripts/build.mjs" "$out/host/$(basename "$f")" -o "$out/host/$(basename "$f" .ts).wasm" > "$out/host/log.txt" 2>&1 || { cat "$out/host/log.txt" >&2; exit 1; }; done
-  ticks="$ticks;UNITY_5_3_OR_NEWER"; project host "$core/src/WasmCore/*.cs;$core/tools/scripts/csharp/*.cs;$core/unity/Components/WasmFile.cs;$core/samples/scripts/host/Event*.cs;$core/samples/scripts/host/UnityGame.cs;$core/samples/scripts/host/UnityStage.cs;$core/samples/scripts/host/DemoGame.cs;$here/HostStub.cs;$here/HostPart.cs;$here/Tests.cs" 2> /dev/null || { echo "NOT TRIED: host, for this core has another samples/scripts/host" >&2; [ ! -f "$out/host/bin/host.dll" ] || mv -f "$out/host/bin/host.dll" "$out/host/bin/old.dll"; }
+  ticks="$ticks;UNITY_5_3_OR_NEWER"; project host "$core/src/PocketWasm/*.cs;$core/tools/scripts/csharp/*.cs;$core/unity/Components/WasmFile.cs;$core/samples/scripts/host/Event*.cs;$core/samples/scripts/host/UnityGame.cs;$core/samples/scripts/host/UnityStage.cs;$core/samples/scripts/host/DemoGame.cs;$here/HostStub.cs;$here/HostPart.cs;$here/Tests.cs" 2> /dev/null || { echo "NOT TRIED: host, for this core has another samples/scripts/host" >&2; [ ! -f "$out/host/bin/host.dll" ] || mv -f "$out/host/bin/host.dll" "$out/host/bin/old.dll"; }
 fi
-if [ -d "$core/src/WasmCore.Components" ]; then
+if [ -d "$core/src/PocketWasm.Components" ]; then
   mkdir -p "$out/comp" "$out/components"; for f in "$here"/modules/components/*.wat; do wasm-tools parse "$f" -o "$out/components/$(basename "$f" .wat).wasm"; done; cp "$here"/modules/components/{both,threads}.wat "$out/components/"
-  (ticks="$ticks;WASM_COMPONENTS"; project comp "$core/src/WasmCore/*.cs;$core/src/WasmCore.Components/*.cs;$here/Tests.cs;$here/CompPart.cs")
+  (ticks="$ticks;WASM_COMPONENTS"; project comp "$core/src/PocketWasm/*.cs;$core/src/PocketWasm.Components/*.cs;$here/Tests.cs;$here/CompPart.cs")
 fi
 wait $one
 echo "$out"

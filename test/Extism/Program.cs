@@ -5,8 +5,8 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using WasmCore;
-using WasmCore.Extism;
+using PocketWasm;
+using PocketWasm.Extism;
 
 static class Program
 {

@@ -3,8 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices.JavaScript;
 using System.Text.Json.Nodes;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 static partial class Exports
 {

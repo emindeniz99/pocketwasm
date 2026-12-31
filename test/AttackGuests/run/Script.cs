@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 [Guest("empty")]
 public partial class Empty { }

@@ -7,7 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 sealed class Tests
 {
@@ -89,7 +89,7 @@ static class Wat
     static readonly string Folder = Path.Combine(
         System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile),
         ".cache",
-        "csharp-wasm-core-tests",
+        "pocketwasm-tests",
         "review-wat"
     );
 

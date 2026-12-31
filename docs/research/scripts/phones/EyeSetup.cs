@@ -1,7 +1,7 @@
 // One start each: the samples, the pipeline, the build. Without the class St, which needs the samples to compile.
 using System; using System.IO; using System.Linq; using UnityEditor; using UnityEditor.Build; using UnityEditor.SceneManagement; using UnityEngine;
 public static class EyeSetup {
- static void Say(string s) { Debug.Log("NEW " + s); } static string E(string n) { return Environment.GetEnvironmentVariable(n) ?? ""; } const string Id = "com.emindeniz99.csharp-wasm-core";
+ static void Say(string s) { Debug.Log("NEW " + s); } static string E(string n) { return Environment.GetEnvironmentVariable(n) ?? ""; } const string Id = "com.emindeniz99.pocketwasm";
  public static void Samples() { var i = UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/" + Id + "/package.json"); foreach (var s in UnityEditor.PackageManager.UI.Sample.FindByPackage(i.name, i.version)) Say("sample " + s.displayName + " imported: " + s.Import()); AssetDatabase.Refresh(); }
  public static void Build() {
   var t = NamedBuildTarget.Android; PlayerSettings.SetScriptingBackend(t, ScriptingImplementation.IL2CPP); PlayerSettings.SetManagedStrippingLevel(t, ManagedStrippingLevel.High); PlayerSettings.SetApplicationIdentifier(t, E("P_ID")); PlayerSettings.productName = E("P_ID"); PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64; PlayerSettings.defaultInterfaceOrientation = UIOrientation.AutoRotation;

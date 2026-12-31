@@ -44,8 +44,8 @@ converter	plugins/components/join/join.c:420: 0 -> 1 in: case 0: if (B(r) != 0x1
 tasks	plugins/components/join/game.c:116: attach(e, object(0, t->kind == FUTURE, NEW)); -> ; in: attach(e, object(0, t->kind == FUTURE, NEW));
 nobody	plugins/components/join/join.c:1541: 2 -> 3 in: int f = most(&x, 2, "data");
 nobody	plugins/components/join/join.c:221:  >  ->  >=  in: if (of[i]->size > size) size = of[i]->size;
-nobody	src/WasmCore.Components/ComponentInstance.cs:190: Fail.Unlinkable("unknown import: " + name); -> ; in: Fail.Unlinkable("unknown import: " + name);
-nobody	src/WasmCore.Components/Names.cs:373: ++ -> -- in: for (int k = start; k < i; k++)
+nobody	src/PocketWasm.Components/ComponentInstance.cs:190: Fail.Unlinkable("unknown import: " + name); -> ; in: Fail.Unlinkable("unknown import: " + name);
+nobody	src/PocketWasm.Components/Names.cs:373: ++ -> -- in: for (int k = start; k < i; k++)
 converter	plugins/components/host/ComponentConverter.cs:79: 8 -> 9 in: BitConverter.GetBytes(Mark(tool, files)).CopyTo(Result, made.Length + 8);
 converter	plugins/components/join/runtime.c:45:  +  ->  -  in: u32 at = __builtin_wasm_memory_grow(0, (bytes + 0xFFFF) >> 16);
 converter	plugins/components/join/join.c:1349: num(&c, 1); num(&c, 1); byte(&c, 0x7F); -> ; in: num(&c, 1); num(&c, 1); byte(&c, 0x7F);
@@ -54,32 +54,32 @@ converter	plugins/components/join/tasks.c:392: != -> == in: static End *ended(co
 converter	plugins/components/host/ConvertedComponent.cs:909:  +  ->  -  in: + " and got "
 nobody	plugins/components/host/ConvertedComponent.cs:709: 0 -> 1 in: if ((left = all - (Tasks.Steps() - before)) <= 0)
 nobody	plugins/components/host/ConvertedComponent.cs:812: 0 -> 1 in: if (resource.Lends > 0)
-nobody	src/WasmCore.Components/Types.cs:720: r.Deep = t.Deep; -> ; in: r.Deep = t.Deep;
+nobody	src/PocketWasm.Components/Types.cs:720: r.Deep = t.Deep; -> ; in: r.Deep = t.Deep;
 tasks	plugins/components/host/ConvertedComponent.cs:247: 2 -> 3 in: Array.Resize(ref things, i * 2);
 converter	plugins/components/join/join.c:1232: == -> != in: static void fromWords(Out *o, u8 type) { if (type == 0x7F) byte(o, 0xA7); else if (type == 0x7D) { byte(o, 0xA7); byte(o, 0xBE); } else if (type == 0x7C) byte(o, 0xBF); }
 converter	plugins/components/join/join.c:1291: 8 -> 9 in: for (u32 i = 0; i < takes; i++) { slotAt(&c, takes); op1(&c, LOCAL, i); toWords(&c, s->types[i]); byte(&c, 0x37); byte(&c, 3); num(&c, i * 8); }
 nobody	plugins/components/join/join.c:1249: 1 -> 2 in: if (same(f->name, name("info")) && same(f->interface, name("app:services/raw"))) is[3] = 1;
-nobody	src/WasmCore.Components/Names.cs:208: >= -> > in: bool isInterface = name.IndexOf(':') >= 0;
+nobody	src/PocketWasm.Components/Names.cs:208: >= -> > in: bool isInterface = name.IndexOf(':') >= 0;
 converter	plugins/components/join/join.c:271: ++ -> -- in: while (b->indexed < all->n) { Name own = *(Name *)all->at[b->indexed++]; SLOT(own) if (!b->index[k]) b->index[k] = b->indexed; }
-nobody	src/WasmCore.Components/Tasks.cs:685: inst.WaitingToEnter--; -> ; in: inst.WaitingToEnter--;
+nobody	src/PocketWasm.Components/Tasks.cs:685: inst.WaitingToEnter--; -> ; in: inst.WaitingToEnter--;
 nobody	plugins/components/join/join.c:971: 1 -> 2 in: if (same_) { char *n = make(2); n[0] = ' '; n[1] = '1' + same_; if (same_ > 8) fail("a function of the game is used by too many parts"); g->name = both(g->name, (Name){(u8 *)n, 2}); }
 converter	plugins/components/join/runtime.c:209: == -> != in: if (as == encoding) copyBytes(out, at, bytes);
-nobody	src/WasmCore.Components/Tasks.cs:580: 1 -> 2 in: steps = Math.Min(steps, Store.Fuel) - 1;
-nobody	src/WasmCore.Components/ComponentInstance.cs:289: 0 -> 1 in: new Budget(component.Root.Bytes.Length, 0, Store),
+nobody	src/PocketWasm.Components/Tasks.cs:580: 1 -> 2 in: steps = Math.Min(steps, Store.Fuel) - 1;
+nobody	src/PocketWasm.Components/ComponentInstance.cs:289: 0 -> 1 in: new Budget(component.Root.Bytes.Length, 0, Store),
 converter	plugins/components/host/ConvertedComponent.cs:995: Room(9); -> ; in: Room(9);
 converter	plugins/components/join/join.c:792: 6 -> 7 in: case 6: add(s, alias(s, &r)); break;
-nobody	src/WasmCore.Components/Values.cs:337: store.Spend(4); -> ; in: store.Spend(4);
-nobody	src/WasmCore.Components/Scope.cs:138: 2 -> 3 in: budget.Take(id == 2 || id == 5 || id == 7 ? 400 : 100);
-nobody	src/WasmCore.Components/Tasks.cs:45: 4 -> 5 in: int[] free = new int[4];
+nobody	src/PocketWasm.Components/Values.cs:337: store.Spend(4); -> ; in: store.Spend(4);
+nobody	src/PocketWasm.Components/Scope.cs:138: 2 -> 3 in: budget.Take(id == 2 || id == 5 || id == 7 ? 400 : 100);
+nobody	src/PocketWasm.Components/Tasks.cs:45: 4 -> 5 in: int[] free = new int[4];
 converter	plugins/components/host/ConvertedComponent.cs:896: == -> != in: if (how == 6)
-nobody	src/WasmCore.Components/Values.cs:931: true -> false in: one.IsGone = true;
-nobody	src/WasmCore.Components/ComponentInstance.cs:299: >= -> > in: if (e.Kind >= TrapKind.Trap)
+nobody	src/PocketWasm.Components/Values.cs:931: true -> false in: one.IsGone = true;
+nobody	src/PocketWasm.Components/ComponentInstance.cs:299: >= -> > in: if (e.Kind >= TrapKind.Trap)
 converter	plugins/components/join/join.c:769: != -> == in: if (!t || t->sort != want->sort) failFor("nothing gives ", n);
 converter	plugins/components/join/join.c:749: == -> != in: if (want->sort == FUNCS) { if (!alike(((Func *)have->is)->type, want->is)) mustFit(n); }
 converter-tasks	plugins/components/join/join.c:1335: if (h->form == FLOWS) constant(&c, describeSide(h, 1, 0)); -> ; in: if (h->form == FLOWS) constant(&c, describeSide(h, 1, 0));
 nobody	plugins/components/host/ConvertedComponent.cs:339:  ||  ->  &&  in: if (IsRunning || store.IsBusy)
 converter	plugins/components/join/join.c:1087: u32 n = C(r); -> ; in: u32 n = C(r);
-nobody	src/WasmCore.Components/Types.cs:682:  +  ->  -  in: changes += was + (r != t ? 1 : 0);
+nobody	src/PocketWasm.Components/Types.cs:682:  +  ->  -  in: changes += was + (r != t ? 1 : 0);
 components	what a reader leaves of a write is lost
 components	the result of a call counts after it was cancelled
 components	a synchronous call does not wait for a function of C# that takes its time
@@ -102,53 +102,53 @@ components	C# sees what the type of an export leaves out
 components	two resources can turn out to be one
 components	a resource that C# lent to a call can be dropped
 components	a component of another store can be linked
-components	src/WasmCore.Components/Values.cs:735: throw new ArgumentException("a whole number, not " + (v == null ? "null" : v.GetType().Name)); -> ; in: throw new ArgumentException("a whole number, not " + (v == null ? "null" : v.GetType().Name));
-components	src/WasmCore.Components/Tasks.cs:320: me.Pending = pauses ? c.Wait() : null; -> ; in: me.Pending = pauses ? c.Wait() : null;
-components	src/WasmCore.Components/Scope.cs:381: == -> != in: if (how == 0)
-components	src/WasmCore.Components/Scope.cs:877: type.Count(type.Result = Value()); -> ; in: type.Count(type.Result = Value());
-components	src/WasmCore.Components/ComponentFile.cs:180: one.Component = new Definition(bytes, from, r.End, check, budget, deep + 1); -> ; in: one.Component = new Definition(bytes, from, r.End, check, budget, deep + 1);
+components	src/PocketWasm.Components/Values.cs:735: throw new ArgumentException("a whole number, not " + (v == null ? "null" : v.GetType().Name)); -> ; in: throw new ArgumentException("a whole number, not " + (v == null ? "null" : v.GetType().Name));
+components	src/PocketWasm.Components/Tasks.cs:320: me.Pending = pauses ? c.Wait() : null; -> ; in: me.Pending = pauses ? c.Wait() : null;
+components	src/PocketWasm.Components/Scope.cs:381: == -> != in: if (how == 0)
+components	src/PocketWasm.Components/Scope.cs:877: type.Count(type.Result = Value()); -> ; in: type.Count(type.Result = Value());
+components	src/PocketWasm.Components/ComponentFile.cs:180: one.Component = new Definition(bytes, from, r.End, check, budget, deep + 1); -> ; in: one.Component = new Definition(bytes, from, r.End, check, budget, deep + 1);
 converter	plugins/components/join/join.c:1177: u32 n = t->of.n, *w = make((8 + n * 2) * 4), at = 0; -> ; in: u32 n = t->of.n, *w = make((8 + n * 2) * 4), at = 0;
-components	src/WasmCore.Components/Streams.cs:400: Part part = less.Part; -> ; in: Part part = less.Part;
+components	src/PocketWasm.Components/Streams.cs:400: Part part = less.Part; -> ; in: Part part = less.Part;
 nobody	plugins/components/join/game.c:417: 26 -> 27 in: if (its * size >> 26) { no("less than 64 MB"); tells(number, FAILED, 0); return; }
 converter	plugins/components/host/ConvertedComponent.cs:882: c.Memory.Write(c.Int(1), new ReadOnlySpan<byte>(said, 0, length)); -> ; in: c.Memory.Write(c.Int(1), new ReadOnlySpan<byte>(said, 0, length));
-components	src/WasmCore.Components/Scope.cs:285: Module known = module.Real as Module; -> ; in: Module known = module.Real as Module;
-components	src/WasmCore.Components/ComponentFile.cs:241: all.Append(one); -> ; in: all.Append(one);
-components	src/WasmCore.Components/Names.cs:261: != -> == in: if (its != null && its.Of[0] != resource.Type)
+components	src/PocketWasm.Components/Scope.cs:285: Module known = module.Real as Module; -> ; in: Module known = module.Real as Module;
+components	src/PocketWasm.Components/ComponentFile.cs:241: all.Append(one); -> ; in: all.Append(one);
+components	src/PocketWasm.Components/Names.cs:261: != -> == in: if (its != null && its.Of[0] != resource.Type)
 converter	plugins/components/host/ConvertedComponent.cs:890:  -  ->  +  in: (Asked(c.Int(2) - 1) as Action<object>)?.Invoke(thing);
-components	src/WasmCore.Components/Scope.cs:126: CType its = null; -> ; in: CType its = null;
-components	src/WasmCore.Components/Tasks.cs:324: Inside(() => Current == me && me.Then == null); -> ; in: Inside(() => Current == me && me.Then == null);
-components	src/WasmCore.Components/Values.cs:424: all[k] = Lift(type.Of[k]); -> ; in: all[k] = Lift(type.Of[k]);
+components	src/PocketWasm.Components/Scope.cs:126: CType its = null; -> ; in: CType its = null;
+components	src/PocketWasm.Components/Tasks.cs:324: Inside(() => Current == me && me.Then == null); -> ; in: Inside(() => Current == me && me.Then == null);
+components	src/PocketWasm.Components/Values.cs:424: all[k] = Lift(type.Of[k]); -> ; in: all[k] = Lift(type.Of[k]);
 converter	plugins/components/join/join.c:1382:  <  ->  <=  in: for (u32 i = h->number + 1; i < memories.n; i++) { op1(&c, GLOBALGET, regions[i].base); op1(&c, LOCAL, 0); constant(&c, 16); op(&c, SHL); op(&c, ADD); op1(&c, GLOBALSET, regions[i].base); }
-components	src/WasmCore.Components/Builtins.cs:338: Fail.Invalid("canonical option `post-return` uses a core function with an incorrect signature"); -> ; in: Fail.Invalid("canonical option `post-return` uses a core function with an incorrect signature");
+components	src/PocketWasm.Components/Builtins.cs:338: Fail.Invalid("canonical option `post-return` uses a core function with an incorrect signature"); -> ; in: Fail.Invalid("canonical option `post-return` uses a core function with an incorrect signature");
 converter	plugins/components/join/join.c:1374: 1 -> 2 in: num(&c, 1); num(&c, 2); byte(&c, 0x7F);
-components	src/WasmCore.Components/Scope.cs:569: != -> == in: if (Rules && sort < Sort.Func && sort != Sort.Module)
+components	src/PocketWasm.Components/Scope.cs:569: != -> == in: if (Rules && sort < Sort.Func && sort != Sort.Module)
 tasks	plugins/components/host/ConvertedComponent.cs:693:  &&  ->  ||  in: if (Tasks.IsRunning || isPlain && Tasks.CanEnter())
 converter	plugins/components/join/runtime.c:285: 1 -> 2 in: Place second = part(a, 4, 1);
-components	src/WasmCore.Components/Values.cs:500: 2 -> 3 in: place = Range(place, length, encoding == 1 ? 2 : 1, options.Encoding == 0 ? 1 : 2, "string");
+components	src/PocketWasm.Components/Values.cs:500: 2 -> 3 in: place = Range(place, length, encoding == 1 ? 2 : 1, options.Encoding == 0 ? 1 : 2, "string");
 nobody	plugins/components/join/join.c:68: if (at >= bits) fail("a number is too long"); -> ; in: if (at >= bits) fail("a number is too long");
 nobody	plugins/components/join/join.c:910: ++ -> -- in: static int hasUnknown(Type *f) { int is = isUnknown(f->result); for (u32 i = 0; i < f->of.n; i++) is |= isUnknown(f->of.at[i]); return is; }
 converter	plugins/components/join/runtime.c:371: now = f->up; -> ; in: now = f->up;
-components	src/WasmCore.Components/Builtins.cs:21: Options o = ReadOptions(); -> ; in: Options o = ReadOptions();
-components	src/WasmCore.Components/Tasks.cs:462: false -> true in: bool ended = false;
+components	src/PocketWasm.Components/Builtins.cs:21: Options o = ReadOptions(); -> ; in: Options o = ReadOptions();
+components	src/PocketWasm.Components/Tasks.cs:462: false -> true in: bool ended = false;
 nobody	plugins/components/join/tasks.c:148: 1 -> 2 in: isSpare = 1;
-components	src/WasmCore.Components/Tasks.cs:427: wide = 4; -> ; in: wide = 4;
-components	src/WasmCore.Components/Streams.cs:244:  >  ->  >=  in: CType its = type.Of.Length > 0 ? type.Of[0] : null;
+components	src/PocketWasm.Components/Tasks.cs:427: wide = 4; -> ; in: wide = 4;
+components	src/PocketWasm.Components/Streams.cs:244:  >  ->  >=  in: CType its = type.Of.Length > 0 ? type.Of[0] : null;
 nobody	plugins/components/join/join.c:1471: 1 -> 2 in: if (starts && (m->elements && m->imported[TABLE] || m->data && m->imported[MEMORY])) { p->waits = 1; starts++; }
-components	src/WasmCore.Components/ComponentStream.cs:118:  &&  ->  ||  in: if (done == null && part == null && !IsClosed)
-components	src/WasmCore.Components/Names.cs:178:  &&  ->  ||  in: while (k < dot && plain[k] == plain[dot + 1 + k])
-components	src/WasmCore.Components/Builtins.cs:912: 0 -> 1 in: if (place + 8 > o.Memory.Size || place < 0)
-components	src/WasmCore.Components/ComponentFile.cs:33: 1 -> 2 in: && bytes[6] == 1
+components	src/PocketWasm.Components/ComponentStream.cs:118:  &&  ->  ||  in: if (done == null && part == null && !IsClosed)
+components	src/PocketWasm.Components/Names.cs:178:  &&  ->  ||  in: while (k < dot && plain[k] == plain[dot + 1 + k])
+components	src/PocketWasm.Components/Builtins.cs:912: 0 -> 1 in: if (place + 8 > o.Memory.Size || place < 0)
+components	src/PocketWasm.Components/ComponentFile.cs:33: 1 -> 2 in: && bytes[6] == 1
 nobody	plugins/components/join/game.c:342: if (inMemory) within(c->from.memory, f->results, r->size, r->align); -> ; in: if (inMemory) within(c->from.memory, f->results, r->size, r->align);
-components	src/WasmCore.Components/Types.cs:422:  &&  ->  ||  in: for (long i = 0; i < Length && flat.Length <= MostFlat; i++)
-components	src/WasmCore.Components/Tasks.cs:721: 0 -> 1 in: Next((int)r[0]);
+components	src/PocketWasm.Components/Types.cs:422:  &&  ->  ||  in: for (long i = 0; i < Length && flat.Length <= MostFlat; i++)
+components	src/PocketWasm.Components/Tasks.cs:721: 0 -> 1 in: Next((int)r[0]);
 nobody	plugins/components/join/join.c:144: 0 -> 1 in: p->module = N(&x); p->name = N(&x); p->kind = most(&x, 4, "an import of a module"); p->index = 0;
 converter	plugins/components/join/join.c:697: 0 -> 1 in: run(&c, 0, NEW(Inst), f, &f->scope);
-components	src/WasmCore.Components/Types.cs:287: wideValue; -> ; in: wideValue;
-components	src/WasmCore.Components/ComponentInstance.cs:285: imports = imports ?? new ComponentImports(); -> ; in: imports = imports ?? new ComponentImports();
-components	src/WasmCore.Components/Builtins.cs:1048: 4 -> 5 in: object[] all = abi.Lift(by.Type.Of, arguments, Most(CType.MostFlat, 4));
-components	src/WasmCore.Components/Scope.cs:823:  &&  ->  ||  in: if (Rules && count == 0)
+components	src/PocketWasm.Components/Types.cs:287: wideValue; -> ; in: wideValue;
+components	src/PocketWasm.Components/ComponentInstance.cs:285: imports = imports ?? new ComponentImports(); -> ; in: imports = imports ?? new ComponentImports();
+components	src/PocketWasm.Components/Builtins.cs:1048: 4 -> 5 in: object[] all = abi.Lift(by.Type.Of, arguments, Most(CType.MostFlat, 4));
+components	src/PocketWasm.Components/Scope.cs:823:  &&  ->  ||  in: if (Rules && count == 0)
 nobody	plugins/components/host/ConvertedComponent.cs:1162: 67 -> 68 in: : what == 67 ? new short[x]
 converter-tasks	plugins/components/join/tasks.c:245: me->index = addHandle(&inst(i)->threads, 1, (u32)me, 0); -> ; in: me->index = addHandle(&inst(i)->threads, 1, (u32)me, 0);
-components	src/WasmCore.Components/Values.cs:289: 0 -> 1 in: for (int k = 0; k < count; k++)
+components	src/PocketWasm.Components/Values.cs:289: 0 -> 1 in: for (int k = 0; k < count; k++)
 converter	plugins/components/join/join.c:1379: op1(&c, LOCAL, 0); op1(&c, GROW, 0); constant(&c, ~0u); op(&c, EQ); byte(&c, IF); byte(&c, 0x40); constant(&c, ~0u); op(&c, RETURN); op(&c, END); -> ; in: op1(&c, LOCAL, 0); op1(&c, GROW, 0); constant(&c, ~0u); op(&c, EQ); byte(&c, IF); byte(&c, 0x40); constant(&c, ~0u); op(&c, RETURN); op(&c, END);
-components	src/WasmCore.Components/Tasks.cs:497: Step(ref steps, reserve); -> ; in: Step(ref steps, reserve);
+components	src/PocketWasm.Components/Tasks.cs:497: Step(ref steps, reserve); -> ; in: Step(ref steps, reserve);

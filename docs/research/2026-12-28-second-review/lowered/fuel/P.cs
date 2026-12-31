@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   static string Try(Func<long> f){ try { return "= "+f(); } catch(WasmTrap e){ return "WasmTrap "+e.Kind+": "+e.Message; } catch(Exception e){ return "!!! ESCAPED "+e.GetType().Name+": "+e.Message; } }
   static int Main(string[] a){

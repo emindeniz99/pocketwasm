@@ -11,7 +11,7 @@ You need the package in your project: [Install](README.md#install).
 ```csharp Assets/ShopGame.cs
 using System;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 [Guest("shop")]
 public sealed partial class ShopGame
@@ -47,7 +47,7 @@ function buy(item, price) {
 
 ```csharp Assets/ShopScripts.cs
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 [RequireComponent(typeof(WasmBehaviour))]
 public class ShopScripts : MonoBehaviour

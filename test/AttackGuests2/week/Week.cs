@@ -5,9 +5,9 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using PocketWasm;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
 using Debug = UnityEngine.Debug;
 using Object = UnityEngine.Object;
 

@@ -44,11 +44,11 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.cache/csharp-wasm-core-tests/tests-*
-            ~/.cache/csharp-wasm-core-tests/components*
-            ~/.cache/csharp-wasm-core-tests/component-programs-*
-            ~/.cache/csharp-wasm-core-tests/wasi-*
-            ~/.cache/csharp-wasm-core-tests/ed25519-*
+            ~/.cache/pocketwasm-tests/tests-*
+            ~/.cache/pocketwasm-tests/components*
+            ~/.cache/pocketwasm-tests/component-programs-*
+            ~/.cache/pocketwasm-tests/wasi-*
+            ~/.cache/pocketwasm-tests/ed25519-*
           key: tests-${{ strategy.job-index }}-${{ hashFiles('test/*/prepare.py', 'test/Use/run.sh', 'test/ComponentPrograms/**', 'plugins/components/build.sh') }}
       - name: Check
         env:

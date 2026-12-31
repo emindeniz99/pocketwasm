@@ -11,8 +11,8 @@ project = os.path.dirname(os.path.dirname(here))
 sys.path.insert(0, os.path.join(project, "tools"))
 from find_code import replace  # noqa: E402
 
-copy = os.path.join(os.environ.get("TESTS", os.path.expanduser("~/.cache/csharp-wasm-core-tests")), "proof-fault")
-HOST, CORE = "samples/scripts/host/", "src/WasmCore/"
+copy = os.path.join(os.environ.get("TESTS", os.path.expanduser("~/.cache/pocketwasm-tests")), "proof-fault")
+HOST, CORE = "samples/scripts/host/", "src/PocketWasm/"
 # Its name, the part of disk.py that has to notice, the file, the code, and what stands there then.
 FAULTS = [
     ("the good file is not flushed before the other one goes", "loader", CORE + "TwoPlaces.cs", 'if (good >= 0) KeptFile.Flush(path + "." + good);', ""),

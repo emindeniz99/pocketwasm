@@ -3,7 +3,7 @@
 # FILL=1: only makes the modules, and prints the folder: attacks, 1.txt, 2.txt.
 set -euo pipefail
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
-here="$(cd "$(dirname "$0")" && pwd)"; test="$(dirname "$here")"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; count=${1:-1000}; seed=${2:-1}; mkdir -p "$cache"
+here="$(cd "$(dirname "$0")" && pwd)"; test="$(dirname "$here")"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; count=${1:-1000}; seed=${2:-1}; mkdir -p "$cache"
 python3 "$test/Spec/prepare.py" 3.0 > /dev/null; out="$(mktemp -d "$cache/browser.XXXX")"; mkdir "$out/attacks"
 for one in "$here"/attacks/*.wat; do wasm-tools parse "$one" -o "$out/attacks/$(basename "$one" .wat).wasm"; done
 node --experimental-wasm-exnref "$test/Random/make.js" $((seed * 1000 + 50)) "$count" "simd tail exceptions alone" > "$out/1.txt" & node --experimental-wasm-exnref "$test/Random/make.js" $((seed * 1000 + 51)) "$count" "alone" > "$out/2.txt"; wait

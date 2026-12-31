@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using WasmCore.Guests.Generator;
+using PocketWasm.Guests.Generator;
 
 static class Many
 {
@@ -14,7 +14,7 @@ static class Many
     static string Code(int count, bool enums)
     {
         var r = new StringBuilder(
-            "using System.Collections.Generic; using WasmCore; [Guest(\"game\")] public partial class Game { "
+            "using System.Collections.Generic; using PocketWasm; [Guest(\"game\")] public partial class Game { "
         );
         for (int i = 0; i < count; i++)
             r.Append($"public C{i} G{i}() => null; ");
@@ -37,7 +37,8 @@ static class Many
         var references = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))
             .Split(Path.PathSeparator)
             .Where(f =>
-                Path.GetFileName(f).StartsWith("System.") || Path.GetFileName(f) is "netstandard.dll" or "WasmCore.dll"
+                Path.GetFileName(f).StartsWith("System.")
+                || Path.GetFileName(f) is "netstandard.dll" or "PocketWasm.dll"
             )
             .Select(f => (MetadataReference)MetadataReference.CreateFromFile(f))
             .ToList();

@@ -10,7 +10,7 @@
   <ItemGroup>
     <Compile Include="../../AttackGuests/names/Names.cs;../../AttackAround/Tests.cs" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
-    <ProjectReference Include="../../../src/WasmCore.Guests/WasmCore.Guests.csproj" />
-    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/PocketWasm.Guests.csproj" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" />
   </ItemGroup>
 </Project>

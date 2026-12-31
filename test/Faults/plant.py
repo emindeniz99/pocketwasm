@@ -31,7 +31,7 @@ project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
 from twice import twice  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 # Where cargo put wasm-tools, as in Attack/common.sh.
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, capture_output=True, text=True).stdout.strip())).parent
@@ -41,7 +41,7 @@ SWITCHING = "switching" in sys.argv
 TWICE = "twice" in sys.argv
 OBJECTS, ATOMICS = SWITCHING or "objects" in sys.argv, "atomics" in sys.argv
 TICKS = "WASM_SIGNATURES" + (";WASM_SWITCHING" if SWITCHING else ";WASM_PROPOSALS" if OBJECTS else ";WASM_ATOMICS" if ATOMICS else ";WASM_NO_RELAXED_SIMD;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC") + ";WASM_SECOND_SWITCH" * TWICE
-CORE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore").glob("*.cs"))}  # as it is now, whatever changes meanwhile
+CORE = {f.name: f.read_text() for f in sorted((project / "src/PocketWasm").glob("*.cs"))}  # as it is now, whatever changes meanwhile
 C = {"files.c": (project / "plugins/files/files.c").read_text()}  # the file system, which only the tests of Wasi and Attack see
 SOURCES = {**CORE, **C}
 
@@ -82,7 +82,7 @@ def build(out, sources, *arguments):
 
 
 def core(folder, file=None, change=None):
-    """The core as WasmCore.dll, with a changed file. None, or what the compiler says."""
+    """The core as PocketWasm.dll, with a changed file. None, or what the compiler says."""
     sources = []
     for name, text in CORE.items():
         if TWICE and name == "LoopTwice.cs" and file == "Interpreter.cs":
@@ -98,7 +98,7 @@ def core(folder, file=None, change=None):
         sources.append(folder / name)
     # test/Branches looks inside.
     (folder / "Friends.cs").write_text('[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("branches")]')
-    return build(folder / "WasmCore.dll", [*sources, folder / "Friends.cs"], "-target:library")
+    return build(folder / "PocketWasm.dll", [*sources, folder / "Friends.cs"], "-target:library")
 
 
 def programs():
@@ -108,9 +108,9 @@ def programs():
     for name, *sources in (("random", "Random/Program.cs", "Slices.cs"), ("spec", "Spec/Program.cs", "Slices.cs", "Safety/Build.cs"), ("branches", "Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"), ("safety", "Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"), ("stacks", "Stacks/Program.cs", "Stacks/Official.cs"), ("use", "Use/Program.cs", "Safety/Build.cs"), ("wasi", "Wasi/Program.cs", "Wasi/Real.cs", "../plugins/files/RealFolder.cs", "Wasi/Device.cs", "Wasi/Raw.cs", "Safety/Build.cs"), ("attack", *("Attack/" + x.name for x in sorted((project / "test/Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"), ("files", *("AttackFiles/" + x.name for x in sorted((project / "test/AttackFiles").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs", "../samples/sqlite/Sqlite.cs", "../samples/ready/Emscripten.cs")):
         (folder / (name + ".runtimeconfig.json")).write_text(
             '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
-        problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-define:NET", "-r:%s" % (folder / "WasmCore.dll"))
+        problem = build(folder / (name + ".dll"), [project / "test" / x for x in sources], "-define:NET", "-r:%s" % (folder / "PocketWasm.dll"))
         assert problem is None, problem
-    return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "WasmCore.dll"]
+    return [x for x in folder.iterdir() if x.suffix in (".dll", ".json") and x.name != "PocketWasm.dll"]
 
 
 # A fault can make a program take all memory of the machine.

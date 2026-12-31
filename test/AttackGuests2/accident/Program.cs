@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {
@@ -538,7 +538,7 @@ static class Program
 #if GUEST_FILES
         if (a[0] == "files")
         {
-            WasmCore.Generated.GuestFiles.Write(a[1]);
+            PocketWasm.Generated.GuestFiles.Write(a[1]);
             return 0;
         }
 #endif

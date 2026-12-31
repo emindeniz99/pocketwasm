@@ -6,7 +6,7 @@ using System.Globalization;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {

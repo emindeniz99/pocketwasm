@@ -10,7 +10,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 using Debug = UnityEngine.Debug;
 
 [Guest("game")]

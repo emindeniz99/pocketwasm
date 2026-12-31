@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using WasmCore;
+using PocketWasm;
 
 namespace WasmTrial
 {
@@ -26,7 +26,7 @@ namespace WasmTrial
 
         IEnumerator TurnsPart()
         {
-            var type = typeof(Store).Assembly.GetType("WasmCore.Frame");
+            var type = typeof(Store).Assembly.GetType("PocketWasm.Frame");
             string frame = "no such class";
             if (type != null)
             {
@@ -53,7 +53,7 @@ namespace WasmTrial
                 at.Add(Here());
                 return one.Call("callbacks", c.Int(0));
             });
-            one = new Instance(new WasmCore.Module(bytes), imports, new Store());
+            one = new Instance(new PocketWasm.Module(bytes), imports, new Store());
             long top = Here();
             string end = "right";
             int turns = most;

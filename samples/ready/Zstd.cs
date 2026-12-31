@@ -2,12 +2,12 @@ using System;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     /// <summary>
     /// Unpacks what zstd packed: 23 KB, zstd-decoder.wasm of the npm package zstd-wasm-decoder. It imports nothing at all, so it is the simplest one here.

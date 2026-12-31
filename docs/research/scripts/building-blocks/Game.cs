@@ -2,8 +2,8 @@
 using System;
 using System.IO;
 using EventSample;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 sealed class Game : IEventGame
 #if ALL

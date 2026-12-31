@@ -8,17 +8,17 @@ using System.Linq;
 using System.Reflection;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
-using WasmCore.Guests.Generator;
+using PocketWasm.Guests.Generator;
 
 static class Names
 {
     const string Head =
-        "using System; using System.Collections.Generic; using System.Linq; using System.Threading.Tasks; using WasmCore;\n";
+        "using System; using System.Collections.Generic; using System.Linq; using System.Threading.Tasks; using PocketWasm;\n";
 
     static readonly List<MetadataReference> References = ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES"))
         .Split(Path.PathSeparator)
         .Where(f =>
-            Path.GetFileName(f).StartsWith("System.") || Path.GetFileName(f) is "netstandard.dll" or "WasmCore.dll"
+            Path.GetFileName(f).StartsWith("System.") || Path.GetFileName(f) is "netstandard.dll" or "PocketWasm.dll"
         )
         .Select(f => (MetadataReference)MetadataReference.CreateFromFile(f))
         .ToList();
@@ -118,7 +118,7 @@ static class Names
                         error = "does not compile: " + error;
                     else if (!isRefused)
                     {
-                        Type files = Assembly.Load(bytes.ToArray()).GetType("WasmCore.Generated.GuestFiles");
+                        Type files = Assembly.Load(bytes.ToArray()).GetType("PocketWasm.Generated.GuestFiles");
                         var all = (string[])files.GetField("All").GetValue(null);
                         for (int i = 0; i < all.Length; i += 2)
                         {

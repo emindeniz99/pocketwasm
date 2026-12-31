@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {
@@ -32,7 +32,7 @@ static class Program
     static void Wrong(string what, string more)
     {
         // The same fault comes from many modules: the first one is enough.
-        string key = what + "|" + string.Join("", more.Split('\n').Where(l => l.Contains("   at WasmCore")).Take(4));
+        string key = what + "|" + string.Join("", more.Split('\n').Where(l => l.Contains("   at PocketWasm")).Take(4));
         seen.TryGetValue(key, out int times);
         seen[key] = times + 1;
         wrong++;

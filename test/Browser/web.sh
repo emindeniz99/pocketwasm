@@ -12,7 +12,7 @@ set -euo pipefail
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 here="$(cd "$(dirname "$0")" && pwd)"; test="$(dirname "$here")"; . "$here/../../bench/common.sh"; "$bench/web.sh" >&2
 [ $# -gt 0 ] || set -- game attacks damaged spec random
-cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; jslib="$project/unity/Browser/WasmBrowser.jslib"
+cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; jslib="$project/unity/Browser/WasmBrowser.jslib"
 export WEB="${WEB:-js}" CHECKS=off KEEP=1 OPT="${OPT:--O3}" LINK="--js-library $jslib -DJSLIB=$(sha256sum "$jslib" | cut -c1-12)"
 ticks="WASM_BROWSER${TICKS:+;$TICKS}"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks" >&2
 program() { local name="$1"; shift; { echo "-define:$ticks"; printf '%s\n' "$@"; } > "$dll/$name.rsp"; il2cpp "browser-$name" "$dll" "@$dll/$name.rsp" Experimental | tee "$dll/$name.txt" >&2; head -1 "$dll/$name.txt"; }

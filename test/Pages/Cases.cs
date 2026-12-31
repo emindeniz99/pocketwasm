@@ -7,13 +7,13 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
+using PocketWasm;
+using PocketWasm.Components;
+using PocketWasm.Extism;
+using PocketWasm.Languages;
+using PocketWasm.Scripts;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
-using WasmCore.Components;
-using WasmCore.Extism;
-using WasmCore.Languages;
-using WasmCore.Scripts;
 using Task = System.Threading.Tasks.Task;
 
 namespace EventSample
@@ -91,7 +91,7 @@ namespace OneClass
 // A component that was published as a module, with the C# of the converter: its names are those of the loader.
 namespace Published
 {
-    using WasmCore.Converted;
+    using PocketWasm.Converted;
 
     static class Shop
     {
@@ -634,7 +634,7 @@ static class Pages
             engine.Asset = Asset(
                 Path.Combine(
                     walk,
-                    "Packages/com.emindeniz99.csharp-wasm-core/Engines",
+                    "Packages/com.emindeniz99.pocketwasm/Engines",
                     language == "js" ? "quickjs.wasm" : "lua.wasm"
                 )
             );
@@ -661,9 +661,9 @@ static class Pages
             var scores = new GameObject().AddComponent<Scores>();
             scores.Program = Asset(Path.Combine(cases, "scores.wasm"));
             scores.Wasi = Asset(
-                Path.Combine(walk, "Packages/com.emindeniz99.csharp-wasm-core/Samples~/Wasi/Resources/wasi.wasm")
+                Path.Combine(walk, "Packages/com.emindeniz99.pocketwasm/Samples~/Wasi/Resources/wasi.wasm")
             );
-            scores.Files = Asset(Path.Combine(walk, "Packages/com.emindeniz99.csharp-wasm-core/Files/files.wasm"));
+            scores.Files = Asset(Path.Combine(walk, "Packages/com.emindeniz99.pocketwasm/Files/files.wasm"));
             Scene.Frame();
             string all = string.Join("|", Debug.Lines);
             Is(
@@ -683,7 +683,7 @@ static class Pages
             var ready = new GameObject().AddComponent<Ready>(one =>
             {
                 one.Plugin = WasmBehaviour.Create(new GameObject(), Asset(Path.Combine(cases, "program.wasm")));
-                one.Files = Asset(Path.Combine(walk, "Packages/com.emindeniz99.csharp-wasm-core/Files/files.wasm"));
+                one.Files = Asset(Path.Combine(walk, "Packages/com.emindeniz99.pocketwasm/Files/files.wasm"));
             });
             Scene.Frame();
             Is("a program that sleeps", Debug.Lines.Count, 0);

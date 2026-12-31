@@ -1,7 +1,7 @@
 // The names that Size.cs uses, with nothing behind them.
 using System;
 
-namespace WasmCore
+namespace PocketWasm
 {
 	public enum TrapKind { Trap }
 	public sealed class WasmTrap : Exception { public TrapKind Kind; public string Report() { return Message; } }

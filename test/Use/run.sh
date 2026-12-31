@@ -2,7 +2,7 @@
 # run.sh: snapshots, WASI, the loader, a plugin in Rust, QuickJS, Lua. Needs rustc with the targets wasm32-wasip1 and wasm32-unknown-unknown, node, and what bench/modules.sh downloads.
 # FILL=1: only fills the folder that the program reads, and prints it.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"
 out="$(mktemp -d "$cache/use.XXXX")"
 modules="$("$here/../../bench/modules.sh")"
 # Wycheproof, by commit.

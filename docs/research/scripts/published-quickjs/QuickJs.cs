@@ -1,16 +1,16 @@
 // QuickJS as the npm package quickjs-wasi has it, with functions that take and give numbers and texts. It lay in samples/two-engines until 2026-12-27, and the scripts of older reports use it. A game takes ScriptHost: ../../../scripts.md
 using System;
 using System.Collections.Generic;
-using WasmCore.Scripts;
+using PocketWasm.Scripts;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     sealed class QuickJs : IScripts
     {

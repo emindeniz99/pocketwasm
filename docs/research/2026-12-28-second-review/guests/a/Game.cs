@@ -1,4 +1,4 @@
-using System; using System.Collections.Generic; using System.Threading.Tasks; using WasmCore;
+using System; using System.Collections.Generic; using System.Threading.Tasks; using PocketWasm;
 [Guest("game")]
 public sealed partial class Game
 {

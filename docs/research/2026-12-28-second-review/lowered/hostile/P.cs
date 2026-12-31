@@ -1,4 +1,4 @@
-using System; using System.IO; using System.Diagnostics; using WasmCore;
+using System; using System.IO; using System.Diagnostics; using PocketWasm;
 static partial class P {
   static string Try(Func<long> f){ try { return "= "+f(); } catch(WasmTrap e){ return "WasmTrap "+e.Kind+": "+e.Message; } catch(Exception e){ return "!!! ESCAPED "+e.GetType().Name+": "+e.Message; } }
   static Instance Make(string file, Limits l=null, Store s=null){ return new Instance(new Module(File.ReadAllBytes(file)), Lowered.AddTo(new Imports()), s ?? new Store(l ?? new Limits())); }

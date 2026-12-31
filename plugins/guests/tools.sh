@@ -1,5 +1,5 @@
 # tools.sh, for scripts that build guests: brings what they need into the folder of test/Languages, each file by its hash, and sets WASI (wasi-sdk), WASM_TOOLS, WIT_BINDGEN, BINARYEN, and QUICKJS and LUA (the sources).
-tools="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/languages"; mkdir -p "$tools/dl" "$tools/tools"
+tools="${TESTS:-$HOME/.cache/pocketwasm-tests}/languages"; mkdir -p "$tools/dl" "$tools/tools"
 bring() { # NAME URL SHA256
   local file="$tools/dl/$1-$(basename "$2")" to="$tools/tools/$1"
   [ ! -d "$to/.done-$3" ] || return 0

@@ -6,7 +6,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using WasmCore;
+using PocketWasm;
 using static Build;
 
 static class Program
@@ -906,7 +906,7 @@ static class Program
 #if WASM_NO_MEMORIES
             "Malformed: the module needs a part that WASM_NO_MEMORIES took out of this build",
 #else
-            "WasmCore.Module",
+            "PocketWasm.Module",
 #endif
             "memory.discard"
         );
@@ -1018,7 +1018,7 @@ static class Program
         Same(Store.Converted(new OutOfMemoryException(), true).Kind, TrapKind.Limit, "no more memory");
         byte[] starts(int type, params object[] code) => new Build().Add(6, type, 0, Join(code), 0x0B).Bytes();
         says("integer too large", "a global that starts with 33 bits", starts(I32, 0x41, S(1L << 32)));
-        Same(End(() => new Module(starts(I64, 0x42, S(1L << 32)))), "WasmCore.Module", "and one that has 64");
+        Same(End(() => new Module(starts(I64, 0x42, S(1L << 32)))), "PocketWasm.Module", "and one that has 64");
 #if WASM_PROPOSALS
         const string kinds = "malformed import kind";
 #else
@@ -1088,7 +1088,7 @@ static class Program
             "a module that takes too long to check"
         );
         // Behind the end of the code any type may stand there.
-        Same(checks(null, 0x00, 0xD1, 0x1A), "WasmCore.Module", "ref.is_null of nothing");
+        Same(checks(null, 0x00, 0xD1, 0x1A), "PocketWasm.Module", "ref.is_null of nothing");
         Same(checks(null, 0x41, 0, 0xD1, 0x1A), "Invalid: type mismatch", "ref.is_null of a number");
 #endif
         // The offset of a load has 64 bits in the file, whatever a memory has.
@@ -2332,7 +2332,7 @@ static class Program
             Console.SetError(was);
         }
         Same(
-            said.ToString().Split('\n').Length + " " + said.ToString().StartsWith("WasmCore: "),
+            said.ToString().Split('\n').Length + " " + said.ToString().StartsWith("PocketWasm: "),
             "2 True",
             "nobody listens"
         );

@@ -7,9 +7,9 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; . "$core/bench/common.sh"; "$bench/unity.sh" >&2; [ "${ARCH:-x64}" = x64 ] || "$bench/arm64.sh" >&2; [ -z "${WEB:-}" ] || "$bench/web.sh" >&2
 [ $# -gt 0 ] || set -- Minimal Experimental
 files="$(FILL=1 "$here/run.sh" | tail -1)"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; ticks="${TICKS-WASM_SIGNATURES};WASM_GUESTS"
-library "$dll" "$ticks"; csc "$dll" -target:library "-out:$dll/UnityEngine.CoreModule.dll" "$here/Unity/Unity.cs" "$core/src/WasmCore/Checks.cs"
+library "$dll" "$ticks"; csc "$dll" -target:library "-out:$dll/UnityEngine.CoreModule.dll" "$here/Unity/Unity.cs" "$core/src/PocketWasm/Checks.cs"
 # The game is an assembly of its own here, which the linker strips as it strips a game. The sample is in that of the tests, which stays whole.
-csc "$dll" -target:library "-out:$dll/Assembly-CSharp.dll" "$here/Game.cs" "$core/src/WasmCore/Checks.cs"
+csc "$dll" -target:library "-out:$dll/Assembly-CSharp.dll" "$here/Game.cs" "$core/src/PocketWasm/Checks.cs"
 files_of() { echo "-define:$ticks"; generator; echo "$core/unity/Samples/OpenDoor/OpenDoor.cs"; echo "$here/../AttackAround/Tests.cs"; echo "$here/Program.cs"; }
 files_of > "$dll/small.rsp"; { files_of; echo "-define:DOOR_LARGE"; echo "$core/unity/Samples/OpenDoorLarge/OpenDoorMore.cs"; echo "$here/Large.cs"; } > "$dll/large.rsp"
 echo '<linker><assembly fullname="Assembly-CSharp" preserve="all"/></linker>' > "$dll/link.xml"

@@ -1,6 +1,6 @@
 // What work costs, in numbers that other programs on the machine do not change.
 using System;
-using WasmCore;
+using PocketWasm;
 
 static class Cost
 {

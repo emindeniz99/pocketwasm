@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 #if WASM_CONVERTED
-using WasmCore.Converted;
+using PocketWasm.Converted;
 #endif
 
 // What WasiHttp.cs stops, called as a plugin does, but by a module that says anything.

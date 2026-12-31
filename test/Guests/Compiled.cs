@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 using static Tests.Checks;
 
 namespace Tests
@@ -10,7 +10,7 @@ namespace Tests
     static class Compiled
     {
         // partner.wat, which can live in the store of somebody else.
-        public static WasmCore.Module Partner;
+        public static PocketWasm.Module Partner;
 
 #if !WASM_NO_GUEST_PLUGINS
         static Kinds New()

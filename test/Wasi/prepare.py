@@ -5,7 +5,7 @@ import base64, fcntl, json, os, subprocess
 from pathlib import Path
 
 COMMIT = "de056c60895ff589996da758c91200cda41feebe"
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests")) / ("wasi-testsuite-" + COMMIT[:8])
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests")) / ("wasi-testsuite-" + COMMIT[:8])
 cache.mkdir(parents=True, exist_ok=True)
 # Two at the same time: the second one waits, and finds what the first one made.
 lock = open(cache / "lock", "w")

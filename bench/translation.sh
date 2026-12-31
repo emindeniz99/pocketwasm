@@ -3,8 +3,8 @@
 set -euo pipefail
 . "$(dirname "$0")/common.sh"; "$bench/unity.sh"; modules="$("$bench/modules.sh")"
 copy="$(mktemp -d "$BENCH/build/translation.XXXX")"; cp -r "$bench/../src" "$copy/"
-cat > "$copy/src/WasmCore/Counters.cs" <<'C'
-namespace WasmCore
+cat > "$copy/src/PocketWasm/Counters.cs" <<'C'
+namespace PocketWasm
 {
 	public static class Counters { public static long Ticks, Functions, Instructions; }
 	public sealed partial class Instance
@@ -19,6 +19,6 @@ namespace WasmCore
 	public sealed partial class Store { internal void Translate(Function f) { Compile(f); } }
 }
 C
-python3 "$project/tools/find_code.py" "$copy/src/WasmCore/Interpreter.cs" "c.Compile(f);" "long from = System.Diagnostics.Stopwatch.GetTimestamp(); c.Compile(f); Counters.Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - from; Counters.Functions++; Counters.Instructions += f.Code.Length;"
+python3 "$project/tools/find_code.py" "$copy/src/PocketWasm/Interpreter.cs" "c.Compile(f);" "long from = System.Diagnostics.Stopwatch.GetTimestamp(); c.Compile(f); Counters.Ticks += System.Diagnostics.Stopwatch.GetTimestamp() - from; Counters.Functions++; Counters.Instructions += f.Code.Length;"
 dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; (project="$copy"; library "$dll" ""); echo "$bench/programs/Translation.cs" > "$dll/main.rsp"
 export OPT="${OPT:--O3}"; run "$(il2cpp translation "$dll" "@$dll/main.rsp" Minimal)" "$modules/quickjs-alone.wasm" "$bench/programs/games.js"

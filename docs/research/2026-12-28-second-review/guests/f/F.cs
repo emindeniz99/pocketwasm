@@ -1,5 +1,5 @@
 // What instances of a module do that passed Compiled.Use for FastLua.cs and is not lua.wasm: mk.py writes the module, and forge.py with sum.c gives it the length and the sum of lua.wasm.
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static class P {
   static string Sh(Exception e){ string s=e.GetType().Name+": "+e.Message.Split('\n')[0]; return s.Length>160? s.Substring(0,160):s; }
   static byte[] Wat(string path){ if(path.EndsWith(".wasm")) return File.ReadAllBytes(path); string o=System.IO.Path.GetTempFileName(); var p=System.Diagnostics.Process.Start("wasm-tools","parse "+path+" -o "+o); p.WaitForExit(); return File.ReadAllBytes(o); }

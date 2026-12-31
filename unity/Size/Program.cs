@@ -2,7 +2,7 @@
 using System;
 using UnityEngine;
 #if WASM
-using WasmCore;
+using PocketWasm;
 #endif
 
 public class Own : MonoBehaviour

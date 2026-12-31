@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {
@@ -498,7 +498,7 @@ function show() return 'gold ' .. state.gold end";
     {
         if (a[0] == "files")
         {
-            WasmCore.Generated.GuestFiles.Write(a[1]);
+            PocketWasm.Generated.GuestFiles.Write(a[1]);
             return 0;
         }
         if (a[0] == "made")

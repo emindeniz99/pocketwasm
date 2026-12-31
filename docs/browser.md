@@ -23,7 +23,7 @@ It is there with the define `WASM_BROWSER` only: in Unity the tick *The browser'
 
 ```csharp
 using System;
-using WasmCore;
+using PocketWasm;
 
 public sealed class Enemies : IDisposable
 {

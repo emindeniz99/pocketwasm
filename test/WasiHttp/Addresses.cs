@@ -5,8 +5,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
 using System.Text;
-using WasmCore;
-using Module = WasmCore.Module;
+using PocketWasm;
+using Module = PocketWasm.Module;
 
 static partial class Program
 {

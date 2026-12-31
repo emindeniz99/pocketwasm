@@ -19,7 +19,7 @@ for (const [name, file, tests] of all) {
   const r = []
   for (const lines of [false, true]) {
     const got = bundle(file, samples + 'game.d.ts', true, lines), { wasm } = build(got), c = await check(got, wasm, tests, { limits: { steps: 2e9, megabytes: 16 } })
-    r.push([wasm.length, zlib.brotliCompressSync(wasm).length, c.all['JZ on WasmCore'].flat().reduce((n, x) => n + (x.steps ?? 0), 0)])
+    r.push([wasm.length, zlib.brotliCompressSync(wasm).length, c.all['JZ on PocketWasm'].flat().reduce((n, x) => n + (x.steps ?? 0), 0)])
   }
   console.log(name.padEnd(24), ['bytes', 'brotli', 'steps'].map((what, i) => `${what} ${r[0][i]} ${r[1][i]} ${((r[1][i] / r[0][i] - 1) * 100).toFixed(1)} %`).join('   '))
 }

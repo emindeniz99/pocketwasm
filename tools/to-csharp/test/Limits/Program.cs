@@ -2,7 +2,7 @@
 using System;
 using System.IO;
 using System.Threading;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {

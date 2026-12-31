@@ -1,4 +1,4 @@
-using System; using System.Collections.Generic; using System.IO; using WasmCore;
+using System; using System.Collections.Generic; using System.IO; using PocketWasm;
 static partial class P {
   // meta FOLDER FROM TO: the five forms of each seed that gen.py wrote must agree, for some arguments. Prints what node has to give too.
   static int Meta(string[] a) {

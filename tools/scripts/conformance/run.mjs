@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// run.mjs own|262|builtins [--jobs N] [--only NAME,NAME] [--out FOLDER] [--core FOLDER]: JZ's own tests, or the part of test262 that JZ takes, with its modules on WasmCore. What fails runs again on V8.
+// run.mjs own|262|builtins [--jobs N] [--only NAME,NAME] [--out FOLDER] [--core FOLDER]: JZ's own tests, or the part of test262 that JZ takes, with its modules on PocketWasm. What fails runs again on V8.
 // --core: the sources of another copy of the core, such as one with a repair. Its results stand beside those of this one.
-// JZ is the folder of its repository at v1.0.3 with `npm ci --ignore-scripts` done; test262 comes by itself into it. A test that fails on V8 too is JZ's; one that fails only here is WasmCore's or this stand-in's.
+// JZ is the folder of its repository at v1.0.3 with `npm ci --ignore-scripts` done; test262 comes by itself into it. A test that fails on V8 too is JZ's; one that fails only here is PocketWasm's or this stand-in's.
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), { values, positionals: [what] } = parseArgs({ allowPositionals: true, options: { jobs: { type: 'string' }, only: { type: 'string' }, out: { type: 'string' }, core: { type: 'string' } } })
-const jz = process.env.JZ, jobs = +(values.jobs ?? os.availableParallelism()), out = path.resolve(values.out ?? path.join(process.env.TESTS ?? path.join(os.homedir(), '.cache/csharp-wasm-core-tests'), 'scripts/jz'))
+const jz = process.env.JZ, jobs = +(values.jobs ?? os.availableParallelism()), out = path.resolve(values.out ?? path.join(process.env.TESTS ?? path.join(os.homedir(), '.cache/pocketwasm-tests'), 'scripts/jz'))
 if (!jz || !['own', '262', 'builtins'].includes(what)) { console.error('JZ=FOLDER run.mjs own|262|builtins [--jobs N] [--only NAME,NAME] [--out FOLDER] [--core FOLDER]'); process.exit(2) }
 const addon = execFileSync(path.join(here, 'build.sh'), { encoding: 'utf8', env: { ...process.env, ...(values.core ? { CORE: values.core } : {}) } }).trim()
 fs.mkdirSync(out, { recursive: true })

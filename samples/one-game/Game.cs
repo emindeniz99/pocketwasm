@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 namespace OneGame
 {

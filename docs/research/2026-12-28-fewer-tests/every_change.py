@@ -15,10 +15,10 @@ import subprocess
 import sys
 
 project = Path(__file__).resolve().parents[3]
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests")) / "every-change"
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests")) / "every-change"
 SAMPLES, HOST, SECOND = "samples/scripts", "samples/scripts/host", "test/AttackBlocks"
 FILES = ["EventBlocks.cs", "EventViews.cs", "EventHost.cs"]
-COPIED = ["src/WasmCore", "tools/scripts/csharp", HOST, "test/AttackAround", SECOND, "test/Safety", "unity/Components"]
+COPIED = ["src/PocketWasm", "tools/scripts/csharp", HOST, "test/AttackAround", SECOND, "test/Safety", "unity/Components"]
 SWAPS = [("<=", "<"), (">=", ">"), (" < ", " <= "), (" > ", " >= "), ("==", "!="), ("!=", "=="), (" + ", " - "), (" - ", " + "), (" && ", " || "), (" || ", " && "), ("true", "false"), ("false", "true"), ("++", "--")]
 env = {**os.environ, "MSBUILDDISABLENODEREUSE": "1", "UseSharedCompilation": "false", "NODE_NO_WARNINGS": "1"}
 

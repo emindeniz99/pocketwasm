@@ -8,8 +8,8 @@ using System.IO;
 using System.Reflection;
 using EventSample;
 using UnityEngine;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 namespace WasmTrial
 {

@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 static partial class Program
 {

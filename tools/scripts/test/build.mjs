@@ -40,7 +40,7 @@ is('import *', build('import * as game from "game"\nexport function f(): void { 
 is('a warning does not stop it', build('import { say } from "game"\nexport function f(s: string): void { say(s.toUpperCase()) }'), 0, 'a.ts:2:44: warning: toUpperCase')
 
 const check = (text, tests, game = {}, name = 'a.ts') => () => run('check.mjs', { [name]: text, 'a.test.json': JSON.stringify({ game, tests: tests.map(steps => ({ steps })) }) }, name)
-is('a difference', check('import { say } from "game"\nexport function f(s: string): void {\n  say(s.toUpperCase())\n}', [[{ call: 'f', with: ['größe'] }]]), 1, 'DIFFERENT test 1, step 1, a.ts:3', 'Node: say("GRÖSSE")', 'JZ on WasmCore: say("GRößE")', 'JZ compiles this otherwise')
+is('a difference', check('import { say } from "game"\nexport function f(s: string): void {\n  say(s.toUpperCase())\n}', [[{ call: 'f', with: ['größe'] }]]), 1, 'DIFFERENT test 1, step 1, a.ts:3', 'Node: say("GRÖSSE")', 'JZ on PocketWasm: say("GRößE")', 'JZ compiles this otherwise')
 is('last digits', check('export function f(x: number): number { return Math.sin(x) }', [[{ call: 'f', with: [12345.678] }]]), 0, 'last digits test 1')
 is('names of the glue', build('export function glue_put(): void { }'), 1, 'glue_put: names with glue_ belong to')
 const theirs = ['answer', 'put', 'plain', 'check', 'failed', 'log', 'error', 'after', 'cancel', 'first', 'next', 'word', 'line', 'waiting']

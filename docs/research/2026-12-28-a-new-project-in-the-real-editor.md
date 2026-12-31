@@ -41,7 +41,7 @@ The menus are where the pages say, in both versions: the Package Manager below *
 None of these stops anybody:
 
 1. **The sample *JavaScript* gives a yellow line in a new project:** `saved starts are not in this game, so it begins from the front each time`. It always adds the component for saved starts, and a new project does not have that part. To see it: the tick *One class for all guests*, the sample, Play. The summary in the sample still says that the second Play goes on from the device.
-2. **The menu *Component > Scripts > WasmCore > Unity Http*** offers a class that nobody should put on an object. `[AddComponentMenu("")]` on it takes it out of the menu.
+2. **The menu *Component > Scripts > PocketWasm > Unity Http*** offers a class that nobody should put on an object. `[AddComponentMenu("")]` on it takes it out of the menu.
 
 ## Lua, made without exceptions
 

@@ -5,7 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {
@@ -86,7 +86,7 @@ static class Program
         return (uint)(
             r % 4 == 0 ? Small[Next() % Small.Length]
             : r % 4 == 1 ? (int)(Next() * 2)
-            : WasmCore.Bits.Of((float)(Next() % 20000 - 10000) / (1 + Next() % 97))
+            : PocketWasm.Bits.Of((float)(Next() % 20000 - 10000) / (1 + Next() % 97))
         );
     }
 
@@ -95,7 +95,7 @@ static class Program
         long r = Next();
         return r % 4 == 0 ? Large[Next() % Large.Length]
             : r % 4 == 1 ? Next() << 33 ^ Next() << 11 ^ Next()
-            : WasmCore.Bits.Of((double)(Next() % 2000000 - 1000000) / (1 + Next() % 9973));
+            : PocketWasm.Bits.Of((double)(Next() % 2000000 - 1000000) / (1 + Next() % 9973));
     }
 
     static ulong hash,

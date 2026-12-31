@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 // The official tests of the stack switching proposal, after proposal/main.rs made calls of stacks-1 of its instructions: proposal.sh writes FOLDER/list.txt.
 static class Official

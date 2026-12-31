@@ -7,7 +7,7 @@ qemu=(setarch -R "$BENCH/arm64/usr/bin/qemu-aarch64" -L "$BENCH/arm64/usr/aarch6
 cat > "$counts/Main.cs" <<'C'
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 static class Program
 {
     static int Main(string[] a)

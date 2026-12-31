@@ -4,7 +4,7 @@
 
 **You have to decide whether it may go into a product?** [What is shown, what is not, and a plan for a day](docs/security-check.md).
 
-**No expert in cryptography has read the Ed25519 code** in `src/WasmCore/Signature.cs`. It is off without the define `WASM_SIGNATURES`. Until somebody has, send your modules over HTTPS and compare a SHA-256 that comes with your configuration.
+**No expert in cryptography has read the Ed25519 code** in `src/PocketWasm/Signature.cs`. It is off without the define `WASM_SIGNATURES`. Until somebody has, send your modules over HTTPS and compare a SHA-256 that comes with your configuration.
 
 ## What counts
 

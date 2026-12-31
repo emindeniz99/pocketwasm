@@ -64,7 +64,7 @@ The games are within 2 % of [yesterday's](2026-12-28-the-last-run-on-two-devices
 All three are repaired with this page:
 
 1. **The steps for measuring the start ended at the first one:** `Scripts have compiler errors`. `Frames.cs` needs the tick that `FramesEditor.Prepare` sets, and Unity runs no `Prepare` while a file does not compile. Now the file is empty without the tick.
-2. **`TINY=1 unity/Trial/make.sh` made a project that Unity does not build:** `script class layout is incompatible between the editor and the player`, for `WasmCore.Item`. The project told the package to leave the ticks alone, so the editor had all parts and the app those of *Tiny*. Now that project gets the ticks of a new project in both.
+2. **`TINY=1 unity/Trial/make.sh` made a project that Unity does not build:** `script class layout is incompatible between the editor and the player`, for `PocketWasm.Item`. The project told the package to leave the ticks alone, so the editor had all parts and the app those of *Tiny*. Now that project gets the ticks of a new project in both.
 3. **[live-game.md](../live-game.md) said that no phone has run the kit.** A Moto and an iPad have.
 
 The second could meet a game too, if it gives ticks of the package to a build alone, with `extraScriptingDefines`. Ticks from the page *Project Settings > WebAssembly* are the same in both. This was not tried in a game.

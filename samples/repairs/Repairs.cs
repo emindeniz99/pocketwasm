@@ -1,6 +1,6 @@
 // A function of a finished game that a script or a plugin can answer for: docs/repairs.md. Copy this file into the game.
 using System;
-using WasmCore;
+using PocketWasm;
 
 namespace LiveGame
 {

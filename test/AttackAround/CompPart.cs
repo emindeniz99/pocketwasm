@@ -1,5 +1,5 @@
 #if WASM_COMPONENTS
-// src/WasmCore.Components: comp KNOWN MODULES. "deep NAME COUNT" builds one component with things in things and reads it on a thread of 1 MB, for the parts that may end the process.
+// src/PocketWasm.Components: comp KNOWN MODULES. "deep NAME COUNT" builds one component with things in things and reads it on a thread of 1 MB, for the parts that may end the process.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -7,7 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using WasmCore;
+using PocketWasm;
 
 static class CompPart
 {

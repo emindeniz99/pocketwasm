@@ -1,6 +1,6 @@
 // Writes the Unity package into a folder: the sources of the core, the source generator for [Guest], the component, the importer, the page of settings, the samples, and a .meta file for everything.
 //   node unity/stage.mjs OUT [ZIP]
-// OUT can be MyGame/Packages/com.emindeniz99.csharp-wasm-core: Unity finds it there by itself. An older package there is replaced. With ZIP also as a zip with that one folder in it, for the folder Packages of a project.
+// OUT can be MyGame/Packages/com.emindeniz99.pocketwasm: Unity finds it there by itself. An older package there is replaced. With ZIP also as a zip with that one folder in it, for the folder Packages of a project.
 // Needs Node 18 or later and nothing else, on Windows too. All is read and made before anything is deleted.
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -8,7 +8,7 @@ import path from "node:path";
 import zlib from "node:zlib";
 import { fileURLToPath } from "node:url";
 
-const unity = path.dirname(fileURLToPath(import.meta.url)), project = path.dirname(unity), name = "com.emindeniz99.csharp-wasm-core";
+const unity = path.dirname(fileURLToPath(import.meta.url)), project = path.dirname(unity), name = "com.emindeniz99.pocketwasm";
 const stop = why => { console.error(why); process.exit(1); };
 const [out, zip] = process.argv.slice(2);
 if (!out || out.startsWith("-")) {
@@ -34,25 +34,25 @@ const all = (folder, to) => { for (const one of names(folder)) one.isDirectory()
 
 for (const one of ["package.json", "README.md", "first-plugin.md", "first-script.md", "server.md", "settings.md", "THIRD-PARTY-NOTICES.md"]) put(`unity/${one}`, one);
 put("LICENSE", "LICENSE");
-sources("src/WasmCore", "Runtime"); put("unity/WasmCore.asmdef", "Runtime/WasmCore.asmdef");
+sources("src/PocketWasm", "Runtime"); put("unity/PocketWasm.asmdef", "Runtime/PocketWasm.asmdef");
 // Nothing of these files is in a game without the symbol WASM_COMPONENTS.
-sources("src/WasmCore.Components", "Runtime/Components");
+sources("src/PocketWasm.Components", "Runtime/Components");
 // The same with WASM_GUESTS. Unity runs the generator for this assembly and each one that refers to it.
-sources("src/WasmCore.Guests", "Runtime/Guests");
+sources("src/PocketWasm.Guests", "Runtime/Guests");
 const made = Object.fromEntries(read("unity/Analyzers/made.txt").toString().trim().split("\n").map(line => line.split(" ")));
-const generator = names("src/WasmCore.Guests/Generator").filter(one => /\.(cs|csproj)$/.test(one.name)).map(one => one.name).sort();
+const generator = names("src/PocketWasm.Guests/Generator").filter(one => /\.(cs|csproj)$/.test(one.name)).map(one => one.name).sort();
 const sum = crypto.createHash("sha256");
-for (const one of generator) sum.update(one + "\n").update(read(`src/WasmCore.Guests/Generator/${one}`));
+for (const one of generator) sum.update(one + "\n").update(read(`src/PocketWasm.Guests/Generator/${one}`));
 if (made.sources !== sum.digest("hex")) stop("the source generator has changed since its DLL was made: unity/Analyzers/build.sh makes it anew");
-put("unity/Analyzers/WasmCore.Guests.Generator.dll", "Runtime/Analyzers/WasmCore.Guests.Generator.dll");
+put("unity/Analyzers/PocketWasm.Guests.Generator.dll", "Runtime/Analyzers/PocketWasm.Guests.Generator.dll");
 // Unity gives it to a game for a browser, and that takes of it only what C# calls: nothing without the symbol WASM_BROWSER.
 put("unity/Browser/WasmBrowser.jslib", "Runtime/Browser/WasmBrowser.jslib");
 all("unity/Components", "Components"); all("unity/Editor", "Editor");
 // Each assembly asks il2cpp for the checks of arrays by itself, so Checks.cs is in each.
-put("src/WasmCore/Checks.cs", "Components/Checks.cs"); put("tools/sign.mjs", "Tools~/sign.mjs");
+put("src/PocketWasm/Checks.cs", "Components/Checks.cs"); put("tools/sign.mjs", "Tools~/sign.mjs");
 all("unity/Samples", "Samples~"); files.delete("Samples~/build.sh");
 // The event of the scripts' own sample, with the C# that goes with it. The names end in .txt so that no package for TypeScript takes them.
-for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/WasmCore/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));
+for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/PocketWasm/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));
 for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samples~/Event/${one}.txt`);
 // The large door is the small one and a file more. A project that imports both samples has two of each class, and the compiler says so.
 for (const one of ["OpenDoor.cs", "door.js.txt", "door.lua.txt", "door.rs.txt"]) put(`unity/Samples/OpenDoor/${one}`, `Samples~/OpenDoorLarge/${one}`);
@@ -76,7 +76,7 @@ const forNone = "  - first:\n      Any:\n    second:\n      enabled: 0\n      se
 const importers = {
   ".cs": "MonoImporter:\n" + outside + "  serializedVersion: 2\n  defaultReferences: []\n  executionOrder: 0\n  icon: {instanceID: 0}\n" + end,
   ".asmdef": "AssemblyDefinitionImporter:\n" + outside + end,
-  // For no platform, with the label RoslynAnalyzer: Unity gives it to the compiler only, for WasmCore and each assembly that refers to it.
+  // For no platform, with the label RoslynAnalyzer: Unity gives it to the compiler only, for PocketWasm and each assembly that refers to it.
   ".dll": "labels:\n- RoslynAnalyzer\n" + plugin + "  - first:\n      : Any\n    second:\n      enabled: 0\n      settings:\n" + ["Editor", "Linux64", "OSXUniversal", "Win", "Win64"].map(one => `        Exclude ${one}: 1\n`).join("") + forNone + end,
   ".wasm": "ScriptedImporter:\n  internalIDToNameTable: []\n" + outside + "  serializedVersion: 2\n" + end + `  script: {fileID: 11500000, guid: ${guid("file", "Editor/WasmImporter.cs")}, type: 3}\n`,
   ".shader": "ShaderImporter:\n" + outside + "  defaultTextures: []\n  nonModifiableTextures: []\n  preprocessorOverride: 0\n" + end,

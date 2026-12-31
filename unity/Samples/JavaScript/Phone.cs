@@ -2,7 +2,7 @@
 using System;
 using UnityEngine;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     /// <summary>
     /// What a plugin or a script may ask of the phone, as "phone". It is yours: take out what your game does not want, and add what your own packages can do, such as a window for sharing.

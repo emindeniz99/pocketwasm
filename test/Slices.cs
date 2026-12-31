@@ -1,6 +1,6 @@
 // Calls a function in one go, or with SLICES=1 in many short runs with pauses between, for the tests of test/Random and test/Spec: the results must be the same.
 using System;
-using WasmCore;
+using PocketWasm;
 
 static class Slices
 {

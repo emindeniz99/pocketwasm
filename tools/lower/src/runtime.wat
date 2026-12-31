@@ -1,4 +1,4 @@
-;; The memory of objects, for a module that has them. The game marks and sweeps it, src/WasmCore/LoweredHeap.cs, and nothing moves.
+;; The memory of objects, for a module that has them. The game marks and sweeps it, src/PocketWasm/LoweredHeap.cs, and nothing moves.
 ;;
 ;; An object stands at a place A that 8 divides, and a reference to it is A - 1. Null is -1, so that what reads through null reads behind the end of every memory, and that is the trap. A number of 31 bits is itself times two: an even number.
 ;; An object begins with the number of its type, 0 in a free cell. The type is written last, after the fields, so that nobody follows an object that is not ready.

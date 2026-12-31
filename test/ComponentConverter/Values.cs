@@ -4,16 +4,16 @@ using System.Collections;
 using System.IO;
 using System.Linq;
 using System.Text;
-using WasmCore;
-using WasmCore.Converted;
+using PocketWasm;
+using PocketWasm.Converted;
 // The app that tries everything on a phone has the loader too, with the same names.
-using Case = WasmCore.Converted.Case;
-using ComponentCall = WasmCore.Converted.ComponentCall;
-using ComponentImports = WasmCore.Converted.ComponentImports;
-using ComponentInstance = WasmCore.Converted.ComponentInstance;
-using ComponentResource = WasmCore.Converted.ComponentResource;
-using ComponentStream = WasmCore.Converted.ComponentStream;
-using HostCall = WasmCore.Converted.HostCall;
+using Case = PocketWasm.Converted.Case;
+using ComponentCall = PocketWasm.Converted.ComponentCall;
+using ComponentImports = PocketWasm.Converted.ComponentImports;
+using ComponentInstance = PocketWasm.Converted.ComponentInstance;
+using ComponentResource = PocketWasm.Converted.ComponentResource;
+using ComponentStream = PocketWasm.Converted.ComponentStream;
+using HostCall = PocketWasm.Converted.HostCall;
 
 static class ValueTests
 {

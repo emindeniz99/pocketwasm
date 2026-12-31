@@ -1,6 +1,6 @@
 """labels.py CPP_DIR: the table of labels in Store.Run, on what il2cpp just wrote. From macbench/threaded.py. Prints what it did; ends with 1 and changes nothing when the text is not as expected."""
 import glob, re, sys
-for p in sorted(glob.glob(sys.argv[1] + "/WasmCore*.cpp")):
+for p in sorted(glob.glob(sys.argv[1] + "/PocketWasm*.cpp")):
     t = open(p).read(); m = re.search(r"IL2CPP_EXTERN_C[^\n;]*Store_Run_m\w+ \([^;]*\)\s*\n?\{", t)
     if not m: continue
     i = m.start(); j = t.index("\n}\n", i); f = t[i:j]; best = None

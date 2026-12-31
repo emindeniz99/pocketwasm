@@ -1,7 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class M
 {

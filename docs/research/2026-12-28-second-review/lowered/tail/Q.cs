@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   static void Kinds(byte[] file){
     foreach (string what in new[]{"nothing","churn","collect","collect+churn"}) foreach (int steps in new[]{400, 1500, 20000}) {

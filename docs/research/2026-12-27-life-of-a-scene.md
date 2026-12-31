@@ -98,7 +98,7 @@ The same happens after an hour in the background, because Unity counts the time 
 
 1. **The tests.** Put `SceneLife.cs` and `LifeModule.cs` from `test/AttackGuests2/scene` into a project with the package, add *SceneLife* to an empty object and press Play. It says `LIFE 26 tests, N wrong`. On the stand-in six are wrong: five of the coroutine and the one of the saved start. **Any other result means that `Strict.cs` is wrong there**, so please write it down.
 2. **The same as a build with IL2CPP,** on one phone. `a scene 200 times: nothing stays` allows ten that a number on the stack looks like; more would be news.
-3. **Play and Stop** some 20 times with *Enter Play Mode Settings: Do not reload Domain*, each time in the middle of the tests. No red line may come after Stop. *Window > Analysis > Memory Profiler* may show no `WasmCore.Instance` in Edit Mode.
+3. **Play and Stop** some 20 times with *Enter Play Mode Settings: Do not reload Domain*, each time in the middle of the tests. No red line may come after Stop. *Window > Analysis > Memory Profiler* may show no `PocketWasm.Instance` in Edit Mode.
 4. **A compile while it plays.** *Preferences > General > Script Changes While Playing: Recompile And Continue Playing*, an object with a *Frame Function*, then save any script. Does the Console say something?
 5. **Asleep in a download.** A phone, a component with an address that sends slowly, *Timeout Seconds* 60. Put the app into the background for two minutes and come back. Which error does Unity give, and does it count the time asleep? Do it on iOS and Android.
 6. **A scene that is left in a download.** With the same address: does the server see the connection end, or does the file go on?

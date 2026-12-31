@@ -1,4 +1,4 @@
-using System; using System.Collections.Generic; using System.Threading; using WasmCore;
+using System; using System.Collections.Generic; using System.Threading; using PocketWasm;
 static partial class P {
   // One Module, many stores with other imports, on several threads at once: each instance must give what a fresh Module of the same bytes gives.
   const string KeptWat = @"(module

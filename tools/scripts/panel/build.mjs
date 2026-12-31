@@ -28,7 +28,7 @@ await Promise.all(fs.readdirSync(path.join(from, 'templates')).filter(f => f.end
   if (wrong.length) stop(`${name}: the settings that it begins with: ${wrong.join('; ')}`)
   if (!made?.wasm || made.messages.some(m => m.level === 'error')) stop(`${name} does not compile`)
   const r = await check(got, made.wasm, tests, { own: made.own })
-  r.wrong.push(...over(tests, r.all?.['JZ on WasmCore'] ?? [], rules))
+  r.wrong.push(...over(tests, r.all?.['JZ on PocketWasm'] ?? [], rules))
   if (r.wrong.length || r.differences.length) stop(`${name} does not pass its tests, and node check.mjs says more: ${r.wrong.join('; ')}`)
   fs.writeFileSync(path.join(out, 'templates', name + '.wasm'), made.wasm)
   templates[name] = { schema, functions: got.functions, text: text(from, 'templates', f) }
@@ -70,7 +70,7 @@ const { Items } = JSON.parse(execFileSync('dotnet', ['msbuild', path.join(here, 
 fs.rmSync(made, { recursive: true })
 
 // Whoever puts this folder on a public page passes on the code of others: their licences go with it.
-const root = path.join(here, '../../..'), licences = [['csharp-wasm-core', text(root, 'LICENSE'), text(root, 'THIRD-PARTY-NOTICES.md')]], those = (folder) => fs.readdirSync(folder).filter(f => /^(licen[cs]e|third-?party-?notice)/i.test(f)).sort().map(f => text(folder, f))
+const root = path.join(here, '../../..'), licences = [['pocketwasm', text(root, 'LICENSE'), text(root, 'THIRD-PARTY-NOTICES.md')]], those = (folder) => fs.readdirSync(folder).filter(f => /^(licen[cs]e|third-?party-?notice)/i.test(f)).sort().map(f => text(folder, f))
 for (const folder of [...new Set(Object.keys(metafile.inputs).map(f => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(path.resolve(f).split(path.sep).join('/'))?.[1]).filter(Boolean))].sort()) { const { name, version } = JSON.parse(text(folder, 'package.json')); if (!licences.some(l => l[0] === name + ' ' + version)) licences.push([name + ' ' + version, ...those(folder)]) }
 for (const pack of Items.ResolvedRuntimePack) licences.push([`.NET, ${pack.NuGetPackageId} ${pack.NuGetPackageVersion}`, ...those(pack.PackageDirectory)])
 const none = licences.filter(l => l.length < 2).map(l => l[0])

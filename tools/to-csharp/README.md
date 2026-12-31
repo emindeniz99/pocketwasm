@@ -19,7 +19,7 @@ var instance = new Instance(module, imports);
 You use the instance as before. Two things to set up:
 
 1. Take the tick *Modules as C#*, or add `WASM_COMPILED` to the scripting define symbols. Without it the core has no place for such functions.
-2. Put `Quick.cs` into the assembly of the core: in Unity, into a folder with an Assembly Definition Reference to it. In .NET, compile the files of `src/WasmCore` and `Quick.cs` in one project, with the define `WASM_COMPILED`, and leave out the reference to the engine.
+2. Put `Quick.cs` into the assembly of the core: in Unity, into a folder with an Assembly Definition Reference to it. In .NET, compile the files of `src/PocketWasm` and `Quick.cs` in one project, with the define `WASM_COMPILED`, and leave out the reference to the engine.
 
 ## Compile the functions that run, not all
 

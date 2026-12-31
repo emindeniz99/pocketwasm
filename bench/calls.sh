@@ -7,7 +7,7 @@ set -euo pipefail
 build() { # NAME LEVEL: prints the folder of the program
   local dll; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"
   # shellcheck disable=SC2046 # one argument per file
-  csc "$dll" -target:library "-define:$ticks" "-out:$dll/WasmCore.dll" $(sources "$project/src/WasmCore") $(sources "$project/src/WasmCore.Guests" | grep -v /Generator/) >&2
+  csc "$dll" -target:library "-define:$ticks" "-out:$dll/PocketWasm.dll" $(sources "$project/src/PocketWasm") $(sources "$project/src/PocketWasm.Guests" | grep -v /Generator/) >&2
   { echo "-define:$ticks"; generator; echo "$bench/programs/Calls.cs"; } > "$dll/main.rsp"; il2cpp "$1" "$dll" "@$dll/main.rsp" "$2"
 }
 app="$(build calls Experimental)"; cd "$app"

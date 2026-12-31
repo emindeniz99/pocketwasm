@@ -1,7 +1,7 @@
 // One test for each finding of the review. The names are those of docs/research/2026-12-26-review.md and of known.txt.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class Cases
 {
@@ -68,7 +68,7 @@ static class Cases
         string dir = Path.Combine(
             System.Environment.GetFolderPath(System.Environment.SpecialFolder.UserProfile),
             ".cache",
-            "csharp-wasm-core-tests",
+            "pocketwasm-tests",
             "review-files",
             Guid.NewGuid().ToString("N")
         );

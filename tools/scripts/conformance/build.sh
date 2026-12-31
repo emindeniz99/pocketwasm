@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build.sh: makes the add-on for Node and prints its path. CORE: the sources of another copy of the core. Needs the SDK of .NET 10 and clang.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(realpath "${CORE:-$here/../../../src/WasmCore}")"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/scripts"
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(realpath "${CORE:-$here/../../../src/PocketWasm}")"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/scripts"
 hash="$(cat "$core"/*.cs "$here"/Addon.cs "$here"/addon.csproj | sha256sum | cut -c1-12)"; out="$cache/addon-$hash"
 if [ ! -f "$out/addon.node" ]; then
   mkdir -p "$out"

@@ -140,30 +140,30 @@ plugins/components/host/ConvertedComponent.cs
 
 a run inside of a run ends the component
 results
-src/WasmCore.Components/ComponentInstance.cs
+src/PocketWasm.Components/ComponentInstance.cs
 < tasks.MustLive(); tasks.MustNotRun(); return Loop(ref steps, true);
 > tasks.MustLive(); return Loop(ref steps, true);
 
 the loader takes it for a deadlock too
 mix
-src/WasmCore.Components/Tasks.cs
+src/PocketWasm.Components/Tasks.cs
 < outside |= Open > 0;
 > ;
 
 the loader puts texts into a component wherever a slice ended
 slices
-src/WasmCore.Components/ComponentStream.cs
+src/PocketWasm.Components/ComponentStream.cs
 < || tasks.Current == null
 > || true
 
 the loader gives its own texts of a stream to the game
 mix
-src/WasmCore.Components/Streams.cs
+src/PocketWasm.Components/Streams.cs
 < Abi.IsForHost = other.Abi == null;
 > ;
 
 a call of the loader that runs is moved away when another one begins
 mix
-src/WasmCore/Pause.cs
+src/PocketWasm/Pause.cs
 < if (y != null && y != x && !y.Runs)
 > if (y != null && y != x)

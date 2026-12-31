@@ -2,9 +2,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using PocketWasm;
 using UnityEngine;
 using UnityEngine.UI;
-using WasmCore;
 
 public class ShopWindow : MonoBehaviour
 {
@@ -71,7 +71,7 @@ public class Main : MonoBehaviour
             ShopWindow.Current.Open("start");
         scripts = new ScriptHost().Add(new ForPlugins());
 #if DOOR
-        scripts.Add(new WasmCore.Samples.OpenDoor());
+        scripts.Add(new PocketWasm.Samples.OpenDoor());
 #endif
         var engine = new Instance(new Module(Engine.bytes), scripts.AddTo(new Imports()));
         scripts.Start(engine);

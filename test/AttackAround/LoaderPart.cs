@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Threading;
-using WasmCore;
+using PocketWasm;
 
 static class LoaderPart
 {

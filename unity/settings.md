@@ -62,7 +62,7 @@ using System.Collections;
 using System.IO;
 using System.Text;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 public class Ready : MonoBehaviour
 {
@@ -191,7 +191,7 @@ Put this on an empty object and pull the three files onto its fields:
 using System.IO;
 using System.Text;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 public class Scores : MonoBehaviour
 {
@@ -242,7 +242,7 @@ with advertising, scores or saved games on a server pays for `UnityWebRequest` a
 A module that needs a part that is off gets an error with the define of that part, when its file is imported. A finished game names the define too, and not where its tick is. **Apply** writes all changes at once, as *Scripting Define Symbols* of Unity
 for all platforms, and Unity compiles once. A build script can set them too: `WASM_NO_VALIDATOR`, `WASM_NO_SIMD` with `WASM_NO_RELAXED_SIMD`, `WASM_NO_EXCEPTIONS`, `WASM_NO_TAIL_CALLS`, `WASM_NO_GC`, `WASM_NO_FUNCTION_REFERENCES` with `WASM_NO_GC`, `WASM_NO_MEMORIES`, `WASM_NO_PIECES`, `WASM_NO_SERVICES` with `WASM_NO_FILES`, `WASM_NO_LOADER`, `WASM_NO_WASI`, `WASM_NO_SNAPSHOTS` with `WASM_NO_SAVED_START`, `WASM_NO_PAUSE`, `WASM_NO_STACKS`, `WASM_NO_JOIN`, `WASM_NO_TRACES`, `WASM_NO_SECOND_SWITCH`, `WASM_NO_URL` with `WASM_NO_HTTP`, `WASM_NO_BEHAVIOUR` with `WASM_NO_URL`, `WASM_SIGNATURES` for signed modules, `WASM_ATOMICS` for programs for threads, `WASM_GUESTS` for classes with `[Guest]`, with `WASM_NO_GUEST_PLUGINS` or `WASM_NO_GUEST_SCRIPTS` when only one kind of guest uses them, `WASM_COMPILED` for modules as C#, `WASM_BROWSER` for the browser's own engine, and `WASM_COMPONENTS` for components. `WASM_NO_LOWERED` takes the part for translated modules out.
 
-**Modules as C#** is the place for C# that `tools/to-csharp` of the repository wrote of a module of yours. The file belongs into a folder with an Assembly Definition Reference to `WasmCore`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
+**Modules as C#** is the place for C# that `tools/to-csharp` of the repository wrote of a module of yours. The file belongs into a folder with an Assembly Definition Reference to `PocketWasm`. `WASM_PROPOSALS` and `WASM_SWITCHING`, for [proposals](../docs/features.md), have no tick on the page.
 
 **Translated modules** is for plugins in Kotlin and [other languages with objects](../docs/languages.md#what-each-needs-in-your-app), and for programs that were built for threads. `tools/lower` of the repository [translates them](../tools/lower/README.md) before you publish them, and the phone needs no collector of its own for them. The component gives such a module what it imports. A translated module of C++ does not need this part. [How to make and call one](../docs/languages.md#from-the-source-to-a-call-in-the-game).
 

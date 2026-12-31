@@ -3,7 +3,7 @@
 # LOWER=1: tools/lower does all of it, for a core that has neither the instructions nor objects and exceptions. Modules that hand each other continuations are made one before, with wasm-merge.
 # Not in it: what a validator has to refuse, because the converter reads modules that are valid. Needs git, cargo and wasm-tools.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/switching.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/switching.XXXX")"
 command -v wasm-tools > /dev/null || PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 commit=f0b43efd4952e6520592e4d601f2c271ea6cd659 # main on 2026-11-16
 from="$cache/stack-switching-${commit:0:8}"

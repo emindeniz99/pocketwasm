@@ -111,7 +111,7 @@ static class Program
 #endif
 #if LANDINGS
         if (a[0] == "landings")
-            return WasmCore.Landings.Load(a);
+            return PocketWasm.Landings.Load(a);
 #endif
         if (a[0] == "vectors")
             return New.Vectors(a[1]);
@@ -183,7 +183,7 @@ static class Program
             string got;
             try
             {
-                got = WasmCore.Ed25519.Check(Hex(p[0]), Hex(p[1]), data, data.Length) ? "1" : "0";
+                got = PocketWasm.Ed25519.Check(Hex(p[0]), Hex(p[1]), data, data.Length) ? "1" : "0";
             }
             catch (Exception e)
             {
@@ -197,7 +197,7 @@ static class Program
 #if WASM_SIGNATURES
         // Files that the right key signed, each whole, cut everywhere and with one byte changed everywhere: a module or a WasmTrap.
         string[] files = File.ReadAllLines(Path.Combine(Path.GetDirectoryName(file), "loader.txt"));
-        var loader = new WasmCore.Loader("nowhere", WasmCore.Signature.Of(Hex(files[0])));
+        var loader = new PocketWasm.Loader("nowhere", PocketWasm.Signature.Of(Hex(files[0])));
         var tests = new Tests(known, "signatures");
         for (int i = 1; i < files.Length; i++)
         {
@@ -210,7 +210,7 @@ static class Program
                     loader.Read("plugin", 3, b);
                     return "a module";
                 }
-                catch (WasmCore.WasmTrap e)
+                catch (PocketWasm.WasmTrap e)
                 {
                     return e.Kind.ToString();
                 }

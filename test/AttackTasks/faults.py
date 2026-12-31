@@ -12,7 +12,7 @@ here = Path(__file__).resolve().parent
 project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import replace  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 cache.mkdir(parents=True, exist_ok=True)
 
 

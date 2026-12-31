@@ -1,7 +1,7 @@
-diff --git a/projects/csharp-wasm-core/tools/lower/src/runtime.wat b/projects/csharp-wasm-core/tools/lower/src/runtime.wat
+diff --git a/projects/pocketwasm/tools/lower/src/runtime.wat b/projects/pocketwasm/tools/lower/src/runtime.wat
 index e5e459b03..3c0829141 100644
---- a/projects/csharp-wasm-core/tools/lower/src/runtime.wat
-+++ b/projects/csharp-wasm-core/tools/lower/src/runtime.wat
+--- a/projects/pocketwasm/tools/lower/src/runtime.wat
++++ b/projects/pocketwasm/tools/lower/src/runtime.wat
 @@ -209,9 +209,17 @@
        (br_if $page (i32.eqz (local.get $what)))
        (local.set $end (i32.sub (i32.add (local.get $a) (i32.const 0x4000)) (local.get $size)))

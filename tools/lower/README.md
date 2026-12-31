@@ -75,11 +75,11 @@ A game in .NET that calls it:
 
 ```sh run
 dotnet new console -o game
-dotnet add game reference $WASM/src/WasmCore/WasmCore.csproj
+dotnet add game reference $WASM/src/PocketWasm/PocketWasm.csproj
 ```
 
 ```csharp game/Program.cs
-using WasmCore;
+using PocketWasm;
 
 int coins = 100;
 Imports imports = Lowered.AddTo(new Imports()).Add("game", "coins", ":i", c => coins);

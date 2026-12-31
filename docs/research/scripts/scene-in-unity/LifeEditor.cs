@@ -7,7 +7,7 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.SceneManagement;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 using Object = UnityEngine.Object;
 
 [InitializeOnLoad]

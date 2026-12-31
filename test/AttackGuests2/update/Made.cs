@@ -2,7 +2,7 @@
 using System;
 using System.IO;
 using System.Linq;
-using WasmCore;
+using PocketWasm;
 
 static class Made
 {

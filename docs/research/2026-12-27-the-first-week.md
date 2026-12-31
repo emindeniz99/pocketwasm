@@ -50,7 +50,7 @@ When the component stands above this script, its module has started already. The
 
 ## Two copies of the engine
 
-Somebody installs the package and still has the C# files of an older try in `Assets`. As a C# project of .NET that gave 1,356 warnings `CS0436` and an error where both meet, "Cannot implicitly convert type `WasmCore.Imports` to `WasmCore.Imports`". Unity has rules of its own for two assemblies with one name, so this is on the list below.
+Somebody installs the package and still has the C# files of an older try in `Assets`. As a C# project of .NET that gave 1,356 warnings `CS0436` and an error where both meet, "Cannot implicitly convert type `PocketWasm.Imports` to `PocketWasm.Imports`". Unity has rules of its own for two assemblies with one name, so this is on the list below.
 
 ## In real editors and on two devices
 
@@ -63,7 +63,7 @@ The same day, at 76bb2ee4e: Unity 6000.3.27f2, and 6000.6.7f1 for the second lin
 | 3 | A script and a JSON with a BOM as a *TextAsset* | Unity takes the mark out of `TextAsset.text`, in the editor and on both devices. **`JsonUtility` refuses a text with it:** "JSON parse error: Invalid value". So an `all.json` or a `NAME.json` on a server that a Windows editor had saved began no event. *Repaired* in `UnityGame.Read`, with a test |
 | 4 | `two words.wasm`, `Käse.wasm`, `İş.wasm?x=1 2`, `a%20b.wasm` as an address | all arrive: `UnityWebRequest` escapes them, and leaves `%20` as it is. `#` ends the address. The same in the editor and on both devices |
 | 5 | `Käse.wasm` with `ä` as one letter and as two, as *Place* | The Mac and the iPad find either by either. **Android finds only the same one,** and says "Could not find file" with a name that looks right. A file that was copied from a Mac to the iPad is found |
-| 6 | A copy of `src/WasmCore` in `Assets` | With its `.asmdef`: `Assembly with name 'WasmCore' already exists`, with both paths, and nothing compiles. Without it: 2,085 warnings `CS0436`, and an error only where both meet, "Cannot implicitly convert type `WasmCore.Instance`". [first-plugin.md](../../unity/first-plugin.md#when-something-is-wrong) has both now |
+| 6 | A copy of `src/PocketWasm` in `Assets` | With its `.asmdef`: `Assembly with name 'PocketWasm' already exists`, with both paths, and nothing compiles. Without it: 2,085 warnings `CS0436`, and an error only where both meet, "Cannot implicitly convert type `PocketWasm.Instance`". [first-plugin.md](../../unity/first-plugin.md#when-something-is-wrong) has both now |
 | 7 | Another package with an importer for `.wasm` | **Unity refuses both:** "Multiple scripted importers are targeting the extension 'wasm' and have all been rejected". Each `.wasm` is a file without a type then, and no field takes it. It is in first-plugin.md too |
 | 8 | Two minutes away, then the first frame | `realtimeSinceStartup`, `Stopwatch` and `unscaledDeltaTime` count all of it, 120 of 120 s and 122.5 of 122.5; `deltaTime` is 0.02. On the Moto with the screen off and with another app in front, on the iPad with another app in front. **No device was in deep sleep:** the Moto was on its charger, and the iPad's screen was on |
 

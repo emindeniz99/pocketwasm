@@ -4,12 +4,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using WasmCore;
-using WasmCore.Converted;
+using PocketWasm;
+using PocketWasm.Converted;
 // The app that tries everything on a phone has the loader too, with the same names.
-using Case = WasmCore.Converted.Case;
-using ComponentCall = WasmCore.Converted.ComponentCall;
-using ComponentInstance = WasmCore.Converted.ComponentInstance;
+using Case = PocketWasm.Converted.Case;
+using ComponentCall = PocketWasm.Converted.ComponentCall;
+using ComponentInstance = PocketWasm.Converted.ComponentInstance;
 
 static class Programs
 {

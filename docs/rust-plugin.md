@@ -120,11 +120,11 @@ It takes the place of the real one and runs your file on the same engine. Ask th
 ```sh run
 cd ..
 dotnet new console -o play
-dotnet add play reference $WASM/src/WasmCore/WasmCore.csproj
+dotnet add play reference $WASM/src/PocketWasm/PocketWasm.csproj
 ```
 
 ```csharp play/Program.cs
-using WasmCore;
+using PocketWasm;
 
 int coins = 200;
 // "ii:" takes two whole numbers and gives none, ":i" takes none and gives one.

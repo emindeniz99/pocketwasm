@@ -16,11 +16,11 @@ The notes stand in the text itself, so csharp-js-engine and Node say the same li
 
 ## Is it right?
 
-`tools/scripts/test/lines.mjs` fails in nine ways on four engines: directly, in a function of another file, in a timer, after an `await`, in a promise that nobody waits for. Each engine said the right line each time. A loop without an end was tried on WasmCore alone, since the others have no limit.
+`tools/scripts/test/lines.mjs` fails in nine ways on four engines: directly, in a function of another file, in a timer, after an `await`, in a promise that nobody waits for. Each engine said the right line each time. A loop without an end was tried on PocketWasm alone, since the others have no limit.
 
 ## What it costs
 
-`node docs/research/scripts/script-lines.mjs`, in a cloud container. Steps are those of WasmCore over all tests of the script.
+`node docs/research/scripts/script-lines.mjs`, in a cloud container. Steps are those of PocketWasm over all tests of the script.
 
 | Script | Bytes | With Brotli | Steps |
 |---|---|---|---|

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh: StandardSignature.cs with files that sign.mjs signs. WASMSIGN2: the program of `cargo install wasmsign2-cli --version 0.3.1`; with it also files that it signs, and it has to take ours.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/signatures.XXXX")"; root="$here/../.."; sign="$root/plugins/signatures/sign.mjs"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/signatures.XXXX")"; root="$here/../.."; sign="$root/plugins/signatures/sign.mjs"
 "$root/plugins/wasi/build.sh" "$out/plain.wasm"
 for one in one two; do node "$root/tools/sign.mjs" new-key "$out/$one.pem" > /dev/null; node "$sign" public "$out/$one.pem" "$out/$one.public"; done
 node "$sign" "$out/one.pem" scores 3 "$out/plain.wasm" "$out/ours.wasm"; files=("$out/ours.wasm")

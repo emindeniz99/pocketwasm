@@ -337,7 +337,7 @@ async function check() {
     // Here it may run without end.
     if (own.flat().some(step => step.some(e => e[0] === 'breaks'))) stop.abort()
     const other = await beside
-    const all = other.error ? null : { 'this browser': parse(other.text, mademe.names), 'JZ on WasmCore': own, 'JZ on V8': parse(other.jz, mademe.names) }, found = all ? compare(mademe.plan, all, 'this browser') : { differences: [], digits: [] }
+    const all = other.error ? null : { 'this browser': parse(other.text, mademe.names), 'JZ on PocketWasm': own, 'JZ on V8': parse(other.jz, mademe.names) }, found = all ? compare(mademe.plan, all, 'this browser') : { differences: [], digits: [] }
     if (mine !== edits) return
     const steps = Math.max(0, ...own.flat().map(s => s.steps ?? 0))
     tell(lines({ ...found, wrong, missing: other.error ? ['this browser: ' + other.error] : [] }, 'this browser'), wrong.length || found.differences.length ? 'error' : 'warn')

@@ -3,7 +3,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../../.."; tools="$project/tools/scripts"; export NODE_NO_WARNINGS=1
 [ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
-cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/host.XXXX")"; all=()
+cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/host.XXXX")"; all=()
 for f in "$here"/{wants,blocks}.ts "$here"/../templates/*.ts; do node "$tools/build.mjs" "$f" -o "$out/$(basename "$f" .ts).wasm" > /dev/null & all+=($!); done
 for one in "${all[@]}"; do wait "$one"; done
 cp "$here"/../templates/*.schema.json "$out/"
@@ -23,10 +23,10 @@ if [ -n "${UNITY:-}" ]; then
   { echo 'using EventSample; sealed class Support {'; awk '/^string Given\(/ { on = 1 } /^```/ { on = 0 } on' "$tools/docs/after-release.md"; echo '}'; } > "$out/Support.cs"; [ "$(wc -l < "$out/Support.cs")" -gt 5 ]
   # The package, and beside it what idea-to-phone.md copies into a project: that sees only what is public.
   for tick in NONE WASM_SIGNATURES; do
-  csc -define:$tick -out:"$out/package.dll" "$project"/src/WasmCore/*.cs "$project/unity/Components/WasmFile.cs"
-  csc -define:$tick -out:"$out/game.dll" -r:"$out/package.dll" "$project/src/WasmCore/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$out"/{LiveEvent,LiveEvents,Support}.cs
+  csc -define:$tick -out:"$out/package.dll" "$project"/src/PocketWasm/*.cs "$project/unity/Components/WasmFile.cs"
+  csc -define:$tick -out:"$out/game.dll" -r:"$out/package.dll" "$project/src/PocketWasm/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here"/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$out"/{LiveEvent,LiveEvents,Support}.cs
   done
   # A game that leaves files of the host away has to change nothing.
-  for more in "" Views Blocks Outside Stage; do csc -out:"$out/part.dll" -r:"$out/package.dll" "$project/src/WasmCore/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here/EventHost.cs" ${more:+"$here/Event$more.cs"}; done
+  for more in "" Views Blocks Outside Stage; do csc -out:"$out/part.dll" -r:"$out/package.dll" "$project/src/PocketWasm/Checks.cs" "$tools"/csharp/{Script,JzScript,Utf8}.cs "$here/EventHost.cs" ${more:+"$here/Event$more.cs"}; done
   echo "the parts for Unity compile with Unity's own compiler and assemblies"
 fi

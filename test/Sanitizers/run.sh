@@ -6,7 +6,7 @@
 # The programs hold Unity's code: they stay in the folder of bench/README.md.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; kind="${1:?address or thread}"; shift
-[ "${SAY:-}" ] || SAY="$(mktemp -d "${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/sanitizers.XXXX")"
+[ "${SAY:-}" ] || SAY="$(mktemp -d "${TESTS:-$HOME/.cache/pocketwasm-tests}/sanitizers.XXXX")"
 case $kind in
   # Not function and vptr: il2cpp calls through pointers of one general type, and has no RTTI.
   address) checks="address,undefined,float-cast-overflow"; [ "${COLLECTOR:-}" != on ] || checks="undefined,float-cast-overflow"; more="-fno-sanitize=function,vptr -fsanitize-ignorelist=$here/ignore.txt -DIGNORED=$(cksum < "$here/ignore.txt" | cut -d' ' -f1)" ;;

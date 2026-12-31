@@ -2,7 +2,7 @@
 """prepare.py [2.0|3.0|own|lime1|legacy|old|PROPOSAL]...: brings the official tests of WebAssembly into the cache and makes files of them that test/Spec/Program.cs reads. Once; without a version, all.
 own: the tests in the folder own beside this file, each time. legacy: exceptions as they were before 3.0, which this core refuses and tools/lower translates; only when it is named. old: ours for the same, in test/Lower/old. PROPOSAL: the tests that a proposal adds, such as custom-page-sizes.
 
-Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/csharp-wasm-core-tests without it.
+Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/pocketwasm-tests without it.
 
 A file NAME.txt has a line for each command, with tabs between the fields:
   module LINE FILE NAME NEEDS       define LINE FILE NAME NEEDS     instance LINE NAME MODULE     register LINE AS NAME
@@ -31,7 +31,7 @@ MORE = {"custom-page-sizes": ("61c873a1860acad2772539164f284cc5110f1b1b", "custo
 # The set of features that compilers of C, C++ and Rust agree on, without garbage collection and vectors: github.com/WebAssembly/tool-conventions, Lime.md. It is no proposal, so it is not in MORE.
 LIME = ("dddb5044c101ea82789825e8e6eb5e3c733eaade", "lime1.wast")
 PROPOSALS = [*MORE, "gc", "function-references", "memory64", "multi-memory", "relaxed-simd", "exceptions", "tail-call", "simd"]
-home = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+home = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 tools = shutil.which("wasm-tools") or str(Path.home() / ".cache/tools/cargo/bin/wasm-tools")
 
 

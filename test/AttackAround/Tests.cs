@@ -96,7 +96,7 @@ sealed class Tests
             act();
             return "";
         }
-        catch (WasmCore.WasmTrap e)
+        catch (PocketWasm.WasmTrap e)
         {
             return "WasmTrap " + e.Kind;
         }

@@ -11,7 +11,7 @@ static class Program
 #if GUEST_FILES
         if (a[0] == "files")
         {
-            WasmCore.Generated.GuestFiles.Write(a[1]);
+            PocketWasm.Generated.GuestFiles.Write(a[1]);
             return 0;
         }
 #endif
@@ -29,7 +29,7 @@ static class Program
         }
 #endif
         bool part(string name) => a.Length < 2 || a[1] == name;
-        Compiled.Partner = new WasmCore.Module(file("partner.wasm"));
+        Compiled.Partner = new PocketWasm.Module(file("partner.wasm"));
         if (part("changes"))
             Damaged.Changes(file("changes.wasm"));
 #if !WASM_NO_GUEST_PLUGINS
@@ -82,7 +82,7 @@ static class Program
                 name == "Lua" ? "script.lua"
                 : name == "Python" ? "script.py"
                 : "script.js";
-            var engine = new WasmCore.Module(
+            var engine = new PocketWasm.Module(
                 file(
                     name == "Lua" ? "lua.wasm"
                     : name == "Python" ? "python.wasm"
@@ -90,7 +90,7 @@ static class Program
                 )
             );
 #if WASM_BROWSER
-            if (!WasmCore.Browser.TryUse(engine, out string why))
+            if (!PocketWasm.Browser.TryUse(engine, out string why))
                 Console.WriteLine("interpreted: " + why);
 #endif
             Scripted.All(
@@ -98,7 +98,7 @@ static class Program
                 {
                     Name = name,
                     Module = engine,
-                    Bare = name == "Python" ? new WasmCore.Module(file("python-bare.wasm")) : null,
+                    Bare = name == "Python" ? new PocketWasm.Module(file("python-bare.wasm")) : null,
                     Script = script,
                     Text = File.ReadAllText(Path.Combine(a[0], script)),
                     Older = name == "Lua" ? File.ReadAllText(Path.Combine(a[0], "older.lua")) : null,

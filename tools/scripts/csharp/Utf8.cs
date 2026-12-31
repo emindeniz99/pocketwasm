@@ -4,12 +4,12 @@ using System.Text;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Scripts
+namespace PocketWasm.Scripts
 {
     /// <summary>Texts as UTF-8 for script engines. JavaScript cuts a text anywhere, also in the middle of an emoji, and C# holds such a half character too. The UTF-8 of .NET makes a question mark of it without a word; here it becomes three bytes and comes back.</summary>
     public static class Utf8

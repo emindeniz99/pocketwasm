@@ -7,9 +7,9 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using LiveGame;
+using PocketWasm;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
 using Debug = UnityEngine.Debug;
 
 static class Tests
@@ -858,7 +858,7 @@ static class Tests
             .Add("game", "place", null, c => 0);
         imports.Each(calls.Each);
         var one = new Instance(
-            new WasmCore.Module(File.ReadAllBytes(Path.Combine(top, "modules/calls.wasm"))),
+            new PocketWasm.Module(File.ReadAllBytes(Path.Combine(top, "modules/calls.wasm"))),
             imports
         );
         Function many = one.Function("many");
@@ -894,7 +894,7 @@ static class Tests
         var scripts = new ScriptHost().Add(new Shop());
         Imports imports = scripts.AddTo(new Imports());
         imports.Each(calls.Each);
-        var engine = new Instance(new WasmCore.Module(quickjs), imports);
+        var engine = new Instance(new PocketWasm.Module(quickjs), imports);
         engine.Call("_initialize");
         scripts.Start(engine);
         try

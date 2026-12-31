@@ -5,7 +5,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; old="${1:-39e73100d}"; . "$here/../../../
 measure() { # NAME, files of the host, symbols
   local dll; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"
   # shellcheck disable=SC2086 # one argument for each file
-  csc "$dll" -target:library "-out:$dll/WasmCore.dll" "$project"/src/WasmCore/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs $2
+  csc "$dll" -target:library "-out:$dll/PocketWasm.dll" "$project"/src/PocketWasm/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs $2
   { echo "-define:NONE$3"; echo "$here/Game.cs"; } > "$dll/main.rsp"
   size_of "$(il2cpp blocks "$dll" "@$dll/main.rsp" "$level")"
 }

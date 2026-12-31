@@ -13,9 +13,9 @@ import re
 import subprocess
 import sys
 
-NAME = "WasmCore"
-PACKAGE = "com.emindeniz99.csharp-wasm-core"
-REPOSITORY = "csharp-wasm-core"
+NAME = "PocketWasm"
+PACKAGE = "com.emindeniz99.pocketwasm"
+REPOSITORY = "pocketwasm"
 
 if len(sys.argv) != 4:
     sys.exit(__doc__)

@@ -574,7 +574,7 @@ namespace Game
     public partial class Game
     {
         public System.Offer O;
-        public WasmCore.Thing T;
+        public PocketWasm.Thing T;
     }
 }
 
@@ -587,7 +587,7 @@ namespace Game.System
     }
 }
 
-namespace Game.WasmCore
+namespace Game.PocketWasm
 {
     [Guest]
     public partial struct Thing

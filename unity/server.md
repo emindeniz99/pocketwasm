@@ -14,7 +14,7 @@ A kept module belongs to its server, all before the third slash of the address. 
 
 ```csharp Assets/Download.cs
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 public class Download : MonoBehaviour
 {
@@ -44,7 +44,7 @@ A download ends in an error after *Timeout Seconds*, 60 at first, or above *Max 
 **Sign what comes from outside.** The first command makes a key, once, and prints its public half: the text behind `base64:` is for *Public Key*. The second signs a module for a name and a version.
 
 ```sh run
-SIGN=Packages/com.emindeniz99.csharp-wasm-core/Tools~/sign.mjs
+SIGN=Packages/com.emindeniz99.pocketwasm/Tools~/sign.mjs
 mkdir -p ../secret ../server
 node $SIGN new-key ../secret/key.pem
 node $SIGN ../secret/key.pem coins 2 Assets/coins.wasm ../server/coins.wasm

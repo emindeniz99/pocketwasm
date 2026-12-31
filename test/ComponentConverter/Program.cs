@@ -7,8 +7,8 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using WasmCore;
-using WasmCore.Converted;
+using PocketWasm;
+using PocketWasm.Converted;
 
 static class Program
 {

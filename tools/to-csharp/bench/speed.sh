@@ -15,20 +15,20 @@ for one in "$@"; do
   from="$mine"; case "$one" in *@*) from="${one#*@}"; one="${one%%@*}" ;; esac
   name="${one%%=*}"; src="$work/$name/src"; dll="$work/$name/dll"; mkdir -p "$dll"
   dotnet build "$from" -c Release -v q -nologo -clp:NoSummary > /dev/null
-  mkdir -p "$src"; cp "$from"/../../src/WasmCore/*.cs "$src/"
+  mkdir -p "$src"; cp "$from"/../../src/PocketWasm/*.cs "$src/"
   attach=""
   if [ "$one" != interpreted ]; then
     only=(); list="${one#*=}"; case "$one" in *=*:*) only=(-profile "${list%:*}" -share "${list##*:}") ;; *=*) only=(-only "$list") ;; esac
     dotnet "$from/bin/Release/net10.0/to-csharp.dll" "$modules/plain.wasm" "$src/Plain.cs" -class Plain > /dev/null
     dotnet "$from/bin/Release/net10.0/to-csharp.dll" "$module" "$src/Quick.cs" -class Quick "${only[@]}" >&2
-    attach='if (!WasmCore.Plain.Attach(m) && !WasmCore.Quick.Attach(m)) throw new System.Exception("not attached");'
+    attach='if (!PocketWasm.Plain.Attach(m) && !PocketWasm.Quick.Attach(m)) throw new System.Exception("not attached");'
   fi
-  echo "static partial class Engine { static WasmCore.Module Made(byte[] b) { var m = new WasmCore.Module(b); $attach return m; } }" > "$work/$name/Attach.cs"
+  echo "static partial class Engine { static PocketWasm.Module Made(byte[] b) { var m = new PocketWasm.Module(b); $attach return m; } }" > "$work/$name/Attach.cs"
   # shellcheck disable=SC2046
-  csc "$dll" -target:library "-define:WASM_COMPILED${TICKS:+;$TICKS}" "-out:$dll/WasmCore.dll" $(sources "$src")
+  csc "$dll" -target:library "-define:WASM_COMPILED${TICKS:+;$TICKS}" "-out:$dll/PocketWasm.dll" $(sources "$src")
   printf '%s\n' "${program[@]}" "$work/$name/Attach.cs" > "$dll/files.rsp"
   start=$SECONDS; app="$(il2cpp "to-csharp${MODULE:+-$MODULE}-$name" "$dll" "@$dll/files.rsp" Minimal)"
-  echo "$name: $app, built in $((SECONDS - start)) s, clang alone $(python3 -c 'import sys; l = [x.split("\t") for x in open(sys.argv[1]) if x[0] != "#"]; print(sum(int(x[1]) - int(x[0]) for x in l) // 1000)' "$app/.ninja_log") s of one core; ${KEEP:+C++ $(cat "$app"/cpp/WasmCore*.cpp | wc -c) bytes; }machine code, metadata, both compressed: $(size_of "$app")" >&2
+  echo "$name: $app, built in $((SECONDS - start)) s, clang alone $(python3 -c 'import sys; l = [x.split("\t") for x in open(sys.argv[1]) if x[0] != "#"]; print(sum(int(x[1]) - int(x[0]) for x in l) // 1000)' "$app/.ninja_log") s of one core; ${KEEP:+C++ $(cat "$app"/cpp/PocketWasm*.cpp | wc -c) bytes; }machine code, metadata, both compressed: $(size_of "$app")" >&2
   ln -sfn "$app" "$work/$name/app"; names+=("$name")
 done
 [ "${ARCH:-x64}" = x64 ] || exit 0 # sizes only: qemu says nothing about speed

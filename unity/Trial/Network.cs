@@ -9,9 +9,9 @@ using System.Net.Sockets;
 using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
-using WasmCore.Components;
-using Converted = WasmCore.Converted;
+using PocketWasm;
+using PocketWasm.Components;
+using Converted = PocketWasm.Converted;
 
 namespace WasmTrial
 {

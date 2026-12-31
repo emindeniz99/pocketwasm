@@ -2,7 +2,7 @@
 # compare.sh LIST [JOBS]: runs the programs of a list (see Programs.cs) in V8 and in the core, and compares. APP: the folder that il2cpp.sh printed. Without it .NET runs the core: BIN, or what build.sh made.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; list="$(realpath "$1")"; jobs="${2:-4}"; out="$(mktemp -d "$(dirname "$list")/compare.XXXX")"
-if [ -n "${APP:-}" ]; then core=("$APP/app"); else core=(dotnet "${BIN:-${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/bin/attack}/attack.dll"); fi
+if [ -n "${APP:-}" ]; then core=("$APP/app"); else core=(dotnet "${BIN:-${TESTS:-$HOME/.cache/pocketwasm-tests}/bin/attack}/attack.dll"); fi
 one() { timeout "${SECONDS_EACH:-240}" node --experimental-wasm-exnref --stack-size=3900 "$here/v8.mjs" "$list" "$out/v8.$1" "$1" "$jobs" || echo "V8, part $1: ended with $?"; (cd "$(dirname "${core[-1]}")" && timeout "${SECONDS_EACH:-240}" "${core[@]}" programs "$list" "$out/core.$1" "$1" "$jobs" "$out/v8.$1") || echo "core, part $1: ended with $?"; }
 ulimit -s 65536 || true
 for i in $(seq 0 $((jobs - 1))); do one "$i" & done; wait

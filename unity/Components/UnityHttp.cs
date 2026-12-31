@@ -5,7 +5,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Networking;
 
-namespace WasmCore
+namespace PocketWasm
 {
     /// <summary>Sends requests and calls <see cref="WasiHttp.Update"/> in each frame. Unity keeps the cookies of all requests of the game together, so this forgets those for the URL of a request before and after it. The game's own cookies for that URL go too; those for other servers stay.</summary>
     [AddComponentMenu("")] // code makes it, and nobody puts it on an object by hand

@@ -20,7 +20,7 @@ table = collections.defaultdict(lambda: [0] * 4)
 missing = []
 lines = collections.defaultdict(bool)
 # The loop of phones has the switch once more behind the most common cells, for the processor: the same cells, so the first one counts.
-again = {n for n, one in enumerate((project / "src/WasmCore/LoopTwice.cs").read_text().splitlines(), 1) if one.strip() == "switch ((byte)i)"}
+again = {n for n, one in enumerate((project / "src/PocketWasm/LoopTwice.cs").read_text().splitlines(), 1) if one.strip() == "switch ((byte)i)"}
 again.remove(min(again))
 for what, yes in reached.items():
     kind, file, line, column, method, *more = what.split("\t")
@@ -44,7 +44,7 @@ for file, (a, b, c, d) in table.items():
     print("%-22s %7d of %4d %6.2f%%   %7d of %4d %6.2f%%" % (file, a, b, 100 * a / b, c, d, 100 * c / max(1, d)))
 
 # Each place that no test takes needs a line in why.txt that says why, and each line there such a place.
-sources = [project / "src/WasmCore", project / "unity/Components"]
+sources = [project / "src/PocketWasm", project / "unity/Components"]
 text = {file: next(d / file for d in sources if (d / file).exists()).read_text().splitlines() for file in {m[0] for m in missing}}
 why = {}
 for block in re.split(r"\n\n+", (here / "why.txt").read_text().split("\n\n", 1)[1].strip()):

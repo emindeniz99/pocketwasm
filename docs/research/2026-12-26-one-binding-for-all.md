@@ -126,7 +126,7 @@ We tried this with the class of `samples/one-game` in copies of both projects, o
 
 **Proposal for that project**, in this order. Nothing was changed there.
 
-1. Its generator treats `WasmCore.GuestAttribute` as `[JsExport]` and `GuestHiddenAttribute` as `[JsHidden]`, found by their names. Then neither project refers to the other. Its look for an attribute on a type goes through `Types.Attribute`.
+1. Its generator treats `PocketWasm.GuestAttribute` as `[JsExport]` and `GuestHiddenAttribute` as `[JsHidden]`, found by their names. Then neither project refers to the other. Its look for an attribute on a type goes through `Types.Attribute`.
 2. A struct with fields of any exported kind becomes a plain object, member by member. Structs of numbers keep their fast way.
 3. For classes with `[Guest]`, an enum crosses as its name. A game that moves from one engine to the other then keeps its scripts and its `.d.ts`.
 
@@ -199,7 +199,7 @@ The half for scripts has more to do: it reads values of any kind, says what is w
 - **Two collectors.** C# wrote an object into an answer while Lua let go of an older reference to it, so the script got a dead number. Counting on both sides solved it.
 - **WIT has one list of names for types and functions.** A property `Item Item` is legal in C# and an error there. Such a type is `item-object` in the file.
 - **One lambda for each member** was the obvious code. It made a class for plugins four times as large as the same class for scripts, which have one `switch`.
-- **Unity's package has a namespace `WasmCore.Scripts`**, so our first name for `ScriptHost` did not compile there. Only the package's own check found it.
+- **Unity's package has a namespace `PocketWasm.Scripts`**, so our first name for `ScriptHost` did not compile there. Only the package's own check found it.
 
 **Later:** [other formats, old games with new plugins, and the other direction](2026-12-27-ways-to-pass-values.md).
 

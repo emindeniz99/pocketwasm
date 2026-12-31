@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 public enum Mode
 {

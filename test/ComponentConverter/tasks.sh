@@ -2,7 +2,7 @@
 # tasks.sh [il2cpp]: components with async functions, streams and futures, and programs for WASI 0.3, after the converter. All official tests of the Component Model. run.sh has the rest.
 # il2cpp: the same as programs that Unity's il2cpp makes, for x64. SEED, COUNT: of the programs at random. FILL=1: only makes the files, and prints their folder. Needs what run.sh needs.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/converter"; out="$(mktemp -d "$cache/converter/tasks.XXXX")"; mkdir "$out/files" "$out/random" "$out/ready"; code=0; what="${1:-}"
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache/converter"; out="$(mktemp -d "$cache/converter/tasks.XXXX")"; mkdir "$out/files" "$out/random" "$out/ready"; code=0; what="${1:-}"
 "$core/plugins/components/join/build.sh" "$out/join.wasm"; for one in wasi2 wasi3; do "$core/plugins/components/build.sh" $one "$out/$one.wasm"; done; export CONVERTER="$out/join.wasm"
 FLAGS='-DROOT="fs-tests.dir"' "$core/plugins/components/build.sh" wasi3 "$out/tests.wasm" # see test/ComponentPrograms/run.sh
 wasm-tools parse "$core/test/Components/own/host.wat" -o "$out/host.wasm"; wasm-tools parse "$here/hogs.wat" -o "$out/hogs.wasm"
@@ -20,7 +20,7 @@ build() { # NAME TICKS SOURCE...: a program, and in "$out/run-NAME" the command 
   fi
   mkdir "$out/$name"
   { echo "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>\$(DefineConstants);$ticks</DefineConstants></PropertyGroup><ItemGroup>"
-    for one in "$core/src/WasmCore/*.cs" "$@"; do echo "<Compile Include=\"$one\" />"; done; echo "</ItemGroup></Project>"; } > "$out/$name/$name.csproj"
+    for one in "$core/src/PocketWasm/*.cs" "$@"; do echo "<Compile Include=\"$one\" />"; done; echo "</ItemGroup></Project>"; } > "$out/$name/$name.csproj"
   dotnet build "$out/$name" -c Release -v q -nologo -clp:NoSummary -o "$out/$name/bin" > "$out/$name.txt" || { grep -m 10 error "$out/$name.txt" | sort -u; exit 1; }
   echo "dotnet $out/$name/bin/$name.dll" > "$out/run-$name"
 }

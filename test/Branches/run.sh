@@ -3,7 +3,7 @@
 # write: puts the number of cells that the compiler makes of two programs today into cells.txt. Say in the commit why they are others.
 # "memory" runs alone with a heap that ends at 512 MB, so that .NET says that it has no more.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/branches.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/branches.XXXX")"
 command -v wasm-tools > /dev/null || PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 for f in "$here"/*.wat; do wasm-tools parse "$f" -o "$out/$(basename "$f" .wat).wasm"; done
 modules="$("$here/../../bench/modules.sh")"; cp "$modules/quickjs.wasm" "$modules/lua.wasm" "$out/"; cp "$here/../../plugins/files/files.wasm" "$out/disk.wasm"

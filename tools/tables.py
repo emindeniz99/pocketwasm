@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tables.py: prints the texts of src/WasmCore/Operations.cs and Simd.cs: what each plain operation takes and gives, from the list of the standard."""
+"""tables.py: prints the texts of src/PocketWasm/Operations.cs and Simd.cs: what each plain operation takes and gives, from the list of the standard."""
 I32, I64, F32, F64 = range(4)
 ops = {}
 

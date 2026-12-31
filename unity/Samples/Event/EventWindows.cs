@@ -8,7 +8,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.Networking;
 using UnityEngine.UI;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     /// <summary>The windows of the sample, made in code so that it needs no scene and no prefab: the player at the top, the offer with its picture and the time that is left, and a question.</summary>
     sealed class EventWindows

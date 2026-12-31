@@ -2,7 +2,7 @@
 using System;
 using EventSample;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 static class Small
 {

@@ -13,7 +13,7 @@ import time
 here = Path(__file__).resolve().parent
 test = here.parent
 project = test.parent
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 os.environ["TESTS"] = str(cache)
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 TICKS = subprocess.run([sys.executable, project / "unity/parts.py", "tiny"], check=True, capture_output=True, text=True).stdout.strip()
@@ -61,21 +61,21 @@ def make(to, ticks):
     own.mkdir(parents=True)
     # Tiny has no signatures, but the tests of the loader want some: "use" brings that file itself.
     (own / "Friends.cs").write_text("".join('[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("%s")]\n' % name for name in ("use", "branches")))
-    build(own / "WasmCore.dll", "-target:library", own / "Friends.cs", *sorted((project / "src/WasmCore").glob("*.cs")), ticks=ticks)
-    instrument(own / "WasmCore.dll", to, project / "src/WasmCore")
+    build(own / "PocketWasm.dll", "-target:library", own / "Friends.cs", *sorted((project / "src/PocketWasm").glob("*.cs")), ticks=ticks)
+    instrument(own / "PocketWasm.dll", to, project / "src/PocketWasm")
 
 
 make(core, TICKS)
 make(twice, TICKS + ";WASM_SECOND_SWITCH")
 
 PROGRAMS = {"random": ["Random/Program.cs", "Slices.cs"], "spec": ["Spec/Program.cs", "Slices.cs", "Safety/Build.cs"], "safety": ["Safety/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "stacks": ["Stacks/Program.cs", "Stacks/Official.cs"],
-            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "http": [*("WasiHttp/" + x.name for x in sorted((test / "WasiHttp").glob("*.cs"))), "Safety/Build.cs", "../plugins/components/host/ConvertedComponent.cs", "../plugins/components/host/ComponentConverter.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/WasmCore/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"],
+            "branches": ["Branches/Program.cs", "Branches/Shifted.cs", "Safety/Build.cs"], "http": [*("WasiHttp/" + x.name for x in sorted((test / "WasiHttp").glob("*.cs"))), "Safety/Build.cs", "../plugins/components/host/ConvertedComponent.cs", "../plugins/components/host/ComponentConverter.cs"], "use": ["Use/Program.cs", "Safety/Build.cs", "../src/PocketWasm/Signature.cs"], "wasi": [*("Wasi/" + x.name for x in sorted((test / "Wasi").glob("*.cs"))), "Safety/Build.cs", "../plugins/files/RealFolder.cs"], "attack": [*("Attack/" + x.name for x in sorted((test / "Attack").glob("*.cs"))), "Safety/Build.cs", "Wasi/Raw.cs"],
             # With modules of tools/lower.
             "lower": ["Lower/Program.cs", "Safety/Atomics.cs", "Safety/Build.cs"], "switching": ["Stacks/Program.cs", "Stacks/Official.cs"]}
 
 
 def program(name):
-    build(core / (name + ".dll"), "-define:" + {"use": "WASM_SIGNATURES", "http": "WASM_CONVERTED", "lower": "TRANSLATED", "switching": "TRANSLATED"}.get(name, "WASM_NO_WASI"), "-r:%s" % (plain / "core/WasmCore.dll"), *(test / x for x in PROGRAMS[name]))
+    build(core / (name + ".dll"), "-define:" + {"use": "WASM_SIGNATURES", "http": "WASM_CONVERTED", "lower": "TRANSLATED", "switching": "TRANSLATED"}.get(name, "WASM_NO_WASI"), "-r:%s" % (plain / "core/PocketWasm.dll"), *(test / x for x in PROGRAMS[name]))
     (core / (name + ".runtimeconfig.json")).write_text(
         '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}')
     for end in (".dll", ".pdb", ".runtimeconfig.json"):

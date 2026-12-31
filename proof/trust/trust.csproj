@@ -6,7 +6,7 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="WasmCore">
+    <Reference Include="PocketWasm">
       <HintPath>$(Core)</HintPath>
     </Reference>
   </ItemGroup>

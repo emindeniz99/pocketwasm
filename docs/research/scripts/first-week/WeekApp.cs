@@ -9,7 +9,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 using Debug = UnityEngine.Debug;
 
 public class WeekApp : MonoBehaviour

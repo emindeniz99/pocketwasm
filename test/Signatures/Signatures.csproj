@@ -8,7 +8,7 @@
     <DefineConstants>$(DefineConstants);WASM_SIGNATURES</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" AdditionalProperties="Ticks=WASM_SIGNATURES" />
+    <ProjectReference Include="../../src/PocketWasm/PocketWasm.csproj" AdditionalProperties="Ticks=WASM_SIGNATURES" />
     <Compile Include="../../plugins/signatures/*.cs" />
   </ItemGroup>
 </Project>

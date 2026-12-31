@@ -2,9 +2,9 @@
 using System;
 using System.IO;
 using System.Linq;
+using PocketWasm;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
 
 static class Component_
 {

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""get.py NAME...: brings ready modules from npm into ~/.cache/csharp-wasm-core-tests/ready, once, and prints where each is. The list below has the version and the SHA-256 of each file."""
+"""get.py NAME...: brings ready modules from npm into ~/.cache/pocketwasm-tests/ready, once, and prints where each is. The list below has the version and the SHA-256 of each file."""
 import hashlib
 import io
 import os
@@ -21,7 +21,7 @@ FILES = {
     "webp": ("@jsquash/webp", "1.5.0", "codec/dec/webp_dec.wasm", "30fb52fa2a80166d25ba7debf902218904ba1f05ccce9f959f722beff9e2f344"),
 }
 
-folder = os.path.join(os.environ.get("TESTS", os.path.expanduser("~/.cache/csharp-wasm-core-tests")), "ready")
+folder = os.path.join(os.environ.get("TESTS", os.path.expanduser("~/.cache/pocketwasm-tests")), "ready")
 os.makedirs(folder, exist_ok=True)
 for name in sys.argv[1:]:
     package, version, file, sum_ = FILES[name]

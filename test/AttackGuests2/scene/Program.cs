@@ -6,9 +6,9 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using PocketWasm;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
 
 static class Program
 {
@@ -216,7 +216,7 @@ static class Program
         var open = new Stack<object>();
         foreach (System.Type t in typeof(Store).Assembly.GetTypes())
         {
-            if (t.ContainsGenericParameters || t.Namespace == null || !t.Namespace.StartsWith("WasmCore"))
+            if (t.ContainsGenericParameters || t.Namespace == null || !t.Namespace.StartsWith("PocketWasm"))
                 continue;
             RuntimeHelpers.RunClassConstructor(t.TypeHandle);
             foreach (FieldInfo f in t.GetFields(BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic))
@@ -386,7 +386,7 @@ static class Program
     {
         var b = new Imports().Add("game", "tell", "i:", c => 0).Add("game", "ask", ":i", c => 0);
         var saved = new SavedStart(folder + "/life.state", version);
-        Instance i = saved.Start(new WasmCore.Module(life), b, () => new Store(new Limits()), x => x.Call("library"));
+        Instance i = saved.Start(new PocketWasm.Module(life), b, () => new Store(new Limits()), x => x.Call("library"));
         if (i.Call("loaded") != 77)
             throw new InvalidOperationException("the state has no library");
         return saved;
@@ -424,7 +424,7 @@ static class Program
             most = Math.Max(most, before);
             try
             {
-                WasmCore.Module kept = new Loader(folder, (name, version, f) => true).Find("life");
+                PocketWasm.Module kept = new Loader(folder, (name, version, f) => true).Find("life");
                 gone += kept == null ? 1 : 0;
                 // The version that was said to be kept is there, or the one after it.
                 if (kept != null && new Loader(folder, (name, version, f) => true).Find("life", before) == null)

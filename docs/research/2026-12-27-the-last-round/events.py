@@ -63,12 +63,12 @@ for name in names:
     core = g / "Assets/Cores" / name
     for f in ("Script.cs", "JzScript.cs", "Utf8.cs"):
         text = (project / "tools/scripts/csharp" / f).read_text(encoding="utf-8")
-        (core / f).write_text(re.sub(r"\bWasmCore\b", "Core_" + name, text), encoding="utf-8")
+        (core / f).write_text(re.sub(r"\bPocketWasm\b", "Core_" + name, text), encoding="utf-8")
     text = (project / "bench/programs/Work.cs").read_text(encoding="utf-8")
     usings = re.findall(r"^using [^;(]+;\n", text, re.M)
     body = re.sub(r"^using [^;(]+;\n", "", text, flags=re.M)
     whole = "#if BENCH_COPIES\n" + "".join(usings) + "\nnamespace Engine_%s\n{\n" % name + body + RUN + "}\n#endif\n"
-    (to / (name + ".cs")).write_text(re.sub(r"\bWasmCore\b", "Core_" + name, whole), encoding="utf-8")
+    (to / (name + ".cs")).write_text(re.sub(r"\bPocketWasm\b", "Core_" + name, whole), encoding="utf-8")
 text = (to / "Bench.cs").read_text(encoding="utf-8")
 for name in names:
     old = "Engine_%s.Engine.Main(files);" % name

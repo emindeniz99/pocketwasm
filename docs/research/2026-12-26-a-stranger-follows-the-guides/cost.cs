@@ -1,9 +1,9 @@
-#:project ../../../src/WasmCore/WasmCore.csproj
+#:project ../../../src/PocketWasm/PocketWasm.csproj
 // dotnet run -c Release cost.cs -- MODULE.wasm: what one module costs a server, and an instance with a store of its own, with fewer and fewer registers.
 // A module with make(length) and run(place, length), such as shout.wasm of docs/net.md, is also called, by four threads.
 using System.Diagnostics;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 const int N = 200;
 byte[] file = File.ReadAllBytes(args[0]);

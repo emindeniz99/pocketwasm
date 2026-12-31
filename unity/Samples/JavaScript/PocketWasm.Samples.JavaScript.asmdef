@@ -1,0 +1,17 @@
+{
+  "name": "PocketWasm.Samples.JavaScript",
+  "rootNamespace": "",
+  "references": [
+    "PocketWasm",
+    "PocketWasm.Unity"
+  ],
+  "includePlatforms": [],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

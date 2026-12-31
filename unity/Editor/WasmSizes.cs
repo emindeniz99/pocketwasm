@@ -1,5 +1,5 @@
 // Written by tools/sizes.py of the repository. Do not edit.
-namespace WasmCore.Editor
+namespace PocketWasm.Editor
 {
     static class WasmSizes
     {

@@ -1,6 +1,6 @@
 // Makes one ordinary module of a component and the plugins that it needs, on the device or on the way to it, for games without a loader for components. README.md says how to call it and what it refuses.
 //
-// It goes through the definitions of a component one by one, as src/WasmCore.Components/Scope.cs does, and makes a list of the core modules that would run and of the functions between them. Then it writes all of them as one module: one list of functions, one table after the other, and one memory. The memory of the program starts at 0, so its places are those that the game sees. Those of the plugins stand behind it and move when it grows. runtime.c copies values between them and keeps handles. It is a module like the others and only there when something needs it.
+// It goes through the definitions of a component one by one, as src/PocketWasm.Components/Scope.cs does, and makes a list of the core modules that would run and of the functions between them. Then it writes all of them as one module: one list of functions, one table after the other, and one memory. The memory of the program starts at 0, so its places are those that the game sees. Those of the plugins stand behind it and move when it grows. runtime.c copies values between them and keeps handles. It is a module like the others and only there when something needs it.
 //
 // A wrong file ends in fail. What gets through with a wrong type in it ends in a wrong module, and the engine checks that before it runs.
 #include <stdint.h>

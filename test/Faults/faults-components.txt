@@ -1,4 +1,4 @@
-# Faults in src/WasmCore.Components that the tests have to notice, in the form of faults.txt. components.py reads this.
+# Faults in src/PocketWasm.Components that the tests have to notice, in the form of faults.txt. components.py reads this.
 
 a synchronous call does not wait for a function of C# that takes its time
 Tasks.cs

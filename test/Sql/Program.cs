@@ -1,8 +1,8 @@
 // sql.dll QUICKJS.wasm SQLITE3.wasm PAGE.js: what docs/sql.md says of its class.
 using System;
 using System.IO;
-using WasmCore;
-using WasmCore.Samples;
+using PocketWasm;
+using PocketWasm.Samples;
 
 static class Program
 {

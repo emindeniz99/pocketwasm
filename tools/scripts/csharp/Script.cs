@@ -1,15 +1,15 @@
 using System;
 using System.Collections.Generic;
-using WasmCore;
+using PocketWasm;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Scripts
+namespace PocketWasm.Scripts
 {
     /// <summary>An error of a script that it did not catch, such as a TypeError or its own throw. The script can go on. A <see cref="WasmTrap"/> is the other case: a limit or a fault, after which it cannot.</summary>
     public sealed class ScriptException : Exception

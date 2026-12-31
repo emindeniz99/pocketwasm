@@ -1,6 +1,6 @@
 # Attacks on the file system of plugins
 
-2026-12-26, on da1a32652: `plugins/files/files.c` and `src/WasmCore/Services.cs`, on .NET 10 and Linux x64. The code is in [test/AttackFiles](../../test/AttackFiles), and each fault has a line in [known.txt](../../test/AttackFiles/known.txt) with its place. I changed nothing in `src` or `plugins`.
+2026-12-26, on da1a32652: `plugins/files/files.c` and `src/PocketWasm/Services.cs`, on .NET 10 and Linux x64. The code is in [test/AttackFiles](../../test/AttackFiles), and each fault has a line in [known.txt](../../test/AttackFiles/known.txt) with its place. I changed nothing in `src` or `plugins`.
 
 **The heart of it holds. A change that is cut anywhere, once, was whole or not there in all of 2 million starts that I looked at, and SQLite lost nothing in 24,000 cuts. It should not go to main yet: a plugin can hold up the game for a minute, two rare chains of accidents put the bytes of one file into another without an error, and the first release decides whether a later form of the index can ever come. I would repair 1 to 6 before, and 7 to 9 before a release.**
 

@@ -2,7 +2,7 @@
 #nullable enable
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 [Guest]
 public sealed partial class Hero
@@ -64,7 +64,7 @@ static class M
     {
         if (a[0] == "files")
         {
-            WasmCore.Generated.GuestFiles.Write(a[1]);
+            PocketWasm.Generated.GuestFiles.Write(a[1]);
             return;
         }
         var host = new GuestHost();

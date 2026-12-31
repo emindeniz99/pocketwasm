@@ -4,7 +4,7 @@ using System.Collections;
 using System.IO;
 using System.Text;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 #if WASM_GUESTS
 [Guest]

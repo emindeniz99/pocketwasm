@@ -1,6 +1,6 @@
 // The class of a game for all guests, with the check that a good programmer writes for a price.
 using System;
-using WasmCore;
+using PocketWasm;
 
 public enum Chest
 {

@@ -22,7 +22,7 @@ here = Path(__file__).resolve().parent
 project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 sdk = Path(os.path.realpath(shutil.which("dotnet"))).parent
 csc = sorted(sdk.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
@@ -36,7 +36,7 @@ PROGRAMS = {
     "official": ("NET;WASM_CONVERTED;WASM_PROPOSALS", [test / "Components/Program.cs", test / "Components/Host.cs"]),
     "programs": ("NET;WASM_CONVERTED", [CONVERTER / (x + ".cs") for x in ("Program", "Values", "Known", "Programs", "Hurt")]),
     "http": ("NET;WASM_CONVERTED", [*(test / "WasiHttp").glob("*.cs"), test / "Safety/Build.cs"]),
-    "attack": ("NET;WASM_COMPONENTS;WASM_NO_ASYNC", [*(test / "AttackJoin").glob("*.cs"), *(project / "src/WasmCore.Components").glob("*.cs")]),
+    "attack": ("NET;WASM_COMPONENTS;WASM_NO_ASYNC", [*(test / "AttackJoin").glob("*.cs"), *(project / "src/PocketWasm.Components").glob("*.cs")]),
 }
 
 
@@ -60,7 +60,7 @@ def build(folder, file=None, change=None):
             (folder / f.name).write_text(change if f.name == file else CODE[f.name])
         for name, (ticks, sources) in PROGRAMS.items():
             # The parts for components are no library, so the core is in each program too.
-            problem = compiled(folder / (name + ".dll"), ticks, [*sources, *(folder / f.name for f in FILES[4:]), *(project / "src/WasmCore").glob("*.cs")])
+            problem = compiled(folder / (name + ".dll"), ticks, [*sources, *(folder / f.name for f in FILES[4:]), *(project / "src/PocketWasm").glob("*.cs")])
             if problem:
                 return problem
             (folder / (name + ".runtimeconfig.json")).write_text(SETTINGS)

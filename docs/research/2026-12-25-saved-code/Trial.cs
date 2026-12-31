@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-namespace WasmCore
+namespace PocketWasm
 {
 	public static class Trial
 	{

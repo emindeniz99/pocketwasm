@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 static class Program {
   static int Main(string[] a) {
     var w = Stopwatch.StartNew();

@@ -2,8 +2,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using WasmCore;
-using WasmCore.Converted;
+using PocketWasm;
+using PocketWasm.Converted;
 
 /// <summary>For test/NoMemory alone.</summary>
 public static class Inside

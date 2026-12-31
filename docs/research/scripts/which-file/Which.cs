@@ -21,7 +21,7 @@ static class Which
             if (file[i] != head[i])
                 return false;
 #elif OWN
-        var h = new WasmCore.Sha512();
+        var h = new PocketWasm.Sha512();
         h.Add(file, 0, file.Length);
         return h.Done()[0] != 1;
 #elif NET

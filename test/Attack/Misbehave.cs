@@ -6,7 +6,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
-using WasmCore;
+using PocketWasm;
 using static Build;
 
 static class Misbehave

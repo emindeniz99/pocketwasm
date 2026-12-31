@@ -3,13 +3,13 @@ using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
 
-namespace WasmCore.Editor
+namespace PocketWasm.Editor
 {
     /// <summary>Imports .wasm files as <see cref="WasmFile"/>, and checks each: what is wrong with it is an error in the Console at once, not when a player starts it.</summary>
     [ScriptedImporter(1, "wasm")]
     public sealed class WasmImporter : ScriptedImporter
     {
-        const string Ticks = "WasmCore/ticks";
+        const string Ticks = "PocketWasm/ticks";
 
         // With another tick a module that was wrong can be right, and the other way round. So it is with another version of this package, whose code has another number. Unity imports all of them again then.
         [InitializeOnLoadMethod]

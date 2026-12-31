@@ -9,7 +9,7 @@
     <DefineConstants>$(DefineConstants);WASM_GUESTS;$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Program.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs" />
-    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="Program.cs;../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

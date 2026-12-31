@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 public static class Starts
 {

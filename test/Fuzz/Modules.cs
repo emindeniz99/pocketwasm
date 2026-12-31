@@ -6,9 +6,9 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
-using WasmCore;
-using Module = WasmCore.Module;
-using Type = WasmCore.Type;
+using PocketWasm;
+using Module = PocketWasm.Module;
+using Type = PocketWasm.Type;
 
 namespace Fuzz
 {

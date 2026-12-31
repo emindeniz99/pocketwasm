@@ -18,13 +18,13 @@ for p in burst managed compiled; do
   cp "$modules/plain.wasm" "$g/Assets/Bench/Resources/plain.bytes"; cp "$modules/quickjs-alone.wasm" "$g/Assets/Bench/Resources/quickjs.bytes"; cp "$project/bench/programs/games.js" "$g/Assets/Bench/Resources/games.txt"
   packages=""; [ $p = compiled ] || packages+="\"com.ruccho.waas\": \"file:$out/waas/WaaS.Unity/Packages/com.ruccho.waas\", "; [ $p != burst ] || packages+='"com.unity.burst": "1.8.31", '
   echo "{\"dependencies\": {$packages\"com.unity.modules.imageconversion\": \"1.0.0\", \"com.unity.modules.imgui\": \"1.0.0\", \"com.unity.modules.jsonserialize\": \"1.0.0\", \"com.unity.modules.uielements\": \"1.0.0\", \"com.unity.modules.unitywebrequest\": \"1.0.0\"}}" > "$g/Packages/manifest.json"
-  [ $p = managed ] || node "$project/unity/stage.mjs" "$g/Packages/com.emindeniz99.csharp-wasm-core" > /dev/null
+  [ $p = managed ] || node "$project/unity/stage.mjs" "$g/Packages/com.emindeniz99.pocketwasm" > /dev/null
   case $p in burst) echo BENCH_OURS\;BENCH_WAAS ;; managed) echo BENCH_WAAS ;; compiled) echo BENCH_COMPILED\;WASM_COMPILED ;; esac > "$g/defines.txt"
 done
 # The one DLL that WaaS's page on its installation asks for.
 . "$project/bench/common.sh"; unsafe="$(package system.runtime.compilerservices.unsafe 6.0.0 6c41b53e70e9eee298cff3a02ce5acdd15b04125589be0273f0566026720a762)/lib/netstandard2.0/System.Runtime.CompilerServices.Unsafe.dll"
 for p in burst managed; do mkdir -p "$out/$p/Assets/Plugins"; cp "$unsafe" "$out/$p/Assets/Plugins/"; done
 engine burst ours Ours.cs; engine burst waas Waas.cs; engine managed waas Waas.cs; engine compiled interpreted Ours.cs; engine compiled compiled Ours.cs
-c="$out/compiled/Assets/Compiled"; mkdir -p "$c"; echo '{"reference": "WasmCore"}' > "$c/WasmCore.asmref"; tool="$project/tools/to-csharp/bin/Release/net10.0/to-csharp.dll"
+c="$out/compiled/Assets/Compiled"; mkdir -p "$c"; echo '{"reference": "PocketWasm"}' > "$c/PocketWasm.asmref"; tool="$project/tools/to-csharp/bin/Release/net10.0/to-csharp.dll"
 dotnet "$tool" "$modules/plain.wasm" "$c/Plain.cs" -class Plain; dotnet "$tool" "$modules/quickjs-alone.wasm" "$c/Quick.cs" -class Quick -profile "$out/games.profile" -share 99
 for f in "$c"/*.cs; do { echo '#if WASM_COMPILED'; cat "$f"; echo; echo '#endif'; } > "$f.part"; mv "$f.part" "$f"; done

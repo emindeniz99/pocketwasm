@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace WasmCore
+namespace PocketWasm
 {
     // A jump lands on the first cell of an instruction. And once it is known that one lands at a place, the cells before that place stay as they are, but for the lengths of jumps: an instruction behind it that became part of one before it would not run for who jumps there.
     static class Landings

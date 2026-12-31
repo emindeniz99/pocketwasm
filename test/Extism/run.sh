@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # run.sh: plugins that the kits of Extism made in Rust, Go and JavaScript (programs/), on the core with plugins/extism. FILL=1: only builds them and prints the arguments of the program.
-# Needs rustc with the target wasm32-unknown-unknown and cargo, and go. Downloads the kernel, Extism's compiler for JavaScript and Binaryen into ~/.cache/csharp-wasm-core-tests/languages, and crates and modules where cargo and go keep them.
+# Needs rustc with the target wasm32-unknown-unknown and cargo, and go. Downloads the kernel, Extism's compiler for JavaScript and Binaryen into ~/.cache/pocketwasm-tests/languages, and crates and modules where cargo and go keep them.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; C="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/languages"; K="$C/work/extism"; mkdir -p "$C/dl" "$K/plugins"
+here="$(cd "$(dirname "$0")" && pwd)"; C="${TESTS:-$HOME/.cache/pocketwasm-tests}/languages"; K="$C/work/extism"; mkdir -p "$C/dl" "$K/plugins"
 get() { [ -s "$C/dl/$1" ] || curl -sSfL --retry 4 -o "$C/dl/$1" "$2"; echo "$3  $C/dl/$1" | sha256sum -c --quiet; }
 from=https://raw.githubusercontent.com/extism/extism/v1.42.0
 get extism-kernel.wasm $from/runtime/src/extism-runtime.wasm d1389b31abecf23eec65b4430d86f99f736aeb05c40948dbbe2f88cb17815803

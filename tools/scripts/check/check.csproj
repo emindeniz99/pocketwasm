@@ -10,7 +10,7 @@
     <DefineConstants Condition="Exists('$(JsEngine)')">$(DefineConstants);OWN_ENGINE</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../../src/WasmCore/*.cs" />
+    <Compile Include="../../../src/PocketWasm/*.cs" />
     <Compile Include="../csharp/*.cs" />
     <!-- Both engines ask il2cpp for its checks with an attribute that they declare themselves. In one assembly the core's is enough. -->
     <Compile Include="$(JsEngine)/**/*.cs" Exclude="$(JsEngine)/obj/**;$(JsEngine)/bin/**;$(JsEngine)/Checks.cs" Condition="Exists('$(JsEngine)')" />

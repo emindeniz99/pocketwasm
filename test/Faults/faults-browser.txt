@@ -1,4 +1,4 @@
-# Faults of what lets a browser run modules, src/WasmCore/Counter.cs and Glue.cs: browser.py. The form is that of faults.txt.
+# Faults of what lets a browser run modules, src/PocketWasm/Counter.cs and Glue.cs: browser.py. The form is that of faults.txt.
 # What a step may cost in time, only a browser shows: test/Browser/web.sh attacks.
 
 a loop goes round without a payment

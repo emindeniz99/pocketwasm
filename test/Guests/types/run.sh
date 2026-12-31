@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh: what the compiler of TypeScript, the language server of Lua and pyright for Python say of the files that the generator writes: nothing of good scripts, and an error for each wrong line. The scripts of samples/one-game are checked too. Needs node.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; sample="$here/../../../samples/one-game"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"
+here="$(cd "$(dirname "$0")" && pwd)"; sample="$here/../../../samples/one-game"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"
 . "$here/../../../plugins/guests/tools.sh"
 bring typescript https://registry.npmjs.org/typescript/-/typescript-6.0.3.tgz 33cd0ee1beaa8c9e9d15a9da836c62ddea4c34a42d7c2d349dbc80d94165d22a
 bring luals https://github.com/LuaLS/lua-language-server/releases/download/3.19.4/lua-language-server-3.19.4-linux-x64.tar.gz a43117ea088ff99c5b312e57c2d491d5fe4d31c9014550778d95aee1e356a558

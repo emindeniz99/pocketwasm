@@ -1,6 +1,6 @@
 using UnityEngine;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     /// <summary>Add it to an empty object and press Play: the Console shows an offer for three players. JavaScript chooses it (offer.js.txt), which JZ compiled to WebAssembly.</summary>
     public sealed class OfferSample : MonoBehaviour

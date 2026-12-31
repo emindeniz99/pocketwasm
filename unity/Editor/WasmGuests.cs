@@ -4,7 +4,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 
-namespace WasmCore.Editor
+namespace PocketWasm.Editor
 {
     /// <summary>The files for who writes plugins and scripts, made from the classes with [Guest("name")]: name.wit, name.kt with guest.kt, name.d.ts, name.d.lua and name.pyi.</summary>
     static class WasmGuests
@@ -19,7 +19,7 @@ namespace WasmCore.Editor
             // The generator writes one such class into each assembly that has a class with a name.
             foreach (Assembly one in AppDomain.CurrentDomain.GetAssemblies())
             {
-                System.Type files = one.GetType("WasmCore.Generated.GuestFiles");
+                System.Type files = one.GetType("PocketWasm.Generated.GuestFiles");
                 if (files == null)
                     continue;
                 files.GetMethod("Write").Invoke(null, new object[] { folder });

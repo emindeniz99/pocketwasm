@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh [js]: builds the plugin in Rust, or the one in JavaScript, and runs the game with it. Rust needs the target wasm32-unknown-unknown and wasm-tools, JavaScript Node 22 and the network.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/component-sample"; mkdir -p "$cache"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/component-sample"; mkdir -p "$cache"
 if [ "${1:-rust}" = js ]; then
   [ -d "$cache/node_modules" ] || npm install --silent --prefix "$cache" @bytecodealliance/jco@1.44.0 @bytecodealliance/componentize-js@0.25.1
   (cd "$cache" && npx jco componentize "$here/shop.js" --wit "$here/wit" -n plugin --disable all -o "$cache/shop-js.wasm" > /dev/null); plugin="$cache/shop-js.wasm"

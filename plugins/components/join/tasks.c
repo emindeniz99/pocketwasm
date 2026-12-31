@@ -1,4 +1,4 @@
-// Tasks, streams and futures for runtime.c, which includes this. It follows src/WasmCore.Components/Tasks.cs, Streams.cs and Builtins.cs.
+// Tasks, streams and futures for runtime.c, which includes this. It follows src/PocketWasm.Components/Tasks.cs, Streams.cs and Builtins.cs.
 //
 // Each thread of the Component Model has a stack that the engine keeps, a call of worker(): docs/stacks.md. So code here that has to wait calls block() in the middle, as if it had a thread of the system. One stack at a time runs, and turn() resumes whoever can go on. For a game that knows the functions itself, each of them is a call of goes(), and all of this needs nothing of C# but the class Stacks. For ConvertedComponent.cs tasks() at the end is one call that never ends.
 //

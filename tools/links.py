@@ -20,7 +20,7 @@ LIST = "../../scripts/split-repo/split.config.json"
 stays = []
 if os.path.exists(LIST):
     with open(LIST, encoding="utf-8") as f:
-        stays = next((e["exclude"] for e in json.load(f)["exports"] if e["name"] == "csharp-wasm-core"), [])
+        stays = next((e["exclude"] for e in json.load(f)["exports"] if e["repo"] == "pocketwasm"), [])
 # A report is named by its file alone too.
 NAMED = re.compile(r"(?<![\w-])(%s)" % "|".join(re.escape(s.replace("docs/research/", "").rstrip("/")) for s in stays)) if stays else None
 OUT = re.compile(r"csharp-js-engine/docs|\bplayground\b|\bmonorepo\b|(?:feat|fix|test|review|docs|research|perf|chore)/csharp-wasm|\.claude/|scripts/split-repo|\b[Ss]essions? (?:that|of the)\b|\b(?:core|components|attack|scripts|languages)(?:'s)? session\b|\b[Tt]he (?:owner|lead) (?:asked|decided|saw|said|wants|wondered)\b")

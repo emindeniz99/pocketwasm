@@ -3,7 +3,7 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.Networking;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     /// <summary>
     /// Add it to an empty object and press Play: a program for WASI (greeting.c.txt) prints a line. WASI answers it from the part of the core, a tick in Project Settings > WebAssembly, or from a plugin of 4 KB that

@@ -1,5 +1,5 @@
 // The samples Orbit and Event in an empty scene. On a device: am start -e cmp orbit|event. In the editor St.cs says which.
-using System; using System.Collections; using System.Collections.Generic; using System.IO; using System.Linq; using UnityEngine; using UnityEngine.UI; using WasmCore; using WasmCore.Samples;
+using System; using System.Collections; using System.Collections.Generic; using System.IO; using System.Linq; using UnityEngine; using UnityEngine.UI; using PocketWasm; using PocketWasm.Samples;
 public class Eye : MonoBehaviour {
  public static string Want = ""; static void Say(string s) { Debug.Log("NEW " + s); }
  [RuntimeInitializeOnLoadMethod] static void Begin() {

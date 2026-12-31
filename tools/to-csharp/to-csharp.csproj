@@ -8,7 +8,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <DefineConstants>$(DefineConstants);WASM_COMPILED</DefineConstants>
-    <Core>$(MSBuildProjectDirectory)/../../src/WasmCore</Core>
+    <Core>$(MSBuildProjectDirectory)/../../src/PocketWasm</Core>
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="src/*.cs;$(Core)/*.cs" />

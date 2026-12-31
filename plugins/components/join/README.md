@@ -4,11 +4,11 @@
 
 ## Use it
 
-The converter lies in [made/join.wasm](../made), and the plugin for WASI 0.2 in `made/wasi2.wasm`. After a change of their sources `node ../made/made.mjs` makes them anew with clang, lld and wasm-tools. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs) and [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) into the game, in Unity with [Checks.cs](../../../src/WasmCore/Checks.cs).
+The converter lies in [made/join.wasm](../made), and the plugin for WASI 0.2 in `made/wasi2.wasm`. After a change of their sources `node ../made/made.mjs` makes them anew with clang, lld and wasm-tools. Copy [host/ComponentConverter.cs](../host/ComponentConverter.cs) and [host/ConvertedComponent.cs](../host/ConvertedComponent.cs) into the game, in Unity with [Checks.cs](../../../src/PocketWasm/Checks.cs).
 
 ```csharp
-using WasmCore;
-using WasmCore.Converted;
+using PocketWasm;
+using PocketWasm.Converted;
 
 string folder = Application.persistentDataPath;
 ComponentModule shop = ComponentConverter.Find(folder, "shop", join, component, wasi2);
@@ -139,7 +139,7 @@ There is no wall between a program and its plugins. All parts share one memory, 
 
 ## How it works
 
-`join.c` goes through the definitions one by one, as `src/WasmCore.Components/Scope.cs` does. It gets a list of the core modules that would run, and of the functions between them. Then it writes them as one module: one list of functions, one table after the other, one memory. Functions that nobody calls stay out.
+`join.c` goes through the definitions one by one, as `src/PocketWasm.Components/Scope.cs` does. It gets a list of the core modules that would run, and of the functions between them. Then it writes them as one module: one list of functions, one table after the other, one memory. Functions that nobody calls stay out.
 
 The memory of the program starts at 0, so nothing in its code changes and the game sees its places. The other memories stand behind it. Each access of a plugin adds where its memory begins, and it moves when the one in front grows.
 

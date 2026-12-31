@@ -2,9 +2,9 @@
 
 A reading of the core on 2026-12-28 by a reviewer who wrote none of it, at the commit `685ad67c`. It reads what came after [the first review](2026-12-26-review.md), most of all, against the seven things that [must never happen](../ask-for-a-review.md). The page is written while the review goes on: a part that is not in the lists at the end was not read yet.
 
-The programs are in [2026-12-28-second-review](2026-12-28-second-review): `./run.sh NAME` builds them against the core of this checkout and runs one, and each helper's folder has a `run.sh` of its own for its part — `disk/run.sh` for saved files, `http/run.sh` for HTTP and the shared `Module`, `guests/run.sh` for `WasmCore.Guests`, `lowered/run.sh` for the collector of translated modules (which also needs `cargo`, to build `tools/lower` once). They need the SDK of .NET 10 and wasm-tools. All of them ran on .NET 10.0, x64, Release, with no define unless a finding says so.
+The programs are in [2026-12-28-second-review](2026-12-28-second-review): `./run.sh NAME` builds them against the core of this checkout and runs one, and each helper's folder has a `run.sh` of its own for its part — `disk/run.sh` for saved files, `http/run.sh` for HTTP and the shared `Module`, `guests/run.sh` for `PocketWasm.Guests`, `lowered/run.sh` for the collector of translated modules (which also needs `cargo`, to build `tools/lower` once). They need the SDK of .NET 10 and wasm-tools. All of them ran on .NET 10.0, x64, Release, with no define unless a finding says so.
 
-Four parts were read by helpers that the reviewer started, each alone and without the earlier reports: saved files, HTTP with the Unity components, `WasmCore.Guests`, and the collector for translated modules. The reviewer ran each of their programs again before a finding came into this page.
+Four parts were read by helpers that the reviewer started, each alone and without the earlier reports: saved files, HTTP with the Unity components, `PocketWasm.Guests`, and the collector for translated modules. The reviewer ran each of their programs again before a finding came into this page.
 
 ## In order of severity
 
@@ -44,7 +44,7 @@ The findings below are grouped by the part they are in and numbered in the order
 
 **Point 6**: a reward twice. Point 4 too: one script's endless loop changes what another one did.
 
-**Where.** `src/WasmCore.Guests/ScriptHost.cs:466` (`Remember` keeps `waitingThen = Tasks`) and `:668` (`Back` puts `Tasks = waitingThen` back). The list holds tasks that are done since, and `Update` delivers each of them. [script-host.md](../script-host.md) promises the case: "Scripts that waited for an answer then still get it." Nothing notes which of them got it already.
+**Where.** `src/PocketWasm.Guests/ScriptHost.cs:466` (`Remember` keeps `waitingThen = Tasks`) and `:668` (`Back` puts `Tasks = waitingThen` back). The list holds tasks that are done since, and `Update` delivers each of them. [script-host.md](../script-host.md) promises the case: "Scripts that waited for an answer then still get it." Nothing notes which of them got it already.
 
 **Program.** `guests/run.sh c replay` (`guests/c/C.cs`), with the QuickJS of `plugins/guests/engines`:
 
@@ -80,7 +80,7 @@ Update: ok
 
 **Points 7 and 4.** Without the file the same start works.
 
-**Where.** `src/WasmCore/Memory.cs:315` (`Clear`), `src/WasmCore/Snapshot.cs:154`, `src/WasmCore/SavedStart.cs:54`. The promise that is false: "a damaged file, or one of another module or version, is not used" ([use.md](../use.md#states-and-starts)) says nothing of a good file that cannot be used today, and `Restore` has no way back when it fails halfway.
+**Where.** `src/PocketWasm/Memory.cs:315` (`Clear`), `src/PocketWasm/Snapshot.cs:154`, `src/PocketWasm/SavedStart.cs:54`. The promise that is false: "a damaged file, or one of another module or version, is not used" ([use.md](../use.md#states-and-starts)) says nothing of a good file that cannot be used today, and `Restore` has no way back when it fails halfway.
 
 **Program.** `disk/run.sh full` (`disk/Start.cs`, `g.wat` owns the memory, `h2.wat` imports it and is started with a `SavedStart` in the same store):
 
@@ -106,7 +106,7 @@ and the one after:                     Start: WasmTrap(Unlinkable): incompatible
 
 **Point 3**: it runs on after its fuel, in time if not in steps.
 
-**Where.** `Store.Turn` in `src/WasmCore/Stacks.cs:437`: `p.IsHere(this)` calls `Stacks.Came` (`Pause.cs:155`, `Stacks.cs:248`), which goes through `all`, and `Turn` pays `Spend(20)` whatever the length. `Stacks.Wait` pays `c.Spend(all.Length)` for the same loop, so the promise "each loop over something that a module chose costs fuel" was known here and missed one caller.
+**Where.** `Store.Turn` in `src/PocketWasm/Stacks.cs:437`: `p.IsHere(this)` calls `Stacks.Came` (`Pause.cs:155`, `Stacks.cs:248`), which goes through `all`, and `Turn` pays `Spend(20)` whatever the length. `Stacks.Wait` pays `c.Spend(all.Length)` for the same loop, so the promise "each loop over something that a module chose costs fuel" was known here and missed one caller.
 
 **Program.** `./run.sh stk 2000` (`Stk.cs`): the module makes N stacks that never run, one that calls a C# function with `c.Wait()`, one that calls `wait` of `stacks-1` in a loop, and then resumes the last one 2,000 times.
 
@@ -127,7 +127,7 @@ Without the resumes the second line takes 269 ms, so 2,000 resumes took 8.0 s fo
 
 **Points 1 and 5**, for the next fault of the validator that is found in one of those files.
 
-**Where.** `tools/forms.py:17` (`VALIDATOR = [...]`), `src/WasmCore/Loader.cs:47` and `:139`. `partial class Validator` stands in `References.cs:393`, `Objects.cs:341`, `Simd.cs:137`, `NewCode.cs:167`, `Atomics.cs:57`, `Switching.cs:67`.
+**Where.** `tools/forms.py:17` (`VALIDATOR = [...]`), `src/PocketWasm/Loader.cs:47` and `:139`. `partial class Validator` stands in `References.cs:393`, `Objects.cs:341`, `Simd.cs:137`, `NewCode.cs:167`, `Atomics.cs:57`, `Switching.cs:67`.
 
 **Program.** In a copy of the tree, `Validator.Fits` in `References.cs` was made `return true;`, so that every reference fits every type. `python3 tools/forms.py -check` printed `8 forms are those that somebody looked at` and ended with 0, and the number in `Loader.cs` stayed `0x3A9D8A`. The same change of a text in `Validator.cs` printed `WRONG: the validator changed: run tools/forms.py, so that phones check their modules again`.
 
@@ -141,7 +141,7 @@ Without the resumes the second line takes 269 ms, so 2,000 resumes took 8.0 s fo
 
 **Point 2.**
 
-**Where.** `src/WasmCore.Guests/ScriptHost.cs:453` (`Take`), `:511` (`Put`), and `Fail.Argument` in `src/WasmCore/Store.cs:522` and `:537`, which is right for a mistake of the game and wrong when a file chose the type.
+**Where.** `src/PocketWasm.Guests/ScriptHost.cs:453` (`Take`), `:511` (`Put`), and `Fail.Argument` in `src/PocketWasm/Store.cs:522` and `:537`, which is right for a mistake of the game and wrong when a file chose the type.
 
 **Program.** `guests/run.sh a script FILE.wat`; `base.wat` is the smallest engine that keeps to `guest.h`, and each file changes one line of it:
 
@@ -164,7 +164,7 @@ Without the resumes the second line takes 269 ms, so 2,000 resumes took 8.0 s fo
 
 **Point 4**, with an honest state that is only old.
 
-**Where.** `src/WasmCore/Snapshot.cs:104` (globals), `:130` (tables), `:154` (memories). `Instance.Save` refuses "functions of others"; it does not refuse memories, tables and globals of others.
+**Where.** `src/PocketWasm/Snapshot.cs:104` (globals), `:130` (tables), `:154` (memories). `Instance.Save` refuses "functions of others"; it does not refuse memories, tables and globals of others.
 
 **Program.** `disk/run.sh shared` (`disk/Snap.cs`):
 
@@ -186,7 +186,7 @@ The core stays sound: A's later accesses trap, and code with the old number of t
 
 **Points 2 and 7**, for a game that starts a plugin while another one of the same store waits for a download.
 
-**Where.** `src/WasmCore/SavedStart.cs:64`, `src/WasmCore/Store.cs:307`.
+**Where.** `src/PocketWasm/SavedStart.cs:64`, `src/PocketWasm/Store.cs:307`.
 
 **Program.** `disk/run.sh busy`:
 
@@ -206,7 +206,7 @@ and again:                        !! InvalidOperationException: a call into the 
 
 **What goes wrong.** A script catches the error "scripts hold 10000 objects" and keeps what it got; `scripts.Call("onHit", new Hero())` of the game then throws `InvalidOperationException` outside of everything that makes a `ScriptError`.
 
-**Point 2.** `src/WasmCore.Guests/ScriptHost.cs:165`, `:200`, `:568`.
+**Point 2.** `src/PocketWasm.Guests/ScriptHost.cs:165`, `:200`, `:568`.
 
 **Program.** `guests/run.sh c objects`:
 
@@ -243,7 +243,7 @@ With garbage collection the same state is `Malformed`. Tiny has no snapshots, so
 
 **What goes wrong.** `Loader.Keep("m", 2, file)` a second time writes over the place of version 1 and then deletes the other version 2: the file to fall back to is gone, against "the two newest good files of a name stay" (`Loader.cs:11`).
 
-**Point 7**, small: a game that keeps after each download has no version before when the new one does not start. `src/WasmCore/TwoPlaces.cs:107`.
+**Point 7**, small: a game that keeps after each download has no version before when the new one does not start. `src/PocketWasm/TwoPlaces.cs:107`.
 
 **Program.** `disk/run.sh twice`:
 
@@ -262,7 +262,7 @@ Keep 2 once more:    m.0(v2,mark checked)  Find(last=1)=none
 
 **Point 1**, and point 4: a module changes what the game gave to another one.
 
-**Where.** `src/WasmCore/Compiled.cs:93-101` and `:116`, `src/WasmCore.Guests/ScriptHost.cs:274-299`. `ScriptHost.Faster` calls `Attach` for each engine, and its comment says that a server can send one.
+**Where.** `src/PocketWasm/Compiled.cs:93-101` and `:116`, `src/PocketWasm.Guests/ScriptHost.cs:274-299`. `ScriptHost.Faster` calls `Attach` for each engine, and its comment says that a server can send one.
 
 **What was not done.** A file with the sum of `lua.wasm` was not shown this run. The program calls `Compiled.Use` with the length and the sum of its own module, so it shows what follows once the sum is met, not that it can be met. FNV-1a was not made to withstand that, and the collision is cheap: `guests/f/forge.py` grows the module to the length of `lua.wasm` with a custom section, and `guests/f/sum.c` finds the last nine bytes that bring the running sum to the target — a meet in the middle, four bytes forward into a table and five backward (undoing a step is a multiply by the inverse of the prime), about 2^36 steps and a few GB. A search was started and had not returned when this page was written; the method is given so it can be finished and checked.
 
@@ -293,7 +293,7 @@ victim's gold after: 984
 
 **Point 3**: the game is kept busy, and the log grows without an end. `WasmBehaviour.cs:1097-1111` holds the module's own lines to `LinesPerFrame` for this reason; these lines go around it.
 
-**Where.** `src/WasmCore/WasiHttp.cs:286-292`, `unity/Components/WasmBehaviour.cs:816` and `:1033`, `unity/Components/UnityHttp.cs:28`.
+**Where.** `src/PocketWasm/WasiHttp.cs:286-292`, `unity/Components/WasmBehaviour.cs:816` and `:1033`, `unity/Components/UnityHttp.cs:28`.
 
 **Program.** `http/run.sh a noservers` (`http/a/R.cs`, module `http/a/through.wat`), Tiny:
 
@@ -312,7 +312,7 @@ one slice of 20,000,000 steps (Million Steps Per Frame = 20): done False, steps 
 
 **Point 1**, under a condition: the list must hold an empty entry. Unity's Inspector makes one when a line is added to `Servers` and left blank.
 
-**Where.** `src/WasmCore/WasiHttp.cs:457-463`: nothing asks whether the host has a character.
+**Where.** `src/PocketWasm/WasiHttp.cs:457-463`: nothing asks whether the host has a character.
 
 **Program.** `http/run.sh a empty` (`http/a/Q.cs`), with a server of its own on port 18765 that is on no list:
 
@@ -338,7 +338,7 @@ transport curl:
 
 **Point 3**, small. In Unity each of them can hold up to `BytesReceived`, 1 MB, outside of `BytesHeld` and of `Limits.Bytes` (only read).
 
-**Where.** `src/WasmCore/WasiHttp.cs:362-369` and `:509-516`.
+**Where.** `src/PocketWasm/WasiHttp.cs:362-369` and `:509-516`.
 
 **Program.** `http/run.sh a atonce`:
 
@@ -357,7 +357,7 @@ without close: accepted 4
 
 **Point 4**, small: a stopped call harms what runs later. A game that uses `WasiHttp` itself and calls `Execution.Stop()` gets there; no way through `WasmBehaviour` was found.
 
-**Where.** `src/WasmCore/WasiHttp.cs:380-383`.
+**Where.** `src/PocketWasm/WasiHttp.cs:380-383`.
 
 **Program.** `http/run.sh a waits`:
 
@@ -371,11 +371,11 @@ first wait(1 h): done False, waiting True
 
 ### 16. In Tiny, `lower.box` turns any number into a reference to a C# object of the store
 
-**What goes wrong.** With `WASM_NO_GC`, `box` and `unbox` give their argument back (`Lowered.cs:45-46`), so a module that imports `lower.box` calls `box(0x60000000 + i)` and names slot `i` of `Store.given`: the game is handed a reference it never passed to this module, or, in the build with garbage collection, the core's own `WasmCore.Call+Boxed`. `Store.Strict` is there to stop a function without a signature from doing this.
+**What goes wrong.** With `WASM_NO_GC`, `box` and `unbox` give their argument back (`Lowered.cs:45-46`), so a module that imports `lower.box` calls `box(0x60000000 + i)` and names slot `i` of `Store.given`: the game is handed a reference it never passed to this module, or, in the build with garbage collection, the core's own `PocketWasm.Call+Boxed`. `Store.Strict` is there to stop a function without a signature from doing this.
 
 **Point 1**: a module reaches what the game did not give it.
 
-**Where.** `src/WasmCore/Lowered.cs:45-46`. The collector (`LoweredHeap.cs`, `Lowered.cs`) is in Tiny: both files are under `#if !WASM_NO_LOWERED && !WASM_NO_PIECES`, which `python3 unity/parts.py tiny` does not set.
+**Where.** `src/PocketWasm/Lowered.cs:45-46`. The collector (`LoweredHeap.cs`, `Lowered.cs`) is in Tiny: both files are under `#if !WASM_NO_LOWERED && !WASM_NO_PIECES`, which `python3 unity/parts.py tiny` does not set.
 
 **Program.** `lowered/run.sh hostile forge` and `lowered/run.sh hostile tiny forge` (`lowered/hostile/F.cs`, module `forge.wat`). The game made `store.Reference("the key of the other plugin")` and gave it only to another module.
 
@@ -383,8 +383,8 @@ first wait(1 h): done False, waiting True
 Tiny:     the game was handed: the key of the other plugin
           the game was handed: null
           look(0): = 1; look(1): = 0
-default:  the game was handed: WasmCore.Call+Boxed
-          the game was handed: WasmCore.Call+Boxed
+default:  the game was handed: PocketWasm.Call+Boxed
+          the game was handed: PocketWasm.Call+Boxed
           look(0): = 1; look(1): = 1
 ```
 
@@ -398,7 +398,7 @@ default:  the game was handed: WasmCore.Call+Boxed
 
 **Point 1**. The code admits it (`Lowered.cs:32`); `docs/stores.md`, which lists what sharing a store costs, does not.
 
-**Where.** `src/WasmCore/LoweredHeap.cs:88-89` and `:134-140`.
+**Where.** `src/PocketWasm/LoweredHeap.cs:88-89` and `:134-140`.
 
 **Program.** `lowered/run.sh spy` (`lowered/spy/P.cs`, `spy.wat`, `victim.wat`): the victim holds `0x12345F` from the game in a register and calls the spy; the spy's first answer is that number, the later ones are `-1` (no more marks to skip to).
 
@@ -418,7 +418,7 @@ the spy answers 0xFFFFFFFF ...
 
 **Point 5** (a wrong result from a valid module), and **point 4** (one module's loop harms another's object).
 
-**Where.** `src/WasmCore/LoweredHeap.cs:84-93`; `tools/lower/src/body.rs:543-556`, `module.rs:866-873`.
+**Where.** `src/PocketWasm/LoweredHeap.cs:84-93`; `tools/lower/src/body.rs:543-556`, `module.rs:866-873`.
 
 **Program.** `lowered/run.sh tail t.wasm` (as it was), `lowered/run.sh tail t-lowered.wasm lowered`, `lowered/run.sh tail tiny t-lowered.wasm lowered` (`lowered/tail/`): N stacks of objects are built, and between slices of the paused call the game makes and collects other objects.
 
@@ -438,7 +438,7 @@ Tiny:       434 runs, 434 wrong results
 
 **Point 5.**
 
-**Where.** `src/WasmCore/LoweredHeap.cs:88-89`; `tools/to-csharp/src/Writer.cs` (no mention of `lower`).
+**Where.** `src/PocketWasm/LoweredHeap.cs:88-89`; `tools/to-csharp/src/Writer.cs` (no mention of `lower`).
 
 **Program.** `lowered/run.sh compiled` (`lowered/compiled/`): the same translated module interpreted and as C#.
 
@@ -457,7 +457,7 @@ c-lowered.wasm, as C# of to-csharp:   run(20000) = 30050848 (right: 200010000)
 
 **Point 3**: it runs on past its fuel.
 
-**Where.** `src/WasmCore/LoweredHeap.cs:71-72`, `:120`, `:160`; `src/WasmCore/Visit.cs:155-157`.
+**Where.** `src/PocketWasm/LoweredHeap.cs:71-72`, `:120`, `:160`; `src/PocketWasm/Visit.cs:155-157`.
 
 **Program.** `lowered/run.sh fuel` (`lowered/fuel/`), memory that says `top = -2^31`:
 
@@ -477,7 +477,7 @@ Limits.Fuel 17179869300, 1000 collections: = 0; Store.Fuel after: 51556787414199
 
 **Point 5**, and **point 4** (a call that cannot finish).
 
-**Where.** `src/WasmCore/LoweredHeap.cs:276-278`, `:288-314`; `tools/lower/src/runtime.wat:107-123`.
+**Where.** `src/PocketWasm/LoweredHeap.cs:276-278`, `:288-314`; `tools/lower/src/runtime.wat:107-123`.
 
 **Program.** `lowered/run.sh livelock l-lowered.wasm lowered` (`lowered/livelock/`):
 
@@ -498,7 +498,7 @@ slices of 7000, lower.collect after each:   run(100) = 100 after 3 slices
 
 **Point 2**, at the edge: the exception is the game's own, but the module chose to raise it.
 
-**Where.** `src/WasmCore/Lowered.cs:39-42`.
+**Where.** `src/PocketWasm/Lowered.cs:39-42`.
 
 **Program.** `lowered/run.sh hostile nocaller` (`lowered/hostile/N.cs`):
 
@@ -517,7 +517,7 @@ go: !!! ESCAPED NullReferenceException: Object reference not set to an instance 
 
 **Point 3**, in time, not in steps.
 
-**Where.** `src/WasmCore/LoweredHeap.cs:72`, `:120`, `:300-306`.
+**Where.** `src/PocketWasm/LoweredHeap.cs:72`, `:120`, `:300-306`.
 
 **Program.** `lowered/run.sh slow` (`lowered/slow/`), 3,900 pages of memory, 15,000 heap pages each with one reference:
 
@@ -570,7 +570,7 @@ Only read, never run, because no Unity was there: `unity/Components/UnityHttp.cs
 
 - `Validator.cs`, `Objects.cs`, `References.cs`, `Simd.cs`, `Exceptions.cs`, `Atomics.cs`, `Switching.cs`, `Numerics.cs`, `Memory.cs`, `Module.cs`, `Reader.cs` and `Interpreter.cs` from line 540 on: not against the standard, line by line. The first review read most of them, the proofs of `proof/numbers.md` cover the numbers and the validator of Tiny, and `./meta.sh` ran through them.
 - `Signature.cs`, as in the first review.
-- `src/WasmCore.Components`, `WasiHttp.Start` and the plugins below `plugins/`. In `LoweredHeap.cs`: `lower.wait` (`Call.Sleep`/`Store.Wake`), the sweep of stacks that heap objects own (`one.Heap`, `CutStacks`), and `switching.rs`/`switching.wat` of `tools/lower` were only read.
+- `src/PocketWasm.Components`, `WasiHttp.Start` and the plugins below `plugins/`. In `LoweredHeap.cs`: `lower.wait` (`Call.Sleep`/`Store.Wake`), the sweep of stacks that heap objects own (`one.Heap`, `CutStacks`), and `switching.rs`/`switching.wat` of `tools/lower` were only read.
 - The bodies of `FastLua.cs` and `FastQuickJs.cs`, and the engines for Lua and Python. QuickJS ran in three programs.
 - `WasmSavedStart.cs`, and the part of `WasmBehaviour.cs` for the loader and for trials beyond a first reading.
 - Nothing ran on Mono or as IL2CPP code, nothing in Unity, nothing in a browser. No program used two processes, a memory of 1 GB or more in `Restore` (the product `others * 4` at `Snapshot.cs:163` was only read), or a kept file near 2 GB.

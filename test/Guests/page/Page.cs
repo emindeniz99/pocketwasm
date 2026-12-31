@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using OneGame;
-using WasmCore;
+using PocketWasm;
 
 static class Page
 {
@@ -21,7 +21,7 @@ static class Page
     {
         if (a[0] == "files")
         {
-            WasmCore.Generated.GuestFiles.Write(a[1]);
+            PocketWasm.Generated.GuestFiles.Write(a[1]);
             return 0;
         }
         var host = new GuestHost();

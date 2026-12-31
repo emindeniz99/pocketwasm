@@ -122,7 +122,7 @@ Four of these were tried later the same day:
 
 # Fourth round
 
-2026-12-26, morning. The part that reads and runs components, `src/WasmCore.Components`, with the plugins for WASI 0.2 and 0.3. All older parts pass with one known fault.
+2026-12-26, morning. The part that reads and runs components, `src/PocketWasm.Components`, with the plugins for WASI 0.2 and 0.3. All older parts pass with one known fault.
 `known.txt` has 18 new lines, all under `comp`.
 
 ## What broke, worst first

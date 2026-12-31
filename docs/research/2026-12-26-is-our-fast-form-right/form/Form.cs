@@ -3,7 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 
-namespace WasmCore
+namespace PocketWasm
 {
     public static class Form
     {

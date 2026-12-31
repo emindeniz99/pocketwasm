@@ -3,9 +3,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using WasmCore;
-using Module = WasmCore.Module;
-using Type = WasmCore.Type;
+using PocketWasm;
+using Module = PocketWasm.Module;
+using Type = PocketWasm.Type;
 
 namespace Fuzz
 {

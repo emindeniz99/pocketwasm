@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   public static void AskTest(){
     for(int mode=0; mode<=6; mode++){

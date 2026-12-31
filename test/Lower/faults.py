@@ -14,7 +14,7 @@ if sys.argv[1:2] in (["-h"], ["-help"], ["--help"]):
 
 here = Path(__file__).resolve().parent
 project = here.parent.parent
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 work = Path(tempfile.mkdtemp(prefix="faults.", dir=cache / "lower"))
 TICKS = "TRANSLATED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_MEMORIES"
@@ -93,9 +93,9 @@ def one(fault):
     try:
         folder = Path(tempfile.mkdtemp(prefix="one.", dir=work))
         if file.endswith(".cs"):
-            shutil.copytree(project / "src/WasmCore", folder / "src/WasmCore", ignore=shutil.ignore_patterns("obj", "bin"))
+            shutil.copytree(project / "src/PocketWasm", folder / "src/PocketWasm", ignore=shutil.ignore_patterns("obj", "bin"))
             shutil.copytree(project / "test", folder / "test", ignore=shutil.ignore_patterns("obj", "bin"))
-            plant(folder / "src/WasmCore" / file, old, new)
+            plant(folder / "src/PocketWasm" / file, old, new)
             if name.startswith(FULL):
                 problem = programs(folder / "programs", folder, "", (("lower", "Lower"),))
                 run(good, work / "objects.wasm", folder / "objects.wasm")
@@ -142,7 +142,7 @@ for part in (here / "faults.txt").read_text().split("\n\n")[1:]:
     faults.append((lines[0], lines[1], text["< "], text["> "]))
 # Before the long part: whether each still names something.
 for name, file, old, _ in faults:
-    where = project / ("src/WasmCore" if file.endswith(".cs") else "tools/lower" if file == "build.rs" else "tools/lower/src") / file
+    where = project / ("src/PocketWasm" if file.endswith(".cs") else "tools/lower" if file == "build.rs" else "tools/lower/src") / file
     if old not in where.read_text():
         sys.exit("%s: %s has no such place any more: %s" % (name, file, old))
 if len(sys.argv) > 1:

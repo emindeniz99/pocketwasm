@@ -9,11 +9,9 @@ There are two reviews. **Begin with [the one for mistakes](#a-review-for-mistake
 A reviewer that has the repository open can read the text itself. Paste this, and once more with 2, 3 and 4, each as a task of its own. They can run at the same time.
 
 ```text
-Read projects/csharp-wasm-core/docs/ask-for-a-review.md and do what the
+Read docs/ask-for-a-review.md of this repository and do what the
 part "A review for mistakes" in it asks, for PART 1, to the end. Take your
-time. The project is the folder projects/csharp-wasm-core; leave the others.
-Write the report to
-projects/csharp-wasm-core/docs/research/review-from-outside-1.md and your
+time. Write the report to docs/research/review-from-outside-1.md and your
 tests into a folder of that name beside it. Change nothing else. Then open
 a pull request with these files.
 ```
@@ -24,7 +22,7 @@ It needs two tools to run what it writes. Where a cloud asks for a *setup script
 curl -fsSL https://dot.net/v1/dotnet-install.sh | bash -s -- --channel 10.0 --install-dir /usr/local/dotnet
 ln -sf /usr/local/dotnet/dotnet /usr/local/bin/dotnet
 curl -fsSL https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz | tar xz -C /usr/local/bin --strip-components 1 wasm-tools-1.264.0-x86_64-linux/wasm-tools
-cd projects/csharp-wasm-core/samples/try && dotnet build -c Release
+cd samples/try && dotnet build -c Release
 ```
 
 The last line fetches what the compiler needs, for later there may be no network.
@@ -43,19 +41,19 @@ line, and hold it against the WebAssembly 3.0 specification and against
 what its comments and summaries promise. Look up who calls it, also when
 that is in another part.
 
-PART 1, what reads and checks a module. In src/WasmCore: Reader, Module,
+PART 1, what reads and checks a module. In src/PocketWasm: Reader, Module,
   Parts, Validator, Operations, References, Objects, NewCode, Limits,
   WasmTrap, Signature.
-PART 2, what translates and runs it. In src/WasmCore: Compiler, Cells,
+PART 2, what translates and runs it. In src/PocketWasm: Compiler, Cells,
   Frame, Interpreter, Numerics, Simd, Memory, Memories, Atomics,
   Exceptions, Heap, Switching, Compiled, Glue. LoopTwice.cs is made from
   Interpreter.cs by tools/twice.py, so read only Interpreter.cs.
-PART 3, what lives longer than a call. In src/WasmCore: Store, Instance,
+PART 3, what lives longer than a call. In src/PocketWasm: Store, Instance,
   Imports, Externs, Pause, Stacks, Joiner, Snapshot, SavedStart, KeptCode,
   Visit, Garbage, Lowered, LoweredHeap, Trace, Profile, Counter.
-PART 4, what a game touches. In src/WasmCore: Loader, TwoPlaces, KeptFile,
+PART 4, what a game touches. In src/PocketWasm: Loader, TwoPlaces, KeptFile,
   Services, ServicesFiles, Wasi, WasiHttp, Browser, Checks. Then
-  src/WasmCore.Guests, unity/Components, samples/live-game and
+  src/PocketWasm.Guests, unity/Components, samples/live-game and
   samples/repairs.
 
 LOOK FOR
@@ -139,7 +137,7 @@ checks again" lists every promise that one part relies on without looking.
 Its last table gives the order of reading and the lines of each file.
 
 WHERE TO SPEND THE TIME, most first:
-a. src/WasmCore: Validator, Objects, References, Compiler, Cells,
+a. src/PocketWasm: Validator, Objects, References, Compiler, Cells,
    Interpreter, Store, Memory. LoopTwice.cs is made from Interpreter.cs by
    tools/twice.py: check that it says the same, and read only one of them.
 b. What waits while something else runs: Pause (with the class Pending),
@@ -150,7 +148,7 @@ b. What waits while something else runs: Pause (with the class Pending),
 c. What reads a file that somebody could have changed: Reader, Module,
    Loader, KeptFile, SavedStart, Services, ServicesFiles, plugins/files.
    And what goes out to a server: WasiHttp, unity/Components/UnityHttp.cs.
-d. What lies between C# and a plugin: src/WasmCore.Guests, and the code
+d. What lies between C# and a plugin: src/PocketWasm.Guests, and the code
    that its generator writes. ScriptHost.First goes over many frames.
 e. unity/Components and unity/Editor: what a game gets by default, and
    whether a default is unsafe. A start there uses a second thread, while
@@ -183,7 +181,7 @@ HOW TO WORK
   .NET 10 SDK and wasm-tools only: samples/try is the shortest start,
   and test/Attack shows how a module as text becomes a test.
 - Unity builds the same C# with il2cpp. Where a check of an array would be
-  missing there, say so: src/WasmCore/Checks.cs.
+  missing there, say so: src/PocketWasm/Checks.cs.
 - The define symbols change what is compiled. Look at the build of a small
   game too (the list "tiny" in unity/check.sh), not only at the full one.
 - Do not weaken a test, and do not repair anything. Report.
@@ -198,7 +196,7 @@ THE REPORT, one file, the worst first. For each finding:
 - the module or program that shows it, and what it printed
 - in which build: .NET, IL2CPP, with which defines
 - how sure you are: shown, or only read
-Then a table with each file of src/WasmCore: every line read, parts read or
+Then a table with each file of src/PocketWasm: every line read, parts read or
 not read, and against which part of the standard. Be strict: a file that you
 only searched is not read. And two lists: what you tried to break and could
 not, and which part you would rewrite because nobody can be sure of it.
@@ -211,7 +209,7 @@ not of interest.
 Simpler code is a wish of its own, and it gets in the way of a search for faults. So ask for it only when the reports are there, and best in a new session.
 
 ```text
-Read src/WasmCore of this engine again, now for what is not needed. What
+Read src/PocketWasm of this engine again, now for what is not needed. What
 an app carries for years should be as small and as plain as it can be.
 Look for code that nothing reaches in any build, the same rule written
 twice, a field that another one says already, a function that does two

@@ -1,17 +1,17 @@
 Faults for faults.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in test/Faults/faults.txt.
 
 a save that is not on the disk yet
-src/WasmCore/KeptFile.cs
+src/PocketWasm/KeptFile.cs
 - to.Flush(true);
 + to.Flush(false);
 
 a save over the only good file
-src/WasmCore/TwoPlaces.cs
+src/PocketWasm/TwoPlaces.cs
 - int place = good == 0 ? 1 : 0;
 + int place = good == 0 ? 0 : 1;
 
 a file is taken without its sum
-src/WasmCore/KeptFile.cs
+src/PocketWasm/KeptFile.cs
 - if (length < Head || BitConverter.ToInt32(b, length + 8) != Reader.Sum(b, length + 8))
 + if (length < Head)
 

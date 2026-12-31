@@ -2,7 +2,7 @@
 # published.sh: does the core take the .wasm files that people publish? The 83 npm packages of published.txt have 213 of them, 1.6 GB on disk the first time. Prints how many it takes, and for each that it refuses what the file needs beyond WebAssembly 3.0.
 # TRANSLATE=1: those with the older exceptions go through Binaryen first. Ends with 1 when it refuses a file that needs nothing more.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; C="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/languages"; N="$C/published"; mkdir -p "$N"
+here="$(cd "$(dirname "$0")" && pwd)"; C="${TESTS:-$HOME/.cache/pocketwasm-tests}/languages"; N="$C/published"; mkdir -p "$N"
 "$here/run.sh" rust > /dev/null; "$here/run.sh" cpp > /dev/null; [ -d "$C/tools/wasm-tools" ] || "$here/run.sh" csharp > /dev/null
 export N TOOLS="$C/tools/wasm-tools/wasm-tools-1.264.0-x86_64-linux/wasm-tools" OPT="$C/tools/binaryen/binaryen-version_134.a/bin/wasm-opt"
 fetch() {

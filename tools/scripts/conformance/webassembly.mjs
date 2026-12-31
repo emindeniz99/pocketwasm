@@ -1,5 +1,5 @@
-// Puts WasmCore in the place of V8's WebAssembly: node --import webassembly.mjs program.mjs, with ADDON as the add-on that run.sh builds. Threads and child processes get it too.
-// Nothing here hides a fault of the core. What it cannot do ends in an error that says "WasmCore:".
+// Puts PocketWasm in the place of V8's WebAssembly: node --import webassembly.mjs program.mjs, with ADDON as the add-on that run.sh builds. Threads and child processes get it too.
+// Nothing here hides a fault of the core. What it cannot do ends in an error that says "PocketWasm:".
 import { createRequire } from 'node:module'
 
 const native = createRequire(import.meta.url)(process.env.ADDON), REAL = globalThis.WebAssembly
@@ -22,8 +22,8 @@ function fail(e) {
   if (kind === 'Unlinkable') throw new LinkError('WebAssembly.Instance(): ' + text)
   if (kind === 'Trap') throw new RuntimeError(names[text] ?? text)
   if (kind === 'Exception') throw own(new Exception(null, []), +text)
-  if (kind === 'Limit') throw /stack/.test(text) ? new RangeError('Maximum call stack size exceeded') : new RuntimeError('WasmCore: ' + text)
-  throw new Error('WasmCore: ' + kind + ': ' + text)
+  if (kind === 'Limit') throw /stack/.test(text) ? new RangeError('Maximum call stack size exceeded') : new RuntimeError('PocketWasm: ' + text)
+  throw new Error('PocketWasm: ' + kind + ': ' + text)
 }
 const guard = (f) => { try { return f() } catch (e) { fail(e) } }
 
@@ -35,7 +35,7 @@ function put(type, i, v) {
   else if (type === 'd') doubles[i] = +v
   else if (type === 'f') { slots[i] = 0n; floats[i * 2] = +v }
   else if (type === 'e') slots[i] = refer(v)
-  else throw new TypeError('WasmCore: a value of type ' + type + ' cannot cross here')
+  else throw new TypeError('PocketWasm: a value of type ' + type + ' cannot cross here')
 }
 const nope = (v) => { throw new TypeError(`Cannot convert ${v} to a BigInt`) }
 function get(type, i) {
@@ -44,7 +44,7 @@ function get(type, i) {
   if (type === 'd') return doubles[i]
   if (type === 'f') return floats[i * 2]
   if (type === 'e') return outside[Number(slots[i])]
-  throw new TypeError('WasmCore: a value of type ' + type + ' cannot cross here')
+  throw new TypeError('PocketWasm: a value of type ' + type + ' cannot cross here')
 }
 const results = (type) => type.length === 0 ? undefined : type.length === 1 ? get(type, 0) : Array.from(type, (t, i) => get(t, i))
 
@@ -106,7 +106,7 @@ class Memory {
     for (const k of ['shown', 'size', 'known']) Object.defineProperty(this, k, { value: null, writable: true })
     if (d === secret) return
     if (typeof d !== 'object' || d === null) throw new TypeError('WebAssembly.Memory(): Argument 0 must be a memory descriptor')
-    if (d.shared) throw new Error('WasmCore: there is no shared memory')
+    if (d.shared) throw new Error('PocketWasm: there is no shared memory')
     own(this, guard(() => native.memory(d.initial ?? d.minimum, d.maximum ?? 65536)))
   }
   get buffer() {
@@ -134,7 +134,7 @@ class Global {
   valueOf() { return this.value }
 }
 class Table {
-  constructor(d) { if (d !== secret) throw new Error('WasmCore: this stand-in makes no tables') }
+  constructor(d) { if (d !== secret) throw new Error('PocketWasm: this stand-in makes no tables') }
   get length() { return native.tableLength(this[secret]) }
   get(i) { const r = guard(() => native.tableGet(this[secret], i)); if (!r) return null; const [id, type] = r.split(' '); return wrap(+id, type, String(i), this) }
 }
@@ -184,4 +184,4 @@ class Instance {
 const compile = async (b) => new Module(b)
 const instantiate = async (what, imports) => { if (what instanceof Module) return new Instance(what, imports); const module = new Module(what); return { module, instance: new Instance(module, imports) } }
 const validate = (b) => { try { new Module(b); return true } catch (e) { if (e instanceof CompileError) return false; throw e } }
-Object.defineProperty(globalThis, 'WebAssembly', { configurable: true, writable: true, value: { Module, Instance, Memory, Global, Table, Tag, Exception, CompileError, LinkError, RuntimeError, compile, instantiate, validate, WasmCore: true, REAL } })
+Object.defineProperty(globalThis, 'WebAssembly', { configurable: true, writable: true, value: { Module, Instance, Memory, Global, Table, Tag, Exception, CompileError, LinkError, RuntimeError, compile, instantiate, validate, PocketWasm: true, REAL } })

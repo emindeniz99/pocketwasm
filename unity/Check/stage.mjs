@@ -29,6 +29,6 @@ check("nothing is deleted then", fs.existsSync(path.join(out, "old.txt")));
 fs.writeFileSync(source, kept);
 stage();
 check("an older package goes as a whole", same(all(wanted), all(out)) && fs.readdirSync(folder).length === 2);
-fs.appendFileSync(path.join(windows, "src/WasmCore.Guests/Generator/Files.cs"), "// changed");
+fs.appendFileSync(path.join(windows, "src/PocketWasm.Guests/Generator/Files.cs"), "// changed");
 check("a DLL of other sources is refused", stage().stderr.includes("unity/Analyzers/build.sh"));
 process.exit(bad);

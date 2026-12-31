@@ -6,7 +6,7 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../../../src/WasmCore/*.cs" />
+    <Compile Include="../../../../src/PocketWasm/*.cs" />
     <Compile Include="../../csharp/*.cs" />
   </ItemGroup>
 </Project>

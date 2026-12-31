@@ -6,7 +6,7 @@ import os, shutil, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 from find_code import replace  # noqa: E402
-CORE = os.path.join(HERE, "..", "src", "WasmCore")
+CORE = os.path.join(HERE, "..", "src", "PocketWasm")
 
 # name, file, what stands there, what comes in its place, the proof, and which of its functions or instructions
 FAULTS = [
@@ -43,8 +43,8 @@ def main():
             continue
         began = time.time()
         work = tempfile.mkdtemp(prefix="plant.", dir=bench)
-        shutil.copytree(CORE, work + "/src/WasmCore", ignore=shutil.ignore_patterns("bin", "obj"))
-        path = work + "/src/WasmCore/" + file
+        shutil.copytree(CORE, work + "/src/PocketWasm", ignore=shutil.ignore_patterns("bin", "obj"))
+        path = work + "/src/PocketWasm/" + file
         text = open(path, encoding="utf-8").read()
         open(path, "w", encoding="utf-8").write(replace(text, old, new, once=False))
         r = subprocess.run([HERE + "/build.sh", work], env={**os.environ, "FROM": work, "ONLY": "tiny"}, capture_output=True, text=True)

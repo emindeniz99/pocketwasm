@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 // What UnityEngine.Object does with ==.
 public class UnityObject

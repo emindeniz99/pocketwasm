@@ -9,7 +9,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../../bench/common.sh"; en
 file="$(realpath "${2:-$project/plugins/guests/engines/quickjs.wasm}")"; work="$(mktemp -d "$BENCH/quickjs.XXXX")"
 { echo -n "const GAMES = "; cat "$bench/programs/games.js" "$engines/driver.js"; } > "$work/games.js"
 if [ "$what" = profile ]; then
-  mkdir "$work/app"; cp "$project"/src/WasmCore/*.cs "$engines/Engines.cs" "$work/app/"; cp "$file" "$work/engine.wasm"
+  mkdir "$work/app"; cp "$project"/src/PocketWasm/*.cs "$engines/Engines.cs" "$work/app/"; cp "$file" "$work/engine.wasm"
   echo '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><DefineConstants>$(DefineConstants);WASM_PROFILE</DefineConstants></PropertyGroup></Project>' > "$work/app/profile.csproj"
   dotnet build "$work/app" -c Release -v q -nologo -clp:NoSummary -o "$work/app/out" > "$work/log" || { grep -m 5 error "$work/log"; exit 1; }
   { echo -n "const GAMES = "; cat "$bench/programs/games.js"; echo "const one = GAMES['game_$game']; console.log('go'); console.log('$game ' + Math.round((one(one.steps) || 0) * 1000))"; } > "$work/game.js"

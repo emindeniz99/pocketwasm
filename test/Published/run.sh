@@ -3,7 +3,7 @@
 # made: what the tools of eight languages make today of one interface (made/make.sh, 2 GB of tools the first time).
 # IL2CPP=1: as programs of Unity's il2cpp for x64 with -O3, for the times. ONLY=loader or ONLY=converted: one of the two.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/published-run.XXXX")"; code=0
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/published-run.XXXX")"; code=0
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1 CONVERTER="$out/join.wasm" FILES_WASM="$core/plugins/files/files.wasm"
 "$core/plugins/components/join/build.sh" "$out/join.wasm"; for one in wasi2http wasi3 http3; do "$core/plugins/components/build.sh" $one "$out/$one.wasm"; done
 if [ "${1:-}" = made ]; then shift; list="$here/made/list.txt"; files="$cache/published-made"; mkdir -p "$files"; "$here/made/make.sh" "$files" "$@"; else list="$here/list.txt"; files="$(python3 "$here/get.py")"; fi
@@ -14,9 +14,9 @@ for way in ${ONLY:-loader converted}; do
   if [ -n "${IL2CPP:-}" ]; then
     dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" $ticks; { echo "-define:$ticks"; printf '%s\n' "${sources[@]}"; } > "$dll/main.rsp"; app=("$(il2cpp published-$way "$dll" "@$dll/main.rsp" Experimental)/app")
   else
-    [ $way = converted ] || sources+=("$core"/src/WasmCore.Components/*.cs); mkdir "$out/$way"
+    [ $way = converted ] || sources+=("$core"/src/PocketWasm.Components/*.cs); mkdir "$out/$way"
     { echo "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><TieredCompilation>false</TieredCompilation><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>\$(DefineConstants);$ticks</DefineConstants></PropertyGroup><ItemGroup>"
-      for one in "$core/src/WasmCore/*.cs" "${sources[@]}"; do echo "<Compile Include=\"$one\" />"; done; echo "</ItemGroup></Project>"; } > "$out/$way/$way.csproj"
+      for one in "$core/src/PocketWasm/*.cs" "${sources[@]}"; do echo "<Compile Include=\"$one\" />"; done; echo "</ItemGroup></Project>"; } > "$out/$way/$way.csproj"
     dotnet build "$out/$way" -c Release -v q -nologo -clp:NoSummary -o "$out/$way/bin" > "$out/$way.txt" || { grep -m 10 error "$out/$way.txt" | sort -u; exit 1; }; app=(dotnet "$out/$way/bin/$way.dll")
   fi
   echo "== $way"; "${app[@]}" "$list" "$files" "$out/wasi2http.wasm" "$out/wasi3.wasm" "$out/http3.wasm" "$@" || code=1

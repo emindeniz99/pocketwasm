@@ -9,7 +9,7 @@ make() { # NAME FOLDER
   # shellcheck disable=SC2046 # one argument per file
   csc "$dll" -target:library "-out:$dll/UnityEngine.CoreModule.dll" "$from/unity/Check/UnityStub.cs"
   echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("app")]' > "$out/friend.cs"
-  csc "$dll" -target:library "-out:$dll/WasmCore.Unity.dll" "$out/friend.cs" $(sources "$from/unity/Components")
+  csc "$dll" -target:library "-out:$dll/PocketWasm.Unity.dll" "$out/friend.cs" $(sources "$from/unity/Components")
   { ! grep -q "public Module Module" "$from/unity/Components/WasmFile.cs" || echo -define:SHARED; printf '%s\n' "$here/Copies.cs" "$bench/programs/Work.cs" "$from"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs; } > "$dll/files.rsp"
   il2cpp "copies-$1" "$dll" "@$dll/files.rsp" Minimal
 }

@@ -7,6 +7,6 @@
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../src/WasmCore/WasmCore.csproj" />
+    <ProjectReference Include="../../src/PocketWasm/PocketWasm.csproj" />
   </ItemGroup>
 </Project>

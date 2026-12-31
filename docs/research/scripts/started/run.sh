@@ -2,7 +2,7 @@
 # run.sh [net|il2cpp] [ROUNDS]: the tables of ../../2026-12-26-started-by-a-tool.md. net: on .NET 10. il2cpp: as code of Unity's il2cpp for x64, OPT is -O3 or -Os. Needs cargo with the target wasm32-unknown-unknown, node, and for il2cpp what bench/README.md says.
 # fits FILE...: which modules Wizer takes.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../../../.." && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/started"; mkdir -p "$cache"; how="${1:-net}"; rounds="${2:-30}"
+here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../../../.." && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/started"; mkdir -p "$cache"; how="${1:-net}"; rounds="${2:-30}"
 cargo() { command cargo "$1" -q --release --locked --manifest-path "$project/tools/started/Cargo.toml" --target-dir "$cache/rust" "${@:2}"; }
 if [ "$how" = fits ]; then shift; cargo build --example fits; exec "$cache/rust/release/examples/fits" "$@"; fi
 cargo build --target wasm32-unknown-unknown; started="$cache/rust/wasm32-unknown-unknown/release/started.wasm"; quickjs="$("$project/bench/modules.sh")/quickjs.wasm"; out="$(mktemp -d "$cache/$how.XXXX")"; mkdir "$out/states"

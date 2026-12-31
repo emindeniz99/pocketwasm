@@ -5,21 +5,21 @@ From an empty folder to a plugin that answers requests. You need the .NET SDK 10
 There is no package yet, so your project refers to a clone of this repository. Say where it is, and then begin in an empty folder:
 
 ```sh
-export WASM=~/csharp-wasm-core      # your clone
+export WASM=~/pocketwasm      # your clone
 ```
 
 ## A plugin that is ready
 
 ```sh run
 dotnet new console -o ready
-dotnet add ready reference $WASM/src/WasmCore/WasmCore.csproj
+dotnet add ready reference $WASM/src/PocketWasm/PocketWasm.csproj
 ```
 
 The plugin stands in the text below. It says something through a function of yours, `say`, and has a function of its own, `add`:
 
 ```csharp ready/Program.cs
 using System;
-using WasmCore;
+using PocketWasm;
 
 // A plugin of 109 bytes. Yours is File.ReadAllBytes("plugin.wasm").
 byte[] file = Convert.FromBase64String("AGFzbQEAAAABDAJgAn9/AGACf38BfwIMAQRnYW1lA3NheQAAAwIBAQUDAQABBxACBm1lbW9yeQIAA2FkZAABCg8BDQBBCEEVEAAgACABagsLGwEAQQgLFUhlbGxvIGZyb20gdGhlIHBsdWdpbg==");
@@ -44,7 +44,7 @@ Hello from the plugin
 
 ```sh run
 dotnet new console -o hello
-dotnet add hello reference $WASM/src/WasmCore/WasmCore.csproj
+dotnet add hello reference $WASM/src/PocketWasm/PocketWasm.csproj
 ```
 
 A module knows numbers and its own memory. So a text goes as two numbers: its place in that memory, and its length in bytes.
@@ -62,7 +62,7 @@ pub extern "C" fn add(a: i32, b: i32) -> i32 {
 ```
 
 ```csharp hello/Program.cs
-using WasmCore;
+using PocketWasm;
 
 // "ii:" says: say takes two whole numbers and gives nothing. c.Text(0) reads the place from number 0 and the length from number 1.
 var imports = new Imports().Add("game", "say", "ii:", c => { Console.WriteLine(c.Text(0)); return 0; });
@@ -101,7 +101,7 @@ fn main() {
 ```sh run
 cd ..
 dotnet new console -o program
-dotnet add program reference $WASM/src/WasmCore/WasmCore.csproj
+dotnet add program reference $WASM/src/PocketWasm/PocketWasm.csproj
 rustc -O -C strip=symbols --target wasm32-wasip1 program/main.rs -o program/main.wasm
 ```
 
@@ -109,7 +109,7 @@ The class `Wasi` is the system that the program sees:
 
 ```csharp program/Program.cs
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 var module = new Module(File.ReadAllBytes("main.wasm"));
 var wasi = new Wasi { Arguments = new[] { "main", "Ada" }, Write = (stream, bytes) => Console.Write(Encoding.UTF8.GetString(bytes)) };
@@ -139,7 +139,7 @@ ends with 0
 ```sh run
 cd ..
 dotnet new web -o server
-dotnet add server reference $WASM/src/WasmCore/WasmCore.csproj
+dotnet add server reference $WASM/src/PocketWasm/PocketWasm.csproj
 ```
 
 The plugin takes a text and gives one, and writes to your log. It needs a function that makes room in its memory, here `make`:
@@ -168,7 +168,7 @@ pub unsafe extern "C" fn run(at: *mut u8, length: usize) -> u64 {
 
 ```csharp server/Program.cs
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 // Read and checked once, here and not in a request. All requests may use the same module at the same time.
 Customer Read(string name, string file) => new(name, new Module(File.ReadAllBytes(file)) { Name = name }, new SemaphoreSlim(1));
@@ -273,12 +273,12 @@ The four cores made 20,500 calls of `shout` in a second, each with a new store. 
 
 ## More than numbers, and other parts
 
-- **Texts, lists and records without counting bytes:** [components](components.md). Refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`.
+- **Texts, lists and records without counting bytes:** [components](components.md). Refer to `src/PocketWasm.Components/PocketWasm.Components.csproj` in place of `PocketWasm.csproj`.
 - **Programs with files:** [plugins/wasi](../plugins/wasi/README.md). `Services.Start` takes `Limits` too, and the folder has to be there before. .NET has all of it; in Unity it is the tick *Files for programs*.
 - **A part that a page calls a define or a tick**, such as `WASM_SIGNATURES`, belongs to the engine and not to your project. Write it into the reference:
 
   ```xml
-  <ProjectReference Include="$(WASM)/src/WasmCore/WasmCore.csproj" AdditionalProperties="Ticks=WASM_SIGNATURES" />
+  <ProjectReference Include="$(WASM)/src/PocketWasm/PocketWasm.csproj" AdditionalProperties="Ticks=WASM_SIGNATURES" />
   ```
 
   Several stand with `%3B` between them. A file that you copy from `plugins` and that begins with `#if WASM_...` needs the same name in `DefineConstants` of your project.

@@ -26,8 +26,8 @@ public static class FreshEditor
             BindingFlags.Static | BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
         Type page = AppDomain
             .CurrentDomain.GetAssemblies()
-            .First(a => a.GetName().Name == "WasmCore.Editor")
-            .GetType("WasmCore.Editor.WasmSettings");
+            .First(a => a.GetName().Name == "PocketWasm.Editor")
+            .GetType("PocketWasm.Editor.WasmSettings");
         foreach (object part in (Array)page.GetField("Parts", any).GetValue(null))
             if (!(bool)part.GetType().GetField("IsExtra", any).GetValue(part))
                 page.GetMethod("Tick", any)

@@ -10,6 +10,6 @@
     <NoWarn>$(NoWarn);CS0649;CS0067;CS0169;CS0414;CS0660;CS0661</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../../AttackAround/Tests.cs;../../../unity/Components/*.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs" />
+    <Compile Include="*.cs;../../AttackAround/Tests.cs;../../../unity/Components/*.cs;../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs" />
   </ItemGroup>
 </Project>

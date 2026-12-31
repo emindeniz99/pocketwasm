@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""twice.py [check]: writes src/WasmCore/LoopTwice.cs, the main loop for phones, from the one in src/WasmCore/Interpreter.cs. check: fails when it is not made from today's loop; tools/checks.py asks that too.
+"""twice.py [check]: writes src/PocketWasm/LoopTwice.cs, the main loop for phones, from the one in src/PocketWasm/Interpreter.cs. check: fails when it is not made from today's loop; tools/checks.py asks that too.
 
 On ARM64 clang writes one indirect jump for the whole loop, and the processor guesses badly where it goes. So behind the most common cells, HOT, the made file has the switch once more: a jump for each of them. Nothing else is different.
 The loop stays written once, in Interpreter.cs. The two files have the same condition, and one of them is in a build. Which cells are the best: docs/research/2026-12-27-a-second-switch-from-csharp.md.
@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-LOOP, MADE = ROOT / "src/WasmCore/Interpreter.cs", ROOT / "src/WasmCore/LoopTwice.cs"
+LOOP, MADE = ROOT / "src/PocketWasm/Interpreter.cs", ROOT / "src/PocketWasm/LoopTwice.cs"
 HOT = ["Op.AddConst", "0x28", "0x6A", "Op.Copy", "0x73", "Op.BrIfNot", "Op.Const", "0x2D"]
 FETCH = "i = Cell.At(c, pc++);"
 CASE = re.compile(r"^ {20}(?:case ([^:]+)|(default)):(?: *//.*)?$")
@@ -62,7 +62,7 @@ def twice(text):
 #if %s
 using System;
 
-namespace WasmCore
+namespace PocketWasm
 {
     sealed partial class Store
     {
@@ -78,7 +78,7 @@ def problem():
     """What is wrong with the file, or None."""
     try:
         if not MADE.exists() or MADE.read_text(encoding="utf-8") != twice(LOOP.read_text(encoding="utf-8")):
-            return "src/WasmCore/LoopTwice.cs is not made from today's main loop: run tools/twice.py"
+            return "src/PocketWasm/LoopTwice.cs is not made from today's main loop: run tools/twice.py"
     except (AssertionError, IndexError, KeyError, StopIteration, ValueError) as e:
         return "tools/twice.py does not find its way in Store.Run any more, and phones would keep an old loop: change twice() there (%s %s)" % (type(e).__name__, e)
 
@@ -89,4 +89,4 @@ if __name__ == "__main__":
     if sys.argv[1:]:
         sys.exit(__doc__)
     MADE.write_text(twice(LOOP.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
-    print("src/WasmCore/LoopTwice.cs: the switch once more behind %d cells" % len(HOT))
+    print("src/PocketWasm/LoopTwice.cs: the switch once more behind %d cells" % len(HOT))

@@ -6,8 +6,8 @@ Many games ship a SQLite. A class of your own gives it to scripts and plugins, s
 using System;
 using System.Globalization;
 using System.Text;
-using WasmCore;
-using WasmCore.Samples;
+using PocketWasm;
+using PocketWasm.Samples;
 
 [Guest("db")]
 public sealed partial class Database

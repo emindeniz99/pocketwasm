@@ -7,12 +7,12 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using PocketWasm;
+using PocketWasm.Editor;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
-using WasmCore.Editor;
 using Debug = UnityEngine.Debug;
 
 static class Program
@@ -59,10 +59,10 @@ static class Program
             ["ready"] = Later,
 #endif
 #if SAMPLES
-            ["Orbit"] = () => Sample<WasmCore.Samples.OrbitSample>("The plugin starts"),
-            ["Offer"] = () => Sample<WasmCore.Samples.OfferSample>("A beginner: a handful of gems for 100 gold"),
+            ["Orbit"] = () => Sample<PocketWasm.Samples.OrbitSample>("The plugin starts"),
+            ["Offer"] = () => Sample<PocketWasm.Samples.OfferSample>("A beginner: a handful of gems for 100 gold"),
             ["Event"] = Event,
-            ["Wasi"] = () => Sample<WasmCore.Samples.WasiSample>("Hello from "),
+            ["Wasi"] = () => Sample<PocketWasm.Samples.WasiSample>("Hello from "),
 #endif
 #if JAVASCRIPT
             ["JavaScript"] = JavaScript,
@@ -159,7 +159,7 @@ static class Program
 
     static string Engine(string name)
     {
-        return "Packages/com.emindeniz99.csharp-wasm-core/Engines/" + name + ".wasm";
+        return "Packages/com.emindeniz99.pocketwasm/Engines/" + name + ".wasm";
     }
 
     static void Frames(int n)
@@ -274,14 +274,14 @@ static class Program
     }
 #endif
 
-    static readonly string files = "Packages/com.emindeniz99.csharp-wasm-core/Files/files.wasm";
+    static readonly string files = "Packages/com.emindeniz99.pocketwasm/Files/files.wasm";
 
 #if FILES
     static void Files()
     {
         var scores = new GameObject().AddComponent<Scores>();
         scores.Program = Asset("Assets/scores.wasm");
-        scores.Wasi = Asset("Packages/com.emindeniz99.csharp-wasm-core/Samples~/Wasi/Resources/wasi.wasm");
+        scores.Wasi = Asset("Packages/com.emindeniz99.pocketwasm/Samples~/Wasi/Resources/wasi.wasm");
         scores.Files = Asset(files);
         Frames(1);
         Is("a program with files", Said().Split('\n').Last(), "it ended with 0 and has scores.txt");
@@ -324,7 +324,7 @@ static class Program
 #if SAMPLES
     static void Event()
     {
-        Sample<WasmCore.Samples.EventSample>("");
+        Sample<PocketWasm.Samples.EventSample>("");
         Is("its windows", Scene.All.OfType<UnityEngine.UI.Text>().Any() + "", "True");
     }
 #endif
@@ -336,7 +336,7 @@ static class Program
         for (int i = 0; i < 2; i++)
         {
             Scene.Clear();
-            var one = new GameObject().AddComponent<WasmCore.Samples.JavaScriptSample>();
+            var one = new GameObject().AddComponent<PocketWasm.Samples.JavaScriptSample>();
             // The editor puts it there when somebody adds the component.
             one.Engine = Asset(Engine("quickjs"));
             Frames(3);

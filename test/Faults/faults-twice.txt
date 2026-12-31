@@ -1,4 +1,4 @@
-# Faults that only src/WasmCore/LoopTwice.cs can have, the main loop that tools/twice.py makes for phones: a copy of the switch that goes wrong. plant.py twice reads this, after the faults of faults.txt that stand in the main loop. The form is that of faults.txt.
+# Faults that only src/PocketWasm/LoopTwice.cs can have, the main loop that tools/twice.py makes for phones: a copy of the switch that goes wrong. plant.py twice reads this, after the faults of faults.txt that stand in the main loop. The form is that of faults.txt.
 
 a jump behind a copy is another one
 LoopTwice.cs

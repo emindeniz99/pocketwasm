@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""components.py [random COUNT [SEED]] [-only PART] [-name TEXT]: plants faults in copies of src/WasmCore.Components and looks whether test/Components, test/ComponentPrograms and the attack on components notice them.
+"""components.py [random COUNT [SEED]] [-only PART] [-name TEXT]: plants faults in copies of src/PocketWasm.Components and looks whether test/Components, test/ComponentPrograms and the attack on components notice them.
 
 Without "random": the faults of faults-components.txt, all of which have to be noticed; ends with 1 when one gets through. About two minutes.
 random COUNT: so many small changes at places chosen by SEED. It prints those that nobody noticed: some change nothing that can be seen, the others show what no test covers.
@@ -18,12 +18,12 @@ here = Path(__file__).resolve().parent
 project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 sdk = Path(os.path.realpath(shutil.which("dotnet"))).parent
 csc = sorted(sdk.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]
 references = sorted(sdk.glob("packs/Microsoft.NETCore.App.Ref/*/ref/net10.0"))[-1]
-CODE = {f.name: f.read_text() for f in sorted((project / "src/WasmCore.Components").glob("*.cs"))}
-CORE = sorted((project / "src/WasmCore").glob("*.cs"))
+CODE = {f.name: f.read_text() for f in sorted((project / "src/PocketWasm.Components").glob("*.cs"))}
+CORE = sorted((project / "src/PocketWasm").glob("*.cs"))
 SETTINGS = '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true, "System.Runtime.TieredPGO": false}}}'
 
 
@@ -38,7 +38,7 @@ def library(folder, file=None, change=None):
     for name, text in CODE.items():
         (folder / name).write_text(change if name == file else text)
         sources.append(folder / name)
-    return build(folder / "WasmCore.dll", sources, "-target:library")
+    return build(folder / "PocketWasm.dll", sources, "-target:library")
 
 
 def run(folder, *command):
@@ -122,7 +122,7 @@ with tempfile.TemporaryDirectory(prefix="made.", dir=cache) as folder:
     around = project / "test/AttackAround"
     for name, sources in (("components", sorted((project / "test/Components").glob("*.cs"))), ("programs", sorted((project / "test/ComponentPrograms").glob("*.cs")) + [project / "test/Wasi/Raw.cs"]), ("attack", [around / "Tests.cs", around / "CompPart.cs"])):
         (folder / (name + ".runtimeconfig.json")).write_text(SETTINGS)
-        problem = build(folder / (name + ".dll"), sources, "-r:%s" % (folder / "WasmCore.dll"))
+        problem = build(folder / (name + ".dll"), sources, "-r:%s" % (folder / "PocketWasm.dll"))
         assert problem is None, problem
         made += [folder / (name + ".dll"), folder / (name + ".runtimeconfig.json")]
     if arguments[:1] == ["random"]:

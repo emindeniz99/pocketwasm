@@ -4,7 +4,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$here/../../../bench/common.sh"; modules="$("$here/../2026-12-26-is-our-fast-form-right/modules.sh")"
 mkdir -p "$1"; out="$(cd "$1" && pwd)"; from="$(cd "${2:-$project}" && pwd)"; mkdir -p "$BENCH/build"; copy="$(mktemp -d "$BENCH/build/record.XXXX")"; mkdir "$copy/app"
-cp "$from"/src/WasmCore/*.cs "$copy/app/"; cp "$bench/programs/Work.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$copy/app/"
+cp "$from"/src/PocketWasm/*.cs "$copy/app/"; cp "$bench/programs/Work.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$copy/app/"
 put() { python3 "$project/tools/find_code.py" "$copy/app/$1" "$2" "$3"; }
 put Interpreter.cs "long i = Cell.At(c, pc++);" "f.Hits[pc]++; long i = Cell.At(c, pc++);"
 put Compiler.cs "f.Take(made);" "f.Take(made); Record.Made(f, made.Code);"
@@ -15,9 +15,9 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
-namespace WasmCore
+namespace PocketWasm
 {
     partial class Function
     {

@@ -2,7 +2,7 @@
 # build.sh OUT.wasm: SQLite 3.55.0 from the source of sqlite.org, for a database in a file (Sqlite.OpenFile), 0.8 MB. The file that sqlite.org publishes as WebAssembly keeps databases in memory only.
 # WASI_SDK: the folder of wasi-sdk (https://github.com/WebAssembly/wasi-sdk/releases). Without it the one that test/Languages/run.sh brought.
 set -euo pipefail
-cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; sdk="${WASI_SDK:-$(ls -d "$cache"/languages/tools/wasi-sdk/*/ 2> /dev/null | tail -1 || true)}"
+cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; sdk="${WASI_SDK:-$(ls -d "$cache"/languages/tools/wasi-sdk/*/ 2> /dev/null | tail -1 || true)}"
 [ -x "${sdk%/}/bin/clang" ] || { echo "build.sh needs wasi-sdk: WASI_SDK names its folder" >&2; exit 3; }
 version=3550000; source="$cache/sqlite-amalgamation-$version"
 if [ ! -d "$source" ]; then

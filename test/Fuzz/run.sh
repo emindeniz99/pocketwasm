@@ -5,10 +5,10 @@
 #   kept        the files of Loader and SavedStart         values     what a plugin gives to a class with [Guest]
 #   events      player, clock, store and server in any order, over ends of the game     order  the file that orders an event, and a signature
 #   lists       the names and contents of files.wasm, as C with AddressSanitizer: lists.c
-# What it learns stays in ~/.cache/csharp-wasm-core-tests/fuzz. SMALL=1: afterwards the smallest set with the same coverage goes to corpus/TARGET.txt, which is in the repository, a line in base64 for each. OFFICIAL=1, for module, unchecked and calls: begins with the official tests too, in a folder of its own, and leaves that file alone, for those tests are never committed. What it finds lies in found/TARGET there, one file each: run.sh TARGET FILE plays it again.
+# What it learns stays in ~/.cache/pocketwasm-tests/fuzz. SMALL=1: afterwards the smallest set with the same coverage goes to corpus/TARGET.txt, which is in the repository, a line in base64 for each. OFFICIAL=1, for module, unchecked and calls: begins with the official tests too, in a folder of its own, and leaves that file alone, for those tests are never committed. What it finds lies in found/TARGET there, one file each: run.sh TARGET FILE plays it again.
 # Needs clang with its fuzzer (Ubuntu: clang libclang-rt-18-dev, and for lists gcc-multilib), Node 22 and wasm-tools.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/fuzz"; mkdir -p "$cache"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/fuzz"; mkdir -p "$cache"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 export V8="$here/v8.mjs" EVENT="$here/../../unity/Samples/Event/Resources/event.wasm" DOTNET_CLI_TELEMETRY_OPTOUT=1
 DOTNET_ROOT="${DOTNET_ROOT:-$(dirname "$(readlink -f "$(command -v dotnet)")")}"; export DOTNET_ROOT
@@ -37,7 +37,7 @@ fi
 [ -x "$cache/tool/sharpfuzz" ] || dotnet tool install --tool-path "$cache/tool" SharpFuzz.CommandLine --version 2.3.0 > /dev/null
 flock -u 9
 out="$(mktemp -d "$cache/$target.XXXX")"; build "$out"
-"$cache/tool/sharpfuzz" "$out/fuzz.dll" WasmCore EventSample > /dev/null
+"$cache/tool/sharpfuzz" "$out/fuzz.dll" PocketWasm EventSample > /dev/null
 learned="$cache/learned/${OFFICIAL:+official-}$target"; found="$cache/found/$target"; mkdir -p "$learned" "$found" "$out/kept" "$here/corpus"; unpack "$target" "$out/kept"
 if [[ "$target" =~ ^(module|unchecked|calls)$ && ! -e "$learned/seeded" ]]; then
   node --experimental-wasm-exnref "$here/../Random/make.js" 91 60 "simd tail exceptions memories" | awk -F'\t' '$1 == "M" { print $3 }' > "$out/seeds"; node --experimental-wasm-exnref "$here/../Random/objects.js" 92 60 "simd exceptions" | awk -F'\t' '$1 == "G" { print $3 }' >> "$out/seeds"

@@ -2,8 +2,8 @@
 // A game that has a plugin in one of five languages, plugins/plugin.*, as docs/languages.md shows it. The plugin has a function damage, asks the game for luck and prints a line.
 using System;
 using System.Text;
-using WasmCore;
-using WasmCore.Languages;
+using PocketWasm;
+using PocketWasm.Languages;
 
 static class Plugin
 {

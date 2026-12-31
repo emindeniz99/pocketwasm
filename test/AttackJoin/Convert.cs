@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 // plugins/components/join, and the loader beside it.
 static class Convert
@@ -14,7 +14,7 @@ static class Convert
     {
         try
         {
-            var converter = new WasmCore.Converted.ComponentConverter(
+            var converter = new PocketWasm.Converted.ComponentConverter(
                 s_Tool = s_Tool ?? File.ReadAllBytes(tool),
                 files
             );
@@ -63,8 +63,8 @@ static class Convert
     // What the game gives to each: a function "log" and "name", which few ask for.
     static string Go(byte[] module)
     {
-        var made = new WasmCore.Converted.ComponentModule(module);
-        return new WasmCore.Converted.ComponentInstance(made, null, (Services)null, New()).Call("go") + "";
+        var made = new PocketWasm.Converted.ComponentModule(module);
+        return new PocketWasm.Converted.ComponentInstance(made, null, (Services)null, New()).Call("go") + "";
     }
 
     static string Loader(byte[] component)
@@ -99,11 +99,11 @@ static class Convert
             Console.WriteLine(
                 End(() =>
                 {
-                    var game = new WasmCore.Converted.ComponentImports()
+                    var game = new PocketWasm.Converted.ComponentImports()
                         .Add("t:t/host", "name", c => "lamp")
                         .Add("h", c => c.Stream(-1, out _));
-                    var one = new WasmCore.Converted.ComponentInstance(
-                        new WasmCore.Converted.ComponentModule(File.ReadAllBytes(a[1])),
+                    var one = new PocketWasm.Converted.ComponentInstance(
+                        new PocketWasm.Converted.ComponentModule(File.ReadAllBytes(a[1])),
                         game,
                         (Services)null,
                         New()
@@ -120,7 +120,7 @@ static class Convert
             foreach (string f in a.Skip(2))
             {
                 byte[] file = File.ReadAllBytes(f);
-                var converter = new WasmCore.Converted.ComponentConverter(File.ReadAllBytes(a[1]), file);
+                var converter = new PocketWasm.Converted.ComponentConverter(File.ReadAllBytes(a[1]), file);
                 long steps = 20000;
                 string end = End(() =>
                 {

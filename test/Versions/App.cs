@@ -3,7 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 [Guest]
 public partial class Hero
@@ -148,8 +148,8 @@ static class App
     {
         string said = "";
         object question = null;
-        WasmCore.Scripts.JzScript script = null;
-        script = new WasmCore.Scripts.JzScript(
+        PocketWasm.Scripts.JzScript script = null;
+        script = new PocketWasm.Scripts.JzScript(
             new Module(Module_("event")),
             new System.Collections.Generic.Dictionary<string, Func<object[], object>>
             {

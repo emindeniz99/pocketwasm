@@ -10,7 +10,7 @@
     <NoWarn>$(NoWarn);CS8632;CS1591</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="App.cs;../../src/WasmCore/*.cs;../../src/WasmCore.Guests/*.cs;../../tools/scripts/csharp/Script.cs;../../tools/scripts/csharp/JzScript.cs" />
-    <ProjectReference Include="../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="App.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Guests/*.cs;../../tools/scripts/csharp/Script.cs;../../tools/scripts/csharp/JzScript.cs" />
+    <ProjectReference Include="../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

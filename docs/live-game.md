@@ -24,14 +24,14 @@ Your server has a small file, `live.json`. The game asks for it at the start, wh
 ## Build it in
 
 1. In *Project Settings > WebAssembly* you need *Modules from a server* and *Kept modules*, which *Full* and *Tiny* have. Take *Signed modules* too, and [make a key](../unity/server.md).
-2. Copy four files into `Assets`: `LivePlan.cs`, `LivePlugins.cs` and `LastCalls.cs` of `samples/live-game`, and `Checks.cs` of `src/WasmCore`.
+2. Copy four files into `Assets`: `LivePlan.cs`, `LivePlugins.cs` and `LastCalls.cs` of `samples/live-game`, and `Checks.cs` of `src/PocketWasm`.
 3. Put **Live Plugins** on an object. **Address** is a folder on your server, such as `https://example.com/1/`. **Reports** may stay empty.
 4. Say what the plugin is for, and what the game does without it:
 
 ```csharp ShopPrices.cs
 using LiveGame;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 public class ShopPrices : MonoBehaviour
 {

@@ -3,7 +3,7 @@
 # BENCH: where downloads and builds go, outside the repository. Nothing in it may be published: it holds Unity's code.
 # A build has a folder named after what it is made of, so nothing is built twice and nothing deleted.
 bench="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; project="$(dirname "$bench")"
-export BENCH="${BENCH:-$HOME/.cache/csharp-wasm-core-bench}"; mkdir -p "$BENCH/build" "$BENCH/nuget"; BENCH="$(cd "$BENCH" && pwd)"
+export BENCH="${BENCH:-$HOME/.cache/pocketwasm-bench}"; mkdir -p "$BENCH/build" "$BENCH/nuget"; BENCH="$(cd "$BENCH" && pwd)"
 UNITY="${UNITY:-$BENCH/unity}"
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 command -v sha256sum > /dev/null || sha256sum() { shasum -a 256 "$@"; }  # macOS
@@ -37,15 +37,15 @@ sources() { find "$1" -name '*.cs' -not -path '*/obj/*' -not -path '*/bin/*' | L
 
 # generator: builds the generator for [Guest] and prints the argument of the compiler for it.
 generator() {
-  local out="$BENCH/build/generator-$(cat "$project"/src/WasmCore.Guests/Generator/*.cs* | sha256sum | cut -c1-12)"
-  [ -f "$out/WasmCore.Guests.Generator.dll" ] || dotnet build "$project/src/WasmCore.Guests/Generator" -c Release -v q -nologo -clp:NoSummary -o "$out" >&2
-  echo "-analyzer:$out/WasmCore.Guests.Generator.dll"
+  local out="$BENCH/build/generator-$(cat "$project"/src/PocketWasm.Guests/Generator/*.cs* | sha256sum | cut -c1-12)"
+  [ -f "$out/PocketWasm.Guests.Generator.dll" ] || dotnet build "$project/src/PocketWasm.Guests/Generator" -c Release -v q -nologo -clp:NoSummary -o "$out" >&2
+  echo "-analyzer:$out/PocketWasm.Guests.Generator.dll"
 }
 
-# library FOLDER DEFINES: src/WasmCore with Unity's compiler into FOLDER/WasmCore.dll, and src/WasmCore.Components with it when WASM_COMPONENTS is there, src/WasmCore.Guests when WASM_GUESTS is. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD".
+# library FOLDER DEFINES: src/PocketWasm with Unity's compiler into FOLDER/PocketWasm.dll, and src/PocketWasm.Components with it when WASM_COMPONENTS is there, src/PocketWasm.Guests when WASM_GUESTS is. DEFINES: the ticks, such as "WASM_NO_VALIDATOR;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD".
 library() {
   # shellcheck disable=SC2046 # one argument per file
-  mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/WasmCore.dll" $(sources "$project/src/WasmCore") $([[ "${2:-}" != *WASM_COMPONENTS* ]] || sources "$project/src/WasmCore.Components") $([[ "${2:-}" != *WASM_GUESTS* ]] || sources "$project/src/WasmCore.Guests" | grep -v /Generator/)
+  mkdir -p "$1"; csc "$1" -target:library "-define:${2:-NONE}" "-out:$1/PocketWasm.dll" $(sources "$project/src/PocketWasm") $([[ "${2:-}" != *WASM_COMPONENTS* ]] || sources "$project/src/PocketWasm.Components") $([[ "${2:-}" != *WASM_GUESTS* ]] || sources "$project/src/PocketWasm.Guests" | grep -v /Generator/)
 }
 
 # il2cpp NAME DLLS MAIN LEVEL [link.xml]: a program of a C# file and a folder of DLLs, by Unity's linker and il2cpp. Prints the folder: app and Data. ARCH: x64 (without it) or arm64, which needs arm64.sh.
@@ -54,17 +54,17 @@ library() {
 # FLAGS, LINK: more for clang and for the linker, see build.py.
 # CONVERT: more for il2cpp itself, such as --generics-option=EnableFullSharing.
 # WEB: js or wasm, a program for a browser instead, app.js and app.wasm, with what web.sh brings; where exceptions go is the difference. bench/web.mjs runs it.
-# CHECKS=off: without il2cpp's switches for null and for the bounds of arrays, as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is. Then only code that asks for the checks has them: src/WasmCore/Checks.cs.
+# CHECKS=off: without il2cpp's switches for null and for the bounds of arrays, as Unity builds for WebGL when a game leaves "Enable Exceptions" as it is. Then only code that asks for the checks has them: src/PocketWasm/Checks.cs.
 il2cpp() {
   local dlls="$2" main="$3" level="$4" xml="${5:-}" dll args hash out checks=(--emit-null-checks --enable-array-bounds-check)
   [ "${CHECKS:-on}" = on ] || checks=()
   local linker=(--platform=Linux --architecture=x64) converter=(--platform=Linux --architecture="${ARCH:-x64}")
   [ -z "${WEB:-}" ] || { linker=(--platform=WebGL --architecture=EmscriptenJavaScript); converter=("${linker[@]}"); }
-  hash="$({ cat "$dlls"/*.dll "$project/src/WasmCore/Checks.cs" "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}${FLAGS:+ $FLAGS}${LINK:+ $LINK}${CONVERT:+ $CONVERT}${HEAP:+ $(sha256sum < "$HEAP")}"; [ ${#checks[@]} -gt 0 ] || echo off; [ -z "${WEB:-}" ] || { echo "$WEB ${STACK:-} ${LINK:-}"; cat "$bench/web.py"; }; } | sha256sum | cut -c1-12)"
+  hash="$({ cat "$dlls"/*.dll "$project/src/PocketWasm/Checks.cs" "${main#@}" $xml "$bench/build.py"; [ "${main#@}" = "$main" ] || grep "^/" "${main#@}" | xargs cat; echo "$level ${OPT:-} ${ARCH:-x64}${FLAGS:+ $FLAGS}${LINK:+ $LINK}${CONVERT:+ $CONVERT}${HEAP:+ $(sha256sum < "$HEAP")}"; [ ${#checks[@]} -gt 0 ] || echo off; [ -z "${WEB:-}" ] || { echo "$WEB ${STACK:-} ${LINK:-}"; cat "$bench/web.py"; }; } | sha256sum | cut -c1-12)"
   out="$BENCH/build/$1-$hash"; echo "$out"
   if [ ! -f "$out/made" ]; then
     mkdir -p "$out/in"
-    local own=("$project/src/WasmCore/Checks.cs"); ! grep -qs '/Checks\.cs$' "${main#@}" || own=()
+    local own=("$project/src/PocketWasm/Checks.cs"); ! grep -qs '/Checks\.cs$' "${main#@}" || own=()
     csc "$dlls" -target:exe "-out:$out/in/app.exe" "$main" "${own[@]}" > "$out/log" || { head -5 "$out/log" >&2; return 1; }
     args=(--out="$out/linked" --search-directory="$out/in" --include-directory="$out/in" --dotnetruntime=il2cpp --dotnetprofile=unityaot-linux --use-editor-options
       --rule-set="$level" "${linker[@]}" --include-link-xml="$out/app.xml" --include-unity-root-assembly="$out/in/app.exe")

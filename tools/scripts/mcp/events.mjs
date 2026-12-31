@@ -100,7 +100,7 @@ export function events(root, game) {
         const all = withSettings(tests, d.settings), r = await check(got, made.wasm, all, { node: false, own: fs.readFileSync(path.join(folder, 'own.wasm')), limits: { steps: rules.Steps, megabytes: rules.Megabytes } })
         const end = Object.values(r.all ?? {}).flat(3).find(e => e?.[0] === 'breaks' && e[1] === 'Limit')
         if (end) return { good: false, lines: [...said, `The game stops this event: ${end[2]}. It gives ${rules.Steps.toLocaleString('en')} steps for a call and ${rules.Megabytes} MB.`] }
-        r.wrong.push(...over(all, r.all?.['JZ on WasmCore'] ?? [], from ? rules : tighter(rules, gifts)))
+        r.wrong.push(...over(all, r.all?.['JZ on PocketWasm'] ?? [], from ? rules : tighter(rules, gifts)))
         said.push(...lines(r, r.first ?? 'text'))
         const good = !r.wrong.length && !r.differences.length
         if (good) said.push(`${tests.tests.length} tests give what they should, and the event begins with its settings, on ${Object.keys(r.all).join(', ')}.`)

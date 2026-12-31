@@ -16,7 +16,7 @@ names	a type with the word of another one
 js	a method that a promise calls
 two	what the generator wrote is a member of the game
 nobody	a field with a word of Python keeps its _
-nobody	src/WasmCore.Guests/Generator/Shapes.cs:197:  -  ->  +  in: && (!char.IsUpper(name[i - 1]) || i + 1 < name.Length && char.IsLower(name[i + 1]));
+nobody	src/PocketWasm.Guests/Generator/Shapes.cs:197:  -  ->  +  in: && (!char.IsUpper(name[i - 1]) || i + 1 < name.Length && char.IsLower(name[i + 1]));
 guests	no limit for what the arguments take
 guests	room by calling
 guests	a case below zero
@@ -209,4 +209,4 @@ guests	the patch, a literal has a field twice
 guests	fast JavaScript is not attached
 guests	fast scripts have nothing to say of another engine
 nobody	fast Python is missed where there is none
-guests	src/WasmCore.Guests/Generator/Kotlin.cs:418:  +  ->  -  in: string result = m.Result == null ? "" : ": " + TypeOf(m.Result);
+guests	src/PocketWasm.Guests/Generator/Kotlin.cs:418:  +  ->  -  in: string result = m.Result == null ? "" : ": " + TypeOf(m.Result);

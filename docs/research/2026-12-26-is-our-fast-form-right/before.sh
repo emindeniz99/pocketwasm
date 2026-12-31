@@ -3,9 +3,9 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; project="$(cd "$here/../../.." && pwd)"
 [ $# = 1 ] && [ ! -e "$1" ] || { sed -n '2p' "$0" | sed 's/^# //'; exit 2; }
-mkdir -p "$1/projects/csharp-wasm-core"; to="$(cd "$1" && pwd)/projects/csharp-wasm-core"
+mkdir -p "$1/projects/pocketwasm"; to="$(cd "$1" && pwd)/projects/pocketwasm"
 git -C "$project" archive HEAD . | tar -x -C "$to"
-find "$to/src/WasmCore" -name '*.cs' -delete; git -C "$project" archive fc2a224d3 src/WasmCore | tar -x -C "$to"
+find "$to/src/PocketWasm" -name '*.cs' -delete; git -C "$project" archive fc2a224d3 src/PocketWasm | tar -x -C "$to"
 python3 - "$to" "$(git -C "$project" log -1 --format=%h)" <<'P'
 import re
 import sys

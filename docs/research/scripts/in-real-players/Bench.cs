@@ -27,9 +27,9 @@ public static class Bench
     }
 
 #if BENCH_COMPILED
-    public static WasmCore.Module AsCSharp(WasmCore.Module module)
+    public static PocketWasm.Module AsCSharp(PocketWasm.Module module)
     {
-        if (!WasmCore.Plain.Attach(module) && !WasmCore.Quick.Attach(module))
+        if (!PocketWasm.Plain.Attach(module) && !PocketWasm.Quick.Attach(module))
             throw new Exception("not attached");
         return module;
     }

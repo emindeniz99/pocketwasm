@@ -4,8 +4,8 @@
 set -euo pipefail
 . "$(dirname "$0")/common.sh"; modules="$(JZ=1 "$bench/modules.sh")"
 copy="$(mktemp -d "$BENCH/build/pairs.XXXX")"; cp -r "$bench/../src" "$copy/"; mkdir "$copy/app"; cp "$bench/programs/Loads.cs" "$bench/programs/Ours.cs" "$copy/app/"
-cat > "$copy/src/WasmCore/Pairs.cs" <<'C'
-namespace WasmCore
+cat > "$copy/src/PocketWasm/Pairs.cs" <<'C'
+namespace PocketWasm
 {
 	public static class Pairs
 	{
@@ -21,7 +21,7 @@ namespace WasmCore
 	}
 }
 C
-python3 "$project/tools/find_code.py" "$copy/src/WasmCore/Interpreter.cs" "long i = Cell.At(c, pc++);" "long i = Cell.At(c, pc++); Pairs.Add(i);"
+python3 "$project/tools/find_code.py" "$copy/src/PocketWasm/Interpreter.cs" "long i = Cell.At(c, pc++);" "long i = Cell.At(c, pc++); Pairs.Add(i);"
 PYTHONPATH="$project/tools" python3 - "$copy/app/Loads.cs" <<'P'
 import sys
 from find_code import replace
@@ -31,9 +31,9 @@ s = replace(s, "int rounds, Func<double> f) {", "int rounds, Func<double> f) {\n
 s = replace(s, "static int Main(string[] a)", """static int Main(string[] a)
 	{
 		int code = Loads(a);
-		var all = WasmCore.Pairs.Count; double sum = 0; foreach (long n in all) sum += n;
+		var all = PocketWasm.Pairs.Count; double sum = 0; foreach (long n in all) sum += n;
 		var names = new Dictionary<int, string>();
-		foreach (var f in typeof(WasmCore.Instance).Assembly.GetType("WasmCore.Op").GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)) if (f.GetRawConstantValue() is int v) names[v] = f.Name; // those of the register code come last
+		foreach (var f in typeof(PocketWasm.Instance).Assembly.GetType("PocketWasm.Op").GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)) if (f.GetRawConstantValue() is int v) names[v] = f.Name; // those of the register code come last
 		Func<int, string> name = op => { for (int k = op; k > op - 12 && k >= 0; k--) if (names.TryGetValue(k, out string x)) return k == op ? x : x + "+" + (op - k); return "0x" + op.ToString("X"); };
 		var one = new double[0x800]; for (int i = 0; i < all.Length; i++) one[i / 2 % 0x800] += all[i];
 		var order = new int[0x800]; for (int i = 0; i < order.Length; i++) order[i] = i; Array.Sort(order, (x, y) => one[y].CompareTo(one[x]));
@@ -48,7 +48,7 @@ s = replace(s, "static int Main(string[] a)", """static int Main(string[] a)
 open(loads, "w").write(s)
 P
 cat > "$copy/app/app.csproj" <<'X'
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup><ItemGroup><ProjectReference Include="../src/WasmCore/WasmCore.csproj" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup><ItemGroup><ProjectReference Include="../src/PocketWasm/PocketWasm.csproj" /></ItemGroup></Project>
 X
 dotnet build "$copy/app" -c Release -v q -nologo -clp:NoSummary -o "$copy/out" > "$copy/log" || { grep -m 5 error "$copy/log"; exit 1; }
 dotnet "$copy/out/app.dll" "$modules/plain.wasm" "$modules/quickjs-alone.wasm" "$bench/programs/games.js" ${1:+"$1"} 2>&1 > /dev/null # only what it says on the second stream

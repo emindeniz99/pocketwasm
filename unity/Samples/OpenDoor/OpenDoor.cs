@@ -4,7 +4,7 @@ using System;
 using System.Reflection;
 using UnityEngine;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     // The core has a type of this name too, for whoever compiles both into one assembly.
     using Type = System.Type;

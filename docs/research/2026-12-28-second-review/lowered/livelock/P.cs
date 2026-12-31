@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   static int Main(string[] a){
     byte[] file = File.ReadAllBytes(a[0]); bool lowered = a.Length > 1;

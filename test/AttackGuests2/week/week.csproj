@@ -10,7 +10,7 @@
     <NoWarn>$(NoWarn);CS0649;CS0067;CS0169;CS0414;CS0660;CS0661;GUEST002</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../scene/Strict.cs;../scene/LifeModule.cs;../../AttackAround/Tests.cs;../../../unity/Components/*.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs" />
-    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="*.cs;../scene/Strict.cs;../scene/LifeModule.cs;../../AttackAround/Tests.cs;../../../unity/Components/*.cs;../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

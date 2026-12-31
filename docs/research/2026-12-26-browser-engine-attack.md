@@ -1,6 +1,6 @@
 # Attacking the browser's engine: can a module run without a counting counter?
 
-2026-12-26, on the browser engine at 961314bed (`src/WasmCore/Counter.cs`, `Browser.cs`, `Glue.cs`, the `.jslib`). A module given to V8 or JavaScriptCore runs at the browser's speed; `Counter.Write` first rewrites it so it pays for its steps, because the browser has no fuel of its own. The question above all: **can a module ever run there without its counter, or with one that does not count?** And beside it: the memory of C#, and whether every result matches the interpreter.
+2026-12-26, on the browser engine at 961314bed (`src/PocketWasm/Counter.cs`, `Browser.cs`, `Glue.cs`, the `.jslib`). A module given to V8 or JavaScriptCore runs at the browser's speed; `Counter.Write` first rewrites it so it pays for its steps, because the browser has no fuel of its own. The question above all: **can a module ever run there without its counter, or with one that does not count?** And beside it: the memory of C#, and whether every result matches the interpreter.
 
 **The counter is sound by construction, and the empirical runs bear it out. One real fault: a module the validator would reject makes `Counter.Write` throw and end the whole process, instead of refusing — reachable on a build without the validator. It is the worst thing here and it is first.**
 

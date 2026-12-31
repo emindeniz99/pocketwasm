@@ -10,6 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The package and the stand-in for Unity, in an assembly of their own as in a project. -->
-    <Compile Include="../../../../src/WasmCore/*.cs;../../../../src/WasmCore.Guests/*.cs;../../../../unity/Components/*.cs;../../../../unity/Check/UnityStub.cs" />
+    <Compile Include="../../../../src/PocketWasm/*.cs;../../../../src/PocketWasm.Guests/*.cs;../../../../unity/Components/*.cs;../../../../unity/Check/UnityStub.cs" />
   </ItemGroup>
 </Project>

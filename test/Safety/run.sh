@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh [COUNT] [SEED]: the safety tests, and COUNT damaged modules for each of four processes, two of them without the validator. Needs what test/Random needs. TICKS: the parts of the core, with ";" between them.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; count=${1:-15000}; seed=${2:-1}
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; count=${1:-15000}; seed=${2:-1}
 out="$(mktemp -d "$cache/safety.XXXX")"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-WASM_SIGNATURES}\"" -o "$out" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 code=0

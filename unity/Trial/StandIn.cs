@@ -466,10 +466,10 @@ namespace UnityEngine
                 r = new TextAsset { text = File.ReadAllText(at + ".json") };
             else if (typeof(T) == typeof(Texture2D) && File.Exists(at + ".png"))
                 r = new Texture2D(0, 0) { name = path };
-            else if (typeof(T) == typeof(WasmCore.WasmFile) && File.Exists(at + ".wasm"))
+            else if (typeof(T) == typeof(PocketWasm.WasmFile) && File.Exists(at + ".wasm"))
             {
-                r = new WasmCore.WasmFile();
-                typeof(WasmCore.WasmFile)
+                r = new PocketWasm.WasmFile();
+                typeof(PocketWasm.WasmFile)
                     .GetField("bytes", BindingFlags.Instance | BindingFlags.NonPublic)
                     .SetValue(r, File.ReadAllBytes(at + ".wasm"));
             }

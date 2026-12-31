@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   // A saved start in a store where another module waits: with a file on the disk the start throws, without one it works.
   static void Busy(){

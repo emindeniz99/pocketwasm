@@ -1,3 +1,3 @@
-O=~/.cache/csharp-wasm-core-tests/languages/out; L=~/.cache/lower/out; R=${1:-20}; cd ~/.cache/lower/race
+O=~/.cache/pocketwasm-tests/languages/out; L=~/.cache/lower/out; R=${1:-20}; cd ~/.cache/lower/race
 for f in kotlin ocaml dart moonbit-gc; do cp $L/$f.wasm $L/$f.low.wasm; done; [ -n "$SKIPJ" ] || cp ~/.cache/lower/out/teavm.wasm $L/teavm.low.wasm
 (cd app-plain; taskset -c 1 ./app $R wasi=$O/kotlin.wasm wasi=$O/ocaml.wasm dart=$O/dart.wasm teavm=$O/teavm.wasm moonbit=$O/moonbit-gc.wasm entry=$HOME/.cache/lower/wave/t1000.wasm); (cd app-lowered; taskset -c 1 ./app $R wasi=$L/kotlin.low.wasm wasi=$L/ocaml.low.wasm dart=$L/dart.low.wasm teavm=$L/teavm.low.wasm moonbit=$L/moonbit-gc.low.wasm entry=$L/t1000.low.wasm)

@@ -26,7 +26,7 @@ P
 link() { # FOLDER LEVEL OUT [link.xml]
   local args=(--out="$3" --search-directory="$1" --dotnetruntime=il2cpp --dotnetprofile=unityaot-linux --use-editor-options --rule-set="$2" --platform=Linux --architecture=x64 --include-link-xml="$work/scenes.xml"
     --enable-engine-module-stripping --engine-modules-asset-file="$modules" --editor-data-file="$work/scenes.json") one
-  for one in app.exe Assembly-CSharp.dll UnityEngine.UI.dll WasmCore.dll; do args+=(--include-unity-root-assembly="$1/$one"); done
+  for one in app.exe Assembly-CSharp.dll UnityEngine.UI.dll PocketWasm.dll; do args+=(--include-unity-root-assembly="$1/$one"); done
   [ -z "${4:-}" ] || args+=(--include-link-xml="$4"); for one in "$1"/*.{exe,dll}; do args+=(--allowed-assembly="$one"); done
   unity UnityLinker "${args[@]}" > "$work/log" 2>&1 || { tail -5 "$work/log" >&2; return 1; }
 }

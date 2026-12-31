@@ -3,16 +3,16 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Scripts
+namespace PocketWasm.Scripts
 {
     /// <summary>A script that scriptc 0.6.0 compiled. While it calls a function of the game, that function cannot call it: scriptc refuses it.</summary>
     public sealed class ScriptcScript : Script

@@ -2,7 +2,7 @@
 using System;
 using System.IO;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 static class Pc
 {

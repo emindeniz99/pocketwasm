@@ -1,0 +1,14 @@
+{
+  "name": "PocketWasm.Editor",
+  "rootNamespace": "PocketWasm",
+  "references": ["PocketWasm", "PocketWasm.Unity"],
+  "includePlatforms": ["Editor"],
+  "excludePlatforms": [],
+  "allowUnsafeCode": false,
+  "overrideReferences": false,
+  "precompiledReferences": [],
+  "autoReferenced": true,
+  "defineConstraints": [],
+  "versionDefines": [],
+  "noEngineReferences": false
+}

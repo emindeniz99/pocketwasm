@@ -1,4 +1,4 @@
-using System; using System.Collections.Generic; using System.IO; using System.Diagnostics; using WasmCore;
+using System; using System.Collections.Generic; using System.IO; using System.Diagnostics; using PocketWasm;
 static partial class P {
   public static byte[] Wat(string text) {
     string dir = Path.Combine(Path.GetTempPath(), "second-review"); Directory.CreateDirectory(dir);

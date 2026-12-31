@@ -5,9 +5,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
+using PocketWasm;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using WasmCore;
 using Object = UnityEngine.Object;
 
 public class SceneLife : MonoBehaviour

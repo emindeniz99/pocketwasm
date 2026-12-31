@@ -13,7 +13,7 @@ import sys
 
 here = Path(__file__).resolve().parent
 project = here.parent
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 LIST = "d53053c706660f928036b846ba51108f4c09bbd2"  # github.com/WebAssembly/proposals, 2026-11-20
 JIT = "92ca4e20bd8d3c8cc36b5d84af3a638e5451453f"
 

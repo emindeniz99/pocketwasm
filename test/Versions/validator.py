@@ -14,19 +14,19 @@ wrong = tests = 0
 
 def number(folder):
     subprocess.run([sys.executable, folder / "tools/forms.py"], check=True)
-    return re.search(r"const int Validator = (\w+);", (folder / "src/WasmCore/Loader.cs").read_text())[1]
+    return re.search(r"const int Validator = (\w+);", (folder / "src/PocketWasm/Loader.cs").read_text())[1]
 
 
 with tempfile.TemporaryDirectory() as place:
     copy = Path(place)
     shutil.copytree(core / "tools", copy / "tools", ignore=shutil.ignore_patterns("node_modules", "__pycache__", "scripts", "lower", "started", "to-csharp"))
-    shutil.copytree(core / "src/WasmCore", copy / "src/WasmCore", ignore=shutil.ignore_patterns("bin", "obj"))
+    shutil.copytree(core / "src/PocketWasm", copy / "src/PocketWasm", ignore=shutil.ignore_patterns("bin", "obj"))
     before = number(copy)
 
     def changes(file, old, new, want, after=""):
         global wrong, tests
         tests += 1
-        path = copy / "src/WasmCore" / file
+        path = copy / "src/PocketWasm" / file
         text = path.read_text(encoding="utf-8-sig")
         at = text.index(old, text.index(after))
         path.write_text(text[:at] + new + text[at + len(old):], encoding="utf-8")
@@ -35,10 +35,10 @@ with tempfile.TemporaryDirectory() as place:
             wrong += 1
         path.write_text(text, encoding="utf-8")
 
-    parts = [f.name for f in sorted((core / "src/WasmCore").glob("*.cs")) if re.search(r"partial class Validator\b", f.read_text(encoding="utf-8-sig"))]
+    parts = [f.name for f in sorted((core / "src/PocketWasm").glob("*.cs")) if re.search(r"partial class Validator\b", f.read_text(encoding="utf-8-sig"))]
     for part in parts:
         # The first statement of the part.
-        text = (core / "src/WasmCore" / part).read_text(encoding="utf-8-sig")
+        text = (core / "src/PocketWasm" / part).read_text(encoding="utf-8-sig")
         at = text.index("partial class Validator")
         one = re.compile(r"\n( +)((?:if|return|case|Pop|Push)\b[^\n]*)").search(text, at)[2]
         changes(part, one, "work++; " + one, True, "partial class Validator")

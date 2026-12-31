@@ -4,8 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using PocketWasm;
 using UnityEngine;
-using WasmCore;
 
 public sealed class Phone : MonoBehaviour
 {

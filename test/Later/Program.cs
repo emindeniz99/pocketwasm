@@ -18,7 +18,7 @@ namespace LaterTests
         {
             if (a[0] == "parts")
             {
-                Console.WriteLine(WasmCore.Module.Parts);
+                Console.WriteLine(PocketWasm.Module.Parts);
                 return 0;
             }
             return Run(
@@ -47,7 +47,7 @@ namespace LaterTests
                 }
                 catch (Exception e)
                 {
-                    got = e.GetType().Name + ": " + e.Message + (e as WasmCore.WasmTrap)?.Calls;
+                    got = e.GetType().Name + ": " + e.Message + (e as PocketWasm.WasmTrap)?.Calls;
                 }
                 bool isRight =
                     p[6][0] == '@'

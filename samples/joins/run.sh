@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh: the sample on .NET, or with IL2CPP=1 as a program of Unity's il2cpp (../../bench/README.md says what that needs). Needs clang with lld and the SDK of .NET 10.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/joins.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/joins.XXXX")"
 "$here/build.sh" "$out/tiny.wasm"; echo "tiny.wasm: $(wc -c < "$out/tiny.wasm") bytes"
 if [ -n "${IL2CPP:-}" ]; then
   . "$here/../../bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"

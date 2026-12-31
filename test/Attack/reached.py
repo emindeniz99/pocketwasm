@@ -15,10 +15,10 @@ import sys
 
 here = Path(__file__).resolve().parent
 project = here.parent.parent
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests")) / "attack"
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests")) / "attack"
 
 COUNTER = """
-namespace WasmCore
+namespace PocketWasm
 {
     static class Counts
     {
@@ -112,7 +112,7 @@ def build():
     if src.exists():
         shutil.rmtree(src)
     src.mkdir(parents=True)
-    for f in (project / "src/WasmCore").glob("*.cs"):
+    for f in (project / "src/PocketWasm").glob("*.cs"):
         shutil.copy(f, src)
     (src / "Counts.cs").write_text(COUNTER)
     replace(src / "Simd.cs", "int op = U();\n#if !WASM_NO_RELAXED_SIMD", "int op = Raw = U();\n#if !WASM_NO_RELAXED_SIMD")

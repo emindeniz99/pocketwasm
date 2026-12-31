@@ -1,9 +1,9 @@
-// WasmCore for Node: a few functions with numbers; webassembly.mjs makes the object WebAssembly of them. Values cross in one block of memory that both sides see, 8 bytes each.
+// PocketWasm for Node: a few functions with numbers; webassembly.mjs makes the object WebAssembly of them. Values cross in one block of memory that both sides see, 8 bytes each.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 // What JavaScript threw on its way through the core. The core lets it pass.
 sealed class Thrown : Exception

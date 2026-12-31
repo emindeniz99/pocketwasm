@@ -4,10 +4,10 @@
 # tests: the official tests with pointers on .NET, and a test for each check (checks.py).
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../bench/common.sh"; "$bench/unity.sh" >&2
-copy="$BENCH/unsafe"; rm -rf "$copy"; mkdir -p "$copy/src/WasmCore"
+copy="$BENCH/unsafe"; rm -rf "$copy"; mkdir -p "$copy/src/PocketWasm"
 for d in bench test; do cp -r "$project/$d" "$copy/$d"; done; find "$copy" -name obj -prune -exec rm -rf {} +
-python3 "$here/pointers.py" "$project/src/WasmCore" "$copy/src/WasmCore"
-sed 's#<LangVersion>9.0</LangVersion>#&<AllowUnsafeBlocks>true</AllowUnsafeBlocks>#' "$project/src/WasmCore/WasmCore.csproj" > "$copy/src/WasmCore/WasmCore.csproj"
+python3 "$here/pointers.py" "$project/src/PocketWasm" "$copy/src/PocketWasm"
+sed 's#<LangVersion>9.0</LangVersion>#&<AllowUnsafeBlocks>true</AllowUnsafeBlocks>#' "$project/src/PocketWasm/PocketWasm.csproj" > "$copy/src/PocketWasm/PocketWasm.csproj"
 sed -i 's/-langversion:9.0/-langversion:9.0 -unsafe/' "$copy/bench/common.sh"
 case "${1:-speed}" in
   speed)
@@ -19,7 +19,7 @@ open(sys.argv[1], "w").write(t[:i] + '    *=*) folder="${one#*=}"; ticks=""; cas
 PY
     ORDERS="${ORDERS:-2}" "$copy/bench/speed.sh" "safe=$project+WASM_NO_PIECES" "pieces=$project" "pointers=$copy+WASM_NO_PIECES" wasm3 ;;
   loops)
-    cp "$here/Threaded.cs" "$copy/src/WasmCore/"; . "$copy/bench/common.sh"; export OPT="${OPT:--O3}"
+    cp "$here/Threaded.cs" "$copy/src/PocketWasm/"; . "$copy/bench/common.sh"; export OPT="${OPT:--O3}"
     dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" WASM_NO_PIECES; app="$(il2cpp unsafe-loops "$dll" "$here/Program.cs" Minimal)"
     taskset -c "$(($(nproc) - 1))" "$app/app" "$("$bench/modules.sh")/plain.wasm" ;;
   tests)

@@ -3,7 +3,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 static class Plug
 {

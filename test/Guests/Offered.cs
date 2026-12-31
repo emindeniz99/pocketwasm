@@ -3,7 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 using static Tests.Checks;
 
 namespace Tests

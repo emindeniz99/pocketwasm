@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
     /// <summary>What the script may use, as "game". Its public members are there for scripts, and nothing else is.</summary>
@@ -47,7 +47,7 @@ namespace WasmCore.Samples
         void Reset()
         {
             Engine = UnityEditor.AssetDatabase.LoadAssetAtPath<WasmFile>(
-                "Packages/com.emindeniz99.csharp-wasm-core/Engines/quickjs.wasm"
+                "Packages/com.emindeniz99.pocketwasm/Engines/quickjs.wasm"
             );
         }
 #endif

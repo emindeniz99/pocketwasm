@@ -2,7 +2,7 @@
 using System;
 using UnityEngine;
 
-namespace WasmCore
+namespace PocketWasm
 {
     /// <summary>
     /// For a <see cref="WasmBehaviour"/> on the same object whose module has much to do at its start, such as a script engine with a library of the game: the first start does it and saves the state on the device,

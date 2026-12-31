@@ -5,8 +5,8 @@ using System.IO;
 using System.Linq;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using WasmCore;
-using WasmCore.Samples;
+using PocketWasm;
+using PocketWasm.Samples;
 
 static partial class Program
 {
@@ -254,8 +254,8 @@ static partial class Program
                 "UnityEngine.Security",
                 "System.IO.File",
                 "System.Object",
-                "WasmCore.Samples.Signal",
-                "WasmCore.Samples.DoorRunner",
+                "PocketWasm.Samples.Signal",
+                "PocketWasm.Samples.DoorRunner",
             }
         )
         foreach (OpenDoor one in new[] { door, new OpenDoor() })

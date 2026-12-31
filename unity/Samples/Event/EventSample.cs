@@ -5,9 +5,9 @@ using System.Collections;
 using System.Globalization;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore.Scripts;
+using PocketWasm.Scripts;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     /// <summary>
     /// Add it to an empty object and press Play: a weekend offer from a TypeScript file (offer.ts.txt), which JZ compiled to WebAssembly. The team changes the script on the server and players get the new event without
@@ -163,7 +163,7 @@ namespace WasmCore.Samples
     }
 }
 #else
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     /// <summary>The sample Event without the package that its windows need.</summary>
     public sealed class EventSample : UnityEngine.MonoBehaviour

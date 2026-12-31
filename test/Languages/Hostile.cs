@@ -5,9 +5,9 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Text;
-using WasmCore;
-using WasmCore.Languages;
-using Module = WasmCore.Module;
+using PocketWasm;
+using PocketWasm.Languages;
+using Module = PocketWasm.Module;
 
 static class Hostile
 {

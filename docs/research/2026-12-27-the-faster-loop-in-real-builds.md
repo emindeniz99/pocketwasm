@@ -28,7 +28,7 @@
 | a hook of the game throws after the package's | nothing | Unity's own |
 | the game's code does not compile for a player | nothing | Unity's own |
 | the same, and the editor loads its code again | nothing | Unity's own |
-| **the editor itself is ended while il2cpp runs** | the argument `--assembly-method=WasmCore_...` in `ProjectSettings.asset`, on the disk | Unity's own, and the argument goes |
+| **the editor itself is ended while il2cpp runs** | the argument `--assembly-method=PocketWasm_...` in `ProjectSettings.asset`, on the disk | Unity's own, and the argument goes |
 
 The last one is harmless, but it can get into a commit. It stays until a build, or until the editor is open for more than one start with `-quit`.
 

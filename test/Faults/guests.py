@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""guests.py [-name TEXT]: plants the faults of faults-guests.txt in copies of src/WasmCore.Guests and plugins/guests and looks whether test/Guests, test/AttackGuests or test/AttackGuests2 notices them on .NET. Ends with 1 when one gets through.
+"""guests.py [-name TEXT]: plants the faults of faults-guests.txt in copies of src/PocketWasm.Guests and plugins/guests and looks whether test/Guests, test/AttackGuests or test/AttackGuests2 notices them on .NET. Ends with 1 when one gets through.
 
 About half an hour, three at a time. plant.py does the same for the core.
 """
@@ -18,7 +18,7 @@ if sys.argv[1:2] in (["-h"], ["-help"], ["--help"]):
 project = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 said = subprocess.run(["bash", "-c", '. "$0"; echo "$WASM_TOOLS"; echo "$WIT_BINDGEN"', project / "plugins/guests/tools.sh"], capture_output=True, text=True, check=True).stdout.split("\n")
 TOOLS = {"WASM_TOOLS": said[0], "WIT_BINDGEN": said[1]}
 TINY = subprocess.run([sys.executable, project / "unity/parts.py", "tiny"], capture_output=True, text=True, check=True).stdout.strip()

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build.sh: builds the program of the review for .NET and prints its folder. TICKS: the parts of the core, WASM_PROPOSALS without it. CORE: another checkout whose core is tested.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; core="$(cd "${CORE:-$here/../..}" && pwd)"; src="$core/src/WasmCore"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; core="$(cd "${CORE:-$here/../..}" && pwd)"; src="$core/src/PocketWasm"
 ticks="${TICKS-WASM_PROPOSALS}"
 name="review-$(echo "$core $ticks" | sha256sum | cut -c1-10)"
 mkdir -p "$cache/bin" "$cache/projects/$name"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1

@@ -4,7 +4,7 @@ using System;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class Sample
 {
@@ -96,7 +96,7 @@ static class Sample
         byte[] state = null;
 
         string own = Play("JavaScript engine in C#    ", game => new OwnEngine(game).Run, script);
-        string module = Play("QuickJS on WasmCore        ", game => QuickJs(game, quickjs, ref state), script);
+        string module = Play("QuickJS on PocketWasm        ", game => QuickJs(game, quickjs, ref state), script);
         string again = Play("QuickJS from a saved state ", game => QuickJs(game, quickjs, ref state), script);
         Console.WriteLine("\n" + own);
         if (own == module && own == again)

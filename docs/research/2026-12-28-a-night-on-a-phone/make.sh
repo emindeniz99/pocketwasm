@@ -8,9 +8,9 @@ here="$(cd "$(dirname "$0")" && pwd)"; project="${PROJECT:-$(cd "$here/../../.."
 [ ! -e "${1:?make.sh PROJECT}" ] || { echo "$1 is there already" >&2; exit 1; }
 mkdir -p "$1/Assets/Editor" "$1/Assets/Resources/events" "$1/Assets/Game" "$1/Packages"; g="$(cd "$1" && pwd)"; r="$g/Assets/Resources"
 [ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
-node "$project/unity/stage.mjs" "$g/Packages/com.emindeniz99.csharp-wasm-core" > /dev/null
+node "$project/unity/stage.mjs" "$g/Packages/com.emindeniz99.pocketwasm" > /dev/null
 cp "$here"/{Night,Bare,Parts}.cs "$g/Assets/"; cp "$here/NightEditor.cs" "$g/Assets/Editor/"; echo '<linker><assembly fullname="Assembly-CSharp" preserve="all"/></linker>' > "$g/Assets/link.xml"
-cp "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$tools"/csharp/{Script,JzScript,Utf8}.cs "$project/src/WasmCore/Checks.cs" "$project/unity/Samples/Orbit/OrbitSample.cs" "$g/Assets/Game/"
+cp "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$tools"/csharp/{Script,JzScript,Utf8}.cs "$project/src/PocketWasm/Checks.cs" "$project/unity/Samples/Orbit/OrbitSample.cs" "$g/Assets/Game/"
 cp "$project"/samples/scripts/pictures/*.png "$r/events/"; cp "$project"/unity/Samples/Orbit/Resources/orbit* "$r/"; cp "$project"/plugins/guests/engines/{lua,quickjs}.wasm "$project/plugins/files/files.wasm" "$r/"
 for one in "$here"/*.wat; do wasm-tools parse "$one" -o "$r/$(basename "$one" .wat).wasm"; done
 for event in offer daily wheel questions hunt; do node "$tools/build.mjs" "$project/samples/scripts/templates/$event.ts" -o "$r/$event.wasm" > /dev/null; done

@@ -3,7 +3,7 @@ using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {

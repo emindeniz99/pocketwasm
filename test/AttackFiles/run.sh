@@ -3,7 +3,7 @@
 # BANK="SEED ROUNDS [restarts]": the same with SQLite. The programs need wasi-sdk: WASI_SDK, or the one that test/Languages/run.sh brought. ONLY=build: only builds, and prints the folder.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
-cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/attackfiles.XXXX")"; mkdir "$out/files" "$out/programs"
+cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/attackfiles.XXXX")"; mkdir "$out/files" "$out/programs"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Core=$core" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
 files="$core/plugins/files/files.wasm"; p="$out/programs"; sdk="${WASI_SDK:-$(ls -d "$cache"/languages/tools/wasi-sdk/*/ 2> /dev/null | tail -1 || true)}"; sdk="${sdk%/}"; "$core/plugins/wasi/build.sh" "$p/wasi.wasm"
 if [ -x "$sdk/bin/clang" ]; then

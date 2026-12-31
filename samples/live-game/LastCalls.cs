@@ -2,10 +2,10 @@
 #nullable disable
 using System;
 using System.Globalization;
-using WasmCore;
+using PocketWasm;
 
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
@@ -28,7 +28,7 @@ namespace LiveGame
         readonly string[] hidden;
         long count; // with an int a game that nobody closes would come to its end in some days
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
-        readonly WasmCore.Generated.GuestType[] types = new WasmCore.Generated.GuestType[Most];
+        readonly PocketWasm.Generated.GuestType[] types = new PocketWasm.Generated.GuestType[Most];
 #endif
 
         /// <param name="hidden">Functions whose values and answers stay on the phone, such as "game.login".</param>

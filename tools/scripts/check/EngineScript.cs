@@ -4,8 +4,8 @@ using System;
 using System.Collections.Generic;
 using System.Text.Json.Nodes;
 using JsEngine;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 sealed class EngineScript : Script
 {

@@ -1,17 +1,17 @@
 // wasi:config for components: settings that the game or its server chose. The draft 0.2.0-rc.1, github.com/WebAssembly/wasi-config at f5bf419b, which can still change.
 using System.Collections.Generic;
 #if !WASM_COMPONENTS
-using WasmCore.Converted;
+using PocketWasm.Converted;
 #endif
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Components
+namespace PocketWasm.Components
 {
     public static class WasiConfig
     {

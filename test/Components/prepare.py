@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """prepare.py: brings the official tests of the Component Model into the cache and makes files of them that test/Components/Program.cs reads. Once; those of the folder own beside this file each time. Prints the folder.
 
-Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/csharp-wasm-core-tests without it.
+Needs git and wasm-tools (cargo install wasm-tools --version 1.264.0 --locked). Nothing of it is committed. TESTS: the folder, ~/.cache/pocketwasm-tests without it.
 
 A file NAME.txt has a line for each command, with tabs between the fields:
   module LINE FILE      define LINE FILE NAME      instance LINE MODULE
@@ -19,7 +19,7 @@ import subprocess
 import sys
 
 COMMIT = "5a1a972d35f3583bc818577cf787ecf21f8bc0a2"  # main on 2026-12-22
-home = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+home = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 tools = shutil.which("wasm-tools") or str(Path.home() / ".cache/tools/cargo/bin/wasm-tools")
 
 

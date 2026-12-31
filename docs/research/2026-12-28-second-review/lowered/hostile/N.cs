@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   static void NoCaller(){
     // A function as docs show them: it reads a text of the module that called.

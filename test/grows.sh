@@ -7,8 +7,8 @@ none="$(sed -n 's/^none="\(.*\)"$/\1/p' "$here/../bench/size.sh")"
 tiny="$(python3 "$here/../unity/parts.py" tiny)"
 while read -r name was; do
   case $name in core) ticks="$none" ;; tiny) ticks="$tiny" ;; full) ticks="" ;; *) echo "WRONG line of grows.txt: $name"; exit 1 ;; esac
-  dotnet build "$here/../src/WasmCore" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${ticks%;}\"" -p:DebugType=none -o "$out/$name" > "$out/log" || { grep -m 3 error "$out/log"; exit 1; }
-  now="$(stat -c %s "$out/$name/WasmCore.dll")"; said+="$name $now"$'\n'
+  dotnet build "$here/../src/PocketWasm" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${ticks%;}\"" -p:DebugType=none -o "$out/$name" > "$out/log" || { grep -m 3 error "$out/log"; exit 1; }
+  now="$(stat -c %s "$out/$name/PocketWasm.dll")"; said+="$name $now"$'\n'
   if [ "${1:-}" != write ] && [ "$now" -gt $((was + 1024)) ]; then echo "WRONG: $name has $now bytes and had $was. Can it be smaller? If it has to grow: test/grows.sh write, and say why"; code=1; fi
   [ "$now" -ge $((was - 1024)) ] || [ "${1:-}" = write ] || echo "$name shrank from $was to $now bytes: test/grows.sh write keeps it so"
 done < "$list"

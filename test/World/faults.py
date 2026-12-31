@@ -19,7 +19,7 @@ here = Path(__file__).resolve().parent
 project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 WORLDS, AT_ONCE = 40, 4
 
 
@@ -27,7 +27,7 @@ def notice(fault, folder):
     """What the first world said that saw it, or None."""
     name, file, old, new = fault
     copy = Path(tempfile.mkdtemp(dir=folder))
-    for one in ["src/WasmCore", "tools/scripts/csharp", "samples/scripts/host", "test/AttackAround"]:
+    for one in ["src/PocketWasm", "tools/scripts/csharp", "samples/scripts/host", "test/AttackAround"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin"))
     shutil.copytree(here, copy / "test/World", ignore=shutil.ignore_patterns("obj", "bin"))
     code = (copy / file).read_text(encoding="utf-8")

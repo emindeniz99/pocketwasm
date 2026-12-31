@@ -13,7 +13,7 @@ A module of WebAssembly knows numbers and its own memory. A component is a file 
 
 ## The loader
 
-It runs a component as it is, without a converter. In Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/WasmCore.Components/WasmCore.Components.csproj` in place of `WasmCore.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 101 KB more, zipped:
+It runs a component as it is, without a converter. In Unity it is the tick *Component Model* in *Project Settings > WebAssembly*. In .NET, refer to `src/PocketWasm.Components/PocketWasm.Components.csproj` in place of `PocketWasm.csproj`. Both set the define `WASM_COMPONENTS`. In Unity a component below `Assets` is checked as any other `.wasm` file, and C# reads it with `new ComponentFile(file.Bytes)` from a field of the type `WasmFile`. Without it a game gets nothing of this: the compiled library is the same file, byte for byte. With it a phone downloads up to 101 KB more, zipped:
 
 | Defines beside `WASM_COMPONENTS` | adds | |
 |---|---:|---|
@@ -53,15 +53,15 @@ The rest of this page takes the shop of [Write a component](write-component.md#t
 
 ## Call it from C#
 
-A whole program for .NET, beside the file that you just made. `WASM` is your clone of this repository, as `export WASM=~/csharp-wasm-core`:
+A whole program for .NET, beside the file that you just made. `WASM` is your clone of this repository, as `export WASM=~/pocketwasm`:
 
 ```sh run
 dotnet new console -o game
-dotnet add game reference $WASM/src/WasmCore.Components/WasmCore.Components.csproj
+dotnet add game reference $WASM/src/PocketWasm.Components/PocketWasm.Components.csproj
 ```
 
 ```csharp game/Program.cs
-using WasmCore;
+using PocketWasm;
 
 var prices = new Dictionary<string, uint> { ["sword"] = 23 };
 var imports = new ComponentImports()
@@ -87,7 +87,7 @@ sold 7
 In a game the same looks like this:
 
 ```csharp
-using WasmCore;
+using PocketWasm;
 
 var imports = new ComponentImports()
     .Add("game:shop/host@1.0.0", "log", c => { Debug.Log((string)c[0]); return null; })

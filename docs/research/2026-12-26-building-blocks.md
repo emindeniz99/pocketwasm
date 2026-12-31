@@ -31,7 +31,7 @@ The comparison is with the host of `39e73100d` on the core of that moment. By sy
 
 ## While an event runs
 
-The template `race`: 89 KB, 38 KB with gzip. The wheel of fortune has 79 KB. Steps on WasmCore, of the 20 million that a call may take:
+The template `race`: 89 KB, 38 KB with gzip. The wheel of fortune has 79 KB. Steps on PocketWasm, of the 20 million that a call may take:
 
 | | Steps |
 |---|---:|

@@ -3,7 +3,7 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
-using WasmCore;
+using PocketWasm;
 
 sealed class Hand
 {

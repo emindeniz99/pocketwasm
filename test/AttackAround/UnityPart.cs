@@ -3,13 +3,13 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using PocketWasm;
+using PocketWasm.Editor;
+using PocketWasm.Samples;
 using UnityEditor;
 using UnityEditor.AssetImporters;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
-using WasmCore.Editor;
-using WasmCore.Samples;
 
 static class UnityPart
 {

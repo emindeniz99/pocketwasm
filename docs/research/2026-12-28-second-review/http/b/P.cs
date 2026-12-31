@@ -1,4 +1,4 @@
-using System; using System.IO; using System.Threading; using WasmCore;
+using System; using System.IO; using System.Threading; using PocketWasm;
 static partial class P {
   static byte[] m = File.ReadAllBytes("m.wasm"), h = File.ReadAllBytes("h.wasm");
   static Module shared = new Module(m), helper = new Module(h);

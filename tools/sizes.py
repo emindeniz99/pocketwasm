@@ -35,7 +35,7 @@ WEBGL = bool(os.environ.get("WEB"))
 def core():
     """A hash of the code that is measured."""
     h = hashlib.sha256()
-    for folder in ("src/WasmCore", "src/WasmCore.Components", "src/WasmCore.Guests", "unity/Components"):
+    for folder in ("src/PocketWasm", "src/PocketWasm.Components", "src/PocketWasm.Guests", "unity/Components"):
         for f in sorted((project / folder).glob("*.cs")):
             h.update("\0".join([f.name] + list(tokens(f.read_text(encoding="utf-8-sig"))[0])).encode())
     h.update("\0".join(tokens((project / "unity/Size/Program.cs").read_text(encoding="utf-8"))[0]).encode())
@@ -114,11 +114,11 @@ def totals(symbols, own={}):
         bash('for one in CoreModule SharedInternalsModule UnityWebRequestModule; do cp "%s/UnityEngine.$one.dll" "$1/engine/"; done' % (
             "$BENCH/6000.0/PlaybackEngines/WebGLSupport/Variations/nondevelopment/Data/Managed" if WEBGL else "$UNITY/PlaybackEngines/LinuxStandaloneSupport/Variations/il2cpp/Managed"), folder)
         if not empty:
-            bash('ONLY=package TICKS="$2" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$3/package" "$1/csc" > /dev/null; mv "$1"/csc/player/WasmCore*.dll "$1/"; rm -r "${1:?}/csc"', folder, defines(symbol) + ("" if WEBGL else ";WASM_SECOND_SWITCH"), work)  # as phones have it
+            bash('ONLY=package TICKS="$2" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$3/package" "$1/csc" > /dev/null; mv "$1"/csc/player/PocketWasm*.dll "$1/"; rm -r "${1:?}/csc"', folder, defines(symbol) + ("" if WEBGL else ";WASM_SECOND_SWITCH"), work)  # as phones have it
         if alone(symbol):
-            (folder / "WasmCore.Unity.dll").unlink()
+            (folder / "PocketWasm.Unity.dll").unlink()
         (work / (symbol + ".rsp")).write_text("-define:%s\n%s%s\n" % ("NONE" if empty else ("ALONE;" if alone(symbol) else "") + "WASM;" + defines(symbol),
-            "-analyzer:%s\n" % (work / "package/Runtime/Analyzers/WasmCore.Guests.Generator.dll") if "WASM_GUESTS" in defines(symbol) else "", project / "unity/Size/Program.cs"))
+            "-analyzer:%s\n" % (work / "package/Runtime/Analyzers/PocketWasm.Guests.Generator.dll") if "WASM_GUESTS" in defines(symbol) else "", project / "unity/Size/Program.cs"))
 
     def built(symbol, level):
         # il2cpp reads all of .NET with Minimal, and four of them side by side are quicker with one thread each.

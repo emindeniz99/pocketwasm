@@ -3,6 +3,6 @@
     <OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="../../../src/WasmCore/*.cs;../../../tools/scripts/csharp/*.cs" />
+    <Compile Include="../../../src/PocketWasm/*.cs;../../../tools/scripts/csharp/*.cs" />
   </ItemGroup>
 </Project>

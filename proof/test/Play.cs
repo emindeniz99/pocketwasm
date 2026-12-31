@@ -5,9 +5,9 @@ using System.Reflection;
 using System.Threading;
 using EventSample;
 using UnityEngine;
-using WasmCore;
-using WasmCore.Scripts;
-using Module = WasmCore.Module;
+using PocketWasm;
+using PocketWasm.Scripts;
+using Module = PocketWasm.Module;
 
 static class Play
 {

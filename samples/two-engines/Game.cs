@@ -1,7 +1,7 @@
 // What the game offers to scripts: its public members, under the name game. The generator writes the bridge for QuickJS; the engine in C# has its own in OwnEngine.cs.
 using System;
 using System.Collections.Generic;
-using WasmCore;
+using PocketWasm;
 
 [Guest("game")]
 public sealed partial class Game

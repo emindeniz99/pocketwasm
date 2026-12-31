@@ -1,7 +1,7 @@
 // For check.sh: FullDisk.cs without Unity's engine.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {

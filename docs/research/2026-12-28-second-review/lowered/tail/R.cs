@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   static void Trace(byte[] file){
       var x = new Instance(new Module(file), Lowered.AddTo(new Imports()), new Store(new Limits())); x.Store.AnyOrder = true;

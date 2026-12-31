@@ -4,7 +4,7 @@
 #   freeze NAME: keeps this game as it is now, for .NET, in the folder frozen: a release does it once, for its players have that app for years. frozen: the plugins of today against each app of that folder.
 # The languages are those of test/Languages, which this builds when they are not there: 900 MB of downloads and some minutes, and 15 more for OCaml and Java. What has no compiler here is NOT TRIED and an error. HAVE=1: takes only what is built already, and names the others: for test/check.sh. Needs what those need.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; "$core/test/needs.sh" clang wasm-ld wasm-tools node cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/later"
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; "$core/test/needs.sh" clang wasm-ld wasm-tools node cargo; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache/later"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 how=dotnet; case "${1:-}" in il2cpp | web | frozen | freeze) how="$1"; shift ;; esac
 out="$(mktemp -d "$cache/later/run.XXXX")"; to="$out/server"; mkdir "$to" "$out/empty"; code=0; made="$cache/languages/out"; words="$core/test/Languages/programs"

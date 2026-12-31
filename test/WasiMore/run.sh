@@ -2,7 +2,7 @@
 # run.sh: wasi:config, wasi:keyvalue and wasi:logging with the files of plugins/components/host, and two programs in Rust. FILL=1: only makes the files, and prints the arguments of the program.
 # Needs what plugins/components/build.sh needs, and cargo with the target wasm32-wasip2: without it all of this is NOT TRIED.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$(mktemp -d "$cache/more.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; out="$(mktemp -d "$cache/more.XXXX")"
 # The drafts, each by its commit.
 draft() { # NAME COMMIT
   local wit="$cache/wasi-$1-$2" new

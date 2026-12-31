@@ -32,8 +32,8 @@ public static class WeekEditor
 
     public static void Look()
     {
-        Type b = Find("WasmCore.WasmBehaviour");
-        Debug.Log("WEEK culture of the editor: '" + System.Globalization.CultureInfo.CurrentCulture.Name + "', -5 is " + (-5) + "; the component: " + (b == null ? "GONE" : "there, " + b.Assembly.GetName().Name) + "; assemblies with Instance: " + string.Join(", ", AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetType("WasmCore.Instance") != null).Select(a => a.GetName().Name)));
+        Type b = Find("PocketWasm.WasmBehaviour");
+        Debug.Log("WEEK culture of the editor: '" + System.Globalization.CultureInfo.CurrentCulture.Name + "', -5 is " + (-5) + "; the component: " + (b == null ? "GONE" : "there, " + b.Assembly.GetName().Name) + "; assemblies with Instance: " + string.Join(", ", AppDomain.CurrentDomain.GetAssemblies().Where(a => a.GetType("PocketWasm.Instance") != null).Select(a => a.GetName().Name)));
         foreach (string id in AssetDatabase.FindAssets("week")) { string p = AssetDatabase.GUIDToAssetPath(id); if (p.EndsWith(".wasm")) Debug.Log("WEEK " + p + " is a " + AssetDatabase.GetMainAssetTypeAtPath(p) + " by " + (AssetImporter.GetAtPath(p) == null ? "no importer" : AssetImporter.GetAtPath(p).GetType().FullName)); }
     }
 

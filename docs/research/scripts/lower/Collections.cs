@@ -1,5 +1,5 @@
 // One collection of the game in ../frame/game.kt, with 1,000 to 100,000 monsters: the fastest of 40. Store.Marking, Sweeping and Used are from a trial: ticks for both halves of Store.Clean, and its pages. pauses.sh shows how to build it.
-using System; using System.Diagnostics; using System.IO; using WasmCore;
+using System; using System.Diagnostics; using System.IO; using PocketWasm;
 static class Program { static void Main(string[] a) {
  var module = new Module(File.ReadAllBytes(a[0]));
  foreach (int n in new[] { 1000, 3000, 10000, 30000, 100000 }) {

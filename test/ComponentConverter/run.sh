@@ -2,7 +2,7 @@
 # run.sh [il2cpp|size|FILE...]: plugins/components/join on this engine. Components become modules in slices, are kept and found again; damaged ones end in a reason. Then what C# sees, a shop beside the same game with the loader, a program in Go and one in C, and the programs for WASI 0.2 of test/ComponentPrograms.
 # il2cpp: the same as programs that Unity's il2cpp makes, for x64. size: also what each way adds to a game for ARM64. FILES: only these, for the time they take. FILL=1: only makes the files, and prints their folder. Needs cargo with the target wasm32-wasip2, clang with lld, wasm-tools and Node. What cannot be built is NOT TRIED.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/converter"; out="$(mktemp -d "$cache/converter/run.XXXX")"; code=0; what="${1:-}"
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "$here/../.." && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache/converter"; out="$(mktemp -d "$cache/converter/run.XXXX")"; code=0; what="${1:-}"
 export DOTNET_NOLOGO=1 DOTNET_CLI_TELEMETRY_OPTOUT=1
 "$core/plugins/components/join/build.sh" "$out/join.wasm"; "$core/plugins/components/build.sh" wasi2 "$out/wasi2.wasm"; mkdir "$out/kept" "$out/values" "$out/files" "$out/shop"
 none="WASM_NO_VALIDATOR WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_WASI WASM_NO_LOADER WASM_NO_JOIN WASM_NO_PIECES WASM_NO_MEMORIES WASM_NO_TRACES"
@@ -14,7 +14,7 @@ build() { # NAME TICKS SOURCE...: a program, and in "$out/NAME" the command that
     local dll; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "${ticks// /;}"; { echo "-define:NONE;${ticks// /;}"; printf '%s\n' "$@"; } > "$dll/main.rsp"
     echo "exec \"$(il2cpp "converter-$name" "$dll" "@$dll/main.rsp" Experimental)/app\" \"\$@\"" > "$out/$name"
   else
-    mkdir "$out/$name-build"; local all="$core/src/WasmCore/*.cs"; [[ " $ticks " != *" WASM_COMPONENTS "* ]] || all="$all;$core/src/WasmCore.Components/*.cs"; for one in "$@"; do all="$all;$one"; done
+    mkdir "$out/$name-build"; local all="$core/src/PocketWasm/*.cs"; [[ " $ticks " != *" WASM_COMPONENTS "* ]] || all="$all;$core/src/PocketWasm.Components/*.cs"; for one in "$@"; do all="$all;$one"; done
     cat > "$out/$name-build/$name.csproj" <<P
 <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><InvariantGlobalization>true</InvariantGlobalization><DefineConstants>\$(DefineConstants);${ticks// /;}</DefineConstants></PropertyGroup>
 <ItemGroup><Compile Include="$all" /></ItemGroup></Project>

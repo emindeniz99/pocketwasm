@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 static class Plug
 {

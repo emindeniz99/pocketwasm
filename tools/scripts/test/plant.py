@@ -2,7 +2,7 @@
 """plant.py FILES...: plants one fault after another in a copy of csharp/ and looks whether test/values notices. FILES are its arguments: values.wasm evil.wasm waits.wasm [scriptc.wasm]. Ends with 1 when a fault stays unseen."""
 import os, re, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
-here = os.path.dirname(os.path.abspath(__file__)); scripts = os.path.dirname(here); core = os.path.abspath(os.path.join(scripts, '../../src/WasmCore'))
+here = os.path.dirname(os.path.abspath(__file__)); scripts = os.path.dirname(here); core = os.path.abspath(os.path.join(scripts, '../../src/PocketWasm'))
 sys.path.insert(0, os.path.join(scripts, '..')); from find_code import find, replace
 # file, text, what stands there with the fault
 # Not here, because .NET does not show it: the minus of -0 in ScriptcScript, which only Unity's class library loses.
@@ -62,7 +62,7 @@ work = tempfile.mkdtemp(); env = dict(os.environ, DOTNET_NOLOGO='1', DOTNET_CLI_
 def attempt(i):
     folder = os.path.join(work, str(i)); shutil.copytree(os.path.join(scripts, 'csharp'), os.path.join(folder, 'csharp')); os.makedirs(os.path.join(folder, 'values'))
     shutil.copy(os.path.join(here, 'values/Program.cs'), os.path.join(folder, 'values'))
-    project = open(os.path.join(here, 'values/values.csproj')).read().replace('../../../../src/WasmCore', core).replace('../../csharp', '../csharp')
+    project = open(os.path.join(here, 'values/values.csproj')).read().replace('../../../../src/PocketWasm', core).replace('../../csharp', '../csharp')
     open(os.path.join(folder, 'values/values.csproj'), 'w').write(project)
     if i >= 0:
         name, old, new = faults[i]; path = os.path.join(folder, 'csharp', name); text = open(path).read()

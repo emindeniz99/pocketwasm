@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   static byte[] A=W("a"),B=W("b"),C=W("c");
   // Every crash point of a Keep: the new place holds any prefix of the new file, or the new file with one byte changed.

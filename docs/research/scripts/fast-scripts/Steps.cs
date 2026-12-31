@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 [Guest("game")]
 public sealed partial class Game

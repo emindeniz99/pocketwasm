@@ -1,8 +1,8 @@
-// What a reading of each file of src/WasmCore put into question, line by line.
+// What a reading of each file of src/PocketWasm put into question, line by line.
 using System;
 using System.Diagnostics;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 using static Build;
 
 static class Lines

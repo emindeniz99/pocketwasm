@@ -1,7 +1,7 @@
 // One version of a game. save ENGINE STATE FILE: runs the library and saves the engine and a saved start. go ENGINE STATE FILE: goes on from both, and says what a script of before does.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class App
 {

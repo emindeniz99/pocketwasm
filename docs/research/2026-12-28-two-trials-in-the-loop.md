@@ -62,7 +62,7 @@ In `fib` our distance to wasm3 goes from 0.79 to about 0.9.
 **If a small gain is worth a run:** scripts [became more important](2026-12-28-eighteen-ideas-for-speed.md) after these limits were set, and the patch is almost free in bytes. Expect 1 to 3 %, and look at `JZ objects`. In this project's folder, on the Mac:
 
 ```sh
-git worktree add --detach /tmp/clear && patch -d /tmp/clear/projects/csharp-wasm-core -p1 < docs/research/2026-12-28-two-trials-in-the-loop/clear.patch && python3 /tmp/clear/projects/csharp-wasm-core/tools/twice.py && docs/research/2026-12-27-a-second-switch-from-csharp/players.sh /tmp/players before=. clear=/tmp/clear/projects/csharp-wasm-core
+git worktree add --detach /tmp/clear && patch -d /tmp/clear/projects/pocketwasm -p1 < docs/research/2026-12-28-two-trials-in-the-loop/clear.patch && python3 /tmp/clear/projects/pocketwasm/tools/twice.py && docs/research/2026-12-27-a-second-switch-from-csharp/players.sh /tmp/players before=. clear=/tmp/clear/projects/pocketwasm
 ```
 
 [players.sh](2026-12-27-a-second-switch-from-csharp/players.sh) says in its first lines how to build and start the project that this makes. The command ran here and made the project. Nobody has built it in Unity.

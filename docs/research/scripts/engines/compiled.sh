@@ -4,14 +4,14 @@
 # BRIDGE=1, after bench/guests.sh: bench/programs/Guests.cs, what a call costs.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../../bench/common.sh"; "$bench/unity.sh"; name="$1"; script="$(realpath "$3")"; tool="$project/tools/to-csharp"; work="$(mktemp -d "$BENCH/engines-compiled.XXXX")"; cp "$2" "$work/engine.wasm"
-mkdir "$work/profile" "$work/src" "$work/dll" "$work/plain"; cp "$project"/src/WasmCore/*.cs "$here/Engines.cs" "$work/profile/"
+mkdir "$work/profile" "$work/src" "$work/dll" "$work/plain"; cp "$project"/src/PocketWasm/*.cs "$here/Engines.cs" "$work/profile/"
 echo '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><DefineConstants>$(DefineConstants);WASM_PROFILE</DefineConstants></PropertyGroup></Project>' > "$work/profile/profile.csproj"
 dotnet build "$work/profile" -c Release -v q -nologo -clp:NoSummary -o "$work/profile/out" > "$work/log" || { grep -m 5 error "$work/log"; exit 1; }
 if [ -n "${PROFILE:-}" ]; then cp "$PROFILE" "$work/engine.wasm.profile"; else dotnet "$work/profile/out/profile.dll" "$name" "$work/engine.wasm" "$script" > /dev/null; fi
 dotnet build "$tool" -c Release -v q -nologo -clp:NoSummary > "$work/log" || { grep -m 5 error "$work/log"; exit 1; }
-cp "$project"/src/WasmCore/*.cs "$work/src/"; dotnet "$tool/bin/Release/net10.0/to-csharp.dll" "$work/engine.wasm" "$work/src/Made.cs" -class Made -profile "$work/engine.wasm.profile" -share "${4:-99}"
+cp "$project"/src/PocketWasm/*.cs "$work/src/"; dotnet "$tool/bin/Release/net10.0/to-csharp.dll" "$work/engine.wasm" "$work/src/Made.cs" -class Made -profile "$work/engine.wasm.profile" -share "${4:-99}"
 # shellcheck disable=SC2046 # one argument per file
-made() { csc "$1" -target:library "-define:$2" "-out:$1/WasmCore.dll" $(sources "$3") $([[ "$2" != *WASM_GUESTS* ]] || sources "$project/src/WasmCore.Guests" | grep -v /Generator/) > "$work/log" || { head -5 "$work/log"; exit 1; }; }
+made() { csc "$1" -target:library "-define:$2" "-out:$1/PocketWasm.dll" $(sources "$3") $([[ "$2" != *WASM_GUESTS* ]] || sources "$project/src/PocketWasm.Guests" | grep -v /Generator/) > "$work/log" || { head -5 "$work/log"; exit 1; }; }
 if [ -n "${BRIDGE:-}" ]; then
   cp "$bench/programs/Guests.cs" "$work/"; python3 "$project/tools/find_code.py" "$work/Guests.cs" "var module = new Module(File.ReadAllBytes(file));" "var module = new Module(File.ReadAllBytes(file)); Made.Attach(module);"
   made "$work/dll" "WASM_COMPILED;WASM_GUESTS" "$work/src"; { echo "-define:WASM_COMPILED"; generator; echo "$work/Guests.cs"; } > "$work/main.rsp"; app="$(il2cpp "engines-bridge-$name" "$work/dll" "@$work/main.rsp" Experimental)"
@@ -20,6 +20,6 @@ fi
 made "$work/dll" WASM_COMPILED "$work/src"; echo "-define:WASM_COMPILED" > "$work/main.rsp"; echo "$here/Engines.cs" >> "$work/main.rsp"
 app="$(OPT=-O3 il2cpp "engines-compiled-$name" "$work/dll" "@$work/main.rsp" Minimal)"; for _ in $(seq "${TIMES:-3}"); do if [ -n "${WEB:-}" ]; then node "$bench/web.mjs" "$app" --files "$work/engine.wasm" --files "$script" -- "$name" "$work/engine.wasm" "$script"; else taskset -c "$(($(nproc) - 1))" "$app/app" "$name" "$work/engine.wasm" "$script"; fi; done
 [ -z "${WEB:-}" ] || exit 0
-"$bench/arm64.sh"; echo "public static class Made { public static bool Attach(WasmCore.Module m) { return false; } }" > "$work/plain/Made.cs"; cp "$project"/src/WasmCore/*.cs "$work/plain/"; mkdir "$work/plain-dll"; made "$work/plain-dll" WASM_COMPILED "$work/plain"
+"$bench/arm64.sh"; echo "public static class Made { public static bool Attach(PocketWasm.Module m) { return false; } }" > "$work/plain/Made.cs"; cp "$project"/src/PocketWasm/*.cs "$work/plain/"; mkdir "$work/plain-dll"; made "$work/plain-dll" WASM_COMPILED "$work/plain"
 size() { size_of "$(ARCH=arm64 OPT=-Os il2cpp "$1" "$2" "@$work/main.rsp" Minimal)"; }
 paste -d' ' <(size "engines-compiled-$name" "$work/dll") <(size engines-plain "$work/plain-dll") | awk '{ printf "  the C# adds %d KB for ARM64 with -Os, %d KB zipped\n", ($1 - $5 + $2 - $6) / 1024, ($3 - $7 + $4 - $8) / 1024 }'

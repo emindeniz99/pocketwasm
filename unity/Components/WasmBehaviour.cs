@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-namespace WasmCore
+namespace PocketWasm
 {
     /// <summary>Where a <see cref="WasmBehaviour"/> has its module from.</summary>
     public enum WasmSource

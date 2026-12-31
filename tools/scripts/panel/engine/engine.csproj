@@ -17,7 +17,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Exports.cs" />
-    <Compile Include="../../../../src/WasmCore/*.cs" />
+    <Compile Include="../../../../src/PocketWasm/*.cs" />
     <Compile Include="../../csharp/*.cs" />
     <Compile Include="../../check/Player.cs" />
   </ItemGroup>

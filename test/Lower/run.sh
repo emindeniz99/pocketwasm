@@ -4,7 +4,7 @@
 #   module: the tool in Node and on the smallest core makes the same file. where: a trap leads back to the module before. programs: those of test/Languages that need objects, when they were built.
 # FILL=1 with objects: only makes its modules and prints their folder. COUNT: how many random modules of each kind, SEED. Planted faults: faults.py.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
+here="$(cd "$(dirname "$0")" && pwd)"; "$here/../needs.sh" cargo; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache/lower"; count="${COUNT:-500}"; seed="${SEED:-1}"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 # A folder for each clone: two of them can test at the same time.
 tool="$cache/lower/tool-$(cksum <<< "$here" | cut -d" " -f1)"; cargo build -q --release --locked --target-dir "$tool" --manifest-path "$here/../../tools/lower/Cargo.toml"; lower="$tool/release/lower"

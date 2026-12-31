@@ -1,7 +1,7 @@
 // The sample's database in a file (samples/sqlite, Sqlite.OpenFile), and the app that is killed while it is open.
 using System.IO;
-using WasmCore;
-using WasmCore.Samples;
+using PocketWasm;
+using PocketWasm.Samples;
 
 static partial class Program
 {

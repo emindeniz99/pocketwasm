@@ -53,7 +53,7 @@ all_of_them = len(faults)
 
 def told(fault):
     kind, file, line, column, method, *more = fault[2].split("\t")
-    source = next(d / file for d in (tiny.project / "src/WasmCore", tiny.project / "unity/Components") if (d / file).exists()).read_text().splitlines()
+    source = next(d / file for d in (tiny.project / "src/PocketWasm", tiny.project / "unity/Components") if (d / file).exists()).read_text().splitlines()
     return "%s:%s %s: never %s %s\n    %s" % (file, line, method, kind, " ".join(more), source[int(line) - 1].strip())
 
 
@@ -69,7 +69,7 @@ elif "-all" not in sys.argv:
 tiny.say("%d places, %d faults" % (all_of_them, len(faults)))
 
 planted = tiny.work / "planted"
-for build, dll, folders in (("core", tiny.plain / "core/WasmCore.dll", [tiny.project / "src/WasmCore"]), ("editor", tiny.work / "editor/plain/check.dll", None), ("player", tiny.work / "player/plain/check.dll", None)):
+for build, dll, folders in (("core", tiny.plain / "core/PocketWasm.dll", [tiny.project / "src/PocketWasm"]), ("editor", tiny.work / "editor/plain/check.dll", None), ("player", tiny.work / "player/plain/check.dll", None)):
     folders = folders or [tiny.work / "package/Runtime", tiny.work / "package/Components"]
     own = [str(f[1]) for f in faults if f[0] == build]
     # Some hundred at a time, by as many processes as there are cores.

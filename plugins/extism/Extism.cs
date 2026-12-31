@@ -4,12 +4,12 @@ using System.Text;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Extism
+namespace PocketWasm.Extism
 {
     /// <summary>
     /// Runs a plugin that was made with one of the kits of Extism (extism.org): a function of it takes bytes and gives bytes. The kernel is Extism's own module of 3 KB, extism-runtime.wasm, which comes to the game as any other file; what stands here is the part that Extism's hosts have around it.

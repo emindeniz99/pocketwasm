@@ -12,6 +12,6 @@
     <Compile Remove="phone/**" />
     <Compile Include="../Safety/Build.cs;../Wasi/Raw.cs" />
     <Compile Include="$(Core)/samples/sqlite/Sqlite.cs;$(Core)/samples/ready/Emscripten.cs" />
-    <ProjectReference Include="$(Core)/src/WasmCore/WasmCore.csproj" />
+    <ProjectReference Include="$(Core)/src/PocketWasm/PocketWasm.csproj" />
   </ItemGroup>
 </Project>

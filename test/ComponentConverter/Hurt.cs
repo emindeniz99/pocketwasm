@@ -5,11 +5,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using WasmCore;
-using WasmCore.Converted;
-using ComponentCall = WasmCore.Converted.ComponentCall;
-using ComponentImports = WasmCore.Converted.ComponentImports;
-using ComponentInstance = WasmCore.Converted.ComponentInstance;
+using PocketWasm;
+using PocketWasm.Converted;
+using ComponentCall = PocketWasm.Converted.ComponentCall;
+using ComponentImports = PocketWasm.Converted.ComponentImports;
+using ComponentInstance = PocketWasm.Converted.ComponentInstance;
 
 static class Hurt
 {

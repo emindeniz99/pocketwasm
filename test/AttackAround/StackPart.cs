@@ -6,7 +6,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Threading;
-using WasmCore;
+using PocketWasm;
 
 static unsafe class StackPart
 {
@@ -254,7 +254,7 @@ static unsafe class StackPart
             Make = () =>
             {
                 Module m = Read("invokes");
-                var i = new Instance(m, new WasmCore.Languages.Emscripten().AddTo(new Imports(), m), Fresh());
+                var i = new Instance(m, new PocketWasm.Languages.Emscripten().AddTo(new Imports(), m), Fresh());
                 // Exceptions of C# are what costs time here.
                 return n =>
                 {
@@ -273,9 +273,9 @@ static unsafe class StackPart
             Many = 50,
             Make = () =>
             {
-                WasmCore.Scripts.JzScript script = null;
+                PocketWasm.Scripts.JzScript script = null;
                 Func<object[], object> same = a => a[0];
-                script = new WasmCore.Scripts.JzScript(
+                script = new PocketWasm.Scripts.JzScript(
                     Read("values"),
                     new Dictionary<string, Func<object[], object>>
                     {

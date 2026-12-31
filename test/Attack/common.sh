@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # common.sh, for the other scripts of this folder: where things are, and what is downloaded. Everything goes to ~/.cache, nothing of it into the repository.
-here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; work="${ATTACK:-$cache/attack}"; mkdir -p "$work"
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; work="${ATTACK:-$cache/attack}"; mkdir -p "$work"
 command -v wasm-tools > /dev/null || PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 fetch() { [ -s "$work/$2" ] || { curl -sSfL -o "$work/$2.part" "$1"; mv "$work/$2.part" "$work/$2"; }; echo "$3  $work/$2" | sha256sum -c --quiet >&2; }
 sdk() { # the C compiler with its library for WASI

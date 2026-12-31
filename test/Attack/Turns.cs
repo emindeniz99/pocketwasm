@@ -2,7 +2,7 @@
 // Attacks on Stacks and on paused calls that go on in any order: attack stacks FOLDER [known.txt]. FOLDER: the modules of programs/stacks, which stacks.sh made.
 using System;
 using System.Diagnostics;
-using WasmCore;
+using PocketWasm;
 
 static class Turns
 {

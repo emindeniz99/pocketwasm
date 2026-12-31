@@ -6,7 +6,7 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEngine;
 
-namespace WasmCore.Editor
+namespace PocketWasm.Editor
 {
     /// <summary>
     /// The page <c>WebAssembly</c> in the project's settings: which parts of the engine a game contains. Each tick is a scripting define symbol. Unity compiles nothing of a part that is off,

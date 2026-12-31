@@ -1,7 +1,7 @@
 // A device of its own for files.wasm, without Services: six files in memory, and what of them would be there when the battery dies. Other than the one of test/Wasi it remembers over the end of the app what nobody flushed yet.
 using System;
 using System.Collections.Generic;
-using WasmCore;
+using PocketWasm;
 
 sealed class Gone : Exception { }
 

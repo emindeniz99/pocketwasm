@@ -1,6 +1,6 @@
-"""threaded.py NAME: a copy of WasmCore.cpp whose main loop jumps from each case straight to the next, by a table of labels. An experiment on what il2cpp wrote."""
+"""threaded.py NAME: a copy of PocketWasm.cpp whose main loop jumps from each case straight to the next, by a table of labels. An experiment on what il2cpp wrote."""
 import os, re, sys
-n = sys.argv[1]; p = f"out/{n}/cpp/WasmCore.cpp"; t = open(p).read(); m = re.search(r"IL2CPP_EXTERN_C[^\n;]*Store_Run_m\w+ \([^;]*\)\s*\n?\{", t); i = m.start(); j = t.index("\n}\n", i); f = t[i:j]
+n = sys.argv[1]; p = f"out/{n}/cpp/PocketWasm.cpp"; t = open(p).read(); m = re.search(r"IL2CPP_EXTERN_C[^\n;]*Store_Run_m\w+ \([^;]*\)\s*\n?\{", t); i = m.start(); j = t.index("\n}\n", i); f = t[i:j]
 sw = max(re.finditer(r"switch \((\w+)\)", f), key=lambda s: len(re.findall(r"case \d+:\s*\{\s*goto IL_\w+;", f[s.start():f.find("\nIL_", s.start())]))); k = sw.start(); end = f.index("\nIL_", k); q = re.findall(r"case (\d+):\s*\{\s*goto (IL_\w+);", f[k:end]); after = re.search(r"goto (IL_\w+);\s*\}\s*$", f[k:end])
 label = re.findall(r"\n(IL_\w+):\n", f[:k])[-1]; block = f[f.rindex("\n" + label + ":\n", 0, k) + len(label) + 3:k]; back = f.count("goto " + label + ";"); other = after[1] if after else None
 print(n, "cases", len(q), "label", label, "jumps back", back, "otherwise", other); assert [int(a) for a, _ in q] == list(range(len(q)))
@@ -19,5 +19,5 @@ else:
     g = g.replace("goto " + label + ";", "{ " + go + " }"); b = g.index("{", m.end() - 1 - 0 if False else g.index(")")) + 1; g = g[:b] + "\n" + table + g[b:]
 
 tag = "s" if os.environ.get("SWITCH") else "t"
-q2 = p.replace("WasmCore.cpp", f"WasmCoreThreaded{tag}.cpp"); open(q2, "w").write(t[:i] + g + t[j:])
-c = open(f"out/{n}-cc.txt").read(); assert c.count('WasmCore.cpp"') == 1; open(f"out/{n}-{tag}-cc.txt", "w").write(c.replace('WasmCore.cpp"', f'WasmCoreThreaded{tag}.cpp"'))
+q2 = p.replace("PocketWasm.cpp", f"PocketWasmThreaded{tag}.cpp"); open(q2, "w").write(t[:i] + g + t[j:])
+c = open(f"out/{n}-cc.txt").read(); assert c.count('PocketWasm.cpp"') == 1; open(f"out/{n}-{tag}-cc.txt", "w").write(c.replace('PocketWasm.cpp"', f'PocketWasmThreaded{tag}.cpp"'))

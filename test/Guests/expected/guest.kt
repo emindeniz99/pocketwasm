@@ -1,4 +1,4 @@
-// What the files for Kotlin share, such as game.kt: values in the memory of the plugin, laid out as the canonical ABI says. Made by WasmCore for Kotlin 2.5.
+// What the files for Kotlin share, such as game.kt: values in the memory of the plugin, laid out as the canonical ABI says. Made by PocketWasm for Kotlin 2.5.
 // The names end in _0, for no class of a game can have such a name. Nothing here is for you but GuestFailed and GuestObject.
 @file:OptIn(ExperimentalWasmInterop::class, UnsafeWasmMemoryApi::class, ComponentModelInternalApi::class)
 package guest

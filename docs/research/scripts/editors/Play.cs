@@ -1,5 +1,5 @@
 // The samples in an empty scene. In the editor Kit.cs says which; on a phone: am start -e cmp event.
-using System; using System.Collections; using System.IO; using System.Linq; using UnityEngine; using UnityEngine.UI; using WasmCore; using WasmCore.Samples;
+using System; using System.Collections; using System.IO; using System.Linq; using UnityEngine; using UnityEngine.UI; using PocketWasm; using PocketWasm.Samples;
 public class Play : MonoBehaviour {
  static string want = ""; static void Say(string s) { Debug.Log("NEW " + s); }
  [RuntimeInitializeOnLoadMethod] static void Begin() {

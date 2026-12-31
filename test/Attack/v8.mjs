@@ -1,4 +1,4 @@
-// v8.mjs LIST OUT [PART OF]: runs the programs of a list in V8, with the same small WASI as src/WasmCore/Wasi.cs, and writes the same lines as Programs.cs. Run node with --experimental-wasm-exnref.
+// v8.mjs LIST OUT [PART OF]: runs the programs of a list in V8, with the same small WASI as src/PocketWasm/Wasi.cs, and writes the same lines as Programs.cs. Run node with --experimental-wasm-exnref.
 // A program that V8 does not end in ten seconds gets the end "endless", and the core has to stop it at its limit.
 import fs from "node:fs"; import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads"; import { fileURLToPath } from "node:url";
 const [list, to, part = "0", of = "1"] = process.argv.slice(2);

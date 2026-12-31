@@ -5,7 +5,7 @@ small="WASM_LOWERED;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO
 for kind in plain lowered; do
   ticks=NONE; [ $kind = plain ] || ticks="$small"
   dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; library "$dll" "$ticks"
-  csc "$dll" -target:library "-define:$ticks" "-out:$dll/Languages.dll" "$P/src/WasmCore/Checks.cs" "$P"/plugins/languages/{Bridge,Calls,Dart,TeaVm,JsStrings,MoonBit,Numbers}.cs
+  csc "$dll" -target:library "-define:$ticks" "-out:$dll/Languages.dll" "$P/src/PocketWasm/Checks.cs" "$P"/plugins/languages/{Bridge,Calls,Dart,TeaVm,JsStrings,MoonBit,Numbers}.cs
   main="$here/Race-$kind.cs"; { [ $kind = plain ] || echo '#define WASM_LOWERED'; cat "$here/Race.cs"; } > "$main"
   ln -sfn "$(il2cpp race-$kind "$dll" "$main" Minimal)" "$here/app-$kind"
 done

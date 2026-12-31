@@ -10,6 +10,6 @@
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../Safety/Build.cs;../../src/WasmCore/*.cs" />
+    <Compile Include="*.cs;../Safety/Build.cs;../../src/PocketWasm/*.cs" />
   </ItemGroup>
 </Project>

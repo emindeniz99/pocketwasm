@@ -15,7 +15,7 @@ The other half of [test/Attack](../Attack): the loader, saved states, the glue o
 | `drafts` | `tools/scripts/mcp`: what a person sees at a terminal and what is published then; settings, names, a draft that changes meanwhile, two approvals at once |
 | `panel` | The page in Chromium: does it save what it checked and shows, does it stay alive, does code in its frame stay there |
 | `examples` | The examples of the pages, compiled as they stand |
-| `comp` | `src/WasmCore.Components`, for a core that has it: types thousands deep, files that are slow to read, what a component keeps beside `Limits.Bytes`, work that nobody pays, hidden exports, things lent and dropped, two stores, answers of C# that are late, twice or wrong, 6,000 streams between C# and a component. Some tests end a process of their own |
+| `comp` | `src/PocketWasm.Components`, for a core that has it: types thousands deep, files that are slow to read, what a component keeps beside `Limits.Bytes`, work that nobody pays, hidden exports, things lent and dropped, two stores, answers of C# that are late, twice or wrong, 6,000 streams between C# and a component. Some tests end a process of their own |
 
 `[PARTS="files host"] ./cut.sh $(./build.sh) [SEED]` ends real programs at each single call that changes the disk, half a write included, and takes the room of the disk away from that call on. Two to four minutes. It prints each case that was wrong.
 

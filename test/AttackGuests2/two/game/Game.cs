@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Lib;
-using WasmCore;
+using PocketWasm;
 
 [Guest]
 public partial class Hero : Unit
@@ -110,7 +110,7 @@ static class Program
                 "right3x"
             );
         }
-        WasmCore.Generated.GuestFiles.Write(a[2]);
+        PocketWasm.Generated.GuestFiles.Write(a[2]);
         // run.sh asks wasm-tools about the file, and looks what the compiler said.
         string wit = File.ReadAllText(Path.Combine(a[2], "tools.txt")),
             said = File.ReadAllText(Path.Combine(a[2], "build.txt"));

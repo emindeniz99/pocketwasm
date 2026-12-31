@@ -7,9 +7,9 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; project="$(cd "$here/../../.." && pwd)"
 [ $# = 1 ] && [ ! -e "$1" ] || { sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2; }
-mkdir -p "$1/projects"; to="$(cd "$1" && pwd)/projects/csharp-wasm-core"
-git -C "$project" archive --prefix=projects/csharp-wasm-core/ ea9d90445 . | tar -x -C "$1"
-if [ -n "${BARE:-}" ]; then echo "$to"; exit; elif [ -n "${WINDOWS:-}" ]; then python3 "$here/windows.py" "$to/src/WasmCore"; else patch -s -p3 -d "$to" < "$here/cells.patch"; fi
+mkdir -p "$1/projects"; to="$(cd "$1" && pwd)/projects/pocketwasm"
+git -C "$project" archive --prefix=projects/pocketwasm/ ea9d90445 . | tar -x -C "$1"
+if [ -n "${BARE:-}" ]; then echo "$to"; exit; elif [ -n "${WINDOWS:-}" ]; then python3 "$here/windows.py" "$to/src/PocketWasm"; else patch -s -p3 -d "$to" < "$here/cells.patch"; fi
 python3 "$here/registers.py" > "$to/test/Spec/own/registers.wast"
 # The report of the app for phones names its engine, and this copy has no commit.
 what=cells; [ -z "${WINDOWS:-}" ] || what=windows

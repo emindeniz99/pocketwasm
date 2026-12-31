@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SOURCE = (HERE.parents[2] / "src/WasmCore/Operations.cs").read_text()
+SOURCE = (HERE.parents[2] / "src/PocketWasm/Operations.cs").read_text()
 NUMBER = {k: int(v, 16) for k, v in re.findall(r"^\s+(\w+) = (0x[0-9A-F]+),", SOURCE, re.M)}
 NAMES = {}
 for k in ("Unreachable Br BrIf BrIfNot BrTable Return CallIndirect Call Select Copy CopyRange CopyTwo Const ConstHigh ConstLong GlobalGet GlobalSet GlobalGetAdd GlobalSetAdd AddShifted AddBr AddConst ShlConst ShrSConst ShrUConst AndConst UseMemory "

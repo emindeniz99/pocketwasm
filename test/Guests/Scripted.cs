@@ -3,8 +3,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using WasmCore;
-using WasmCore.Generated;
+using PocketWasm;
+using PocketWasm.Generated;
 using static Tests.Checks;
 
 namespace Tests

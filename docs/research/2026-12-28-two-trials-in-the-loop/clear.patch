@@ -1,5 +1,5 @@
---- a/src/WasmCore/Interpreter.cs
-+++ b/src/WasmCore/Interpreter.cs
+--- a/src/PocketWasm/Interpreter.cs
++++ b/src/PocketWasm/Interpreter.cs
 @@ -403,17 +403,27 @@
              Count(f, Fuel);
  #endif

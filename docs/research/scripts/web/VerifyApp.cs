@@ -1,5 +1,5 @@
 // The class Verifier of test/Verifier/Program.cs as it is, but for two words "public", in an app: the times of one receipt and one signed transaction, then all calls. The answers go into answers.jsonl, which V8 compares afterwards.
-using System; using System.Collections; using System.Collections.Generic; using System.Diagnostics; using System.Globalization; using System.IO; using System.Text; using System.Threading; using UnityEngine; using UnityEngine.Networking; using WasmCore;
+using System; using System.Collections; using System.Collections.Generic; using System.Diagnostics; using System.Globalization; using System.IO; using System.Text; using System.Threading; using UnityEngine; using UnityEngine.Networking; using PocketWasm;
 
 sealed class Verifier
 {

@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 to = Path(sys.argv[1]).resolve()
-loop, compiler = to / "src/WasmCore/Interpreter.cs", to / "src/WasmCore/Compiler.cs"
+loop, compiler = to / "src/PocketWasm/Interpreter.cs", to / "src/PocketWasm/Compiler.cs"
 t = loop.read_text()
 a = t.index("        void Run(Function to, int at)\n")
 b = t.index("\n        }\n#endif\n", a)
@@ -14,7 +14,7 @@ run = t[a:b]
 A, B, D = "r[Cell.A(i)]", "r[Cell.B(i)]", "r[Cell.D(i)]"
 FORMS = [("Op.AddConst", A), ("Op.AndConst", A), ("Op.BrIf", A), ("Op.BrIfNot", A), ("0x28", A), ("0x2D", A), ("0x29", A), ("0x2F", A), ("Op.LoadWord", A), ("0x36", D), ("Op.Return", A), ("Op.BrTable", A), ("Op.BrIfAndConst + 1", A), ("0x6A", B)]
 NUMBERS = [0x01, 0x02, 0x03, 0x04, 0x16, 0x17, 0x18, 0x19, 0x1A, 0x1C, 0x1D, 0x1E, 0x1F, 0x27]
-ops = dict(re.findall(r"^\s+(\w+) = (0x[0-9A-F]+),", (to / "src/WasmCore/Operations.cs").read_text(), re.M))
+ops = dict(re.findall(r"^\s+(\w+) = (0x[0-9A-F]+),", (to / "src/PocketWasm/Operations.cs").read_text(), re.M))
 made, table = "", []
 for (name, operand), number in zip(FORMS, NUMBERS):
     # From the case to the end of its body; other labels of the same body are left out.

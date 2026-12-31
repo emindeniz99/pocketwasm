@@ -1,13 +1,13 @@
-diff --git a/projects/csharp-wasm-core/src/WasmCore/Cells.cs b/projects/csharp-wasm-core/src/WasmCore/Cells.cs
+diff --git a/projects/pocketwasm/src/PocketWasm/Cells.cs b/projects/pocketwasm/src/PocketWasm/Cells.cs
 new file mode 100644
 index 00000000..cc76cb67
 --- /dev/null
-+++ b/projects/csharp-wasm-core/src/WasmCore/Cells.cs
++++ b/projects/pocketwasm/src/PocketWasm/Cells.cs
 @@ -0,0 +1,315 @@
 +using System;
 +using System.Runtime.CompilerServices;
 +
-+namespace WasmCore
++namespace PocketWasm
 +{
 +    // What the main loop runs: numbers of 64 bits. From the lowest bit: the operation (8), D (12), A (12), C (32). C is a constant, an offset, a function, a jump from the next cell on, or a third register B in its lowest 12 bits.
 +    // The compiler makes instructions (Ins) with four whole numbers first, because it still changes them; Pack turns them into cells when the function is done.
@@ -319,11 +319,11 @@ index 00000000..cc76cb67
 +        }
 +    }
 +}
-diff --git a/projects/csharp-wasm-core/src/WasmCore/Compiled.cs b/projects/csharp-wasm-core/src/WasmCore/Compiled.cs
+diff --git a/projects/pocketwasm/src/PocketWasm/Compiled.cs b/projects/pocketwasm/src/PocketWasm/Compiled.cs
 index 38ecface..a0e10eac 100644
---- a/projects/csharp-wasm-core/src/WasmCore/Compiled.cs
-+++ b/projects/csharp-wasm-core/src/WasmCore/Compiled.cs
-@@ -166,7 +166,7 @@ namespace WasmCore
+--- a/projects/pocketwasm/src/PocketWasm/Compiled.cs
++++ b/projects/pocketwasm/src/PocketWasm/Compiled.cs
+@@ -166,7 +166,7 @@ namespace PocketWasm
              int was = room,
                  results = f.Type.Results.Length,
                  end = at + Math.Max(f.Type.Params.Length, results);
@@ -332,7 +332,7 @@ index 38ecface..a0e10eac 100644
                  Deep();
  #if !WASM_NO_PAUSE
              long slice = Fuel,
-@@ -240,7 +240,7 @@ namespace WasmCore
+@@ -240,7 +240,7 @@ namespace PocketWasm
          // The registers for so many arguments or results.
          internal long[] Registers(int count)
          {
@@ -341,11 +341,11 @@ index 38ecface..a0e10eac 100644
                  Deep();
              return Stack;
          }
-diff --git a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
+diff --git a/projects/pocketwasm/src/PocketWasm/Compiler.cs b/projects/pocketwasm/src/PocketWasm/Compiler.cs
 index 02298590..d886a825 100644
---- a/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
-+++ b/projects/csharp-wasm-core/src/WasmCore/Compiler.cs
-@@ -80,17 +80,41 @@ namespace WasmCore
+--- a/projects/pocketwasm/src/PocketWasm/Compiler.cs
++++ b/projects/pocketwasm/src/PocketWasm/Compiler.cs
+@@ -80,17 +80,41 @@ namespace PocketWasm
  #if !WASM_NO_EXCEPTIONS
          public bool IsLarge
          {
@@ -389,7 +389,7 @@ index 02298590..d886a825 100644
              home = f.Home;
              module = home.Module;
              b = module.Bytes;
-@@ -117,7 +141,9 @@ namespace WasmCore
+@@ -117,7 +141,9 @@ namespace PocketWasm
              }
              if (all > 50000)
                  Fail.Limit("more than 50,000 variables");
@@ -400,7 +400,7 @@ index 02298590..d886a825 100644
              store.Spend(L);
              if (copies.Length < L)
                  copies = new int[L];
-@@ -336,8 +362,10 @@ namespace WasmCore
+@@ -336,8 +362,10 @@ namespace PocketWasm
                      case Op.LocalGet:
                      case Op.LocalSet:
                      case Op.LocalTee:
@@ -412,7 +412,7 @@ index 02298590..d886a825 100644
                          if (op == Op.LocalGet)
                              Variable(X);
                          else
-@@ -462,24 +490,32 @@ namespace WasmCore
+@@ -462,24 +490,32 @@ namespace PocketWasm
                          break;
                  }
              }
@@ -454,7 +454,7 @@ index 02298590..d886a825 100644
  #endif
  #if !WASM_NO_SIMD
              f.Wide = wide;
-@@ -617,7 +653,7 @@ namespace WasmCore
+@@ -617,7 +653,7 @@ namespace PocketWasm
          {
              if (n == v.Length)
              {
@@ -463,11 +463,11 @@ index 02298590..d886a825 100644
                      Fail.Limit("a function needs too many registers");
                  Array.Resize(ref v, n * 2);
                  Array.Resize(ref next, n * 2);
-diff --git a/projects/csharp-wasm-core/src/WasmCore/Externs.cs b/projects/csharp-wasm-core/src/WasmCore/Externs.cs
+diff --git a/projects/pocketwasm/src/PocketWasm/Externs.cs b/projects/pocketwasm/src/PocketWasm/Externs.cs
 index d13c4c75..0b6327d7 100644
---- a/projects/csharp-wasm-core/src/WasmCore/Externs.cs
-+++ b/projects/csharp-wasm-core/src/WasmCore/Externs.cs
-@@ -66,7 +66,7 @@ namespace WasmCore
+--- a/projects/pocketwasm/src/PocketWasm/Externs.cs
++++ b/projects/pocketwasm/src/PocketWasm/Externs.cs
+@@ -66,7 +66,7 @@ namespace PocketWasm
              End;
  
          // After the first call: the code, how many of its registers are variables, how many it needs, what a call costs.
@@ -476,7 +476,7 @@ index d13c4c75..0b6327d7 100644
          internal int Locals,
              Frame,
              Cost;
-@@ -120,7 +120,7 @@ namespace WasmCore
+@@ -120,7 +120,7 @@ namespace PocketWasm
          {
              Type = type;
              Home = home;
@@ -485,11 +485,11 @@ index d13c4c75..0b6327d7 100644
          }
  
          /// <summary>A call that can stop in the middle, such as at the end of a frame. Nothing runs before <see cref="Execution.Run"/>.</summary>
-diff --git a/projects/csharp-wasm-core/src/WasmCore/Heap.cs b/projects/csharp-wasm-core/src/WasmCore/Heap.cs
+diff --git a/projects/pocketwasm/src/PocketWasm/Heap.cs b/projects/pocketwasm/src/PocketWasm/Heap.cs
 index 8adf3781..85133ae5 100644
---- a/projects/csharp-wasm-core/src/WasmCore/Heap.cs
-+++ b/projects/csharp-wasm-core/src/WasmCore/Heap.cs
-@@ -328,10 +328,8 @@ namespace WasmCore
+--- a/projects/pocketwasm/src/PocketWasm/Heap.cs
++++ b/projects/pocketwasm/src/PocketWasm/Heap.cs
+@@ -328,10 +328,8 @@ namespace PocketWasm
  
          // Runs the instruction before pc and gives how many more belong to it.
          [MethodImpl(MethodImplOptions.NoInlining)]
@@ -501,7 +501,7 @@ index 8adf3781..85133ae5 100644
              int used = fp + f.Frame;
              Instance home = f.Home;
              long[] s = Stack;
-@@ -566,7 +564,7 @@ namespace WasmCore
+@@ -566,7 +564,7 @@ namespace PocketWasm
          internal long Constant(int op, FuncType t, long[] v, long[] high, int n, int k)
          {
              int at = top;
@@ -510,11 +510,11 @@ index 8adf3781..85133ae5 100644
                  Fail.Limit("a constant needs too many registers");
              Array.Copy(v, n, Stack, at, k);
  #if !WASM_NO_SIMD
-diff --git a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
+diff --git a/projects/pocketwasm/src/PocketWasm/Interpreter.cs b/projects/pocketwasm/src/PocketWasm/Interpreter.cs
 index 1dbe0421..e26ff5e4 100644
---- a/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
-+++ b/projects/csharp-wasm-core/src/WasmCore/Interpreter.cs
-@@ -251,7 +251,8 @@ namespace WasmCore
+--- a/projects/pocketwasm/src/PocketWasm/Interpreter.cs
++++ b/projects/pocketwasm/src/PocketWasm/Interpreter.cs
+@@ -251,7 +251,8 @@ namespace PocketWasm
                  fp;
              long[] s = Stack;
              Function f;
@@ -524,7 +524,7 @@ index 1dbe0421..e26ff5e4 100644
              // The words of memory 0.
              var m = NoWords.List;
  
-@@ -268,8 +269,8 @@ namespace WasmCore
+@@ -268,8 +269,8 @@ namespace PocketWasm
  #if WASM_PROFILE
              Count(f, Fuel);
  #endif
@@ -535,7 +535,7 @@ index 1dbe0421..e26ff5e4 100644
              {
                  At(f, 0);
                  Fail.Limit("call stack exhausted");
-@@ -280,6 +281,7 @@ namespace WasmCore
+@@ -280,6 +281,7 @@ namespace PocketWasm
              if (f.Wide)
                  Array.Clear(High(), fp + f.Type.Params.Length, f.Locals - f.Type.Params.Length);
  #endif
@@ -543,7 +543,7 @@ index 1dbe0421..e26ff5e4 100644
              m = f.Home.Main.Words;
              if ((Fuel -= f.Cost) < 0)
              {
-@@ -289,8 +291,8 @@ namespace WasmCore
+@@ -289,8 +291,8 @@ namespace PocketWasm
  
              for (; ; )
              {
@@ -554,7 +554,7 @@ index 1dbe0421..e26ff5e4 100644
                  {
                      case Op.Unreachable:
                          Trap(f, pc, "unreachable");
-@@ -305,33 +307,34 @@ namespace WasmCore
+@@ -305,33 +307,34 @@ namespace PocketWasm
                          }
                          break;
                      case Op.Br:
@@ -602,7 +602,7 @@ index 1dbe0421..e26ff5e4 100644
                          if (depth == bottom)
                          {
                              Fuel -= pc;
-@@ -344,12 +347,13 @@ namespace WasmCore
+@@ -344,12 +347,13 @@ namespace PocketWasm
                          goto Resume;
                          Resume:
                          {
@@ -622,7 +622,7 @@ index 1dbe0421..e26ff5e4 100644
                              m = f.Home.Main.Words;
  #if WASM_PROFILE
                              Count(f, Fuel - pc);
-@@ -357,17 +361,18 @@ namespace WasmCore
+@@ -357,17 +361,18 @@ namespace PocketWasm
                          }
                          break;
  #if !WASM_NO_PAUSE
@@ -645,7 +645,7 @@ index 1dbe0421..e26ff5e4 100644
                          if (to.Host != null)
                          {
                              if (!Called(to, at, f, pc, fp, bottom))
-@@ -392,30 +397,34 @@ namespace WasmCore
+@@ -392,30 +397,34 @@ namespace PocketWasm
                                  At(f, pc);
                                  Fail.Limit("call stack exhausted");
                              }
@@ -689,7 +689,7 @@ index 1dbe0421..e26ff5e4 100644
                          at = fp;
                          if (to.Host == null)
                              goto Enter;
-@@ -440,50 +449,72 @@ namespace WasmCore
+@@ -440,50 +449,72 @@ namespace PocketWasm
                      case Op.Throw:
                      case Op.ThrowRef:
                          {
@@ -779,7 +779,7 @@ index 1dbe0421..e26ff5e4 100644
                          }
                          break;
  
-@@ -492,62 +523,64 @@ namespace WasmCore
+@@ -492,62 +523,64 @@ namespace PocketWasm
                      case 0x2A:
                      case 0x34:
                          {
@@ -856,7 +856,7 @@ index 1dbe0421..e26ff5e4 100644
                                  (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
                              );
                          }
-@@ -555,12 +588,12 @@ namespace WasmCore
+@@ -555,12 +588,12 @@ namespace PocketWasm
                      case 0x2F:
                      case 0x33:
                          {
@@ -871,7 +871,7 @@ index 1dbe0421..e26ff5e4 100644
                                  (e & 3) == 3 ? (int)Memory.Get(m, e, 2) : Memory.At(m, e) >> ((int)e << 3)
                              );
                          }
-@@ -569,10 +602,10 @@ namespace WasmCore
+@@ -569,10 +602,10 @@ namespace PocketWasm
                      case 0x38:
                      case 0x3E:
                          {
@@ -884,7 +884,7 @@ index 1dbe0421..e26ff5e4 100644
                              if ((e & 3) == 0)
                                  Memory.To(m, e) = x;
                              else
-@@ -585,33 +618,33 @@ namespace WasmCore
+@@ -585,33 +618,33 @@ namespace PocketWasm
                      case 0x37:
                      case 0x39:
                          {
@@ -924,7 +924,7 @@ index 1dbe0421..e26ff5e4 100644
                              if (k == 24)
                              {
                                  At(f, pc);
-@@ -623,124 +656,180 @@ namespace WasmCore
+@@ -623,124 +656,180 @@ namespace PocketWasm
                          }
                          break;
  #if !WASM_NO_MEMORIES
@@ -1144,7 +1144,7 @@ index 1dbe0421..e26ff5e4 100644
                          break;
                      // Rare ones, together to save space.
                      case 0x67:
-@@ -785,341 +874,409 @@ namespace WasmCore
+@@ -785,341 +874,409 @@ namespace PocketWasm
                      case 0xB5:
                      case 0xB9:
                      case 0xBA:
@@ -1729,7 +1729,7 @@ index 1dbe0421..e26ff5e4 100644
                      default:
                          pc = Rare(pc, fp, f, m);
                          break;
-@@ -1137,12 +1294,25 @@ namespace WasmCore
+@@ -1137,12 +1294,25 @@ namespace PocketWasm
          int Rare(int pc, int fp, Function f, int[] m)
  #endif
          {
@@ -1758,7 +1758,7 @@ index 1dbe0421..e26ff5e4 100644
  #if !WASM_NO_GC
                  case Op.BrOnCast:
                      if (Is((int)s[fp + i.A], i.B))
-@@ -1204,13 +1374,13 @@ namespace WasmCore
+@@ -1204,13 +1374,13 @@ namespace PocketWasm
                  default:
  #if !WASM_NO_GC
                      if (i.Op >= Op.StructNew && i.Op < Op.FirstSimd)
@@ -1775,11 +1775,11 @@ index 1dbe0421..e26ff5e4 100644
                      }
  #endif
                      Fail.Invalid("an operation that is not known");
-diff --git a/projects/csharp-wasm-core/src/WasmCore/Store.cs b/projects/csharp-wasm-core/src/WasmCore/Store.cs
+diff --git a/projects/pocketwasm/src/PocketWasm/Store.cs b/projects/pocketwasm/src/PocketWasm/Store.cs
 index 8a1d9d81..6a383eec 100644
---- a/projects/csharp-wasm-core/src/WasmCore/Store.cs
-+++ b/projects/csharp-wasm-core/src/WasmCore/Store.cs
-@@ -48,7 +48,7 @@ namespace WasmCore
+--- a/projects/pocketwasm/src/PocketWasm/Store.cs
++++ b/projects/pocketwasm/src/PocketWasm/Store.cs
+@@ -48,7 +48,7 @@ namespace PocketWasm
          {
              this.limits = limits = limits ?? new Limits();
              Fuel = limits.Fuel;
@@ -1788,7 +1788,7 @@ index 8a1d9d81..6a383eec 100644
              frames = new int[limits.Depth * 3 + 3];
              NoMemory = new Memory(this, 0L, 0L);
  #if !WASM_NO_FUNCTION_REFERENCES
-@@ -114,7 +114,7 @@ namespace WasmCore
+@@ -114,7 +114,7 @@ namespace PocketWasm
          {
              if (f.Code == null)
                  return 0;
@@ -1797,7 +1797,7 @@ index 8a1d9d81..6a383eec 100644
  #if !WASM_NO_EXCEPTIONS
              bytes += f.Regions.Length * (long)Region.Bytes;
              f.Regions = null;
-@@ -291,7 +291,7 @@ namespace WasmCore
+@@ -291,7 +291,7 @@ namespace PocketWasm
              if (Functions[f.Address] != f)
                  Fail.Trap("the function belongs to a joined module that is gone");
  #endif
@@ -1806,7 +1806,7 @@ index 8a1d9d81..6a383eec 100644
                  Fail.Limit("call stack exhausted");
              int n = 0;
              for (int i = 0; i < parameters.Length; i++)
-@@ -351,7 +351,7 @@ namespace WasmCore
+@@ -351,7 +351,7 @@ namespace PocketWasm
              }
  #endif
              int end = at + Math.Max(f.Type.Params.Length, f.Type.Results.Length);
@@ -1815,11 +1815,11 @@ index 8a1d9d81..6a383eec 100644
                  Fail.Limit("call stack exhausted");
  #if !WASM_NO_GC
              if (crowded)
-diff --git a/projects/csharp-wasm-core/src/WasmCore/Trace.cs b/projects/csharp-wasm-core/src/WasmCore/Trace.cs
+diff --git a/projects/pocketwasm/src/PocketWasm/Trace.cs b/projects/pocketwasm/src/PocketWasm/Trace.cs
 index 5ab0eba2..6d3e1bde 100644
---- a/projects/csharp-wasm-core/src/WasmCore/Trace.cs
-+++ b/projects/csharp-wasm-core/src/WasmCore/Trace.cs
-@@ -116,9 +116,15 @@ namespace WasmCore
+--- a/projects/pocketwasm/src/PocketWasm/Trace.cs
++++ b/projects/pocketwasm/src/PocketWasm/Trace.cs
+@@ -116,9 +116,15 @@ namespace PocketWasm
          {
              places = new int[code.Length];
              Compile(f);
@@ -1837,10 +1837,10 @@ index 5ab0eba2..6d3e1bde 100644
          }
      }
  
-diff --git a/projects/csharp-wasm-core/src/WasmCore/WasmCore.csproj b/projects/csharp-wasm-core/src/WasmCore/WasmCore.csproj
+diff --git a/projects/pocketwasm/src/PocketWasm/PocketWasm.csproj b/projects/pocketwasm/src/PocketWasm/PocketWasm.csproj
 index fab5dfd8..2c7f85c8 100644
---- a/projects/csharp-wasm-core/src/WasmCore/WasmCore.csproj
-+++ b/projects/csharp-wasm-core/src/WasmCore/WasmCore.csproj
+--- a/projects/pocketwasm/src/PocketWasm/PocketWasm.csproj
++++ b/projects/pocketwasm/src/PocketWasm/PocketWasm.csproj
 @@ -9,6 +9,7 @@
      <!-- Ticks: the parts to take out, as -p:Ticks="WASM_NO_SIMD%3BWASM_NO_RELAXED_SIMD". README.md lists them. -->
      <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>

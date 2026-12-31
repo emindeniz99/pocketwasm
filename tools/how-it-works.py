@@ -5,7 +5,7 @@ import re
 import sys
 
 project = Path(__file__).resolve().parent.parent
-source, page = project / "src/WasmCore", project / "docs/how-it-works.md"
+source, page = project / "src/PocketWasm", project / "docs/how-it-works.md"
 HOUR = 680  # lines that somebody reads in an hour, with care: as much code as 400 lines before the formatter
 # What to read together, in this order, and what to look for.
 ORDER = [

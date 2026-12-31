@@ -1,4 +1,4 @@
-using System; using System.IO; using System.Text; using System.Diagnostics; using WasmCore;
+using System; using System.IO; using System.Text; using System.Diagnostics; using PocketWasm;
 static partial class P {
   static string Sh(Exception e){ string s=e.GetType().Name+": "+e.Message.Split('\n')[0]; return s.Length>230? s.Substring(0,230):s; }
   static void Try(string what, Action a){ try { a(); Console.WriteLine(what+": ok"); } catch(Exception e){ Console.WriteLine(what+": "+Sh(e)); } }

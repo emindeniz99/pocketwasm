@@ -6,12 +6,12 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using EventSample;
+using PocketWasm;
+using PocketWasm.Scripts;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
-using WasmCore.Scripts;
 using Item = EventSample.Item;
-using Module = WasmCore.Module;
+using Module = PocketWasm.Module;
 #if !MONO && !IL2CPP
 using System.Text.Json;
 #endif

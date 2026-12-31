@@ -2,7 +2,7 @@
 # make.sh OUT [TOOL...]: the interface wit/tool.wit, filled in by what the tool of each language makes of it today: js qjs python rust cargo-component go c csharp. Without a name: all.
 # Prints a line for each. What cannot be built is NOT TRIED, with the last lines of its log in OUT/TOOL.txt. The first time brings the tools: npm and pip, 600 MB; csharp another 1 GB.
 set -uo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; mkdir -p "$1"; out="$(cd "$1" && pwd)"; shift; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; T="$cache/languages/tools"; its="$cache/published-tools"; mkdir -p "$its"
+here="$(cd "$(dirname "$0")" && pwd)"; mkdir -p "$1"; out="$(cd "$1" && pwd)"; shift; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; T="$cache/languages/tools"; its="$cache/published-tools"; mkdir -p "$its"
 export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1; sdk="$T/wasi-sdk/wasi-sdk-35.0-x86_64-linux"; bindgen="$T/wit-bindgen/wit-bindgen-0.58.0-x86_64-linux/wit-bindgen"
 export PATH="$PATH:$cache/../tools/cargo/bin"
 js() { local jco="$cache/jco-1.44.0"; [ -d "$jco/node_modules/@bytecodealliance/jco" ] || { mkdir -p "$jco"; echo '{}' > "$jco/package.json"; npm install --prefix "$jco" --silent --no-audit --no-fund @bytecodealliance/jco@1.44.0 @bytecodealliance/componentize-js@0.25.1; }

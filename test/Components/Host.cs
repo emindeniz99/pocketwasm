@@ -3,9 +3,9 @@
 using System;
 using System.Collections;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 #if WASM_CONVERTED
-using WasmCore.Converted;
+using PocketWasm.Converted;
 #endif
 
 static class Host

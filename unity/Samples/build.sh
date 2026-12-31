@@ -4,7 +4,7 @@
 # CHECK=1 writes nothing and fails when a module in the repository is not what comes out. Another clang can make another module of the same source: these are from clang 18.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d)"; trap 'rm -rf "$out"' EXIT; project="$here/../.."
-scripts="${SCRIPTS:-$HOME/.cache/csharp-wasm-core-tests/scripts}"
+scripts="${SCRIPTS:-$HOME/.cache/pocketwasm-tests/scripts}"
 clang -x c --target=wasm32 -Oz -ffreestanding -fno-builtin -nostdlib -Wall -Werror -Wl,--no-entry -Wl,--strip-all -Wl,-z,stack-size=4096 "$here/Orbit/orbit.c.txt" -o "$out/orbit.wasm"
 clang -x c --target=wasm32 -Oz -ffreestanding -fno-builtin -nostdlib -Wall -Werror -Wl,--no-entry -Wl,--strip-all -Wl,-z,stack-size=1024 "$here/Wasi/greeting.c.txt" -o "$out/greeting.wasm"
 "$project/plugins/wasi/build.sh" "$out/wasi.wasm"

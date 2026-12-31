@@ -6,7 +6,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {
@@ -1115,7 +1115,7 @@ static class Program
         Console.SetError(errors);
         Same(
             heard.ToString().Trim(),
-            "WasmCore: the program prints, and nobody listens. Set Write, to (stream, bytes) => { } when that is right",
+            "PocketWasm: the program prints, and nobody listens. Set Write, to (stream, bytes) => { } when that is right",
             "a program that nobody listens to"
         );
 #endif

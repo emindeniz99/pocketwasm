@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   static string Use(Instance i){
     string s=""; foreach(var c in new (string,long[])[]{("sum",new long[0]),("via",new long[]{1,10}),("via",new long[]{2,10}),("via",new long[]{0,10}),("viag",new long[]{10}),("init",new long[0]),("last",new long[0])})

@@ -3,12 +3,12 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
     <LangVersion>9.0</LangVersion>
-    <AssemblyName>WasmCore</AssemblyName>
+    <AssemblyName>PocketWasm</AssemblyName>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <DefineConstants>$(DefineConstants);WASM_GUESTS;WASM_COMPONENTS;$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Inside.cs;../../Safety/Build.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs;../../../src/WasmCore.Components/*.cs" />
+    <Compile Include="Inside.cs;../../Safety/Build.cs;../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs;../../../src/PocketWasm.Components/*.cs" />
     <Compile Include="../../../plugins/components/host/ConvertedComponent.cs" />
   </ItemGroup>
 </Project>

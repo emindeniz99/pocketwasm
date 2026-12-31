@@ -9,6 +9,6 @@
 	</PropertyGroup>
 	<ItemGroup>
 		<Compile Include="../Wasi/Raw.cs" />
-		<ProjectReference Include="../../src/WasmCore.Components/WasmCore.Components.csproj" />
+		<ProjectReference Include="../../src/PocketWasm.Components/PocketWasm.Components.csproj" />
 	</ItemGroup>
 </Project>

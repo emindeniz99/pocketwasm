@@ -1,6 +1,6 @@
 # Attacks on async components
 
-What a component of a stranger can do to a game through functions that answer late, through streams, and through other components. The same tests run after the converter (`plugins/components/join` with `plugins/components/host`) and with the loader (`src/WasmCore.Components`), so each judges the other.
+What a component of a stranger can do to a game through functions that answer late, through streams, and through other components. The same tests run after the converter (`plugins/components/join` with `plugins/components/host`) and with the loader (`src/PocketWasm.Components`), so each judges the other.
 
 ```bash
 test/AttackTasks/run.sh                 # two minutes

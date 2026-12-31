@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh: the sample on .NET. Needs the SDK of .NET 10, node, go, and cargo with the target wasm32-unknown-unknown. WITH_PYTHON=1 builds Python too, some minutes. The Kotlin plugin needs Java, and is left out without it. game.wit, game.d.ts, game.d.lua, the two .kt and the two .pyi are made from Game.cs here; UPDATE=1 writes them anew.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../.."; cache="$HOME/.cache/csharp-wasm-core-tests"; mkdir -p "$cache"; out="$(mktemp -d "$cache/one-game.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; project="$here/../.."; cache="$HOME/.cache/pocketwasm-tests"; mkdir -p "$cache"; out="$(mktemp -d "$cache/one-game.XXXX")"
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 mkdir "$out/files"; dotnet "$out/program/one-game.dll" files "$out/files"
 for one in game.wit game.kt guest.kt game.d.ts game.d.lua game.pyi __builtins__.pyi; do [ -z "${UPDATE:-}" ] || cp "$out/files/$one" "$here/"; diff "$here/$one" "$out/files/$one" || { echo "$one is older than Game.cs: UPDATE=1 $0"; exit 1; }; done

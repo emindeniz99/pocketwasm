@@ -19,7 +19,7 @@ cat > "$work/m.wat" <<'W'
 W
 wasm-tools parse "$work/m.wat" -o "$work/m.wasm"
 cat > "$work/P.cs" <<'C'
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static class P
 {
     static Instance Open(string f, int speed) { var s = new Store(); return new Instance(new Module(File.ReadAllBytes(f)), new Imports().Add("e", "speed", new Global(s, 'i', speed)), s); }
@@ -36,7 +36,7 @@ static class P
     }
 }
 C
-for one in "old=$old" "new=$project"; do n="${one%%=*}"; mkdir "$work/$n"; cp "${one#*=}"/src/WasmCore/*.cs "$work/P.cs" "$work/$n/"
+for one in "old=$old" "new=$project"; do n="${one%%=*}"; mkdir "$work/$n"; cp "${one#*=}"/src/PocketWasm/*.cs "$work/P.cs" "$work/$n/"
   echo '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization></PropertyGroup></Project>' > "$work/$n/p.csproj"
   dotnet build "$work/$n" -c Release -v q -nologo -clp:NoSummary -o "$work/$n-out" > "$work/log" || { grep -m 5 error "$work/log"; exit 1; }; dotnet "$work/$n-out/p.dll" save "$work/m.wasm" "$work/$n.state"; done
 for way in "old old" "old new" "new old" "new new"; do read -r from to <<< "$way"; echo "== $from to $to"; dotnet "$work/$to-out/p.dll" restore "$work/m.wasm" "$work/$from.state"; done

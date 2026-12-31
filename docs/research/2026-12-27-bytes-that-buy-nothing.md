@@ -43,7 +43,7 @@ Both move the registers and frames of a call away and back, each with code of it
 |---|---:|---|
 | The names and values of the 101 constants in `Op` | 1,300 | C# keeps each `const` of a class. Only bare numbers in the source would save them |
 | The component `WasmSavedStart` in a build without saved starts, as Tiny is | 850 | A scene that has it would lose it. It then starts the module each time |
-| `Call` as a struct: each of its 12 methods has a second one in front | 550 | Extension methods would do without, and code that names `WasmCore.Call` in full would break |
+| `Call` as a struct: each of its 12 methods has a second one in front | 550 | Extension methods would do without, and code that names `PocketWasm.Call` in full would break |
 | `Frame` | 500 | Without it a debug build of a phone can run out of stack |
 | The class `NameHash` | 600 | Names of a stranger's module could all fall into one place of a dictionary |
 | The messages | 2,700 | Whoever gets a trap from a phone needs them |
@@ -59,7 +59,7 @@ cd docs/research/scripts/tiny
 ./build.sh none; ./build.sh before "" OTHER_CHECKOUT; ./build.sh now   # a minute and a half each
 python3 gauge.py before now       # what changed, without the jumps of the zipped size
 python3 diff.py before now        # which functions
-dotnet run unused.cs -- ~/.cache/csharp-wasm-core-bench/tiny/now/engine/WasmCore.dll   # what nothing uses
+dotnet run unused.cs -- ~/.cache/pocketwasm-bench/tiny/now/engine/PocketWasm.dll   # what nothing uses
 ```
 
 The programs hold Unity's code: never publish them.

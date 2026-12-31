@@ -13,7 +13,7 @@ In the app `ScriptHost` takes 34 to 35 KB, zipped, once for all three. An engine
 
 Python has [some things to know](script-host.md#python). It also runs [as a program](#lua-or-python-as-a-program), with files in and text out, for a server or a tool: 2.4 MB zipped without what is for debuggers, and its library of 3 to 10 MB. Your scripts are known when you make an event? Then [TypeScript that becomes a module](../tools/scripts/README.md) is smaller and faster. [All languages](languages.md)
 
-`WASM` is your clone of this repository in all commands, as `export WASM=~/csharp-wasm-core`. On Windows take the bash that comes with Git. You need the .NET SDK 10. QuickJS and Lua are under the MIT licence.
+`WASM` is your clone of this repository in all commands, as `export WASM=~/pocketwasm`. On Windows take the bash that comes with Git. You need the .NET SDK 10. QuickJS and Lua are under the MIT licence.
 
 ## Classes of the game, in JavaScript and Lua
 
@@ -35,8 +35,8 @@ The project needs the engine and a source generator, which writes the code for y
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(WASM)/src/WasmCore.Guests/WasmCore.Guests.csproj" />
-    <ProjectReference Include="$(WASM)/src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="$(WASM)/src/PocketWasm.Guests/PocketWasm.Guests.csproj" />
+    <ProjectReference Include="$(WASM)/src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>
 ```
@@ -44,7 +44,7 @@ The project needs the engine and a source generator, which writes the code for y
 Mark what scripts may use. Public members are there for them, and nothing else is:
 
 ```csharp game/Game.cs
-using WasmCore;
+using PocketWasm;
 
 [Guest("game")]
 public sealed partial class Game
@@ -102,7 +102,7 @@ function onHit(who, damage) return (who.hp - damage) .. " left" end
 ```
 
 ```csharp game/Program.cs
-using WasmCore;
+using PocketWasm;
 
 var game = new Game();
 var scripts = new ScriptHost().Add(game);
@@ -147,7 +147,7 @@ not enough gold
 
 ## Lua or Python as a program
 
-Both run as programs for WASI, with the script as a file. A Unity app needs [the tick *Files for programs*](../unity/settings.md#files-of-a-program) for that. `$WASM/test/Languages/run.sh lua python` builds Lua from its source, fetches Python, and leaves `lua.wasm` and `python.wasm` in `~/.cache/csharp-wasm-core-tests/languages/out`, and `wasi.wasm`, [the plugin for files](../plugins/wasi/README.md), one folder above. The file system is [plugins/files/files.wasm](../plugins/files/README.md).
+Both run as programs for WASI, with the script as a file. A Unity app needs [the tick *Files for programs*](../unity/settings.md#files-of-a-program) for that. `$WASM/test/Languages/run.sh lua python` builds Lua from its source, fetches Python, and leaves `lua.wasm` and `python.wasm` in `~/.cache/pocketwasm-tests/languages/out`, and `wasi.wasm`, [the plugin for files](../plugins/wasi/README.md), one folder above. The file system is [plugins/files/files.wasm](../plugins/files/README.md).
 
 ```csharp
 var services = new Services { Files = new Module(filesFile), Folder = folder, MaxBytes = 64 << 20, Arguments = new[] { "lua", "/hello.lua", "Ada" }, Write = (stream, bytes) => Show(bytes) };

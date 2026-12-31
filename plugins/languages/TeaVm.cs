@@ -5,12 +5,12 @@ using System.Text;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Languages
+namespace PocketWasm.Languages
 {
     /// <summary>
     /// What Java programs want that TeaVM 0.17 made for its target WEBASSEMBLY_GC: time, lines to print, the texts of JsStrings.cs, and the few objects of JavaScript that main needs. The program can export functions with @Export and import some with @Import(module, name).

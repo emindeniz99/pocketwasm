@@ -1,9 +1,9 @@
 // The component for Unity with a server that is behind, a CDN that has an old file, a test server and a player who edits files: unity FOLDER KNOWN. Works in the current folder.
 using System;
 using System.IO;
+using PocketWasm;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
 
 static class Program
 {

@@ -154,7 +154,7 @@ if __name__ == "__main__":
     PATH = os.path.join(o.folder, "tiny.json")
     here_ = os.path.dirname(os.path.abspath(__file__))
     out = os.path.join(o.folder, "trust")
-    subprocess.run(["dotnet", "build", here_ + "/trust", "-c", "Release", "-v", "q", "-nologo", "-clp:ErrorsOnly;NoSummary", "-p:Core=" + os.path.abspath(o.folder) + "/tiny/WasmCore.dll", "-o", out], check=True)
+    subprocess.run(["dotnet", "build", here_ + "/trust", "-c", "Release", "-v", "q", "-nologo", "-clp:ErrorsOnly;NoSummary", "-p:Core=" + os.path.abspath(o.folder) + "/tiny/PocketWasm.dll", "-o", out], check=True)
     first = len(OPS) * 24
     numbers = list(range(first)) + [first + o.seed * 10000000 + k for k in range(o.count)]
     lines = []

@@ -1,7 +1,7 @@
 // The game whose plugin and scripts get a new version while they are in use.
 using System.Collections.Generic;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 [Guest]
 public partial class Hero

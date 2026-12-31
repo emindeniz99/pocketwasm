@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   static byte[] W(string n){ return File.ReadAllBytes(System.IO.Path.Combine(Environment.GetEnvironmentVariable("REVIEW")??".",n+".wasm")); }
   static void Put(byte[] b,int at,int x){ BitConverter.GetBytes(x).CopyTo(b,at); }

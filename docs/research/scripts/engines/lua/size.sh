@@ -29,7 +29,7 @@ done
 # Lua as a module needs exceptions and nothing else of the parts.
 library "$work/ours" "WASM_GUESTS;WASM_NO_GUEST_PLUGINS;WASM_NO_GC;WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_TAIL_CALLS;WASM_NO_MEMORIES;WASM_NO_SERVICES;WASM_NO_JOIN;WASM_NO_STACKS;WASM_NO_PAUSE;WASM_NO_LOADER;WASM_NO_SAVED_START;WASM_NO_WASI"
 cat > "$work/ours.cs" <<'CS'
-using WasmCore;
+using PocketWasm;
 [Guest("b")] public sealed partial class B { public int Add(int a, int b) { return a + b; } }
 static class A { static void Main(string[] a) { var s = new ScriptHost().Give(new B()); var i = new Instance(new Module(System.IO.File.ReadAllBytes(a[0])), s.AddTo(new Imports())); i.Call("_initialize"); s.First(i); System.Console.WriteLine(s.Run("return b.add(1, 2)")); } }
 CS

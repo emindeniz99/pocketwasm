@@ -3,7 +3,7 @@
 import hashlib, io, json, os, sys, tarfile, urllib.request
 
 here = os.path.dirname(os.path.abspath(__file__))
-folder = os.path.join(os.environ.get("TESTS", os.path.expanduser("~/.cache/csharp-wasm-core-tests")), "published")
+folder = os.path.join(os.environ.get("TESTS", os.path.expanduser("~/.cache/pocketwasm-tests")), "published")
 os.makedirs(folder, exist_ok=True)
 
 

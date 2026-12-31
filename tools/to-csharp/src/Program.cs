@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 // to-csharp MODULE.wasm OUT.cs [-class NAME] [-when SYMBOLS] [-only LIST | -profile FILE [-share PERCENT]]     LIST: a file with numbers of functions, or 12,40-50
 // to-csharp -many FOLDER OUT [SEED]                          for the tests: every module of a folder, and a class Attached that finds the right one. SEED: only about half of the functions
@@ -68,7 +68,7 @@ try
     }
     var watch = Stopwatch.StartNew();
     var writer = new Writer(new Module(File.ReadAllBytes(args[0])), name, only);
-    string text = writer.Write("WasmCore", when);
+    string text = writer.Write("PocketWasm", when);
     File.WriteAllText(args[1], text);
     Console.WriteLine(
         $"{writer.Written} functions, {writer.Bytes} bytes of code: {text.Length} characters of C# in {watch.Elapsed.TotalSeconds:F1} s"
@@ -140,7 +140,7 @@ static int Many(string folder, string to, int seed)
                     .Where(i => (uint)HashCode(seen.Count, i, seed) % 2 == 0)
                     .ToHashSet()
         );
-        string text = writer.Write("WasmCore");
+        string text = writer.Write("PocketWasm");
         functions += writer.Written;
         left += writer.Left.Count;
         if (writer.Written == 0)
@@ -150,7 +150,7 @@ static int Many(string folder, string to, int seed)
     }
     File.WriteAllText(
         Path.Combine(to, "Attached.cs"),
-        "namespace WasmCore\n{\n\tstatic class Attached\n\t{\n\t\tpublic static void To(Module module)\n\t\t{\n\t\t\tswitch (Compiled.Mark(module.Bytes))\n\t\t\t{\n"
+        "namespace PocketWasm\n{\n\tstatic class Attached\n\t{\n\t\tpublic static void To(Module module)\n\t\t{\n\t\t\tswitch (Compiled.Mark(module.Bytes))\n\t\t\t{\n"
             + cases
             + "\t\t\t}\n\t\t}\n\t}\n}\n"
     );

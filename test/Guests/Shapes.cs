@@ -4,7 +4,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 using static Tests.Checks;
 
 namespace Tests
@@ -67,7 +67,7 @@ namespace Tests
                 new Wasi().AddTo(imports, both[i % 2]);
 #endif
 #if !WASM_NO_LOWERED && !WASM_NO_PIECES
-                WasmCore.Lowered.AddTo(imports);
+                PocketWasm.Lowered.AddTo(imports);
 #endif
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 new Instance(both[i % 2], imports);

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # build.sh: builds the program for .NET and prints its folder. CORE: the project whose core is attacked, such as another checkout; this one without it. TICKS: the parts of the core, all of them without it. SRC: a folder with the C# of the core instead of CORE's src.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; core="$(cd "${CORE:-$here/../..}" && pwd)"; src="${SRC:-$core/src/WasmCore}"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; core="$(cd "${CORE:-$here/../..}" && pwd)"; src="${SRC:-$core/src/PocketWasm}"
 ticks="${TICKS-WASM_SIGNATURES}"
 name=attack; [ -z "${CORE:-}${SRC:-}${TICKS+x}" ] || name="attack-$(echo "$core $src $ticks" | sha256sum | cut -c1-10)"
 cache="${ATTACK:-$cache}"; mkdir -p "$cache/bin" "$cache/projects/$name"; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1

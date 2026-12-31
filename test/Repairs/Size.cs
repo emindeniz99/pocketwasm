@@ -1,7 +1,7 @@
 // A game with a script engine. UNMARKED: without samples/repairs/Repairs.cs. size.sh measures what the marks add.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 #if !UNMARKED
 using LiveGame;
 #endif

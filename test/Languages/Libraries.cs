@@ -2,8 +2,8 @@
 using System;
 using System.IO;
 using System.Text;
-using WasmCore;
-using WasmCore.Languages;
+using PocketWasm;
+using PocketWasm.Languages;
 
 static class Libraries
 {

@@ -1,8 +1,8 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
-docs/ask-for-a-review.md | Read projects/csharp-wasm-core/docs/ask-for-a-review.md | a text to paste, for a reviewer from outside
+docs/ask-for-a-review.md | Read projects/pocketwasm/docs/ask-for-a-review.md | a text to paste, for a reviewer from outside
 docs/ask-for-a-review.md | curl -fsSL https://dot.net/v1/dotnet-install.sh | writes into /usr/local; its two downloads were tried by hand on 2026-12-29
 docs/ask-for-a-review.md | You review an engine | a text to paste, for a reviewer from outside
-docs/ask-for-a-review.md | Read src/WasmCore of this engine again | the second text to paste, for simpler code
+docs/ask-for-a-review.md | Read src/PocketWasm of this engine again | the second text to paste, for simpler code
 docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program that way
 docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.sh takes it from the page and plays it with both engines
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
@@ -18,7 +18,7 @@ docs/net.md | <ProjectReference | nobody runs it: a person built a project with 
 docs/rust-plugin.md | CARGO_PROFILE_RELEASE_DEBUG=1 | the place depends on the version of Rust. Tried by hand on 2026-12-26
 docs/scripts.md | var services = new Services | test/Languages/run.sh lua python runs both with the same calls, and needs 1 GB of tools
 README.md | 2. The same plugin never ends | a part of what samples/try says, and its times differ on each machine
-plugins/components/join/README.md | using WasmCore; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
+plugins/components/join/README.md | using PocketWasm; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
 plugins/components/join/README.md | var store = new Store(); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls
 tools/scripts/README.md | node build.mjs ../../samples | samples/scripts/run.sh runs both

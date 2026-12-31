@@ -2,7 +2,7 @@
 # run.sh: attacks on the bindings for guests, against known.txt. Two minutes. Only the first time it brings its tools: wasi-sdk, wasm-tools, wit-bindgen, TypeScript and LuaLS, each by its hash (test/Guests). Prints the folder with the modules, for il2cpp.sh and mono.sh.
 # ONLY: names, files, plug, js, lua, python or checked. TALK=1: names also says what the generator said of each case.
 set -uo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; out="$cache/attack-guests"; mkdir -p "$out/modules" "$out/rust/src"; code=0; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; out="$cache/attack-guests"; mkdir -p "$out/modules" "$out/rust/src"; code=0; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 . "$core/plugins/guests/tools.sh"; export WASI WASM_TOOLS WIT_BINDGEN TSC="$tools/tools/typescript/package/lib/tsc.js" LUALS="$tools/tools/luals/bin/lua-language-server" PYRIGHT="$tools/tools/pyright/package/index.js"
 { [ -f "$TSC" ] && [ -f "$LUALS" ] && [ -f "$PYRIGHT" ]; } || "$here/../Guests/types/run.sh" >&2 || exit 1
 want() { [ -z "${ONLY:-}" ] || [ "$ONLY" = "$1" ]; }

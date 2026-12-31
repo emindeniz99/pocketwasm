@@ -1,10 +1,10 @@
-// The counter that src/WasmCore/Counter.cs writes into modules for a browser, looked at without a browser: the interpreter runs the result, and it can count for itself.
+// The counter that src/PocketWasm/Counter.cs writes into modules for a browser, looked at without a browser: the interpreter runs the result, and it can count for itself.
 // browser [-damage SEED COUNT] FILE-OR-FOLDER...: .wasm, or what test/Random writes. Of each module that the counter takes:
 //   1. The result and the glue are valid modules.
 //   2. Whatever is called, it ends after so many steps of the interpreter as its counter allows, and a fixed number of times more. This is what may never be wrong: a browser cannot stop a module.
 //   3. What it takes of memory and tables is what its second counter says, and never more than that allows.
 //   4. It does what the module did before: results, traps, memory, variables with a name, calls of C#.
-// All calls go through the glue of src/WasmCore/Glue.cs, which the interpreter runs too: only the browser and its JavaScript are missing here.
+// All calls go through the glue of src/PocketWasm/Glue.cs, which the interpreter runs too: only the browser and its JavaScript are missing here.
 // browser -write FILE OUT: only writes the counter into it, to look at.
 // -damage: COUNT damaged ones of them, without the validator before the counter. A result that is valid still has to stop.
 // test/Browser/attacks: modules with the export "attack" have to use up their steps, and those with "refused" may not be taken.
@@ -12,7 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {
@@ -345,7 +345,7 @@ static class Program
             {
                 arguments[i] = again == 0 ? i + 1 : Edges[random.Next(Edges.Length)];
                 // The core refuses more than a type has room for.
-                if (type.Params[i] == WasmCore.Type.I32 || type.Params[i] == WasmCore.Type.F32)
+                if (type.Params[i] == PocketWasm.Type.I32 || type.Params[i] == PocketWasm.Type.F32)
                     arguments[i] = (int)arguments[i];
             }
             bool attack =

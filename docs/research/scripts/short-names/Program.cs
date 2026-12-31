@@ -41,7 +41,7 @@ static class Program
 		}
 		n = 0;
 		foreach (var t in All(module.Types).ToList())
-			if (!Seen(t) && t.Name != "<Module>" && !t.Name.Contains("`")) { letters += t.Name.Length; t.Name = Next(); if (!t.IsNested) t.Namespace = "WasmCore"; types++; }
+			if (!Seen(t) && t.Name != "<Module>" && !t.Name.Contains("`")) { letters += t.Name.Length; t.Name = Next(); if (!t.IsNested) t.Namespace = "PocketWasm"; types++; }
 		module.Write(a[1]);
 		Console.WriteLine(types + " types, " + methods + " methods, " + fields + " fields, " + parameters + " parameters, " + letters + " letters");
 	}

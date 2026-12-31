@@ -1,5 +1,5 @@
 // Kit.All: the console after the import, each sample played with Full, then Tiny by the page's own Apply, and played again. Kit.Set, Kit.Build: one start each.
-using System; using System.Collections; using System.Collections.Generic; using System.IO; using System.Linq; using System.Reflection; using UnityEditor; using UnityEditor.Build; using UnityEditor.SceneManagement; using UnityEngine; using WasmCore;
+using System; using System.Collections; using System.Collections.Generic; using System.IO; using System.Linq; using System.Reflection; using UnityEditor; using UnityEditor.Build; using UnityEditor.SceneManagement; using UnityEngine; using PocketWasm;
 [InitializeOnLoad] public static class Kit {
  const BindingFlags F = BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance; static IEnumerator run; static double wake; static int seen;
  static Kit() { if (Phase != "") EditorApplication.update += Step; }
@@ -16,7 +16,7 @@ using System; using System.Collections; using System.Collections.Generic; using 
   int n = (int)t.GetMethod("StartGettingEntries", F).Invoke(null, null); for (int i = 0; i < n; i++) { t.GetMethod("GetEntryInternal", F).Invoke(null, new object[] { i, one }); all.Add((string)e.GetField("message", F).GetValue(one)); } t.GetMethod("EndGettingEntries", F).Invoke(null, null); return all; }
  static void Clear() { typeof(EditorWindow).Assembly.GetType("UnityEditor.LogEntries").GetMethod("Clear", F).Invoke(null, null); }
  static void Console_() { int n = 0; foreach (string m in Entries()) if (!m.StartsWith("NEW")) { n++; Say("   Console: " + string.Join(" / ", m.Split('\n').Take(2).ToArray())); } Say("   entries in the Console: " + n); }
- static Type W(string n) { return AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "WasmCore.Editor").GetType("WasmCore.Editor." + n); }
+ static Type W(string n) { return AppDomain.CurrentDomain.GetAssemblies().First(a => a.GetName().Name == "PocketWasm.Editor").GetType("PocketWasm.Editor." + n); }
  static void Choose(bool tiny) { foreach (object p in (Array)W("WasmSettings").GetField("Parts", F).GetValue(null)) { Type t = p.GetType(); if (!(bool)t.GetField("IsExtra", F).GetValue(p)) W("WasmSettings").GetMethod("Tick", F).Invoke(null, new[] { p, (object)(!tiny || (bool)t.GetField("InTiny", F).GetValue(p)) }); } W("WasmSettings").GetMethod("Apply", F).Invoke(null, null);
   foreach (var n in new[] { NamedBuildTarget.Android, NamedBuildTarget.iOS }) { PlayerSettings.GetScriptingDefineSymbols(n, out string[] s); Say("symbols " + n.TargetName + ": " + (s.Length == 0 ? "none" : string.Join(";", s))); } }
  static readonly string[] Names = { "event", "event-again", "orbit", "offer", "wasi", "javascript" };

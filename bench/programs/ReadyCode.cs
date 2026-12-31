@@ -8,7 +8,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 
-namespace WasmCore
+namespace PocketWasm
 {
     public static class ReadyCode
     {

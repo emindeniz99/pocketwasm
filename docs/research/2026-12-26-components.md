@@ -6,7 +6,7 @@
 - **(b) A loader in C#** behind the define `WASM_COMPONENTS`, off unless asked for.
 - **(c) The loader as a plugin** in WebAssembly.
 
-**Decision: (b), and WASI as plugins on top of it.** Nothing of the core changed, so the folders `src/WasmCore.Components` and `plugins/components` can be deleted again without a trace in it.
+**Decision: (b), and WASI as plugins on top of it.** Nothing of the core changed, so the folders `src/PocketWasm.Components` and `plugins/components` can be deleted again without a trace in it.
 
 ## Why
 

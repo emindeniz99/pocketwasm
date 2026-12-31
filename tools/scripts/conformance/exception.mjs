@@ -1,6 +1,6 @@
-// The smallest example of the fault that cost most of JZ's tests on WasmCore: an exception that crossed a function of the host was not caught by the module behind it.
+// The smallest example of the fault that cost most of JZ's tests on PocketWasm: an exception that crossed a function of the host was not caught by the module behind it.
 //   node exception.mjs                                       V8: caught 1, caught 1
-//   ADDON=$(./build.sh) node --import ./webassembly.mjs exception.mjs   WasmCore: the same, since the repair
+//   ADDON=$(./build.sh) node --import ./webassembly.mjs exception.mjs   PocketWasm: the same, since the repair
 import { createRequire } from 'node:module'
 import { pathToFileURL } from 'node:url'
 const { compile } = await import(pathToFileURL(createRequire(createRequire(import.meta.url).resolve('jz')).resolve('watr')).href)

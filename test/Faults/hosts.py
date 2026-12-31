@@ -14,7 +14,7 @@ import tempfile
 project = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find  # noqa: E402
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 built, work, words = cache / "languages/out", cache / "languages/work", project / "test/Languages/programs"
 
 
@@ -76,7 +76,7 @@ def notice(fault, folder):
     name, file, old, new = fault
     if (file or name).startswith("unity"):
         return notice_unity(fault, folder)
-    kind = "components" if file == "WasmCore/WasiHttp.cs" else file.split("/")[0] if file else fault[0]
+    kind = "components" if file == "PocketWasm/WasiHttp.cs" else file.split("/")[0] if file else fault[0]
     if file.endswith(("WasiKeyValue.cs", "WasiLogging.cs", "WasiConfig.cs")):
         kind = "more"
     copy = Path(tempfile.mkdtemp(dir=folder))

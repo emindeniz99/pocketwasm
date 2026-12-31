@@ -2,7 +2,7 @@
 # run.sh [COUNT | time]: calls of a module that stand still and go on in any order (Stacks.cs): COUNT turns of 64 tasks in random order, whole and in slices of 1,000, 7 and 1 steps, against what C# computes, then mistakes and attacks, and stacks that live as long as an object. proposal.sh runs the tests of the stack switching proposal.
 # time: how long a resume and a suspend take. FILL=1: only makes the module and prints its name. TICKS: the parts; lines that end with ";; objects", ";; exceptions" or ";; tail" go with those parts. Needs wasm-tools.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/stacks.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/stacks.XXXX")"
 command -v wasm-tools > /dev/null || PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 leave='no such line'; [[ "${TICKS:-}" != *WASM_NO_GC* ]] || leave="$leave|objects"; [[ "${TICKS:-}" != *WASM_NO_EXCEPTIONS* ]] || leave="$leave|exceptions"; [[ "${TICKS:-}" != *WASM_NO_TAIL_CALLS* ]] || leave="$leave|tail"
 # Without vectors a number of 64 bits takes their place.

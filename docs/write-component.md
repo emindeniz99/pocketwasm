@@ -11,7 +11,7 @@ A shop as a plugin, in Rust, C, JavaScript and C#, from an empty folder to a cal
 
 ## The tools
 
-`WASM` is your clone of this repository, as `export WASM=~/csharp-wasm-core`. Publishing needs Node 18, and the game in this page the SDK of .NET 10. For the plugin you need the line of its language:
+`WASM` is your clone of this repository, as `export WASM=~/pocketwasm`. Publishing needs Node 18, and the game in this page the SDK of .NET 10. For the plugin you need the line of its language:
 
 | | Install | Linux | Windows | Mac |
 |---|---|---|---|---|
@@ -225,13 +225,13 @@ A whole game for .NET. In Unity the two files go below `Assets` in the same way.
 
 ```sh run
 dotnet new console -o shop-game
-dotnet add shop-game reference $WASM/src/WasmCore/WasmCore.csproj
+dotnet add shop-game reference $WASM/src/PocketWasm/PocketWasm.csproj
 cp $WASM/plugins/components/host/ConvertedComponent.cs shop-game
 ```
 
 ```csharp shop-game/Program.cs
-using WasmCore;
-using WasmCore.Converted;
+using PocketWasm;
+using PocketWasm.Converted;
 
 var prices = new Dictionary<string, uint> { ["sword"] = 23 };
 var game = new ComponentImports()

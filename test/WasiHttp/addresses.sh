@@ -2,7 +2,7 @@
 # addresses.sh PROGRAM FOLDER [COUNT]: what WasiHttp.cs lets out has the same server for each parser that a game may have: .NET, the C# of UnityWebRequest when bench/unity.sh brought it, curl, a browser (Node has the same rules, https://url.spec.whatwg.org), and Java, whose network Android has. A parser may refuse an address. PROGRAM: wasihttp.dll.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; o="$2"; code=0; not=""
-dotnet "$1" addresses "$o/addresses.txt" "${3:-5000}" "${UNITY:-${BENCH:-$HOME/.cache/csharp-wasm-core-bench}/unity}" || code=1
+dotnet "$1" addresses "$o/addresses.txt" "${3:-5000}" "${UNITY:-${BENCH:-$HOME/.cache/pocketwasm-bench}/unity}" || code=1
 # Each parser writes a line for each address: the host and the port, or "refused".
 node -e '
   for (const line of require("fs").readFileSync(process.argv[1], "utf8").split("\n").filter(x => x)) {

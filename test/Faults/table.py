@@ -28,19 +28,19 @@ from find_code import find  # noqa: E402
 
 # Its sources, its lists of faults, and its parts: a name and the command.
 GROUPS = {
-    "host": (["samples/scripts/host/Event*.cs", "samples/scripts/host/Unity*.cs", "samples/scripts/host/DemoGame.cs", "src/WasmCore/Loader.cs", "src/WasmCore/TwoPlaces.cs", "src/WasmCore/KeptFile.cs"], ["test/World/faults.txt", "test/Faults/faults-events.txt"], {
+    "host": (["samples/scripts/host/Event*.cs", "samples/scripts/host/Unity*.cs", "samples/scripts/host/DemoGame.cs", "src/PocketWasm/Loader.cs", "src/PocketWasm/TwoPlaces.cs", "src/PocketWasm/KeptFile.cs"], ["test/World/faults.txt", "test/Faults/faults-events.txt"], {
         "host": "samples/scripts/host/run.sh", "around": "PARTS='loader host unity scripts' test/AttackAround/run.sh", "order": "test/AttackOrder/run.sh", "blocks": "test/AttackBlocks/run.sh", "live-game": "samples/live-game/run.sh", "way": "test/AttackWay/run.sh", "world": "test/World/run.sh 14400",
         **{x: "ONLY=%s test/AttackGuests2/run.sh" % x for x in ("money", "release", "week")}, "month": "test/Month/run.sh"}),
-    "guests": (["src/WasmCore.Guests/*.cs", "src/WasmCore.Guests/Generator/*.cs"], ["test/Faults/faults-guests.txt"], {
+    "guests": (["src/PocketWasm.Guests/*.cs", "src/PocketWasm.Guests/Generator/*.cs"], ["test/Faults/faults-guests.txt"], {
         "guests": "test/Guests/run.sh", "attack": "test/AttackGuests/run.sh", **{x: "ONLY=%s test/AttackGuests2/run.sh" % x for x in "names files plug js lua component scene two update joined accident partners week release money crowd many chaos".split()}}),
-    "components": (["src/WasmCore.Components/*.cs", "plugins/components/host/Conv*.cs", "plugins/components/host/Component*.cs", "plugins/components/join/*.[ch]"], ["test/Faults/faults-components.txt", "test/Faults/faults-converter.txt"], {
+    "components": (["src/PocketWasm.Components/*.cs", "plugins/components/host/Conv*.cs", "plugins/components/host/Component*.cs", "plugins/components/join/*.[ch]"], ["test/Faults/faults-components.txt", "test/Faults/faults-converter.txt"], {
         "components": "test/Components/run.sh", "programs": "test/ComponentPrograms/run.sh", "converter": "test/ComponentConverter/run.sh", "tasks": "test/AttackTasks/run.sh", "attack": "ONLY=comp PARTS=comp test/AttackAround/run.sh", "converter-tasks": "test/ComponentConverter/tasks.sh", "join": "test/AttackJoin/run.sh", "http": "test/WasiHttp/run.sh", "more": "test/WasiMore/run.sh"}),
 }
 if len(sys.argv) < 2 or sys.argv[1] not in GROUPS:
     sys.exit(__doc__)
 group = sys.argv[1]
 sources, lists, parts = GROUPS[group]
-cache = Path(os.environ.get("TESTS", Path.home() / ".cache/csharp-wasm-core-tests"))
+cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
 home = cache / "table"
 home.mkdir(parents=True, exist_ok=True)
 results = home / (group + ".jsonl")

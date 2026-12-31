@@ -4,12 +4,12 @@ using System.Text;
 
 #nullable disable
 #if UNITY_5_3_OR_NEWER
-// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.
+// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.NullChecks, true)]
 [assembly: Unity.IL2CPP.CompilerServices.Il2CppSetOption(Unity.IL2CPP.CompilerServices.Option.ArrayBoundsChecks, true)]
 #endif
 
-namespace WasmCore.Languages
+namespace PocketWasm.Languages
 {
     /// <summary>
     /// Loads libraries for a running program of C, C++ or Rust: modules that clang and Emscripten make with -shared or SIDE_MODULE, which work in the memory, the table and with the functions of the program. "Dynamic linking" of github.com/WebAssembly/tool-conventions, sections dylink.0 and the older dylink.

@@ -16,7 +16,7 @@ if [ $# -eq 0 ]; then v="$(with VALIDATOR)"
 fi
 measure() { # TICKS, empty: the columns of size_of
   local dll ticks="${1%@*}" from=""; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; [[ "$1" != *@* ]] || from="${1#*@}"
-  if [ -n "${2:-}" ]; then csc "$dll" -target:library "-out:$dll/WasmCore.dll" "${EMPTY:-$bench/programs/Empty.cs}"
+  if [ -n "${2:-}" ]; then csc "$dll" -target:library "-out:$dll/PocketWasm.dll" "${EMPTY:-$bench/programs/Empty.cs}"
   elif [ -n "$from" ]; then (project="$(cd "$from" && pwd)"; library "$dll" "$ticks"); else library "$dll" "$ticks"; fi
   # The program itself only knows these three, so the other lines share one empty program.
   { echo "-define:NONE;$(tr ';' '\n' <<< "$ticks" | grep -E 'WASI|LOADER|PAUSE|JOIN|SERVICES|SIGNATURES|SNAPSHOT|SAVED_START|TRACES|STACKS|COMPONENTS|LOWERED' | tr '\n' ';')"; echo "${MAIN:-$bench/programs/Size.cs}"; } > "$dll/main.rsp"

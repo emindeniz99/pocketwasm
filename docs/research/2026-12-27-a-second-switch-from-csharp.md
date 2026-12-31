@@ -72,7 +72,7 @@ Counted by [jumps.sh](2026-12-27-a-second-switch-from-csharp/jumps.sh) with qemu
 | Bytes, High, `-O3` / `-Os` | +626 / +1,114 | +249 / +972 | -82 / +78 | +325 / +1,702 |
 | Bytes, Minimal, `-O3` / `-Os` | +705 / +320 | +588 / +409 | +166 / -108 | +326 / +1,559 |
 | `Store.Run` in IL, 9,553 bytes today | 26,059 | 10,738 | 10,137 | 42,405 |
-| clang for `WasmCore.cpp`, 1.3 s today | 1.6 s | 1.2 s | 1.2 s | 1.9 s |
+| clang for `PocketWasm.cpp`, 1.3 s today | 1.6 s | 1.2 s | 1.2 s | 1.9 s |
 
 - **x64 loses** because clang already writes the jump behind each cell there. A copy only adds code.
 - **.NET 10** has a limit from which on it no longer optimizes a method, 60,000 bytes of IL if nobody changed it; that number was not checked here. The times show that sixteen copies are below.

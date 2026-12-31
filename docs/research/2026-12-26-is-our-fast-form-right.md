@@ -267,7 +267,7 @@ The app [unity/Trial](../../unity/Trial) has a new part, `ready-code`, with the 
 ```sh
 ONLY="speed ready-code" unity/Trial/make.sh ~/wasm-trial/now
 docs/research/2026-12-26-is-our-fast-form-right/trial.sh ~/wasm-trial/copy
-ONLY="speed ready-code" ~/wasm-trial/copy/projects/csharp-wasm-core/unity/Trial/make.sh ~/wasm-trial/cells
+ONLY="speed ready-code" ~/wasm-trial/copy/projects/pocketwasm/unity/Trial/make.sh ~/wasm-trial/cells
 for one in now cells; do SERIAL=... unity/Trial/run.sh android ~/wasm-trial/$one ~/wasm-trial/moto-$one; done
 ```
 

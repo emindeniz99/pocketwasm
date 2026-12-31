@@ -1,5 +1,5 @@
 {
-  "name": "com.emindeniz99.csharp-wasm-core",
+  "name": "com.emindeniz99.pocketwasm",
   "version": "0.1.0",
   "displayName": "WebAssembly",
   "description": "Runs WebAssembly modules in managed code only: Mono and IL2CPP, with limits on steps and memory.",

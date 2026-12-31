@@ -42,8 +42,8 @@ Publish again after you update this project: the C# files and the converter belo
 Set the define `WASM_SIGNATURES`. `publicKey` is what `new-key` printed.
 
 ```csharp
-using WasmCore;
-using WasmCore.Converted;
+using PocketWasm;
+using PocketWasm.Converted;
 
 var loader = new Loader(Application.persistentDataPath, Signature.Of(publicKey));
 byte[] file = null;

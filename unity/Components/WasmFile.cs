@@ -1,9 +1,9 @@
 using System;
 using UnityEngine;
 
-[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("WasmCore.Editor")]
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("PocketWasm.Editor")]
 
-namespace WasmCore
+namespace PocketWasm
 {
     /// <summary>A .wasm file of the project, as an asset.</summary>
     public sealed class WasmFile : ScriptableObject

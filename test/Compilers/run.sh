@@ -3,9 +3,9 @@
 #   lines: a program of AssemblyScript that traps, and tools/where.mjs has to name the lines.
 #   jz: the compiler JZ, compiled by itself to a module of 41 MB without garbage collection, compiles five scripts, as in V8. The first time takes 20 minutes.
 #   js2: five scripts, against Node. test262: COUNT random official tests of JavaScript, compiled and judged by js2's own runner, their modules against V8; some 5 seconds for each on one core. Tests of Temporal need a module that js2 makes in minutes and that is not here, so they fail.
-# The first time downloads the compilers: js2 (npm; for test262 its repository, 450 MB), Kotlin (npm, 100 MB, needs Java), Dart (270 MB). They stay in ~/.cache/csharp-wasm-core-tests/compilers.
+# The first time downloads the compilers: js2 (npm; for test262 its repository, 450 MB), Kotlin (npm, 100 MB, needs Java), Dart (270 MB). They stay in ~/.cache/pocketwasm-tests/compilers.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/compilers"; mkdir -p "$cache"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/compilers"; mkdir -p "$cache"
 JS2=0.71.0 JS2_COMMIT=d2ee0c1967c2bef5b6b8b8e36ce2c0c9ff3806f2 KOTLIN=2.5.0 DART=3.14.5 AS=0.28.21 JZ=6087703
 [ $# -gt 0 ] || set -- js2 kotlin dart
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary '-p:Ticks="WASM_SIGNATURES"' -o "$cache/bin" > "$cache/build.txt" || { grep -m 10 error "$cache/build.txt" | sort -u; exit 1; }

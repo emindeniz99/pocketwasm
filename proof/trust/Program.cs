@@ -2,7 +2,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
-using WasmCore;
+using PocketWasm;
 
 FieldInfo code = typeof(Function).GetField("Code", BindingFlags.Instance | BindingFlags.NonPublic);
 for (string line; (line = Console.ReadLine()) != null; )
@@ -13,7 +13,7 @@ for (string line; (line = Console.ReadLine()) != null; )
     try
     {
         var i = new Instance(
-            new WasmCore.Module(Convert.FromHexString(w[0])),
+            new PocketWasm.Module(Convert.FromHexString(w[0])),
             null,
             new Store(new Limits { Fuel = 1000000 })
         );

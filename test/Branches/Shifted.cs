@@ -1,7 +1,7 @@
 // Programs at random with six variables, once as they are and once behind thousands of others: the window of the registers, 12 bits of a cell, ends in the middle of them. Both give the same.
 using System;
 using System.Collections.Generic;
-using WasmCore;
+using PocketWasm;
 using static Build;
 
 sealed class Shifted

@@ -54,7 +54,7 @@ An hour for each target, one process. Most inputs are no whole module or file an
 
 ## A device without memory
 
-[test/NoMemory](../test/NoMemory/run.sh) changes the machine code of `WasmCore.dll`, so that the n-th array of it throws `OutOfMemoryException`, for each n from 1 on, while a module is read, checked, compiled, started, called, grown, paused, saved and restored. Afterwards the same work has to give the same results in the same store, another module of the store too, and the memory that the store counts may not grow with each try. SQLite tests itself this way.
+[test/NoMemory](../test/NoMemory/run.sh) changes the machine code of `PocketWasm.dll`, so that the n-th array of it throws `OutOfMemoryException`, for each n from 1 on, while a module is read, checked, compiled, started, called, grown, paused, saved and restored. Afterwards the same work has to give the same results in the same store, another module of the store too, and the memory that the store counts may not grow with each try. SQLite tests itself this way.
 
 351 arrays and 525 other places can fail. With `run.sh 4` that was 29,448 failures in modules, 104 in guests and 1,289 in the loader and in saved starts: 0 wrong, after the repairs. Before them:
 

@@ -2,7 +2,7 @@
 # run.sh [large]: the open door of unity/Samples with a small game, on .NET: its C#, scripts in JavaScript and Lua, and a plugin in Rust. First the small one, then the large one with the same tests, the same scripts and the very same plugin, and its own. With "large" that one alone.
 # FILL=1: only fills the folder that the program reads, and prints it. Needs cargo with the target wasm32-unknown-unknown.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/open-door.XXXX")"
+here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/open-door.XXXX")"
 build() { # FOLDER DOOR
   dotnet build "$here/open-door.csproj" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" "-p:Door=$2" -o "$out/$1" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; return 1; }
   ! grep -m 5 "OpenDoor\(More\)\?\.cs(.*warning" "$out/build.txt" >&2 || return 1; }

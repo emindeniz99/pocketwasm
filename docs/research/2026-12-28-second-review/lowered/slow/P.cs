@@ -1,4 +1,4 @@
-using System; using System.IO; using System.Diagnostics; using WasmCore;
+using System; using System.IO; using System.Diagnostics; using PocketWasm;
 static partial class P {
   static int Main(string[] a){
     var l = new Limits();

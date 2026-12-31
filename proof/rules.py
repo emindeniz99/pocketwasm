@@ -438,7 +438,7 @@ def judge(folder, dll, file):
     out = os.path.join(folder, "rules-bin")
     if not os.path.exists(out + "/rules.dll"):
         subprocess.run(["dotnet", "build", HERE + "/rules", "-c", "Release", "-v", "q", "-nologo", "-clp:ErrorsOnly;NoSummary", "-p:Core=" + os.path.abspath(dll), "-o", out], check=True, stdout=sys.stderr)
-    shutil.copy(dll, out + "/WasmCore.dll")
+    shutil.copy(dll, out + "/PocketWasm.dll")
     lines = subprocess.run(["dotnet", out + "/rules.dll", file], capture_output=True, text=True, check=True).stdout.splitlines()
     return [(l[0] == "1", l[2:]) for l in lines]
 
@@ -474,7 +474,7 @@ def plants(symbols):
     """Each check of the validator that Tiny has, and what stands there without it: (file, line, from, to, new, what stands there)."""
     r = []
     for file in ("Validator.cs", "Reader.cs", "Module.cs"):
-        text = open(os.path.join(HERE, "..", "src", "WasmCore", file), encoding="utf-8").read()
+        text = open(os.path.join(HERE, "..", "src", "PocketWasm", file), encoding="utf-8").read()
         words, places = tokens(text)
         on = active(words, symbols)
 
@@ -528,7 +528,7 @@ def main():
     if o.file:
         return 0
     v8 = subprocess.run(["node", "-e", "for (const l of require('fs').readFileSync(process.argv[1], 'utf8').split('\\n')) if (l) console.log(+WebAssembly.validate(Buffer.from(l.split('\\t')[3], 'base64')))", file], capture_output=True, text=True, check=True).stdout.split()
-    ours = judge(o.folder, os.path.join(o.folder, "tiny", "WasmCore.dll"), file)
+    ours = judge(o.folder, os.path.join(o.folder, "tiny", "PocketWasm.dll"), file)
     bad = 0
     for (name, good, why, code), v, (yes, said) in zip(all_, v8, ours):
         if bool(int(v)) != good and why != "WASM_NO_MEMORIES":
@@ -544,19 +544,19 @@ def main():
     def plant(given):
         k, (path, line, a, b, new, what) = given
         d = os.path.join(work, str(k))
-        shutil.copytree(os.path.join(HERE, "..", "src", "WasmCore"), d + "/src", dirs_exist_ok=True, ignore=shutil.ignore_patterns("bin", "obj"))
+        shutil.copytree(os.path.join(HERE, "..", "src", "PocketWasm"), d + "/src", dirs_exist_ok=True, ignore=shutil.ignore_patterns("bin", "obj"))
         text = open(d + "/src/" + path, encoding="utf-8").read()
         open(d + "/src/" + path, "w", encoding="utf-8").write(text[:a] + new + text[b:])
         v = open(d + "/src/Validator.cs", encoding="utf-8").read()
         mark = "[MethodImpl(MethodImplOptions.NoInlining)] void Work("
         open(d + "/src/Validator.cs", "w", encoding="utf-8").write(replace(v, mark, LOOSE + "\n" + mark))
         with open(d + "/core.csproj", "w") as f:
-            f.write('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><AssemblyName>WasmCore</AssemblyName><DefineConstants>%s</DefineConstants></PropertyGroup></Project>\n' % ";".join(symbols))
+            f.write('<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><AssemblyName>PocketWasm</AssemblyName><DefineConstants>%s</DefineConstants></PropertyGroup></Project>\n' % ";".join(symbols))
         b = subprocess.run(["dotnet", "build", d + "/core.csproj", "-c", "Release", "-v", "q", "-nologo", "-clp:ErrorsOnly;NoSummary", "-o", d + "/bin"], capture_output=True, text=True)
         if b.returncode:
             return given, None, b.stdout[:300]
         shutil.copytree(os.path.join(o.folder, "rules-bin"), d + "/run", dirs_exist_ok=True)
-        shutil.copy(d + "/bin/WasmCore.dll", d + "/run/WasmCore.dll")
+        shutil.copy(d + "/bin/PocketWasm.dll", d + "/run/PocketWasm.dll")
         lines = subprocess.run(["dotnet", d + "/run/rules.dll", file], capture_output=True, text=True).stdout.splitlines()
         return given, [n for (n, good, why, _), l in zip(all_, lines) if good != (l[0] == "1") or why not in l] + ["(no answer)"] * (len(lines) != len(all_)), ""
     todo = plants(symbols)

@@ -77,7 +77,7 @@ public static class Hand
     public static void Menus()
     {
         MethodInfo exists = typeof(Menu).GetMethod("MenuItemExists", All);
-        foreach (string one in new[] { "Edit/Project Settings...", "Window/Package Manager", "Window/Package Management/Package Manager", "Component/Scripts/WebAssembly", "Component/Scripts/WebAssembly Saved Start", "Tools/WebAssembly/Write Files For Guests", "Component/Scripts/WasmCore.Samples/Orbit Sample", "GameObject/Create Empty" })
+        foreach (string one in new[] { "Edit/Project Settings...", "Window/Package Manager", "Window/Package Management/Package Manager", "Component/Scripts/WebAssembly", "Component/Scripts/WebAssembly Saved Start", "Tools/WebAssembly/Write Files For Guests", "Component/Scripts/PocketWasm.Samples/Orbit Sample", "GameObject/Create Empty" })
             Say("MENU " + one + ": " + exists.Invoke(null, new object[] { one }));
         var paths = Unsupported.GetSubmenus("Component").Concat(Unsupported.GetSubmenus("Tools")).Concat(Unsupported.GetSubmenus("Window/Package Management")).Where(m => m.IndexOf("wasm", StringComparison.OrdinalIgnoreCase) >= 0 || m.IndexOf("WebAssembly", StringComparison.OrdinalIgnoreCase) >= 0 || m.Contains("Package Man") || m.Contains("Sample"));
         Say("MENUS that are there: " + string.Join(" | ", paths));
@@ -87,7 +87,7 @@ public static class Hand
     // The page Project Settings > WebAssembly: what it shows, and the tick of HAND_TICK with Apply.
     public static void Settings()
     {
-        Type page = Find("WasmCore.Editor.WasmSettings");
+        Type page = Find("PocketWasm.Editor.WasmSettings");
         var parts = (Array)page.GetField("Parts", All).GetValue(null);
         MethodInfo ticked = page.GetMethod("IsTicked", All),
             tick = page.GetMethod("Tick", All);
@@ -113,14 +113,14 @@ public static class Hand
 
     public static void Samples()
     {
-        string name = "com.emindeniz99.csharp-wasm-core";
+        string name = "com.emindeniz99.pocketwasm";
         var package = UnityEditor.PackageManager.PackageInfo.FindForAssetPath("Packages/" + name);
         foreach (var one in UnityEditor.PackageManager.UI.Sample.FindByPackage(name, package.version))
             Say("SAMPLE " + one.displayName + ": " + (one.Import() ? "imported to " + one.importPath.Substring(one.importPath.IndexOf("Assets", StringComparison.Ordinal)) : "NOT IMPORTED"));
         AssetDatabase.Refresh();
     }
 
-    // HAND: COMPONENT[;FIELD=ASSET...][@SECONDS][#PICTURE], played one after the other, "|" between them. A component that another one brings with it is found by its name too: WasmCore.WasmBehaviour.Asset=...
+    // HAND: COMPONENT[;FIELD=ASSET...][@SECONDS][#PICTURE], played one after the other, "|" between them. A component that another one brings with it is found by its name too: PocketWasm.WasmBehaviour.Asset=...
     public static void Play()
     {
         Now = Environment.GetEnvironmentVariable("HAND");

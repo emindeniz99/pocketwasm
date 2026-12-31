@@ -1,6 +1,6 @@
 // What docs/research/2026-12-26-repairs-after-the-attack.md asks a phone about files. Each start does one thing: am start -e cmp MODE, or the next one of a list in ask/modes.txt.
 //   disk | change | open | long | small | full | kill (makes folders until somebody ends it) | after (what stayed)
-using System; using System.Collections; using System.Collections.Generic; using System.Diagnostics; using System.Globalization; using System.IO; using System.Linq; using System.Runtime.InteropServices; using System.Text; using System.Threading; using UnityEngine; using WasmCore;
+using System; using System.Collections; using System.Collections.Generic; using System.Diagnostics; using System.Globalization; using System.IO; using System.Linq; using System.Runtime.InteropServices; using System.Text; using System.Threading; using UnityEngine; using PocketWasm;
 public class Ask : MonoBehaviour {
 #if UNITY_IOS && !UNITY_EDITOR
  const string C = "__Internal"; const bool Apple = true;

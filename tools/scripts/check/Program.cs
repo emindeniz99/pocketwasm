@@ -1,12 +1,12 @@
 // The program that check.mjs starts for the engines in C#.
-//   check core PLAN MODULE    the module on WasmCore
+//   check core PLAN MODULE    the module on PocketWasm
 //   check engine PLAN MODULES the JavaScript text on the JavaScript engine in C#
 using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json.Nodes;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 static class Check
 {

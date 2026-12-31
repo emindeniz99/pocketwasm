@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # started.sh CORE OUT KNOWN: what lies in the file that tools/started makes of a library with a secret in it, a line for each test as Tests.cs prints them.
 set -euo pipefail
-core="$1" out="$2" known="$3"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"
+core="$1" out="$2" known="$3"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"
 # Again when the tool is newer: an engine of today may ask for a function that the old one does not give.
 [ -f "$cache/started/scripts.mjs" ] && [ -z "$(find "$core/tools/started" -maxdepth 2 -newer "$cache/started/scripts.mjs" -type f)" ] || "$core/tools/started/build.sh" "$cache/started" >&2
 mkdir -p "$out/home-of-somebody/secret-project"; cat > "$out/home-of-somebody/secret-project/library.js" <<'J'

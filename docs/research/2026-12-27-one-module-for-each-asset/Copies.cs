@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.CompilerServices;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 static class Copies
 {
@@ -52,7 +52,7 @@ static class Copies
 #if SHARED
         return Work.Event(file.Module, "offer");
 #else
-        return Work.Event(new WasmCore.Module(file.Bytes), "offer");
+        return Work.Event(new PocketWasm.Module(file.Bytes), "offer");
 #endif
     }
 
@@ -75,7 +75,7 @@ static class Copies
         Work.File_ = name => File.ReadAllBytes(Path.Combine(a[0], name));
         small = File.ReadAllBytes(a[1]);
         large = Work.File_("offer.wasm");
-        names = (string.Join("\n", new WasmCore.Module(large).ImportNames) + "\n" + string.Join("\n", new WasmCore.Module(small).ImportNames)).Split('\n');
+        names = (string.Join("\n", new PocketWasm.Module(large).ImportNames) + "\n" + string.Join("\n", new PocketWasm.Module(small).ImportNames)).Split('\n');
         WasmFile used = Asset(large);
         Event(used);
         if (a[2] == "time")

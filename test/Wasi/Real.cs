@@ -2,7 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 // plugins/files/RealFolder.cs: beside the official tests, that nothing leaves the folder, and the limit.
 static partial class Program

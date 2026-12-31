@@ -101,10 +101,10 @@ The rest is in .NET's own library. **There is no part left in Tiny that is there
 
 **A package cannot ask for more than Minimal for itself.** Tried with Unity's linker of 6000.0, and our assembly stayed at its 147,968 bytes each time, where High makes 97,792 of it:
 
-- `<assembly fullname="WasmCore" preserve="nothing"/>` in a `link.xml`, the same without `preserve`, with `action="link"`, and with `preserve="nothing"` for a type;
+- `<assembly fullname="PocketWasm" preserve="nothing"/>` in a `link.xml`, the same without `preserve`, with `action="link"`, and with `preserve="nothing"` for a type;
 - the level Low.
 
-.NET's attribute `IsTrimmable` is no word that this linker has. One way is left: `IPostBuildPlayerScriptDLLs` is a public hook between the compiler and the linker, where a tool of our own could take out of `WasmCore.dll` what no other assembly refers to. It would change nothing of the game's code. It would also be a linker that we have to keep right for each editor, for 6 KB of Tiny. A game that has *Full* and uses little of it would save more: a third of the assembly in the small trial above. Not tried.
+.NET's attribute `IsTrimmable` is no word that this linker has. One way is left: `IPostBuildPlayerScriptDLLs` is a public hook between the compiler and the linker, where a tool of our own could take out of `PocketWasm.dll` what no other assembly refers to. It would change nothing of the game's code. It would also be a linker that we have to keep right for each editor, for 6 KB of Tiny. A game that has *Full* and uses little of it would save more: a third of the assembly in the small trial above. Not tried.
 
 ## Run it
 

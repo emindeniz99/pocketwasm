@@ -1,4 +1,4 @@
-using System; using System.Diagnostics; using WasmCore;
+using System; using System.Diagnostics; using PocketWasm;
 static partial class P {
   const string StkWat = @"(module
   (import ""stacks-1"" ""new"" (func $new (param i32 i32) (result i32)))

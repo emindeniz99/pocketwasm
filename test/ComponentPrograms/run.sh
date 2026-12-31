@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh [START...]: programs for WASI 0.2 and 0.3 with the plugins of plugins/components. FILL=1: only makes the files, and prints the arguments of the program.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"
 tests="$(python3 "$here/prepare.py")"; out="$(mktemp -d "$cache/programs.XXXX")"; mkdir "$out/files"
 build="$here/../../plugins/components/build.sh"
 "$build" wasi3 "$out/wasi3.wasm" & one=$!; "$build" wasi2 "$out/wasi2.wasm"; wait $one

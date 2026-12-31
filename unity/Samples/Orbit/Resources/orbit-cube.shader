@@ -1,5 +1,5 @@
 // A colour with some light from above on the left. It asks for no light of the scene and works with the Built-in and the Universal Render Pipeline.
-Shader "WasmCore/Orbit Cube"
+Shader "PocketWasm/Orbit Cube"
 {
 	Properties { _Color ("Color", Color) = (1, 0.55, 0.15, 1) }
 	SubShader

@@ -8,6 +8,6 @@
     <Core Condition="'$(Core)' == ''">../..</Core>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="$(Core)/src/WasmCore.Components/WasmCore.Components.csproj" />
+    <ProjectReference Include="$(Core)/src/PocketWasm.Components/PocketWasm.Components.csproj" />
   </ItemGroup>
 </Project>

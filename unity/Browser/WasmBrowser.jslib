@@ -1,4 +1,4 @@
-// The JavaScript of src/WasmCore/Browser.cs, for games in a browser that turn on "The browser's engine". Unity puts these functions into a game that calls them, and into no other.
+// The JavaScript of src/PocketWasm/Browser.cs, for games in a browser that turn on "The browser's engine". Unity puts these functions into a game that calls them, and into no other.
 // It only lets the browser read what C# wrote (Counter.cs, Glue.cs) and hands it on. No call between C# and a module goes through here but the first one from C#.
 mergeInto(LibraryManager.library, {
   $WasmBrowser: {

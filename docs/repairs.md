@@ -10,7 +10,7 @@ Copy [`samples/repairs/Repairs.cs`](../samples/repairs/Repairs.cs), and turn on 
 
 ```csharp Shop.cs
 using LiveGame;
-using WasmCore;
+using PocketWasm;
 
 public static class Marks
 {

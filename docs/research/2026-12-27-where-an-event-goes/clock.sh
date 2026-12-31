@@ -4,15 +4,15 @@
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$here/../../../bench/common.sh"; "$bench/unity.sh"; modules="$("$here/../2026-12-26-is-our-fast-form-right/modules.sh")"
 [ $# -gt 0 ] || set -- "today=$project"; export OPT="${OPT:--O3}"
-for one in "$@"; do from="$(cd "${one#*=}" && pwd)"; copy="$(mktemp -d "$BENCH/build/clock.XXXX")"; mkdir -p "$copy/src"; cp -r "$from/src/WasmCore" "$copy/src/"; mkdir -p "$copy/csharp"; cp "$from"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$copy/csharp/"
+for one in "$@"; do from="$(cd "${one#*=}" && pwd)"; copy="$(mktemp -d "$BENCH/build/clock.XXXX")"; mkdir -p "$copy/src"; cp -r "$from/src/PocketWasm" "$copy/src/"; mkdir -p "$copy/csharp"; cp "$from"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$copy/csharp/"
   put() { python3 "$project/tools/find_code.py" "$copy/$1" "$2" "$3"; }
-  put src/WasmCore/Interpreter.cs "Compiler c = compiler ?? new Compiler(this);" "int was = Clock.To(1); Compiler c = compiler ?? new Compiler(this);"
-  put src/WasmCore/Interpreter.cs "if (!c.IsLarge) compiler = c;" "if (!c.IsLarge) compiler = c; Clock.To(was);"
-  put src/WasmCore/Store.cs "long r = f.Host(new Call(this, caller, f.Type, at));" "int before = Clock.To(2); long r = f.Host(new Call(this, caller, f.Type, at)); Clock.To(before);"
-  put src/WasmCore/Store.cs "else Turns(f, at); ended = true;" "else { int k = Clock.To(3); Turns(f, at); Clock.To(k); } ended = true;"
-  put csharp/JzScript.cs "wasm = new Instance(module, imports, new Store(limits));" "int k = WasmCore.Clock.To(4); wasm = new Instance(module, imports, new Store(limits)); WasmCore.Clock.To(k);"
-  cat > "$copy/src/WasmCore/Clock.cs" <<'C'
-namespace WasmCore
+  put src/PocketWasm/Interpreter.cs "Compiler c = compiler ?? new Compiler(this);" "int was = Clock.To(1); Compiler c = compiler ?? new Compiler(this);"
+  put src/PocketWasm/Interpreter.cs "if (!c.IsLarge) compiler = c;" "if (!c.IsLarge) compiler = c; Clock.To(was);"
+  put src/PocketWasm/Store.cs "long r = f.Host(new Call(this, caller, f.Type, at));" "int before = Clock.To(2); long r = f.Host(new Call(this, caller, f.Type, at)); Clock.To(before);"
+  put src/PocketWasm/Store.cs "else Turns(f, at); ended = true;" "else { int k = Clock.To(3); Turns(f, at); Clock.To(k); } ended = true;"
+  put csharp/JzScript.cs "wasm = new Instance(module, imports, new Store(limits));" "int k = PocketWasm.Clock.To(4); wasm = new Instance(module, imports, new Store(limits)); PocketWasm.Clock.To(k);"
+  cat > "$copy/src/PocketWasm/Clock.cs" <<'C'
+namespace PocketWasm
 {
     public static class Clock
     {
@@ -33,7 +33,7 @@ namespace WasmCore
 }
 C
   cat > "$copy/Main.cs" <<'C'
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static class Program
 {
     static void Main(string[] a)

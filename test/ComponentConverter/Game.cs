@@ -4,9 +4,9 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 #if !WASM_COMPONENTS && !BARE
-using WasmCore.Converted;
+using PocketWasm.Converted;
 #endif
 
 static class Game

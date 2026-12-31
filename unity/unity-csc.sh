@@ -18,23 +18,23 @@ ui="$data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/Runtime"; [ ! 
 for kind in ${KINDS:-editor player}; do
   d="UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_3_OR_NEWER;${TICKS:-NONE}"; r=("${engine[@]}"); [ "$kind" = player ] && d="$d;ENABLE_IL2CPP${WEB:+;UNITY_WEBGL}" || { d="$d;UNITY_EDITOR"; r=("${editor[@]}"); }
   o="$out/$kind"; mkdir -p "$o"
-  csc "$o/WasmCore.dll" "$package/Runtime" "-define:$d"
-  csc "$o/WasmCore.Unity.dll" "$package/Components" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll"
+  csc "$o/PocketWasm.dll" "$package/Runtime" "-define:$d"
+  csc "$o/PocketWasm.Unity.dll" "$package/Components" "-define:$d" "${r[@]}" "-r:$o/PocketWasm.dll"
   if [[ "$d" = *WASM_GUESTS* ]]; then
     # The generator runs in this editor's compiler, which can be older than the one that made it.
-    mkdir -p "$o/guests"; printf '%s\n' '[WasmCore.Guest("shop")] public sealed partial class Shop { public int Gold { get; set; } public System.Threading.Tasks.Task<string> Ask(string text, int[] numbers) { return null; } }' \
-      'static class Use {' '#if !WASM_NO_GUEST_SCRIPTS' 'static object Scripts(Shop s) { return new WasmCore.ScriptHost().Add(s); }' '#endif' '#if !WASM_NO_GUEST_PLUGINS' 'static object Plugins(Shop s) { return s.AddTo(new WasmCore.Imports()); }' '#endif' '}' > "$o/guests/Shop.cs"
-    csc "$o/guests.dll" "$o/guests" "-define:$d" "-analyzer:$package/Runtime/Analyzers/WasmCore.Guests.Generator.dll" "-r:$o/WasmCore.dll"
+    mkdir -p "$o/guests"; printf '%s\n' '[PocketWasm.Guest("shop")] public sealed partial class Shop { public int Gold { get; set; } public System.Threading.Tasks.Task<string> Ask(string text, int[] numbers) { return null; } }' \
+      'static class Use {' '#if !WASM_NO_GUEST_SCRIPTS' 'static object Scripts(Shop s) { return new PocketWasm.ScriptHost().Add(s); }' '#endif' '#if !WASM_NO_GUEST_PLUGINS' 'static object Plugins(Shop s) { return s.AddTo(new PocketWasm.Imports()); }' '#endif' '}' > "$o/guests/Shop.cs"
+    csc "$o/guests.dll" "$o/guests" "-define:$d" "-analyzer:$package/Runtime/Analyzers/PocketWasm.Guests.Generator.dll" "-r:$o/PocketWasm.dll"
   fi
-  [ "$kind" != editor ] || csc "$o/WasmCore.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"
+  [ "$kind" != editor ] || csc "$o/PocketWasm.Editor.dll" "$package/Editor" "-define:$d" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll"
   [ "${ONLY:-}" != package ] || continue
   if [ -d "$ui" ]; then
     [ -f "$o/UnityEngine.UI.dll" ] || csc "$o/UnityEngine.UI.dll" "$ui" "-define:$d;PACKAGE_PHYSICS;PACKAGE_PHYSICS2D;PACKAGE_ANIMATION" "${r[@]}" -unsafe+ -warnaserror- -warn:0
-    csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d;WASM_SAMPLE_UI" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll" "-r:$o/UnityEngine.UI.dll"
+    csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d;WASM_SAMPLE_UI" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll" "-r:$o/UnityEngine.UI.dll"
   else
     echo "NOT COMPILED: the windows of the sample Event, for there is no $ui"
   fi
   # As in a project without the package Unity UI.
-  csc "$o/samples-without-ui.dll" "$package/Samples~" "-define:$d" "${r[@]}" "-r:$o/WasmCore.dll" "-r:$o/WasmCore.Unity.dll"
+  csc "$o/samples-without-ui.dll" "$package/Samples~" "-define:$d" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll"
 done
 echo "compiled with $(basename "$data"), ${KINDS:-editor and player}, symbols: ${TICKS:-none}"

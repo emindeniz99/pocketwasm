@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # run.sh: the plugin for WASI with the official tests, and the file system and the C# functions below it. CUT="SEED ROUNDS": only what Device.cs does, longer. FEW=1: as the app of unity/Trial, with a twentieth of the random rounds. FILL=1: only fills a folder, and prints the arguments of the program.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"
 tests="$(python3 "$here/prepare.py")"; out="$(mktemp -d "$cache/wasi.XXXX")"; mkdir "$out/files"
 "$here/../../plugins/wasi/build.sh" "$out/wasi.wasm"; "$here/../../plugins/files/build.sh" "$out/files.wasm"; FLAGS="-DCUT -I$here" "$here/../../plugins/files/build.sh" "$out/files.cut"
 files="$here/../../plugins/files"; cmp "$out/files.wasm" "$files/files.wasm" || { echo "WRONG plugins/files/files.wasm is not what files.c gives with this clang: plugins/files/build.sh plugins/files/files.wasm, and its SHA-256 into the README"; exit 1; }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // check.mjs SCRIPT [TESTS] [--game game.d.ts] [--module FILE]: whether a script may go to players. TESTS is SCRIPT with .test.json without it.
 // FILE is a module that is there already, of build.mjs or scriptc/build.mjs. Without it, JZ makes one.
-// It plays the tests on JZ's module on WasmCore, in Node, on the JavaScript engine in C#, and on JZ's module in V8, and says where they differ. Ends with 1 when they do, or when a test does not give what it says.
+// It plays the tests on JZ's module on PocketWasm, in Node, on the JavaScript engine in C#, and on JZ's module in V8, and says where they differ. Ends with 1 when they do, or when a test does not give what it says.
 import { execFile, execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
@@ -12,7 +12,7 @@ import { compare, expectations, lines, parse, plan } from './compare.mjs'
 import { build, bundle, show } from './disk.mjs'
 import { hostText } from './glue.mjs'
 
-const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(process.env.TESTS ?? path.join(os.homedir(), '.cache/csharp-wasm-core-tests'), 'scripts')
+const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(process.env.TESTS ?? path.join(os.homedir(), '.cache/pocketwasm-tests'), 'scripts')
 const run = promisify(execFile)
 
 /** The C# program that plays tests, built when a source is newer. missing says why the JavaScript engine is not in it. */
@@ -21,7 +21,7 @@ export function player() {
   const own = path.resolve(process.env.JS_ENGINE ?? path.join(here, '../../../csharp-js-engine/src/JsEngine'))
   const newest = (folder) => Math.max(0, ...fs.readdirSync(folder).filter(f => /\.cs(proj)?$/.test(f)).map(f => fs.statSync(path.join(folder, f)).mtimeMs))
   const was = fs.existsSync(mark) && fs.existsSync(dll) ? JSON.parse(fs.readFileSync(mark, 'utf8')) : {}
-  if (was.own === own && was.there === fs.existsSync(own) && fs.statSync(mark).mtimeMs >= Math.max(...[project, path.join(here, 'csharp'), path.join(here, '../../src/WasmCore')].map(newest))) return { dll, missing: was.missing }
+  if (was.own === own && was.there === fs.existsSync(own) && fs.statSync(mark).mtimeMs >= Math.max(...[project, path.join(here, 'csharp'), path.join(here, '../../src/PocketWasm')].map(newest))) return { dll, missing: was.missing }
   const build = (engine) => {
     try { execFileSync('dotnet', ['build', project, '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:JsEngine=${engine}`, '-o', out], { encoding: 'utf8', stdio: 'pipe' }) }
     catch (e) { return [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n') || 'dotnet build failed' }
@@ -37,7 +37,7 @@ export function player() {
 }
 
 /** Plays the tests everywhere. { differences, digits, wrong, times, missing, first }
- * limits: { steps, megabytes } of the game, for JZ on WasmCore. Without them it has those of JzScript.
+ * limits: { steps, megabytes } of the game, for JZ on PocketWasm. Without them it has those of JzScript.
  * own: the module as JZ made it, for V8: that for the game has no notes for JZ's bridge.
  * node: whether the text runs in Node too. Node keeps nobody in: false for scripts of somebody whom you would not give this computer. Then the text runs only on our JavaScript engine, which does. */
 export async function check(got, wasm, tests, { node = true, limits, own: ofJz = wasm } = {}) {
@@ -54,7 +54,7 @@ export async function check(got, wasm, tests, { node = true, limits, own: ofJz =
     times[name] = Math.round(performance.now() - t)
     return [name, parse(text, got.names)]
   }
-  const js = path.join(here, 'check/play.mjs'), jz = !WebAssembly.Module.imports(new WebAssembly.Module(wasm)).some(i => i.module === 'scriptc'), core = jz ? 'JZ on WasmCore' : 'scriptc on WasmCore'
+  const js = path.join(here, 'check/play.mjs'), jz = !WebAssembly.Module.imports(new WebAssembly.Module(wasm)).some(i => i.module === 'scriptc'), core = jz ? 'JZ on PocketWasm' : 'scriptc on PocketWasm'
   // A file that was made before has no notes any more, and V8 cannot take it.
   const forV8 = jz && WebAssembly.Module.customSections(new WebAssembly.Module(ofJz), 'jz:hostabi').length > 0
   // An event that reaches a limit of the game ends here: the others have none, and could run without an end.

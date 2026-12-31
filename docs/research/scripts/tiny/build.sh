@@ -10,8 +10,8 @@ if [ "$name" = none ]; then echo "-define:NONE" > "$work/a.rsp"; else
   ticks="WASM_SECOND_SWITCH"; [ -n "${FULL:-}" ] || ticks+=";$(PYTHONPATH="$project/tools" python3 -c 'import sizes; print(";".join(p["Symbol"] for p in sizes.parts() if p["Symbol"].startswith("WASM_NO_") and not p["InTiny"] and not p["IsExtra"]))')"
   ticks+="${2:+;$2}"
   ONLY=package TICKS="$ticks" KINDS=player "$project/unity/unity-csc.sh" "$UNITY" "$work/package" "$work/csc" > "$work/log" || { tail -20 "$work/log" >&2; exit 1; }
-  cp "$work"/csc/player/WasmCore*.dll "$work/engine/"; echo "-define:WASM;$ticks" > "$work/a.rsp"
-  [[ "$ticks" != *WASM_GUESTS* ]] || echo "-analyzer:$work/package/Runtime/Analyzers/WasmCore.Guests.Generator.dll" >> "$work/a.rsp"
+  cp "$work"/csc/player/PocketWasm*.dll "$work/engine/"; echo "-define:WASM;$ticks" > "$work/a.rsp"
+  [[ "$ticks" != *WASM_GUESTS* ]] || echo "-analyzer:$work/package/Runtime/Analyzers/PocketWasm.Guests.Generator.dll" >> "$work/a.rsp"
 fi
 echo "$project/unity/Size/Program.cs" >> "$work/a.rsp"
 for level in Minimal Experimental; do # Experimental is the linker's name of High

@@ -1,5 +1,5 @@
 {
-  "name": "csharp-wasm-core-scripts",
+  "name": "pocketwasm-scripts",
   "private": true,
   "type": "module",
   "description": "Turns a script of a game's team into a WebAssembly module with JZ, and checks it before players get it.",

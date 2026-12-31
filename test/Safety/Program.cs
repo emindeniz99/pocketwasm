@@ -9,7 +9,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Threading;
-using WasmCore;
+using PocketWasm;
 using static Build;
 using BindingFlags = System.Reflection.BindingFlags;
 using FieldInfo = System.Reflection.FieldInfo;

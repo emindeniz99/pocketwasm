@@ -7,7 +7,7 @@ set -euo pipefail
 case "${1:-}" in ''|-*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
 here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../../.." && pwd)"; [ ! -e "$1" ] || { echo "$1 is there already" >&2; exit 1; }
 mkdir -p "$1/Assets/Trial/Editor" "$1/Assets/Resources" "$1/Packages"; to="$(cd "$1" && pwd)"
-"$project/unity/stage.sh" "$to/Packages/com.emindeniz99.csharp-wasm-core" > /dev/null
+"$project/unity/stage.sh" "$to/Packages/com.emindeniz99.pocketwasm" > /dev/null
 cp "$here/Phone.cs" "$here/../FullDisk.cs" "$here/../App.cs" "$project/test/Safety/Build.cs" "$to/Assets/Trial/"; cp "$project/unity/Trial/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"; cp "$project/plugins/files/files.wasm" "$to/Assets/Resources/"
 # The script that builds the app reads its symbols here. This one needs none.
 echo "WASM_TRIAL" > "$to/Assets/Trial/defines.txt"

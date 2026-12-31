@@ -13,22 +13,22 @@ core = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(core / "tools"))
 from find_code import tokens  # noqa: E402
 
-LOADER, CHECKED = core / "src/WasmCore/Loader.cs", re.compile(r"(const int Validator = )\w+;")
+LOADER, CHECKED = core / "src/PocketWasm/Loader.cs", re.compile(r"(const int Validator = )\w+;")
 # The file and the words between which it stands, and what to do when its meaning is another one.
 AGREED = {
-    "bridge": ([("plugins/guests/guest.h", "// ---- C#", "struct g_type {"), ("plugins/guests/guest.h", 'GUEST_EXPORT("guest_start")', "\n}\n"), ("src/WasmCore.Guests/Packed.cs", "internal const byte Null", "const string Kinds")],
+    "bridge": ([("plugins/guests/guest.h", "// ---- C#", "struct g_type {"), ("plugins/guests/guest.h", 'GUEST_EXPORT("guest_start")', "\n}\n"), ("src/PocketWasm.Guests/Packed.cs", "internal const byte Null", "const string Kinds")],
                "An engine of a server or of a kept file speaks the bridge of before. When a byte means something else, a function takes something else or a new kind can come: raise the name of the module \"guest\", as guest-2, in guest.h, lua-settings.h and ScriptHost.cs, and build the engines."),
     "files": ([("plugins/files/files.c", "enum { TEXT,", "\n"), ("plugins/files/files.c", "#define SIGN", "\n"), ("plugins/files/files.c", "static u32 have[3]", "\n")],
               "A files.wasm can come from a server, and folders of before are on phones. Another number at the door: give it a new one behind the others. Another form of the lists: another SIGN, and code that reads the one before."),
-    "heap": ([("tools/lower/src/runtime.wat", None, None), ("src/WasmCore/LoweredHeap.cs", "const uint PagesAt", "// Objects that are marked")],
+    "heap": ([("tools/lower/src/runtime.wat", None, None), ("src/PocketWasm/LoweredHeap.cs", "const uint PagesAt", "// Objects that are marked")],
              "Modules that were translated before have the heap of before, and C# collects it. When a place or a word of the heap means something else: raise the name of the module \"lower\", as lower-2, there and in Lowered.cs."),
     "scripts": ([("tools/scripts/package.json", '"jz"', "\n"), ("tools/scripts/glue.mjs", "const fixed =", "\n")],
                 "Phones have a JzScript.cs that knows the values of this JZ. Run test/Versions/run.sh, and events of the new JZ with the JzScript.cs of the last release. When that does not go: raise the name of the module \"host\", as host-2, in glue.mjs, compile.mjs and JzScript.cs. A game of before says then that it cannot run the event."),
     "orders": ([("tools/scripts/order.mjs", "return JSON.stringify({ name, game,", "\n")],
                "A game of before reads an order and passes over a field that it does not know. When the field is a limit or a condition, that game gives more than the team wants: write \"order-2\" into functions of such an order. No game of before has a function with this name, so none begins the event."),
-    "doors": ([("src/WasmCore/Services.cs", "const string Functions =", ";"), ("src/WasmCore/Services.cs", 'imports.Add("app", "sleep"', "c =>"), ("src/WasmCore/Imports.cs", "public const int NotThere", ";"), ("src/WasmCore/WasiHttp.cs", "public enum HttpError", "}"), ("src/WasmCore/WasiHttp.cs", "public Imports AddTo(Imports imports)", "// The bytes of its bodies")],
+    "doors": ([("src/PocketWasm/Services.cs", "const string Functions =", ";"), ("src/PocketWasm/Services.cs", 'imports.Add("app", "sleep"', "c =>"), ("src/PocketWasm/Imports.cs", "public const int NotThere", ";"), ("src/PocketWasm/WasiHttp.cs", "public enum HttpError", "}"), ("src/PocketWasm/WasiHttp.cs", "public Imports AddTo(Imports imports)", "// The bytes of its bodies")],
               "Apps that shipped answer these functions as before, and plugins are made for them: docs/doors.md. A function keeps its types and its meaning, and a new one gets a new name and has a result."),
-    "compiled": ([("src/WasmCore/Compiled.cs", None, None)],
+    "compiled": ([("src/PocketWasm/Compiled.cs", None, None)],
                  "Projects have C# that to-csharp wrote before. When it would still compile and mean something else: raise Compiled.Form2, as Form3, there and in Writer.cs. An old file is an error of the compiler then."),
 }
 
@@ -69,9 +69,9 @@ def declared(words):
 
 
 def members():
-    """All of src/WasmCore: (class, the names that it declares, its words, its bases) for each member of each class, in the order of the files."""
+    """All of src/PocketWasm: (class, the names that it declares, its words, its bases) for each member of each class, in the order of the files."""
     all_of = []
-    for file in sorted((core / "src/WasmCore").glob("*.cs")):
+    for file in sorted((core / "src/PocketWasm").glob("*.cs")):
         words = tokens(file.read_text(encoding="utf-8-sig"))[0]
         # Each brace knows how deep it stands. The branches of an #if all begin where it stands.
         depth, before, types, start = 0, [], [], 0

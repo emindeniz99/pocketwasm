@@ -6,10 +6,10 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$here/../../../bench/co
 for one in "$@"; do
   at="$work/${one%%=*}"; mkdir -p "$at"
   cat > "$at/app.csproj" <<X
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include="$(cd "${one#*=}" && pwd)/src/WasmCore/WasmCore.csproj" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework></PropertyGroup><ItemGroup><ProjectReference Include="$(cd "${one#*=}" && pwd)/src/PocketWasm/PocketWasm.csproj" /></ItemGroup></Project>
 X
   cat > "$at/Program.cs" <<'C'
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 foreach (string name in new[] { "quickjs-alone", "lua", "offer", "daily", "wheel", "questions", "hunt" })
 {
     var i = new Instance(new Module(File.ReadAllBytes(args[0] + "/" + name + ".wasm")), new Imports { MissingFunctionsTrap = true });

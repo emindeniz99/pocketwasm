@@ -13,7 +13,7 @@
     <NoWarn>$(NoWarn);0649;0067;0169;0414;0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(Core)/src/WasmCore/*.cs;$(Core)/test/AttackAround/Tests.cs" />
+    <Compile Include="$(Core)/src/PocketWasm/*.cs;$(Core)/test/AttackAround/Tests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(Part)' == 'way'">
     <Compile Include="Way.cs;$(Generated)/*.cs;$(Core)/tools/scripts/csharp/*.cs;$(Core)/samples/scripts/host/Event*.cs;$(Core)/samples/scripts/host/UnityGame.cs;$(Core)/samples/scripts/host/DemoGame.cs;$(Core)/unity/Components/WasmFile.cs" />

@@ -1,4 +1,4 @@
-using System; using System.Collections.Generic; using System.IO; using WasmCore;
+using System; using System.Collections.Generic; using System.IO; using PocketWasm;
 static partial class P {
   sealed class Job { public Execution X; public long Seed, N, Waits; public string Want; public Pending Pend; public long PendValue; public bool Stopped; }
   static string Alone(Module m, long seed, long n, long waits) {

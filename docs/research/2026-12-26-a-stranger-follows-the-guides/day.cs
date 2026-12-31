@@ -1,9 +1,9 @@
-#:project ../../../src/WasmCore/WasmCore.csproj
+#:project ../../../src/PocketWasm/PocketWasm.csproj
 // dotnet run -c Release day.cs -- YOUR.wasm [MORE.wasm]: what a file costs before any limit, then 40 seconds of changed bytes in your modules.
 // Each has to end in a result or a WasmTrap. Anything else is printed with !!! and is a hole: see SECURITY.md.
 // Functions that your modules import are not there and trap, but for those of WASI.
 using System.Diagnostics;
-using WasmCore;
+using PocketWasm;
 
 static void Leb(List<byte> o, uint v)
 {

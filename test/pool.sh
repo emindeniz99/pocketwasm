@@ -3,7 +3,7 @@
 # start NAME COMMAND...: puts it into the list. AFTER=NAME: not before that one is over, because it takes what that one makes. AFTER=all: when nothing else runs, because it looks at the clock.
 # go: runs the list. What took longest the last time comes first, so nothing long is left at the end. code is 1 then when one failed. Each has a folder of its own for what .NET builds: Directory.Build.props.
 # out: the folder for what they say. whole=1: prints all of it, and not only the last line.
-cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache/seconds"; code=0
+cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache/seconds"; code=0
 declare -A jobs=() after=() pids=(); all=()
 start() { local name="$1"; shift; jobs[$name]="$(printf '%q ' "$@")"; after[$name]="${AFTER:-}"; all+=("$name"); }
 ends() { # NAME CODE

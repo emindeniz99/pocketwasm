@@ -10,10 +10,10 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using EventSample;
+using PocketWasm;
+using PocketWasm.Scripts;
 using UnityEngine;
-using WasmCore;
-using WasmCore.Scripts;
-using Module = WasmCore.Module;
+using Module = PocketWasm.Module;
 
 static class Money
 {
@@ -731,7 +731,7 @@ static class Money
         var b = (byte[])file.Clone();
         change(b);
         MethodInfo sum = typeof(Module)
-            .Assembly.GetType("WasmCore.Reader")
+            .Assembly.GetType("PocketWasm.Reader")
             .GetMethod("Sum", BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
         BitConverter.GetBytes((int)sum.Invoke(null, new object[] { b, b.Length - 4 })).CopyTo(b, b.Length - 4);
         return b;

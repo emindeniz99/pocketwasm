@@ -8,10 +8,10 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
-using WasmCore;
-using WasmCore.Components;
+using PocketWasm;
+using PocketWasm.Components;
 #if WASM_CONVERTED
-using WasmCore.Converted;
+using PocketWasm.Converted;
 #endif
 
 static class Program

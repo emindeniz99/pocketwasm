@@ -1,4 +1,4 @@
-# Rules for agents: csharp-wasm-core
+# Rules for agents: pocketwasm
 
 Read [README.md](README.md), then [docs/decisions.md](docs/decisions.md): what is settled and why. [docs/how-it-works.md](docs/how-it-works.md) explains the code.
 

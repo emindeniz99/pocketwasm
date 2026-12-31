@@ -18,9 +18,9 @@ from find_code import find  # noqa: E402
 SMALLEST = "WASM_NO_SIMD;WASM_NO_RELAXED_SIMD;WASM_NO_EXCEPTIONS;WASM_NO_TAIL_CALLS;WASM_NO_FUNCTION_REFERENCES;WASM_NO_GC;WASM_NO_PAUSE;WASM_NO_JOIN;WASM_NO_PIECES;WASM_NO_MEMORIES;WASM_NO_TRACES"
 # The name, the ticks, and what changes: file, old, new.
 VERSIONS = {
-    "operations with other numbers": ("", [("src/WasmCore/Operations.cs", "AddConst = 0xD2,", "AddConst = 0xD3,"), ("src/WasmCore/Operations.cs", "ShlConst = 0xD3,", "ShlConst = 0xD2,")]),
-    "another layout of the registers": ("", [("src/WasmCore/Cells.cs", "Far = Window - 8,", "Far = Window - 16,")]),
-    "a field more in Limits": ("", [("src/WasmCore/Limits.cs", "public int Registers = 1 << 17;", "public int Registers = 1 << 17; public int Another = 5;")]),
+    "operations with other numbers": ("", [("src/PocketWasm/Operations.cs", "AddConst = 0xD2,", "AddConst = 0xD3,"), ("src/PocketWasm/Operations.cs", "ShlConst = 0xD3,", "ShlConst = 0xD2,")]),
+    "another layout of the registers": ("", [("src/PocketWasm/Cells.cs", "Far = Window - 8,", "Far = Window - 16,")]),
+    "a field more in Limits": ("", [("src/PocketWasm/Limits.cs", "public int Registers = 1 << 17;", "public int Registers = 1 << 17; public int Another = 5;")]),
     "without SIMD": ("WASM_NO_SIMD;WASM_NO_RELAXED_SIMD", []),
     "without the core's own objects": ("WASM_NO_GC", []),
     "without the validator": ("WASM_NO_VALIDATOR", []),
@@ -29,13 +29,13 @@ VERSIONS = {
     "a game with one member more": ("", [("test/Versions/App.cs", "public int Heal(int by) => Hp += by;", "public int Mana() => 5; public int Heal(int by) => Hp += by;")]),
     "another build of the engines": ("", []),
     "a file system with another form of its lists": ("", [("plugins/files/files.c", "#define SIGN 0x31534657", "#define SIGN 0x32534657")]),
-    "a validator that learnt to refuse one more": ("", [("src/WasmCore/Validator.cs", "Item[] functions = m.Items[0],", "if (m.Items[0].Length == 6) Fail.Invalid(\"learnt\"); Item[] functions = m.Items[0],")]),
+    "a validator that learnt to refuse one more": ("", [("src/PocketWasm/Validator.cs", "Item[] functions = m.Items[0],", "if (m.Items[0].Length == 6) Fail.Invalid(\"learnt\"); Item[] functions = m.Items[0],")]),
     "a bridge with one kind of value more": ("", [
-        ("src/WasmCore.Guests/Packed.cs", "Bytes_ = 7,", "Bytes_ = 8,"), ("src/WasmCore.Guests/Packed.cs", "List_ = 8,", "List_ = 9,"), ("src/WasmCore.Guests/Packed.cs", "Record_ = 9,", "Record_ = 10,"),
-        ("src/WasmCore.Guests/Packed.cs", "Shape = 10,", "Shape = 11,"), ("src/WasmCore.Guests/Packed.cs", "Object_ = 11;", "Object_ = 12;"), ("src/WasmCore.Guests/Packed.cs", "a text,bytes,", "a text,a new one,bytes,"),
+        ("src/PocketWasm.Guests/Packed.cs", "Bytes_ = 7,", "Bytes_ = 8,"), ("src/PocketWasm.Guests/Packed.cs", "List_ = 8,", "List_ = 9,"), ("src/PocketWasm.Guests/Packed.cs", "Record_ = 9,", "Record_ = 10,"),
+        ("src/PocketWasm.Guests/Packed.cs", "Shape = 10,", "Shape = 11,"), ("src/PocketWasm.Guests/Packed.cs", "Object_ = 11;", "Object_ = 12;"), ("src/PocketWasm.Guests/Packed.cs", "a text,bytes,", "a text,a new one,bytes,"),
         ("plugins/guests/guest.h", "G_TEXT, G_BYTES,", "G_TEXT, G_NEW, G_BYTES,"),
         # What tools/forms.py asks for.
-        ("plugins/guests/guest.h", 'import_module("guest")', 'import_module("guest-2")'), ("plugins/guests/lua-settings.h", 'import_module("guest")', 'import_module("guest-2")'), ("src/WasmCore.Guests/ScriptHost.cs", 'const string Bridge = "guest";', 'const string Bridge = "guest-2";')]),
+        ("plugins/guests/guest.h", 'import_module("guest")', 'import_module("guest-2")'), ("plugins/guests/lua-settings.h", 'import_module("guest")', 'import_module("guest-2")'), ("src/PocketWasm.Guests/ScriptHost.cs", 'const string Bridge = "guest";', 'const string Bridge = "guest-2";')]),
 }
 
 

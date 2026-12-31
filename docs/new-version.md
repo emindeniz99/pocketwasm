@@ -34,7 +34,7 @@ cp game/game.csproj week/week.csproj
 ```
 
 ```csharp week/Game.cs
-using WasmCore;
+using PocketWasm;
 
 [Guest("game")]
 public sealed partial class Game
@@ -85,7 +85,7 @@ gmae.log('version 3')
 The game changes from one to the next. When the new one fails, the old one stays:
 
 ```csharp week/Program.cs
-using WasmCore;
+using PocketWasm;
 
 var game = new Game();
 var engine = new Module(File.ReadAllBytes("quickjs.wasm"));   // one for all versions

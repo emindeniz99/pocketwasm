@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+	<!-- The engine with components in one assembly: this folder and ../PocketWasm. A game that wants no components takes only that one. -->
+	<PropertyGroup>
+		<TargetFramework>netstandard2.1</TargetFramework>
+		<LangVersion>9.0</LangVersion>
+		<AssemblyName>PocketWasm</AssemblyName>
+		<RootNamespace>PocketWasm</RootNamespace>
+		<IsPackable>false</IsPackable>
+		<TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+		<EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+		<!-- Ticks as in ../PocketWasm/PocketWasm.csproj. -->
+		<DefineConstants>$(DefineConstants);WASM_COMPONENTS;$(Ticks)</DefineConstants>
+		<IntermediateOutputPath Condition="'$(Ticks)' != ''"
+			>$(BaseIntermediateOutputPath)$(Configuration)/$([MSBuild]::StableStringHash('$(Ticks)'))/</IntermediateOutputPath>
+	</PropertyGroup>
+	<ItemGroup>
+		<Compile Include="*.cs;../PocketWasm/*.cs" />
+	</ItemGroup>
+</Project>

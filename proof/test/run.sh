@@ -4,8 +4,8 @@ set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; out="$("$here/build.sh")" || exit 1; code=0; app=(dotnet "$out/bin/play.dll")
 if [ "${1:-}" = il2cpp ]; then
   . "$core/bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"; dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("app")]' > "$dll/friend.cs"; mkdir "$dll/core"
-  csc "$dll/core" -target:library -define:WASM_SIGNATURES "-out:$dll/core/WasmCore.dll" "$dll/friend.cs" "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs >&2 || exit 1
-  { echo "-define:IL2CPP;WASM_SIGNATURES"; grep -v -e /src/WasmCore/ -e /scripts/csharp/ "$out/sources.txt"; } > "$dll/play.rsp"
+  csc "$dll/core" -target:library -define:WASM_SIGNATURES "-out:$dll/core/PocketWasm.dll" "$dll/friend.cs" "$core"/src/PocketWasm/*.cs "$core"/tools/scripts/csharp/*.cs >&2 || exit 1
+  { echo "-define:IL2CPP;WASM_SIGNATURES"; grep -v -e /src/PocketWasm/ -e /scripts/csharp/ "$out/sources.txt"; } > "$dll/play.rsp"
   folder="$(il2cpp proof "$dll/core" "@$dll/play.rsp" Minimal)" || exit 1; app=("$folder/app"); export SILENT=1
 fi
 # A second copy of the game, on a computer: it would write over what the first one saves.

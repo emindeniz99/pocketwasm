@@ -16,9 +16,9 @@ using Unity.Profiling.LowLevel.Unsafe;
 using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.SceneManagement;
-using WasmCore;
-using WasmCore.Scripts;
-using Module = WasmCore.Module;
+using PocketWasm;
+using PocketWasm.Scripts;
+using Module = PocketWasm.Module;
 
 // The simplest thing that OnGUI can draw.
 public sealed class Drawn : MonoBehaviour

@@ -2,7 +2,7 @@
 
 2026-12-28. Tests show faults. This folder shows that a named part of the core has none, for all inputs, and says where that ends. [README.md](README.md) has the other proofs, about saving, calls that wait and the loader.
 
-The part is **Tiny**, the smallest build, with the parts that `unity/parts.py tiny` names, because it stays in an app for years: its compiler, its main loop, its numbers and its memory. Nothing here is a model that somebody wrote by hand after the C#. Unity's compiler builds `WasmCore.dll`, `dump/` writes its IL down, and `il.py` runs that IL with unknown numbers. [Z3](https://github.com/Z3Prover/z3) then says whether one number exists for which the result is another than `standard.py` and `cells.py` have, which were written from the text of the standard. Unity's il2cpp gets the same IL.
+The part is **Tiny**, the smallest build, with the parts that `unity/parts.py tiny` names, because it stays in an app for years: its compiler, its main loop, its numbers and its memory. Nothing here is a model that somebody wrote by hand after the C#. Unity's compiler builds `PocketWasm.dll`, `dump/` writes its IL down, and `il.py` runs that IL with unknown numbers. [Z3](https://github.com/Z3Prover/z3) then says whether one number exists for which the result is another than `standard.py` and `cells.py` have, which were written from the text of the standard. Unity's il2cpp gets the same IL.
 
 ## Proven
 

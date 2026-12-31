@@ -6,7 +6,7 @@ JZ makes each module with exceptions, and *Tiny* has none. So a game that went t
 
 ## What it costs
 
-`own`: as JZ made it. `game`: after the step. Zipped with gzip -9. Steps are those of all tests of the template together, on WasmCore.
+`own`: as JZ made it. `game`: after the step. Zipped with gzip -9. Steps are those of all tests of the template together, on PocketWasm.
 
 | Template | bytes, own | bytes, game | zipped, own | zipped, game | step, ms | more steps |
 |---|---:|---:|---:|---:|---:|---:|
@@ -26,7 +26,7 @@ JZ itself takes 1.2 to 5.1 seconds for one of them. The most steps of one call w
 ## Decided
 
 - **Always, and without a question.** The other way was a field in `apps.json`. A team that forgets it finds out on the phones of players.
-- **V8 plays the module as JZ made it.** The step takes JZ's notes out, and JZ's bridge in JavaScript needs them. WasmCore plays what the game gets. So a fault of the step is a difference between two engines, which stops the check.
+- **V8 plays the module as JZ made it.** The step takes JZ's notes out, and JZ's bridge in JavaScript needs them. PocketWasm plays what the game gets. So a fault of the step is a difference between two engines, which stops the check.
 - **`lower.wasm` is in the repository,** 1.08 MB, 293 KB zipped. A designer's panel would need Rust otherwise. `lower.sh` makes it, and a test compares what it does to all templates with what `tools/lower` does now.
 
 ## Tried

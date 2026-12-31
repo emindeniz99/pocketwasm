@@ -13,10 +13,10 @@ using EventSample;
 using UnityEngine;
 using UnityEngine.Profiling;
 using UnityEngine.SceneManagement;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 using Debug = UnityEngine.Debug;
-using Module = WasmCore.Module;
+using Module = PocketWasm.Module;
 
 [Guest]
 public sealed partial class Unit
@@ -438,7 +438,7 @@ public sealed partial class Night : MonoBehaviour
         yield return SceneManager.LoadSceneAsync("Scene" + minute % 3, LoadSceneMode.Single);
         Note("scene ms", Ms(from));
         // The plugins of this scene: the sample that moves a cube, and one that this script calls itself.
-        new GameObject("Orbit").AddComponent<WasmCore.Samples.OrbitSample>();
+        new GameObject("Orbit").AddComponent<PocketWasm.Samples.OrbitSample>();
         WasmBehaviour fly = WasmBehaviour.Create(new GameObject("Fly"), Resources.Load<WasmFile>("fly"));
         fly.FrameFunction = "frame";
         fly.Started += x => made.Add(new WeakReference(x.Instance));

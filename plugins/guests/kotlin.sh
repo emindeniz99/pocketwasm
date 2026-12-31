@@ -4,7 +4,7 @@
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/tools.sh"; out="$1"; shift
 command -v java > /dev/null || { echo "LEFT OUT Kotlin: it needs Java" >&2; exit 3; }
-kept="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/guests-kotlin"; mkdir -p "$kept"; one="$kept/$(cat "$0" "$@" | sha256sum | cut -c1-20)"
+kept="${TESTS:-$HOME/.cache/pocketwasm-tests}/guests-kotlin"; mkdir -p "$kept"; one="$kept/$(cat "$0" "$@" | sha256sum | cut -c1-20)"
 if [ ! -f "$one.wasm" ]; then
   kotlin="$tools/tools/kotlin/node_modules/kotlin-compiler/bin/kotlinc-wasm"; work="$(mktemp -d "$kept/work.XXXX")"
   [ -x "$kotlin" ] || "$here/../../test/Languages/run.sh" kotlin > "$work/said.txt" 2>&1 || { tail -5 "$work/said.txt" >&2; exit 1; }

@@ -16,10 +16,10 @@ static class Program
 }
 C
 for one in "$@"; do
-  copy="$temporary/${one%%=*}"; mkdir -p "$copy/src"; from="$(cd "${one#*=}" && pwd)"; cp -r "$from/src/WasmCore" "$copy/src/"; cp "$bench/programs/ReadyCode.cs" "$copy/src/WasmCore/"
+  copy="$temporary/${one%%=*}"; mkdir -p "$copy/src"; from="$(cd "${one#*=}" && pwd)"; cp -r "$from/src/PocketWasm" "$copy/src/"; cp "$bench/programs/ReadyCode.cs" "$copy/src/PocketWasm/"
   # The core before the cells keeps other things of a function.
-  [ -e "$copy/src/WasmCore/Cells.cs" ] || sed -i "/^#define CELLS/d" "$copy/src/WasmCore/ReadyCode.cs"
-  python3 "$project/tools/find_code.py" "$copy/src/WasmCore/Interpreter.cs" "c.Compile(f);" "ReadyCode.Compile(c, f);"
+  [ -e "$copy/src/PocketWasm/Cells.cs" ] || sed -i "/^#define CELLS/d" "$copy/src/PocketWasm/ReadyCode.cs"
+  python3 "$project/tools/find_code.py" "$copy/src/PocketWasm/Interpreter.cs" "c.Compile(f);" "ReadyCode.Compile(c, f);"
   dll="$(mktemp -d "$BENCH/build/dll.XXXX")"; (project="$copy"; library "$dll" WASM_TRIAL)
   printf '%s\n' "$temporary/Main.cs" "$bench/programs/Work.cs" "$bench/programs/Starts.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs > "$dll/files.rsp"
   app="$(il2cpp "starts-${one%%=*}" "$dll" "@$dll/files.rsp" Minimal)"

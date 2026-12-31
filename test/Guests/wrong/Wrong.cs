@@ -1,7 +1,7 @@
 // Each type or member here cannot be given to guests. ../run.sh compares what the generator says with expected.txt.
 using System;
 using System.Collections.Generic;
-using WasmCore;
+using PocketWasm;
 
 [Guest("closed")]
 public sealed class NotPartial { }

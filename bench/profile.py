@@ -10,7 +10,7 @@ here = Path(__file__).resolve().parent
 sys.path.insert(0, str(here.parent / "tools"))
 from find_code import replace  # noqa: E402
 folder = Path(tempfile.mkdtemp(prefix="profile."))
-for f in (here.parent / "src/WasmCore").glob("*.cs"):
+for f in (here.parent / "src/PocketWasm").glob("*.cs"):
     text = f.read_text()
     if f.name == "Interpreter.cs":
         # The rare ones have their number in the bits behind Op.Rare.
@@ -19,8 +19,8 @@ for f in (here.parent / "src/WasmCore").glob("*.cs"):
     (folder / f.name).write_text(text)
 # Those of the register code come last and count.
 names = {int(v, 0): k for line in (folder / "Operations.cs").read_text().split("\n") for k, v in re.findall(r"(\w+) = (0x[0-9A-F]+)", line)}
-main = replace((here / "programs/Loads.cs").read_text(), "return 0; } }", """		for (int i = 0; i < 2048; i++) if (WasmCore.Store.Count[i] > 0) Console.WriteLine("ONE\\t" + i + "\\t" + WasmCore.Store.Count[i]);
-		for (int i = 0; i < 1 << 20; i++) if (WasmCore.Store.Pairs[i] > 0) Console.WriteLine("TWO\\t" + i + "\\t" + WasmCore.Store.Pairs[i]);
+main = replace((here / "programs/Loads.cs").read_text(), "return 0; } }", """		for (int i = 0; i < 2048; i++) if (PocketWasm.Store.Count[i] > 0) Console.WriteLine("ONE\\t" + i + "\\t" + PocketWasm.Store.Count[i]);
+		for (int i = 0; i < 1 << 20; i++) if (PocketWasm.Store.Pairs[i] > 0) Console.WriteLine("TWO\\t" + i + "\\t" + PocketWasm.Store.Pairs[i]);
 		return 0;
 	}
 }""")

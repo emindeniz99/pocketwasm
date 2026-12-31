@@ -14,7 +14,7 @@ public class Six : MonoBehaviour
     {
         var on = new GameObject("Game"); on.SetActive(false);
         var game = on.AddComponent<DemoGame>();
-        game.module = Resources.Load<WasmCore.WasmFile>("daily"); game.about = Resources.Load<TextAsset>("daily-about"); game.anyTime = true;
+        game.module = Resources.Load<PocketWasm.WasmFile>("daily"); game.about = Resources.Load<TextAsset>("daily-about"); game.anyTime = true;
         on.SetActive(true);
         yield return new WaitForSeconds(2);
         string file = Path.Combine(Application.persistentDataPath, "events");

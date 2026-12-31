@@ -1,13 +1,13 @@
 // A game that runs a module, and with a define also one file of plugins/languages or plugins/extism: what does that file add? For glue.sh.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 #if EXTISM
-using WasmCore.Extism;
+using PocketWasm.Extism;
 #elif DART || TEAVM || ASSEMBLYSCRIPT || EMSCRIPTEN || MOONBIT || SIDES
-using WasmCore.Languages;
+using PocketWasm.Languages;
 #elif HTTP || CONFIG || VALUES || LOGGING
-using WasmCore.Components;
+using PocketWasm.Components;
 #endif
 
 static class Program

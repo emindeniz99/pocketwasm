@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-namespace WasmCore.Samples
+namespace PocketWasm.Samples
 {
     // The core has types of these names too, for whoever compiles both into one assembly.
     using Task = System.Threading.Tasks.Task;

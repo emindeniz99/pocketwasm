@@ -3,7 +3,7 @@ using System;
 using System.Diagnostics;
 using System.Linq;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 using Debug = UnityEngine.Debug;
 
 public static class OwnCalls

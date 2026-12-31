@@ -8,7 +8,7 @@ const t = tests(process.argv[2], 'examples'), core = path.resolve(process.argv[3
 fs.mkdirSync(project, { recursive: true })
 const blocks = (page, kind) => [...fs.readFileSync(path.join(core, page), 'utf8').matchAll(new RegExp('```' + kind + '\n([^]*?)```', 'g'))].map(m => m[1])
 // n: the place of the block, or how it begins.
-const use = 'using System; using System.IO; using System.Collections; using System.Collections.Generic; using System.Threading.Tasks; using WasmCore; using WasmCore.Scripts;'
+const use = 'using System; using System.IO; using System.Collections; using System.Collections.Generic; using System.Threading.Tasks; using PocketWasm; using PocketWasm.Scripts;'
 const method = (before, code, head = 'static void Do()') => `static class C { ${before}\n${head} {\n#line 1\n${code}\n} }`
 // The words that stand for something of the game.
 const dialogs = 'class Shop { public void Show(Offer o) { } } class Dialog { public void Show(string s, Action<int> f) { } } class Offer { } static Shop shop = new Shop(); static Dialog dialog = new Dialog(); static int coins = 1; static byte[] file = null; static class JsonUtility { public static T FromJson<T>(string s) { return default; } } static class Time { public static float deltaTime = 0; }'
@@ -19,7 +19,7 @@ const cases = [
   ['plugins/wasi/README.md', 0, b => method('static string folder = ""; static byte[] scoresFile = null, wasiFile = null, filesFile = null; static void Show(byte[] b) { }', b)],
   ['tools/scripts/README.md', 0, b => method(dialogs, b)],
 ]
-fs.writeFileSync(path.join(project, 'examples.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Library</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>$(NoWarn);0219;0649;0169;1998;0414;0168</NoWarn></PropertyGroup><ItemGroup><Compile Include="${core}/src/WasmCore/*.cs;${core}/tools/scripts/csharp/*.cs;$(Example)" /></ItemGroup></Project>`)
+fs.writeFileSync(path.join(project, 'examples.csproj'), `<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Library</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><EnableDefaultCompileItems>false</EnableDefaultCompileItems><NoWarn>$(NoWarn);0219;0649;0169;1998;0414;0168</NoWarn></PropertyGroup><ItemGroup><Compile Include="${core}/src/PocketWasm/*.cs;${core}/tools/scripts/csharp/*.cs;$(Example)" /></ItemGroup></Project>`)
 for (const [page, n, wrap] of cases) {
   const file = path.join(project, 'example.cs'), block = blocks(page, 'csharp').find((b, i) => i === n || b.startsWith(n))
   if (!block) { t.check(`example ${n} of ${page} is there`, false, 'no such block'); continue }

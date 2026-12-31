@@ -1,4 +1,4 @@
-cd ~/.cache/lower/engines/wamr/core; S=~/.cache/csharp-wasm-core-tests/languages/tools/wasi-sdk/wasi-sdk-35.0-x86_64-linux
+cd ~/.cache/lower/engines/wamr/core; S=~/.cache/pocketwasm-tests/languages/tools/wasi-sdk/wasi-sdk-35.0-x86_64-linux
 INTERP=${INTERP:-classic}; F=0; [ $INTERP = fast ] && F=1
 $S/bin/clang --target=wasm32-wasip1 -O3 -s -w -DNDEBUG -D_WASI_EMULATED_MMAN -DBUILD_TARGET=\"X86_32\" -DBUILD_TARGET_X86_32 -DWASM_ENABLE_INTERP=1 -DWASM_ENABLE_FAST_INTERP=$F -DWASM_ENABLE_LABELS_AS_VALUES=0 -DWASM_ENABLE_GC=1 -DWASM_ENABLE_REF_TYPES=1 -DWASM_ENABLE_BULK_MEMORY=1 -DWASM_ENABLE_TAIL_CALL=1 -DWASM_ENABLE_SHARED_MEMORY=0 -DWASM_HAVE_MREMAP=0 -DWASM_DISABLE_HW_BOUND_CHECK=1 -DWASM_DISABLE_STACK_HW_BOUND_CHECK=1 -DWASM_CPU_SUPPORTS_UNALIGNED_ADDR_ACCESS=1 -DBH_MALLOC=wasm_runtime_malloc -DBH_FREE=wasm_runtime_free \
  -I../ours -Ishared/platform/include -Ishared/utils -Iiwasm/include -Iiwasm/common -Iiwasm/common/gc -Iiwasm/interpreter -Ishared/mem-alloc -Iiwasm/libraries/shared-heap -I. \

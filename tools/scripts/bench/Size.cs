@@ -2,7 +2,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {
@@ -30,12 +30,15 @@ static class Program
         try
         {
 #if JZ
-            var s = new WasmCore.Scripts.JzScript(module, game) { Log = (level, line) => Console.WriteLine(line) };
+            var s = new PocketWasm.Scripts.JzScript(module, game) { Log = (level, line) => Console.WriteLine(line) };
             Console.WriteLine(s.Call("run", 41, "text", new byte[3]));
             s.Advance(3);
             s.Answer(1);
 #elif SCRIPTC
-            var s = new WasmCore.Scripts.ScriptcScript(module, game) { Log = (level, line) => Console.WriteLine(line) };
+            var s = new PocketWasm.Scripts.ScriptcScript(module, game)
+            {
+                Log = (level, line) => Console.WriteLine(line),
+            };
             Console.WriteLine(s.Call("run", 41, "text", new byte[3]));
             s.Advance(3);
             s.Answer(1);

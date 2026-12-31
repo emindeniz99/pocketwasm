@@ -2,7 +2,7 @@
 using System;
 using System.IO;
 using System.Threading.Tasks;
-using WasmCore;
+using PocketWasm;
 
 #if !WASM_GUESTS
 [AttributeUsage(AttributeTargets.All)]

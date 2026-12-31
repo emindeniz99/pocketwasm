@@ -25,7 +25,7 @@ here = Path(__file__).resolve().parent
 project = here.parent.parent
 minutes, seed = float(sys.argv[1]) if len(sys.argv) > 1 else 120, int(sys.argv[2]) if len(sys.argv) > 2 else 1
 work = Path(subprocess.run(["bash", "-c", '. "$0/common.sh"; newnode; echo "$work"', here], check=True, capture_output=True, text=True).stdout.strip())
-bench = Path(os.environ.get("BENCH", Path.home() / ".cache/csharp-wasm-core-bench"))
+bench = Path(os.environ.get("BENCH", Path.home() / ".cache/pocketwasm-bench"))
 folder = Path(sys.argv[3]) if len(sys.argv) > 3 else Path(tempfile.mkdtemp(prefix="endure.", dir=work))
 folder.mkdir(exist_ok=True)
 results, lock, begun = folder / "results", threading.Lock(), time.time()
@@ -123,7 +123,7 @@ def programs(way, ticks, job):
         a = build([here / "build.sh"], env, job, "attack")
         to = folder / ("random-%s" % job.split()[0])
         # Two projects, because the core has names that .NET has too.
-        for name, files, more in (("core", project / "src/WasmCore/*.cs", ""), ("random", "%s/test/Random/Program.cs;%s/test/Slices.cs" % (project, project), '<ProjectReference Include="../core/core.csproj" />')):
+        for name, files, more in (("core", project / "src/PocketWasm/*.cs", ""), ("random", "%s/test/Random/Program.cs;%s/test/Slices.cs" % (project, project), '<ProjectReference Include="../core/core.csproj" />')):
             (to / name).mkdir(parents=True, exist_ok=True)
             (to / name / (name + ".csproj")).write_text("""<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>%s</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization>
 <EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>$(DefineConstants);%s</DefineConstants></PropertyGroup><ItemGroup><Compile Include="%s" />%s</ItemGroup></Project>""" % ("Library" if name == "core" else "Exe", ticks, files, more))

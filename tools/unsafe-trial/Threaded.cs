@@ -2,7 +2,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace WasmCore
+namespace PocketWasm
 {
     public static unsafe class Threaded
     {

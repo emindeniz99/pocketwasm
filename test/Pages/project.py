@@ -33,7 +33,7 @@ def between(text, first, last):
 def play(folder, word=""):
     """A list of (what, None or what is wrong)."""
     folder = os.path.abspath(folder)
-    package = os.path.join(folder, "Packages/com.emindeniz99.csharp-wasm-core")
+    package = os.path.join(folder, "Packages/com.emindeniz99.pocketwasm")
     work = os.path.join(os.path.dirname(folder), "project")
     os.makedirs(work)
     env = {**os.environ, "DOTNET_NOLOGO": "1", "DOTNET_CLI_TELEMETRY_OPTOUT": "1"}

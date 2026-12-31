@@ -6,16 +6,16 @@
 # It needs what test/check.sh and test/il2cpp.sh need, and runs where they do. Nothing of Unity is in the project.
 set -euo pipefail
 case "${1:-}" in ''|-*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
-here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../.." && pwd)"; test="$project/test"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"
+here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../.." && pwd)"; test="$project/test"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"
 "$test/needs.sh" clang wasm-ld ninja llvm-size llvm-strip ld.lld wasm-tools cargo
 [ ! -e "$1" ] || { echo "$1 is there already" >&2; exit 1; }
 mkdir -p "$1/ProjectSettings" "$1/Assets/Trial/Editor" "$1/Assets/StreamingAssets" "$1/Assets/Resources/trial" "$1/Assets/Resources/events" "$1/Packages" "$cache"; to="$(cd "$1" && pwd)"; work="$(mktemp -d "$cache/trial.XXXX")"
 commit="$(git -C "$project" log -1 --format='%h of %cs' 2> /dev/null || echo unknown)"; [ -z "$(git -C "$project" status --porcelain -- "$project" 2> /dev/null)" ] || commit="$commit, with changes"
 
 if [ -n "${TINY:-}" ]; then
-  package="$to/Packages/com.emindeniz99.csharp-wasm-core"; "$project/unity/stage.sh" "$package" > /dev/null; server="$(FILL=1 "$test/Later/run.sh" | tail -1)"
+  package="$to/Packages/com.emindeniz99.pocketwasm"; "$project/unity/stage.sh" "$package" > /dev/null; server="$(FILL=1 "$test/Later/run.sh" | tail -1)"
   python3 "$here/files.py" later "$server" "$commit" "$to"
-  mkdir "$to/Assets/Trial/Game"; cp "$test"/Later/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"; cp "$here"/{Trial,Later}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
+  mkdir "$to/Assets/Trial/Game"; cp "$test"/Later/*.cs "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project/src/PocketWasm/Checks.cs" "$to/Assets/Trial/Game/"; cp "$here"/{Trial,Later}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
   echo "WASM_TRIAL;$(python3 "$project/unity/parts.py" tiny)" > "$to/Assets/Trial/defines.txt"; python3 "$here/sources.py" only "$to/Assets/Trial"
   echo '{"dependencies": {"com.unity.modules.androidjni": "1.0.0", "com.unity.modules.imgui": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0"}}' > "$to/Packages/manifest.json"
   echo "$to: $(du -m "$to/Assets/StreamingAssets/trial.pack" | cut -f1) MB of files, engine $commit, with Tiny"; exit
@@ -36,7 +36,7 @@ for one in quickjs lua; do "$project/plugins/guests/build.sh" $one "$work/guests
 python3 "$here/files.py" "$work" "$cache" "$modules" "$project" "$commit" "$to"
 
 # The package, with the modules of the official tests as C#, which a game would get from tools/to-csharp. One line in the constructor of Module looks for them, as in tools/to-csharp/test/run.sh.
-package="$to/Packages/com.emindeniz99.csharp-wasm-core"; "$project/unity/stage.sh" "$package" > /dev/null
+package="$to/Packages/com.emindeniz99.pocketwasm"; "$project/unity/stage.sh" "$package" > /dev/null
 line=$'if (check) new Validator(this, work).Check();\n#endif'
 python3 "$project/tools/find_code.py" "$package/Runtime/Module.cs" "$line" "$line"$'\n#if WASM_TRIAL\nAttached.To(this);\n#endif'
 # The part ready-code measures what translating takes, and puts code from a file in its place.
@@ -51,7 +51,7 @@ for one in SpecTests SliceTests CompiledTests; do wrap $one "$test/Spec/Program.
 wrap ComponentTests "$test"/Components/*.cs; wrap ProgramTests "$test"/ComponentPrograms/*.cs "$test/Wasi/Raw.cs"; wrap MoreTests "$test"/WasiMore/*.cs; wrap ConvertTests "$test"/ComponentConverter/{Program,Values,Known,Programs,Hurt}.cs; wrap SpeedTests "$project/bench/programs/Loads.cs" "$project/bench/programs/Ours.cs"
 wrap StartTests "$project"/bench/programs/{Work,Starts}.cs
 for one in Wasi:WasiTests Use:UseTests WasiHttp:HttpTests; do wrap "${one#*:}" "$test/${one%:*}"/*.cs "$test/Safety/Build.cs"; done
-mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/WasmCore/Checks.cs" "$to/Assets/Trial/Game/"
+mkdir "$to/Assets/Trial/Game"; cp "$project"/plugins/components/host/*.cs "$project/plugins/files/RealFolder.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$project/src/PocketWasm/Checks.cs" "$to/Assets/Trial/Game/"
 cp "$here"/{Trial,Parts,Network,Events,Engines}.cs "$to/Assets/Trial/"; cp "$here/Editor/TrialBuild.cs" "$to/Assets/Trial/Editor/"
 cp "$project"/samples/scripts/pictures/*.png "$to/Assets/Resources/events/"
 echo "WASM_TRIAL;WASM_COMPONENTS;WASM_SIGNATURES;WASM_PROPOSALS;WASM_COMPILED;WASM_GUESTS" > "$to/Assets/Trial/defines.txt"

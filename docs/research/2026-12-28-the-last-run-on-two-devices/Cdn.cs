@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using UnityEngine;
-using WasmCore;
+using PocketWasm;
 
 public sealed class Cdn : MonoBehaviour
 {

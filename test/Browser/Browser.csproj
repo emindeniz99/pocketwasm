@@ -10,6 +10,6 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- Not a reference, because the counter and the glue are nobody else's business. -->
-    <Compile Include="Program.cs;../../src/WasmCore/*.cs" />
+    <Compile Include="Program.cs;../../src/PocketWasm/*.cs" />
   </ItemGroup>
 </Project>

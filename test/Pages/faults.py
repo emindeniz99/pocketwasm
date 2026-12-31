@@ -11,8 +11,8 @@ root = Path(__file__).resolve().parents[2]
 # A name, the file, what stands there, what stands there instead. Nothing: a part that a new project does not have goes into the module.
 FAULTS = [
     ("the engine of the package asks WASI for the time", "plugins/guests/engines/quickjs.wasm", b"\x05guest\x04time", b"\x04wasi\x05times"),
-    ("no Checkpoint without saved states", "src/WasmCore.Guests/ScriptHost.cs", b"        public void Checkpoint()\n", b"#if WASM_NO_SNAPSHOTS\n        void Checkpoint()\n#else\n        public void Checkpoint()\n#endif\n"),
-    ("a stop is for good without saved states", "src/WasmCore.Guests/ScriptHost.cs", b"            engine.Restore(state);\n", b"            isStopped = true;\n            if (isStopped)\n                return;\n"),
+    ("no Checkpoint without saved states", "src/PocketWasm.Guests/ScriptHost.cs", b"        public void Checkpoint()\n", b"#if WASM_NO_SNAPSHOTS\n        void Checkpoint()\n#else\n        public void Checkpoint()\n#endif\n"),
+    ("a stop is for good without saved states", "src/PocketWasm.Guests/ScriptHost.cs", b"            engine.Restore(state);\n", b"            isStopped = true;\n            if (isStopped)\n                return;\n"),
     ("the page of the first script forgets its tick", "unity/first-script.md", b"tick *One class for all guests*, *Apply*", b"*Apply*"),
     ("the line of the sample JavaScript forgets its tick", "unity/README.md", b"Needs the tick *One class for all guests*", b"Needs *One class for all guests*"),
     ("the page of modules from a server forgets its tick", "unity/server.md", b"Needs the tick *Signed modules*", b"Needs *Signed modules*"),
@@ -27,7 +27,7 @@ FAULTS = [
 def main():
     files = subprocess.run(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard", "."], cwd=root, capture_output=True, check=True, text=True).stdout.split("\0")
     missed, tried = 0, 0
-    with tempfile.TemporaryDirectory(dir=os.environ.get("TESTS", os.path.expanduser("~/.cache/csharp-wasm-core-tests"))) as work:
+    with tempfile.TemporaryDirectory(dir=os.environ.get("TESTS", os.path.expanduser("~/.cache/pocketwasm-tests"))) as work:
         copy = Path(work) / "core"
         for one in files:
             if one and (root / one).is_file():

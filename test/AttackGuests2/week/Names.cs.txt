@@ -1,5 +1,5 @@
 // Names with i, defaults with a point and a minus.
-using WasmCore;
+using PocketWasm;
 
 public enum Insel
 {

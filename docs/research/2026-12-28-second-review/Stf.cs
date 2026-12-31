@@ -1,6 +1,6 @@
 // Stacks with hostile arguments: random functions that make, resume, suspend, end and wait for stacks with numbers that are right, stale or nonsense, in slices, with answers and stops of the game.
 // Looked for: an exception that is no WasmTrap, a store that cannot run afterwards, many bytes that stay counted, and a result that depends on the size of the slices.
-using System; using System.Collections.Generic; using System.Text; using WasmCore;
+using System; using System.Collections.Generic; using System.Text; using PocketWasm;
 static partial class P {
   static string StfWat(Random r, bool waits) {
     var s = new StringBuilder(@"(module

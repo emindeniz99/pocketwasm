@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {

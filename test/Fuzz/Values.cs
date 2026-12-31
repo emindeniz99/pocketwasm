@@ -3,10 +3,10 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using PocketWasm;
 using Tests;
-using WasmCore;
-using Module = WasmCore.Module;
-using Type = WasmCore.Type;
+using Module = PocketWasm.Module;
+using Type = PocketWasm.Type;
 
 namespace Fuzz
 {

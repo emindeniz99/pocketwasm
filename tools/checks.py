@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""checks.py [-write]: does all C# that a game takes from here ask il2cpp for the checks of arrays and of null? Without them a WebGL build lets a module write outside of its memory: src/WasmCore/Checks.cs.
+"""checks.py [-write]: does all C# that a game takes from here ask il2cpp for the checks of arrays and of null? Without them a WebGL build lets a module write outside of its memory: src/PocketWasm/Checks.cs.
 
 - An assembly of our own has the two lines once, in a file of its folder: ASSEMBLIES.
 - A file that a game copies has them itself, because it lands in an assembly of the game: COPIED. -write puts them into the files that lack them.
@@ -20,17 +20,17 @@ import sys
 import twice
 
 ROOT = Path(__file__).resolve().parent.parent
-ASSEMBLIES = ["src/WasmCore"]
+ASSEMBLIES = ["src/PocketWasm"]
 COPIED = ["plugins/**/*.cs", "tools/scripts/csharp/*.cs",
           "samples/live-game/*.cs", "samples/scripts/host/DemoGame.cs", "samples/scripts/host/EventBlocks.cs", "samples/scripts/host/EventHost.cs", "samples/scripts/host/EventOrder.cs", "samples/scripts/host/EventOutside.cs", "samples/scripts/host/EventStage.cs", "samples/scripts/host/EventViews.cs", "samples/scripts/host/UnityStage.cs", "samples/scripts/host/UnityEvents.cs", "samples/scripts/host/UnityGame.cs", "samples/sqlite/Sqlite.cs"]
 # The rest of samples/ready are tests.
 COPIED += ["samples/ready/%s.cs" % name for name in ("Embind", "Emscripten", "Layout", "Markdown", "Others", "Physics", "Shaper", "Ways", "Zstd")]
-LEFT_OUT = {"src/WasmCore/Compiled.cs": 1, "src/WasmCore/Memory.cs": 1, "src/WasmCore/Cells.cs": 1}
+LEFT_OUT = {"src/PocketWasm/Compiled.cs": 1, "src/PocketWasm/Memory.cs": 1, "src/PocketWasm/Cells.cs": 1}
 PACKAGE = ["src/**/*.cs", "unity/Components/**/*.cs", "unity/Editor/**/*.cs", "unity/Samples/**/*.cs"]
 HOOKS = r"\b(I(?:Pre|Post)processBuild\w*|IPreprocessShaders|IProcessScene\w*|PostProcess(?:Build|Scene)\w*|IPost(?:BuildPlayer|Generate)\w*|IFilterBuildAssemblies|IIl2CppProcessor|IUnityLinkerProcessor|BuildPlayerProcessor|BuildPlayerWindow|OnPostGenerateGradleAndroidProject|SetAdditionalIl2CppArgs|SetIl2Cpp\w+|SetManagedStrippingLevel|emscriptenArgs)\b"
 NAME = "Unity.IL2CPP.CompilerServices."
 LINES = "".join("[assembly: %sIl2CppSetOption(%sOption.%s, true)]\n" % (NAME, NAME, one) for one in ("NullChecks", "ArrayBoundsChecks"))
-BLOCK = "#if UNITY_5_3_OR_NEWER\n// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/WasmCore/Checks.cs here: copy that file too, once.\n" + LINES + "#endif\n"
+BLOCK = "#if UNITY_5_3_OR_NEWER\n// Without these lines a WebGL build does not check arrays. The attribute is in Runtime/Checks.cs of the package, src/PocketWasm/Checks.cs here: copy that file too, once.\n" + LINES + "#endif\n"
 OBLIVIOUS = "#nullable disable\n"
 
 
@@ -140,8 +140,8 @@ def rethrown(text):
             earlier.append(m[1])
 
 
-for problem in steps((ROOT / "src/WasmCore/Interpreter.cs").read_text(encoding="utf-8")):
-    print("src/WasmCore/Interpreter.cs, Store.Run: " + problem)
+for problem in steps((ROOT / "src/PocketWasm/Interpreter.cs").read_text(encoding="utf-8")):
+    print("src/PocketWasm/Interpreter.cs, Store.Run: " + problem)
     bad = 1
 if twice.problem():
     print(twice.problem())

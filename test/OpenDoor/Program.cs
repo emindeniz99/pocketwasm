@@ -4,10 +4,10 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
+using PocketWasm;
+using PocketWasm.Samples;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using WasmCore;
-using WasmCore.Samples;
 
 static partial class Program
 {
@@ -205,9 +205,9 @@ static partial class Program
                 "System.IO.File",
                 "System.Type",
                 "System.Collections.Generic.List`1",
-                "WasmCore.Module",
-                "WasmCore.Samples.OpenDoor",
-                "WasmCore.Samples.Thing",
+                "PocketWasm.Module",
+                "PocketWasm.Samples.OpenDoor",
+                "PocketWasm.Samples.Thing",
                 "",
                 ".",
                 "Nothing",
@@ -230,7 +230,7 @@ static partial class Program
         }
         // This file stands beside the game in a real one.
         OpenDoor own = new OpenDoor();
-        foreach (string name in new[] { "WasmCore.Samples.OpenDoor", "WasmCore.Samples.Thing" })
+        foreach (string name in new[] { "PocketWasm.Samples.OpenDoor", "PocketWasm.Samples.Thing" })
             No(
                 "the door opens no door: " + name,
                 Try(() =>
@@ -544,7 +544,7 @@ static partial class Program
         if (a[0] == "files")
         {
 #if GUEST_FILES
-            WasmCore.Generated.GuestFiles.Write(a[1]);
+            PocketWasm.Generated.GuestFiles.Write(a[1]);
 #endif
             return 0;
         }

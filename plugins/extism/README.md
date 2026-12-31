@@ -1,6 +1,6 @@
 # Plugins of Extism
 
-[Extism](https://extism.org) has kits for plugins in Rust, Go, JavaScript, Python, C#, C, Zig, Haskell and AssemblyScript. A plugin has functions that take bytes and give bytes, and the same file runs in each program that has Extism. `Extism.cs` is one file that runs them here; `src` knows nothing of it. In Unity copy [Checks.cs](../../src/WasmCore/Checks.cs) with it.
+[Extism](https://extism.org) has kits for plugins in Rust, Go, JavaScript, Python, C#, C, Zig, Haskell and AssemblyScript. A plugin has functions that take bytes and give bytes, and the same file runs in each program that has Extism. `Extism.cs` is one file that runs them here; `src` knows nothing of it. In Unity copy [Checks.cs](../../src/PocketWasm/Checks.cs) with it.
 
 ```csharp
 var plugin = new ExtismPlugin(new Module(kernelFile), new Module(pluginFile), new Limits { Fuel = 50000000 });

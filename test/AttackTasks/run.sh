@@ -2,7 +2,7 @@
 # run.sh [il2cpp] [PART]: async functions, streams and several components at a time, against the C# of a game: after the converter and with the loader. CORE: the project that is attacked. il2cpp: as programs of Unity's il2cpp too, with OPT.
 # mix: many calls of a component in Rust at a time, COUNT games (300) from FROM (0) on, with the loader as judge. Needs cargo with the target wasm32-unknown-unknown.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/attack-tasks"; mkdir -p "$cache"; out="$(mktemp -d "$cache/run.XXXX")"; mkdir "$out/loader" "$out/converter"; code=0; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
+here="$(cd "$(dirname "$0")" && pwd)"; core="$(cd "${CORE:-$here/../..}" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}/attack-tasks"; mkdir -p "$cache"; out="$(mktemp -d "$cache/run.XXXX")"; mkdir "$out/loader" "$out/converter"; code=0; export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 what=dotnet; [ "${1:-}" != il2cpp ] || { what=il2cpp; shift; . "$core/bench/common.sh"; "$bench/unity.sh" >&2; export OPT="${OPT:--O3}"; }
 host="$core/plugins/components/host"; "$core/plugins/components/join/build.sh" "$out/join.wasm"; "$core/plugins/components/build.sh" wasi3 "$out/wasi3.wasm"
 for f in "$here"/parts/*.wat; do wasm-tools parse "$f" -o "$out/loader/$(basename "$f" .wat).wasm"; done
@@ -14,7 +14,7 @@ build() { # NAME TICKS SOURCE...: a program, and in "$out/run-NAME" the command 
   fi
   mkdir "$out/$name-build"
   { echo "<Project Sdk=\"Microsoft.NET.Sdk\"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><EnableDefaultCompileItems>false</EnableDefaultCompileItems><DefineConstants>\$(DefineConstants);$ticks</DefineConstants></PropertyGroup><ItemGroup>"
-    for one in "$core/src/WasmCore/*.cs" "$core/src/WasmCore.Components/*.cs" "$@"; do echo "<Compile Include=\"$one\" />"; done; echo "</ItemGroup></Project>"; } > "$out/$name-build/$name.csproj"
+    for one in "$core/src/PocketWasm/*.cs" "$core/src/PocketWasm.Components/*.cs" "$@"; do echo "<Compile Include=\"$one\" />"; done; echo "</ItemGroup></Project>"; } > "$out/$name-build/$name.csproj"
   dotnet build "$out/$name-build" -c Release -v q -nologo -clp:NoSummary -o "$out/$name-build/bin" > "$out/$name.txt" || { grep -m 10 error "$out/$name.txt" | sort -u; exit 1; }
   echo "dotnet $out/$name-build/bin/$name.dll" > "$out/run-$name"
 }

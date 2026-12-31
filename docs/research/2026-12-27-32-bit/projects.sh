@@ -7,8 +7,8 @@
 # The lines BENCH of each start go into a file such as three-32-once-1.txt or events-64-both-3.txt, then: python3 table.py FOLDER three events
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; research="$(dirname "$here")"; project="$(cd "$here/../../.." && pwd)"; mkdir -p "${1:?projects.sh OUT}"; out="$(cd "$1" && pwd)"
-mkdir -p "$out/once/src"; cp -r "$project/src/WasmCore" "$out/once/src/"
-python3 -I - "$out/once/src/WasmCore" <<'P'
+mkdir -p "$out/once/src"; cp -r "$project/src/PocketWasm" "$out/once/src/"
+python3 -I - "$out/once/src/PocketWasm" <<'P'
 import sys
 from pathlib import Path
 for f in Path(sys.argv[1]).glob("*.cs"):

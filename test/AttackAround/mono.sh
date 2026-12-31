@@ -6,9 +6,9 @@ sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -p
 ticks="$(sed -n 's/.*UNITY_2022_3_OR_NEWER;\(.*\)<.DefineConstants>.*/\1/p' "$bin/around/around.csproj")"
 shopt -s nullglob
 dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:MONO;$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll "-out:$bin/mono/around.exe" \
-  "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs "$here"/{Tests,Around,StatesPart,ScriptsPart,FilesPart,CutPart}.cs "$here/../Wasi/Raw.cs" || exit 1
+  "$core"/src/PocketWasm/*.cs "$core"/tools/scripts/csharp/*.cs "$here"/{Tests,Around,StatesPart,ScriptsPart,FilesPart,CutPart}.cs "$here/../Wasi/Raw.cs" || exit 1
 dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 "-define:MONO;UNITY_2022_3_OR_NEWER;UNITY_5_3_OR_NEWER;$ticks" -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll -r:$library/System.Web.Extensions.dll "-out:$bin/mono/host.exe" \
-  "$core"/src/WasmCore/*.cs "$core"/tools/scripts/csharp/*.cs "$core/unity/Components/WasmFile.cs" "$core"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$here"/{Tests,HostStub,HostPart}.cs || exit 1
+  "$core"/src/PocketWasm/*.cs "$core"/tools/scripts/csharp/*.cs "$core/unity/Components/WasmFile.cs" "$core"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,UnityStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$here"/{Tests,HostStub,HostPart}.cs || exit 1
 run() { timeout 300 mono "$bin/mono/around.exe" "$@" > "$bin/mono/$1.txt" 2>&1 & pids+=($!); }
 run states "$here/known.txt" "$bin/modules" "${1:-1}" "${2:-3000}"; run scripts "$here/known.txt" "$bin/modules"; run files "$here/known.txt" "$bin/modules"
 folder="$(mktemp -d "$bin/mono/host.XXXX")"; timeout 300 mono "$bin/mono/host.exe" "$here/known.txt" "$bin/host" "$folder" > "$bin/mono/host.txt" 2>&1 & pids+=($!)

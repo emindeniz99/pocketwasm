@@ -4,8 +4,8 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 static class ScriptsPart
 {
@@ -550,7 +550,7 @@ static class ScriptsPart
             var arguments = name == "run" ? new long[0] : new long[] { 1, 0, 1, 0 };
             t.Same(
                 "WASI without a memory: " + name,
-                Tests.End(() => new Instance(m, new WasmCore.Wasi().AddTo(new Imports(), m)).Call(name, arguments)),
+                Tests.End(() => new Instance(m, new PocketWasm.Wasi().AddTo(new Imports(), m)).Call(name, arguments)),
                 "WasmTrap Trap"
             );
         }

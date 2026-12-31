@@ -1,4 +1,4 @@
-using System; using System.IO; using System.Collections.Generic; using WasmCore;
+using System; using System.IO; using System.Collections.Generic; using PocketWasm;
 static class J {
   public static void Go(Func<Game> mk, Func<Game,ScriptHost> start){
     string[] scripts={

@@ -1,4 +1,4 @@
-using System; using System.IO; using System.Text; using System.Collections.Generic; using WasmCore;
+using System; using System.IO; using System.Text; using System.Collections.Generic; using PocketWasm;
 static partial class P {
   static Random rnd;
   static void Val(List<byte> o, int deep){

@@ -2,7 +2,7 @@
 // It uses WASI, pausing, joining, the loader and components when they are there, and with SNAPSHOT or SAVED_START saved states, because the linker throws away what nobody uses.
 using System;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 
 static class Program
 {

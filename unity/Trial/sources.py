@@ -40,9 +40,9 @@ elif what == "made":
         else:
             # The names of a file in front of its namespace go into it.
             body = text[text.index("using System;") : text.rindex("#endif")]
-            uses, rest = body.split("namespace WasmCore\n{\n", 1)
+            uses, rest = body.split("namespace PocketWasm\n{\n", 1)
             uses = "\n".join(u for u in uses.split("\n") if u.startswith("using static"))
-            parts.append("namespace WasmCore\n{\n" + uses + "\n" + rest)
+            parts.append("namespace PocketWasm\n{\n" + uses + "\n" + rest)
     for i in range(0, len(parts), 100):
         write("%s/Made%d.cs" % (to, i // 100), "#if WASM_TRIAL\n#pragma warning disable\nusing System;\n" + "\n".join(parts[i : i + 100]) + "\n#endif\n")
 elif what == "only":

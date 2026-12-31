@@ -6,7 +6,7 @@ import re
 import subprocess
 import zlib
 
-BENCH = os.environ.get("BENCH", os.path.expanduser("~/.cache/csharp-wasm-core-bench"))
+BENCH = os.environ.get("BENCH", os.path.expanduser("~/.cache/pocketwasm-bench"))
 
 
 def zipped(data):
@@ -39,7 +39,7 @@ def functions(name, level="Minimal"):
 def objects(name, level="Minimal"):
     """The machine code of our own C# before the linker, its exception tables, and how many addresses the linker fills in."""
     code, tables, addresses = b"", b"", 0
-    for o in sorted(glob.glob(folder(name, level) + "/obj/generated/WasmCore*.o")):
+    for o in sorted(glob.glob(folder(name, level) + "/obj/generated/PocketWasm*.o")):
         data = open(o, "rb").read()
         sections = subprocess.run(["llvm-readelf", "-SW", o], check=True, capture_output=True, text=True).stdout
         for m in re.finditer(r"\]\s+(\S+)\s+(PROGBITS|RELA)\s+\S+\s+([0-9a-f]+)\s+([0-9a-f]+)\s+[0-9a-f]+\s+(\S*)", sections):

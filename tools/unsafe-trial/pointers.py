@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""pointers.py FROM TO: a copy of the core FROM (src/WasmCore) whose main loop uses pointers. For WASM_NO_PIECES: memory is one block."""
+"""pointers.py FROM TO: a copy of the core FROM (src/PocketWasm) whose main loop uses pointers. For WASM_NO_PIECES: memory is one block."""
 import re, shutil, sys
 from pathlib import Path
 a, b = Path(sys.argv[1]), Path(sys.argv[2])
@@ -20,7 +20,7 @@ t = t.replace("internal int[] Words = NoWords.List;", "internal int[] Words = No
 t, n = re.subn(r"(\t\t\tSize = size;\n)", r"\1#if WASM_NO_PIECES\n\t\t\tunsafe { Bytes = (byte*)Pins.At(Words); }\n#endif\n", t); assert n == 1
 (b/"Memory.cs").write_text(t)
 (b/"Pins.cs").write_text("""using System; using System.Runtime.InteropServices;
-namespace WasmCore { static class Pins { // Never let go: a trial. .NET and Mono move arrays, il2cpp does not.
+namespace PocketWasm { static class Pins { // Never let go: a trial. .NET and Mono move arrays, il2cpp does not.
 	internal static unsafe void* At(Array a) { return a.Length == 0 ? null : (void*)GCHandle.Alloc(a, GCHandleType.Pinned).AddrOfPinnedObject(); } } }
 """)
 t = (b/"Interpreter.cs").read_text()

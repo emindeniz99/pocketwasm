@@ -6,10 +6,10 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using EventSample;
+using PocketWasm;
 using UnityEngine;
 using UnityEngine.Networking;
-using WasmCore;
-using Module = WasmCore.Module;
+using Module = PocketWasm.Module;
 
 static class Way
 {

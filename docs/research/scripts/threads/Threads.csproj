@@ -9,6 +9,6 @@
     <DefineConstants>$(DefineConstants);$(Ticks)</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="$(Core)/src/WasmCore/*.cs" />
+    <Compile Include="$(Core)/src/PocketWasm/*.cs" />
   </ItemGroup>
 </Project>

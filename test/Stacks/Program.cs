@@ -2,7 +2,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
-using WasmCore;
+using PocketWasm;
 using BindingFlags = System.Reflection.BindingFlags;
 using FieldInfo = System.Reflection.FieldInfo;
 

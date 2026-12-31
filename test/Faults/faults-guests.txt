@@ -1,27 +1,27 @@
 Faults for guests.py: a name, the file, what stands there, what stands there instead. The first is found by its words, as in faults.txt; in C as it is. A name that begins with "tiny" is for the parts that a new project of Unity has.
 
 room by calling
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (makesRoom) throw Trap("a guest cannot call the game while it makes room for a value");
 + if (makesRoom && taken < 0) throw Trap("a guest cannot call the game while it makes room for a value");
 
 no limit for what the arguments take
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if ((taken += bytes) > host.MaxBytes)
 + if ((taken += bytes) < 0)
 
 a list outside of the memory
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if ((uint)at + (long)(uint)count * size > memory.Size)
 + if (at == -5)
 
 a case below zero
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if ((uint)v >= (uint)count) throw Trap
 + if (v >= count) throw Trap
 
 an object below zero
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - return (uint)number < (uint)used ? objects[number] : null;
 + return number < used ? objects[number] : null;
 
@@ -31,162 +31,162 @@ plugins/guests/lua.c
 + static int engine_begin(void) { static int twice; if (!twice++) engine_begin();
 
 a script that costs C# some milliseconds
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - Fail.IfNull(code, nameof(code));
 + Fail.IfNull(code, nameof(code)); System.Threading.Thread.SpinWait(300000);
 
 a script with a BOM
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - return code.Length > 0 && code[0] == '\uFEFF' ? code.Substring(1) : code;
 + return code;
 
 a dropped object stays
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - objects[number] = null;
 + 
 
 objects without end
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (count >= host.MaxObjects)
 + if (count < 0)
 
 objects without end for an engine
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (Objects >= Places) Full();
 + if (Objects < 0) Full();
 
 a task that is told twice
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - Remove(one); isError = one.Given++ > 0;
 + isError = one.Given++ > 0;
 
 an answer that comes later has no value
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - pending.Done(gives ? new[] { r } : new long[0]);
 + pending.Done(new long[0]);
 
 a length below zero
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - if (size < 0 || size > end - at - 5)
 + if (size > end - at - 5)
 
 a list longer than what came
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - if ((uint)count > (uint)(end - at - 5)) throw Broken(); Take((long)count * inCSharp);
 + 
 
 half a number is a whole one
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - && Math.Floor(x) == x;
 + ;
 
 a name that only begins so
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - if (k == size && (stop == names.Length || names[stop] == ' '))
 + if (k == size)
 
 a field may be missing
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - if ((needed & ~seen & 1UL << i) != 0)
 + if (i > 64)
 
 goes on in the middle of an object
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - (kind == Record_ ? 2L : 1L)
 + 1L
 
 100 deep
-src/WasmCore.Guests/Packed.cs
-- if (deep > 100) WasmCore.Fail.Argument
-+ if (deep > 1) WasmCore.Fail.Argument
+src/PocketWasm.Guests/Packed.cs
+- if (deep > 100) PocketWasm.Fail.Argument
++ if (deep > 1) PocketWasm.Fail.Argument
 
 the answer goes to an old place
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (size > c.Int(4) || turn != turns)
 + if (size > c.Int(4))
 
 scripts drop what they begin with
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (count <= 0 || number <= roots.Count ||
 + if (count <= 0 ||
 
 an object on its way to the engine goes
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - (times[number] -= count) <= 0
 + (times[number] = 0) <= 0
 
 objects of an answer that nobody gets
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - scripts.Drop(sent[--objects], 1);
 + objects--;
 
 an answer after the engine has collected
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - collects = false; answering = packed;
 + collects = false;
 
 a script that catches a trap goes on
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (broken != null) throw Broke(); int size = p.Length;
 + int size = p.Length;
 
 objects after going back
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - objects = (object[])objectsThen.Clone();
 + 
 
 numbers after going back
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - places.Add(objects[i], i);
 + places.Add(objects[i], i + 1);
 
 nobody asks the engine to collect
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - collect.Call();
 + 
 
 values of two calls in one
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - answering = collects ? new Packed(this) : packed;
 + answering = packed;
 
 a new number each time
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - places.Add(o, number = Keep(o));
 + number = Keep(o);
 
 the exception behind an error
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - return new ScriptError(message, calls, cause);
 + return new ScriptError(message, calls);
 
 a class without its place among the types
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - c.Uses.Select(u => u.Code).Concat(Below(c))
 + c.Uses.Select(u => u.Code)
 
 the value of an option one place off
-src/WasmCore.Guests/Generator/Shapes.cs
+src/PocketWasm.Guests/Generator/Shapes.cs
 - get { return Up(1, Of.Align); }
 + get { return 1; }
 
 the value of a result behind its byte
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - m.Result != null && m.CanFail ? Math.Max(4, m.Result.Align) : 4;
 + 4;
 
 17 registers
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - return flat.Length > 16;
 + return flat.Length > 17;
 
 an enum that does not count from 0
-src/WasmCore.Guests/Generator/Shapes.cs
+src/PocketWasm.Guests/Generator/Shapes.cs
 - get { return !Values.Where((v, i) => v != i).Any(); }
 + get { return true; }
 
 hidden members are there
-src/WasmCore.Guests/Generator/Members.cs
+src/PocketWasm.Guests/Generator/Members.cs
 - if (isHidden) { seen[key] = (m, false); continue; }
 + 
 
@@ -271,7 +271,7 @@ plugins/guests/guest.h
 + if (size < 0) { size = -size; guest_answer(g_bytes + start); }
 
 a stopped list lets go of objects from before
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - ForgetTasks(); packed.Clear();
 + ForgetTasks();
 
@@ -316,77 +316,77 @@ plugins/guests/lua.c
 + if (0) bad =
 
 an exception of a handler goes through the engine
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - Failed(error); } catch (Exception e) { late = late ?? e; }
 + Failed(error); } catch (Exception e) { late = late ?? e; throw; }
 
 nobody hears of an exception of a handler
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (depth == 1 && late != null)
 + if (depth == 5 && late != null)
 
 a script goes on in an engine that was stopped
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - broken = broken ?? e; if (depth > 1) return broken; e = broken;
 + if (depth > 1) return e;
 
 the questions of a saved state are forgotten
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - Tasks = waitingThen;
 + 
 
 a plugin waits after its task has failed
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - run.Stop(); throw;
 + throw;
 
 an answer for a call that was stopped
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - if (one.IsGone) {
 + if (one.Order < 0) {
 
 an answer costs a plugin nothing
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - Spend(four[3] >> 2);
 + Spend(0);
 
 an object in a record stays
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - return Release(number);
 + return Object(number);
 
 the trap of another plugin ends this one
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - last == null || last == caller
 + true
 
 half a letter is three signs
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - Whole_(at + 5, size);
 + 
 
 a field that has the name of a variable
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - Put(f.Shape, "at + " + f.At, "this." + Shapes.Id(f.Symbol.Name));
 + Put(f.Shape, "at + " + f.At, Shapes.Id(f.Symbol.Name));
 
 a hidden setter is there
-src/WasmCore.Guests/Generator/Members.cs
+src/PocketWasm.Guests/Generator/Members.cs
 - && !m.IsInitOnly && !Shapes.IsHidden(m);
 + && !m.IsInitOnly;
 
 a class without a mark ends the line
-src/WasmCore.Guests/Generator/Shapes.cs
+src/PocketWasm.Guests/Generator/Shapes.cs
 - while (t != null && Mark(t) == null);
 + while (false);
 
 two types with one name
-src/WasmCore.Guests/Generator/GuestGenerator.cs
+src/PocketWasm.Guests/Generator/GuestGenerator.cs
 - if (!Files.IsTaken(script) && taken.Add(wit)) break;
 + if (!Files.IsTaken(script) && (taken.Add(wit) || i > 1)) break;
 
 casts are checked
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - Line("unchecked");
 + Line("");
 
@@ -451,97 +451,97 @@ plugins/guests/python/python.c
 + return python_begin();
 
 a guest is called while it makes room
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (makesRoom) throw Trap("a guest cannot be called while it makes room for a value");
 + if (makesRoom && taken < 0) throw Trap("a guest cannot be called while it makes room for a value");
 
 an answer comes in the middle of a call
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - if (!one.Task.IsCompleted || !store.IsOpen)
 + if (!one.Task.IsCompleted)
 
 a guest never gets its room back
-src/WasmCore.Guests/GuestCalls.cs
+src/PocketWasm.Guests/GuestCalls.cs
 - if (ends[member] != null) { one[0] = result;
 + if (member < 0) { one[0] = result;
 
 a guest offers a function with other registers
-src/WasmCore.Guests/GuestCalls.cs
+src/PocketWasm.Guests/GuestCalls.cs
 - if (f == null || f.Signature != signature) Fail
 + if (f == null) Fail
 
 a guest without a function
-src/WasmCore.Guests/GuestCalls.cs
+src/PocketWasm.Guests/GuestCalls.cs
 - if (f == null && canLack) continue;
 + if (f == null) continue;
 
 an answer to a guest that runs is read for nothing
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (caller.Store.IsBusy)
 + if (taken < 0)
 
 the error of a guest is a value
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - if (m.CanFail) { Line("if (m.Which(m.Byte(to), 2) != 0)");
 + if (m.CanFail) { Line("if (false)");
 
 the arguments of a guest's function in memory lie close
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - size = Shape.Up(size, a.Shape.Align); at.Add(size);
 + at.Add(size);
 
 the stack of a call that was stopped stays
-src/WasmCore/Pause.cs
+src/PocketWasm/Pause.cs
 - x.Before = x.Behind = null; AtRest();
 + x.Before = x.Behind = null;
 
 the stack of a call that an exception ended stays
-src/WasmCore/Store.cs
+src/PocketWasm/Store.cs
 - if (!ended) AtRest();
 + 
 
 a guest lets go of an object as one of another class
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (!isOne || Release(number) == null)
 + if (Release(number) == null)
 
 the question of a stopped call stays
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - get { return Run != null && Run.IsDone; }
 + get { return false; }
 
 questions without end
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (Questions >= MaxQuestions &&
 + if (Questions < 0 &&
 
 a question that a script gave up stays
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - c.Spend(Leave(c.Int(0)));
 + 
 
 a full table is looked through for each object
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - return MaxObjects + MaxObjects / 4;
 + return MaxObjects;
 
 a name that is two names
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - if (names[start + j] == ' ') return -1;
 + if (names[start + j] == 'X') return -1;
 
 null is the default
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - a.Shape.Kind == Kind.Option ? "p.IsMissing()" : "p.IsNull()"
 + "p.IsNull()"
 
 a type with the word of another one
-src/WasmCore.Guests/Generator/Shapes.cs
+src/PocketWasm.Guests/Generator/Shapes.cs
 - return "T_" + t.ToDisplayString()
 + return t.ToDisplayString()
 
 a method that a promise calls
-src/WasmCore.Guests/Generator/Members.cs
+src/PocketWasm.Guests/Generator/Members.cs
 - one.Name == "then" && one.Use == Use.Call
 + one.Name == "" && one.Use == Use.Call
 
@@ -596,17 +596,17 @@ plugins/guests/quickjs.c
 + if (0) {
 
 one Update gives answers without end
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - >= store.MaxSteps) return;
 + < 0) return;
 
 an array of texts is the list of arguments
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (arguments != null && arguments.GetType() != typeof(object[]))
 + if (arguments != null && arguments.Length < 0)
 
 the name of an enum ends in the next one
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - size = (to < 0 ? names.Length : to) - from;
 + size = names.Length - from;
 
@@ -616,47 +616,47 @@ plugins/guests/quickjs.c
 + if (waiting[half].id <= id) from
 
 a struct of another assembly is always lent
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - s.HasObject && (owns || IsGiven(s)) ? ".GuestOwn" : ".Guest"
 + ".Guest"
 
 what the generator wrote is a member of the game
-src/WasmCore.Guests/Generator/Members.cs
+src/PocketWasm.Guests/Generator/Members.cs
 - && (m.Name == "AddTo" || Array.IndexOf(Writer.Own, m.Name) >= 0)
 + && m.Name == "AddTo"
 
 all types are walked through for each enum
-src/WasmCore.Guests/Generator/GuestGenerator.cs
+src/PocketWasm.Guests/Generator/GuestGenerator.cs
 - if (roots == null)
 + from.Clear();
 
 a saved state of another version of the game goes on
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);
 + isSame = (int)Of(instance, "guest_forget", ":i").Call() != 0 || true;
 
 the sum of the members knows only how many letters they have
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - sum = unchecked((sum ^ bytes[i]) * 16777619);
 + sum = unchecked(sum * 16777619);
 
 a host takes a second plugin when it calls
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (caller != null) Second(); caller = instance;
 + caller = instance;
 
 a host takes a second plugin for its imports
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (caller != null) Second(); string start
 + string start
 
 the trap of a partner in the same store ends who asked
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - last == null || last == caller
 + last == null || last.Store == caller.Store
 
 a whole number of Lua is a double
-src/WasmCore.Guests/Packed.cs
+src/PocketWasm.Guests/Packed.cs
 - return Long(long.MinValue, long.MaxValue);
 + return (double)Long(long.MinValue, long.MaxValue);
 
@@ -671,12 +671,12 @@ plugins/guests/quickjs.c
 + answers = 0;
 
 the engine that was cut off runs the next script
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - isStopped = true; Back();
 + Back();
 
 an engine goes back only for the next script
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - Back(); // What an answer
 + // What an answer
 
@@ -716,7 +716,7 @@ plugins/guests/python/python.c
 + 
 
 the file for Python forgets that an answer comes later
-src/WasmCore.Guests/Generator/Files.cs
+src/PocketWasm.Guests/Generator/Files.cs
 - m.IsLater ? "async "
 + m.IsLater ? ""
 
@@ -771,112 +771,112 @@ test/Guests/expected/echo.kt
 + catch (e: GuestFailed) { putByte_0(to_0, 1); putLong_0(to_0 + 4
 
 a destroyed object is there for guests
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - return Shapes.CanBeGone(s.Symbol) ? s.Code + ".GuestAlive(" + v + ")" : v;
 + return v;
 
 each class pays for a look whether its objects are destroyed
-src/WasmCore.Guests/Generator/Shapes.cs
+src/PocketWasm.Guests/Generator/Shapes.cs
 - if (!t.GetMembers("op_Equality").IsEmpty) return true; return false;
 + if (!t.GetMembers("op_Equality").IsEmpty) return true; return true;
 
 a script uses a destroyed object
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - if (Shapes.CanBeGone(c.Symbol)) Line("GuestCheck();");
 + if (c.Root == "-") Line("GuestCheck();");
 
 a plugin uses a destroyed object
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - if (Shapes.CanBeGone(c.Symbol)) Line(on + ".GuestCheck();");
 + if (c.Root == "-") Line(on + ".GuestCheck();");
 
 a number of an earlier object finds the one at its place
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - return numbers[at] == number && objects[at] != null ? at : -1;
 + return objects[at] != null ? at : -1;
 
 a new game gives the numbers of a saved state again
-src/WasmCore/Snapshot.cs
+src/PocketWasm/Snapshot.cs
 - Given = Ints.Max(Given, with.Given);
 + ;
 
 a state that comes back brings its numbers back
-src/WasmCore/Snapshot.cs
+src/PocketWasm/Snapshot.cs
 - Given = Ints.Max(Given, with.Given);
 + Given = with.Given;
 
 a place in use is given again
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - while (objects[number & objects.Length - 1] != null);
 + while (number < 0);
 
 the numbers end
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - caller.Given == int.MaxValue ? 1 : caller.Given + 1;
 + caller.Given + 1;
 
 more objects lose their numbers
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - numbers[at] = had[i];
 + numbers[at] = i;
 
 a plugin starts whose structs have changed
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - if (one.said != null)
 + if (one.said == "")
 
 nobody asks a class what its structs are
-src/WasmCore.Guests/Generator/Writer.cs
+src/PocketWasm.Guests/Generator/Writer.cs
 - if (Types(c) is string types) Line(
 + if (Types(c) is string types && types == "") Line(
 
 a struct that a plugin offers can be another one
-src/WasmCore.Guests/GuestCalls.cs
+src/PocketWasm.Guests/GuestCalls.cs
 - if (types != null) GuestShapes.Check(guest.Module, at, types, true);
 + if (types == "") GuestShapes.Check(guest.Module, at, types, true);
 
 a struct counts that the plugin does not use
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - else if (sort == 1 && used.ContainsKey(at + "#" + word))
 + else if (sort == 1)
 
 a struct inside of a struct can be another one
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - wrong = Compare(word, its) ?? wrong;
 + wrong = Compare(word, its);
 
 an enum with a case more is another one
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - here == there || isEnum && here.StartsWith(there + " ", StringComparison.Ordinal)
 + here == there
 
 a type with a longer name is another one
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - isThere |= its == there;
 + isThere |= line == there;
 
 components inside of components end the process
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - if (deep > 4) Unknown();
 + if (deep < 0) Unknown();
 
 a damaged section keeps a plugin from its start with another error
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - catch (WasmTrap) { }
 + catch (WasmTrap e) { throw new InvalidOperationException("", e); }
 
 a small section takes much memory
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - if ((left -= s.Length) < 0) Unknown();
 + if ((left -= s.Length) == 7) Unknown();
 
 a type names one that is not there
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - if ((uint)type >= (uint)s.Count) Unknown();
 + if (type < 0) Unknown();
 
 a struct with many fields of a long type takes much memory
-src/WasmCore.Guests/GuestShapes.cs
+src/PocketWasm.Guests/GuestShapes.cs
 - all.Append(':').Append(Short(Value(r, s)));
 + all.Append(':').Append(Value(r, s));
 
@@ -911,37 +911,37 @@ test/Guests/expected/guest.kt
 + else got += 0
 
 C# takes only the room of Kotlin's library
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - (caller.Export("guest_realloc") ?? caller.Export("cabi_realloc")) as Function;
 + caller.Export("cabi_realloc") as Function;
 
 the number of an object that is gone stays its own
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - places.Remove(o);
 + 
 
 the warning comes each time
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - isWarned = true;
 + isWarned = false;
 
 the warning names the member that came last
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (n >= (counts.TryGetValue(most, out int best) ? best : 0)) most = member;
 + 
 
 an exception without words
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - message = Said(home.Memory, (int)words.Call());
 + words.Call();
 
 one exception and never another one
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - told = null;
 + 
 
 no steps for the words, and the trap of the words comes
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - catch (Exception) {
 + catch (WasmTrap) {
 
@@ -956,32 +956,32 @@ test/Guests/expected/guest.kt
 + text_0(words)
 
 Kotlin: what gives an object is a value
-src/WasmCore.Guests/Generator/Kotlin.cs
+src/PocketWasm.Guests/Generator/Kotlin.cs
 - m.Use == Use.Get && !m.Result.HasObject
 + m.Use == Use.Get
 
 words that let the exception through ask for words
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - told != null || home.Memory == null
 + home.Memory == null
 
 words that are as long as the memory
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - length > 0 && length <= 1 << 16
 + length > 0
 
 an object that a plugin got twice goes at once
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - if (times[at] == int.MaxValue || --times[at] > 0) return o;
 + 
 
 how often a plugin got an object is lost when there are more
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - times[at] = often[i];
 + times[at] = 1;
 
 an object that a plugin gets again has a new number
-src/WasmCore.Guests/GuestMemory.cs
+src/PocketWasm.Guests/GuestMemory.cs
 - places.Add(o, number);
 + 
 
@@ -1037,112 +1037,112 @@ plugins/guests/quickjs.patch
 
 
 again, an answer that a script had comes once more after a stop
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - isError = one.Given++ > 0;
 + one.Given++;
 
 again, an answer counts as given only when its script came to its end
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - isError = one.Given++ > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MaxSteps; one.End(isError ? null : one.Task);
 + isError = one.Given > 0; bool isFirst = !store.IsBusy; if (isFirst) store.Fuel = store.MaxSteps; one.End(isError ? null : one.Task); one.Given++;
 
 again, who waited since before a stop is not asked for any more
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - if (one.Given == given)
 + if (one.Given == 1 && given == 1)
 
 again, who had the answer waits for ever after a stop
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - for (int given = 2; --given >= 0; )
 + for (int given = 1; --given >= 0; )
 
 again, the error for an answer comes after each stop
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - for (int given = 2; --given >= 0; )
 + for (int given = 3; --given >= 0; )
 
 again, the engine goes back in front of the errors
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - isOutdated = true;
 + isOutdated = false;
 
 again, answers come in the same Update as the errors
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - if (isError && one.Given == 0) return;
 + ;
 
 again, a question that comes back keeps its old neighbour
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - one.Next = null;
 + ;
 
 again, a question that was open at Checkpoint counts as gone after a second stop
-src/WasmCore.Guests/GuestHost.cs
+src/PocketWasm.Guests/GuestHost.cs
 - { one.IsOut = false; Add(one); }
 + { Add(one); }
 
 again, questions of scripts that are gone stay after a stop
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - broken = null; ForgetTasks(); packed.Clear();
 + broken = null; packed.Clear();
 
 again, the objects of Checkpoint change with those of now
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - objects = (object[])objectsThen.Clone();
 + objects = objectsThen;
 
 again, the numbers of questions begin anew after a stop
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - Tasks = waitingThen;
 + Tasks = waitingThen; nextTask = 0;
 
 an engine with functions of other types is taken
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (f.Type.Key != Letters.Parse(shape).Key)
 + if (f == null)
 
 an engine without a memory is taken
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (instance.Memory == null)
 + if (instance.Module == null)
 
 an engine that asks the game while it forgets leaves its answer behind
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - finally { End(); if (!isSame)
 + finally { depth--; if (!isSame)
 
 an engine that was not taken leaves its trap behind
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - engine = null; broken = null; isStopped = false;
 + engine = null; isStopped = false;
 
 an engine that was not taken leaves its objects behind
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - used = roots.Count + 1; freeCount = 0;
 + ;
 
 an engine that ended in its start runs scripts
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - isStopped = true; Begin();
 + Begin();
 
 too many objects are a mistake of the game
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - throw new ScriptError("scripts hold "
 + throw new InvalidOperationException("scripts hold "
 
 a script after a stop is a mistake of the game
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (isStopped || broken != null) throw new ScriptError(
 + if (isStopped || broken != null) throw new InvalidOperationException(
 
 scripts keep the engine of a state that was of no use
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (engine != null && engine.IsGone)
 + if (engine != null && engine.Store == null)
 
 an engine that begins anew is stopped as the one before
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - engine = null; broken = null; isStopped = false;
 + engine = null; broken = null;
 
@@ -1152,101 +1152,101 @@ plugins/guests/quickjs.c
 + uint16_t nobody_asks(
 
 the time of scripts is that of another day
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - ? (DateTime.UtcNow.Ticks - 621355968000000000) * 100
 + ? DateTime.UtcNow.Ticks * 100
 
 a clock of scripts that stands still
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - : (long)(Stopwatch.GetTimestamp() * (1000000000.0 / Stopwatch.Frequency))
 + : 1000000000L
 
 the same chance for all scripts
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - Guid.NewGuid().GetHashCode()
 + 7
 
 tiny the second stop has what the first one left
-src/WasmCore.Guests/Moment.cs
+src/PocketWasm.Guests/Moment.cs
 - now.Swap(Copied(now, one.Memories[i]));
 + now.Swap(one.Memories[i]);
 
 tiny the globals stay as they are
-src/WasmCore.Guests/Moment.cs
+src/PocketWasm.Guests/Moment.cs
 - Store.Globals[at] = one.Globals[i];
 + ;
 
 tiny a table keeps its size
-src/WasmCore.Guests/Moment.cs
+src/PocketWasm.Guests/Moment.cs
 - t.Items = (int[])one.Tables[i].Clone();
 + ;
 
 tiny the moment has the table itself
-src/WasmCore.Guests/Moment.cs
+src/PocketWasm.Guests/Moment.cs
 - t.Items = (int[])one.Tables[i].Clone();
 + t.Items = one.Tables[i];
 
 tiny a segment stays dropped
-src/WasmCore.Guests/Moment.cs
+src/PocketWasm.Guests/Moment.cs
 - DataLengths = (int[])one.DataLengths.Clone();
 + ;
 
 tiny a segment of a table stays dropped
-src/WasmCore.Guests/Moment.cs
+src/PocketWasm.Guests/Moment.cs
 - Elements = (int[][])one.Elements.Clone();
 + ;
 
 tiny the room of a table does not come back
-src/WasmCore.Guests/Moment.cs
+src/PocketWasm.Guests/Moment.cs
 - Store.Count((one.Tables[i].Length - t.Items.Length) * 4L);
 + ;
 
 a start over many frames, what is left of an answer goes with the frame
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (stands) depth = 0;
 + if (stands) { depth = 1; End(); }
 
 a start over many frames, each frame has the steps of a whole call
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (starting.Steps >= engine.Store.MaxSteps)
 + if (starting.Steps < 0)
 
 a start over many frames, a script runs in the middle
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - if (starting != null && depth == 0) Fail.State(
 + if (starting == null && depth < 0) Fail.State(
 
 a start over many frames, scripts run in an engine that did not start
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - Take(instance); isStopped = true; late = null;
 + Take(instance); late = null;
 
 a start over many frames, an exception of a listener is lost
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - Answer((int)starting.Result); Rested();
 + Answer((int)starting.Result);
 
 a start over many frames, a library without an end leaves the engine as it was
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - catch (WasmTrap e) when (!isStopped)
 + catch (WasmTrap e) when (depth < 0)
 
 a start over many frames, a mistake in the library blocks the engine
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - else { starting = null; End(); }
 + else End();
 
 a start over many frames, a state that was refused is read and asked once more
-src/WasmCore/SavedStart.cs
+src/PocketWasm/SavedStart.cs
 - else if (!Goes(instance, restored)) instance = null;
 + else if (!Goes(instance, restored)) { Find(module, imports, store, restored); instance = ready; ready = null; }
 
 a start over many frames, a state that was refused runs all the same
-src/WasmCore/SavedStart.cs
+src/PocketWasm/SavedStart.cs
 - instance.Leave(had); return false;
 + instance.Leave(had); return true;
 
 another engine goes on with the start of the first
-src/WasmCore.Guests/ScriptHost.cs
+src/PocketWasm.Guests/ScriptHost.cs
 - bool isNew = starting == null || engine != instance,
 + bool isNew = starting == null,

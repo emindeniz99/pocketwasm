@@ -38,7 +38,7 @@ sealed class OwnEngine
         }
         catch (JsException e)
         {
-            throw new WasmCore.ScriptError(e.IsLimit ? "the script was stopped" : e.ErrorText);
+            throw new PocketWasm.ScriptError(e.IsLimit ? "the script was stopped" : e.ErrorText);
         }
     }
 }

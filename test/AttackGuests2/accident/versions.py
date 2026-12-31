@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """versions.py FOLDER: the next versions of a game's classes, one folder each, from one text with one change. App.cs is the program for all."""
 import pathlib, sys
-BASE = '''using WasmCore;
+BASE = '''using PocketWasm;
 
 public enum Rank { Low, High }
 
@@ -79,5 +79,5 @@ for name, changes in CHANGES.items():
     (folder / "App.cs").write_text((here / "versions" / "App.cs").read_text())
     core = here.parents[2]
     (folder / "app.csproj").write_text(f'''<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><TargetFramework>net10.0</TargetFramework><LangVersion>9.0</LangVersion><InvariantGlobalization>true</InvariantGlobalization><NoWarn>$(NoWarn);GUEST002</NoWarn></PropertyGroup>
-<ItemGroup><Reference Include="{sys.argv[2]}/WasmCore.dll"/><Analyzer Include="{sys.argv[3]}"/></ItemGroup></Project>''')
+<ItemGroup><Reference Include="{sys.argv[2]}/PocketWasm.dll"/><Analyzer Include="{sys.argv[3]}"/></ItemGroup></Project>''')
 print("\n".join(CHANGES))

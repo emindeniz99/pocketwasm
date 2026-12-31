@@ -1,4 +1,4 @@
-using System; using System.IO; using WasmCore;
+using System; using System.IO; using PocketWasm;
 static partial class P {
   sealed class Thing { public int Number; }
   static int Main(string[] a){

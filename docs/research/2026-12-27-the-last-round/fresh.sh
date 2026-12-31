@@ -8,7 +8,7 @@ here="$(cd "$(dirname "$0")" && pwd)"; project="$(cd "$here/../../.." && pwd)"; 
 [ -d "$tools/node_modules/jz" ] || npm ci --prefix "$tools" --ignore-scripts --no-audit --no-fund >&2
 for one in guests tiny; do
   g="$out/$one"; [ ! -e "$g" ] || { echo "$g is there already" >&2; exit 1; }
-  mkdir -p "$g/Assets/Editor" "$g/Assets/Resources" "$g/Packages"; node "$project/unity/stage.mjs" "$g/Packages/com.emindeniz99.csharp-wasm-core" > /dev/null
+  mkdir -p "$g/Assets/Editor" "$g/Assets/Resources" "$g/Packages"; node "$project/unity/stage.mjs" "$g/Packages/com.emindeniz99.pocketwasm" > /dev/null
   cp "$here/Fresh.cs" "$g/Assets/"; cp "$here/FreshEditor.cs" "$g/Assets/Editor/"
   modules=(animation audio imageconversion imgui jsonserialize particlesystem physics uielements unitywebrequest unitywebrequesttexture)
   { echo '{"dependencies": {'; printf '"com.unity.modules.%s": "1.0.0",\n' "${modules[@]}" | sed '$s/,$//'; echo '}}'; } > "$g/Packages/manifest.json"
@@ -26,7 +26,7 @@ text = text.replace(one, "").replace(memory, memory + "  (func $broken (result i
 open(sys.argv[2], "w").write(text)
 P
 wasm-tools parse "$out/words.wat" -o "$r/words.wasm"
-g="$out/tiny/Assets"; mkdir "$g/Game"; cp "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$tools"/csharp/{Script,JzScript,Utf8}.cs "$project/src/WasmCore/Checks.cs" "$g/Game/"
+g="$out/tiny/Assets"; mkdir "$g/Game"; cp "$project"/samples/scripts/host/{EventHost,EventBlocks,EventViews,EventOutside,EventStage,EventOrder,UnityGame,UnityEvents,DemoGame}.cs "$tools"/csharp/{Script,JzScript,Utf8}.cs "$project/src/PocketWasm/Checks.cs" "$g/Game/"
 node "$tools/build.mjs" "$project/samples/scripts/templates/daily.ts" -o "$g/Resources/daily.wasm" > /dev/null
 # What the panel writes beside a module, as unity/Trial/files.py has it.
 python3 -I - "$project/samples/scripts/templates" "$g/Resources/daily-about.json" <<'P'

@@ -5,8 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Threading;
-using WasmCore;
-using WasmCore.Scripts;
+using PocketWasm;
+using PocketWasm.Scripts;
 
 namespace LaterTests
 {

@@ -17,19 +17,19 @@ cp "$players/Builds.cs" "$g/Assets/Editor/"; cp "$modules/plain.wasm" "$g/Assets
 echo '{"dependencies": {"com.unity.modules.jsonserialize": "1.0.0"}}' > "$g/Packages/manifest.json"; echo BENCH_COPIES > "$g/defines.txt"
 shift; declare -A from; names=(); for one in "$@"; do names+=("${one%%=*}"); from[${one%%=*}]="$(cd "${one#*=}" && pwd)"; done; [ $# -gt 0 ] || names=(one full sixteen few front)
 for name in "${names[@]}"; do
-  work="$(mktemp -d)"; mkdir -p "$work/src" "$g/Assets/Cores/$name"; cp -r "${from[$name]:-$project}/src/WasmCore" "$work/src/"
+  work="$(mktemp -d)"; mkdir -p "$work/src" "$g/Assets/Cores/$name"; cp -r "${from[$name]:-$project}/src/PocketWasm" "$work/src/"
   [ -n "${from[$name]:-}" ] || case $name in one) ;; sixteen) python3 "$here/twice.py" "$work" full "$eight,$more" ;; *) python3 "$here/twice.py" "$work" "$name" "$eight" ;; esac
   python3 -I "$players/engine.py" "$project/bench/programs" Ours.cs "$name" "$g/Assets/Bench/$name.cs"
   # Each has a namespace and an assembly of its own, so that all of them fit into one app.
-  python3 -I - "$name" "$work/src/WasmCore" "$g" <<'P'
+  python3 -I - "$name" "$work/src/PocketWasm" "$g" <<'P'
 import re, sys
 from pathlib import Path
 name, source, g = sys.argv[1], Path(sys.argv[2]), Path(sys.argv[3])
 for f in source.glob("*.cs"):
-    (g / "Assets/Cores" / name / f.name).write_text(re.sub(r"\bWasmCore\b", "Core_" + name, f.read_text(encoding="utf-8")), encoding="utf-8")
+    (g / "Assets/Cores" / name / f.name).write_text(re.sub(r"\bPocketWasm\b", "Core_" + name, f.read_text(encoding="utf-8")), encoding="utf-8")
 (g / "Assets/Cores" / name / ("Core_%s.asmdef" % name)).write_text('{"name": "Core_%s"}\n' % name)
 f = g / "Assets/Bench" / (name + ".cs")
-f.write_text(re.sub(r"\bWasmCore\b", "Core_" + name, f.read_text()).replace("#if BENCH_COMPILED", "#if BENCH_COPIES"))
+f.write_text(re.sub(r"\bPocketWasm\b", "Core_" + name, f.read_text()).replace("#if BENCH_COMPILED", "#if BENCH_COPIES"))
 P
 done
 python3 -I - "$players/Bench.cs" "$g/Assets/Bench/Bench.cs" "${names[@]}" <<'P'

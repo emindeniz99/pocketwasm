@@ -124,11 +124,11 @@ export function compare(p, all, first = 'Node') {
 /** What a difference means for the author. */
 export function verdict(differences) {
   const by = (name) => differences.filter(d => d.engine === name).map(d => d.test + d.step + d.other).join('|')
-  const core = by('JZ on WasmCore'), v8 = by('JZ on V8'), own = by('our JavaScript engine')
+  const core = by('JZ on PocketWasm'), v8 = by('JZ on V8'), own = by('our JavaScript engine')
   const out = []
   if (core && core === v8) out.push('JZ compiles this otherwise than JavaScript is. Write the line in another way.')
-  else if (core || v8) out.push('JZ\'s module does one thing on WasmCore and another on V8: a fault of WasmCore, of csharp/JzScript.cs or of JZ\'s own bridge. Please report it with this script.')
-  if (by('scriptc on WasmCore')) out.push('scriptc compiles this otherwise than JavaScript is, or WasmCore or csharp/ScriptcScript.cs has a fault.')
+  else if (core || v8) out.push('JZ\'s module does one thing on PocketWasm and another on V8: a fault of PocketWasm, of csharp/JzScript.cs or of JZ\'s own bridge. Please report it with this script.')
+  if (by('scriptc on PocketWasm')) out.push('scriptc compiles this otherwise than JavaScript is, or PocketWasm or csharp/ScriptcScript.cs has a fault.')
   if (own) out.push('Our JavaScript engine differs from Node: its fault, or something that the standard leaves open.')
   return out
 }

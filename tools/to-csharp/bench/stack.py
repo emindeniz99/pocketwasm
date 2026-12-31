@@ -12,7 +12,7 @@ every = set(re.findall(r"\n\t\t(?:public static|internal) \w+ ([fdo]\d+)\(", sou
 ninja = (folder / "build.ninja").read_text()
 name = re.search(r"class (\w+) : Compiled", source)[1]
 real, core = {}, {}
-for cpp in sorted((folder / "cpp").glob("WasmCore*.cpp")):
+for cpp in sorted((folder / "cpp").glob("PocketWasm*.cpp")):
     flags = re.search(r"build \S*%s\.o: cxx \S+\n  flags = (.*)" % re.escape(cpp.name), ninja)[1]
     out = folder / (cpp.name + ".su.o")
     subprocess.run("clang++ -std=c++17 -fno-rtti -c -fstack-usage %s %s -o %s" % (flags, cpp, out), shell=True, check=True)

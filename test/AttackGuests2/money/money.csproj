@@ -10,7 +10,7 @@
     <NoWarn>$(NoWarn);0649;0067;0169;0414;0618;GUEST002</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../../AttackAround/Tests.cs;../../AttackAround/HostStub.cs;../../../src/WasmCore/*.cs;../../../src/WasmCore.Guests/*.cs;../../../tools/scripts/csharp/*.cs;../../../samples/scripts/host/Event*.cs;../../../samples/scripts/host/UnityGame.cs;../../../samples/scripts/host/UnityEvents.cs;../../../samples/scripts/host/DemoGame.cs;../../../samples/scripts/host/TestGame.cs;../../../unity/Components/WasmFile.cs" />
-    <ProjectReference Include="../../../src/WasmCore.Guests/Generator/WasmCore.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <Compile Include="*.cs;../../AttackAround/Tests.cs;../../AttackAround/HostStub.cs;../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs;../../../tools/scripts/csharp/*.cs;../../../samples/scripts/host/Event*.cs;../../../samples/scripts/host/UnityGame.cs;../../../samples/scripts/host/UnityEvents.cs;../../../samples/scripts/host/DemoGame.cs;../../../samples/scripts/host/TestGame.cs;../../../unity/Components/WasmFile.cs" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

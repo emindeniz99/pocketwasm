@@ -2,7 +2,7 @@
 # run.sh: a finished program of 3 MB in Rust and C (OpenSSL) that nobody made for this core: aprv.wasm, which verifies purchases of Apple's stores. Its project has the calls and a program that asks V8 the same; each answer has to be the same, byte for byte.
 # Needs node 22 and git.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}"; mkdir -p "$cache"
+here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"
 commit=579cd06a4db98c49738c870d7f8043b57f59a258; from="$cache/verifier-${commit:0:8}"
 if [ ! -d "$from" ]; then
   new="$(mktemp -d "$cache/verifier.XXXX")"; git init -q "$new"

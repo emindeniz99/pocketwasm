@@ -4,7 +4,7 @@ set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; . "$here/../../../bench/common.sh"; modules="$("$bench/modules.sh")"; out="$(mktemp -d "$BENCH/build/editor.XXXX")"; library=/usr/lib/mono/4.5
 sdk="$(dirname "$(realpath "$(command -v dotnet)")")"; csc="$(find "$sdk"/sdk -path '*/Roslyn/bincore/csc.dll' | sort -V | tail -1)"; net="$(find "$sdk/packs/Microsoft.NETCore.App.Ref" -type d -path '*/ref/net10.0' | sort -V | tail -1)"; names=()
 for one in "$@"; do
-  name="${one%%=*}"; names+=("$name"); mkdir "$out/$name"; files=("${one#*=}"/src/WasmCore/*.cs "$bench/programs/Loads.cs" "$bench/programs/Ours.cs")
+  name="${one%%=*}"; names+=("$name"); mkdir "$out/$name"; files=("${one#*=}"/src/PocketWasm/*.cs "$bench/programs/Loads.cs" "$bench/programs/Ours.cs")
   dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 -r:$library/mscorlib.dll -r:$library/System.dll -r:$library/System.Core.dll "-out:$out/$name/mono.exe" "${files[@]}"
   dotnet "$csc" -nologo -noconfig -nostdlib -optimize+ -langversion:9.0 -warn:0 $(printf -- '-r:%s ' "$net"/*.dll) "-out:$out/$name/net.dll" "${files[@]}"
   echo '{"runtimeOptions": {"tfm": "net10.0", "framework": {"name": "Microsoft.NETCore.App", "version": "10.0.0"}, "configProperties": {"System.Globalization.Invariant": true}}}' > "$out/$name/net.runtimeconfig.json"

@@ -5,11 +5,11 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using EventSample;
+using PocketWasm;
+using PocketWasm.Scripts;
 using UnityEngine;
-using WasmCore;
-using WasmCore.Scripts;
 using Item = EventSample.Item;
-using Module = WasmCore.Module;
+using Module = PocketWasm.Module;
 
 static class Program
 {
@@ -411,7 +411,7 @@ static class Program
     {
         if (a[0] == "files")
         {
-            WasmCore.Generated.GuestFiles.Write(a[1]);
+            PocketWasm.Generated.GuestFiles.Write(a[1]);
             return 0;
         }
         modules = a[a.Length - 2];

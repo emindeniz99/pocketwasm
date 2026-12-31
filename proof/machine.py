@@ -135,21 +135,21 @@ class Machine:
         self.calls = 0
         self.events = []
         p = program
-        p.statics["WasmCore.NoWords::List"] = Arr(0)
+        p.statics["PocketWasm.NoWords::List"] = Arr(0)
         given = Arr(1 << 16, lambda i: V(64, z3.BitVec("r%d" % i, 64)))
         self.globals = Arr(8192, lambda i: V(64, z3.BitVec("g%d" % i, 64)))
-        limits = Obj("WasmCore.Limits", Registers=V(32, 60000), Depth=V(32, 200), Bytes=V(64, 1 << 40), Fuel=V(64, 1 << 40))
-        self.store = store = Obj("WasmCore.Store", limits=limits, Stack=given, Globals=self.globals, Fuel=V(64, 1 << 40), unclean=V(32, 4096), depth=V(32, 0), deep=V(32, 100), frames=Arr(303, V(32, 0)), level=V(32, 0), nesting=V(32, 1), taken=V(64, 0))
+        limits = Obj("PocketWasm.Limits", Registers=V(32, 60000), Depth=V(32, 200), Bytes=V(64, 1 << 40), Fuel=V(64, 1 << 40))
+        self.store = store = Obj("PocketWasm.Store", limits=limits, Stack=given, Globals=self.globals, Fuel=V(64, 1 << 40), unclean=V(32, 4096), depth=V(32, 0), deep=V(32, 100), frames=Arr(303, V(32, 0)), level=V(32, 0), nesting=V(32, 1), taken=V(64, 0))
         self.functions = Arr(64, None)
         store.f["Functions"] = self.functions
-        self.main = Obj("WasmCore.Memory", Store=store)
+        self.main = Obj("PocketWasm.Memory", Store=store)
         self.begin("m")
-        self.module = Obj("WasmCore.Module")
-        kind = lambda params, results: Obj("WasmCore.FuncType", Params=self.types(params), Results=self.types(results), Id=V(32, 1))
-        self.home = home = Obj("WasmCore.Instance", Module=self.module, Main=self.main, Store=store)
+        self.module = Obj("PocketWasm.Module")
+        kind = lambda params, results: Obj("PocketWasm.FuncType", Params=self.types(params), Results=self.types(results), Id=V(32, 1))
+        self.home = home = Obj("PocketWasm.Instance", Module=self.module, Main=self.main, Store=store)
         items = []
         for k, (params, results) in enumerate(shape.functions or [HOST]):
-            f = Obj("WasmCore.Function", Type=kind(params, results), Address=V(32, FUNCTION_AT + k), Host=Obj("WasmCore.HostFunction"), Home=None, Store=store, Frame=V(32, 1 << 30), kinds=(params, results), number=k)
+            f = Obj("PocketWasm.Function", Type=kind(params, results), Address=V(32, FUNCTION_AT + k), Host=Obj("PocketWasm.HostFunction"), Home=None, Store=store, Frame=V(32, 1 << 30), kinds=(params, results), number=k)
             self.functions.d[FUNCTION_AT + k] = f
             items.append(f)
         fixed = []
@@ -157,23 +157,23 @@ class Machine:
             t, value = t if isinstance(t, tuple) else (t, None)
             if value is not None:
                 self.globals.d[GLOBAL_AT[k]] = V(64, value)
-            fixed.append(Obj("WasmCore.Global", Address=V(32, GLOBAL_AT[k]), Mutable=V(32, int(value is None)), Type=V(32, TYPE[t])))
+            fixed.append(Obj("PocketWasm.Global", Address=V(32, GLOBAL_AT[k]), Mutable=V(32, int(value is None)), Type=V(32, TYPE[t])))
         home.f["Items"] = Arr(5, None, {0: self.array(items), 1: Arr(0), 2: self.array([self.main]), 3: self.array(fixed), 4: Arr(0)})
         self.module.f["Types"] = home.f["Types"] = self.array([kind(*t) for t in shape.types + (shape.functions or [HOST])[:1]])
         self.bytes = Bytes(shape)
         self.module.f["Bytes"] = self.array([V(32, x) for x in self.bytes.b])
-        self.function = f = Obj("WasmCore.Function", Type=kind(shape.params, shape.results), Address=V(32, 2), Home=home, Store=store, Start=V(32, 0), End=V(32, len(self.bytes.b)), Frame=V(32, 1 << 30), Host=None)
+        self.function = f = Obj("PocketWasm.Function", Type=kind(shape.params, shape.results), Address=V(32, 2), Home=home, Store=store, Start=V(32, 0), End=V(32, len(self.bytes.b)), Frame=V(32, 1 << 30), Host=None)
         self.functions.d[2] = f
         self.back = None
         p.own = {
-            **{n: partial(self.number, n + "(", extend) for n, extend in (("WasmCore.Reader::S", z3.SignExt), ("WasmCore.Reader::Large", z3.ZeroExt), ("WasmCore.Reader::Fixed", z3.ZeroExt))},
-            "WasmCore.Fail::Trap": self.fail("Trap"), "WasmCore.Fail::Limit": self.fail("Limit"), "WasmCore.Fail::Invalid": self.fail("Invalid"), "WasmCore.Fail::Malformed": self.fail("Malformed"), "WasmCore.Fail::Memory": self.fail("Limit"),
-            "WasmCore.Store::Trap": lambda ctx, a: self.end("Trap", a[3]), "WasmCore.Store::At(WasmCore.Function,System.Int32)": lambda ctx, a: None, "WasmCore.Store::Dead": lambda ctx, a: "unreachable",
-            "WasmCore.Store::Indirect": self.indirect, "WasmCore.Store::Target": lambda ctx, a: V(32, 77), "WasmCore.Instance::Table": lambda ctx, a: None,
-            "WasmCore.Compiler::Aim": self.aim, "WasmCore.Store::CallHost": self.host, "WasmCore.Cell::At": self.cell, "WasmCore.Store::Grow": self.grow,
+            **{n: partial(self.number, n + "(", extend) for n, extend in (("PocketWasm.Reader::S", z3.SignExt), ("PocketWasm.Reader::Large", z3.ZeroExt), ("PocketWasm.Reader::Fixed", z3.ZeroExt))},
+            "PocketWasm.Fail::Trap": self.fail("Trap"), "PocketWasm.Fail::Limit": self.fail("Limit"), "PocketWasm.Fail::Invalid": self.fail("Invalid"), "PocketWasm.Fail::Malformed": self.fail("Malformed"), "PocketWasm.Fail::Memory": self.fail("Limit"),
+            "PocketWasm.Store::Trap": lambda ctx, a: self.end("Trap", a[3]), "PocketWasm.Store::At(PocketWasm.Function,System.Int32)": lambda ctx, a: None, "PocketWasm.Store::Dead": lambda ctx, a: "unreachable",
+            "PocketWasm.Store::Indirect": self.indirect, "PocketWasm.Store::Target": lambda ctx, a: V(32, 77), "PocketWasm.Instance::Table": lambda ctx, a: None,
+            "PocketWasm.Compiler::Aim": self.aim, "PocketWasm.Store::CallHost": self.host, "PocketWasm.Cell::At": self.cell, "PocketWasm.Store::Grow": self.grow,
         }
         if not ctx.exact:
-            p.own["WasmCore.Numerics::Rare"] = self.rare
+            p.own["PocketWasm.Numerics::Rare"] = self.rare
 
     def types(self, l):
         return self.array([V(32, TYPE[t]) for t in l])
@@ -214,7 +214,7 @@ class Machine:
             i = bv(code.get(pc.v))
             if z3.is_bv_value(op := z3.simplify(z3.Extract(7, 0, i))) and op.as_long() in MEMORY:
                 return self.touch(i)
-        return self.p.run(ctx, self.p.methods[self.p.name("WasmCore.Cell::At(")], a, "WasmCore.Cell::At(System.Int64[],System.Int32)")
+        return self.p.run(ctx, self.p.methods[self.p.name("PocketWasm.Cell::At(")], a, "PocketWasm.Cell::At(System.Int64[],System.Int32)")
 
     def touch(self, i):
         """A cell for memory. Then the main loop gets one that copies a register to itself."""
@@ -240,7 +240,7 @@ class Machine:
         if self.shape.distant and self.first:
             a[0].f["distant"] = a[0].f["again"] = V(32, 1)
             self.first = False
-        return self.original(ctx, "WasmCore.Compiler::Aim(", a)
+        return self.original(ctx, "PocketWasm.Compiler::Aim(", a)
 
     first = True
 
@@ -294,10 +294,10 @@ class Machine:
 
     def compile(self):
         ctx, p = self.ctx, self.p
-        c = Obj("WasmCore.Compiler")
-        p.call(ctx, p.name("WasmCore.Compiler::.ctor("), [c, self.store])
+        c = Obj("PocketWasm.Compiler")
+        p.call(ctx, p.name("PocketWasm.Compiler::.ctor("), [c, self.store])
         self.compiler = c
-        p.call(ctx, p.name("WasmCore.Compiler::Compile("), [c, self.function])
+        p.call(ctx, p.name("PocketWasm.Compiler::Compile("), [c, self.function])
         f = self.function.f
         self.code = [f["Code"].get(i) for i in range(f["Code"].n)]
         self.L = f["Locals"].v
@@ -308,7 +308,7 @@ class Machine:
         self.ran, self.last = [], -1
         self.back = True if back else None
         try:
-            self.p.call(self.ctx, self.p.name("WasmCore.Store::Run("), [self.store, self.function, V(32, 0)])
+            self.p.call(self.ctx, self.p.name("PocketWasm.Store::Run("), [self.store, self.function, V(32, 0)])
             s = self.store.f["Stack"]
             end = ("return", [cut(bv(s.get(i)), BITS[t]) for i, t in enumerate(self.shape.results)])
         except Ended as e:

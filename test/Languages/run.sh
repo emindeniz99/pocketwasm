@@ -6,9 +6,9 @@
 #   libraries: modules of -shared that a running program takes in.
 #   again: runs everything that is built.
 #   table: of what is built, the size, the parts of the core and the imports. wasmtime: the same files there. known: the small modules of known.txt. hostile: the functions of plugins/languages, called with anything, and their texts of numbers against V8's.
-# Needs what test/check.sh needs. Everything stays in ~/.cache/csharp-wasm-core-tests/languages.
+# Needs what test/check.sh needs. Everything stays in ~/.cache/pocketwasm-tests/languages.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; root="$here/../.."; C="${TESTS:-$HOME/.cache/csharp-wasm-core-tests}/languages"; T="$C/tools"; O="$C/out"; K="$C/work"; W="$here/programs"; L="$C/logs"
+here="$(cd "$(dirname "$0")" && pwd)"; root="$here/../.."; C="${TESTS:-$HOME/.cache/pocketwasm-tests}/languages"; T="$C/tools"; O="$C/out"; K="$C/work"; W="$here/programs"; L="$C/logs"
 mkdir -p "$C/dl" "$T" "$O" "$K" "$L"; GH=https://github.com; CENTRAL=https://maven-central.storage-download.googleapis.com/maven2
 quick="rust c cpp zig tinygo assemblyscript moonbit grain dart jz javy quickjs lua"; if command -v go > /dev/null; then quick="$quick go"; fi
 slow="emscripten kotlin teavm scala ocaml swift python ruby php csharp"

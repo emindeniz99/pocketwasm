@@ -7,9 +7,9 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using WasmCore;
+using PocketWasm;
 #if WASM_CONVERTED
-using WasmCore.Converted;
+using PocketWasm.Converted;
 
 // A component as the tests want one, which is a module here.
 sealed class ComponentFile
