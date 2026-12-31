@@ -11,6 +11,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="$(Cases)/Cases.cs;$(Cases)/LiveEvent.cs;$(Cases)/Quick.cs;$(Walk)/Assets/*.cs;../../unity/Check/UnityStub.cs;../../unity/Components/*.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Components/*.cs;../../src/PocketWasm.Guests/*.cs" />
+    <!-- In Unity the package is an assembly of its own, and a page's [Tooltip] is Unity's. -->
+    <Compile Remove="../../unity/Components/Tooltip.cs" />
     <Compile Include="../../plugins/components/host/Wasi*.cs;../../plugins/components/host/ConvertedComponent.cs;../../plugins/extism/*.cs;../../plugins/languages/*.cs;../../plugins/signatures/*.cs;../../plugins/files/RealFolder.cs;../../tools/scripts/csharp/*.cs;../../samples/scripts/host/Event*.cs" />
     <Analyzer Include="$(Cases)/generator/PocketWasm.Guests.Generator.dll" />
   </ItemGroup>
