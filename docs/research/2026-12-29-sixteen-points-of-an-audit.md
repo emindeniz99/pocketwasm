@@ -1,6 +1,6 @@
 # Sixteen points of an audit, tried on the code
 
-2026-12-29. Another assistant read the core at 02b2adb82 and sent sixteen points: five name a place in the code, the others say what an audit has to look at. This page says what became of the five. **All of them are true. Four are repaired, one stays and is written down now.** None gave a module something that it must not have. One could hold a load for more than a minute, in a build with the proposals that can still change, which no game has unless its team defines `WASM_PROPOSALS`.
+2026-12-29. Another assistant read the core at c455a2aa9 and sent sixteen points: five name a place in the code, the others say what an audit has to look at. This page says what became of the five. **All of them are true. Four are repaired, one stays and is written down now.** None gave a module something that it must not have. One could hold a load for more than a minute, in a build with the proposals that can still change, which no game has unless its team defines `WASM_PROPOSALS`.
 
 | The point | What we saw | Now |
 |---|---|---|

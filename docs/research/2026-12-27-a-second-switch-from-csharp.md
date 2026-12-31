@@ -49,7 +49,7 @@ On ARM64 clang writes one indirect jump for the whole loop. Each cell ends with 
 | Event offer | 0.99 | **0.73** | 0.74 | 1.05 | **0.96** | 1.01 |
 | Event hunt | 0.99 | **0.72** | 0.73 | 1.06 | **0.97** | 1.01 |
 
-Counted by [jumps.sh](2026-12-27-a-second-switch-from-csharp/jumps.sh) with qemu. 1.00 is the loop of today, at 539e6c45.
+Counted by [jumps.sh](2026-12-27-a-second-switch-from-csharp/jumps.sh) with qemu. 1.00 is the loop of today, at 2166c9df.
 
 **few and front are out.** `front` runs more instructions everywhere and takes more jumps in seven of eight. `few` saves jumps at `-Os`, but fewer than `full`, for more instructions, and at `-O3` it takes more of them in seven of eight. Here at `-Os`:
 
@@ -87,7 +87,7 @@ Counted by [jumps.sh](2026-12-27-a-second-switch-from-csharp/jumps.sh) with qemu
 
 ## On the devices
 
-[players.sh](2026-12-27-a-second-switch-from-csharp/players.sh)` OUT` makes one Unity project with the core five times, each in a namespace of its own, so one app compares them. Its first lines have the commands to build, start and read it. It built at the first try with Unity 6000.3.27f2, from 3272f9a63. A Moto G Play 2024 with Android 14, an iPad Pro 11" with an M5 and iPadOS 27.2.1, and a Mac with an M2 Pro that runs the iPad's app. IL2CPP, ARM64, Release, Minimal, "Faster runtime". The Moto had three starts of each shape, the others four or five, in turns. The first column of each device is in ms, the others are parts of it:
+[players.sh](2026-12-27-a-second-switch-from-csharp/players.sh)` OUT` makes one Unity project with the core five times, each in a namespace of its own, so one app compares them. Its first lines have the commands to build, start and read it. It built at the first try with Unity 6000.3.27f2, from 4d7f8222c. A Moto G Play 2024 with Android 14, an iPad Pro 11" with an M5 and iPadOS 27.2.1, and a Mac with an M2 Pro that runs the iPad's app. IL2CPP, ARM64, Release, Minimal, "Faster runtime". The Moto had three starts of each shape, the others four or five, in turns. The first column of each device is in ms, the others are parts of it:
 
 | | Moto: today, ms | full | sixteen | few | front | iPad: today, ms | full | sixteen | few | front | M2 Pro: today, ms | full | sixteen | few | front |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -145,10 +145,10 @@ The module of [the phones' own engines](2026-12-27-the-phones-own-engines.md), m
 
 | The core at | a call of `add`, µs | a call that calls C# and comes back |
 |---|---:|---:|
-| b24d2dcaf | 0.140 | 0.245 |
-| 5255ae1de, before the count for the thread | 0.158 | 0.261 |
-| 1b53f78e1, depth and steps count for the thread | 0.242 | 0.323 |
-| 4e9e31b16, the cheaper call, and 3272f9a63 | 0.200 | 0.299 |
+| 3f604e49a | 0.140 | 0.245 |
+| 76fd64a19, before the count for the thread | 0.158 | 0.261 |
+| 60d8dda7a, depth and steps count for the thread | 0.242 | 0.323 |
+| 740508558, the cheaper call, and 4d7f8222c | 0.200 | 0.299 |
 
 **The cheaper call wins 17 % there. The count for the thread had cost 84 ns, not the 17 of a PC,** and half of that is still there. An app that makes a hundred calls in a frame pays 4 µs for it.
 

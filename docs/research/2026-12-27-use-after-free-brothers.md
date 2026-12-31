@@ -1,12 +1,12 @@
 # Use-after-free: the brothers of the joined-module re-entry
 
-Attack round against the newest core, commit 8d200b53d. The target is a whole
+Attack round against the newest core, commit 87aa117a7. The target is a whole
 class of fault, named by one member found on 27 December and fixed in
-b5c1962e7.
+84da4d9f7.
 
 ## The archetype
 
-b5c1962e7: a module that may join others (holds `Joiner`) called a C#
+84da4d9f7: a module that may join others (holds `Joiner`) called a C#
 function that let its own joined module go. `Joiner.Settle` decided "nobody
 stands in this module any more" by looking at the frames of calls that
 **wait** — and the call that **runs** is in none of them, because its frame

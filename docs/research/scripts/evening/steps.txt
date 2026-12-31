@@ -1,5 +1,5 @@
 # In the order of worth. NAME | APP | HOW | ARGUMENTS | MOST MINUTES | WHAT IT ANSWERS
-# new-own, new-tick, new-flag: the trial at 41a7be25e as il2cpp writes it, with the tick "Faster main loop", and with it and the flag for clang (161 jumps and not 20)
+# new-own, new-tick, new-flag: the trial at “feat(csharp-wasm-core/unity): put a jump behind each operation” (2026-12-26, not in this repository) as il2cpp writes it, with the tick "Faster main loop", and with it and the flag for clang (161 jumps and not 20)
 whole | new-flag | trial | | 45 | the newest core with the fast loop, compiled by Apple's clang: all parts and Stacks
 speed-own-1 | new-own | trial | speed ready-code frames | 10 | the 22 loads, by turns: what is the tick worth on an iPad?
 speed-tick-1 | new-tick | trial | speed ready-code frames | 10 |

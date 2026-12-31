@@ -1,6 +1,6 @@
 # A night on a phone
 
-2026-12-28, the core at 23353a1f8, on a Moto G Play 2024 with Android 14. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal. An app that lives like a game ran for seven hours: 1,435,954 frames, 417 minutes with a line each.
+2026-12-28, the core at d009fb223, on a Moto G Play 2024 with Android 14. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal. An app that lives like a game ran for seven hours: 1,435,954 frames, 417 minutes with a line each.
 
 **It stays whole.** No wrong result, no crash, no save lost, no line in the log that was not planned. One thing is open: for ten minutes the app ran at 30 frames a second instead of 60, and why is not known.
 

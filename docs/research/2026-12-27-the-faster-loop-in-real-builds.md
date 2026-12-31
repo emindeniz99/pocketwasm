@@ -1,6 +1,6 @@
 # The faster main loop in real builds
 
-2026-12-27, the two ticks "Faster main loop" at 41a7be25e, in Unity 2022.3.62f3, 6000.3.27f2 and 6000.6.7f1 on a Mac, Xcode 27.2, and on a Moto G Play 2024.
+2026-12-27, the two ticks "Faster main loop" at “feat(csharp-wasm-core/unity): put a jump behind each operation” (2026-12-26, not in this repository), in Unity 2022.3.62f3, 6000.3.27f2 and 6000.6.7f1 on a Mac, Xcode 27.2, and on a Moto G Play 2024.
 
 **No build fails because of the ticks, and without them each library is Unity's own again, to the last byte. On the Moto the loop takes 25 % of the time away, and all tests are right. On iOS the tick does almost nothing as it is: Apple's compiler puts the jumps together again. One option of clang brings them back, and it must not be given blindly, for older compilers and 2022.3 refuse it.**
 

@@ -1,10 +1,10 @@
 # Bytes that buy nothing: 6.6 KB less in Tiny
 
-2026-12-27, on 4bf83133. The question: which bytes of Tiny are not the work itself? Measured as a game for ARM64 with Android's `-Os`, zipped, with Unity's il2cpp 6000.0.
+2026-12-27, on f0aea9df. The question: which bytes of Tiny are not the work itself? Measured as a game for ARM64 with Android's `-Os`, zipped, with Unity's il2cpp 6000.0.
 
 **Tiny went from 131.4 to 124.8 KB at Minimal, and from 129.3 to 126.8 at High.** Nothing got slower: the 25 programs take 1.002 of the time, and the main loop runs the same ARM64 instructions to the last one. No part and no function of the API went.
 
-On the same day the files of WASI left Tiny. With both, at dd76cc30, it is 114.0 KB at Minimal and 117.1 at High; without this work it was 120.2 and 119.5.
+On the same day the files of WASI left Tiny. With both, at f184b039, it is 114.0 KB at Minimal and 117.1 at High; without this work it was 120.2 and 119.5.
 
 | What | Minimal | High |
 |---|---:|---:|

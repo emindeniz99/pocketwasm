@@ -1,6 +1,6 @@
 # A full disk: APFS and a phone
 
-2026-12-27, `test/AttackFiles` twice on both: at 0f444620d with the `files.wasm` before the repairs, which 86b6452d5 has too, and at 11f8b9506 with the repaired one. **Both say the same, 0 wrong.** The numbers in the table are of the first.
+2026-12-27, `test/AttackFiles` twice on both: at e834e8120 with the `files.wasm` before the repairs, which 26059db19 has too, and at 24e3278d7 with the repaired one. **Both say the same, 0 wrong.** The numbers in the table are of the first.
 
 **On both a file can be deleted when the disk is full, and nothing is lost.** But a game that fills an Android phone does not start again: Unity itself refuses.
 

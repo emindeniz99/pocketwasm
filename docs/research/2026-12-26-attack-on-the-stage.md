@@ -1,6 +1,6 @@
 # Attacks on groups 7 and 8 of the building blocks, 2026-12-26
 
-On the core at c0ca091fe: `samples/scripts/host/EventOutside.cs` (ads, reminders, share, rating, vibration) and `EventStage.cs`/`UnityStage.cs` (things in the scene). The game is `TestGame`, a stand-in that records what it was told and holds each answer so a test can deliver it, withhold it, or deliver it late. 34 tests; nothing left the window or the scene that a touch did not ask for, and three things a studio should know stand in `known.txt`.
+On the core at d1615d5a7: `samples/scripts/host/EventOutside.cs` (ads, reminders, share, rating, vibration) and `EventStage.cs`/`UnityStage.cs` (things in the scene). The game is `TestGame`, a stand-in that records what it was told and holds each answer so a test can deliver it, withhold it, or deliver it late. 34 tests; nothing left the window or the scene that a touch did not ask for, and three things a studio should know stand in `known.txt`.
 
 **The reward of an ad comes only for a watched ad and only after a touch; a share needs a touch; a thing that loaded too late is taken away; names that are paths are refused. What stands: the limits of these groups count per event, not per player, and a rating and a vibration are weaker than a share.**
 

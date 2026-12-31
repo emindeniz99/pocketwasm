@@ -1,13 +1,13 @@
 # The endurance test: random modules for hours, and ten million damaged ones
 
-2026-12-26. Linux x64, four cores, four processes. The first run was on the core at 43712ff38, the second one and ten million damaged modules at 64bc0c2b8, which has the atomics and the repairs of the first two faults below, the third one and two million more at 5323a4571, where paused calls go on in any order. Judges: V8 of Node 22.24 and 26.15.1, wasmtime 52.0.1, and wasm-tools 1.264.0 for what is valid.
+2026-12-26. Linux x64, four cores, four processes. The first run was on the core at 3a4c35155, the second one and ten million damaged modules at 5d2fbb74d, which has the atomics and the repairs of the first two faults below, the third one and two million more at b1ca774aa, where paused calls go on in any order. Judges: V8 of Node 22.24 and 26.15.1, wasmtime 52.0.1, and wasm-tools 1.264.0 for what is valid.
 
 ## Faults
 
 | Build | What happens | State |
 |---|---|---|
-| `WASM_NO_MEMORIES` with `WASM_NO_VALIDATOR` | A module with two memories loads, and the data of the second one goes into the first: no error, wrong bytes | repaired in 4d0d3693e |
-| `WASM_NO_GC` | `extern.convert_any` in a constant: "constant expression required" instead of the name of the define | repaired in 4d0d3693e |
+| `WASM_NO_MEMORIES` with `WASM_NO_VALIDATOR` | A module with two memories loads, and the data of the second one goes into the first: no error, wrong bytes | repaired in c603948df |
+| `WASM_NO_GC` | `extern.convert_any` in a constant: "constant expression required" instead of the name of the define | repaired in c603948df |
 | `WASM_PROPOSALS` | A valid module is refused when a compact group of imports has zero names and a type that does not exist. No tool is known to write one | stands, in `known.txt` |
 
 A build with all parts computed the same as V8 and wasmtime in every module. The three runs together: 2,051,039 runs of 701,972 different modules, 14 hours of computing in four processes.

@@ -2,7 +2,7 @@
 
 **A `Module` hands the register code of its functions to the next instance whose store gives the same numbers. I looked for an instance that gets code wrong for it — across other numbers, compatible imports, other limits, restore and snapshot, several instances in one store, four threads, exceptions, atomics and switching — and found none. The feature rests on one invariant, and every place that could break it already sets `alone` or is caught by a planted fault. This page writes the invariant down, because it is the thing a later change must not break.**
 
-The target was the newest code, tested so far only by its author: `KeptCode.cs` with `Compiler.Compile`, `Store.Compile` and `Function.Take`, and the lines that commits `1871aedab` and `aeb247cf3` took out of calls, stacks, fuel and jumps as "deciding nothing".
+The target was the newest code, tested so far only by its author: `KeptCode.cs` with `Compiler.Compile`, `Store.Compile` and `Function.Take`, and the lines that commits `e06863a78` and `5870abe6e` took out of calls, stacks, fuel and jumps as "deciding nothing".
 
 ## The invariant
 
@@ -43,10 +43,10 @@ Both paths charge the code to the instance's own store: the fresh compile does `
 
 ## The lines taken out (question 4)
 
-The one that mattered for components is already restored: `aeb247cf3` removed `Execution.Runs`, and the author put it back under `#if WASM_COMPONENTS` (`Pause.cs`), where a store can hold several running executions at once and the per-store `nesting` counter is not enough. The author owns that one. I looked at the rest, for calls, stacks, fuel and jumps in the standard build:
+The one that mattered for components is already restored: `5870abe6e` removed `Execution.Runs`, and the author put it back under `#if WASM_COMPONENTS` (`Pause.cs`), where a store can hold several running executions at once and the per-store `nesting` counter is not enough. The author owns that one. I looked at the rest, for calls, stacks, fuel and jumps in the standard build:
 
 - **`Runs` in the standard build.** In one store `x.Runs` was true exactly while `x` executed, which is exactly while that store's `nesting > 0`. The removed re-entrancy guard (`if (x.Runs) Fail.State(…)`) is replaced by `if (nesting > 0) Fail.State(…)` at the top of `Go`, which catches a host callback trying to start any call, the same one or another. Sound.
-- **The `far` register guards** (`1871aedab`, `Cells.cs`: `if (register < Cell.FarEnd)` without `far &&`). `far` is set in `Push` the moment `L + n > Cell.Far - 2`, which is below `FarEnd`. So any register at or past `FarEnd` means `far` was set when that register was pushed, before `In`/`To` ever use it — the `far &&` was redundant. `test/Branches/cells.txt` locks that the cells are identical on both sides of the edge.
+- **The `far` register guards** (`e06863a78`, `Cells.cs`: `if (register < Cell.FarEnd)` without `far &&`). `far` is set in `Push` the moment `L + n > Cell.Far - 2`, which is below `FarEnd`. So any register at or past `FarEnd` means `far` was set when that register was pushed, before `In`/`To` ever use it — the `far &&` was redundant. `test/Branches/cells.txt` locks that the cells are identical on both sides of the edge.
 - **The early `break` at 50,000 variables** (`Compiler.cs`). Removing it only lets the count finish before the same `Fail.Limit` fires; the loop is bounded by the function's declared locals, i.e. by the file.
 - **`Rare` reading a second cell** (`Interpreter.cs`). Gated to `!WASM_NO_SIMD || !WASM_NO_GC`; only vectors and objects have that cell. No change in a build that has them.
 

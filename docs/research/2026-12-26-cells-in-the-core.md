@@ -26,7 +26,7 @@ The first trial made the old instructions and packed them in a second pass. The 
 
 ## What each part brings
 
-Each part went in alone, and stayed only when it was worth its bytes. Time: `bench/layouts.sh`, x64, `-O3`, against the core of 7e1a0717. Bytes: ARM64, stripping High, zipped, `-O3` / `-Os`.
+Each part went in alone, and stayed only when it was worth its bytes. Time: `bench/layouts.sh`, x64, `-O3`, against the core of a6c40415. Bytes: ARM64, stripping High, zipped, `-O3` / `-Os`.
 
 | Part | Taken from | Without it | Its bytes |
 |---|---|---:|---:|
@@ -41,7 +41,7 @@ Each part went in alone, and stayed only when it was worth its bytes. Time: `ben
 
 ## Time
 
-x64, `-O3`, four alignments of the blocks in the main loop, three rounds by turns, the best of each. The core before is 651448e7. The mean of each alignment alone is 0.723 to 0.728, so this is no luck of the place. The last column is another run of the same day.
+x64, `-O3`, four alignments of the blocks in the main loop, three rounds by turns, the best of each. The core before is 3de0e2c4. The mean of each alignment alone is 0.723 to 0.728, so this is no luck of the place. The last column is another run of the same day.
 
 | ms | core before | now | with the check at each cell |
 |---|---:|---:|---:|
@@ -102,7 +102,7 @@ ARM64 instructions of the main loop (`count.sh`, `-O3`):
 
 The stack of each store is 32 KB longer, 64 with vectors.
 
-| ms, x64, the best of 15 rounds, on f3b99c23 | before | now |
+| ms, x64, the best of 15 rounds, on 5988eb96 | before | now |
 |---|---:|---:|
 | QuickJS, file known | 6.60 | 5.80 |
 | of it translating | 1.09 | 1.30 |
@@ -115,7 +115,7 @@ Translating takes 9 to 35 % longer, and a script that runs only once does not br
 
 ## Size
 
-The core alone, without the package, by `bench/size.sh`, ARM64, stripping High if nothing else is said, zipped, in bytes. *Everything* is without a define. *Before* is 651448e7:
+The core alone, without the package, by `bench/size.sh`, ARM64, stripping High if nothing else is said, zipped, in bytes. *Everything* is without a define. *Before* is 3de0e2c4:
 
 | | `-O3` before | now | `-Os` before | now |
 |---|---:|---:|---:|---:|
@@ -172,7 +172,7 @@ The mask also makes arrays longer than the code. The two rules cost one cell for
 
 ## The fault that got through
 
-**The version that the Moto and the M2 ran (f204e607) had a fault in the compiler, and it is repaired.** After `x = 5`, a jump on `x == y` took the 5 into itself and removed the instruction that had written it, although that one had written a variable. `x` kept its old value. The programs on the devices gave the right results all the same.
+**The version that the Moto and the M2 ran (86a8a92a) had a fault in the compiler, and it is repaired.** After `x = 5`, a jump on `x == y` took the 5 into itself and removed the instruction that had written it, although that one had written a variable. `x` kept its old value. The programs on the devices gave the right results all the same.
 
 The official tests, 14 languages and thousands of random modules passed. One of the 500 modules that `test/Lower` translates showed it, a test that came with the newest core. The random modules had missed it because they hardly ever read a variable right after they wrote it, and programs do that all the time. `test/Random/make.js` writes conditions, sums and places in arrays as compilers do now, and finds the fault by itself. After the repair 3.7 million calls of 225,000 modules agree with V8.
 
@@ -212,7 +212,7 @@ A `catch` and a handler of a suspended stack begin behind a jump of their own, s
 
 ## What I did not do
 
-- **No device ran the repaired version.** The Moto and the M2 had f204e607, whose cells are the same; the way into a function is new. The iPad waits. `before.sh` makes the app with the core before, to compare.
+- **No device ran the repaired version.** The Moto and the M2 had 86a8a92a, whose cells are the same; the way into a function is new. The iPad waits. `before.sh` makes the app with the core before, to compare.
 - `tools/lower` gives two wrong results that the core before gives too: `SEED=22 COUNT=4000 test/Lower/run.sh random`, seeds 1517693576 and -1620885260. The sharper random modules found them.
 - The second `switch` behind the most common cells, see above.
 - Cells of 4 bytes, and translating single blocks.

@@ -1,6 +1,6 @@
 # "Your first script" in a real editor
 
-2026-12-27. [unity/first-script.md](../../unity/first-script.md) followed word for word in a new project of Unity 6000.3.27f2 from its template Universal 3D, on a Mac, with the package of 98e9d8f2f. **It works as written: Play says the three lines that the page promises, in JavaScript and in Lua, and so does the app on a Moto G Play 2024, with nothing changed.**
+2026-12-27. [unity/first-script.md](../../unity/first-script.md) followed word for word in a new project of Unity 6000.3.27f2 from its template Universal 3D, on a Mac, with the package of 5a7c9d015. **It works as written: Play says the three lines that the page promises, in JavaScript and in Lua, and so does the app on a Moto G Play 2024, with nothing changed.**
 
 No hand did this. [A script in the editor](scripts/first-script/Walk.cs) took each step by the same functions as the buttons, in the order of the page, one start of the editor for each. It says how the editor calls things. So nobody saw the windows, and dragging a file with the mouse is not tried: the fields take the files.
 

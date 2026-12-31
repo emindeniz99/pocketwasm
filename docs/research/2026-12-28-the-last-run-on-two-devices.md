@@ -1,6 +1,6 @@
 # The last run on two devices
 
-2026-12-28, the core at 33bdc450c, on a Moto G Play 2024 with Android 14 and an iPad Pro 11" with an M5. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal.
+2026-12-28, the core at e2112b4ad, on a Moto G Play 2024 with Android 14 and an iPad Pro 11" with an M5. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal.
 
 **The engine is right on both devices: every part of the whole trial, and all 52 plugins and programs that come years after an app with *Tiny*.** But a new project cannot run scripts by its own first page: *Tiny* is the default now, and QuickJS and Lua each need a tick that *Tiny* leaves out. [That comes first](#what-has-to-be-repaired).
 
@@ -17,7 +17,7 @@ The devices stayed at 26 to 29 °C (the Moto's battery; the iPad does not say) a
 
 ## What has to be repaired
 
-**1. Scripts do not start in a new project.** Repaired the same day in 474793f99, and [tried in a real editor](2026-12-28-a-new-project-in-the-real-editor.md). [first-script.md](../../unity/first-script.md) says: tick *One class for all guests*, *Apply*. With the ticks that a new project has since *Tiny* is the default, both devices said, with a component that has `quickjs.wasm`:
+**1. Scripts do not start in a new project.** Repaired the same day in 3bf08087a, and [tried in a real editor](2026-12-28-a-new-project-in-the-real-editor.md). [first-script.md](../../unity/first-script.md) says: tick *One class for all guests*, *Apply*. With the ticks that a new project has since *Tiny* is the default, both devices said, with a component that has `quickjs.wasm`:
 
 ```text
 WebAssembly: quickjs: could not start it: Unlinkable: unknown import: wasi_snapshot_preview1.clock_time_get. This is WASI: take the class Wasi or Services
@@ -146,9 +146,9 @@ An iPhone 14 Pro with iOS 27.3.1 had 90 seconds for us in the evening. The parts
 
 ## How it was measured
 
-- **The whole trial:** `unity/Trial/make.sh` with Python, and `run.sh`. The script asks for the stripping level High; that line was changed to Minimal in the project. The times of the games, of the calls and of the first and the kept start come from its report, as in the last round, whose reports are the column "before" (bd0e92a99).
+- **The whole trial:** `unity/Trial/make.sh` with Python, and `run.sh`. The script asks for the stripping level High; that line was changed to Minimal in the project. The times of the games, of the calls and of the first and the kept start come from its report, as in the last round, whose reports are the column "before" (dc33eef22).
 - **The kept start** was too near to call from one start, so the apps of both rounds ran the parts `first-start` and `second-start` six times by turns.
-- **The cores against each other:** bd0e92a99 and 33bdc450c in one app, made by [players.sh](2026-12-27-a-second-switch-from-csharp/players.sh) and [events.py](2026-12-27-the-last-round/events.py). Five starts each by turns, the median of the starts, and `~` where the starts of the two overlap. Both cores run the same modules here, so the new QuickJS is not in these two tables. [two.py](2026-12-28-the-last-run-on-two-devices/two.py) makes them.
+- **The cores against each other:** dc33eef22 and e2112b4ad in one app, made by [players.sh](2026-12-27-a-second-switch-from-csharp/players.sh) and [events.py](2026-12-27-the-last-round/events.py). Five starts each by turns, the median of the starts, and `~` where the starts of the two overlap. Both cores run the same modules here, so the new QuickJS is not in these two tables. [two.py](2026-12-28-the-last-run-on-two-devices/two.py) makes them.
 - **The kit and the phone:** [Live.cs](2026-12-28-the-last-run-on-two-devices/Live.cs), [make.sh](2026-12-28-the-last-run-on-two-devices/make.sh), [play.sh](2026-12-28-the-last-run-on-two-devices/play.sh) and [server.py](2026-12-28-the-last-run-on-two-devices/server.py).
 
 | | Moto: before, ms | now, ms | now / before | iPad: before, ms | now, ms | now / before |

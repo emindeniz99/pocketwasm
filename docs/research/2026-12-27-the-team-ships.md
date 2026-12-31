@@ -1,6 +1,6 @@
 # The team ships
 
-2026-12-27, on the core at `76bb2ee4e`. A game with events, scripts and plugins from a server is with players. Version 2 of the app comes, an event goes wrong at night, a player misses a reward, a year goes by, and two people publish at once.
+2026-12-27, on the core at `6b63b0181`. A game with events, scripts and plugins from a server is with players. Version 2 of the app comes, an event goes wrong at night, a player misses a reward, a year goes by, and two people publish at once.
 
 The tests are the parts `release`, `component` and `update` of [test/AttackGuests2](../../test/AttackGuests2/README.md), on .NET 10 with stand-ins for Unity. **No phone, no real CDN and no editor has run them.** What a team has to do stands in [A new version of the app](../new-version.md#a-new-version-of-the-app) and [When your game is with players](../../tools/scripts/docs/after-release.md).
 

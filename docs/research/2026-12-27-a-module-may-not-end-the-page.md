@@ -4,13 +4,13 @@
 
 [On an iPad](2026-12-27-on-an-ipad.md) two tests went wrong in Apple's web view: the official tests of compiled modules ended the page with "Maximum call stack size exceeded", and the test of components that want too much took 2 GB and did not end in 6 minutes.
 
-**1. The stack was repaired before that evening, and the iPad had the core from before.** Its page was built from 5aba37243, of 13:28 on the 26th. The limits for WebGL came at 17:07 with 0d613d084.
+**1. The stack was repaired before that evening, and the iPad had the core from before.** Its page was built from 44819204c, of 13:28 on the 26th. The limits for WebGL came at 17:07 with 076d14a0b.
 
 **2. Most of the 2 GB were the test's own. But looking for them showed that a module could do the same, on purpose, with the usual limits.** That is repaired.
 
 ## The stack
 
-| Official tests of 3.0, their modules as C# | 5aba37243, as on the iPad | 9f7f9b92f |
+| Official tests of 3.0, their modules as C# | 44819204c, as on the iPad | 6b5a0b99d |
 |---|---|---|
 | `jsc`, 1 MB | the page ends | 64,201 right, 0 failed |
 | a page in WebKitGTK, 1 MB | the page ends | 64,201 right, 0 failed |

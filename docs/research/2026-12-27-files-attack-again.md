@@ -1,6 +1,6 @@
 # The second attack on the file system of plugins
 
-2026-12-27, on e7d13f408, after [the repairs](2026-12-26-files-attack.md#what-became-of-it). By the one who made the first attack, on .NET 10 and Linux x64 where nothing else is said. The code is in [test/AttackFiles](../../test/AttackFiles): 79 tests, 4 of them name a fault in [known.txt](../../test/AttackFiles/known.txt). I changed nothing in `src` or `plugins`.
+2026-12-27, on fbae6161d, after [the repairs](2026-12-26-files-attack.md#what-became-of-it). By the one who made the first attack, on .NET 10 and Linux x64 where nothing else is said. The code is in [test/AttackFiles](../../test/AttackFiles): 79 tests, 4 of them name a fault in [known.txt](../../test/AttackFiles/known.txt). I changed nothing in `src` or `plugins`.
 
 **The 26 faults are repaired, and the new form of the lists holds. Four things are new. None of them takes a finished save away after two accidents. I would repair 1 before the core takes it, because a plugin can do it alone, and 2 because it is one line. 3 and 4 can be a sentence on the page.**
 
@@ -22,7 +22,7 @@
 
 **4. A `files.wasm` that lies gets 1 MB more at each start.** `Services.Fits` begins with what is on the disk and allows 1 MB on top: after ten starts 11 MB with a limit of 1. The honest module never does it.
 
-**Smaller:** the lists of the state before the repairs, da1a32652, have the sign `WFS1` too, and another form. Each of the two modules calls the lists of the other damaged and puts all files aside. No release had it, but a phone or a tester with a build of that day loses the saves. The page says that a later form keeps the head; it has to keep the sum too, or this version takes a later list for a damaged one.
+**Smaller:** the lists of the state before the repairs, 949d8b452, have the sign `WFS1` too, and another form. Each of the two modules calls the lists of the other damaged and puts all files aside. No release had it, but a phone or a tester with a build of that day loses the saves. The page says that a later form keeps the head; it has to keep the sum too, or this version takes a later list for a damaged one.
 
 ## What a save costs the flash
 
@@ -64,7 +64,7 @@
 | After them, first part | 13,000 | 2,000 | 1 |
 | After them, with the corrected test, 1 h 57 min | 135,000 | 24,000 | 0 |
 
-The core with files as a tick of their own (2d40bd190) has the same `files.wasm` and a shorter `Services.cs`. On it all 92 tests give the same, and 10,000 more rounds, without SQLite, 0 wrong.
+The core with files as a tick of their own (5e63625ce) has the same `files.wasm` and a shorter `Services.cs`. On it all 92 tests give the same, and 10,000 more rounds, without SQLite, 0 wrong.
 
 All 7 were mistakes of my test: it asked for more than the page promises. I played each again with the corrected test, and none is wrong. They were of these kinds:
 
@@ -75,7 +75,7 @@ All 7 were mistakes of my test: it asked for more than the page promises. I play
 
 An earlier piece found one thing that the page says: bytes that a program wrote over others, that the disk refused once, and that the app never flushed before it was killed, can go back when the battery dies later.
 
-The corrected test still finds faults: SQLite's loss in da1a32652, and each of three that I planted (a close that saves nothing, an `fd_sync` that saves nothing, a list without its flush).
+The corrected test still finds faults: SQLite's loss in 949d8b452, and each of three that I planted (a close that saves nothing, an `fd_sync` that saves nothing, a list without its flush).
 
 ## Not tried
 

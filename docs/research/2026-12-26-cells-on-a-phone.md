@@ -1,6 +1,6 @@
 # The denser form of the register code on a phone and on an M2
 
-Measured on 2026-12-26 on a Moto G Play 2024 (Snapdragon 680, Android 14): the core at 8cb39333e, a trial of shorter code, and the same commit with `cells.patch`. [unity/Trial](../../unity/Trial) with `ONLY="speed ready-code"`, Unity 6000.3.27f2, IL2CPP for speed, stripping High. Two apps by turns, three fresh starts each, the battery at 26 to 27 °C.
+Measured on 2026-12-26 on a Moto G Play 2024 (Snapdragon 680, Android 14): the core at 2ac379ed3, a trial of shorter code, and the same commit with `cells.patch`. [unity/Trial](../../unity/Trial) with `ONLY="speed ready-code"`, Unity 6000.3.27f2, IL2CPP for speed, stripping High. Two apps by turns, three fresh starts each, the battery at 26 to 27 °C.
 
 **The cells pay on a cheap phone and hardly on Apple's large cores: 19 % less time on the Moto, 3 % on the large cores of an M2.** All results of the 22 loads are the same everywhere.
 

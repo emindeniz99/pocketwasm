@@ -1,6 +1,6 @@
 # Where joined work meets
 
-2026-12-27, on `main` at `eaa99797d` (the core at `bd0e92a99`). In the last day a second switch, a smaller Tiny, repairs of the bindings and of Kotlin, fewer cells and a faster QuickJS came together. Each was tested alone. This is the last run of all attacks on the guests before the second review, and one round on the places where two of these changes meet.
+2026-12-27, on `main` at “perf(csharp-wasm-core): merge a smaller Tiny, fewer cells, a faster loop for phones, and Kotlin's repairs” (2026-12-27, not in this repository) (the core at `dc33eef22`). In the last day a second switch, a smaller Tiny, repairs of the bindings and of Kotlin, fewer cells and a faster QuickJS came together. Each was tested alone. This is the last run of all attacks on the guests before the second review, and one round on the places where two of these changes meet.
 
 The tests are the parts `joined` and `component` of [test/AttackGuests2](../../test/AttackGuests2/README.md), on .NET 10. No phone and no Unity editor has run them.
 
@@ -36,7 +36,7 @@ The tests are the parts `joined` and `component` of [test/AttackGuests2](../../t
 | `test/il2cpp.sh` with the specification, random modules, stacks, use and guests | 0 wrong |
 | `test/Versions`, with files of two older forms | 478 tests, 0 wrong |
 | `unity/check.sh` | passes |
-| after the merge with the newer core at `77c68e8f6`: all of `test/AttackGuests2` with the new tests, and `test/Versions` | 1,594 and 478 tests, 0 wrong |
+| after the merge with the newer core at `176e68838`: all of `test/AttackGuests2` with the new tests, and `test/Versions` | 1,594 and 478 tests, 0 wrong |
 | planted faults of the guests, before that merge | 195 of 197 noticed. The other two stood nowhere: the line they change is written with `Ints.Max` now. They are in their place again, and noticed |
 | planted faults of the core, before that merge | 540 of 542 noticed. See 4 for the other two |
 

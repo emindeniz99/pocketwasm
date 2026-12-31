@@ -48,7 +48,7 @@ After a build the C++ lies in `Library/Bee/artifacts/Android/il2cppOutput/cpp`. 
 
 ## The labels, built by Unity
 
-The trial at f204e6073, Unity 6000.3.27f2, on the Moto, once as it is and once with [labels.py](scripts/after-il2cpp/labels.py) as the step:
+The trial at 86a8a92a5, Unity 6000.3.27f2, on the Moto, once as it is and once with [labels.py](scripts/after-il2cpp/labels.py) as the step:
 
 | | As it is | With labels |
 |---|---:|---:|

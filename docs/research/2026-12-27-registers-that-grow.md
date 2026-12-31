@@ -9,7 +9,7 @@
 | 25 programs as IL2CPP code, x64, mean of four layouts | 1.000 | 0.996 |
 | instructions of the main loop on ARM64: loop, calls, sorting | 1.000 | 1.000, 1.000, 1.007 |
 
-"Before" is the fast form at f807f4d4 for the last two lines and at 2b5f1602 for the first one. The calls in a second are another case: those are of the core before the fast form, so a part of that gain is not from here.
+"Before" is the fast form at b8e4e2d5 for the last two lines and at 3be6ada2 for the first one. The calls in a second are another case: those are of the core before the fast form, so a part of that gain is not from here.
 
 ## How it works
 
@@ -32,4 +32,4 @@ Whoever changes the main loop has to measure it as IL2CPP code, with `bench/spee
 
 ## Tests
 
-On the fast form at a5e78c37 with the core at 6135e837: `test/check.sh` and `test/il2cpp.sh safety stacks use`, all right. On f807f4d4: `test/Use` and the planted faults, all noticed. The new cases let registers and places grow while calls stand below, through a C# function, in slices, at the end of a function, and for a stack of a plugin that comes back further up.
+On the fast form at a2758b23 with the core at 49a00195: `test/check.sh` and `test/il2cpp.sh safety stacks use`, all right. On b8e4e2d5: `test/Use` and the planted faults, all noticed. The new cases let registers and places grow while calls stand below, through a C# function, in slices, at the end of a function, and for a stack of a plugin that comes back further up.

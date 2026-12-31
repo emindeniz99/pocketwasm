@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# form.sh [ONLY]: what the register code is made of: how many instructions an operation of WebAssembly becomes, what their numbers are, how often functions are called. For the core of ea9d9044, before it had cells. It counts on .NET in a copy, so it needs no quiet machine and says nothing about time.
+# form.sh [ONLY]: what the register code is made of: how many instructions an operation of WebAssembly becomes, what their numbers are, how often functions are called. For the core of 655f0dd9, before it had cells. It counts on .NET in a copy, so it needs no quiet machine and says nothing about time.
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; . "$here/../../../bench/common.sh"; modules="$("$here/modules.sh")"
-copy="$(mktemp -d "$BENCH/build/form.XXXX")"; git -C "$project" archive ea9d90445 src | tar -x -C "$copy"; mkdir "$copy/app"
+copy="$(mktemp -d "$BENCH/build/form.XXXX")"; git -C "$project" archive 655f0dd9e src | tar -x -C "$copy"; mkdir "$copy/app"
 cp "$bench/programs/Work.cs" "$here/form/Program.cs" "$project"/tools/scripts/csharp/{Script,JzScript,Utf8}.cs "$copy/app/"; cp "$here/form/Form.cs" "$copy/src/PocketWasm/"
 put() { python3 "$project/tools/find_code.py" "$copy/src/PocketWasm/$1" "$2" "$3"; }
 put Compiler.cs "switch (op) { case Op.Unreachable: Emit(" "Form.Read(cn, op); switch (op) { case Op.Unreachable: Emit("

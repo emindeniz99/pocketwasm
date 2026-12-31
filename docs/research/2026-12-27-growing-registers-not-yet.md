@@ -11,7 +11,7 @@ fast form, so this note verifies before attacking.
 ## Verified absent
 
 The register store does not begin small and does not grow, on the newest
-core (commit `cf5a7dce9`) or on this branch:
+core (commit `6cad37223`) or on this branch:
 
 - `Store.Stack` is `internal readonly long[]`, allocated once in the
   constructor — `new long[limits.Registers]` on the core, `new

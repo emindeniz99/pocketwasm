@@ -167,7 +167,7 @@ A phone also reads this code through a small cache: 32 KB hold 2,048 instruction
 
 ### Beside the other trial of the main loop
 
-Another session worked on the same loop without knowing of this one: `2026-12-26-faster-loop.md`, a main loop that takes a tenth less time. It keeps instructions of 16 bytes, sees registers through a `Span` too, takes the step out of loops, and joins some steps. Both patches on core `ea9d9044`, by the same tools:
+Another session worked on the same loop without knowing of this one: `2026-12-26-faster-loop.md`, a main loop that takes a tenth less time. It keeps instructions of 16 bytes, sees registers through a `Span` too, takes the step out of loops, and joins some steps. Both patches on core `655f0dd9`, by the same tools:
 
 | | today | the other patch | cells |
 |---|---:|---:|---:|
@@ -297,4 +297,4 @@ Compare the lines of `speed` in the two reports, and in each table of `ready-cod
 | `windows.py`, `fused.py`, `reader.py` | the smaller trials |
 | `modules.sh` | brings the modules |
 
-The patch belongs to commit `ea9d9044` and fits as long as `Compiler.cs`, `Interpreter.cs`, `Store.cs`, `Heap.cs`, `Externs.cs` and `Trace.cs` do not change.
+The patch belongs to commit `655f0dd9` and fits as long as `Compiler.cs`, `Interpreter.cs`, `Store.cs`, `Heap.cs`, `Externs.cs` and `Trace.cs` do not change.

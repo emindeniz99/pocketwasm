@@ -1,6 +1,6 @@
 # The life of a scene in Unity
 
-2026-12-27, on the core at `735c06b3`. Scenes that load again and again, objects that go in the middle of a call, copies, an app that sleeps, an app that is killed, Play and Stop, and a compile while the game plays.
+2026-12-27, on the core at `ebda2b57`. Scenes that load again and again, objects that go in the middle of a call, copies, an app that sleeps, an app that is killed, Play and Stop, and a compile while the game plays.
 
 The tests are the part `scene` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 45 checks, 13 fail, with 5 causes. They ran on .NET 10 with a stand-in for Unity that I wrote from its manual. **Real editors say the same**: [what came out](#in-real-editors-and-on-a-phone). I changed nothing in `src`, `plugins` or `unity`.
 
@@ -105,7 +105,7 @@ The same happens after an hour in the background, because Unity counts the time 
 
 ## In real editors and on a phone
 
-2026-12-27, the core at 986fc869a, by [the scripts](scripts/scene-in-unity/LifeEditor.cs) that do the six steps in batch mode: Unity 2022.3.62f3, 6000.0.85f1 and 6000.3.27f2 on a Mac, and a build of 6000.3 with IL2CPP, Release, on a Moto G Play 2024 with Android 14.
+2026-12-27, the core at 6227455b8, by [the scripts](scripts/scene-in-unity/LifeEditor.cs) that do the six steps in batch mode: Unity 2022.3.62f3, 6000.0.85f1 and 6000.3.27f2 on a Mac, and a build of 6000.3 with IL2CPP, Release, on a Moto G Play 2024 with Android 14.
 
 **`Strict.cs` is right: 26 tests, the same 6 wrong, in all three editors.**
 

@@ -1,6 +1,6 @@
 # Where an event saves
 
-2026-12-27, on the core at `7be6ea65f`. The host of events kept its notes with `Services`, whose file system is a module, `files.wasm`. A game with nothing but events carried both for that. `Loader` keeps the modules of events anyway. **It can keep the notes too, and it does now.** Nothing was released, so nobody has old saves.
+2026-12-27, on the core at `7cf3128bf`. The host of events kept its notes with `Services`, whose file system is a module, `files.wasm`. A game with nothing but events carried both for that. `Loader` keeps the modules of events anyway. **It can keep the notes too, and it does now.** Nothing was released, so nobody has old saves.
 
 ## What it saves
 
@@ -18,7 +18,7 @@
 | with files | 127,289 | 119,644 |
 | without | 120,260 | 111,647 |
 
-Bytes of machine code and metadata, each zipped, with `-Os`, by the il2cpp of Unity 6000.0, on `4dac0d52d`, which has the tick. The game is [this one](scripts/where-an-event-saves/Game.cs) on the stand-in for Unity of the trial app, without the windows of `DemoGame`: [size.sh](scripts/where-an-event-saves/size.sh). For Tiny: `tools/sizes.py try`.
+Bytes of machine code and metadata, each zipped, with `-Os`, by the il2cpp of Unity 6000.0, on `a5d898bca`, which has the tick. The game is [this one](scripts/where-an-event-saves/Game.cs) on the stand-in for Unity of the trial app, without the windows of `DemoGame`: [size.sh](scripts/where-an-event-saves/size.sh). For Tiny: `tools/sizes.py try`.
 
 ## Which promises rested on Services
 

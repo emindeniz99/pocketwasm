@@ -1,6 +1,6 @@
 # The first second of an event, and what stays in memory
 
-2026-12-28, the core at ce2f5c22d, on a Moto G Play 2024 with Android 14. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal. [The night on a phone](2026-12-28-a-night-on-a-phone.md) left two questions open: the first event after a start holds the app for a second, and Unity's memory grows by 47 KB an hour with the events.
+2026-12-28, the core at 5bda35bfb, on a Moto G Play 2024 with Android 14. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal. [The night on a phone](2026-12-28-a-night-on-a-phone.md) left two questions open: the first event after a start holds the app for a second, and Unity's memory grows by 47 KB an hour with the events.
 
 **Both come from `OnGUI`, the old windows of Unity, with which the demo game draws.** The engine, the scripts and the class `UnityGame` have no part in them. With Unity UI the first window took 67 ms, and its texts left nothing.
 

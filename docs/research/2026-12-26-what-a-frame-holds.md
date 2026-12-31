@@ -1,6 +1,6 @@
 # What may a module do in a frame on a cheap phone?
 
-Measured on 2026-12-26 on a Moto G Play 2024 (Android 14, 28 °C, never throttled) with the core at 96b60a817, Unity 6000.3.27f2, IL2CPP Release, stripping High, ARM64. The modules are those of [samples/ready](../../samples/ready), [samples/sqlite](../../samples/sqlite), [tools/lower](../../tools/lower/README.md) and [tools/started](../../tools/started/README.md). The iPad was locked: [what waits for it](#the-ipad).
+Measured on 2026-12-26 on a Moto G Play 2024 (Android 14, 28 °C, never throttled) with the core at 56ade0b04, Unity 6000.3.27f2, IL2CPP Release, stripping High, ARM64. The modules are those of [samples/ready](../../samples/ready), [samples/sqlite](../../samples/sqlite), [tools/lower](../../tools/lower/README.md) and [tools/started](../../tools/started/README.md). The iPad was locked: [what waits for it](#the-ipad).
 
 **Physics with 21 bodies, a window that changes, a line of text or five lookups in SQLite each fit into a frame of 16.7 ms, one or two of them at a time. The first call of most does not: with Rapier, Yoga, HarfBuzz and QuickJS it takes 11 to 51 ms, so make it while the game loads. A Kotlin module that tools/lower translated stops for up to 35 ms with 1,000 objects that stay, and 143 ms with 10,000. Ten changed lines halve that for the small one.**
 
@@ -118,10 +118,10 @@ The file goes through `Loader`: the first time it is checked and kept, later it 
 
 It is locked, and nobody is there. What waits stands in one place, in the order of its worth: [steps.txt](scripts/evening/steps.txt), 25 steps. [run.sh](scripts/evening/run.sh) runs all of it without a hand. It waits until the iPad is unlocked, takes up a step again that a lock has cut, leaves out what is done, and has an app in front that keeps the iPad awake when no test is. The seven Unity apps and the one for web pages are built, signed for the iPad and kept, so nothing has to be compiled in the evening. `fake-xcrun.py` plays an iPad that locks itself, refuses starts and ends apps; with it all 25 steps end.
 
-1. The whole trial at 96b60a817.
+1. The whole trial at 56ade0b04.
 2. The numbers of this report.
 3. The forms of the interpreter by turns, there and back: today, cells joined, a switch behind 8 cells, labels. Then the official tests with the last two.
-4. The parts in WebKit that did not run yet, with the default setting and the checks of arrays, and with Full. These pages have the core at 5aba37243.
+4. The parts in WebKit that did not run yet, with the default setting and the checks of arrays, and with Full. These pages have the core at 44819204c.
 5. A development build and how deep its calls may go.
 
 When the two ticks are in, their apps take the places of the ones in 3.

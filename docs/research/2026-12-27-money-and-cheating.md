@@ -1,6 +1,6 @@
 # Money and cheating
 
-2026-12-27, on the core at `986fc869`. A player with a rooted phone or a proxy, and an honest one with two phones, a sister, or a wrong clock. I held them against [security-check.md](../security-check.md), [net.md](../net.md), [guests.md](../guests.md), [the page for programmers](../../tools/scripts/docs/programmer.md) and the sample's host.
+2026-12-27, on the core at `6227455b`. A player with a rooted phone or a proxy, and an honest one with two phones, a sister, or a wrong clock. I held them against [security-check.md](../security-check.md), [net.md](../net.md), [guests.md](../guests.md), [the page for programmers](../../tools/scripts/docs/programmer.md) and the sample's host.
 
 The tests are the part `money` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 171 checks, 11 fail, from the 6 faults below. They ran on .NET 10 with a stand-in for Unity. The signed orders of events have [tests of their own](../../test/AttackOrder/README.md), which I ran again: 73, none wrong. I changed nothing in `src`, `plugins`, `samples` or `tools`.
 

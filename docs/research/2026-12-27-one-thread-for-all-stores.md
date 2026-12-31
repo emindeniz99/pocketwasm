@@ -48,7 +48,7 @@ The main loop hands a C# function to `Store.Further` when more than four calls s
 
 ## Tests
 
-On d51e4032, together with [the small registers](2026-12-27-registers-that-grow.md): `test/check.sh core safety guests compiled` and `test/il2cpp.sh safety stacks use`, all right. Against that state without both:
+On 2a1cdd37, together with [the small registers](2026-12-27-registers-that-grow.md): `test/check.sh core safety guests compiled` and `test/il2cpp.sh safety stacks use`, all right. Against that state without both:
 
 | | before | with both |
 |---|---:|---:|

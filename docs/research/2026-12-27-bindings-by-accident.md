@@ -1,6 +1,6 @@
 # The bindings, a third look: by accident
 
-2026-12-27, on the core at `7c366dd5b`. First all attacks of this series again, now that the repairs are in. Then what is new: the class for Kotlin, a saved state from before the class of the game changed, a whole number that does not fit, and a hero that is gone while a script still has it. This time I asked what the game's own programmer meets without wanting it.
+2026-12-27, on the core at `2abf2b3c8`. First all attacks of this series again, now that the repairs are in. Then what is new: the class for Kotlin, a saved state from before the class of the game changed, a whole number that does not fit, and a hero that is gone while a script still has it. This time I asked what the game's own programmer meets without wanting it.
 
 The tests are [test/AttackGuests2](../../test/AttackGuests2/README.md), and the new part is `accident`: 207 checks, 9 fail, with 5 causes. .NET 10 only, on Linux. I changed nothing in `src`, `plugins` or `unity`.
 
@@ -8,8 +8,8 @@ The tests are [test/AttackGuests2](../../test/AttackGuests2/README.md), and the 
 
 | | Tests | Wrong | Known faults |
 |---|---:|---:|---:|
-| all parts at `8e8ffb16b`, without the new one and Python | 984 | 1 | 23 |
-| all parts at `7c366dd5b`, with both | 1,353 | 0 | 21: 12 from before, 9 new |
+| all parts at `07237544d`, without the new one and Python | 984 | 1 | 23 |
+| all parts at `2abf2b3c8`, with both | 1,353 | 0 | 21: 12 from before, 9 new |
 
 The one that was wrong had been repaired, and its line still stood. I took the second state because the repairs of the events came after the first.
 
@@ -19,7 +19,7 @@ Repaired since the first run: all faults of the update, the component, the life 
 
 ## What breaks by accident, the worst first
 
-*Repaired on the same day: numbers 2, 3 and 5. What stands there is what the core did at `7c366dd5b`. For 2 and 3 see [the Kotlin report](2026-12-27-kotlin-from-the-class.md#what-somebody-does-by-accident).*
+*Repaired on the same day: numbers 2, 3 and 5. What stands there is what the core did at `2abf2b3c8`. For 2 and 3 see [the Kotlin report](2026-12-27-kotlin-from-the-class.md#what-somebody-does-by-accident).*
 
 **1. A hero that Unity has destroyed is alive for scripts.** `Find` gives a component that `Destroy` ended. In C# it equals null, because `UnityEngine.Object` has an `==` of its own:
 

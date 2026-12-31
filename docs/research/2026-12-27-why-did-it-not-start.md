@@ -1,6 +1,6 @@
 # Why did the event not start on this phone?
 
-2026-12-27, on 82f950593. Somebody in a team has a phone, the log and this question, and did not choose the engine. The package ran on the stand-in for Unity of `unity/check.sh`, as a finished game and as a development build, with *Full*, *Tiny* and *One class for all guests*. No real phone and no real network took part: what Unity says without a network is Unity's own text, with the address behind it.
+2026-12-27, on 1aa9f5a7c. Somebody in a team has a phone, the log and this question, and did not choose the engine. The package ran on the stand-in for Unity of `unity/check.sh`, as a finished game and as a development build, with *Full*, *Tiny* and *One class for all guests*. No real phone and no real network took part: what Unity says without a network is Unity's own text, with the address behind it.
 
 | Mistake | What the log said | Now |
 |---|---|---|

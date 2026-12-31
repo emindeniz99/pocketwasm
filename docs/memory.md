@@ -48,7 +48,7 @@ Its allocator does not clear what it gets back, so freeing gives nothing back. A
 
 ## What an instance takes beside its memory
 
-On .NET 10, x64, by [cost.cs](research/2026-12-26-a-stranger-follows-the-guides/cost.cs). *Before* is the core at 9419f9c4, of the night to 2026-12-27:
+On .NET 10, x64, by [cost.cs](research/2026-12-26-a-stranger-follows-the-guides/cost.cs). *Before* is the core at 856c3f58, of the night to 2026-12-27:
 
 | | before | now |
 |---|---:|---:|

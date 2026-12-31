@@ -1,6 +1,6 @@
 # The last round on the phones
 
-2026-12-27, the core at bd0e92a99, on a Moto G Play 2024 with Android 14, an iPad Pro 11" with an M5 and iPadOS 27.2.1, and an M2 Pro. Unity 6000.3.27f2, IL2CPP, Release, stripping level Minimal, "Faster runtime": what a new project has.
+2026-12-27, the core at dc33eef22, on a Moto G Play 2024 with Android 14, an iPad Pro 11" with an M5 and iPadOS 27.2.1, and an M2 Pro. Unity 6000.3.27f2, IL2CPP, Release, stripping level Minimal, "Faster runtime": what a new project has.
 
 **Both changes of the main loop are worth it on all three devices.** Scripts in QuickJS take 18 to 20 % less time than before, those in Lua 11 to 17 %, and events 1 to 6 %.
 
@@ -32,7 +32,7 @@
 
 ## How the three states were timed
 
-`before` is 5a2ef577e, `fewer` is 3b1b4fad7, `both` is bd0e92a99, all three in one app that [players.sh](2026-12-27-a-second-switch-from-csharp/players.sh) made. `both` got its loop by itself, from the `UNITY_ANDROID` and `UNITY_IOS` of the build. Five starts of each by turns, on the Moto each round in another order. A number is the median of the starts, and a start has the best of several rounds. The results of all programs were the same in all states.
+`before` is 4fedb3909, `fewer` is 5645aaf97, `both` is dc33eef22, all three in one app that [players.sh](2026-12-27-a-second-switch-from-csharp/players.sh) made. `both` got its loop by itself, from the `UNITY_ANDROID` and `UNITY_IOS` of the build. Five starts of each by turns, on the Moto each round in another order. A number is the median of the starts, and a start has the best of several rounds. The results of all programs were the same in all states.
 
 For the M2 the iPad's apps ran on the Mac. That app has no event of `tools/scripts`: "JS events" is a script in QuickJS. [events.py](2026-12-27-the-last-round/events.py) makes a second app of the first one, with the five events and Lua from `bench/programs/Work.cs`. [table.py](2026-12-27-the-last-round/table.py) reads both.
 
@@ -97,7 +97,7 @@ The app of `unity/Trial/make.sh` with Python. The line that sets the stripping l
 | `use` | 1,028 tests, 0 wrong | the same |
 | programs, WASI 0.2 and 0.3 | 86 pass | the same |
 | an event in a frame, ms: median | 0.020 to 0.022 | 0.005 |
-| saves until the app was ended, the first time | 678, and 427 at 4bf83133d | 5,757, and 1,923 at 4bf83133d |
+| saves until the app was ended, the first time | 678, and 427 at f0aea9df3 | 5,757, and 1,923 at f0aea9df3 |
 | to open the folder again and read the save, ms | 12 to 20, and 3 to 5 | 2.0, and 0.9 |
 
 **What is wrong on the Moto:**
@@ -112,7 +112,7 @@ WRONG System.Exception: on a thread: System.IO.IOException: no link .../files/tr
 
 **Two more things about that part:**
 
-- It takes 33 s on the iPad and 381 s on the Moto until it ends there, against 1.3 and 7.1 s at 4bf83133d. It has 1,495 tests now and not 786. On a Mac it takes 3 minutes on the inner disk and 12 on a USB disk, of which the processor works for 1 to 2: the rest is waiting for the disk.
+- It takes 33 s on the iPad and 381 s on the Moto until it ends there, against 1.3 and 7.1 s at f0aea9df3. It has 1,495 tests now and not 786. On a Mac it takes 3 minutes on the inner disk and 12 on a USB disk, of which the processor works for 1 to 2: the rest is waiting for the disk.
 - It leaves 880 MB in 25,000 files in the app's folder on the Moto. `run.sh android` copies the whole folder at the end, which took 14 minutes. Without `work` it would be seconds.
 
 **Repaired since, and not yet run on a phone:** on a disk without links the test says so and goes on. The app runs a twentieth of the random rounds: 12,656 flushes in place of 63,000, so some 75 seconds on the Moto. The tests take their folders away, and `run.sh` leaves `work` on the phone.
@@ -138,13 +138,13 @@ The game of [unity/Size](../../unity/Size/Program.cs) in projects that Unity mad
 | Android, the download for one phone from the AAB | 202,235 | 118,968 |
 | iOS, machine code and metadata, zipped | 200,286 | 112,690 |
 | [sizes.md](../sizes.md), Minimal | 200,988 | 120,686 |
-| the download for one phone at d1d717e25 | 205,600 | 136,100 |
+| the download for one phone at 3a84da700 | 205,600 | 136,100 |
 
 The whole APK has 14,751,212 bytes without the engine, 14,956,320 with Full and 14,871,724 with Tiny. For iOS Xcode says 9.1 MB for Tiny and 9.2 for Full.
 
 ## The engines for scripts
 
-The nine games, geometric mean, from the whole trial, one run on each device. Before is the whole trial of 4bf83133d, which has neither change:
+The nine games, geometric mean, from the whole trial, one run on each device. Before is the whole trial of f0aea9df3, which has neither change:
 
 | ms | Moto: before | now | | iPad: before | now | |
 |---|---:|---:|---:|---:|---:|---:|

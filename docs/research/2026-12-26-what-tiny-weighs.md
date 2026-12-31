@@ -1,6 +1,6 @@
 # What Tiny weighs, and what can go
 
-2026-12-26, on the core just before 26f47c39d and after it. ARM64, `-Os`, zipped, less the same game without the engine: Unity 6000.0's own il2cpp, clang and lld on Linux. M is the stripping level Minimal, H is High. The question: Tiny below 90 KB, the core alone below 50.
+2026-12-26, on the core just before 43445b144 and after it. ARM64, `-Os`, zipped, less the same game without the engine: Unity 6000.0's own il2cpp, clang and lld on Linux. M is the stripping level Minimal, H is High. The question: Tiny below 90 KB, the core alone below 50.
 
 **Not by trimming. Tiny was 129.8 KB with Minimal. The thinner door for files (some 18 KB) and a game without the Unity components (9) bring it to about 103. Below 90 it comes only when the server also translates the modules (10 to 14).**
 

@@ -1,6 +1,6 @@
 # What the 69 KB of the bare core are
 
-2026-12-28, at 2edacdd32. ARM64, `-Os`, stripping level Minimal, Unity 6000.0's il2cpp, less the same program without the core. "Bare" is the core with each part taken out that a tick can take out.
+2026-12-28, at a76a7376d. ARM64, `-Os`, stripping level Minimal, Unity 6000.0's il2cpp, less the same program without the core. "Bare" is the core with each part taken out that a tick can take out.
 
 ```bash
 ARCH=arm64 OPTS=-Os LEVELS=Minimal bench/size.sh "core=WASM_NO_VALIDATOR;WASM_NO_SIMD;..."   # all of WASM_NO_..

@@ -1,6 +1,6 @@
 # Guests, scripts and the new cells: 2 KB less, and what they cost
 
-2026-12-27, on bd0e92a9. [The report on Tiny](2026-12-27-bytes-that-buy-nothing.md) found which kinds of code cost bytes and buy nothing. Here the same eyes look at what came after it, and at the parts that Tiny does not have. A game for ARM64 with `-Os`, zipped, il2cpp 6000.0, by `gauge.py`, which repeats to the byte.
+2026-12-27, on dc33eef2. [The report on Tiny](2026-12-27-bytes-that-buy-nothing.md) found which kinds of code cost bytes and buy nothing. Here the same eyes look at what came after it, and at the parts that Tiny does not have. A game for ARM64 with `-Os`, zipped, il2cpp 6000.0, by `gauge.py`, which repeats to the byte.
 
 **A game with `[Guest]` and signatures is 2.3 KB smaller at Minimal and 1.9 at High. Full without them is 0.4 and 0.2 KB smaller, Tiny stays.** A call between a script and C# takes 0.98 of the time, the mean of 18 kinds by turns in `bench/calls.sh`.
 

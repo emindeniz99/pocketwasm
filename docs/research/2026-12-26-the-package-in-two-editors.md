@@ -1,6 +1,6 @@
 # The package in 2022.3 and 6000.3, Full and Tiny
 
-2026-12-26, the package at 1a1adcb34, in new projects of Unity 2022.3.62f3 and 6000.3.27f2 with Unity UI and all five samples imported. Tiny was chosen as a user does it, by the page's own `Apply`.
+2026-12-26, the package at b60736585, in new projects of Unity 2022.3.62f3 and 6000.3.27f2 with Unity UI and all five samples imported. Tiny was chosen as a user does it, by the page's own `Apply`.
 
 **Everything compiles, and nothing of the package gives a warning.** The new sample Event plays in both editors and on a phone.
 
@@ -36,7 +36,7 @@ The four apps, touched as with a finger: with Full the offer comes, "400 coins" 
 
 [Kit.cs and Play.cs](scripts/editors) run it: `Kit.All` in batch mode with graphics, then `Kit.Set` and `Kit.Build` with P_SET, P_TARGET, P_OUT and P_ID.
 
-## Later, at 9419f9c44
+## Later, at 856c3f58d
 
 | | 6000.6.7f1 | 6000.3 with the Universal Render Pipeline and only the new Input System | 2022.3 with both |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 # What the package adds to a real download
 
-2026-12-27, the package at d1d717e25 in new projects that Unity made itself (`-createProject`), 2022.3.62f3 and 6000.3.27f2. **[sizes.md](../sizes.md) is right:** it says 201 KB for Full and 131 for Tiny, from il2cpp on Linux, and the downloads of real builds say the same to 5 KB.
+2026-12-27, the package at 3a84da700 in new projects that Unity made itself (`-createProject`), 2022.3.62f3 and 6000.3.27f2. **[sizes.md](../sizes.md) is right:** it says 201 KB for Full and 131 for Tiny, from il2cpp on Linux, and the downloads of real builds say the same to 5 KB.
 
 | KB of 1,000 bytes, more than the same game without the engine | Full | Tiny |
 |---|---:|---:|

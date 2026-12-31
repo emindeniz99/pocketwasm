@@ -1,6 +1,6 @@
 # Attacks on the bindings for guests
 
-2026-12-26, against the bindings at commit `5567fdcb7`. The code is in [test/AttackGuests](../../test/AttackGuests). Each fault has a test that fails, and a line in [known.txt](../../test/AttackGuests/known.txt) with its place and cause. I changed nothing in `src` or `plugins`.
+2026-12-26, against the bindings at commit `ab18d7363`. The code is in [test/AttackGuests](../../test/AttackGuests). Each fault has a test that fails, and a line in [known.txt](../../test/AttackGuests/known.txt) with its place and cause. I changed nothing in `src` or `plugins`.
 
 **Repaired since, on the same day:** all but one, which is no fault of the generator: an editor without a `tsconfig.json` has a `name` of the browser already. What is refused now has a line of the compiler that says so. The places in the text below are those of the commit above.
 

@@ -50,7 +50,7 @@ An hour for each target, one process. Most inputs are no whole module or file an
 
 **Would it notice?** Without the check of a label in the validator, `module` and `calls` find it within seconds. Without the check that a global may change, `calls` needs up to 15 minutes. Three checks taken out of the lists in `files.c` each fall within 90 seconds. Two changes in `Snapshot.cs` stayed unnoticed, and there another check behind them says the same.
 
-`corpus/TARGET.txt` holds the smallest set of inputs that covers the same, and `test/check.sh` plays them. No official test is among them. Two older commits, e55c2487c and 353f6f9d6, held 101 official modules by mistake; they are out of the files and still in the history.
+`corpus/TARGET.txt` holds the smallest set of inputs that covers the same, and `test/check.sh` plays them. No official test is among them. Two older commits, 7be74aa05 and f12ad3ed3, held 101 official modules by mistake; they are out of the files and still in the history.
 
 ## A device without memory
 

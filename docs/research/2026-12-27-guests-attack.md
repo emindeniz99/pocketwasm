@@ -1,6 +1,6 @@
 # A second attack on the bindings for guests
 
-2026-12-27, against the bindings at `0a424019`, by somebody who had not written them. The code is in [test/AttackGuests2](../../test/AttackGuests2/README.md), and each fault has a line in [known.txt](../../test/AttackGuests2/known.txt) with its place. I changed nothing in `src` or `plugins`. [The first attack](2026-12-26-attacks-on-the-guests.md) ran before mine and is still clean.
+2026-12-27, against the bindings at `f9efa4a9`, by somebody who had not written them. The code is in [test/AttackGuests2](../../test/AttackGuests2/README.md), and each fault has a line in [known.txt](../../test/AttackGuests2/known.txt) with its place. I changed nothing in `src` or `plugins`. [The first attack](2026-12-26-attacks-on-the-guests.md) ran before mine and is still clean.
 
 **My advice: repair 1 to 3 before the branch goes into main.** The first two lose answers or end a plugin in games that do what the page says. The third lets a script take memory without a limit. The rest can follow.
 
@@ -21,7 +21,7 @@ window.SetResult("hello");
 host.Update();  // InvalidOperationException: a paused call stands in the middle of its work
 ```
 
-`first` has ended then, and its answer is gone. The text needs `cabi_realloc` in the plugin, and since `36e2b65dc` the store lets no call in there. An answer that is only a number arrives. In 30 rounds of 100 calls, 254 things went wrong this way with a plugin in C, and 215 with one in Rust. On a fast phone the second call ends within its slice, so a developer will not see it.
+`first` has ended then, and its answer is gone. The text needs `cabi_realloc` in the plugin, and since `e321bfb2e` the store lets no call in there. An answer that is only a number arrives. In 30 rounds of 100 calls, 254 things went wrong this way with a plugin in C, and 215 with one in Rust. On a fast phone the second call ends within its slice, so a developer will not see it.
 
 The same happens to scripts when their engine shares a `Store` with a plugin: `scripts.Update()` throws, and the script waits for ever, because the question has left the list already (`GuestHost.cs:75`).
 

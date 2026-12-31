@@ -1,6 +1,6 @@
 # Which lines went, and what they decided in other builds
 
-2026-12-28, on 146a844d7. [The coverage of Tiny](../../proof/coverage.md) named branches that no test takes and faults that no test notices. Some 40 lines went for that, each with the reason that it decides nothing. The reason was looked for in Tiny and in the build with all parts. **Five lines decided something after all.** This page goes through every line again, for each build.
+2026-12-28, on 5e412195a. [The coverage of Tiny](../../proof/coverage.md) named branches that no test takes and faults that no test notices. Some 40 lines went for that, each with the reason that it decides nothing. The reason was looked for in Tiny and in the build with all parts. **Five lines decided something after all.** This page goes through every line again, for each build.
 
 A line may go only when it decides nothing in every build: `WASM_COMPONENTS`, `WASM_GUESTS`, `WASM_COMPILED`, `WASM_ATOMICS`, `WASM_PROPOSALS`, `WASM_SWITCHING`, `WASM_BROWSER`, all parts of WebAssembly 3.0, no validator, several stores on a thread, C# that calls back, slices without steps.
 
@@ -20,7 +20,7 @@ The third one was in Tiny and in the core for two hours. The random programs of 
 
 "Tried" means that a build with the old condition beside the new one said when the two differed. It ran `test/check.sh` with the parts core, spec, components, guests, lower, safety and compiled, and 740,000 functions at random, most of them dead code, with and without the validator, in seven builds. The two never differed, but for one test that calls `TwoPlaces.Write` by itself.
 
-None of the seven builds was without tail calls and with exceptions, so the trial said nothing about `Row`. The same evening the lines of the first clean-up, aeb247cf, were tried again in the 11 builds of `test/pairs.sh`, which have each two parts together, one without the other, and neither. 20 comparisons of old and new were reached, and none differed. The rest of that commit is what the compiler of C# decides, or stands in a row below that says "read".
+None of the seven builds was without tail calls and with exceptions, so the trial said nothing about `Row`. The same evening the lines of the first clean-up, 5870abe6, were tried again in the 11 builds of `test/pairs.sh`, which have each two parts together, one without the other, and neither. 20 comparisons of old and new were reached, and none differed. The rest of that commit is what the compiler of C# decides, or stands in a row below that says "read".
 
 | Line that went | Why it decides nothing in any build | |
 |---|---|---|

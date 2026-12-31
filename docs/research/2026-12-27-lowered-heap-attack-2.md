@@ -1,6 +1,6 @@
 # The collector from the side of the game: pauses, stacks, snapshots, and other runtimes
 
-2026-12-27, follow-up to [the first attack](2026-12-27-lowered-heap-attack.md), on the merged core at commit e9f00d7d2. The first report left three doors open; this one walks through them. The question each time is the same: can anything but a `WasmTrap` come out of a collection?
+2026-12-27, follow-up to [the first attack](2026-12-27-lowered-heap-attack.md), on the merged core at commit “docs(csharp-wasm-core): merge where the collector's time slice stands” (2026-12-27, not in this repository). The first report left three doors open; this one walks through them. The question each time is the same: can anything but a `WasmTrap` come out of a collection?
 
 **No new fault.** The one escape the static read could name — a null register array met with a non-zero size, which would be a `NullReferenceException` past `Clean`'s `IndexOutOfRangeException` catch — is not reachable through the game's calls, by proof and by 3,000 randomised orderings. The cross-runtime door is the one still ajar: the whole trap rests on the runtime throwing `IndexOutOfRangeException` for a bad array access, which Mono does but an IL2CPP WebGL build with checks off may not. That is the one thing to verify on the editor's machine.
 

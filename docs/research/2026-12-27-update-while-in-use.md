@@ -1,6 +1,6 @@
 # A new version while the old one is in use
 
-2026-12-27, on the core at `6135e837`, where [the attack on the guests](2026-12-27-guests-attack.md) is repaired already. A game with live events gets version 2 of a plugin or script each week. Version 1 has open calls then, holds objects of C#, waits for answers and has a state that was remembered. What does a developer read, does it work, what stays, and how does the game go back?
+2026-12-27, on the core at `49a00195`, where [the attack on the guests](2026-12-27-guests-attack.md) is repaired already. A game with live events gets version 2 of a plugin or script each week. Version 1 has open calls then, holds objects of C#, waits for answers and has a state that was remembered. What does a developer read, does it work, what stays, and how does the game go back?
 
 The tests are `update` and `component` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 58 checks with .NET 10, and 7 of them fail, with 5 causes. I changed nothing in `src`, `plugins` or `unity`.
 

@@ -1,6 +1,6 @@
 # A new version of the core
 
-2026-12-27, on the core at `966500601`. A team updates this package. Every file that the version before left on phones, on the server and in the project meets the new one, and the other way round for a team that goes back. Is each read rightly, known as foreign, or taken for something that it is not?
+2026-12-27, on the core at `21d1edc00`. A team updates this package. Every file that the version before left on phones, on the server and in the project meets the new one, and the other way round for a team that goes back. Is each read rightly, known as foreign, or taken for something that it is not?
 
 [test/Versions](../../test/Versions/README.md) makes thirteen next versions of the core out of copies and lets each meet the files of the other, on .NET 10. [docs/versions.md](../versions.md) is the page for ourselves that came out of it. No phone and no Unity editor has run this.
 

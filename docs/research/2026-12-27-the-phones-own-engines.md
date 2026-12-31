@@ -2,7 +2,7 @@
 
 2026-12-27. Does a phone not have an engine for WebAssembly already? **It has, and an app may use it. In the app itself iOS only interprets, slower than this core. The fast ones are in another process, and each call there costs as much as 800 to 20,000 calls into this core.**
 
-An iPad Pro 11" with an M5, iPadOS 27.2.1, and a Moto G Play 2024 with Android 14 and WebView 159. Small apps of ours, three starts each, no setting changed. This core is b24d2dcaf in a Release build of Unity 6000.3.27f2 with IL2CPP.
+An iPad Pro 11" with an M5, iPadOS 27.2.1, and a Moto G Play 2024 with Android 14 and WebView 159. Small apps of ours, three starts each, no setting changed. This core is 3f604e49a in a Release build of Unity 6000.3.27f2 with IL2CPP.
 
 | | `typeof WebAssembly` | makes machine code | the app calls `add` and has the answer | the module calls the app |
 |---|---|---|---:|---:|

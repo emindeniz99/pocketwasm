@@ -1,6 +1,6 @@
 # The engine in a browser, and a finished program on two devices
 
-Measured on 2026-12-26 with the core at 5aba37243. Browser: Unity 6000.6.7f1, WebGL, IL2CPP for speed, stripping High, no threads. Chrome 159 without a window and Safari 27.2 on a Mac (M2 Pro), Safari 27.2 on an iPad Pro 11" (M5). Devices: the iPad and a Moto G Play 2024, Unity 6000.3.27f2, stripping High.
+Measured on 2026-12-26 with the core at 44819204c. Browser: Unity 6000.6.7f1, WebGL, IL2CPP for speed, stripping High, no threads. Chrome 159 without a window and Safari 27.2 on a Mac (M2 Pro), Safari 27.2 on an iPad Pro 11" (M5). Devices: the iPad and a Moto G Play 2024, Unity 6000.3.27f2, stripping High.
 
 **1. With Unity's default setting for WebGL the core does not keep a module inside of its memory.** Reads and writes outside of it go through. One attribute repairs it.
 

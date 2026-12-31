@@ -16,7 +16,7 @@ Measured with the linker, il2cpp and UnityEngine of Unity 6000.0.85f1 for Linux 
 
 **How they stay together.** Each is half of the same `partial` classes. `OpenDoor.cs` has four methods without a body, which the compiler leaves out when `OpenDoorMore.cs` is not there. So nothing stands twice. The small half looks first, also in the large door, and the other half gets only what the small one refuses. `test/OpenDoor/run.sh` runs the same tests, the same scripts and the very same compiled plugin on both. What only the small one refuses stands in `Limits` of `Program.cs`: private members, Unity, and two methods with as many arguments. A planted fault lets the large half look first, and one test notices it: a hidden method that fits a text better than the public one.
 
-**A first large door stood alone** and took 72 KB with Minimal, 165 with its `link.xml`, and 153 and 305 with High: commit `54d5535fd` of 2026-12-28, "feat(pocketwasm): say what each part of the open door weighs, ready to join". What made it lighter:
+**A first large door stood alone** and took 72 KB with Minimal, 165 with its `link.xml`, and 153 and 305 with High: commit `5a519d6db` of 2026-12-28, "feat(pocketwasm): say what each part of the open door weighs, ready to join". What made it lighter:
 
 - **`Enum.Parse` and `Convert` bring the calendars of .NET into an app with High,** 80 to 100 KB. `Enum.GetNames` with `Enum.GetValues`, and casts, do the same.
 - **`List`, `Queue` and `async` are written once more for each struct in them.** They hold objects now, and the struct for a value is made at the end.

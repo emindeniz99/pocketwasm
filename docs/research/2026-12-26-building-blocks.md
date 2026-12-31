@@ -4,7 +4,7 @@ The list and the reasons are in [building-blocks.md](../../tools/scripts/docs/bu
 
 ## In the download of a game
 
-`docs/research/scripts/building-blocks/size.sh`: code of Unity's il2cpp for Linux x64, program and metadata zipped, against the host of commit `39e73100d`. The game in it draws nothing.
+`docs/research/scripts/building-blocks/size.sh`: code of Unity's il2cpp for Linux x64, program and metadata zipped, against the host of commit `3d399cccc`. The game in it draws nothing.
 
 | Stripping, optimization | version 2, no group used | all six groups |
 |---|---:|---:|
@@ -24,7 +24,7 @@ With groups 7 and 8, measured in the same way on the evening of the same day. Th
 | High, `-Os` | 27.8 KB | 28.1 KB |
 | High, `-O3` | 30.0 KB | 29.4 KB |
 
-The comparison is with the host of `39e73100d` on the core of that moment. By symbol it is all code of the host: no class of .NET came along but the reading of a number.
+The comparison is with the host of `3d399cccc` on the core of that moment. By symbol it is all code of the host: no class of .NET came along but the reading of a number.
 
 - The host asks `game is IEventViews` while the game runs, so the linker keeps all of it. That is the price of "implement only what you want".
 - The very first version took 25 KB. One `HashSet<string>` in a function of ten lines was 40 % of the new machine code, because nothing else in such a game uses that class. A list does the same work for 60 parts.

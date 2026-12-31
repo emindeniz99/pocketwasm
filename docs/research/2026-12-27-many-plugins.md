@@ -1,6 +1,6 @@
 # Many plugins in one game
 
-2026-12-27, on the core at `8d200b53`. Five partners of one game: a shop in C, a race in Rust, a quiz in JavaScript, a farm in Lua and a garden in Kotlin that [tools/lower](../../tools/lower/README.md) translated. Each has a class with `[Guest]` of its own, and all share the class `Game`. They live in one `Store`, or in one each.
+2026-12-27, on the core at `87aa117a`. Five partners of one game: a shop in C, a race in Rust, a quiz in JavaScript, a farm in Lua and a garden in Kotlin that [tools/lower](../../tools/lower/README.md) translated. Each has a class with `[Guest]` of its own, and all share the class `Game`. They live in one `Store`, or in one each.
 
 The tests are the part `partners` of [test/AttackGuests2](../../test/AttackGuests2/README.md). With a store each, 2 of 51 checks fail; with one store, 15 of 47. .NET 10 and Unity's IL2CPP at `-O3` with High stripping agree. I changed nothing in `src` or `plugins`.
 

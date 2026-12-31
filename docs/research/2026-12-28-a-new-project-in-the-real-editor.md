@@ -1,6 +1,6 @@
 # A new project in the real editor
 
-2026-12-28, the package of 474793f99, by somebody who does only what the pages say. Unity 6000.3.27f2 with the template *Universal 3D*, and 2022.3.62f3 with *3D*, both as Unity Hub makes them, on a Mac.
+2026-12-28, the package of 3bf08087a, by somebody who does only what the pages say. Unity 6000.3.27f2 with the template *Universal 3D*, and 2022.3.62f3 with *3D*, both as Unity Hub makes them, on a Mac.
 
 **It works, from the first step to an app on a phone.** The package comes in without a red or yellow line, in both editors. The first plugin, a script in JavaScript, Lua and Python, and all five samples did what the pages say. One yellow line and five places in the pages were wrong or missing; the pages are repaired.
 
@@ -45,7 +45,7 @@ None of these stops anybody:
 
 ## Lua, made without exceptions
 
-The nine games on the Moto, the app of this morning (33bdc450c) and this one by turns, three starts each, the median. `~`: the starts overlap.
+The nine games on the Moto, the app of this morning (e2112b4ad) and this one by turns, three starts each, the median. `~`: the starts overlap.
 
 | | before | now | |
 |---|---:|---:|---:|

@@ -1,9 +1,9 @@
 # The fast form, growing registers and the per-thread count, as a stranger
 
 An adversarial read of three changes now in the core: cells of 8 bytes for
-the instructions (`d51e40327`), registers that begin small and grow
-(`5255ae1de`), and depth and steps counted per thread over all stores
-(`1b53f78e1`), merged with the core at `8e8ffb16b`. The stranger wants a
+the instructions (`2a1cdd377`), registers that begin small and grow
+(`76fd64a19`), and depth and steps counted per thread over all stores
+(`60d8dda7a`), merged with the core at `07237544d`. The stranger wants a
 plugin to read or write outside its own memory, to freeze the game, or to
 leave the engine in a state in which the next plugin suffers.
 
@@ -17,7 +17,7 @@ applied on this branch.
 
 ## Finding: a switch or resume that grows the registers runs on the old array
 
-`5255ae1de` turned one place in `Switching.cs` from a limit check into a grow.
+`76fd64a19` turned one place in `Switching.cs` from a limit check into a grow.
 `Put`, which lays a resumed continuation's values into the registers, was:
 
 ```
@@ -102,7 +102,7 @@ which does not exist yet; see the follow-up below.
   **before** `Array.Resize`, so a growth that cannot be paid for changes
   nothing. Clean.
 
-**The count per thread (`1b53f78e1`).** A call saves the thread's level, ceiling
+**The count per thread (`60d8dda7a`).** A call saves the thread's level, ceiling
 and standing in a `Visit`, sets them for itself, and puts them back in a
 `finally`. The `finally` runs whatever ends the call — a return, a trap, a .NET
 exception, a pause — so the thread's `Runs` and the store's level never leak
@@ -116,7 +116,7 @@ store's level to its base between them. Nothing static but the `[ThreadStatic]`
 handle is kept, and it holds only a null `Runs` between calls, so an AppDomain
 or a scene reload finds no count above zero. No finding.
 
-**The two rules of the cells (`d51e40327`).** Each function ends in a cell that
+**The two rules of the cells (`2a1cdd377`).** Each function ends in a cell that
 does not go on (a `0`, `unreachable`), and a plain step moves the place by one,
 so the loop cannot walk off the end; every other move of the place — a jump, a
 call, a return, a step of more than one cell — checks the place is in the array

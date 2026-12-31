@@ -1,6 +1,6 @@
 # WaaS with Burst, and modules as C#, in real players
 
-2026-12-27. The programs of [bench/programs/Loads.cs](../../bench/programs/Loads.cs) in players that Unity 6000.3.27f2 built with the settings of a new project: IL2CPP, ARM64, Release, stripping Minimal, "Faster runtime". The core at b24d2dcaf with [cells of 8 bytes](2026-12-27-second-look-at-the-cells.md), without any tick, and at 7dad04949 before them. On a Moto G Play 2024 with Android 14, an iPad Pro 11" with an M5 and iPadOS 27.2.1, and a Mac with an M2 Pro.
+2026-12-27. The programs of [bench/programs/Loads.cs](../../bench/programs/Loads.cs) in players that Unity 6000.3.27f2 built with the settings of a new project: IL2CPP, ARM64, Release, stripping Minimal, "Faster runtime". The core at 3f604e49a with [cells of 8 bytes](2026-12-27-second-look-at-the-cells.md), without any tick, and at 6e4ceeb38 before them. On a Moto G Play 2024 with Android 14, an iPad Pro 11" with an M5 and iPadOS 27.2.1, and a Mac with an M2 Pro.
 
 - **The new form of the core is worth most on the phone:** the old one takes 1.42 times as long there, 1.20 times on the iPad and 1.10 on the Mac, on the mean of 18 programs.
 - **[WaaS](https://github.com/ruccho/WaaS) 0.5.0 with Burst now takes 1.25 times as long as this core on the phone, 1.14 on the iPad and 1.16 on the Mac.** Against the core before it was the faster one on the phone, at 0.88. Some programs in C it still runs faster, such as fib on all three. Without Burst it takes 1.4 to 1.6 times as long.
@@ -9,7 +9,7 @@
 
 ## WaaS
 
-The first column of each device is this core in ms, best of several rounds. The others say how many times as long the same takes: "before" is this core at 7dad04949. Less than 1 is faster.
+The first column of each device is this core in ms, best of several rounds. The others say how many times as long the same takes: "before" is this core at 6e4ceeb38. Less than 1 is faster.
 
 | | Moto, ms | before | WaaS, Burst | WaaS, no Burst | iPad, ms | before | WaaS, Burst | WaaS, no Burst | M2 Pro, ms | before | WaaS, Burst | WaaS, no Burst |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -48,7 +48,7 @@ The first column of each device is this core in ms, best of several rounds. The 
 
 ### What each adds to an APK
 
-Four equal projects, KB of 1,000 bytes more than the one without an engine, with the core at 7dad04949:
+Four equal projects, KB of 1,000 bytes more than the one without an engine, with the core at 6e4ceeb38:
 
 | | APK |
 |---|---:|

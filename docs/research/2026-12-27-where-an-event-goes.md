@@ -89,7 +89,7 @@ The collector has 40 % of a second start here. It works more often in this small
 ## How it was checked
 
 - `test/check.sh`: 88 parts right. `test/grows.sh` got its new number. `docs/sizes.md` is not measured again here.
-- After the merge with the core of the same evening (`eac2eb97c`): `test/check.sh core safety`, 41 parts right. The slower ones ran before that merge.
+- After the merge with the core of the same evening (`971e61715`): `test/check.sh core safety`, 41 parts right. The slower ones ran before that merge.
 - `test/il2cpp.sh`, `test/mono.sh`, `unity/check.sh` and `unity/Trial/check.sh` end well. The Trial did not compile since the kit for a live game; that is repaired.
 - New: `AGAIN=1 test/Random/run.sh` runs each random module a second time in a new store with the same `Module`, and V8 judges both. `test/Safety` tries other constants, other numbers in the store, a restored state, `Link`, handlers, each amount of fuel up to 400 steps, and four threads with one module.
 - 16 faults were planted in the new parts, and the tests notice all of them.

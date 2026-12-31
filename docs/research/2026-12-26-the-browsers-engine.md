@@ -200,7 +200,7 @@ Nobody seems to offer this for Unity yet. [An article](https://zenn.dev/ruccho/a
 
 ## Run it
 
-The scripts of the trial are in the history: commit 8e8bbe6e2, folder `docs/research/2026-12-26-the-browsers-engine`. They patch a copy of the core as it was then. What became of them: `test/Browser` and `bench/browser.sh`. Only [the pause with JSPI](2026-12-26-the-browsers-engine/pause.mjs) is still there, because nothing of it was built.
+The scripts of the trial are in the history: commit 825067267, folder `docs/research/2026-12-26-the-browsers-engine`. They patch a copy of the core as it was then. What became of them: `test/Browser` and `bench/browser.sh`. Only [the pause with JSPI](2026-12-26-the-browsers-engine/pause.mjs) is still there, because nothing of it was built.
 
 | Script | Shows |
 |---|---|

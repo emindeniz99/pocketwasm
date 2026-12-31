@@ -1,6 +1,6 @@
 # Five strangers who only read the pages
 
-2026-12-26, with the core at `5cfb840e5`. A fresh copy, an empty home folder, and nothing on the `PATH` but .NET 10, Node 22 and the tools that each Linux has. Five people did what the pages say, in their order. What they needed more was installed when a page or an error asked for it.
+2026-12-26, with the core at `0f7924b3e`. A fresh copy, an empty home folder, and nothing on the `PATH` but .NET 10, Node 22 and the tools that each Linux has. Five people did what the pages say, in their order. What they needed more was installed when a page or an error asked for it.
 
 **Each command on the pages worked as it is printed.** The five stopped between the commands: at a word, a missing sentence, or an error that did not say what to do. Where words were enough I repaired them, one commit for each page. The first list is what is left.
 

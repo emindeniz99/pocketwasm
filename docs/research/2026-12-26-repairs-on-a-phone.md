@@ -1,6 +1,6 @@
 # The repairs on a phone, and a debug build
 
-Measured on 2026-12-26 on a Moto G Play 2024 (Android 14) with the core at f9af4062a, [unity/Trial](../../unity/Trial), Unity 6000.3.27f2, stripping High. The iPad was locked and waits.
+Measured on 2026-12-26 on a Moto G Play 2024 (Android 14) with the core at 20f387f1d, [unity/Trial](../../unity/Trial), Unity 6000.3.27f2, stripping High. The iPad was locked and waits.
 
 **All that was wrong on the Moto is right now. A debug build is found, and its 50 turns fit five times into the stack of the main thread.**
 

@@ -1,6 +1,6 @@
 # The combined form on a Moto and an M2, and where its cycles go
 
-Measured on 2026-12-26: the trial of shorter code at f204e6073 against today's core (ea9d9044, whose engine is that of 8cb39333e) and the cells before it. The 22 loads, on a Moto G Play 2024 and an M2 Pro, as in [cells-on-a-phone.md](2026-12-26-cells-on-a-phone.md). All results are the same everywhere. The iPad was not measured.
+Measured on 2026-12-26: the trial of shorter code at 86a8a92a5 against today's core (655f0dd9, whose engine is that of 2ac379ed3) and the cells before it. The 22 loads, on a Moto G Play 2024 and an M2 Pro, as in [cells-on-a-phone.md](2026-12-26-cells-on-a-phone.md). All results are the same everywhere. The iPad was not measured.
 
 | Geometric mean of the 22 loads, against today | Cells | Combined | Combined, a jump behind 8 cells | Combined, a jump behind each cell |
 |---|---:|---:|---:|---:|

@@ -165,7 +165,7 @@ A function that `tools/to-csharp` wrote pays nothing for its variables, which .N
 | The same and `Services` | 89.4 KB | 92.7 KB |
 | All parts | 164.4 KB | 167.5 KB |
 
-The main loop runs the same number of instructions. Before is `81b3e7f`.
+The main loop runs the same number of instructions. Before is `1bec98e`.
 
 ## What the phones answered
 

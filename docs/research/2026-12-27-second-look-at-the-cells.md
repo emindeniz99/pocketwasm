@@ -1,8 +1,8 @@
 # A second look at the cells
 
-A review of the fast form at a5e78c37 (its own report, `2026-12-26-cells-in-the-core.md`, comes with it) by somebody who knows the core and did not write this part. The question was whether the main loop can read behind the code of a function, now that it takes each cell without a check in a program of IL2CPP.
+A review of the fast form at a2758b23 (its own report, `2026-12-26-cells-in-the-core.md`, comes with it) by somebody who knows the core and did not write this part. The question was whether the main loop can read behind the code of a function, now that it takes each cell without a check in a program of IL2CPP.
 
-**At a5e78c37 it cannot. Both rules hold at each place that I found. The commit after it, a746fc2d, broke the second one, and 306c8c56 repairs it,** see below. The look found two other things: a hole in the joiner, which is older than the cells and is repaired, and a function that stays broken when .NET runs out of memory at one moment.
+**At a2758b23 it cannot. Both rules hold at each place that I found. The commit after it, ce2297ff, broke the second one, and 2a16d6b0 repairs it,** see below. The look found two other things: a hole in the joiner, which is older than the cells and is repaired, and a function that stays broken when .NET runs out of memory at one moment.
 
 ## The two rules
 
@@ -26,9 +26,9 @@ A review of the fast form at a5e78c37 (its own report, `2026-12-26-cells-in-the-
 
 `tools/checks.py` looks for an operation that moves the place and goes on without `Taken`. That is the right guard for the next one who writes an operation.
 
-## Found in a746fc2d, the commit after this look: a jump far ahead ends the process
+## Found in ce2297ff, the commit after this look: a jump far ahead ends the process
 
-**Repaired in 306c8c56,** with a test that shows it on .NET too. The commit before let a jump forward go on without steps, and asked with a sign:
+**Repaired in 2a16d6b0,** with a test that shows it on .NET too. The commit before let a jump forward go on without steps, and asked with a sign:
 
 ```csharp
 if (Fuel < pc || (uint)pc >= (uint)c.Length)

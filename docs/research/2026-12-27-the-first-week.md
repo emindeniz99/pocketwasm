@@ -1,6 +1,6 @@
 # The first week of a team
 
-2026-12-27, on the core at `febbc9f8a`. A developer puts `WasmBehaviour`, `WasmFile`, `ScriptHost` and the event host of the sample into an ordinary game, and does ordinary things wrong or in another order. What happens, and does anybody tell them?
+2026-12-27, on the core at `c0133dad7`. A developer puts `WasmBehaviour`, `WasmFile`, `ScriptHost` and the event host of the sample into an ordinary game, and does ordinary things wrong or in another order. What happens, and does anybody tell them?
 
 The tests are the part `week` of [test/AttackGuests2](../../test/AttackGuests2/README.md): 79 checks, on .NET 10 with stand-ins for Unity. 13 failed when I began. All pass now, with repairs of a few lines each, which are in the same commit. [Real editors, a Moto and an iPad](#in-real-editors-and-on-two-devices) then showed what the stand-ins cannot.
 
@@ -54,7 +54,7 @@ Somebody installs the package and still has the C# files of an older try in `Ass
 
 ## In real editors and on two devices
 
-The same day, at 76bb2ee4e: Unity 6000.3.27f2, and 6000.6.7f1 for the second line, which was on the Mac. A Moto G Play 2024 with Android 14, and an iPad Pro 11" with an M5 and iPadOS 27.2.1. The programs are in [scripts/first-week](scripts/first-week).
+The same day, at 6b63b0181: Unity 6000.3.27f2, and 6000.6.7f1 for the second line, which was on the Mac. A Moto G Play 2024 with Android 14, and an iPad Pro 11" with an M5 and iPadOS 27.2.1. The programs are in [scripts/first-week](scripts/first-week).
 
 | | Tried | What came |
 |---|---|---|

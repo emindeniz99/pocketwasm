@@ -1,6 +1,6 @@
 # What a component of any type costs the app
 
-2026-12-27, on f431c8c7, and "before" on 0d4e8964. ARM64, `-Os`, zipped, Unity 6000.0's own il2cpp on Linux, `bench/converter.sh`. The question: a component comes from the server, and so does the converter that makes a module of it. What of the C# beside it has to be in the app? The goal was 20 KB for any component and 5 for one whose types the game knows when it is built.
+2026-12-27, on ceb6111b, and "before" on 59f0dbf2. ARM64, `-Os`, zipped, Unity 6000.0's own il2cpp on Linux, `bench/converter.sh`. The question: a component comes from the server, and so does the converter that makes a module of it. What of the C# beside it has to be in the app? The goal was 20 KB for any component and 5 for one whose types the game knows when it is built.
 
 | Bytes, beside a game with files, texts, slices and stacks | High | Minimal |
 |---|---:|---:|

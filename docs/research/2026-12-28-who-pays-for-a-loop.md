@@ -36,7 +36,7 @@ Three things are too long for a step: what a module makes in large numbers (stac
 
 ## What it costs
 
-All repairs of this day for findings 3 and 12 to 15 of the review make *Tiny* 1.6 KB larger, 173.8 KB and not 172.2, and *Full* 1.3 KB, with the stripping level Minimal (`tools/sizes.py try FULL TINY` for the commits `ceb3abec0` and `ada5b535f`).
+All repairs of this day for findings 3 and 12 to 15 of the review make *Tiny* 1.6 KB larger, 173.8 KB and not 172.2, and *Full* 1.3 KB, with the stripping level Minimal (`tools/sizes.py try FULL TINY` for the commits `ce9f8ec07` and `0b1e8be6d`).
 
 ## How to try it
 

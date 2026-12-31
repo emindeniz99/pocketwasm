@@ -1,6 +1,6 @@
 # A start without a stutter, on a phone and an iPad
 
-2026-12-29, the core at 9cfcca8ef, on a Moto G Play 2024 with Android 14 and an iPad Pro 11" with an M5 and iPadOS 27.2.1. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal. The app asks for 60 frames a second, so no frame is shorter than 16.7 ms.
+2026-12-29, the core at 8e294371c, on a Moto G Play 2024 with Android 14 and an iPad Pro 11" with an M5 and iPadOS 27.2.1. Unity 6000.3.27f2, IL2CPP, ARM64, Release, stripping level Minimal. The app asks for 60 frames a second, so no frame is shorter than 16.7 ms.
 
 **The jerk is gone on both.** On the Moto the first start of QuickJS in an app held one frame for 86 ms. Over many frames the longest one is 18 ms, and the player sees nothing. Lua goes from 46 to 18 ms. The engine is ready later for it: QuickJS after 0.38 s in place of 0.10.
 

@@ -160,7 +160,7 @@ Four of these were tried later the same day:
 
 # Fifth round
 
-2026-12-26, noon. The stack of the thread, on beced97d9 (the core at 81b3e7f0e), as IL2CPP code for x64 and ARM64, on Mono and on .NET 10. Phones give the main thread 1 MB on iOS and 8 MB on Android. An overflow ends the app, and no `catch` sees it.
+2026-12-26, noon. The stack of the thread, on 50875f568 (the core at 1bec98e18), as IL2CPP code for x64 and ARM64, on Mono and on .NET 10. Phones give the main thread 1 MB on iOS and 8 MB on Android. An overflow ends the app, and no `catch` sees it.
 `test/AttackAround/stack.sh` paints the free stack, goes along a way at two depths and reads how much paint is gone. It then goes as deep as the limits allow on a small stack, in a process of its own.
 
 ## Which ways take the thread's stack
@@ -201,7 +201,7 @@ These are for one store. Two that call each other need half of the number each.
 5. **Three tests of the project showed nothing.** IL2CPP looks at the size that `new Thread` gets only on iOS and Windows. The tests "on 256 KB" and "as on iPhones" ran on 8 MB as IL2CPP code for Linux. A game on Android cannot ask for a larger stack this way either.
 6. **.NET only: a game function that catches and throws again takes 15.6 KB for each turn**, 3.9 MB for 250. It matters for a server.
 
-The components at 2e6f37bb7 ended the app too: their types at 249 levels with -O0 on 512 KB, a value for C# first. Since 38bb9edc5 nothing deeper than 100 is allowed, and that held on 256 KB with -O0. Their turns with C# still end a debug build on 1 MB before the limit, for the reason of item 1.
+The components at 5e2e8ae9b ended the app too: their types at 249 levels with -O0 on 512 KB, a value for C# first. Since 4783929f1 nothing deeper than 100 is allowed, and that held on 256 KB with -O0. Their turns with C# still end a debug build on 1 MB before the limit, for the reason of item 1.
 
 ## What held
 
@@ -218,7 +218,7 @@ Two tests were wrong for IL2CPP and not the engine. IL2CPP keeps literals of C# 
 - How much of the stack Unity has taken when it calls `Update`.
 - Plugins of Extism, side modules, Dart, Java and MoonBit in turns with C#. They go through the same circle with functions of their own.
 - Components as ARM64 code with -O0, but for their depth. With -Os the parts `borders`, `strangers`, `late` and `pipes` ran and gave the same as on .NET.
-- The table's numbers for ARM64 with -O0 are from the core before 81b3e7f0e. For x64 the newer core takes 4 % more for each turn.
+- The table's numbers for ARM64 with -O0 are from the core before 1bec98e18. For x64 the newer core takes 4 % more for each turn.
 
 ## What became of it
 

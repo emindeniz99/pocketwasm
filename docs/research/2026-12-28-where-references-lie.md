@@ -31,7 +31,7 @@ The tail calls have two repairs that hide each other. So the test shows the core
 
 ## What it costs
 
-Measured on 2026-12-28 with `tools/sizes.py try FULL TINY`, against the core `0c551427e` without it:
+Measured on 2026-12-28 with `tools/sizes.py try FULL TINY`, against the core `9dc3da564` without it:
 
 | | Minimal | High |
 |---|---:|---:|

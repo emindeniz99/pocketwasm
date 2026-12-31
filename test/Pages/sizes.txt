@@ -17,5 +17,5 @@ unity/settings.md | which adds 24 KB to a WebGL build | docs/research/2026-12-27
 unity/first-script.md | It runs the scripts and adds 308 KB to the game | gzip -9 of plugins/guests/engines/quickjs.wasm
 unity/settings.md | Then the app is 550 to 620 KB smaller | docs/sizes.md: UnityWebRequest, with the C++ of Unity behind it, in an APK
 docs/repairs.md | The first marked function, in a game that has scripts | docs/research/2026-12-28-repairs.md
-docs/sql.md | and up to 18 KB in the app | commit a5dd8f4f7, docs/research/2026-12-28-sql-for-guests.md there
+docs/sql.md | and up to 18 KB in the app | commit 086c58624, docs/research/2026-12-28-sql-for-guests.md there
 docs/open-door.md | in the app with Minimal, Unity's default | test/OpenDoor/size.sh

@@ -1,10 +1,10 @@
 # Attacking the browser's engine: can a module run without a counting counter?
 
-2026-12-26, on the browser engine at 961314bed (`src/PocketWasm/Counter.cs`, `Browser.cs`, `Glue.cs`, the `.jslib`). A module given to V8 or JavaScriptCore runs at the browser's speed; `Counter.Write` first rewrites it so it pays for its steps, because the browser has no fuel of its own. The question above all: **can a module ever run there without its counter, or with one that does not count?** And beside it: the memory of C#, and whether every result matches the interpreter.
+2026-12-26, on the browser engine at 87259bfbe (`src/PocketWasm/Counter.cs`, `Browser.cs`, `Glue.cs`, the `.jslib`). A module given to V8 or JavaScriptCore runs at the browser's speed; `Counter.Write` first rewrites it so it pays for its steps, because the browser has no fuel of its own. The question above all: **can a module ever run there without its counter, or with one that does not count?** And beside it: the memory of C#, and whether every result matches the interpreter.
 
 **The counter is sound by construction, and the empirical runs bear it out. One real fault: a module the validator would reject makes `Counter.Write` throw and end the whole process, instead of refusing — reachable on a build without the validator. It is the worst thing here and it is first.**
 
-**Repaired the same day (48f8f84d5, one commit after the one attacked): the module is refused.** Tried again after the repair with seeds 1, 201, 202 and 203, now of 1,000 and 2,000 random modules of each kind and 57,000 damaged ones: 0 wrong. One detail below is not so: only the **start** gets to the counter. The module's reader refuses an export of something that is not there in each build, also without the validator, and has done so since the first version.
+**Repaired the same day (1a47bad14, one commit after the one attacked): the module is refused.** Tried again after the repair with seeds 1, 201, 202 and 203, now of 1,000 and 2,000 random modules of each kind and 57,000 damaged ones: 0 wrong. One detail below is not so: only the **start** gets to the counter. The module's reader refuses an export of something that is not there in each build, also without the validator, and has done so since the first version.
 
 ## Worst first: the counter crashes the process on a malformed module
 
