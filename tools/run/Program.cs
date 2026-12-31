@@ -11,7 +11,7 @@ using PocketWasm;
 using Kind = PocketWasm.Type;
 using ValType = System.Int32;
 
-static class Program
+static partial class Program
 {
     static long steps = 100_000_000;
     static int megabytes = 64;
@@ -116,10 +116,14 @@ static class Program
         return 0;
     }
 
+    // A game in front of the scripts, for who compiles this file with one: tools/page.
+    static partial void Give(ScriptHost scripts);
+
     static int Script(string file, string engineFile, string function, string[] arguments)
     {
         string engines = Path.Combine(AppContext.BaseDirectory, "engines");
         var scripts = new ScriptHost();
+        Give(scripts);
         scripts.Printed += text => Print(text.EndsWith('\n') ? text : text + "\n");
         var engine = new Instance(
             new Module(File.ReadAllBytes(Path.Combine(engines, engineFile))),
@@ -138,9 +142,21 @@ static class Program
             scripts.Update();
         if (scripts.IsWaiting)
             Console.WriteLine("waits: the script waits for an answer that does not come here");
-        Console.WriteLine("result: " + (result ?? "none"));
+        Console.WriteLine("result: " + (result == null ? "none" : result as string ?? Written(result)));
         Costs(engine.Store);
         return 0;
+    }
+
+    // As a script writes it, lists and objects too.
+    static string Written(object value)
+    {
+        return value == null ? "null"
+            : value is bool good ? (good ? "true" : "false")
+            : value is string text ? "\"" + text + "\""
+            : value is object[] list ? "[" + string.Join(", ", list.Select(Written)) + "]"
+            : value is Dictionary<string, object> fields
+                ? "{" + string.Join(", ", fields.Select(x => x.Key + ": " + Written(x.Value))) + "}"
+            : value.ToString();
     }
 
     static void Costs(Store store)

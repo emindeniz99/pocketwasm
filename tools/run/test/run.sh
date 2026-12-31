@@ -19,6 +19,7 @@ plugin.wasm nope
 greeting.wasm _start
 shop.js price 7
 shop.js breaks Ada
+shop.js offers
 shop.js forever -steps 5
 shop.lua price 7
 shop.lua breaks
