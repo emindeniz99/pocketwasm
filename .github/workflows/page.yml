@@ -40,6 +40,7 @@ jobs:
           dotnet workload install wasm-tools --version "$(dotnet --version)"
           pnpm --dir tools/scripts install --frozen-lockfile
           pnpm --dir tools/scripts/panel install --frozen-lockfile
+          pnpm --dir tools/page install --frozen-lockfile
       # The games made of scripts, which Unity built on a Mac. The build is a file of the release demo-build and not in git; games.sum says which file it has to be.
       - name: Games
         env:
@@ -48,10 +49,9 @@ jobs:
           gh release download demo-build --repo "$GITHUB_REPOSITORY" --pattern games.zip --dir "$RUNNER_TEMP"
           (cd "$RUNNER_TEMP" && sha256sum -c "$GITHUB_WORKSPACE/tools/page/games.sum")
           unzip -q "$RUNNER_TEMP/games.zip" -d "$RUNNER_TEMP/games"
-          # Unity copies it as it is, so a change of the look needs no new build.
-          cp "unity/Samples/ScriptGames/WebPage~/style.css" "$RUNNER_TEMP/games/"
       - run: node tools/page/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games"
       - run: node tools/page/test.mjs "$RUNNER_TEMP/page"
+      - run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/page

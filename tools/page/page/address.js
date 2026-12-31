@@ -1,4 +1,4 @@
-// A script as the part of the address behind #, which no browser sends to a server: js= or lua=, then the text, deflated, as base64url.
+// A script as the part of the address behind #, which no browser sends to a server: its name, such as js= or arena.lua=, then the text, deflated, as base64url.
 const most = 200_000
 const through = (stream, bytes) => new Blob([bytes]).stream().pipeThrough(stream).getReader()
 
@@ -9,15 +9,23 @@ async function all(reader) {
   return new Uint8Array(await new Blob(parts).arrayBuffer())
 }
 
-export async function toAddress(language, text) {
+async function toAddress(name, text) {
   const bytes = await all(through(new CompressionStream('deflate-raw'), new TextEncoder().encode(text)))
-  return `#${language}=` + btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+  return `#${name}=` + btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
-/** { language, text }, null when the address has no script, and an exception when it is broken. */
+/** Puts the script into the address of this page and copies that. Gives what to say of it. */
+export async function share(name, text) {
+  const address = toAddress(name, text).then(hash => { history.replaceState(null, '', hash); return location.href })
+  // Safari lets a page copy only in the moment in which somebody presses a button, so it gets what is still to come.
+  try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': address.then(a => new Blob([a], { type: 'text/plain' })) })]); return 'The address is copied. The script is in it.' }
+  catch { await address; return 'The script is in the address above: copy it.' }
+}
+
+/** { name, text }, null when the address has no script, and an exception when it is broken. */
 export async function fromAddress(hash) {
-  const [, language, packed] = /^#(js|lua)=(.*)$/s.exec(hash) ?? []
-  if (!language) return null
+  const [, name, packed] = /^#([\w.-]+)=(.*)$/s.exec(hash) ?? []
+  if (!name) return null
   const bytes = Uint8Array.from(atob(packed.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
-  return { language, text: new TextDecoder().decode(await all(through(new DecompressionStream('deflate-raw'), bytes))) }
+  return { name, text: new TextDecoder().decode(await all(through(new DecompressionStream('deflate-raw'), bytes))) }
 }

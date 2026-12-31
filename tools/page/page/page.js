@@ -1,15 +1,10 @@
 // The page: a script or a plugin goes to the engine in its worker, and what tools/run says about it comes back as lines.
-import { javascript } from '@codemirror/lang-javascript'
-import { StreamLanguage } from '@codemirror/language'
-import { lua } from '@codemirror/legacy-modes/mode/lua'
-import { EditorView } from '@codemirror/view'
-import { editor } from '../../scripts/panel/page/editor.js'
 import { worker } from '../../scripts/panel/page/worker.js'
-import { fromAddress, toAddress } from './address.js'
+import { fromAddress, share } from './address.js'
+import { writer } from './editor/writer.js'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
 const kit = await (await fetch('kit.json')).json(), engine = worker('engine.js')
-const highlights = { js: javascript(), lua: StreamLanguage.define(lua) }, written = (language) => [highlights[language], EditorView.lineWrapping]
 engine.ready.then(() => { document.documentElement.dataset.ready = 'yes'; at('state').textContent = 'Ready' }, e => { at('state').textContent = e.message; at('state').className = 'error' })
 
 // ---- what tools/run says: one fact in a line, "result: 5". A line without such a word goes on with the one before.
@@ -50,18 +45,22 @@ async function run(button, steps, list, job) {
 
 // ---- a script
 
-let language = 'js', example = null
-const script = editor(at('script'), 'Script', () => { script.mark([]); if (example && script.text !== example.text) choose(null) }, null, written('js'))
-function speak(next) { language = next; at('language').value = next; script.language = written(next) }
+let example = null
+const script = writer(at('script'), { label: 'Script', types: { ts: ['editor/game.d.ts'], lua: ['editor/game.d.lua'] }, changed: () => { script.mark([]); if (example && script.text !== example.text) choose(null) } })
+at('foot').append(script.choice)
 function choose(next) { example = next; for (const b of at('examples').children) b.ariaPressed = String(b.example === next) }
-function open(next, text) { choose(null); speak(next); script.text = text; at('said').replaceChildren(); delete at('said').dataset.ended }
+function open(next, text) { choose(null); at('language').value = next; script.open(text, next); at('said').replaceChildren(); delete at('said').dataset.ended }
 const begin = (e) => { open(e.language, e.text); choose(e) }
 at('examples').append(...kit.examples.map(e => Object.assign(make('button', { type: 'button', textContent: e.title, onclick() { history.replaceState(null, '', location.pathname + location.search); at('shared').textContent = ''; begin(e) } }), { example: e })))
-at('language').onchange = () => speak(at('language').value)
+at('language').onchange = () => { script.language = at('language').value }
 at('steps').value = at('plugin-steps').value = kit.steps
 
 async function runScript() {
-  const name = 'script.' + language, all = await run(at('run'), 'steps', at('said'), { name, file: script.text, words: [], engine: `engines/${language === 'js' ? 'quickjs' : 'lua'}.wasm` })
+  // TypeScript runs without its types, and each letter stays where it was.
+  delete at('said').dataset.ended
+  const isLua = script.language === 'lua', { script: file, mistakes = [] } = await script.check().catch(e => ({ script: null, mistakes: [{ text: e.message }] }))
+  if (file === null) return show(at('said'), mistakes.map(({ line, column, text }) => ({ name: 'error', text: line ? `script.ts:${line}:${column}: ${text}` : text })))
+  const all = await run(at('run'), 'steps', at('said'), { name: isLua ? 'script.lua' : 'script.js', file, words: [], engine: `engines/${isLua ? 'lua' : 'quickjs'}.wasm` })
   const wrong = all?.find(f => f.name === 'error'), [, line, column] = wrong?.text.match(/script\.(?:js|lua):(\d+)(?::(\d+))?/) ?? []
   script.mark([])
   if (line) {
@@ -74,15 +73,13 @@ async function runScript() {
 at('run').onclick = runScript
 at('write').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.stopPropagation(); if (!stop) runScript() } }, true)
 
-at('share').onclick = async () => {
-  history.replaceState(null, '', await toAddress(language, script.text))
-  at('shared').textContent = await navigator.clipboard.writeText(location.href).then(() => 'The address is copied. The script is in it.', () => 'The script is in the address above: copy it.')
-}
+at('share').onclick = async () => { at('shared').textContent = await share(script.language, script.text) }
 async function fromHere() {
   try {
     const shared = await fromAddress(location.hash)
     if (!shared) return false
-    open(shared.language, shared.text); at('shared').textContent = 'Somebody shared this script. Read it, then press Run.'; tab('write')
+    if (!['js', 'ts', 'lua'].includes(shared.name)) throw new Error('no such language')
+    open(shared.name, shared.text); at('shared').textContent = 'Somebody shared this script. Read it, then press Run.'; tab('write')
     return true
   } catch { at('shared').textContent = 'The script in this address is broken: a part of it may be missing.'; return false }
 }
@@ -109,7 +106,7 @@ function ask() { at('arguments').replaceChildren(...(functions()[at('function').
 at('function').onchange = ask
 at('call-it').onsubmit = (e) => { e.preventDefault(); if (stop) stop(); else run(at('call'), 'plugin-steps', at('answered'), { name: 'plugin.wasm', file: plugin.bytes, words: [at('function').value, ...[...at('arguments').querySelectorAll('input')].map(i => i.value.trim())] }).then(all => all && at('answered').scrollIntoView({ block: 'nearest' })) }
 const read = async (file) => {
-  const [, language] = /\.(js|lua)$/.exec(file?.name) ?? []
+  const [, language] = /\.(js|ts|lua)$/.exec(file?.name) ?? []
   tab(language ? 'write' : 'plugin')
   if (language) open(language, await file.text()); else if (file) await take(file.name, new Uint8Array(await file.arrayBuffer()))
 }

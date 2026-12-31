@@ -8,6 +8,7 @@ import { build } from '../../compile.mjs'
 import { hostText } from '../../glue.mjs'
 import { lowerer } from '../../lower.mjs'
 import libs from 'typescript-libs'
+import { types } from './types.js'
 
 const read = {}
 const lower = lowerer(await (await fetch('lower.wasm')).arrayBuffer())
@@ -41,32 +42,10 @@ function make({ script, game, tests, oldest }) {
 
 // ---- for the editor
 
-let now = { '/event.ts': '', '/globals.d.ts': globals }, turn = 0
-const options = { target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, moduleDetection: ts.ModuleDetectionKind.Force, lib: ['lib.es2023.d.ts'], types: [], strict: true, noEmit: true }
-const service = ts.createLanguageService({
-  getCompilationSettings: () => options, getScriptFileNames: () => ['/globals.d.ts', '/game.d.ts', '/event.ts'], getScriptVersion: (n) => n === '/event.ts' ? String(turn) : '1',
-  getScriptSnapshot: (n) => { const text = now[n] ?? libs[n]; return text === undefined ? undefined : ts.ScriptSnapshot.fromString(text) },
-  getCurrentDirectory: () => '/', getDefaultLibFileName: () => '/lib/lib.es2023.d.ts', fileExists: (n) => (now[n] ?? libs[n]) !== undefined, readFile: (n) => now[n] ?? libs[n],
-})
-const wants = { includeCompletionsForModuleExports: true, quotePreference: 'double' }, words = (parts) => (parts ?? []).map(p => p.text).join('')
-const kinds = { function: 'function', method: 'method', property: 'property', getter: 'property', const: 'variable', let: 'variable', var: 'variable', parameter: 'variable', 'local var': 'variable', interface: 'interface', type: 'type', class: 'class', keyword: 'keyword' }
-const does = {
-  words({ pos }) {
-    const all = service.getCompletionsAtPosition('/event.ts', pos, wants)
-    return { entries: (all?.entries ?? []).filter(e => !e.source || e.source === 'game').map(e => ({ name: e.name, kind: kinds[e.kind], source: e.source, data: e.data, game: e.source === 'game', global: all.isGlobalCompletion && e.sortText >= '15' })) }
-  },
-  word({ pos, name, source, data }) {
-    const d = service.getCompletionEntryDetails('/event.ts', pos, name, ts.getDefaultFormatCodeSettings('\n'), source, wants, data)
-    return { text: d && [words(d.displayParts), words(d.documentation)].filter(Boolean).join('\n'), changes: d?.codeActions?.[0]?.changes.filter(c => c.fileName === '/event.ts').flatMap(c => c.textChanges).map(c => ({ from: c.span.start, to: c.span.start + c.span.length, insert: c.newText })) }
-  },
-  what({ pos }) {
-    const d = service.getQuickInfoAtPosition('/event.ts', pos)
-    return d ? { text: [words(d.displayParts), words(d.documentation)].filter(Boolean).join('\n'), from: d.textSpan.start, to: d.textSpan.start + d.textSpan.length } : {}
-  },
-}
-function help(data) {
-  if (now['/event.ts'] !== data.script || !now['/game.d.ts']) { now = { ...now, '/event.ts': data.script, '/game.d.ts': data.game }; turn++ }
-  return does[data.help](data)
+const known = types({ '/globals.d.ts': globals, '/game.d.ts': '', '/event.ts': '' }, 'lib.es2023.d.ts', { target: ts.ScriptTarget.ES2023 })
+function help(job) {
+  known.write('/game.d.ts', job.game); known.write('/event.ts', job.script)
+  return known[job.help]('/event.ts', job)
 }
 
 addEventListener('message', ({ data }) => {

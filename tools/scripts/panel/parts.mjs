@@ -6,6 +6,20 @@ import { fileURLToPath } from 'node:url'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../..'), text = (...p) => fs.readFileSync(path.join(...p), 'utf8')
 
+/** TypeScript for a worker, as what esbuild wants: `typescript`, and `typescript-libs` for { name: text } of the files that say what the language itself has. */
+const types = path.join(root, 'tools/scripts/node_modules/typescript/lib')
+export const typescript = {
+  alias: { typescript: path.join(types, 'typescript.js') },
+  plugin: (lib) => ({ name: 'text of types', setup(b) {
+    b.onResolve({ filter: /^typescript-libs$/ }, () => ({ path: 'typescript-libs', namespace: 'made' }))
+    b.onLoad({ filter: /.*/, namespace: 'made' }, () => {
+      const libs = {}, add = (name) => { const file = `lib.${name}.d.ts`; if (libs['/lib/' + file] !== undefined) return; libs['/lib/' + file] = text(types, file); for (const [, more] of libs['/lib/' + file].matchAll(/reference lib="([^"]+)"/g)) add(more) }
+      add(lib)
+      return { contents: JSON.stringify(libs), loader: 'json' }
+    })
+  } }),
+}
+
 /** Builds the project for the browser into out/_framework and gives the packages of .NET that are in it. */
 export function engine(project, out, aot) {
   // A folder of its own for each build: one that compiles ahead takes the code out of the files that the next one would find.

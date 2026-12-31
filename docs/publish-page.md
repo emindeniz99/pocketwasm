@@ -22,7 +22,7 @@ A visitor who was there before can see the old page for some minutes, for Pages 
 
 ## The games made of scripts
 
-The page links to [games](../unity/script-games.md) that Unity built. **The build is not in git:** it is `games.zip` in the release `demo-build`, a preview that is no version of the engine. It is needed anew when the C# of the games or of the engine changed or a game was added, and not for a changed script.
+The page links to [games](../unity/script-games.md) that Unity built. **The build is not in git:** it is `games.zip` in the release `demo-build`, a preview that is no version of the engine. It is needed anew only when the C# of the games or of the engine changed. The page around the games, their scripts and the editor come from the repository at each run.
 
 1. Build it on a computer with Unity and its WebGL module: [the third part of this list](../unity/MAC.md#the-games-made-of-scripts). **Unity writes the path of its own folder into the build,** 16 times in messages of its C++. This in an editor script before the build takes it out: `PlayerSettings.SetAdditionalIl2CppArgs("--compiler-flags=-fmacro-prefix-map=" + EditorApplication.applicationContentsPath + "=Unity");`
 2. Zip what is inside of the folder, with `index.html` at the top: `cd ~/script-games/web && zip -qr -X ../games.zip .`

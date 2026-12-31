@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes what a script can use, as Tools > WebAssembly > Write Files For Guests does in Unity: stage.d.ts and stage.d.lua of the sample Script Games, game.d.ts and game.d.lua of ../engine/Game.cs. ../build.mjs runs it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS;GUEST_FILES</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;../engine/Game.cs;../../../unity/Samples/ScriptGames/Stage.cs;../../../unity/Samples/ScriptGames/Thing.cs;../../../unity/Samples/ScriptGames/Json.cs" />
+    <Compile Include="../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

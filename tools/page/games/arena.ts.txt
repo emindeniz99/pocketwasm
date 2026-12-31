@@ -1,0 +1,210 @@
+// Arena with types, the same game as arena.js. Write a text where a number stands, and the mistake is marked.
+
+// What stays when you change this script: numbers, texts, lists and tables.
+type State = {
+  wave: number, gold: number, hp: number, power: number, rate: number
+  wait: number, next: number, left: number, safe: number
+  hero: number                       // the number of a thing on the screen
+  monsters: Record<number, number>   // how many hits each thing still takes
+  shop: boolean
+}
+declare let state: State
+
+const HERO_SPEED: number = 38
+const MONSTER_SPEED: number = 11
+const RANGE: number = 45          // how far the hero shoots
+const SHOTS_PER_SECOND: number = 2.5
+const PRICE: number = 12          // of the first thing in the shop
+
+stage.view(90, 140, '#20283c')
+
+// A letter is a colour: g green, G dark green, k black, a dot is a hole.
+stage.picture('hero', [
+  '..yyyy..',
+  '.yyyyyy.',
+  '.ykyyky.',
+  '.yyyyyy.',
+  '.oyyyyo.',
+  '..bbbb..',
+  '.bbbbbb.',
+  '..B..B..'])
+stage.picture('slime', [
+  '........',
+  '..gggg..',
+  '.gggggg.',
+  'ggwkgwkg',
+  'gggggggg',
+  'gGggggGg',
+  'gggggggg',
+  '.GG..GG.'])
+stage.picture('bat', [
+  'v......v',
+  'vv....vv',
+  'vvvvvvvv',
+  '.vrvvrv.',
+  '..vvvv..',
+  '...VV...'])
+
+// Numbers of things that build makes, and what each button of the shop does.
+let goldText: number, heartText: number, waveText: number, parts: number[] = [], shop: Record<number, () => void> = {}
+
+function start() {
+  state = { wave: 0, gold: 0, hp: 5, power: 1, rate: 1, wait: 0, next: 0, left: 0, safe: 0, monsters: {}, shop: false } as State
+  state.hero = stage.add('hero', 0, 0, 11)
+  stage.group(state.hero, 'hero')
+  nextWave()
+}
+
+// The host calls it after start, and again after each change. Things without a group are new each time.
+function build() {
+  const ground = stage.add('glow', 0, 0, 150, 200, '#3b4a6b')
+  stage.layer(ground, -10)
+  goldText = stage.text('', -28, 63, 7, 'yellow')
+  heartText = stage.text('', 28, 63, 7, 'red')
+  waveText = stage.text('Wave ' + state.wave, 0, 63, 5)
+  stage.steer(state.hero, HERO_SPEED)
+  show()
+  if (state.shop) openShop()
+}
+
+function show() {
+  stage.count(goldText, state.gold, 0.4, 'Gold ')
+  stage.label(heartText, 'Life ' + state.hp)
+}
+
+function nextWave() {
+  state.wave++
+  state.left = 4 + state.wave * 3
+}
+
+// seconds: since the last frame. Nothing here moves a thing: the host does.
+function frame(seconds: number) {
+  if (seconds === 0 || state.shop) return
+  state.next -= seconds
+  state.wait -= seconds
+  state.safe -= seconds
+  if (state.left > 0 && state.next <= 0) monster()
+  if (state.wait <= 0) shoot()
+
+  const shots = stage.hits('shots', 'monsters')
+  for (let i = 0; i < shots.length; i += 2) hurt(shots[i], shots[i + 1])
+
+  const coins = stage.hits('hero', 'coins')
+  for (let i = 1; i < coins.length; i += 2) {
+    stage.remove(coins[i])
+    stage.sound(900, 1500, 0.08)
+    state.gold += 1
+    show()
+  }
+  if (state.safe <= 0 && stage.hits('hero', 'monsters').length > 0) ouch()
+  if (state.left === 0 && Object.keys(state.monsters).length === 0) {
+    state.shop = true
+    openShop()
+  }
+}
+
+function monster() {
+  state.left--
+  state.next = Math.max(0.25, 1.1 - state.wave * 0.1)
+  const isBat = state.wave > 1 && Math.random() < 0.3
+  const side = Math.random() < 0.5 ? -52 : 52
+  const id = stage.add(isBat ? 'bat' : 'slime', side, Math.random() * 120 - 70, isBat ? 8 : 10)
+  stage.group(id, 'monsters')
+  stage.chase(id, state.hero, MONSTER_SPEED * (isBat ? 1.8 : 1))
+  state.monsters[id] = isBat ? 1 : 1 + Math.floor(state.wave / 2)
+}
+
+function shoot() {
+  const [x, y] = stage.place(state.hero)
+  const target = stage.near(x, y, RANGE, 'monsters')[0]
+  if (!target) return
+  state.wait = 1 / (SHOTS_PER_SECOND * state.rate)
+  const [toX, toY] = stage.place(target)
+  const far = Math.hypot(toX - x, toY - y) || 1
+  const shot = stage.add('circle', x, y, 2.6, 2.6, 'cyan')
+  stage.group(shot, 'shots')
+  // Once: fly past the monster to the end of the range. arrived hears of its end.
+  stage.move(shot, x + (toX - x) / far * 70, y + (toY - y) / far * 70, 0.7, 'straight')
+  stage.sound(700, 300, 0.06, 'square')
+}
+
+function arrived(thing: number) {
+  stage.remove(thing)
+}
+
+function hurt(shot: number, id: number) {
+  if (!(state.monsters[id] > 0)) return    // the shot before was enough
+  stage.remove(shot)
+  stage.flash(id)
+  state.monsters[id] -= state.power
+  if (state.monsters[id] > 0) return
+  const [x, y] = stage.place(id)
+  delete state.monsters[id]
+  stage.remove(id, 0.15)
+  stage.burst(x, y, 'green')
+  stage.sound(300, 80, 0.15, 'noise')
+  const coin = stage.add('circle', x, y, 4, 4, 'yellow')
+  stage.group(coin, 'coins')
+  stage.chase(coin, state.hero, 30)
+}
+
+function ouch() {
+  state.hp--
+  state.safe = 1
+  stage.flash(state.hero, 'red', 0.3)
+  stage.shake(4)
+  stage.sound(200, 60, 0.3, 'saw')
+  if (state.hp > 0) return show()
+  const [x, y] = stage.place(state.hero)
+  stage.rise('Again!', x, y, 'red', 10)
+  for (const id of stage.near(0, 0, 999, 'monsters')) stage.remove(id, 0.3)
+  Object.assign(state, { hp: 5, gold: 0, wave: 0, power: 1, rate: 1, monsters: {} })
+  nextWave()
+  stage.label(waveText, 'Wave ' + state.wave)
+  show()
+}
+
+// The shop is a few things on a high layer. While it is open, pace 0 stops all below.
+function openShop() {
+  stage.pace(0)
+  const price = PRICE + state.wave * 3
+  const back = stage.add('box', 0, 0, 76, 74, '#111827')
+  const title = stage.text('Wave ' + state.wave + ' is done!', 0, 28, 7, 'yellow')
+  shop = {
+    [stage.button('Stronger shots, ' + price, 0, 14, 64, 12, 'red')]: () => pay(price) && state.power++,
+    [stage.button('Faster shots, ' + price, 0, 0, 64, 12, 'violet')]: () => pay(price) && (state.rate *= 1.3),
+    [stage.button('Next wave', 0, -24, 64, 14, 'green')]: closeShop,
+  }
+  parts = [back, title, ...Object.keys(shop).map(Number)]
+  parts.forEach((part, i) => {
+    stage.layer(part, i === 0 ? 10 : 11)
+    stage.scale(part, 0)
+    stage.scale(part, 1, 0.3 + i * 0.05)
+  })
+}
+
+function pay(price: number) {
+  if (state.gold < price) {
+    stage.sound(200, 150, 0.2, 'saw')
+    return false
+  }
+  state.gold -= price
+  stage.sound(500, 1200, 0.2)
+  show()
+  return true
+}
+
+function closeShop() {
+  for (const part of parts) stage.remove(part, 0.15)
+  shop = {}
+  state.shop = false
+  stage.pace(1)
+  nextWave()
+  stage.label(waveText, 'Wave ' + state.wave)
+  stage.scale(waveText, 1.6)
+  stage.scale(waveText, 1, 0.5)
+}
+
+function touch(what: 'down' | 'up' | 'press' | 'drop', x: number, y: number, thing: number) {
+  if (what === 'press' && shop[thing]) shop[thing]()
+}
