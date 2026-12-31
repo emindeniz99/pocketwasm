@@ -938,15 +938,15 @@ static class Tests
         string old = With(none);
         Is(
             "and in the old one, which goes back",
-            old.Substring(0, old.IndexOf(". A plugin")),
-            "40, asked 2 Error: WebAssembly: shop.3.wasm: could not call start: Unlinkable: nothing gives the function game.gift"
+            old.Split(". A plugin")[0],
+            "40, asked 2 Error: WebAssembly: shop.3.wasm: could not call start: Trap: nothing gives the function game.gift"
         );
         Is(
             "the team reads which function it was",
             System.Text.Json.JsonDocument.Parse(sent.Last()).RootElement.GetProperty("report").GetString().Split('\n')[
                 0
             ],
-            "error: Unlinkable, nothing gives the function game.gift. A plugin can ask for it first"
+            "error: Trap, nothing gives the function game.gift. A plugin can ask for it first"
         );
         // To ask for what gives a boss is enough, until an app has a boss that lacks something.
         Fresh();

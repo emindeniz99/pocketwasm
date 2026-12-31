@@ -240,7 +240,13 @@ namespace LiveGame
                 int at = lines[0].IndexOf(": " + kind + ": ", StringComparison.Ordinal);
                 if (at < 0)
                     continue;
-                what = Array.IndexOf(kinds, kind) < 4 ? kind + ", " + lines[0].Substring(at + kind.Length + 4) : kind;
+                string words = lines[0].Substring(at + kind.Length + 4);
+                // The engine says this of a function that the plugin calls and this app does not have.
+                what =
+                    Array.IndexOf(kinds, kind) < 4
+                    || words.StartsWith("nothing gives the function ", StringComparison.Ordinal)
+                        ? kind + ", " + words
+                        : kind;
                 break;
             }
             for (int i = 1, n = 0; i < lines.Length && n < 5; i++)
