@@ -84,7 +84,7 @@ The names of the classes stay. A new `Script` runs Lua 5.5 and not 5.2. One line
 | `Options.DebugPrint` | `scripts.Printed` |
 | a `Table` or `LuaTable` in C# | a struct with `[Guest]`, or a `Dictionary<string, object>` |
 | `yield return` of a Unity coroutine in Lua | a method that gives a `Task`: the line in Lua waits, and `scripts.Update()` in each frame lets it go on |
-| a delegate or an event of C# in Lua | not there. C# calls a function of the script |
+| a delegate or an event of C# in Lua | a number for the function: [one function for all that happens](script-host.md#one-function-for-all-that-happens) |
 | `require` | not there: `Run` the library first |
 | `CoreModules.Preset_HardSandbox` | always so: no files, no network, no `debug` |
 | `AutoYieldCounter` | `Limits.Fuel`, and `scripts.Checkpoint()` once, so that the next script runs |
@@ -110,3 +110,4 @@ bit32 = {
 | `CS.UnityEngine...` of xLua | a class with `[Guest]` that offers what scripts may do. For what nobody foresaw, [the open door](open-door.md) finds the game's own classes by their names |
 | MoonSharp's `json`, `string.startsWith`, `\|x\| x + 1` | write them in Lua, or give a function of C# |
 | `require`, `io`, `os`, `debug`, `setfenv` | not there. Run several files one after the other: they share their globals |
+| A scheduler of your own that resumes all coroutines in each frame | it must leave alone one that waits for a `Task` of the game: resumed too early it ends with *this coroutine waits for an answer of the game, and a script resumed it*, and the answer is lost. Let your own waits say something, `coroutine.yield("frame")`, and resume only a coroutine whose last `resume` gave that. One that waits for the game gives nothing, and goes on by itself |

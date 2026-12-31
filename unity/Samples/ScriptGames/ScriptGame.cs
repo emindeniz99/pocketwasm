@@ -216,7 +216,8 @@ namespace PocketWasm.Samples.Games
             Imports imports = p.Scripts.AddTo(new Imports());
             imports.Each((names, function) => names[1] == "call" ? Counted(function) : function);
             p.Engine = new Instance(engineOf(isLua), imports, new Store(p.Limits));
-            p.Engine.Call("_initialize");
+            if (p.Engine.Export("_initialize") != null)
+                p.Engine.Call("_initialize");
             p.Scripts.Start(p.Engine);
             p.Limits.Fuel = (long)(MillionSteps * ForReading * 1e6);
             p.Scripts.Run(isLua ? Lua : JavaScript, "host");

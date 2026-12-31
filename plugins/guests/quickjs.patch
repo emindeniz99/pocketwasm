@@ -425,3 +425,11 @@ diff --git a/quickjs.c b/quickjs.c
  {
 +    js_take_stack(128);
      JSProxyData *s;
+@@ -53491,3 +53726,6 @@ static uint32_t map_hash_key(JSContext *ctx, JSValueConst key)
+     }
+-    return h ^ ctx->hash_seed ^ hash32(tag);
++    /* the caller takes the last bits, and those of a whole number are zeros in
++       its double */
++    h = hash32(h ^ ctx->hash_seed ^ hash32(tag));
++    return h ^ h >> 16;
+ }

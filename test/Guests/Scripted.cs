@@ -102,6 +102,8 @@ namespace Tests
             Later(l);
             Objects(l);
             GivenUp(l);
+            Collects(l);
+            Keys(l);
 #if !WASM_BROWSER || !UNITY_WEBGL
             // An instance in the browser's own engine cannot be saved, so ScriptHost.Checkpoint does not work there.
             Limits(l);
@@ -817,6 +819,137 @@ namespace Tests
                 "for i = 1, 200 do local c = coroutine.create(function() kinds.ask('no', {}) end) coroutine.resume(c) pcall(coroutine.resume, c) end"
             );
             Same(play.Kinds.Asked.Count, 200, l.Name + ", questions that a script gave up");
+        }
+
+        // The game says when: behind a loading screen, and not in the middle of a fight.
+        static void Collects(Language l)
+        {
+            var play = new Play(l);
+            ScriptHost s = play.Scripts;
+            string forget = l.Of(
+                "for (let i = 0; i < 50; i++) { const a = { x: kinds.make('x') }; a.a = a }",
+                "for i = 1, 50 do local a = {x = kinds.make('x')} a.a = a end",
+                "for i in range(50):\n  a = [kinds.make('x')]\n  a.append(a)\na = None"
+            );
+            s.Run(forget);
+            Is(s.Objects > 40, l.Name + ", circles stay until somebody collects: " + s.Objects);
+            s.Collect();
+            Is(s.Objects <= 2, l.Name + ", objects behind Collect: " + s.Objects);
+            // A method of the game that a script calls, while the script holds an object and writes the next argument.
+            play.Kinds.Back = n =>
+            {
+                s.Collect();
+                return "well";
+            };
+            s.Run(forget);
+            Same(
+                s.Run(
+                    l.Of(
+                        "{ const ada = kinds.make('Ada'); kinds.back2(1, []) + ada.name }",
+                        "local ada = kinds.make('Ada') return kinds.back2(1, {}) .. ada.name",
+                        "ada = kinds.make('Ada')\nkinds.back2(1, []) + ada.name"
+                    )
+                ),
+                "wellAda",
+                l.Name + ", Collect inside of a script"
+            );
+            Is(s.Objects <= 3, l.Name + ", objects behind that: " + s.Objects);
+            Is(Fails(() => new ScriptHost().Collect()) is InvalidOperationException, l.Name + ", Collect before Start");
+#if !WASM_NO_PIECES && (!WASM_BROWSER || !UNITY_WEBGL)
+            // The engine's malloc only grows: a script that ended kept its memory for ever. Python has a malloc of its own above that, and does not give it back.
+            if (l.Name != "Python")
+            {
+                var large = new Play(l);
+                string much = l.Of(
+                    "{ let t = []; for (let i = 0; i < 20000; i++) t.push({ id: 'item' + i, tags: ['a' + i % 7, 'b'] }); globalThis.sum = t.length }",
+                    "do local t = {} for i = 1, 20000 do t[i] = { id = 'item' .. i, tags = { 'a' .. i % 7, 'b' } } end sum = #t end",
+                    ""
+                );
+                for (int i = 0; i < 3; i++)
+                {
+                    large.Scripts.Run(much);
+                    long most = large.Engine.Memory.BytesHeld;
+                    large.Scripts.Collect();
+                    long less = large.Engine.Memory.BytesHeld;
+                    Is(
+                        most > 3 << 20 && less < 1 << 20,
+                        l.Name + ", memory behind Collect, " + i + ": " + most + " -> " + less
+                    );
+                    Same(
+                        large.Scripts.Run(l.Of("sum", "return sum", "")) + "",
+                        "20000",
+                        l.Name + ", a script behind it"
+                    );
+                }
+            }
+#endif
+#if !WASM_NO_SNAPSHOTS && (!WASM_BROWSER || !UNITY_WEBGL)
+            // It counts as a call: a heap that is too large for the steps of one stops, and the engine goes back.
+            var limits = new Limits { Fuel = 2000000000, Bytes = 64 << 20 };
+            var small = new ScriptHost();
+            var engine = new Instance(l.Module, Play.Imports(l, small), new Store(limits));
+            Play.Begin(engine);
+            small.Start(engine);
+            small.Run(
+                l.Of(
+                    "var many = Array.from({ length: 20000 }, (_, i) => ({ i }))",
+                    "many = {} for i = 1, 20000 do many[i] = {i} end",
+                    "many = [[i] for i in range(20000)]"
+                )
+            );
+            small.Checkpoint();
+            limits.Fuel = 100000;
+            var e = Fails(small.Collect) as ScriptError;
+            Is(e != null && e.InnerException is WasmTrap, l.Name + ", Collect with too few steps: " + e);
+            limits.Fuel = 2000000000;
+            Same(
+                Convert.ToInt32(small.Run(l.Of("many.length", "return #many", "len(many)"))),
+                20000,
+                l.Name + ", a script behind that"
+            );
+#endif
+        }
+
+        // QuickJS chose the place of a key in a Map by the last bits of its double, which are 0 in whole numbers: all stood in one row. A script that keeps functions by number had a jerk after some windows.
+        static void Keys(Language l)
+        {
+            if (l.Name != "JavaScript")
+                return;
+            var play = new Play(l);
+            Func<string, long> steps = f =>
+            {
+                play.Scripts.Call(f);
+                return play.Engine.Store.MaxSteps - play.Engine.Store.Fuel;
+            };
+            foreach (
+                string key in new[]
+                {
+                    "i",
+                    "-i",
+                    "i * 1024",
+                    "1767200000000 + i * 1000",
+                    "i + 0.5",
+                    "i / 10",
+                    "BigInt(i)",
+                    "'k' + i",
+                    "({ i })",
+                }
+            )
+            {
+                play.Scripts.Run(
+                    "{ const few = Array.from({ length: 200 }, (_, i) => "
+                        + key
+                        + "), many = Array.from({ length: 6400 }, (_, i) => "
+                        + key
+                        + "), a = new Map(few.map(k => [k, 1])), b = new Map(many.map(k => [k, 1])), look = (m, keys) => { let n = 0; for (let i = 0; i < 200; i++) n += m.get(keys[i * (keys.length / 200)]); return n }; globalThis.few = () => look(a, few); globalThis.many = () => look(b, many) }"
+                );
+                long few = steps("few"),
+                    many = steps("many");
+                Is(
+                    many < few * 2 && few < 200 * 1200,
+                    "JavaScript, a Map with the keys " + key + ": " + few + " steps with 200, " + many + " with 6,400"
+                );
+            }
         }
 
         // 0/0 has a sign on x64 and none on ARM64, so this has both: a server and a phone write the same text.

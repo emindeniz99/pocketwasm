@@ -27,4 +27,6 @@ export function begin(instance, [game, ...libraries]) {
     const at = js.guest_run(put(bytes), bytes.length), view = new DataView(js.memory.buffer)
     if (view.getUint8(at + 4) !== 0) throw new Error(one + ': ' + text(at + 10, view.getInt32(at + 6, true)).split('\n')[0])
   }
+  // The word of docs/live-game.md for apps whose classes have these members.
+  console.log(`for apps with members-${names.readUInt32LE(0).toString(16).padStart(8, '0')}`)
 }

@@ -12,7 +12,7 @@
     <DefineConstants Condition="'$(Editor)' == 'true'">$(DefineConstants);UNITY_EDITOR</DefineConstants>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Project.cs;../../../unity/Check/UnityStub.cs;$(Package)/Runtime/**/*.cs;$(Package)/Components/**/*.cs;$(Package)/Editor/**/*.cs;$(Own)/*.cs" Exclude="$(Package)/Components/Checks.cs" />
+    <Compile Include="Project.cs;../../../unity/Check/UnityStub.cs;$(Package)/Runtime/**/*.cs;$(Package)/Components/**/*.cs;$(Package)/Editor/**/*.cs;$(Own)/*.cs" Exclude="$(Package)/Components/Checks.cs;$(Package)/Components/Tooltip.cs" />
     <Analyzer Include="$(Package)/Runtime/Analyzers/*.dll" />
   </ItemGroup>
 </Project>

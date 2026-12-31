@@ -8,4 +8,5 @@ function make(type, ...) return door.make(type, all(put, { ... }, select("#", ..
 function array(type, list) return door.makeArray(type, all(put, list)) end
 function items(thing, most) return all(take, thing:items(most or 1000)) end
 function callAll(thing, method, ...) return all(take, thing:callAll(method, all(put, { ... }, select("#", ...)))) end
+function callOf(thing, method, type, ...) return take(thing:callOf(method, type, all(put, { ... }, select("#", ...)))) end
 function wait(thing) return take(thing:wait()) end

@@ -169,7 +169,7 @@ namespace PocketWasm.Samples
                                 two = t;
                             found = m;
                         }
-            if (found == null || two != null)
+            if (found == null || two != null || found.IsGenericMethod)
             {
                 bool isDone = false;
                 Value result = default;
@@ -177,18 +177,18 @@ namespace PocketWasm.Samples
                 if (isDone)
                     return result;
                 throw new InvalidOperationException(
-                    two != null
-                        ? two + " has more than one " + method + " with as many arguments"
-                        : type
-                            + " has no public "
-                            + OpenDoor.Short(name)
-                            + (method == name ? " with " + arguments.Length + " arguments" : "")
-                            + ", or Unity took it out of the app"
+                    two != null ? two + " has more than one " + method + " with as many arguments"
+                    : found != null ? method + " is generic"
+                    : type
+                        + " has no public "
+                        + OpenDoor.Short(name)
+                        + (method == name ? " with " + arguments.Length + " arguments" : "")
+                        + ", or Unity took it out of the app"
                 );
             }
             // A Span lies on the stack, and il2cpp would keep its address.
-            if (found.IsGenericMethod || IsAddress(found.ReturnType))
-                throw new InvalidOperationException(method + " is generic or gives an address");
+            if (IsAddress(found.ReturnType))
+                throw new InvalidOperationException(method + " gives an address");
             object? on = Alive(found.IsStatic);
             ParameterInfo[] parameters = found.GetParameters();
             var given = new object?[arguments.Length];

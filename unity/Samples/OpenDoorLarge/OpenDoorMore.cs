@@ -141,18 +141,23 @@ namespace PocketWasm.Samples
             return new Thing(this, Thing.Invoke(type, () => made.Invoke(given)), t);
         }
 
-        /// <summary>A new array. The type is that of the entries: "string", "int", "float", "double", "bool", "object", or a class.</summary>
-        [GuestCanFail]
-        public Thing MakeArray(string type, Value[] items)
+        // A word of C#, or a class.
+        internal Type Kind(string type)
         {
-            Type t =
-                type == "string" ? typeof(string)
+            return type == "string" ? typeof(string)
                 : type == "int" ? typeof(int)
                 : type == "float" ? typeof(float)
                 : type == "double" ? typeof(double)
                 : type == "bool" ? typeof(bool)
                 : type == "object" ? typeof(object)
                 : Named(type);
+        }
+
+        /// <summary>A new array. The type is that of the entries: "string", "int", "float", "double", "bool", "object", or a class.</summary>
+        [GuestCanFail]
+        public Thing MakeArray(string type, Value[] items)
+        {
+            Type t = Kind(type);
             if (t.IsAbstract && t.IsSealed || Thing.IsAddress(t))
                 throw new InvalidOperationException("no array of " + t);
             var array = Array.CreateInstance(t, items.Length);
@@ -213,15 +218,30 @@ namespace PocketWasm.Samples
                 result = Give(door, all[0]);
         }
 
-        // The result, and behind it what stands in ref and out then. Null: there is no method of this name.
-        object?[]? Run(string method, Value[] arguments)
+        /// <summary>Call for a generic method whose type no argument has: "LoadAssetAsync" of "UnityEngine.Sprite". The type is a word as for makeArray, or a class.</summary>
+        [GuestCanFail]
+        public Value CallOf(string method, string type, Value[] arguments)
+        {
+            return All(Known(method, Run(method, arguments, door.Kind(type))))[0];
+        }
+
+        object?[] Known(string method, object?[]? all)
+        {
+            return all
+                ?? throw new InvalidOperationException(
+                    type + " has no " + OpenDoor.Short(method) + " that is open, or Unity took it out of the app"
+                );
+        }
+
+        // The result, and behind it what stands in ref and out then. Null: there is no method of this name. of: only generic methods, with this type.
+        object?[]? Run(string method, Value[] arguments, Type? of = null)
         {
             var named = new List<MethodBase>();
             for (Type? t = type; t != null; t = t.BaseType)
                 if (door.IsOpen(t, type, method))
                     foreach (MethodInfo m in t.GetMethods(Members(door.IsOwn(t)) | Own))
-                        if (m.Name == method && (m.IsStatic || target != null))
-                            named.Add(m);
+                        if (m.Name == method && (m.IsStatic || target != null) && (of == null || m.IsGenericMethod))
+                            named.Add(m.IsGenericMethod ? Closed(m, arguments, of) ?? m : m);
             if (Best(type, method, named, arguments, out object?[] given) is not MethodInfo best)
                 return null;
             object? on = Alive(best.IsStatic);
@@ -231,6 +251,45 @@ namespace PocketWasm.Samples
                 if (parameters[i].ParameterType.IsByRef)
                     all.Add(given[i]);
             return all.ToArray();
+        }
+
+        // A generic method with its type, or null. The type is the one that a guest named, or that of the argument at its place, as the tween of SetEase<T>(T tween, Ease ease).
+        static MethodInfo? Closed(MethodInfo open, Value[] arguments, Type? of)
+        {
+            Type[] types = open.GetGenericArguments();
+            ParameterInfo[] parameters = open.GetParameters();
+            for (int i = 0; i < types.Length; i++)
+            {
+                Type wanted = types[i];
+                int at = Array.FindIndex(parameters, p => p.ParameterType == wanted);
+                Type? t =
+                    of != null && types.Length == 1 ? of
+                    : of == null && at >= 0 && at < arguments.Length ? arguments[at].Object?.target?.GetType()
+                    : null;
+                if (t == null || !Allows(wanted, t))
+                    return null;
+                types[i] = t;
+            }
+            return open.MakeGenericMethod(types);
+        }
+
+        // Whether a type is what "where" asks for. il2cpp does not look, and would take the fields of one class for those of another.
+        static bool Allows(Type wanted, Type t)
+        {
+            GenericParameterAttributes asks = wanted.GenericParameterAttributes;
+            bool isStruct = t.IsValueType && Nullable.GetUnderlyingType(t) == null;
+            return !IsAddress(t)
+                && !(t.IsAbstract && t.IsSealed)
+                && ((asks & GenericParameterAttributes.NotNullableValueTypeConstraint) == 0 || isStruct)
+                && ((asks & GenericParameterAttributes.ReferenceTypeConstraint) == 0 || !t.IsValueType)
+                && (
+                    (asks & GenericParameterAttributes.DefaultConstructorConstraint) == 0
+                    || t.IsValueType
+                    || !t.IsAbstract && t.GetConstructor(Type.EmptyTypes) != null
+                )
+                && Array.TrueForAll(wanted.GetGenericParameterConstraints(), c =>
+                    !c.ContainsGenericParameters && c.IsAssignableFrom(t)
+                );
         }
 
         // The one that fits the arguments best, of the nearest class. Null when there is none at all. The order of reflection decides nothing.
@@ -282,7 +341,9 @@ namespace PocketWasm.Samples
             ParameterInfo[] parameters = m.GetParameters();
             var values = new object?[parameters.Length];
             int used = 0;
-            why = "it is generic or gives an address";
+            why = m.ContainsGenericParameters
+                ? "it is generic, and its type is not that of an argument: name one that it allows, with callOf"
+                : "it gives an address";
             if (m.ContainsGenericParameters || m is MethodInfo method && IsAddress(method.ReturnType))
                 return null;
             for (int i = 0; i < values.Length; i++)
@@ -338,12 +399,7 @@ namespace PocketWasm.Samples
         [GuestCanFail]
         public Value[] CallAll(string method, Value[] arguments)
         {
-            return All(
-                Run(method, arguments)
-                    ?? throw new InvalidOperationException(
-                        type + " has no " + OpenDoor.Short(method) + " that is open, or Unity took it out of the app"
-                    )
-            );
+            return All(Known(method, Run(method, arguments)));
         }
 
         Value[] All(object?[] objects)
@@ -393,7 +449,7 @@ namespace PocketWasm.Samples
             list[index] = Take(value, t, "item " + index);
         }
 
-        /// <summary>Waits for a Task, for a coroutine that the game has not started, or for the next call of a callback.</summary>
+        /// <summary>Waits for a Task, for an operation of Unity such as a scene that loads, for a coroutine that the game has not started, or for the next call of a callback.</summary>
         [GuestCanFail]
         public Task<Value> Wait()
         {
@@ -403,6 +459,8 @@ namespace PocketWasm.Samples
                 task.GetAwaiter().OnCompleted(() => End(task, end));
             else if (target is Signal signal)
                 signal.Next(end);
+            else if (target is AsyncOperation operation)
+                operation.completed += done => end.SetResult(Give(door, done));
             else if (target is IEnumerator routine)
                 door.Start(Steps(routine, end));
             else

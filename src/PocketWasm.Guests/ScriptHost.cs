@@ -220,28 +220,54 @@ namespace PocketWasm
         void Full()
         {
             // The engine may not know yet that scripts forgot some.
-            if (collect != null && !collects)
-            {
-                collects = true;
-                turns++;
-                try
-                {
-                    collect.Call();
-                }
-                catch (WasmTrap e)
-                {
-                    broken = e;
-                    throw;
-                }
-                finally
-                {
-                    collects = false;
-                    answering = packed;
-                }
-            }
+            if (collect != null)
+                Frees();
             // Also in a call of the game, which gives one more: it is the scripts that keep them.
             if (Objects >= MaxObjects)
                 throw new ScriptError("scripts hold " + MaxObjects + " objects of the game and let none go");
+        }
+
+        void Frees()
+        {
+            if (collects)
+                return;
+            collects = true;
+            turns++;
+            try
+            {
+                collect.Call();
+            }
+            catch (WasmTrap e)
+            {
+                broken = e;
+                throw;
+            }
+            finally
+            {
+                collects = false;
+                answering = packed;
+            }
+        }
+
+        /// <summary>Frees all that scripts have forgotten, now. The engine does it by itself too, at a moment that nobody chose: JavaScript all at once, which takes longer than a frame when scripts hold tables with thousands of rows. Call it where no player sees it, such as behind a loading screen.</summary>
+        /// <exception cref="ScriptError">It took more steps than a call may take.</exception>
+        public void Collect()
+        {
+            Ready();
+            Begin();
+            try
+            {
+                Frees();
+                Rested();
+            }
+            catch (WasmTrap e)
+            {
+                throw Stopped(e);
+            }
+            finally
+            {
+                End();
+            }
         }
 
         // The name says the form of the bridge. When a byte of it means something else, this becomes guest-2, and an engine of before is refused at its start: tools/forms.py.
@@ -403,10 +429,14 @@ namespace PocketWasm
             return bytes;
         }
 
-        /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.</summary>
+        /// <summary>Starts the engine in a new instance and tells it what was given. When the module has a function _initialize, call that before.
+        /// <para>An engine that has started already, in a file of tools/started, goes on from there, as with <see cref="StartRestored"/>.</para></summary>
+        /// <exception cref="WasmTrap">The file is no script engine, it has too little memory or steps, or it was started for another version of the game.</exception>
         public void Start(Instance instance)
         {
             Take(instance);
+            if (HasStarted())
+                return;
             Function start = Of(instance, "guest_start", "iii:i");
             // Until it has started: an engine that was stopped in its start runs no script.
             isStopped = true;
@@ -420,6 +450,18 @@ namespace PocketWasm
             {
                 End();
             }
+        }
+
+        // Whether the engine comes from tools/started or from a state. A new one has no place for bytes yet, for nobody ever gave it some, and only then its other functions may be called.
+        bool HasStarted()
+        {
+            one[0] = 0;
+            if (room.Call(one) == 0)
+                return false;
+            int sum = Forget();
+            if (sum != 0)
+                Fits(sum);
+            return sum != 0;
         }
 
         // The arguments of guest_start.
@@ -444,7 +486,7 @@ namespace PocketWasm
 
         /// <summary>As the other <see cref="Start(Instance)"/>, over many frames: call it in each frame with the same arguments, until it says true. It goes on for about so many milliseconds. Then no script can run before it is done.
         /// One step can take longer, when the engine calls a large function for the first time: some milliseconds on a cheap phone.</summary>
-        /// <param name="library">A script that belongs to the start, or null. It runs to its end or to its first await, as in <see cref="Run"/>.</param>
+        /// <param name="library">A script that belongs to the start, or null. It runs to its end or to its first await, as in <see cref="Run"/>, also in an engine that has started already.</param>
         /// <exception cref="ScriptError">A mistake in the library. The engine has started all the same.</exception>
         public bool StartFor(Instance instance, double milliseconds, string library = null, string name = "library")
         {
@@ -459,13 +501,13 @@ namespace PocketWasm
             if (isNew)
             {
                 Take(instance);
-                isStopped = true;
+                isStopped = !HasStarted();
                 late = null;
             }
             depth = 1;
             try
             {
-                if (isNew)
+                if (isNew && isStopped)
                 {
                     Function start = Of(instance, "guest_start", "iii:i");
                     Begins();
@@ -478,6 +520,9 @@ namespace PocketWasm
                         return false;
                     Began(starting.Result);
                     starting = null;
+                }
+                if (starting == null)
+                {
                     if (library == null)
                         return true;
                     last = null;
@@ -530,24 +575,38 @@ namespace PocketWasm
         public void StartRestored(Instance instance)
         {
             Take(instance);
-            bool isSame = false;
+            Fits(Forget());
+        }
+
+        // The engine lets go of the objects and questions of before. Gives the sum of what it was started with, 0 when it was not.
+        int Forget()
+        {
+            bool isWell = false;
             // It can call the game: a script can have a function that runs when something of it is forgotten.
             Begin();
             try
             {
-                isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);
+                int sum = (int)Of(engine, "guest_forget", ":i").Call();
+                isWell = true;
+                return sum;
             }
             finally
             {
                 End();
                 // SavedStart takes this object for a new engine then.
-                if (!isSame)
+                if (!isWell)
                     Leave();
             }
-            if (!isSame)
-                Fail.Unlinkable(
-                    "the state is from another version of the game, in which a class with [Guest] had other members; start the engine anew with First"
-                );
+        }
+
+        void Fits(int sum)
+        {
+            if (sum == BitConverter.ToInt32(Beginning(), 0))
+                return;
+            Leave();
+            Fail.Unlinkable(
+                "the engine was started for another version of the game, in which a class with [Guest] had other members; begin with a new one, or make its file again for this version"
+            );
         }
 
         // As before First: with the objects that Give brought, and no others.
@@ -617,10 +676,10 @@ namespace PocketWasm
         void Ready()
         {
             if (engine == null)
-                Fail.State("the engine has not started: call First or Use");
+                Fail.State("the engine has not started: call Start or StartRestored");
 #if !WASM_NO_PAUSE
             if (starting != null && depth == 0)
-                Fail.State("the engine is on its way: call First in each frame until it says true");
+                Fail.State("the engine is on its way: call StartFor in each frame until it says true");
 #endif
             Back();
             if (isStopped || broken != null)

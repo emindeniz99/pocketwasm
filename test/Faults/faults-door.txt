@@ -72,8 +72,8 @@ OpenDoor.cs
 
 a generic method
 OpenDoor.cs
-- if (found.IsGenericMethod || IsAddress(found.ReturnType))
-+ if (IsAddress(found.ReturnType))
+- || found.IsGenericMethod)
++ )
 
 a place is given
 OpenDoor.cs
@@ -187,7 +187,7 @@ OpenDoor.cs
 
 large: what fits better hides what the small door calls
 OpenDoor.cs
-- if (found == null || two != null)
+- if (found == null || two != null || found.IsGenericMethod)
 + if (true)
 
 large: any namespace of Unity is open
@@ -332,8 +332,8 @@ OpenDoorMore.cs
 
 large il2cpp: a callback of another type
 OpenDoorMore.cs
-- .MakeGenericMethod(types);
-+ .MakeGenericMethod(Array.ConvertAll(types, x => typeof(object)));
+- .GetGenericMethodDefinition() .MakeGenericMethod(types);
++ .GetGenericMethodDefinition().MakeGenericMethod(Array.ConvertAll(types, x => typeof(object)));
 
 large il2cpp: Unity stays without the link.xml
 link.xml
@@ -349,3 +349,23 @@ large il2cpp: dictionaries stay without the link.xml
 link.xml
 - <type fullname="System.Collections.Generic.Dictionary`2">
 + <type fullname="System.Collections.Generic.SortedList`2">
+
+large: a generic method gets no type
+OpenDoorMore.cs
+- named.Add(m.IsGenericMethod ? Closed(m, arguments, of) ?? m : m);
++ named.Add(m);
+
+large: callOf takes a method that is not generic
+OpenDoorMore.cs
+- && (of == null || m.IsGenericMethod))
++ )
+
+large: nobody hears that an operation of Unity ended
+OpenDoorMore.cs
+- operation.completed += done => end.SetResult(Give(door, done));
++ operation.completed += done => { };
+
+large il2cpp: a player goes for a motion in a generic method
+OpenDoorMore.cs
+- if (t == null || !Allows(wanted, t))
++ if (t == null)

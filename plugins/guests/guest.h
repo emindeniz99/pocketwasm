@@ -101,7 +101,7 @@ static void *g_close(int at) { g_set(at, g_used - at - 4); g_used = at; return g
 
 // ---- for C#
 
-// Room for so many bytes that C# writes next. It calls the function for them at once.
+// Room for so many bytes that C# writes next. It calls the function for them at once. In a new engine guest_room(0) is 0, and C# knows by it that guest_start has to come.
 GUEST_EXPORT("guest_room") void *guest_room(int length) { g_room(length); return g_bytes + g_used; }
 
 // Takes them: gives their place.
