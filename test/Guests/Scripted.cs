@@ -855,6 +855,34 @@ namespace Tests
             );
             Is(s.Objects <= 3, l.Name + ", objects behind that: " + s.Objects);
             Is(Fails(() => new ScriptHost().Collect()) is InvalidOperationException, l.Name + ", Collect before Start");
+#if !WASM_NO_PIECES && (!WASM_BROWSER || !UNITY_WEBGL)
+            // The engine's malloc only grows: a script that ended kept its memory for ever. Python has a malloc of its own above that, and does not give it back.
+            if (l.Name != "Python")
+            {
+                var large = new Play(l);
+                string much = l.Of(
+                    "{ let t = []; for (let i = 0; i < 20000; i++) t.push({ id: 'item' + i, tags: ['a' + i % 7, 'b'] }); globalThis.sum = t.length }",
+                    "do local t = {} for i = 1, 20000 do t[i] = { id = 'item' .. i, tags = { 'a' .. i % 7, 'b' } } end sum = #t end",
+                    ""
+                );
+                for (int i = 0; i < 3; i++)
+                {
+                    large.Scripts.Run(much);
+                    long most = large.Engine.Memory.BytesHeld;
+                    large.Scripts.Collect();
+                    long less = large.Engine.Memory.BytesHeld;
+                    Is(
+                        most > 3 << 20 && less < 1 << 20,
+                        l.Name + ", memory behind Collect, " + i + ": " + most + " -> " + less
+                    );
+                    Same(
+                        large.Scripts.Run(l.Of("sum", "return sum", "")) + "",
+                        "20000",
+                        l.Name + ", a script behind it"
+                    );
+                }
+            }
+#endif
 #if !WASM_NO_SNAPSHOTS && (!WASM_BROWSER || !UNITY_WEBGL)
             // It counts as a call: a heap that is too large for the steps of one stops, and the engine goes back.
             var limits = new Limits { Fuel = 2000000000, Bytes = 64 << 20 };

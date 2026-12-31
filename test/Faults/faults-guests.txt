@@ -1280,3 +1280,13 @@ whole numbers stand in one row of a Map
 plugins/guests/quickjs.patch
 - return h ^ h >> 16;
 + return h;
+
+what a script uses is given back
+plugins/guests/heap.h
+- if (!(head & 2) && from < to)
++ if (from < to)
+
+free memory stays with the engine
+plugins/guests/heap.h
+- given += to - from; }
++ break; }

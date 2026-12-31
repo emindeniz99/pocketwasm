@@ -28,7 +28,7 @@ An answer begins with one more byte: 0 a value follows, 1 the text of an error, 
 | `guest_room(length)` | gives the place where C# may write so many bytes. C# asks for 0 bytes first: 0 for an answer says that the engine is new |
 | `guest_run(at, length)`, `guest_call(at, length)` | runs a script, calls a function. Gives the place of the answer, with its length before it |
 | `guest_done(number, at, length)` | an answer that came later |
-| `guest_collect()` | collects, so that forgotten objects go |
+| `guest_collect()` | collects, so that forgotten objects go. Those here also clear the pages that are free then, and the app gets that memory back |
 | `guest_forget()` | the engine goes on from a saved state, or from a file in which it [has started already](../tools/started/README.md): the objects that it held are gone. Gives the sum that it started with. **When `guest_room(0)` is not 0 in a new engine,** C# calls this before the start, and it has to give 0 |
 
 | It imports from `guest` | |

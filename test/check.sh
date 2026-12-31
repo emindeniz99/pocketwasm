@@ -125,7 +125,7 @@ if part lower; then
   AFTER=languages start lower "$here/Lower/run.sh"
 fi
 if part safety; then
-  attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh"; } | grep -E "WRONG|REPAIRED|tests,|slowest:" ; test "${PIPESTATUS[0]}" = 0; }
+  attack() { "$here/Attack/build.sh" && { "$here/Attack/misbehave.sh" && "$here/Attack/objects.sh" && "$here/Attack/heap.sh"; } | grep -E "WRONG|DIFFERS|REPAIRED|tests,|programs,|slowest:" ; test "${PIPESTATUS[0]}" = 0; }
   start safety "$here/Safety/run.sh" 5000
   start safety-proposals env TICKS=WASM_PROPOSALS "$here/Safety/run.sh" 1000
   start safety-phones env TICKS=WASM_SECOND_SWITCH "$here/Safety/run.sh" 2000 3

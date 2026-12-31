@@ -7,6 +7,7 @@
 #include "lualib.h"
 #define GUEST_REALLOC realloc
 #include "guest.h"
+#include "heap.h"
 
 // times: how often C# sent it since this one is there. turn: that of forget below.
 struct object { int number, type, times, turn; };
@@ -457,7 +458,7 @@ GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
     __builtin_memcpy(&size, said + 6, 4);
     guest_failed((char *)said + 10, size);
 }
-GUEST_EXPORT("guest_collect") void guest_collect(void) { protect(collect, NULL, 0, 0); }
+GUEST_EXPORT("guest_collect") void guest_collect(void) { protect(collect, NULL, 0, 0); give_back(); }
 GUEST_EXPORT("guest_forget") int guest_forget(void) { protect(forget, NULL, 0, 0); return g_sum; }
 
 // The C library would wait for a lock with it, and there is one thread. So the module asks its host for nothing but the functions of guest.h.

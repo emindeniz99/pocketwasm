@@ -79,7 +79,7 @@ The first plan was a second set of loads and stores for the third way. The three
 Growing takes the bytes from `Limits.Bytes`, not the first touch. C# grows a memory with `Memory.Grow(pages)`, which programs of Emscripten ask their host for. So `memory.grow` tells a program the truth, and no store in the middle of a program fails because the game's limit is reached. `Memory.BytesHeld` says what exists. Giving back changes that number, and not what
 counts: the program may write there again.
 
-A program has to help to give memory back. An allocator that fills a free block with zeros, or discards it, gives back each whole piece in it. One that does not keeps its pieces until the instance goes.
+A program has to help to give memory back. An allocator that fills a free block with zeros, or discards it, gives back each whole piece in it. One that does not keeps its pieces until the instance goes. The `malloc` of wasi-libc does not, and [heap.h](../plugins/guests/heap.h) does it for a program that has that one, in 130 bytes: QuickJS and Lua call it in [`Collect()`](script-host.md#large-tables).
 
 `memory.discard` is a proposal in phase 1. Its text names an operation number of a trial of SpiderMonkey, `0xFC 0x12`, and this core uses that one, with the number of the memory behind it, as wasm-tools writes it. It fills whole pages with
 zeros: the text widens a range that is not aligned, so a program can lose bytes beside the ones that it named. There are no official tests yet; `test/Spec/own/memories.wast` has some.

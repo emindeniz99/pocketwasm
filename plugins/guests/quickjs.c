@@ -5,6 +5,7 @@
 #include <string.h>
 #define GUEST_REALLOC realloc
 #include "guest.h"
+#include "heap.h"
 
 // The one function of WASI that QuickJS uses. With another one the linker takes that of the library too, and says that there are two.
 uint16_t __wasi_clock_time_get(uint32_t clock, uint64_t precision, uint64_t *time) { *time = guest_time(clock != 0); return 0; }
@@ -584,7 +585,7 @@ GUEST_EXPORT("guest_done") void guest_done(int id, void *from, int length) {
     end_turn();
 }
 
-GUEST_EXPORT("guest_collect") void guest_collect(void) { release(floor_); JS_RunGC(rt); }
+GUEST_EXPORT("guest_collect") void guest_collect(void) { release(floor_); JS_RunGC(rt); give_back(); }
 
 // After a saved state: the objects of that time are gone, and nobody answers what was asked.
 GUEST_EXPORT("guest_forget") int guest_forget(void) {
