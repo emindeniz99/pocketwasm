@@ -18,3 +18,4 @@ function work(rounds) { let s = 0; const seen = new Map(); for (let i = 0; i < r
 function breaks(name) { const player = null; return player[name] }
 function forever() { for (;;); }
 function deep(n) { return n ? 1 + deep(n - 1) : 0 }
+function fills() { const all = []; for (;;) all.push(new Uint8Array(100000).fill(1)) }

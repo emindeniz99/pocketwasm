@@ -294,8 +294,25 @@ static class Program
     internal static string Live(string question) => question.Split('\n')[0] == "coins" ? "120" : "1";
 
     // times FOLDER: as host.mjs and Host.java. answers FOLDER TO: writes each answer.
+    // serve: takes questions from standard input until it ends, each with its length in four bytes in front, and gives answers in the same way: for a server that would rather have a program beside it. A live game is not in it.
     static void Main(string[] a)
     {
+        if (a[0] == "serve")
+        {
+            using Stream from = Console.OpenStandardInput(),
+                to = Console.OpenStandardOutput();
+            var length = new byte[4];
+            while (from.ReadAtLeast(length, 4, false) == 4)
+            {
+                var question = new byte[BitConverter.ToInt32(length)];
+                from.ReadExactly(question);
+                byte[] answer = Engine.Bytes(question, question.Length);
+                to.Write(BitConverter.GetBytes(answer.Length));
+                to.Write(answer);
+                to.Flush();
+            }
+            return;
+        }
         string[] files = Directory.GetFiles(a[1], "*.ask");
         Array.Sort(files, StringComparer.Ordinal);
         foreach (string file in files)
