@@ -90,7 +90,8 @@ docs/languages.md | // Java | the same
 docs/lua.md | unpack, loadstring | test/Guests/run.sh takes these lines from the page and runs them
 unity/settings.md | behaviour.Make = (module, imports, store) => | a part of a script: unity/Check/Program.cs plays it, and test/Browser/web.sh the same calls in a browser
 docs/live-game.md | using LiveGame; | samples/live-game/run.sh plays this class
-docs/live-game.md | node samples/live-game/publish.mjs LIVE | the same test does each of these
+docs/live-game.md | node samples/live-game/publish.mjs LIVE shop 5 shop.wasm | the same test does each of these
+docs/live-game.md | node samples/live-game/publish.mjs LIVE shop 6 LIVE/shop.4.wasm | the same
 docs/live-game.md | node tools/scripts/reports.mjs | the same test reads its reports with it
 docs/live-game.md | 41 times: shop | an example of what it says; tools/scripts/mcp/test.mjs looks at the form
 docs/live-game.md | shop 6: 1 percent. An app without | what publish.mjs prints; samples/live-game/test/Tests.cs compares such lines

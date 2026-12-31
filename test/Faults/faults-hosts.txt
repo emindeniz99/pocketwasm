@@ -397,8 +397,13 @@ unity/Components/WasmBehaviour.cs
 
 unity: a slow download is given up
 unity/Components/WasmBehaviour.cs
-< && download.downloadedBytes == 0
+< && download.downloadedBytes == cameBefore
 > 
+
+unity: a connection that died while the app slept is waited for
+unity/Components/WasmBehaviour.cs
+< if (isBack) Waits();
+> cameBefore = 1;
 
 unity: a download without a limit is given up
 unity/Components/WasmBehaviour.cs

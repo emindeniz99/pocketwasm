@@ -58,7 +58,7 @@ namespace PocketWasm
         public int HighestVersion;
 
         [Tooltip(
-            "For Url: a download that takes longer is an error, and so is one of which nothing has come after 30 seconds. 0: no limit"
+            "For Url: a download that takes longer is an error, and so is one of which nothing comes in the first 30 seconds, or in 30 after the app was in the background. 0: no limit"
         )]
         public int TimeoutSeconds = 300;
 
@@ -523,6 +523,8 @@ namespace PocketWasm
 #if !WASM_NO_URL
             // The network of a phone is often gone while the app sleeps, and the time limit counts on.
             isBack = download != null;
+            if (isBack)
+                Waits();
             if (isCut)
                 Load();
 #endif
@@ -646,7 +648,8 @@ namespace PocketWasm
 
         // A network that swallows all, such as that of a hotel, is not worth the time that a large file may take.
         const int SecondsToAnswer = 30;
-        double askedAt; // 0: it was given up
+        double askedAt; // or when the app came back. 0: it was given up
+        ulong cameBefore;
         bool isCut, // the last download failed
             isBack; // the app came back to the front while it ran
 
@@ -712,13 +715,20 @@ namespace PocketWasm
         }
 #endif
 
+        // From now on the next byte has its time.
+        void Waits()
+        {
+            askedAt = Time.realtimeSinceStartupAsDouble;
+            cameBefore = download.downloadedBytes;
+        }
+
         void Ask()
         {
             isCut = isBack = false;
             var file = new Receiver { Most = (long)(MaxDownloadMegabytes * 1e6f) };
             var request = download = new UnityEngine.Networking.UnityWebRequest(Place, "GET", file, null);
             request.timeout = TimeoutSeconds;
-            askedAt = Time.realtimeSinceStartupAsDouble;
+            Waits();
             // Another server is none that you chose.
             request.redirectLimit = 0;
             UnityEngine.Networking.UnityWebRequestAsyncOperation sent;
@@ -1170,7 +1180,7 @@ namespace PocketWasm
             // Not in WebGL, where nobody has tried when the first byte is told.
             if (
                 download != null
-                && download.downloadedBytes == 0
+                && download.downloadedBytes == cameBefore
                 && TimeoutSeconds > 0
                 && askedAt > 0
                 && Time.realtimeSinceStartupAsDouble > askedAt + SecondsToAnswer
