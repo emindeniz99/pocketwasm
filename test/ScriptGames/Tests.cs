@@ -673,6 +673,9 @@ static class Program
             hand.Length == 2 && Math.Abs(Math.Abs(then[0] - hand[0]) + Math.Abs(then[1] - hand[1]) - 14) < 1,
             true
         );
+        Is("and stays large on its way", Things().Any(t => t.look == "weather8" && t.high == 24), true);
+        Frames(60);
+        Is("then it goes", PlacesOf("weather8").Length, 0);
 
         Lay("123451 345123 512345 234512 451234 123451 345123", 1);
         string cells = Run("state.cells");

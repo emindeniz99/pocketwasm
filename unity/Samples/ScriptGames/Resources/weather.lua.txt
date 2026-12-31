@@ -10,18 +10,18 @@ stage.view(90, 128, "#33517e")
 
 -- Sun, drop, leaf, umbrella, moon, snow, then lightning, and a hand. A letter is a colour, a capital one is darker, a dot is a hole.
 local pictures = [[
-  .....yy..... .....bb..... .........gg. .....rr..... ....vvvv.... .....ww..... ...ssssss... ....ww......
-  .y..yyyy..y. .....bb..... ......ggggg. ...rrrrrr... ..vvvvv..... ..w..ww..w.. ..ssssssss.. ....ww......
-  ..yyyyyyyy.. ....bbbb.... ....gggggGg. ..rrRrrRrr.. .vvvv....... ...w.ww.w... .ssssssssss. ....ww......
-  ..yyooooyy.. ....bbbb.... ...gggggGgg. .rrrRrrRrrr. .vvv........ .w..wwww..w. sssSSssSSsss ....wwwww...
-  .yyooooooyy. ...bbbbbb... ..gggggGggg. rrrRrrrrRrrr vvvv........ ..wwwccwww.. .SSSSyySSSS. ....wwwwww..
-  yyyooooooyyy ..bbbbbbbb.. ..ggggGgggg. rrrRrrrrRrrr vvvv........ wwwwccccwwww ....yyy..... .ww.wwwwwww.
-  yyyooooooyyy .bbwbbbbbbb. .ggggGggggg. r..r.ss.r..r vvvvv....... wwwwccccwwww ...yyyyyy... .wwwwwwwwww.
-  .yyooooooyy. .bwwbbbbbBb. .gggGggggg.. .....ss..... .vvvv.....v. ..wwwccwww.. ....yyyyy... ..wwwwwwwww.
-  ..yyooooyy.. .bwbbbbbbBb. .ggGggggg... .....ss..... .vvvvvv.vvv. .w..wwww..w. ......yy.... ..wwwwwwwww.
+  .....yy..... .....bb..... .........gg. .....rr..... ....vvvv.... .....ww..... ...ssssss... ............
+  .y..yyyy..y. .....bb..... ......ggggg. ...rrrrrr... ..vvvvv..... ..w..ww..w.. ..ssssssss.. ............
+  ..yyyyyyyy.. ....bbbb.... ....gggggGg. ..rrRrrRrr.. .vvvv....... ...w.ww.w... .ssssssssss. ............
+  ..yyooooyy.. ....bbbb.... ...gggggGgg. .rrrRrrRrrr. .vvv........ .w..wwww..w. sssSSssSSsss ............
+  .yyooooooyy. ...bbbbbb... ..gggggGggg. rrrRrrrrRrrr vvvv........ ..wwwccwww.. .SSSSyySSSS. ............
+  yyyooooooyyy ..bbbbbbbb.. ..ggggGgggg. rrrRrrrrRrrr vvvv........ wwwwccccwwww ....yyy..... .....w......
+  yyyooooooyyy .bbwbbbbbbb. .ggggGggggg. r..r.ss.r..r vvvvv....... wwwwccccwwww ...yyyyyy... .....w......
+  .yyooooooyy. .bwwbbbbbBb. .gggGggggg.. .....ss..... .vvvv.....v. ..wwwccwww.. ....yyyyy... .....wwww...
+  ..yyooooyy.. .bwbbbbbbBb. .ggGggggg... .....ss..... .vvvvvv.vvv. .w..wwww..w. ......yy.... ...w.wwwww..
   ..yyyyyyyy.. .bbbbbbbBBb. ..Ggggg..... .....ss..... ..vvvvvvvv.. ...w.ww.w... .....yy..... ...wwwwwww..
-  .y..yyyy..y. ..bbbbBBbb.. .GG......... ..s..ss..... ...vvvvvv... ..w..ww..w.. .....y...... ...wwwwwww..
-  .....yy..... ....bbbb.... GG.......... ...sss...... ............ .....ww..... ............ ............
+  .y..yyyy..y. ..bbbbBBbb.. .GG......... ..s..ss..... ...vvvvvv... ..w..ww..w.. .....y...... ....wwwwww..
+  .....yy..... ....bbbb.... GG.......... ...sss...... ............ .....ww..... ............ .....wwww...
 ]]
 for kind = 1, 8 do
   local rows = {}
@@ -37,7 +37,7 @@ local CELLS, SIZE, TOP = WIDE * ROWS, math.min(84 / COLUMNS, 98 / ROWS), 29.5
 
 local items, others = {}, {}       -- the thing on each place, and all that build made beside them
 local goalText, movesText
-local idle, searched               -- seconds in which nobody did anything, and where the hand looks for a move
+local idle, searched, hand         -- seconds in which nobody did anything, and the hand that then looks for a move
 
 -- A new level. The state is what stays when you change this script: the board, which build fills, and what the player has done.
 function start(level)
@@ -187,6 +187,10 @@ function fall(column)
 end
 
 function frame(seconds)
+  if hand and idle >= 1 then
+    stage.remove(hand, 0.2)
+    hand = nil
+  end
   if state.wait > 0 then
     state.wait = state.wait - seconds
     if state.wait <= 0 then step() end
@@ -227,10 +231,9 @@ function help()
     change(searched, to)      -- and back
     if isMove then
       local x, y = placeOf(searched)
-      local hand = stage.add(HAND, x, y, 16)
+      hand = stage.add(HAND, x, y, 24)
       stage.layer(hand, 6)
       go(hand, to, 0.8, "smooth")
-      stage.remove(hand, 1.6)
       idle, searched = 0, 0
       return
     end
@@ -264,7 +267,7 @@ function drop(from, x, y)
 end
 
 function touch(what, x, y, thing)
-  idle, searched = 0, 0
+  idle, searched = 1, 0
   if what == "press" then      -- the button at the end
     start(open() == 0 and state.level + 1 or state.level)
     return build()
