@@ -7,17 +7,31 @@ local BETTER_PRICE = 40     -- seeds that begin one step higher
 
 stage.view(96, 150, "#7cc47f")
 
--- A letter is a colour, a capital one is darker, a dot is a hole.
-local plants = {
-  { "......", "......", "..nn..", ".nnNn.", ".nNnn.", "..nn.." },
-  { "......", "..g.g.", "...g..", "...G..", "..nnn.", ".nnnnn" },
-  { "..g...", ".ggg..", "..g.g.", "..Gg..", "..G...", ".nnnn." },
-  { ".y.y..", "yoyoy.", ".yoy..", "..G.g.", "..Gg..", "..G..." },
-  { ".rr.rr", "rrrrrr", "rrrrrr", ".rrrr.", "..rG..", "..GG.." },
-  { ".gggg.", "gggrgg", "grgggg", ".gggg.", "..nn..", "..nn.." },
-  { "y.yy.y", "yyyyyy", "yryyry", "yyyyyy", ".oooo.", "oooooo" },
-}
-for level, rows in ipairs(plants) do stage.picture("plant" .. level, rows) end
+-- Seed, sprout, tulip, sunflower, grapes, pumpkin, apple tree. A letter is a colour, a capital one is darker, a dot is a hole.
+local plants = [[
+  ............ ............ ..r..rr..r.. ....yyyy.... .....nn..... ......GG.... ...gggggg...
+  ............ .gg......gg. ..rr.rr.rr.. ..yyyyyyyy.. ..gg.n.gggg. .....GG..... ..grrggggg..
+  ............ .gggg..gggg. ..rrrrrrrr.. .yyyNnnNyyy. .gggGnGgggg. ..oooGGooo.. .ggrrggggrr.
+  .....nn..... .gggggggggg. ..rwrrrrrR.. .yyNnnnnNyy. ..vvvvvvvvg. .oooOooOooo. .gggggrrgrrG
+  ....nnnn.... ..GggggggG.. ..rwrrrrrR.. yyynnNNnnyyy .vwvVvwvVvv. oowoOooOoooo ggggggrrgggG
+  ...nwwnnN... ...GGggGG... ..rrrrrrRR.. yyynnNNnnyyy .vvvVvvvVvV. owooOooOoooO grrgggggggGG
+  ...nwnnnN... .....GG..... ...rrrrRR... .yyNnnnnNyy. ..VVvvvvVV.. owooOooOoooO grrggrrgrrGG
+  ...nnnnnN... .....GG..... ....RGGR.... .yyyNnnNyyy. ..vwvVvwvV.. ooooOooOoooO .gggGrrGrrG.
+  ...nnnnNN... .....GG..... .gg..GG..gg. ..yyyyyyyy.. ...vvVvvV... ooooOooOoooO ..GG.nn.GG..
+  ....nnNN.... ...nnnnnn... .ggg.GG.ggg. ....yGGy.... ....vwvV.... .oooOooOooO. .....nn.....
+  .....NN..... ..nnnnnnnn.. ..gggGGggg.. ..gg.GG.gg.. ....vvVV.... ..OOOooOOO.. ....nnnN....
+  ............ ..NNNNNNNN.. ....GGGG.... ...ggGGgg... .....VV..... ............ ...nnnnNN...
+]]
+local pictures = {}
+for line in plants:gmatch("[^\n]+") do
+  local level = 0
+  for row in line:gmatch("%S+") do
+    level = level + 1
+    pictures[level] = pictures[level] or {}
+    table.insert(pictures[level], row)
+  end
+end
+for level, rows in ipairs(pictures) do stage.picture("plant" .. level, rows) end
 
 local items = {}            -- the thing in each cell. Made by build, so it needs no place in state
 local orderButtons = {}
@@ -39,7 +53,7 @@ end
 local function put(cell, level)
   state.cells[cell] = level
   local x, y = placeOf(cell)
-  local item = stage.add("plant" .. level, x, y, SIZE * 0.8)
+  local item = stage.add("plant" .. level, x, y, SIZE * 0.85)
   stage.drag(item)
   stage.layer(item, 2)
   stage.scale(item, 0.2)
@@ -90,7 +104,7 @@ function build()
   for _, old in pairs(items) do stage.remove(old) end
   for cell, level in ipairs(state.cells) do
     local x, y = placeOf(cell)
-    stage.layer(stage.add("box", x, y, SIZE - 1, SIZE - 1, cell % 2 == 0 and "#5da862" or "#68b46d"), -1)
+    stage.layer(stage.add("box", x, y, SIZE - 1, SIZE - 1, cell % 2 == 0 and "#e6d2a5" or "#efdfba"), -1)
     if level > 0 then put(cell, level) end
   end
   goldText = stage.text("", 0, 69, 7, "#7c2d12")
