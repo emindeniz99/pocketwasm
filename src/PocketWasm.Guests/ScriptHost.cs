@@ -34,6 +34,13 @@ namespace PocketWasm
         /// <summary>The most answers that scripts may wait for at a time. One question more is an error for the script, and the game does not hear of it.</summary>
         public int MaxQuestions = 10000;
 
+        /// <summary>What random numbers of Lua and Python begin with. Set it before <see cref="Start"/>, and a script with the same Seed, <see cref="Clock"/>, calls and answers does the same again, on a server too. Without it, others each time.</summary>
+        public int? Seed;
+
+        /// <summary>The time for scripts, in milliseconds since 1970. JavaScript's random numbers begin with it. Without it, the clock of the device.</summary>
+        public Func<double> Clock;
+        int drawn;
+
         // The number of a type for the engine is its place here.
         readonly List<GuestType> types = new List<GuestType>();
 
@@ -268,17 +275,26 @@ namespace PocketWasm
                     return 0;
                 })
                 // Four random bytes. Lua's and Python's random numbers begin with them.
-                .Add(Bridge, "seed", ":i", c => Guid.NewGuid().GetHashCode())
+                .Add(Bridge, "seed", ":i", c => Seed == null ? Guid.NewGuid().GetHashCode() : Draw((uint)Seed.Value))
                 .Add(Bridge, "time", "i:l", c =>
-                    c.Int(0) == 0
-                        ? (DateTime.UtcNow.Ticks - 621355968000000000) * 100
-                        : (long)(Stopwatch.GetTimestamp() * (1000000000.0 / Stopwatch.Frequency))
+                    Clock != null ? (long)(Clock() * 1000000)
+                    : c.Int(0) == 0 ? (DateTime.UtcNow.Ticks - 621355968000000000) * 100
+                    : (long)(Stopwatch.GetTimestamp() * (1000000000.0 / Stopwatch.Frequency))
                 )
                 .Add(Bridge, "print", "ii:", c =>
                 {
                     Tell(c.Text(0), null);
                     return 0;
                 });
+        }
+
+        // Python asks for its random bytes four at a time, so each time gives others: splitmix32.
+        long Draw(uint x)
+        {
+            x += (uint)++drawn * 0x9E3779B9;
+            x = (x ^ x >> 16) * 0x21F0AAAD;
+            x = (x ^ x >> 15) * 0x735A2D97;
+            return (int)(x ^ x >> 15);
         }
 
         // The trap that ends the calls below. Without a call of this class nobody would take note that it was thrown.
