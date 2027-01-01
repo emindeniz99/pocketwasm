@@ -10,6 +10,7 @@
 - Nothing in the package hooks into a build of Unity or gives il2cpp, clang or the linker anything: HOOKS, and docs/decisions.md says why.
 - A catch with a filter does not take what the catch before it throws on: rethrown() says why.
 - No number is made smaller with checked((int)n): il2cpp looks only whether n is too large, and makes 705032704 less of -5000000000. n == (int)n says it.
+- The trial on a phone gives the programs of test/ as many arguments as their run.sh does.
 - No text is searched for a text without StringComparison.Ordinal, but in the generator, which runs beside the compiler.
 What il2cpp then writes is looked at by bench/unchecked.py, which test/il2cpp.sh calls with CHECKS=off.
 """
@@ -179,6 +180,14 @@ for one in re.findall(r"public (?:int|long) (\w+)", (ROOT / "src/PocketWasm/Limi
 for name in ("JzScript.cs", "ScriptcScript.cs"):
     for one in sorted(set(re.findall(r"\b(?:Instance|Function|Execution)\b(?=[ .]\w)|new Store\b", re.sub(r"//[^\n]*", "", (ROOT / "tools/scripts/csharp" / name).read_text(encoding="utf-8"))))):
         print("tools/scripts/csharp/%s: %s: a script calls its module by Inside of Script.cs alone, which counts the steps" % (name, one))
+        bad = 1
+# The trial on a phone calls the programs of these tests itself. What run.sh passes to them it has to pass too, or it ends outside of an array, and only on a phone.
+trial = (ROOT / "unity/Trial/Parts.cs").read_text(encoding="utf-8")
+for test, name in (("Wasi", "WasiTests"), ("ComponentPrograms", "ProgramTests"), ("WasiMore", "MoreTests")):
+    passed = [a for a in re.search(r"^arguments=\((.*)\)$", (ROOT / "test" / test / "run.sh").read_text(encoding="utf-8"), re.M)[1].split() if a != '"$@"']
+    given = [a for a in re.search(name + r"\.Program\.Main,\n(.*?)\n\s*\);", trial, re.S)[1].split(",\n") if '"-few"' not in a]
+    if len(given) != len(passed):
+        print("unity/Trial/Parts.cs: the trial gives %s %d arguments, and test/%s/run.sh passes %d: %s. files.py has to pack what is new" % (name, len(given), test, len(passed), " ".join(passed)))
         bad = 1
 if not bad:
     print("%d files that a game copies and %d assembly ask for the checks" % (len(copied), len(ASSEMBLIES)))
