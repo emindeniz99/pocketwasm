@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PocketWasm: Change your game without an app update</title>
+<meta name="description" content="PocketWasm runs small scripts inside your Unity game. Your server sends a new offer, event or rule, and the game that players already have shows it. On iPhone too.">
+<meta name="theme-color" content="#bfe3ff" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#0b1730" media="(prefers-color-scheme:dark)">
+<link rel="icon" href="logo/pocketwasm.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <!-- The logo: the square of WebAssembly with its round notch is a pocket, and one gold cube drops in. -->
+  <symbol id="logo" viewBox="0 0 64 64">
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+    <rect fill="var(--square,#ffc42e)" x="21.5" y="5.5" width="21" height="21" rx="4.2" transform="rotate(-12 32 16)"/>
+  </symbol>
+  <!-- The pocket alone: a stop on the way of a change. The cube is put in by the page. -->
+  <symbol id="pocket" viewBox="0 0 64 64">
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+  </symbol>
+  <!-- The mascot: the same pocket, and a larger cube sits in it and looks out. Only in a few places, never as the sign. -->
+  <symbol id="mascot" viewBox="0 0 64 64">
+    <g transform="translate(0 5) rotate(-10 32 18)">
+      <rect fill="var(--square,#ffc42e)" x="18" y="2" width="28" height="29" rx="6"/>
+      <rect fill="#12261e" x="23.4" y="10" width="6.8" height="10.6" rx="3.4"/><rect fill="#12261e" x="33.8" y="10" width="6.8" height="10.6" rx="3.4"/><circle fill="#fff" cx="28.1" cy="13.1" r="1.5"/><circle fill="#fff" cx="38.5" cy="13.1" r="1.5"/>
+    </g>
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+  </symbol>
+  <!-- The scene: two hills, a cloud, the sun. Flat, round, in the hand of the logo. They stretch with the page. -->
+  <symbol id="hills" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <path fill="var(--hill-far)" d="M0 120C240 40 470 30 720 86s520 40 720-46v280H0z"/>
+    <path fill="var(--hill)" d="M0 196c260-84 520-66 760-22s470 34 680-40v186H0z"/>
+  </symbol>
+  <symbol id="cloud" viewBox="0 0 120 48"><path fill="var(--cloud)" d="M20 48a20 20 0 0 1 4-39.6A26 26 0 0 1 72 12a18 18 0 0 1 28 36z"/></symbol>
+  <symbol id="square" viewBox="0 0 24 24"><rect fill="currentColor" x="2" y="2" width="20" height="20" rx="4.5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="yes" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="no" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="m7 7 10 10M17 7 7 17"/></symbol>
+</svg>
+
+<a class="skip" href="#main">To the page</a>
+<header class="head"><div class="wrap">
+  <a class="brand" href="./" aria-label="PocketWasm, home"><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</a>
+  <nav class="menu" aria-label="Pages"><a href="#events">Events</a><a href="#games">Games</a><a href="#code">Code</a><a href="docs/">Docs</a><a href="https://github.com/emindeniz99/pocketwasm">GitHub</a></nav>
+</div></header>
+<main id="main">
+
+<section class="hero" aria-labelledby="top-title">
+  <span class="sun" aria-hidden="true"></span><svg class="cloud a" aria-hidden="true"><use href="#cloud"/></svg><svg class="cloud b" aria-hidden="true"><use href="#cloud"/></svg>
+  <div class="wrap">
+  <p class="kicker"><svg class="i" aria-hidden="true"><use href="#square"/></svg>A free WebAssembly engine for Unity games</p>
+  <h1 id="top-title">Change your game <br>without an app update<span class="dot" aria-hidden="true"></span><span class="skip">.</span></h1>
+  <div class="hero-top">
+    <p class="lead">PocketWasm runs small scripts inside your Unity game. Your server sends a new offer, event or rule, and the game that players already have shows it. On iPhone too.</p>
+    <div class="hero-side">
+      <div class="cta"><a class="btn" href="#install">Install in Unity<svg class="i" aria-hidden="true"><use href="#arrow"/></svg></a><a class="btn line" href="events/">The whole demo</a></div>
+      <p class="small">Free, MIT licence. No release yet: you install from GitHub.</p>
+    </div>
+  </div>
+
+  <div class="stage" id="stage" data-price="60">
+    <span class="chip" aria-hidden="true"></span>
+    <div class="st s1">
+      <div class="st-head"><svg class="pk" aria-hidden="true"><use href="#pocket"/></svg><span class="st-name">You change it</span></div>
+      <div class="st-body">
+        <p class="try">Try it here: pull the price, or change the rule.</p>
+        <div class="field"><label for="pull">The low price, in coins</label>
+          <div class="pull"><input id="pull" type="range" min="30" max="110" step="10" value="60"><output class="box" id="num" for="pull" style="display:grid;align-items:center">60</output></div></div>
+        <fieldset class="field who-pays"><legend>Who pays it? Players with fewer coins than</legend>
+          <label class="pick"><input type="radio" name="under" value="1000" checked><span>1,000</span></label><label class="pick"><input type="radio" name="under" value="100"><span>100</span></label></fieldset>
+        <p class="st-say">The full price is 120 coins.</p>
+      </div>
+    </div>
+    <div class="st s2">
+      <div class="st-head"><svg class="pk" aria-hidden="true"><use href="#pocket"/></svg><span class="st-name">Your server sends a script</span></div>
+      <div class="st-body">
+        <div class="code sent" id="sent"><span class="tab">event.js</span><pre><code id="script"><span class="k">let</span> price
+
+<span class="k">function</span> onEvent() {
+  <span class="c">// Few coins? Pay less.</span>
+  price = garden.coins &lt; <mark id="m-under">1000</mark> ? <mark id="m-price">60</mark> : <span class="n">120</span>
+<span class="folded">  <span class="k">const</span> offer = windows.open(<span class="s">'offer'</span>)
+  windows.fill(offer,
+    [<span class="s">'title'</span>, <span class="s">'picture'</span>, <span class="s">'count'</span>,
+     <span class="s">'text'</span>, <span class="s">'time'</span>, <span class="s">'buy'</span>],
+    [<span class="s">'Spring flowers'</span>, <span class="s">'tulip'</span>, <span class="s">'×3'</span>,
+     <span class="s">'3 tulips for you'</span>, <span class="s">'Today'</span>,
+     String(price)])
+</span><button class="fold" type="button" aria-expanded="false">7 more lines fill the window</button>}
+<span class="folded narrow">
+<span class="k">function</span> onWindow(window, part) {
+  <span class="k">if</span> (part === <span class="s">'buy'</span> &amp;&amp; garden.pay(price))
+    garden.give(<span class="s">'tulip'</span>, <span class="n">3</span>)
+}
+</span><button class="fold narrow" type="button" aria-expanded="false">5 more lines: the buy button</button></code></pre></div>
+        <p class="bytes"><b><span id="bytes">426</span> bytes</b></p>
+        <p class="st-say">Remote settings change a number that the app knows. A script brings a new rule.</p>
+      </div>
+    </div>
+    <div class="st s3">
+      <div class="st-head"><svg class="pk" aria-hidden="true"><use href="#pocket"/></svg><span class="st-name">The game shows it</span></div>
+      <div class="st-body">
+        <div class="phone" id="phone"><div class="screen">
+          <img class="base" src="pictures/game-offer.webp" alt="The demo game shows the offer for 60 coins" width="399" height="709" id="game">
+          <img class="price" src="pictures/price-60.webp" alt="" width="216" height="68" id="price">
+        </div></div>
+        <p class="st-say">This player has 500 coins: <span class="hard" id="pays">the low price.</span> The app did not change.</p>
+      </div>
+    </div>
+  </div>
+
+  </div>
+  <div class="ground"><svg class="hills" aria-hidden="true"><use href="#hills"/></svg><div class="wrap">
+    <ul class="facts"><li class="fact"><b>12 ms</b><h3>A mistake stays small</h3><p class="small">In our sample an endless loop is stopped after 12 ms, and the game goes on.</p></li><li class="fact"><b>67 to 73 KB</b><h3>It is small</h3><p class="small">That is what the core adds to the download of your game.</p></li><li class="fact"><b>8 languages</b><h3>Write in the one you know</h3><p class="small">JavaScript, TypeScript, Lua, Python, Rust, C, Go or Kotlin.</p></li><li class="fact"><b>64,201 tests</b><h3>It is checked</h3><p class="small">All official tests of WebAssembly 3.0 for the binary format.</p></li></ul>
+  </div></div>
+</section>
+
+<section class="part" id="events" aria-labelledby="events-title"><div class="wrap">
+  <div class="part-head"><p class="who"><svg class="i" aria-hidden="true"><use href="#square"/></svg>If you plan events</p><h2 id="events-title">Players get a new event, and you only fill in a form.</h2><p class="lead">These are real windows of the demo game. Each one is some lines that a server sent. The app has been the same since its first day.</p></div>
+  <ul class="wins"><li class="win"><img src="pictures/win-offer-120.webp" alt="A window of the demo game: An offer that runs out" width="460" height="522" loading="lazy" decoding="async"><h3>An offer that runs out</h3><p class="small">You set price, picture and hours.</p></li><li class="win"><img src="pictures/win-days.webp" alt="A window of the demo game: Rewards for seven days" width="460" height="502" loading="lazy" decoding="async"><h3>Rewards for seven days</h3><p class="small">You say what each day gives.</p></li><li class="win"><img src="pictures/win-wheel.webp" alt="A window of the demo game: A lucky wheel" width="460" height="502" loading="lazy" decoding="async"><h3>A lucky wheel</h3><p class="small">You set how often a prize comes.</p></li><li class="win"><img src="pictures/win-orchard.webp" alt="A window of the demo game: Another offer for others" width="460" height="522" loading="lazy" decoding="async"><h3>Another offer for others</h3><p class="small">A big spender sees this one. Both phones got the same file.</p></li></ul>
+  <div class="notes"><div class="note"><h3>Some players have an old app</h3><p class="small">When a new plugin needs a function that an old app does not have, that app keeps the version before.</p></div><div class="note"><h3>An event goes wrong</h3><p class="small">Turn its plugin off on your server. Games that are running hear of it when they look again, every five minutes.</p></div><div class="note"><h3>Only a price changes</h3><p class="small">Then the server sends only the new values, as JSON. The script stays as it is.</p></div></div>
+  <div class="ways">
+    <h3 class="ways-title">Three ways to change a game that is in the store</h3>
+    <dl class="way"><h3>An app update</h3><div><dt>What can be new</dt><dd>Everything, also C# and large pictures</dd></div><div><dt>When players have it</dt><dd>After the review, when each player updates</dd></div><div><dt>What you need</dt><dd>A build for each store</dd></div></dl><dl class="way"><h3>Remote settings</h3><div><dt>What can be new</dt><dd>Only numbers and texts that the app knows already</dd></div><div><dt>When players have it</dt><dd>When the game asks your server</dd></div><div><dt>What you need</dt><dd>Each setting built into the app before</dd></div></dl><dl class="way ours"><h3><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</h3><div><dt>What can be new</dt><dd>New rules too: offers, events, small games</dd></div><div><dt>When players have it</dt><dd>When the game asks your server</dd></div><div><dt>What you need</dt><dd>The engine, and functions for scripts, in the app before</dd></div></dl>
+    <p class="small ways-note">They go together. What the app cannot do on its first day, no script can add later.</p>
+  </div>
+</div></section>
+
+<section class="part tint" id="games" aria-labelledby="games-title"><div class="wrap">
+  <div class="part-head"><p class="who"><svg class="i" aria-hidden="true"><use href="#square"/></svg>If you make games</p><h2 id="games-title">Change a number, and the game changes while you play.</h2><p class="lead">Each of these five games is one script. Your gold, the monsters and the hero stay when you change a line.</p></div>
+  <div class="play">
+    <div class="code"><span class="tab">arena.js</span><pre><code><span class="k">const</span> HERO_SPEED = <span class="n">38</span>
+<span class="k">const</span> RANGE = <span class="n">45</span>   <span class="c">// how far the hero shoots</span>
+<span class="k">const</span> SHOTS_PER_SECOND = <mark>25</mark></code></pre><span class="says"><b>The game has your script.</b> It was 2.5 a moment ago.</span></div>
+    <figure><div class="shot"><img src="pictures/arena.webp" alt="The game Arena: the hero shoots at monsters" width="420" height="747" loading="lazy" decoding="async"></div></figure>
+  </div>
+  <ul class="more-games"><li><div class="shot"><img src="pictures/board.webp" alt="A game made of one script: A garden, in Lua" width="420" height="747" loading="lazy" decoding="async"></div><p class="cap">A garden, in Lua</p></li><li><div class="shot"><img src="pictures/towers.webp" alt="A game made of one script: Towers, in JavaScript" width="420" height="747" loading="lazy" decoding="async"></div><p class="cap">Towers, in JavaScript</p></li><li><div class="shot"><img src="pictures/weather.webp" alt="A game made of one script: Three in a row, in Lua" width="420" height="747" loading="lazy" decoding="async"></div><p class="cap">Three in a row, in Lua</p></li><li><div class="shot"><img src="pictures/quiz.webp" alt="A game made of one script: Questions, in JavaScript" width="420" height="747" loading="lazy" decoding="async"></div><p class="cap">Questions, in JavaScript</p></li></ul>
+  <div class="after"><a class="btn" href="game/">Play all five<svg class="i" aria-hidden="true"><use href="#arrow"/></svg></a></div>
+</div></section>
+
+<section class="part" id="code" aria-labelledby="code-title"><div class="wrap">
+  <div class="part-head"><p class="who"><svg class="i" aria-hidden="true"><use href="#square"/></svg>If you write the C#</p><h2 id="code-title">Scripts get one class of your game, and nothing else.</h2><p class="lead">You mark it with [Guest]. Scripts see its public members, and not the rest of your game.</p></div>
+  <div class="two">
+    <div class="stack"><div class="code"><span class="tab">ShopGame.cs, in your game</span><pre><code>[Guest(<span class="s">"shop"</span>)]
+<span class="k">public</span> <span class="k">sealed</span> <span class="k">partial</span> <span class="k">class</span> ShopGame
+{
+  <span class="k">public</span> <span class="k">int</span> Gold { <span class="k">get</span>; <span class="k">private</span> <span class="k">set</span>; } = <span class="n">100</span>;
+  <span class="k">public</span> <span class="k">void</span> Log(<span class="k">string</span> text) { Debug.Log(text); }
+}</code></pre></div><div class="code"><span class="tab">shop.js, from your server</span><pre><code>shop.log(<span class="s">`the shop is open, you have ${shop.gold} gold`</span>)</code></pre></div></div>
+    <div class="panel" id="install"><h3>Install it</h3><div class="code"><pre><code><span class="k">git</span> clone https://github.com/emindeniz99/pocketwasm
+<span class="k">node</span> pocketwasm/unity/stage.mjs MyGame/Packages/com.emindeniz99.pocketwasm</code></pre></div><p class="small">For Unity 2022.3, or 6000.0 and later. You need Node 18 or later. Close Unity, and write the path of your project in place of MyGame.</p><p><a class="hard" href="docs/first-script/">Your first script, step by step</a></p></div>
+  </div>
+</div></section>
+
+<section class="part tint" id="write" aria-labelledby="write-title"><div class="wrap">
+  <div class="part-head"><p class="who"><svg class="i" aria-hidden="true"><use href="#square"/></svg>If you want to try it now</p><h2 id="write-title">Write a script here.</h2><p class="lead">The engine that runs in the game answers. Run it on a server too, and compare.</p></div>
+  <div class="two">
+    <div class="stack"><div class="code"><span class="tab">JavaScript</span><pre><code>console.log(<span class="s">`${game.player} has level ${game.level}`</span>)
+game.level &lt; <span class="n">10</span> ? <span class="n">50</span> : <span class="n">100</span></code></pre></div><div class="cta"><a class="btn" href="play/">Run<svg class="i" aria-hidden="true"><use href="#arrow"/></svg></a><a class="btn line" href="play/">Run it on a server too</a></div></div>
+    <div class="panel"><div class="out"><div><p class="small">In your browser</p><pre>Ada has level 7
+50</pre></div><div><p class="small">On a server of Cloudflare</p><pre>Ada has level 7
+50</pre></div></div><p class="hard">Equal, to the last letter and after the same 205,321 steps.</p><p class="small">Nothing that you write leaves your browser, except when you press “Run it on a server too”.</p></div>
+  </div>
+</div></section>
+
+<section class="part" id="ask" aria-labelledby="ask-title"><div class="wrap">
+  <div class="part-head"><p class="who"><svg class="i" aria-hidden="true"><use href="#square"/></svg>If you decide</p><h2 id="ask-title">Before you say yes</h2></div>
+  <div class="rows"><div class="row"><h3>Do the stores allow it?</h3><div><p>As we read Apple’s rules, new events and rules for the same game are allowed, and another game is not. Google Play forbids downloaded machine code, not what runs in an interpreter.</p><p class="hard">We are no lawyers. Ask the stores before you build on it.</p></div><a href="docs/app-stores/">The rules of the stores</a></div><div class="row"><h3>Can a script break my game?</h3><div><p>It sees its own memory and the functions that you give it, nothing else. It has limits for time and memory. A script that never ends is an error, and the game goes on.</p><p class="hard">It has had no security check from outside yet.</p></div><a href="docs/security-check/">A day for security</a></div><div class="row"><h3>What does it cost me?</h3><div><p>67 to 73 KB for the core. The engine for JavaScript adds 300 KB, the one for Lua 108. No money.</p><p class="hard">It interprets, so it is not for heavy work in each frame.</p></div><a href="docs/sizes/">Sizes and speed</a></div></div>
+  <div class="fit"><h2>Is it for you?</h2>
+    <div class="y"><h3>Yes</h3><ul><li><svg class="" aria-hidden="true"><use href="#yes"/></svg><span>Offers, events, rules and small games that change after the release</span></li><li><svg class="" aria-hidden="true"><use href="#yes"/></svg><span>iPhone, Android and the browser, with the same files</span></li></ul></div>
+    <div class="x"><h3>Not yet, or no</h3><ul><li><svg class="" aria-hidden="true"><use href="#no"/></svg><span>Heavy work in each frame</span></li><li><svg class="" aria-hidden="true"><use href="#no"/></svg><span>A game that ships this week: there is no release, and no finished game uses it</span></li><li><svg class="" aria-hidden="true"><use href="#no"/></svg><span>A server or a PC that may make machine code: take Wasmtime</span></li></ul></div>
+  </div>
+</div></section>
+
+<section class="band" aria-labelledby="made-title"><svg class="hills" aria-hidden="true"><use href="#hills"/></svg><div class="wrap">
+  <svg class="m" aria-hidden="true"><use href="#mascot"/></svg>
+  <div><h2 id="made-title">Built with AI, led by Emin Deniz, and checked by 64,201 official tests.</h2><p>Those are all the official tests of WebAssembly 3.0 for the binary format. The engine began on 25 December 2026. It ran on one Android phone, one iPad, for two minutes on an iPhone, and in browsers.</p></div>
+</div></section>
+
+<section class="part" style="border-top:0" aria-labelledby="more-title"><div class="wrap">
+  <div class="part-head"><h2 id="more-title">Read on</h2></div>
+  <div class="reads"><a href="docs/first-script/"><b>Your first script</b><span>in Unity, without a compiler</span><svg class="" aria-hidden="true"><use href="#arrow"/></svg></a><a href="docs/script-games/"><b>Games made of scripts</b><span>change them while they play</span><svg class="" aria-hidden="true"><use href="#arrow"/></svg></a><a href="docs/windows/"><b>Windows from a server</b><span>new ones after the release</span><svg class="" aria-hidden="true"><use href="#arrow"/></svg></a><a href="docs/languages/"><b>Which language</b><span>19 of them, with sizes</span><svg class="" aria-hidden="true"><use href="#arrow"/></svg></a><a href="docs/live-game/"><b>A live game</b><span>a switch, 1 percent first, reports</span><svg class="" aria-hidden="true"><use href="#arrow"/></svg></a><a href="docs/roadmap/"><b>Roadmap</b><span>what comes next</span><svg class="" aria-hidden="true"><use href="#arrow"/></svg></a></div>
+  <p class="help">Need help? <a href="https://github.com/emindeniz99/pocketwasm/issues">Ask on GitHub Issues</a></p>
+</div></section>
+</main>
+<footer class="foot"><div class="wrap"><a class="brand" href="./"><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</a><span>MIT licence. Nobody counts visitors here.</span></div></footer>
+
+<script>
+// The form: the gold cube hops from the form to the script to the phone, then the game shows what the rule gives this player.
+(() => {
+  const $ = id => document.getElementById(id), stage = $('stage'), pull = $('pull'), chip = stage.querySelector('.chip');
+  if (location.search.includes('readme')) document.documentElement.classList.add('readme');
+  if (location.search.includes('face')) document.querySelectorAll('.brand use').forEach(u => u.setAttribute('href', '#mascot'));   // only to show the other logo
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches, still = location.search.includes('still');
+  const BYTES = 426, MINE = 500, PAYS = ["the low price.","the full price."], under = () => +stage.querySelector('[name=under]:checked').value;
+  const spot = n => { const a = stage.getBoundingClientRect(), b = stage.querySelectorAll('.pk')[n].getBoundingClientRect(); return [b.left - a.left + b.width / 2, b.top - a.top + b.height * .25]; };   // the notch of each pocket
+  const rest = () => { const [x, y] = spot(2); chip.style.setProperty('--x', x + 'px'); chip.style.setProperty('--y', y + 'px'); };
+  const form = v => { $('num').value = v; pull.style.setProperty('--fill', (v - 30) / 80 * 100 + '%'); };
+  // the bytes are counted: the script as it stands, and the digits that changed
+  const file = (v, u) => { $('m-price').textContent = v; $('m-under').textContent = u; $('bytes').textContent = BYTES - 6 + String(v).length + String(u).length; };
+  const game = (v, u) => { const low = MINE < u, pay = low ? v : 120; $('price').src = 'pictures/price-' + pay + '.webp'; $('game').alt = "The demo game shows the offer for PRICE coins".replace('PRICE', pay); $('pays').textContent = PAYS[low ? 0 : 1]; };
+  const again = (el, cls) => { el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); };
+  let run;
+  function send(what) {
+    const v = +pull.value, u = under(); form(v);
+    if (calm || still || !chip.animate) { file(v, u); game(v, u); return; }
+    const p = [spot(0), spot(1), spot(2)].map(([x, y]) => 'translate(' + x + 'px,' + y + 'px) rotate(');
+    run && run.cancel();
+    const up = ([x, y], h) => 'translate(' + x + 'px,' + (y - h) + 'px) rotate(';
+    const s = [spot(0), spot(1), spot(2)];
+    run = chip.animate([{ transform: p[0] + '-12deg)' }, { transform: up(s[0], 22) + '40deg) scale(1.7)', offset: .12 }, { transform: up(s[1], 22) + '150deg) scale(1.7)', offset: .4 }, { transform: p[1] + '168deg)', offset: .5 }, { transform: up(s[1], 22) + '200deg) scale(1.7)', offset: .6 }, { transform: up(s[2], 22) + '330deg) scale(1.7)', offset: .9 }, { transform: p[2] + '348deg)' }], { duration: 900, easing: 'cubic-bezier(.6,.05,.2,1)' });
+    setTimeout(() => { file(v, u); again($('sent'), 'flash'); again($(what), 'new'); }, 430);
+    run.onfinish = () => { game(v, u); again($('phone'), 'land'); };
+  }
+  pull.addEventListener('input', () => send('m-price'));
+  const picks = [...stage.querySelectorAll('[name=under]')]; picks.forEach(r => r.addEventListener('change', () => send('m-under')));
+  stage.querySelectorAll('.fold').forEach(f => f.addEventListener('click', () => { const open = f.previousElementSibling.classList.toggle('open'); f.setAttribute('aria-expanded', open); f.classList.toggle('open', open); }));
+  addEventListener('resize', rest); rest(); form(+pull.value);
+  document.fonts && document.fonts.ready.then(rest);
+  for (let v = 30; v <= 120; v += 10) new Image().src = 'pictures/price-' + v + '.webp';   // 1 to 2 KB each
+  // once, by itself: the rule changes, and this player with 500 coins gets the low price
+  const film = location.search.includes('film');   // film.js drives the form itself
+  if (film) { picks[1].checked = true; file(+pull.value, under()); game(+pull.value, under()); }
+  if (!calm && !still && !film) { picks[1].checked = true; file(+pull.value, under()); game(+pull.value, under()); let touched = false; stage.addEventListener('pointerdown', () => touched = true);
+    setTimeout(() => { if (!touched) { picks[0].checked = true; send('m-under'); } }, 1400); }
+  // pictures for the README: ?rule=100 and ?price=90 set a state without motion
+  const q = new URLSearchParams(location.search); if (q.get('price')) pull.value = q.get('price'); if (q.get('rule')) picks.forEach(r => r.checked = r.value === q.get('rule'));
+  if (q.get('price') || q.get('rule')) { form(+pull.value); file(+pull.value, under()); game(+pull.value, under()); }
+})();
+</script>
+</body>
+</html>

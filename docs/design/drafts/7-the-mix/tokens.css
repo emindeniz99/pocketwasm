@@ -1,0 +1,49 @@
+/* PocketWasm, the mix: every colour, letter and size of the site. Nothing else sets them. */
+@font-face{font-family:"Rubik";src:url(fonts/rubik.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
+:root{
+  color-scheme:light;
+  /* the ground is the world of the demo game: sky, hill, white. Ink is a green-black. */
+  --sky:#bfe3ff; --sky-low:#eaf6ff;   /* top of the first screen, and where it meets the hill */
+  --hill-far:#cdeebd; --hill:#aee19a;  /* the two hills */
+  --sun:#fff6cf; --cloud:#ffffff;
+  --paper:#ffffff;      /* the page below the hill */
+  --card:#ffffff;       /* forms, cards */
+  --sunk:#eef5f0;       /* quiet areas, tracks, labels */
+  --ink:#12261e;        /* letters, code cards */
+  --ink-2:#44564c;      /* text beside */
+  --line:#d8e5dd;       /* thin lines */
+  --line-2:#8fa69a;     /* edges of fields, the dashed way */
+  --gold:#ffc42e;       /* the change: the value that moved, the cube that travels */
+  --indigo:#4236d9;     /* the pocket */
+  --green:#14713a; --green-edge:#0c4f27; --on-green:#ffffff;   /* what you press to go on */
+  --link:#0f6a35;       /* links in running text */
+  --good:#14713a; --bad:#b3261e;
+  --code-bg:#12261e; --code-ink:#eef6ef; --code-dim:#9fb5a8; --code-key:#c9c0ff; --code-str:#a9e5a8; --code-num:#ffc49a;
+  --band:#0f3d28; --band-far:#155236; --band-ink:#ffffff; --band-2:#c4dccd;
+  /* letters: one family for titles and text, one for code */
+  --display:"Rubik",system-ui,sans-serif;
+  --text:"Rubik",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --s-hero:clamp(2.4rem,.8rem + 6.4vw,5.25rem);   /* 38 to 84 */
+  --s-h2:clamp(1.7rem,1.2rem + 2vw,2.75rem);      /* 27 to 44 */
+  --s-h3:1.125rem;  --s-lead:clamp(1.06rem,1rem + .35vw,1.25rem);  --s-body:1rem;  --s-small:.9rem;  --s-code:.8125rem;  --s-label:.875rem;
+  /* space and form: round, as the cube and the windows of the game */
+  --page:1136px; --pad:clamp(20px,4vw,40px); --gap:clamp(16px,2.4vw,28px); --part:clamp(56px,8vw,104px);
+  --r-s:10px; --r-m:16px; --r-l:28px;
+  --shadow:0 2px 0 rgba(18,38,30,.05),0 18px 40px -16px rgba(18,38,30,.28);
+  --fly:900ms; --ease:cubic-bezier(.6,.05,.2,1);
+}
+/* night: the same hill after dark */
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  color-scheme:dark; --sky:#0b1730; --sky-low:#10233a; --hill-far:#14382b; --hill:#1b4a36; --sun:#e9edf7; --cloud:#1c2f4a;
+  --paper:#0d1914; --card:#15261f; --sunk:#1b2e26; --ink:#eef6ef; --ink-2:#a8bdb0; --line:#24382f; --line-2:#5f786b;
+  --indigo:#a59dff; --green:#4cc482; --green-edge:#2a8f57; --on-green:#0d1914; --link:#7fdca6; --good:#6fd397; --bad:#ff9a8f;
+  --code-bg:#08110d; --band:#0a2a1c; --band-far:#0f3a27; --shadow:0 18px 40px -16px rgba(0,0,0,.7);
+}}
+:root[data-theme=dark]{
+  color-scheme:dark; --sky:#0b1730; --sky-low:#10233a; --hill-far:#14382b; --hill:#1b4a36; --sun:#e9edf7; --cloud:#1c2f4a;
+  --paper:#0d1914; --card:#15261f; --sunk:#1b2e26; --ink:#eef6ef; --ink-2:#a8bdb0; --line:#24382f; --line-2:#5f786b;
+  --indigo:#a59dff; --green:#4cc482; --green-edge:#2a8f57; --on-green:#0d1914; --link:#7fdca6; --good:#6fd397; --bad:#ff9a8f;
+  --code-bg:#08110d; --band:#0a2a1c; --band-far:#0f3a27; --shadow:0 18px 40px -16px rgba(0,0,0,.7);
+}
