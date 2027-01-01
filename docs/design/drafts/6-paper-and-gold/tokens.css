@@ -1,0 +1,44 @@
+/* PocketWasm design tokens: every colour, letter and size of the site. Nothing else sets them. */
+@font-face{font-family:"Bricolage Grotesque";src:url(fonts/bricolage-grotesque.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Inter";src:url(fonts/inter.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono";src:url(fonts/jetbrains-mono.woff2) format("woff2");font-weight:100 800;font-display:swap}
+:root{
+  color-scheme:light;
+  /* colours: paper, ink, one gold, one indigo. The game brings all other colours. */
+  --paper:#f6f2e9;      /* the page */
+  --card:#fffdf8;       /* forms, cards */
+  --sunk:#ece6d8;       /* quiet areas, tracks */
+  --ink:#16140f;        /* letters, buttons, code cards */
+  --ink-2:#575247;      /* text beside */
+  --line:#d9d1bf;       /* thin lines */
+  --line-2:#a59c86;     /* edges of fields, dashed wire */
+  --gold:#ffc42e;       /* the change: the value that moved, the square that travels */
+  --gold-soft:#ffedb8;
+  --indigo:#4236d9;     /* the pocket, links */
+  --good:#13703c;       /* yes */
+  --bad:#b3261e;        /* no */
+  --code-bg:#16140f; --code-ink:#f1ecdf; --code-dim:#a39c89; --code-key:#c9c0ff; --code-str:#a9dca3; --code-num:#ffb694;
+  --band:#16140f; --band-ink:#f6f2e9; --band-2:#b9b2a0;
+  /* letters */
+  --display:"Bricolage Grotesque","Inter",system-ui,sans-serif;
+  --text:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --s-hero:clamp(2.5rem,.9rem + 6.6vw,5.5rem);   /* 40 to 88 */
+  --s-h2:clamp(1.75rem,1.2rem + 2.2vw,2.9rem);     /* 28 to 46 */
+  --s-h3:1.125rem;  --s-lead:clamp(1.06rem,1rem + .35vw,1.25rem);  --s-body:1rem;  --s-small:.875rem;  --s-code:.8125rem;  --s-label:.75rem;
+  /* space and form */
+  --page:1136px; --pad:clamp(20px,4vw,40px); --gap:clamp(16px,2.4vw,28px); --part:clamp(56px,8vw,104px);
+  --r-s:8px; --r-m:14px; --r-l:24px;
+  --shadow:0 1px 0 rgba(22,20,15,.04),0 12px 32px -12px rgba(22,20,15,.18);
+  --fly:900ms; --ease:cubic-bezier(.6,.05,.2,1);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  color-scheme:dark; --paper:#13120f; --card:#1d1b17; --sunk:#25221d; --ink:#f4efe4; --ink-2:#b3ac9b; --line:#34302a; --line-2:#6f6858;
+  --gold-soft:#4a3a0c; --indigo:#a59dff; --good:#6fd397; --bad:#ff9a8f;
+  --code-bg:#0c0b09; --band:#1d1b17; --shadow:0 12px 32px -12px rgba(0,0,0,.6);
+}}
+:root[data-theme=dark]{
+  color-scheme:dark; --paper:#13120f; --card:#1d1b17; --sunk:#25221d; --ink:#f4efe4; --ink-2:#b3ac9b; --line:#34302a; --line-2:#6f6858;
+  --gold-soft:#4a3a0c; --indigo:#a59dff; --good:#6fd397; --bad:#ff9a8f;
+  --code-bg:#0c0b09; --band:#1d1b17; --shadow:0 12px 32px -12px rgba(0,0,0,.6);
+}
