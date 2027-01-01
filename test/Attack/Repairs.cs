@@ -27,6 +27,7 @@ static class Repairs
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         Starts(t);
 #endif
+        Lies(t);
 #if !WASM_NO_STACKS
         Tables(t);
 #endif
@@ -659,6 +660,110 @@ static class Repairs
         return "no trap";
     }
 #endif
+
+    // ---- a module whose exports have other types than the game was told
+
+    static void Lies(Tests t)
+    {
+        // Each name is there, and has another type, is of another kind, or has less in it than the game thinks.
+        var one = new Instance(
+            new Module(
+                new Build()
+                    .Type("i", "i")
+                    .Type("", "iii")
+                    .Type("l", "l")
+                    .Add(2, "game", "any", 0, 0)
+                    .Function(0, none, 0x20, 0)
+                    .Function(1, none, 0x41, 1, 0x41, 2, 0x41, 3)
+                    .Function(0, none, 0x20, 0, 0x10, 0)
+                    .Add(4, Func, 0, 1)
+                    .Add(5, 0, 1)
+                    .Add(6, I32, 0, 0x41, 7, 0x0B)
+                    .Add(6, I32, 1, 0x41, 7, 0x0B)
+                    .Export("same", 0, 1)
+                    .Export("three", 0, 2)
+                    .Export("asks", 0, 3)
+                    .Export("table", 1, 0)
+                    .Export("memory", 2, 0)
+                    .Export("fixed", 3, 0)
+                    .Export("changes", 3, 1)
+                    .Bytes()
+            ),
+            // Without a type the module says what it takes and gives.
+            new Imports().Add("game", "any", null, c => later(c))
+        );
+        var table = (Table)one.Export("table");
+        var two = new long[2];
+        void same(string what, Action a, string want)
+        {
+            string got = "returned";
+            try
+            {
+                a();
+            }
+            catch (WasmTrap e)
+            {
+                got = e.Kind + ": " + e.Message;
+            }
+            catch (Exception e)
+            {
+                got = e.GetType().Name + ": " + e.Message;
+            }
+            t.Check("a lie, " + what, got.StartsWith(want), "got " + got + ", want " + want);
+        }
+        same("no argument", () => one.Call("same"), "Trap: the function takes 1 arguments and got 0");
+        same("two arguments", () => one.Call("same", 1, 2), "Trap: the function takes 1 arguments and got 2");
+        same(
+            "64 bits for 32",
+            () => one.Call("same", 1L << 40),
+            "Trap: argument 0 is 1099511627776, and the function takes 32 bits there"
+        );
+        same(
+            "more results",
+            () => one.Function("three").Call(new long[0], two),
+            "Trap: the function gives 3 results, and there is room for 2"
+        );
+        var enough = new long[4];
+        one.Function("three").Call(new long[0], enough);
+        t.Same("a lie, and room for one more", string.Join(" ", enough), "1 2 3 0");
+        foreach (string name in new[] { "table", "memory", "fixed", "nobody", "" })
+            same("no function: " + name, () => one.Call(name), "Unlinkable: the module exports no function " + name);
+        foreach (int place in new[] { 1, -1, int.MaxValue })
+            same("no such place in the table: " + place, () => table[place].Call(), "Trap: undefined element");
+        t.Check("a lie, an empty place in the table", table[0] == null, "it is not null");
+        same("a constant", () => ((Global)one.Export("fixed")).Value = 1, "Trap: the global cannot be changed");
+        same(
+            "64 bits for a global of 32",
+            () => ((Global)one.Export("changes")).Value = 1L << 40,
+            "Trap: 1099511627776 is more than the 32 bits of the global"
+        );
+        // What only the game can get wrong is its own exception as before, and the instance goes on.
+        same("null for arguments", () => one.Call("same", null), "NullReferenceException");
+        later = c => 5;
+        t.Same("a lie, and the instance goes on", one.Call("same", 3) + " " + one.Call("asks", 1), "3 5");
+#if !WASM_NO_PAUSE
+        same(
+            "no argument for a call that can stop",
+            () => one.Begin("same"),
+            "Trap: the function takes 1 arguments and got 0"
+        );
+        Pending waits = null;
+        later = c =>
+        {
+            waits = c.Later();
+            return 0;
+        };
+        Execution x = one.Begin("asks", 1);
+        x.Run(1000);
+        same("no late result", () => waits.Done(), "Trap: the function gives 1 results and got 0");
+        same("a late one of 64 bits", () => waits.Done(1L << 40), "Trap: result 0 is more than 32 bits: 1099511627776");
+        waits.Done(6);
+        x.Run(1000);
+        t.Same("a lie, and the call still waited", x.Result + "", "6");
+#endif
+    }
+
+    static HostFunction later;
 
 #if !WASM_NO_STACKS
     // ---- functions of C# that look into a table of the module that calls them

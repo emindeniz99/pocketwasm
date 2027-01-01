@@ -1296,8 +1296,8 @@ static class Program
         Check(others[99].Call("call", 8) == 9, "one of them");
 
         // The right end when a function of C# is the export itself, and wrong calls of C#.
-        Check(End(() => one.Call("call")) == "ArgumentException", "too few arguments");
-        Check(End(() => one.Call("call", 1, 2)) == "ArgumentException", "too many arguments");
+        Check(End(() => one.Call("call")) == "Trap", "too few arguments");
+        Check(End(() => one.Call("call", 1, 2)) == "Trap", "too many arguments");
         Check(End(() => one.Call("nothing")) == "Unlinkable", "no such function");
 
         // The stack of the thread: a small one, as other threads have on an iPhone (512 KB), holds as many calls into each other as the limits allow.
@@ -3051,8 +3051,7 @@ static class Program
             "a call that was stopped"
         );
         Check(
-            End(() => one.Begin("sum")) == "ArgumentException"
-                && End(() => one.Begin("sum", 1, 2)) == "ArgumentException",
+            End(() => one.Begin("sum")) == "Trap" && End(() => one.Begin("sum", 1, 2)) == "Trap",
             "arguments that do not fit"
         );
         x = one.Begin("fill", 7);
@@ -3213,10 +3212,7 @@ static class Program
         };
         x = one.Begin("ask", 1);
         Check(!x.Run(1000) && x.IsWaiting && !x.Run(1000) && !x.RunFor(1000), "a result that is not there yet");
-        Check(
-            End(() => later.Done()) == "ArgumentException" && End(() => later.Done(1, 2)) == "ArgumentException",
-            "results that do not fit"
-        );
+        Check(End(() => later.Done()) == "Trap" && End(() => later.Done(1, 2)) == "Trap", "results that do not fit");
         Check(one.Call("sum", 4) == 10, "a call while another one waits");
         later.Done(41);
         Check(
@@ -4703,7 +4699,6 @@ static class Program
                 && started != "Malformed"
                 && started != "Invalid"
                 && started != "Unlinkable"
-                && started != "ArgumentException"
                 && started != "NullReferenceException"
             )
                 Check(false, "a changed module: " + started);
@@ -4780,10 +4775,6 @@ static class Program
             {
                 return e.Message;
             }
-            catch (ArgumentException e)
-            {
-                return "ArgumentException: " + e.Message;
-            }
         }
         foreach (long x in new[] { 0, 5, -5, int.MaxValue, int.MinValue, uint.MaxValue, 1L + int.MaxValue })
         {
@@ -4796,12 +4787,12 @@ static class Program
             Check(one.Call("long", x) == x, "64 bits: " + x);
             gives = 0;
             string said = end(() => one.Call("f", x));
-            Check(said == "ArgumentException: argument 0 is " + x + ", and the function takes 32 bits there", said);
+            Check(said == "argument 0 is " + x + ", and the function takes 32 bits there", said);
             gives = x;
             said = end(() => one.Call("f", 0));
             Check(said == "a C# function gave " + x + ", and the module takes 32 bits", said);
             said = end(() => g.Value = x);
-            Check(said == "ArgumentException: " + x + " is more than the 32 bits of the global", said);
+            Check(said == x + " is more than the 32 bits of the global", said);
             Check(g.Value == -1 << 31, "the global keeps its value: " + g.Value);
         }
         // A C# function may hand on what a module gave it.
@@ -4820,7 +4811,7 @@ static class Program
                     later.Done(5000000000);
                     return "";
                 })
-                .StartsWith("ArgumentException"),
+                .StartsWith("result 0 is more than 32 bits"),
             "a late result"
         );
         Check(call.IsWaiting, "it still waits");

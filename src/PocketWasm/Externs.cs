@@ -126,7 +126,7 @@ namespace PocketWasm
         }
 
         /// <summary>Calls the function.</summary>
-        /// <param name="arguments">One for each parameter. Floating point: <see cref="Bits"/>.</param>
+        /// <param name="arguments">One for each parameter. Floating point: <see cref="Bits"/>. Too few, too many or one that is too large are a <see cref="WasmTrap"/>, because the module says what its functions take.</param>
         /// <returns>The first result, or 0.</returns>
         public long Call(params long[] arguments)
         {
@@ -241,14 +241,23 @@ namespace PocketWasm
             }
         }
 
-        /// <summary>An element: the function there, or null.</summary>
+        // The module says how long the table is, so a place that is not there is no mistake of the game.
+        int At(int i)
+        {
+            Stays();
+            if ((uint)i >= (uint)Items.Length)
+                Fail.Trap("undefined element");
+            return Items[i];
+        }
+
+        /// <summary>An element: the function there, or null. A place that is not there is a <see cref="WasmTrap"/>.</summary>
 #if !WASM_NO_FUNCTION_REFERENCES
         public Function this[int i]
         {
             get
             {
-                Stays();
-                return PocketWasm.Type.Family(Type) == PocketWasm.Type.Func ? Store.Functions[Items[i]] : null;
+                int one = At(i);
+                return PocketWasm.Type.Family(Type) == PocketWasm.Type.Func ? Store.Functions[one] : null;
             }
         }
 #else
@@ -256,8 +265,8 @@ namespace PocketWasm
         {
             get
             {
-                Stays();
-                return Type == PocketWasm.Type.Func ? Store.Functions[Items[i]] : null;
+                int one = At(i);
+                return Type == PocketWasm.Type.Func ? Store.Functions[one] : null;
             }
         }
 #endif
@@ -327,13 +336,13 @@ namespace PocketWasm
             set
             {
                 if (!Mutable)
-                    Fail.State("the global cannot be changed");
+                    Fail.Trap("the global cannot be changed");
 #if !WASM_NO_FUNCTION_REFERENCES
                 if (PocketWasm.Type.IsReference(Type))
                     Store.Admit(value, Type);
 #endif
                 if (!Bits.Fits(value, Type))
-                    Fail.Argument(value + " is more than the 32 bits of the global");
+                    Fail.Trap(value + " is more than the 32 bits of the global");
                 Store.Globals[Address] = value;
             }
         }

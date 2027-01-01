@@ -290,11 +290,8 @@ namespace PocketWasm
         {
             if (c.Caller == null || c.Caller.Items[1].Length == 0)
                 Fail.Trap("only a module with a table can make a stack");
-            var table = (Table)c.Caller.Items[1][0];
-            if ((uint)c.Int(0) >= (uint)table.Items.Length)
-                Fail.Trap("undefined element");
             // Null from a table of something else: there stand numbers that the module chose, and each could be that of a function that it never had.
-            Function f = table[c.Int(0)];
+            Function f = ((Table)c.Caller.Items[1][0])[c.Int(0)];
             if (f == null)
                 Fail.Trap("uninitialized element");
             return New(f, c.Int(1));

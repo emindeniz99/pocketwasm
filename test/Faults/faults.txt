@@ -1172,8 +1172,8 @@ Trace.cs
 
 a place is one instruction late
 Trace.cs
-< offsets[places[k] - 1]
-> offsets[places[k]]
+< all[places[k] - 1]
+> all[places[k]]
 
 the places of a function begin behind the operation
 Cells.cs
@@ -3019,8 +3019,8 @@ Snapshot.cs
 
 a stack out of a table that has no functions
 Stacks.cs
-< Function f = table[c.Int(0)];
-> Function f = store.Functions[table.Items[c.Int(0)]];
+< Function f = ((Table)c.Caller.Items[1][0])[c.Int(0)];
+> Function f = store.Functions[((Table)c.Caller.Items[1][0]).Items[c.Int(0)]];
 
 a signature with a byte less than it has to have
 Signature.cs
@@ -3041,3 +3041,13 @@ a type with many parameters counts as one with none
 Module.cs
 < Takes((Types[i] = ReadType(r)).Key.Length * 8L);
 > Types[i] = ReadType(r);
+
+a module that gives more results than the game has room for
+Store.cs
+< if (n > results.Length)
+> if (n < 0)
+
+a place that a table does not have
+Externs.cs
+< Fail.Trap("undefined element");
+> ;

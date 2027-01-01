@@ -29,11 +29,12 @@ long sum = instance.Call("add", 2, 3);                                          
 
 | What happened | You get |
 |---|---|
-| the file is damaged, the module wrong or hostile, a limit is reached, `Call` has a name that is not there | a `WasmTrap`. Its `Kind` says which of these |
-| too few or too many arguments | an `ArgumentException` |
+| the file is damaged, the module wrong or hostile, a limit is reached, `Call` has a name that is not there or is no function | a `WasmTrap`. Its `Kind` says which of these |
+| too few or too many arguments, one of 64 bits where the function takes 32, more results than your array has room for, a place that the table does not have, a global that cannot be changed | a `WasmTrap` too. The module says itself what its exports are, so nobody can tell whether the game is wrong or a stranger's module, and one `catch` is enough |
+| null where something has to be, a wrong key or name of a file, a call while another one runs | an `ArgumentException` or `InvalidOperationException`: only the game can do that |
 | your own C# function threw | your exception. It passes through the module unchanged, but an `OutOfMemoryException` becomes a `WasmTrap` |
 | `Call("half", 3)`, and `half` takes a float | a wrong result and no error. `Bits.Of(3f)` is a float, `Bits.Of(3.0)` a double |
-| the module exports no memory | `Memory` is null |
+| the module exports no memory | `Memory` is null. So is `Export("x") as Global` when x is not there or something else: look before you use them, for a cast `(Global)` gives an `InvalidCastException` |
 
 `Kind` is `Engine` when this library made a mistake: please report it.
 
