@@ -2,7 +2,8 @@
 """prepare.py: makes components of programs for WASI, and prints the folder with list.txt. For each program a line with tabs: its file, a folder that it wants a copy of, the number it ends with, what it prints, its arguments, its variables, what it reads.
 All after the number is Base64 of UTF-8, with a comma between two. The programs: the official tests of WASI preview 1 behind the official adapter, so they use WASI 0.2; the official tests of WASI 0.3,
 and some of them without the lines about links; and those of the folder rust, when rustc has the targets
-wasm32-wasip2 and wasm32-wasip3."""
+wasm32-wasip2 and wasm32-wasip3.
+left-out.txt beside list.txt names the official tests of WASI 0.3 that are not in the list, each with the reason."""
 import base64, concurrent.futures, fcntl, hashlib, io, json, os, re, shutil, subprocess, sys, tarfile, urllib.request
 from pathlib import Path
 
@@ -43,9 +44,17 @@ if not (out / "three").exists():
     run("git", "-C", git, "checkout", "-q", "FETCH_HEAD")
     shutil.copytree(git / "tests/rust/testsuite/wasm32-wasip3", out / "three")
 three = out / "three"
+# Why a test of 0.3 is not in the list, by its whole name or the beginning of it. The first line that fits counts, so a new test has one too.
+ELSEWHERE = "test/WasiHttp/run.sh runs it"
+LEFT_OUT = [("http-fields.", ELSEWHERE), ("http-request.", ELSEWHERE), ("http-response.", ELSEWHERE),
+            ("http-service.", "runs nowhere: it is a server, and nothing here calls one"), ("http", "runs nowhere: it is new, and nobody has looked at it"),
+            ("sockets", "runs nowhere: there are no sockets, on purpose, see docs/decisions.md")]
+left = []
 for wasm in sorted(three.glob("*.wasm")):
-    # http and sockets are not there.
-    if wasm.name.startswith(("http", "sockets")): continue
+    why = next((why for start, why in LEFT_OUT if wasm.name.startswith(start)), None)
+    if why:
+        left.append(f"{wasm.name} {why}")
+        continue
     said = json.loads(wasm.with_suffix(".json").read_text()) if wasm.with_suffix(".json").exists() else {}
     start, code_, reads, prints = {}, 0, "", ""
     for step in said.get("operations", []):
@@ -104,4 +113,5 @@ for source in sorted((here / "rust").glob("*.rs")):
         want, number = source.with_suffix(".txt").read_text().rsplit("\n", 2)[:2]
         lines.append("\t".join([name, str(three / "fs-tests.dir"), number, code([want + "\n"]), code(["main", "one", "two"]), code(["FOO=bar"]), code(["what it reads\n"])]))
 (out / "list.txt").write_text("\n".join(lines) + "\n")
+(out / "left-out.txt").write_text("".join(line + "\n" for line in left))
 print(out)

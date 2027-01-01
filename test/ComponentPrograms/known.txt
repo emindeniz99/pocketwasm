@@ -1,4 +1,4 @@
-# Programs that fail, each with the reason. The first four end the same way in wasmtime 52.
+# Programs that fail, each with the reason. Official tests that do not run here at all, such as those for sockets, are in prepare.py, and run.sh names them. The first four end the same way in wasmtime 52.
 1-assemblyscript-args_get-multiple-arguments.wasm the adapter stops itself
 1-assemblyscript-environ_get-multiple-variables.wasm the adapter stops itself
 1-assemblyscript-fd_write-to-invalid-fd.wasm the adapter gives another error

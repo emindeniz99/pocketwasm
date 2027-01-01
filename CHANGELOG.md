@@ -85,7 +85,7 @@ There is no release yet. The first one will have:
 - A page for [a new version of a plugin or script](docs/new-version.md) while the old one is in use.
 - A bad version of a module can be taken back: the version before stays on the device and runs when the new one does not start, also when it ended the game itself. When none of them starts, as after an update of the app, the component asks the server.
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
-- Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
+- Programs with files over WASI 0.1, 0.2 and 0.3, without sockets and without links between files, and requests over `wasi:http` to servers that you allow.
 - Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it, with Node alone. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built, or runs a program: also for async functions and WASI 0.3.
 - With components nothing but a `WasmTrap` comes out when a value does not fit an interface. It was an `ArgumentException` before: change your `catch`. A cast such as `(string)c[0]` in your own function becomes one too, for a component says itself what it gives.
 - What a component gave to your function counts for `Limits.Bytes` until you answer, also when the component gave the call up. Call `c.Done` all the same, or ask `c.IsCancelled`: once it said yes, the call counts no more.
