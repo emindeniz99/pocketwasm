@@ -412,7 +412,7 @@ const HOSTS = [["i", I32], ["l", I64], ["f", F32], ["d", F64]];
 // other: the module before, or null.
 function make(other) {
 	types = []; functions = []; globals = [I32, ...GLOBAL_TYPES, ...(SIMD ? [V] : [])];
-	TAGS = [[], [I32], [F64, I64], SIMD ? [V, I32] : [I32, F32]];
+	TAGS = [[], [I32], [F64, I64], SIMD && !ALONE ? [V, I32] : [I32, F32]];
 	for (const [, t] of HOSTS) functions.push({ type: typeAt([t], [t]), host: true });
 	if (other) other.functions.forEach(({ takes, gives, number }) => functions.push({ type: typeAt(takes, gives), imported: true, number }));
 	const imports = functions.length, own = 2 + below(5);

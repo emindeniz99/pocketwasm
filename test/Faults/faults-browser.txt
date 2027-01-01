@@ -160,3 +160,13 @@ a start function that is not there is looked up without a check
 Counter.cs
 < No("its start function is not there");
 > ;
+
+an exception may have five numbers
+Counter.cs
+< if (one.Function.Params.Length > 4)
+> if (one.Function.Params.Length > 16)
+
+an exception may have a vector
+Counter.cs
+< if (IsException(t) || t == Type.V128)
+> if (IsException(t))
