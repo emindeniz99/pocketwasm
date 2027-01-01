@@ -1,6 +1,6 @@
 # Two more games: a tower to knock over, and sand to sort
 
-2027-01-01. The owner asked for a smash game and for a sorting game. He then said: no pixel pictures this time, the first one in 3D that one can turn, the second one with something that does not mix in real life. This page was written before the code, and what came out stands below it.
+2027-01-01. Two more games for the demo page, without pixel pictures: a tower in 3D that one turns around and knocks over, and a sorting game with something that does not mix in real life. This page was written before the code, and what came out stands below it.
 
 ## The tower: three ideas
 
@@ -8,7 +8,7 @@
 2. **The blasting crew.** You walk around a building and put three charges on it, then you press once. All of it comes down, or it does not. The thinking is before the bang, and nothing is to do while it falls.
 3. **The egg comes down.** An egg lies on top of a tower. You tap blocks away, one after the other, and it has to reach the table whole. It is slow and careful, the opposite of smashing.
 
-**The first one.** It was asked for, each tap does something at once, and turning has a purpose: a tower is strong from one side and weak from another, and the tree stands behind something from most sides. Number 2 is one moment in a minute. Number 3 is a game that exists many times. From number 2 comes the barrel, which takes its neighbours with it. From number 3 comes the tree, which makes one careful.
+**The first one.** Each tap does something at once, and turning has a purpose: a tower is strong from one side and weak from another, and the tree stands behind something from most sides. Number 2 is one moment in a minute. Number 3 is a game that exists many times. From number 2 comes the barrel, which takes its neighbours with it. From number 3 comes the tree, which makes one careful.
 
 ## The sorting: what does not mix?
 
