@@ -197,7 +197,6 @@ namespace PocketWasm.Samples.Games
             {
                 b.Falls = b.At.AddComponent<Rigidbody>();
                 b.Falls.isKinematic = s.IsFixed;
-                b.Falls.useGravity = false;
                 // More than Unity's own number: a tower of ten floors stands.
                 b.Falls.solverIterations = 12;
                 b.Falls.maxAngularVelocity = 30;
@@ -278,6 +277,9 @@ namespace PocketWasm.Samples.Games
                         b.Falls.isKinematic = true;
                 }
             Physics.SyncTransforms();
+            // All physics scenes of Unity have one gravity. Yours comes back before anything else runs. A force for each thing would do it too, but then none of them would ever sleep.
+            Vector3 yours = Physics.gravity;
+            Physics.gravity = new Vector3(0, -s.Pull, 0);
             for (int i = 0; i < steps; i++)
             {
                 foreach (Solid one in s.Solids)
@@ -285,12 +287,10 @@ namespace PocketWasm.Samples.Games
                     {
                         b.Last = b.At.transform.localPosition;
                         b.LastTurn = b.At.transform.localRotation;
-                        // A game of its own has a gravity of its own.
-                        if (!one.IsFixed && !b.Falls.IsSleeping())
-                            b.Falls.AddForce(new Vector3(0, -s.Pull, 0), ForceMode.Acceleration);
                     }
                 physics.Simulate(StepTime);
             }
+            Physics.gravity = yours;
             if (steps > 0)
                 foreach (Solid one in s.Solids)
                     Read(one);

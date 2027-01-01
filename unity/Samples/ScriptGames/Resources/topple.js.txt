@@ -92,7 +92,8 @@ const levels = [
     put('barrel', 'barrel', 0, 4.4, 0, 0.75, 1, 0.75)
     tree(0, 0)
   },
-  function castle() {
+  function castle() {                   // with something in the cellar
+    put('barrel', 'barrel', 0, 0.6, 0, 0.8, 1.2, 0.8)
     ring(4, 2.1, 0, 'stone', 'post', 0.9, 1.7, 0.9, 45)
     ring(4, 2.1, 1.7, 'wood', 'cone', 1, 1, 1, 45)
     ring(4, 1.5, 0, 'wood', 'box', 1.9, 1, 0.4)
@@ -113,7 +114,7 @@ const strong = { wood: 420, dark: 360, stone: 170, glass: 1500, barrel: 90, iron
 
 // ---- the game
 
-let turning = 0, hold = 0, pulled = 0, lastX = 0, lastY = 0, fuse = [], icons = [], bar, percent, parts = [], ends = 0
+let turning = 0, hold = 0, pulled = 0, lastX = 0, lastY = 0, fuse = [], icons = [], bar, percent, parts = [], table = [], ends = 0
 
 // What stays when you change this script. blocks: what each thing is made of that is still on the table.
 function start(level) {
@@ -129,9 +130,12 @@ function build() {
   parts = []; icons = []; fuse = []; ends = 0
   world.sky(SKY, HAZE)
   world.gravity(GRAVITY)
-  world.add('post', 0, -0.3, 0, TABLE * 2, 0.6, TABLE * 2, 'table', 0, true)
-  world.add('cone', 0, -7.6, 0, 4.4, 14, 4.4, 'pillar', 0, true)
-  world.add('post', 0, -0.95, 0, 3.4, 0.7, 3.4, 'pillar', 0, true)
+  for (const id of table) world.remove(id)
+  table = [
+    world.add('post', 0, -0.3, 0, TABLE * 2, 0.6, TABLE * 2, 'table', 0, true),
+    world.add('cone', 0, -7.6, 0, 4.4, 14, 4.4, 'pillar', 0, true),
+    world.add('post', 0, -0.95, 0, 3.4, 0.7, 3.4, 'pillar', 0, true),
+  ]
   look(0)
   parts.push(stage.text('Level ' + state.level, 0, 53, 6, '#3b4254'))
   // How much has gone. The marks are the stars.
@@ -185,6 +189,7 @@ function frame(seconds) {
     score(id)
     fell++
   }
+  for (const id of world.below(-16)) world.remove(id)
   if (fell) { show(); stage.sound(260 + gone() * 500, 420 + gone() * 900, 0.12) }
   for (let i = fuse.length - 1; i >= 0; i--) if ((fuse[i].wait -= seconds) <= 0) blast(fuse.splice(i, 1)[0].id)
 

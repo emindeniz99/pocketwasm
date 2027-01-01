@@ -215,7 +215,11 @@ namespace PocketWasm.Samples.Games
                 throw new ArgumentException("no form \"" + form + "\": one of " + string.Join(", ", forms));
             if (!Space.Stuffs.ContainsKey(material))
                 throw new ArgumentException("no material \"" + material + "\": call world.material first");
-            if (Space.Solids.Count >= MostSolids)
+            // What a script took away in this frame is still in the list.
+            int others = 0;
+            foreach (Solid one in Space.Solids)
+                others += one.IsGone ? 0 : 1;
+            if (others >= MostSolids)
                 throw new InvalidOperationException("there are " + MostSolids + " solid things already: remove some");
             var s = new Solid
             {

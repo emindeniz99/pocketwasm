@@ -33,7 +33,6 @@ sealed class Falls : IPhysics
 
     public Falls()
     {
-        world.Gravity = JVector.Zero;
         world.SolverIterations = (12, 4);
     }
 
@@ -170,9 +169,8 @@ sealed class Falls : IPhysics
         foreach (Body b in bodies.Values)
         {
             b.Before = b.In.Velocity;
-            if (b.Unity != null && !b.Unity.isKinematic && b.In.IsActive)
-                b.In.Velocity += To(b.Unity.Pull) * step;
         }
+        world.Gravity = To(Physics.gravity);
         met.Clear();
         world.Step(step, false);
         foreach (Body b in bodies.Values)
@@ -197,7 +195,7 @@ sealed class Falls : IPhysics
                 one.Unity == null || one.Unity.isKinematic ? other
                 : other.Unity == null || other.Unity.isKinematic || one.Unity.mass < other.Unity.mass ? one
                 : other;
-            float hard = (light.In.Velocity - light.Before - To(light.Unity.Pull) * step).Length() * light.Unity.mass;
+            float hard = (light.In.Velocity - light.Before - world.Gravity * step).Length() * light.Unity.mass;
             Tell(one, other, hard);
             Tell(other, one, hard);
         }

@@ -138,7 +138,6 @@ namespace UnityEngine
     {
         public object Engine; // not in Unity: what stands for it in the engine
         public bool IsAsleep;
-        public Vector3 Pull;
         public bool isKinematic { get; set; }
         public bool useGravity { get; set; } = true;
         public int solverIterations { get; set; }
@@ -152,11 +151,6 @@ namespace UnityEngine
             set { velocity = value; }
         }
         public Vector3 angularVelocity { get; set; }
-
-        public void AddForce(Vector3 force, ForceMode mode)
-        {
-            Pull = force;
-        }
 
         public void MovePosition(Vector3 position)
         {
@@ -240,6 +234,7 @@ namespace UnityEngine
     public static class Physics
     {
         public static IPhysics Outside;
+        public static Vector3 gravity = new Vector3(0, -9.81f, 0);
 
         public static void SyncTransforms() { }
     }
