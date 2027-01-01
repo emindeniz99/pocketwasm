@@ -200,8 +200,8 @@ again() {
   done
 }
 
-# One at a time: tests side by side build the same folder.
-compile() { flock "$C/dl/build.lock" dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$1\"" -o "$2" > "$2.txt" 2>&1 || { grep -m 10 error "$2.txt" | sort -u >&2; exit 1; }; }
+# One at a time: tests side by side build the same folder. -o: the compiler stays as a server, and would keep the lock.
+compile() { flock -o "$C/dl/build.lock" dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"$1\"" -o "$2" > "$2.txt" 2>&1 || { grep -m 10 error "$2.txt" | sort -u >&2; exit 1; }; }
 
 # The parts that a file needs: those without which a build of the core refuses it.
 table() {

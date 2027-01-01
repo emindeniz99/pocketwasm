@@ -151,6 +151,7 @@ if only in "components":
     open(os.path.join(folder, "public.txt"), "w").write(key[1] if key else "")
 if only == "own":
     tools = os.path.join(cache, "languages/tools")
+    subprocess.run(["bash", "-euc", ". plugins/guests/tools.sh"], check=True)  # brings them
     subprocess.run(["test/Published/made/make.sh", os.path.join(out, "tools"), "c"], check=True, stdout=subprocess.DEVNULL)
     os.environ["PATH"] += ":" + os.path.join(tools, "wit-bindgen", sorted(os.listdir(os.path.join(tools, "wit-bindgen")))[-1])
     os.environ["WASI_SDK"] = os.path.join(tools, "wasi-sdk", sorted(os.listdir(os.path.join(tools, "wasi-sdk")))[-1])
