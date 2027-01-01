@@ -17,15 +17,16 @@ namespace PocketWasm.Scripts
     /// <summary>A script that scriptc 0.6.0 compiled. While it calls a function of the game, that function cannot call it: scriptc refuses it.</summary>
     public sealed class ScriptcScript : Script
     {
-        readonly Instance wasm;
-        readonly Function allocate,
-            free;
+        readonly Inside wasm;
+        readonly Inside.Entry allocate,
+            free,
+            initialize,
+            top;
 
         // What the last function of the game gave, until the script has fetched it.
         string given = "";
         string panic;
         bool runs;
-        readonly Limits limits;
 
         /// <param name="limits">Without it, a call may take 100 million steps and the script 64 MB: scriptc takes 17 MB before the first line runs.</param>
         public ScriptcScript(Module module, Dictionary<string, Func<object[], object>> game, Limits limits = null)
@@ -60,16 +61,17 @@ namespace PocketWasm.Scripts
                     );
                 }
             }
-            this.limits = limits = limits ?? new Limits { Fuel = 100000000, Bytes = 64 << 20 };
-            wasm = new Instance(module, imports, new Store(limits));
-            allocate = wasm.Function("scriptc_alloc");
-            free = wasm.Function("scriptc_free");
-            foreach (string name in new[] { "scriptc_alloc", "scriptc_free", "_initialize", "script_init" })
-                if (
-                    wasm.Function(name).Signature.IndexOf(':')
-                    != (name.StartsWith("scriptc", StringComparison.Ordinal) ? 1 : 0)
-                )
-                    throw Strange(name + " is " + wasm.Function(name).Signature);
+            wasm = new Inside(this, module, imports, limits ?? new Limits { Fuel = 100000000, Bytes = 64 << 20 });
+            allocate = Own("scriptc_alloc", 1);
+            free = Own("scriptc_free", 1);
+            initialize = Own("_initialize", 0);
+            top = Own("script_init", 0);
+        }
+
+        Inside.Entry Own(string name, int count)
+        {
+            Inside.Entry f = wasm.Find(name) ?? throw Strange("it exports no function " + name);
+            return f.Signature.IndexOf(':') == count ? f : throw Strange(name + " is " + f.Signature);
         }
 
         public override bool WarmUp(double milliseconds = double.MaxValue)
@@ -80,10 +82,11 @@ namespace PocketWasm.Scripts
         protected override void RunTop()
         {
             bool ended = false;
+            wasm.Begin();
             try
             {
-                wasm.Call("_initialize");
-                wasm.Call("script_init");
+                initialize.Call();
+                top.Call();
                 ended = true;
             }
             finally
@@ -94,12 +97,12 @@ namespace PocketWasm.Scripts
 
         public override long MaxSteps
         {
-            get { return limits.Fuel; }
+            get { return wasm.MaxSteps; }
         }
 
         public override bool Has(string name)
         {
-            return wasm.Export(name) is Function;
+            return wasm.Find(name) != null;
         }
 
         protected override object Run(string name, object[] arguments)
@@ -108,7 +111,7 @@ namespace PocketWasm.Scripts
                 throw new InvalidOperationException("the script reached a limit or broke before: take a new one");
             if (runs)
                 throw new InvalidOperationException("a script of scriptc cannot be called while it calls the game");
-            var f = wasm.Export("script_" + name.Replace('$', '_')) as Function;
+            Inside.Entry f = wasm.Find("script_" + name.Replace('$', '_'));
             if (f == null)
                 throw new ArgumentException("the script exports no function " + name);
             int count = f.Signature.IndexOf(':') / 2 - 1;
@@ -120,6 +123,7 @@ namespace PocketWasm.Scripts
             for (int i = 0; i < count; i++)
                 bytes[i] = Utf8.Bytes(Give(i < arguments.Length ? arguments[i] : null));
             bool ended = false;
+            wasm.Begin();
             runs = true;
             try
             {
@@ -134,8 +138,11 @@ namespace PocketWasm.Scripts
                 a[2 * count] = slots;
                 a[2 * count + 1] = slots + 4;
                 f.Call(a);
-                Steps += limits.Fuel - wasm.Store.Fuel;
-                object r = Take(Utf8.Text(wasm.Memory.Read(Get(slots), Get(slots + 4))));
+                int at = Get(slots),
+                    length = Get(slots + 4);
+                if ((uint)at + (long)(uint)length <= wasm.Memory.Size)
+                    wasm.Spend(length);
+                object r = Take(Utf8.Text(wasm.Memory.Read(at, length)));
                 for (int i = 0; i <= count; i++)
                     free.Call(a[2 * i]);
                 ended = true;

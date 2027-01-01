@@ -13,9 +13,18 @@ faults = [
     ('Script.cs', '{ timers.RemoveAt(i); break; }', '{ break; }'),
     ('Script.cs', '''error = e.Message;
 				refused = name;
+				Work += 5000 + error.Length;
 				return Undefined;''', '''error = e.Message;
 				refused = name;
+				Work += 5000 + error.Length;
 				return null;'''),
+    ('Script.cs', 'Work += 5000 + error.Length;', ''),
+    ('Script.cs', 'script.Steps += most - Math.Max(0, Math.Min(most, store.Fuel));', ''),
+    ('Script.cs', 'given.Fuel - (script.Steps - begun)', 'given.Fuel'),
+    ('Script.cs', ', script.MostSteps - script.Steps)', ', long.MaxValue)'),
+    ('Script.cs', 'if (store.IsBusy) return f.Call(arguments);', ''),
+    ('Script.cs', 'script.Steps += Math.Max(0, x.Steps - before);', ''),
+    ('Script.cs', 'this.limits = new Limits', 'this.limits = limits; new Limits'),
     ('Script.cs', 'else if (!game.ContainsKey(function))', 'else if (false)'),
     ('Script.cs', 'else thrown = thrown ?? e;', 'else throw e;'),
     ('Script.cs', 'if (Unhandled != null) Unhandled(e); else thrown', 'thrown'),
@@ -29,14 +38,14 @@ faults = [
     ('JzScript.cs', '(details >> 10) & 7', '(details >> 10) & 3'),
     ('JzScript.cs', '(details & Part) != 0 ? details & 0x1FFF : Get(at - 4)', 'Get(at - 4)'),
     ('JzScript.cs', 'double.IsNaN(d) ? Box : Bits.Of(d)', 'double.IsNaN(d) ? Null : Bits.Of(d)'),
-    ('JzScript.cs', '(details & View) != 0 ? Memory', '(details & View) == 1 ? Memory'),
+    ('JzScript.cs', '(details & View) != 0;', '(details & View) == 1;'),
     ('JzScript.cs', 'Put(at - 8, b.Length);', 'Put(at - 8, 0);'),
     ('JzScript.cs', '(details & Kind) == Byte', 'true'),
     ('JzScript.cs', 'if ((uint)length > 1 << 29) throw', 'if (false) throw'),
     ('JzScript.cs', 'if (compact == null ||', 'if (true ||'),
     ('JzScript.cs', '			IsBroken |= !ended;\n#if !WASM_NO_PAUSE', '\n#if !WASM_NO_PAUSE'),
     ('JzScript.cs', 'finally { depth--; IsBroken |= !ended; }', 'finally { depth--; }'),
-    ('JzScript.cs', 'return c => 0;', 'return c => throw new WasmTrap(TrapKind.Trap, name);'),
+    ('JzScript.cs', '{ c.Spend(Way); return 0; }', '{ throw new WasmTrap(TrapKind.Trap, name); }'),
     ('Script.cs', '			started = true;\n', ''),
     ('JzScript.cs', 'catch (Exception e) when (!(e is WasmTrap)) { ended = true; throw; }', ''),
     ('JzScript.cs', 'if (arguments.Length > count) throw', 'if (false) throw'),
@@ -44,7 +53,9 @@ faults = [
     ('Script.cs', 'if (failed != null) Settled(', 'if (false) Settled('),
     ('JzScript.cs', 'if (depth == 1 && stands != null) return;', ''),
     ('JzScript.cs', 'x = drain.Begin(); promises = true;', 'return r;'),
-    ('JzScript.cs', 'x.Stop(); throw new WasmTrap(TrapKind.Limit,', 'return r; throw new WasmTrap(TrapKind.Limit,'),
+    ('Script.cs', 'x.Stop(); throw Enough();', 'return false;'),
+    ('JzScript.cs', 'wasm.Spend(steps);', ''),
+    ('JzScript.cs', ': r is byte[] bytes ? bytes.Length', ''),
     ('JzScript.cs', 'MayWait && depth == 1 && begun', 'MayWait && begun'),
     ('JzScript.cs', 'MayWait && depth == 1 && begun', 'MayWait && depth == 1'),
     ('Script.cs', 'if (r == Asked) return r; Asked = asked;', 'if (r == Asked) return r;'),

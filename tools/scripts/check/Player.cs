@@ -10,16 +10,44 @@ sealed class Player
 {
     readonly List<string> lines = new List<string>();
 
+    // What an exception costs .NET, and a module that cannot start, in steps.
+    const long Thrown = 5000,
+        Failed = 2000000;
+
+    // The steps of one call.
+    long call;
+
     // What is left for all tests together: steps, and characters of what they write. Who plays tests of strangers gives both an end.
     long steps;
     int room;
 
     sealed class Enough : Exception { }
 
+    // An answer of the game that is an error.
+    sealed class Refusal
+    {
+        public string Text;
+    }
+
+    // The script of this test, and how many of its steps are paid.
+    Script now;
+    long paid;
+
     void Spend(long more)
     {
         if ((steps -= more) < 0 || room < 0)
             throw new Enough();
+    }
+
+    // Takes what the script did since the last time, and something for C#. What it does next gets no more than the rest.
+    void Pay(long more)
+    {
+        long all = now?.Steps ?? 0,
+            took = all - paid;
+        paid = all;
+        if (now != null)
+            now.MostSteps = all + Math.Max(0, steps - took - more);
+        Spend(took + more);
     }
 
     static JsonNode Wire(object v)
@@ -106,17 +134,24 @@ sealed class Player
     }
 
     /// <summary>Plays all tests and gives the lines.</summary>
-    /// <param name="start">Makes a new script for these functions of the game.</param>
-    /// <param name="steps">The steps for all tests together. The call that goes over it runs to its end.</param>
+    /// <param name="start">Makes a new script for these functions of the game, which takes at most so many steps in one call.</param>
+    /// <param name="steps">The steps for all tests together.</param>
     /// <param name="room">The characters for all lines together.</param>
+    /// <param name="call">The steps for one call, which also a script costs that cannot be made. 0 where nobody counts.</param>
     public static string Play(
         JsonNode plan,
-        Func<Dictionary<string, Func<object[], object>>, Script> start,
+        Func<Dictionary<string, Func<object[], object>>, long, Script> start,
         long steps = long.MaxValue,
-        int room = int.MaxValue
+        int room = int.MaxValue,
+        long call = 0
     )
     {
-        var p = new Player { steps = steps, room = room };
+        var p = new Player
+        {
+            steps = steps,
+            room = room,
+            call = call,
+        };
         try
         {
             foreach (JsonNode test in plan["tests"].AsArray())
@@ -133,14 +168,21 @@ sealed class Player
         return string.Join("\n", p.lines);
     }
 
-    void Play(JsonNode plan, JsonNode test, Func<Dictionary<string, Func<object[], object>>, Script> start)
+    void Play(JsonNode plan, JsonNode test, Func<Dictionary<string, Func<object[], object>>, long, Script> start)
     {
         var asked = new Queue<object>();
         var game = new Dictionary<string, Func<object[], object>>();
         foreach (var one in test["game"].AsObject())
         {
             string name = one.Key;
-            JsonArray answers = one.Value.AsArray();
+            // Read once: a script can ask for a long one again and again.
+            var answers = new List<object>();
+            foreach (JsonNode answer in one.Value.AsArray())
+                answers.Add(
+                    answer is JsonObject o && o["error"] != null
+                        ? new Refusal { Text = (string)o["error"] }
+                        : Plain(answer)
+                );
             int count = 0,
                 id = plan["later"][name] == null ? -1 : (int)plan["later"][name];
             game[name] = a =>
@@ -155,19 +197,19 @@ sealed class Player
                 event_[0] = name;
                 a.CopyTo(event_, 1);
                 Write("game", event_);
-                JsonNode r = answers.Count == 0 ? null : answers[Math.Min(count++, answers.Count - 1)];
-                if (r is JsonObject o && o["error"] != null)
-                    throw new Exception((string)o["error"]);
-                return Plain(r);
+                object r = answers.Count == 0 ? null : answers[Math.Min(count++, answers.Count - 1)];
+                return r is Refusal no ? throw new Exception(no.Text) : r;
             };
         }
-        Script script = null,
-            made = null;
-        long before = 0,
-            stopped = 0;
+        // now is there from the start, this one when its top ran to its end.
+        Script script = null;
+        now = null;
+        paid = 0;
         double clock = (double)plan["clock"];
         void Try(Func<object> act)
         {
+            long before = now?.Steps ?? 0,
+                more = 1000;
             try
             {
                 object r = act();
@@ -177,31 +219,31 @@ sealed class Player
             {
                 Write("throws", e.Name, e.Message);
                 Where(e.Place);
+                more = Thrown;
             }
             catch (WasmTrap e)
             {
                 Write("breaks", e.Kind.ToString(), e.Message);
                 Where(script?.Place);
-                // Nobody counted the steps of the call that ended here, nor those of the question for its place.
-                stopped = 2 * (made?.MaxSteps ?? 0);
+                // A script that could not be made says nothing of its steps: it pays for all that it could have.
+                more = now == null ? Failed + Math.Min(call, steps) : Thrown;
             }
             catch (InvalidOperationException e)
             {
                 Write("breaks", "Stopped", e.Message);
+                more = Thrown;
             }
-            long took = (script?.Steps ?? 0) - before;
+            long took = (now?.Steps ?? 0) - before;
             if (took != 0)
                 Write("steps", (double)took);
-            before += took;
-            // And something for C#, also where no script runs.
-            Spend(took + stopped + 1000);
-            stopped = 0;
+            Pay(more);
         }
         Spend(100000);
         Write("test", (string)test["name"]);
         Try(() =>
         {
-            Script one = made = start(game);
+            Script one = now = start(game, Math.Min(call, steps));
+            Pay(one.StepsToMake);
             one.Log = (level, line) => Write("log", level, line);
             one.Unhandled = e =>
             {
@@ -219,6 +261,8 @@ sealed class Player
             Write("step");
             if (script == null)
                 break;
+            // Also one that does nothing.
+            Pay(100);
             if (step["call"] != null)
             {
                 var a = new List<object>();
@@ -232,7 +276,7 @@ sealed class Player
                     double end = script.Time + (double)step["wait"];
                     while (script.Time < end)
                     {
-                        Spend(1000);
+                        Pay(1000);
                         script.Advance(Math.Min(1000, end - script.Time));
                     }
                     return null;

@@ -1,4 +1,6 @@
 // What a public address needs, tried on the Worker of samples/server/worker.
+import { hidden } from './hidden.mjs'
+
 // Asks until the Worker says no: '' when that comes after as many as it allows. wrangler counts by the minutes of the clock, and when one of them ends in between it allows up to twice as many.
 export async function until(most, ask) {
   for (let i = 0; i <= 2 * most; i++) { const { status } = await ask(); if (status !== 200) return status === 429 && i >= most ? '' : `${status} after ${i}` }
@@ -43,9 +45,9 @@ export default async function ({ is, post, ask, all, home, most }) {
     ['a thousand tests', tests(1000)], ['a wait of a million years', tests(1, { tests: [{ name: 'x', game: { coins: [7] }, steps: [{ wait: 3e16 }] }] })],
     ['a hundred tests that never end', tests(1, { tests: Array(100).fill({ name: 'x', game: { coins: [7] }, steps: [{ call: 'visit', with: ['forever'] }] }) })],
   ]) { const t = performance.now(), got = await ask(question), ms = performance.now() - t; is(`${what} have an end`, got.includes('all tests together take too many steps') && ms < 3000, `${ms.toFixed(0)} ms ${got.slice(-200)}`) }
-  { // hides.wat of this folder.
-    const t = performance.now(), got = JSON.parse(await ask({ event: 'AGFzbQEAAAABCgJgAX8Bf2AAAXwDAwIAAQcVAglfX2p6X2Jhc2UAAAV2aXNpdAABCiYCGAEBf0Hg3CohAQNAIAFBAWsiAQ0AC0EACwsARAAAAAAAAPA/CwAWBG5hbWUCBgEAAQEBbgMHAQABAAJvbg==', tests: { clock: 0, later: {}, tests: [{ name: 'x', game: {}, steps: Array(2000).fill({ call: 'visit', with: [] }) }] } })), ms = performance.now() - t
-    is('steps that a module hides are counted too', got.lines?.includes('take too many steps') && ms < 3000, `${ms.toFixed(0)} ms ${JSON.stringify(got).slice(-200)}`)
+  for (const { name, event, tests, end } of hidden) {
+    const t = performance.now(), got = await ask({ event, tests }), ms = performance.now() - t
+    is(`work that no step of the script does has an end: ${name}`, ms < 3000 && !got.startsWith('{"wrong"') && (!end || end.test(got)), `${ms.toFixed(0)} ms ${got.slice(-200)}`)
   }
   { const got = await ask(tests(1, { tests: Array(3).fill({ name: 'x', game: { coins: [7] }, steps: [{ call: 'visit', with: ['prints'] }] }) })); is('tests that write without an end', got.length < 1e5 && got.includes('all tests together write too much'), got.length + got.slice(-200)) }
 
