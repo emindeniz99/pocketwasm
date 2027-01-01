@@ -32,6 +32,7 @@ sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
 from twice import twice  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
+cache.mkdir(parents=True, exist_ok=True)
 # Where cargo put wasm-tools, as in Attack/common.sh.
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 dotnet = Path(os.path.realpath(subprocess.run(["which", "dotnet"], check=True, capture_output=True, text=True).stdout.strip())).parent

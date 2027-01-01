@@ -23,7 +23,8 @@ page.setDefaultTimeout(10000)
 let right = 0, wrong = 0
 const is = (what, good, got) => { if (good) right++; else { wrong++; console.log(`WRONG ${what}: ${String(got).slice(0, 600)}`) } }
 const text = (id) => page.innerText('#' + id), has = async (what, id, ...parts) => { const t = await text(id); is(what, parts.every(p => t.includes(p)), t) }
-const until = (id, part) => page.waitForFunction(([id, part]) => document.getElementById(id).innerText.includes(part), [id, part]).catch(async e => is(`waits for ${part}`, false, await text(id)))
+// What is hidden still has its text of before.
+const until = (id, part) => page.waitForFunction(([id, part]) => !document.getElementById(id).hidden && document.getElementById(id).innerText.includes(part), [id, part]).catch(async e => is(`waits for ${part}`, false, await text(id)))
 const checked = async () => { await page.click('#check'); await page.waitForFunction(() => document.getElementById('checked').dataset.passed); return text('checked') }
 // The list of calls is behind a fold for a template.
 const pick = async (name, id) => { await page.selectOption('#template', name); await page.waitForSelector(id); await page.click('#inside > summary') }
@@ -45,6 +46,8 @@ await page.click('#shop'); await until('dialog', 'buy 50 gem'); await page.click
 await has('has bought', 'player', '50 gems, 1 skin'); is('no offer any more', !await page.isVisible('#shop'), 'there')
 await has('what it costs', 'price', 'steps so far', '20,000,000')
 await page.click('#again'); await until('shop', '400 coins'); await page.click('text="+1 h"'); await page.waitForFunction(() => document.getElementById('shop').hidden); await until('log', '"price":300')
+// Somebody who is faster than the beginning: the hour passes after it.
+await page.evaluate(() => { document.getElementById('again').click(); document.querySelector('[data-time="3600000"]').click() }); await until('log', '01:00:00  hideOffer'); await has('an hour that somebody presses at once', 'log', '00:00:00  start gives true', '"price":300')
 
 is('the check passes', await checked() === 'Passed', await text('result')); await has('where', 'result', '3 tests give what they should, in our engine and in this browser')
 if (process.env.SCREENSHOT) { await page.click('#again'); await until('shop', '400 coins'); await page.click('#shop'); await until('dialog', 'buy 50 gem'); await page.screenshot({ path: process.env.SCREENSHOT, fullPage: true }) }

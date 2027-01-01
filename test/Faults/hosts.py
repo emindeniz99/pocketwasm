@@ -15,6 +15,7 @@ project = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
+cache.mkdir(parents=True, exist_ok=True)
 built, work, words = cache / "languages/out", cache / "languages/work", project / "test/Languages/programs"
 
 

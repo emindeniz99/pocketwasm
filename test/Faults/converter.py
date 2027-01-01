@@ -23,6 +23,7 @@ project = here.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find, replace  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
+cache.mkdir(parents=True, exist_ok=True)
 os.environ["PATH"] += ":%s" % (Path.home() / ".cache/tools/cargo/bin")
 sdk = Path(os.path.realpath(shutil.which("dotnet"))).parent
 csc = sorted(sdk.glob("sdk/*/Roslyn/bincore/csc.dll"))[-1]

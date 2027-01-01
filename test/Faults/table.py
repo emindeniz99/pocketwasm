@@ -41,6 +41,7 @@ if len(sys.argv) < 2 or sys.argv[1] not in GROUPS:
 group = sys.argv[1]
 sources, lists, parts = GROUPS[group]
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
+cache.mkdir(parents=True, exist_ok=True)
 home = cache / "table"
 home.mkdir(parents=True, exist_ok=True)
 results = home / (group + ".jsonl")

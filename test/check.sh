@@ -127,7 +127,7 @@ if part languages; then
   # Programs that others published. The database in a file wants the wasi-sdk that languages brought.
   start ready "$here/../samples/ready/run.sh"; AFTER=languages start sqlite "$here/../samples/sqlite/run.sh"
   AFTER=languages start published "$here/Published/run.sh"
-  start write-component python3 "$here/Pages/pages.py" own
+  AFTER=languages start write-component python3 "$here/Pages/pages.py" own
   AFTER=languages start language-components "$here/LanguageComponents/run.sh"
   # What a server can bring to a game with Tiny, in the languages that are built here.
   AFTER=languages start later env HAVE=1 "$here/Later/run.sh"
