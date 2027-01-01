@@ -217,6 +217,7 @@ static class Program
                 ServerFails,
                 Moves,
                 MovesEnd,
+                ManyMoves,
                 Clips,
                 Files,
             }
@@ -1075,6 +1076,73 @@ windows.show(w, 'list/0', false)
         {
             Has("an ease that is none", e.Message, "ease");
         }
+    }
+
+    // Each round of a movement begins all of its steps anew, while the script does nothing and no limit of it counts. 200 movements of 200 steps held such a frame for 13 seconds.
+    static void ManyMoves()
+    {
+        New(
+            Hear
+                + @"
+const w = windows.open('w')
+windows.rows(w, 'list', ['text'], Array(20).fill('a'))
+globalThis.add = (row, count, times) => windows.move(w, Array.from({ length: count }, (_, i) => ({ part: 'list/' + row + '/text', x: i, size: 1, turn: 1, alpha: 1, seconds: 0.05, together: true })), times)",
+            "quickjs.wasm",
+            WithRows()
+        );
+        ScriptHost host = Host();
+        // What Unity is asked in a second of frames.
+        long work()
+        {
+            long before = UnityEngine.Object.Compared;
+            Frames(20);
+            return UnityEngine.Object.Compared - before;
+        }
+        long none = work();
+        for (int row = 0; row < 5; row++)
+            host.Call("add", row, 100, 0);
+        long half = work() - none;
+        for (int row = 5; row < 9; row++)
+            host.Call("add", row, 100, 0);
+        host.Call("add", 9, 99, 0);
+        long all = work() - none;
+        Is("twice the steps are twice the work, by " + (double)all / half, all < half * 2.1, true);
+        Is("and a step is little work in a frame, by " + all / 20 / 1000, all / 20 / 1000 < 20, true);
+        Lines();
+        string tried(int row, int count)
+        {
+            try
+            {
+                host.Call("add", row, count, 1);
+                return "taken";
+            }
+            catch (ScriptError e)
+            {
+                return e.Message;
+            }
+        }
+        Is("the last step that there is room for", tried(10, 1), "taken");
+        Has("one more", tried(11, 1), "1001 steps move at the same time, and 1000 are the most");
+        Frames(2);
+        Is("a step that is over makes room, and the others go on", tried(11, 1) + Lines(), "taken");
+        // At once, and so there is room for the next ones in the same frame.
+        host.Run(
+            "windows.close(1); const v = windows.open('w'); for (let i = 0; i < 20; i++) windows.move(v, Array(200).fill({ x: i }))",
+            "at once"
+        );
+        Is("what takes no time needs no room", Lines(), "");
+
+        GameObject two = Prefab("two", "text", "box");
+        List<WindowParts.Part> parts = two.GetComponent<WindowParts>().Parts;
+        parts[1].Object = parts[0].Object;
+        New(
+            Hear
+                + "const w = windows.open('two')\nwindows.move(w, [{ part: 'text', x: 50, seconds: 9 }])\nwindows.move(w, [{ part: 'box', x: 7 }])",
+            "quickjs.wasm",
+            two
+        );
+        Frames(3);
+        Is("an object with two names is moved by one of them", Place("two/text") + Lines(), "7 01 opened 0");
     }
 
     static void MovesEnd()

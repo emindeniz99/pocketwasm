@@ -38,6 +38,7 @@ namespace PocketWasm.Samples
             public float HomeTurn;
             public bool HasHome;
             public CanvasGroup? Group;
+            public readonly Act?[] Movers = new Act?[5]; // the step that has each value now
 
             // Of a list.
             public WindowParts? Row;
@@ -70,9 +71,15 @@ namespace PocketWasm.Samples
             {
                 Root = from.gameObject;
                 Whole = new Part(Root);
+                // An object with two names is one part, for two movements shall not pull at it.
+                var all = new Dictionary<GameObject, Part> { { Root, Whole } };
                 foreach (WindowParts.Part p in from.Parts)
                     if (p.Object != null && !Known.ContainsKey(p.Name))
-                        Known.Add(p.Name, new Part(p.Object));
+                    {
+                        if (!all.TryGetValue(p.Object, out Part? part))
+                            all.Add(p.Object, part = new Part(p.Object));
+                        Known.Add(p.Name, part);
+                    }
             }
         }
 

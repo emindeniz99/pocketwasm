@@ -56,8 +56,12 @@ namespace UnityEngine
         // What was destroyed is null, as in Unity.
         bool isGone;
 
+        // How often two were compared, for tests that count the work of a frame.
+        public static long Compared;
+
         public static bool operator ==(Object a, Object b)
         {
+            Compared++;
             return ReferenceEquals(a, b)
                 || (ReferenceEquals(a, null) || a.isGone) && (ReferenceEquals(b, null) || b.isGone);
         }

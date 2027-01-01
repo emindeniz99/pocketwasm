@@ -171,7 +171,8 @@ The sample *Event demo* is a home screen with three events. [The page to try Poc
 
 ## Limits
 
-- **20 windows** that are open or wait, **200 rows** in a list, 200 steps in one call.
+- **20 windows** that are open or wait, **200 rows** in a list.
+- **1,000 steps** in all movements that go on at the same time, 200 in one call, and 200 movements. One more is an error in the script, and what moves already goes on. A step that is done makes room when its whole movement is over. That is a list of 200 rows with five steps each: each step costs time in each frame, also while the script does nothing.
 - **A download** has 5 minutes, 30 seconds for its first byte, and 64 MB. It goes to your address only and follows no redirect. Each number is a field of `Windows`.
 - **One script for each `Windows` object.** Two that run at the same time cannot both have the same file open: Unity allows it once.
 - **Not here:** a camera, physics, lists of thousands of rows, a language for layouts. Put them into C# of your game with a method for scripts, such as `game.showMap()`, before the release. A long list is better in pages: 50 rows and a button for more.

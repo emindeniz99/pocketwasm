@@ -46,7 +46,8 @@ namespace PocketWasm.Samples
     // Movement of windows: told once, and C# does the rest.
     public sealed partial class Windows
     {
-        const int MostSteps = 200,
+        const int MostSteps = 200, // in one call
+            MostStepsNow = 1000, // in all movements that go on, for each takes its time in each frame
             MostPlays = 200,
             // What a step can change.
             ToX = 0,
@@ -61,11 +62,12 @@ namespace PocketWasm.Samples
             public Part Part = null!;
             public Part? To;
             public Step Step;
+            public int Call; // a newer one has a larger number
             public float Start,
                 Length;
             public bool HasBegun;
             public readonly Tween?[] Values = new Tween?[5];
-            public bool[] IsOut = null!; // the step says nothing of it, or a newer call has it now
+            public bool[] Says = null!; // whether the step changes it
         }
 
         // The steps of one call, or a clip.
@@ -82,6 +84,7 @@ namespace PocketWasm.Samples
         }
 
         readonly List<Playing> plays = new List<Playing>();
+        int lastCall;
 
         /// <summary>Moves parts, one step after the other, and the script goes on at once. times: how often, and 0 is until the window closes.</summary>
         public void Move(int window, Step[] steps, int times = 1)
@@ -106,7 +109,14 @@ namespace PocketWasm.Samples
                 DropOver();
             if (plays.Count >= MostPlays)
                 throw new InvalidOperationException(MostPlays + " movements go on already");
+            if (StepsNow() + steps.Length > MostStepsNow)
+                DropOver();
+            if (StepsNow() + steps.Length > MostStepsNow)
+                throw new InvalidOperationException(
+                    StepsNow() + steps.Length + " steps move at the same time, and " + MostStepsNow + " are the most"
+                );
             var p = new Playing { Window = w, Times = Math.Max(0, times) };
+            lastCall++;
             float before = 0; // where the step before begins
             foreach (Step s in steps)
             {
@@ -118,15 +128,16 @@ namespace PocketWasm.Samples
                         Part = Moving(window, s.Part),
                         To = s.To == null ? null : Moving(window, s.To),
                         Step = s,
+                        Call = lastCall,
                         Start = start,
                         Length = length,
-                        IsOut = new[]
+                        Says = new[]
                         {
-                            s.X == null && s.Y == null && s.To == null,
-                            s.X == null && s.Y == null && s.To == null,
-                            s.Size == null,
-                            s.Turn == null,
-                            s.Alpha == null,
+                            s.X != null || s.Y != null || s.To != null,
+                            s.X != null || s.Y != null || s.To != null,
+                            s.Size != null,
+                            s.Turn != null,
+                            s.Alpha != null,
                         },
                     }
                 );
@@ -142,6 +153,14 @@ namespace PocketWasm.Samples
             // What takes no time is done before the window is drawn.
             Go(p, 0);
             return p;
+        }
+
+        int StepsNow()
+        {
+            int count = 0;
+            foreach (Playing p in plays)
+                count += p.Acts.Count;
+            return count;
         }
 
         Part Moving(int window, string? name)
@@ -216,12 +235,24 @@ namespace PocketWasm.Samples
         static bool IsOver(Playing p)
         {
             if (p.Animator == null)
-                return p.Times == 1
-                    ? p.Clock >= p.End
-                    : p.Times == 0 && p.Acts.TrueForAll(a => Array.TrueForAll(a.IsOut, isOut => isOut));
+                return p.Times == 1 ? p.Clock >= p.End : p.Times == 0 && p.Acts.TrueForAll(HasNothing);
             // The clip begins one frame after Play. One that goes round is over after its first time.
             AnimatorStateInfo now = p.Animator.GetCurrentAnimatorStateInfo(0);
             return p.Clock > 0.1f && (!now.IsName(p.Clip) || now.normalizedTime >= 1);
+        }
+
+        static bool HasNothing(Act a)
+        {
+            for (int what = ToX; what <= ToAlpha; what++)
+                if (MayHave(a, what))
+                    return false;
+            return true;
+        }
+
+        // The newest call has a part: two that pull at it would make it tremble. An older one that goes round does not get it back.
+        static bool MayHave(Act a, int what)
+        {
+            return a.Says[what] && !(a.Part.Movers[what] is Act now && now.Call > a.Call);
         }
 
         void Go(Playing p, float seconds)
@@ -234,7 +265,7 @@ namespace PocketWasm.Samples
                 if (p.Clock >= a.Start && a.Part.Object != null)
                 {
                     if (!a.HasBegun)
-                        Begin(p, a);
+                        Begin(a);
                     Set(a, p.Clock - a.Start);
                 }
             if (p.Times == 1 || p.Clock < p.End || p.Acts.Count == 0)
@@ -246,7 +277,7 @@ namespace PocketWasm.Samples
         }
 
         // From where the part is now.
-        void Begin(Playing p, Act a)
+        static void Begin(Act a)
         {
             a.HasBegun = true;
             Part part = a.Part;
@@ -270,13 +301,13 @@ namespace PocketWasm.Samples
                 x = at.x + there.x - here.x + (float)(s.X ?? 0);
                 y = at.y + there.y - here.y + (float)(s.Y ?? 0);
             }
-            Take(p, a, ToX, at.x, x);
-            Take(p, a, ToY, at.y, y);
+            Take(a, ToX, at.x, x);
+            Take(a, ToY, at.y, y);
             float whole = part.HomeSize.x == 0 ? 1 : part.HomeSize.x;
-            Take(p, a, ToSize, its.localScale.x / whole, (float)(s.Size ?? 0));
+            Take(a, ToSize, its.localScale.x / whole, (float)(s.Size ?? 0));
             // An angle comes back from Unity as 0 to 360.
             float turned = its.localEulerAngles.z - part.HomeTurn;
-            Take(p, a, ToTurn, turned - (float)Math.Round(turned / 360) * 360, (float)(s.Turn ?? 0));
+            Take(a, ToTurn, turned - (float)Math.Round(turned / 360) * 360, (float)(s.Turn ?? 0));
             if (s.Alpha == null)
                 return;
             if (part.Group == null)
@@ -284,25 +315,16 @@ namespace PocketWasm.Samples
                     part.Object.GetComponent<CanvasGroup>() is CanvasGroup g && g != null
                         ? g
                         : part.Object.AddComponent<CanvasGroup>();
-            Take(p, a, ToAlpha, part.Group.alpha, (float)s.Alpha);
+            Take(a, ToAlpha, part.Group.alpha, (float)s.Alpha);
         }
 
-        // The newest call has a part: two that pull at it would make it tremble. An older one that goes round does not get it back.
-        void Take(Playing p, Act a, int what, float from, float to)
+        static void Take(Act a, int what, float from, float to)
         {
-            if (a.IsOut[what])
+            if (!MayHave(a, what))
                 return;
-            foreach (Playing other in plays)
-            {
-                foreach (Act b in other.Acts)
-                    if (b != a && b.Part.Object == a.Part.Object)
-                    {
-                        b.Values[what] = null;
-                        b.IsOut[what] |= other != p;
-                    }
-                if (other == p)
-                    break;
-            }
+            if (a.Part.Movers[what] is Act before)
+                before.Values[what] = null;
+            a.Part.Movers[what] = a;
             a.Values[what] = new Tween
             {
                 From = from,
