@@ -10,11 +10,11 @@ work="$(mktemp -d "$BENCH/build/package.XXXX")"; dll="$work/dll"; mkdir -p "$dll
 "$here/stage.sh" "$work/package"; "$here/Check/make.sh" "$work/modules"
 # shellcheck disable=SC2046 # one argument per file
 csc "$dll" -target:library "-define:$ticks" "-out:$dll/PocketWasm.dll" $(sources "$work/package/Runtime")
-csc "$dll" -target:library "-out:$dll/UnityEngine.CoreModule.dll" "$here/Check/UnityStub.cs"
+csc "$dll" -target:library -define:UNITY_2022_3_OR_NEWER "-out:$dll/UnityEngine.CoreModule.dll" "$here/Check/UnityStub.cs"
 echo '[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("app")]' > "$work/friend.cs"
 # shellcheck disable=SC2046 # one argument per file
 csc "$dll" -target:library "-define:$ticks" "-out:$dll/PocketWasm.Unity.dll" "$work/friend.cs" $(sources "$work/package/Components")
-{ echo "-define:WASM_SAMPLE_UI;WASM_SAMPLE_TMP;WASM_SAMPLE_BUNDLES;$ticks"; generator; echo "$here/Check/Program.cs"; sources "$work/package/Editor"; sources "$work/package/Samples~" | grep -v -e /Checks.cs -e /OpenDoor/OpenDoor.cs -e /Windows/Tween.cs; } > "$work/app.rsp"
+{ echo "-define:UNITY_2022_3_OR_NEWER;WASM_SAMPLE_UI;WASM_SAMPLE_TMP;WASM_SAMPLE_BUNDLES;$ticks"; generator; echo "$here/Check/Program.cs"; sources "$work/package/Editor"; sources "$work/package/Samples~" | grep -v -e /Checks.cs -e /OpenDoor/OpenDoor.cs -e /Windows/Tween.cs; } > "$work/app.rsp"
 code=0
 for level in "$@"; do
   app="$(il2cpp "package-$level" "$dll" "@$work/app.rsp" "$level")"; mkdir "$work/run-$level"

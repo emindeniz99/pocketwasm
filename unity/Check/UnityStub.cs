@@ -1139,6 +1139,7 @@ namespace UnityEngine
         public static int vSyncCount = 1;
     }
 
+#if UNITY_2022_3_OR_NEWER
     public struct RefreshRate
     {
         public double value;
@@ -1148,6 +1149,12 @@ namespace UnityEngine
     {
         public RefreshRate refreshRateRatio;
     }
+#else
+    public struct Resolution
+    {
+        public int refreshRate;
+    }
+#endif
 
     public static partial class Application
     {
@@ -1325,7 +1332,12 @@ namespace UnityEngine
         public static T GetBuiltinResource<T>(string path)
             where T : Object, new()
         {
-            return path == "LegacyRuntime.ttf" || path == "Cube.fbx" ? new T() : throw new ArgumentException(path);
+#if UNITY_2022_3_OR_NEWER
+            const string font = "LegacyRuntime.ttf";
+#else
+            const string font = "Arial.ttf";
+#endif
+            return path == font || path == "Cube.fbx" ? new T() : throw new ArgumentException(path);
         }
 
         public static T Load<T>(string path)
@@ -2377,6 +2389,22 @@ namespace UnityEditor
         public virtual void OnInspectorGUI() { }
     }
 
+    public class AssetImporter
+    {
+        sealed class OfAnotherPackage : AssetImporters.ScriptedImporter
+        {
+            public override void OnImportAsset(AssetImporters.AssetImportContext ctx) { }
+        }
+
+        // A file that no importer takes has one all the same, Unity's own.
+        public static AssetImporter GetAtPath(string path)
+        {
+            return AssetDatabase.Defaults.ContainsKey(Path.GetExtension(path))
+                ? new OfAnotherPackage()
+                : new AssetImporter();
+        }
+    }
+
     public static class AssetDatabase
     {
         public static readonly Dictionary<string, string> Known = new Dictionary<string, string>();
@@ -2415,10 +2443,12 @@ namespace UnityEditor
             return Overrides.TryGetValue(path, out Type one) ? one : null;
         }
 
+#if UNITY_2022_3_OR_NEWER
         public static Type GetDefaultImporter(string path)
         {
             return Defaults.TryGetValue(Path.GetExtension(path), out Type one) ? one : null;
         }
+#endif
 
         // Unity imports the file again, and says so.
         public static void SetImporterOverride<T>(string path)
@@ -2704,7 +2734,7 @@ namespace UnityEditor.AssetImporters
         public ScriptedImporterAttribute(int version, string[] exts, string[] overrideExts) { }
     }
 
-    public abstract class ScriptedImporter
+    public abstract class ScriptedImporter : AssetImporter
     {
         public abstract void OnImportAsset(AssetImportContext ctx);
     }
