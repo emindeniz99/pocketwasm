@@ -62,6 +62,11 @@ try {
   }
   is('the rules are those of the Worker', fs.readFileSync(path.join(sample, 'example/rules.lua'), 'utf8') === fs.readFileSync(path.join(sample, '../worker/rules.lua'), 'utf8'))
 
+  { // A module that is none of ours: load has to say so, and not wait for ever.
+    fs.mkdirSync(path.join(work, 'empty')); fs.writeFileSync(path.join(work, 'empty/engine.wasm'), Buffer.from('0061736d01000000', 'hex'))
+    const r = java(homes[0], [path.join(work, 'empty'), ...jars], 'Hostile'); is('a wrong engine.wasm ends the start', r.status === 1 && r.stderr.includes('the engine does not start'), r.stdout + r.stderr)
+  }
+
   for (const home of homes) {
     const before = [right, wrong], version = spawnSync(tool(home, 'java'), ['-version'], { encoding: 'utf8' }).stderr.match(/version "([^"]+)"/)?.[1]
     play('game in Java', home, jars, 1, 'door')

@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""java.py DOOR [-name TEXT]: plants the mistakes of faults-java.txt in copies of samples/server/java and looks whether Hostile.java or the cases notice them. Ends with 1 when one gets through.
+"""java.py DOOR [-name TEXT]: plants the mistakes of faults-java.txt, or those whose name has TEXT, in copies of samples/server/java and looks whether Hostile.java or the cases notice them. Ends with 1 when one gets through.
 
 DOOR is the folder that GAME=tools/server/Door.cs tools/server/build.sh made. ASK and NET, two folders of tools/server/test/net.mjs: java.mjs leaves them when KEEP names a folder. Needs Maven and a JDK. Half a minute for each. plant.py does the same for the core.
 """
 import filecmp
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -23,11 +24,11 @@ def notices(folder, source):
     shutil.rmtree(made, ignore_errors=True)
     subprocess.run(["javac", "-encoding", "UTF-8", "-cp", folder / "lib/*", "-d", made, *source.glob("*.java"), *tests.rglob("*.java")], check=True)
     shutil.copy(door / "engine.wasm", made)
-    java = ["java", "-Xmx900m", "-cp", "%s:%s/lib/*" % (made, folder)]
+    java = ["java", "-Xmx900m", "-Dfirst=true", "-cp", "%s:%s/lib/*" % (made, folder)]
     for program in (["Hostile"], ["pocketwasm.Cases", kept / "ask", folder / "to", "1", "door"]):
         (folder / "to").mkdir(exist_ok=True)
         try:
-            r = subprocess.run([*java, *program], capture_output=True, text=True, timeout=400)
+            r = subprocess.run([*java, *program], capture_output=True, text=True, timeout=900)
         except subprocess.TimeoutExpired:
             return "no end"
         if r.returncode:
@@ -43,7 +44,7 @@ with tempfile.TemporaryDirectory() as temp:
         sys.exit("without a mistake the tests fail already: " + clean)
     for block in (project / "test/Faults/faults-java.txt").read_text(encoding="utf-8").split("\n\n")[1:]:
         name, file, old, new = (block.strip("\n") + "\n").split("\n")[:4]
-        if only not in name:
+        if not re.search(only, name):
             continue
         source = folder / "source"
         shutil.rmtree(source, ignore_errors=True)
@@ -51,7 +52,7 @@ with tempfile.TemporaryDirectory() as temp:
         text = (source / file).read_text(encoding="utf-8")
         if text.count(old[2:]) != 1:
             sys.exit("%s: the text is there %d times" % (name, text.count(old[2:])))
-        text = text.replace(old[2:], new[2:]).replace("static final Members NONE", "static final Map<Members, Object> FIRST = new ConcurrentHashMap<>();\n    static final Members NONE").replace("FIRST.compute", "Members.FIRST.compute")
+        text = text.replace(old[2:], new[2:]).replace("static final Members NONE", "static final Map<Members, Object> FIRST = new java.util.concurrent.ConcurrentHashMap<>();\n    static final Members NONE").replace("FIRST.compute", "Members.FIRST.compute")
         (source / file).write_text(text, encoding="utf-8")
         seen = notices(folder, source)
         through += not seen

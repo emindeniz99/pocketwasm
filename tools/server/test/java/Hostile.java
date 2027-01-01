@@ -6,7 +6,7 @@ import java.util.concurrent.atomic.*;
 import pocketwasm.PocketWasm;
 import pocketwasm.PocketWasm.*;
 
-/** What strangers and mistakes try with PocketWasm.java. */
+/** What strangers and mistakes try with PocketWasm.java. -Dfirst=true: ends at the first thing that is wrong, for test/Faults/java.py. */
 class Hostile {
   static int right, wrong;
 
@@ -15,6 +15,7 @@ class Hostile {
     else {
       wrong++;
       System.out.println("WRONG " + what + ": " + got);
+      if (Boolean.getBoolean("first")) Runtime.getRuntime().halt(1);
     }
   }
 
@@ -38,6 +39,7 @@ class Hostile {
     boolean not(boolean b);
     List<Object> list(List<Object> all);
     Map<String, Object> names(Map<String, Object> all);
+    String many(int n);
     void breaks();
   }
 
@@ -63,6 +65,7 @@ class Hostile {
     public boolean not(boolean b) { return !b; }
     public List<Object> list(List<Object> all) { last = all; return all; }
     public Map<String, Object> names(Map<String, Object> all) { last = all; return all; }
+    public String many(int n) { return "ğ".repeat(n); }
     public void breaks() { at.run(); }
     public String secret() { return "the password"; }
   }
@@ -150,6 +153,7 @@ class Hostile {
       is("name, line, calls and prints of a mistake", e != null && e.line == 4 && e.script.equals("rules.lua") && e.limit == null && e.getMessage().startsWith("rules.lua:4: attempt to index a nil value") && !e.getMessage().contains("stack") && e.calls.startsWith("stack traceback:") && e.prints.equals(List.of("1")), got); }
     { Object got = of(() -> engine.run(new Script("a.b+c$.js", "1;\n\nnull.x")));  is("a name with signs of a pattern", got instanceof ScriptException && ((ScriptException) got).line == 3, got); }
     { Object got = of(() -> engine.run(js("throw new Error('a\\nb')"))); is("an error of two lines stays whole", got instanceof ScriptException && ((ScriptException) got).getMessage().equals("x.js:1:16: Error: a\nb") || got instanceof ScriptException && ((ScriptException) got).getMessage().endsWith("Error: a\nb"), got); }
+    { Object got = of(() -> engine.run(lua("error('open until 12:30', 0)"))); is("a number in a message is no line", got instanceof ScriptException && ((ScriptException) got).line == 0 && ((ScriptException) got).getMessage().equals("open until 12:30"), got); }
     is("a script without a language", of(() -> new Script("x.py", "")) instanceof IllegalArgumentException, "");
 
     // What goes over and comes back.
@@ -162,6 +166,7 @@ class Hostile {
     { Object got = of(() -> engine.run(js("function f(x) { return game.same(x) }").call("f", Arrays.asList(1, 2.5, null, true, "a", List.of(), Map.of("a b", new int[] {1, 2}))), ada).value); is("lists and names", Arrays.asList(1L, 2.5, null, true, "a", List.of(), Map.of("a b", List.of(1L, 2L))).equals(got), got); }
     { Object got = of(() -> engine.run(js("game.list([1, 'a']).length + Object.keys(game.names({ x: 1, y: 2 })).join()"), ada).text); is("a list and a Map as parameters", "2x,y".equals(got), got); }
     { Object got = of(() -> engine.run(js("game.text('x'.repeat(100000)).length + game.text('👑'.repeat(20000)).length"), ada).whole()); is("more than the room for one answer", Long.valueOf(140000).equals(got), got); }
+    for (int n : new int[] {32766, 32767, 32768, 200000}) { Object got = of(() -> engine.run(js("const s = game.many(" + n + "); s === 'ğ'.repeat(" + n + ")").limits(100_000_000, 32), new Player("Ada", 1)).value); is("an answer that is longer than the room for it", Boolean.TRUE.equals(got), n + " " + got); }
     { Object got = of(() -> engine.run(js("game.text('x'.repeat(2e6)).length"), ada)); is("a value of 2 MB is refused", got instanceof ScriptException, got); }
     for (String[] one : new String[][] {{"game.buy('x')", "buy: argument 2 is missing, it should be a whole number from -2147483648 to 2147483647"}, {"game.buy(1, 1)", "buy: argument 1 should be a text and is a whole number"}, {"game.buy('x', 1.5)", "buy: argument 2 should be a whole number from -2147483648 to 2147483647 and is a number"}, {"game.list({ a: 1 })", "list: argument 1 should be a list"}, {"game.buy('horse', 500)", "not enough gold for horse"}})
     { Object got = of(() -> engine.run(js("try { " + one[0] + " } catch (e) { e.message }"), ada).text); is("the message of " + one[0], one[1].equals(got), got); }

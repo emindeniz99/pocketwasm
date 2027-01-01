@@ -7,8 +7,8 @@ PocketWasm.java
 
 an interrupt reaches the one who comes next
 PocketWasm.java
-< synchronized (job) { job.isOver = true; if (!isClosed) Thread.interrupted(); }
-> synchronized (job) { job.isOver = true; }
+< if (thread != null && !isOver) thread.interrupt();
+> if (thread != null) thread.interrupt();
 
 an engine that broke answers again
 PocketWasm.java
@@ -42,8 +42,8 @@ PocketWasm.java
 
 each script has all steps
 PocketWasm.java
-< s.steps = steps;
-> 
+< q.put("steps", steps);
+> q.put("steps", 20_000_000);
 
 the line is that of the first number in the message
 PocketWasm.java
@@ -60,11 +60,6 @@ PocketWasm.java
 <       memory.write(0, startedMemory);
 > 
 
-a small stack
-PocketWasm.java
-< STACK = 16 << 20
-> STACK = 200 << 10
-
 the one who waits is not told of the end
 PocketWasm.java
 < answer = isClosed ? new CancellationException("the engine was closed") : new
@@ -72,13 +67,13 @@ PocketWasm.java
 
 an answer that does not fit is cut
 PocketWasm.java
-< if (last.length <= room) memory.write(at, last);
-> memory.write(at, last, 0, Math.min(room, last.length));
+< return new long[] {last.length};
+> return new long[] {Math.min(room, last.length)};
 
 a large number loses its last digits
 PocketWasm.java
 < Math.abs((Long) one) > 1L << 53
-> false
+> one.equals(7L)
 
 nobody free is an answer that comes late
 PocketWasm.java

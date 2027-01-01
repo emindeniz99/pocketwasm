@@ -9,6 +9,12 @@ import pocketwasm.PocketWasm.Script;
 class Times {
   static double since(long t) { return (System.nanoTime() - t) / 1e6; }
 
+  // What the threads of the engines took of the processor, in nanoseconds: on a machine with other work the clock says little.
+  static long cpu() {
+    var threads = java.lang.management.ManagementFactory.getThreadMXBean();
+    return Thread.getAllStackTraces().keySet().stream().filter(x -> x.getName().startsWith("pocketwasm-")).mapToLong(x -> threads.getThreadCpuTime(x.getId())).sum();
+  }
+
   public static void main(String[] a) throws Exception {
     Instant began = ProcessHandle.current().info().startInstant().get();
     int threads = Integer.parseInt(a[1]);
@@ -35,8 +41,14 @@ class Times {
       one.getValue().run();
       double first = since(t);
       var all = new ArrayList<Double>();
-      long from = System.nanoTime();
-      while (all.size() < 3 || since(from) < seconds * 1000) { t = System.nanoTime(); one.getValue().run(); all.add(since(t)); }
+      long from = System.nanoTime(), half = 0, runs = 0;
+      while (all.size() < 3 || since(from) < seconds * 1000) {
+        if (half == 0 && since(from) > seconds * 500) { half = cpu(); runs = all.size(); }
+        t = System.nanoTime();
+        one.getValue().run();
+        all.add(since(t));
+      }
+      double processor = (cpu() - half) / 1e6 / (all.size() - runs);
       var late = new ArrayList<>(all.subList(all.size() / 2, all.size()));
       Collections.sort(late);
       var count = new AtomicInteger();
@@ -45,7 +57,7 @@ class Times {
       for (int i = 0; i < threads; i++) people.add(new Thread(() -> { do { one.getValue().run(); count.incrementAndGet(); } while (since(began2) < seconds * 1000); }));
       people.forEach(Thread::start);
       for (Thread p : people) p.join();
-      System.out.printf("%-36s first %7.1f ms, later %7.1f ms, %7.1f in a second on %d%n", one.getKey(), first, late.get(late.size() / 2), count.get() * 1000 / since(began2), threads);
+      System.out.printf("%-36s first %7.1f ms, later %7.1f ms, of a processor %7.1f ms, %7.1f in a second on %d%n", one.getKey(), first, late.get(late.size() / 2), processor, count.get() * 1000 / since(began2), threads);
     }
     System.gc();
     var r = Runtime.getRuntime();

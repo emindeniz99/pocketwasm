@@ -24,12 +24,12 @@ import java.util.Map;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CancellationException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.locks.LockSupport;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -110,7 +110,7 @@ public final class PocketWasm implements AutoCloseable {
     public Script call(String function, Object... arguments) {
       for (Object one : arguments)
         // A script gets each number as a double.
-        if (one instanceof Long && (long) (double) (Long) one != (Long) one || one instanceof Long && Math.abs((Long) one) > 1L << 53)
+        if (one instanceof Long && Math.abs((Long) one) > 1L << 53)
           throw new IllegalArgumentException(one + " has more digits than a number of a script: give it as a text");
       var s = copy();
       s.function = function;
@@ -258,7 +258,7 @@ public final class PocketWasm implements AutoCloseable {
     throw new ScriptException(script.name, text.startsWith("script: ") ? text.substring(8) : text, null, prints);
   }
 
-  /** The same as JSON, and an error of the script is in it: {"prints":[...],"text":"540","result":540,"steps":...}. These are the bytes of .NET. */
+  /** The same as JSON, and an error of the script is in it: {"prints":[...],"text":"540","result":540,"steps":...}. These are the bytes of .NET. Only when the time is over it throws, as run does. */
   public String json(Script script, Object game) { return ask(script.question(), game, script.name, script.time); }
 
   /** Plays an event with its tests, before it goes to players. event: what tools/scripts/build.mjs made. tests: what plan() of compare.mjs makes, as JSON. steps: for one call. All tests together have five times as many. Gives JSON with the lines of check.mjs. */
@@ -276,15 +276,13 @@ public final class PocketWasm implements AutoCloseable {
 
   // ---- the threads
 
-  // For a module the same depth on each server, whatever thread asks.
-  private static final int STACK = 16 << 20;
-
   private final WasmModule module;
   private final Function<Instance, Machine> machine;
   private final boolean hasDoor;
   private final List<Thread> threads = new ArrayList<>();
   private final BlockingQueue<Job> waiting = new LinkedBlockingQueue<>();
   private volatile boolean isClosed;
+  private volatile Throwable failed;
   private byte[] startedMemory;
   private long[] startedGlobals;
 
@@ -322,7 +320,7 @@ public final class PocketWasm implements AutoCloseable {
     hasDoor = module.importSection().importCount() > 0;
     var ready = new CountDownLatch(count);
     for (int i = 0; i < count; i++) {
-      var one = new Thread(null, () -> work(ready), "pocketwasm-" + (i + 1), STACK);
+      var one = new Thread(() -> work(ready), "pocketwasm-" + (i + 1));
       one.setDaemon(true);
       threads.add(one);
       one.start();
@@ -333,6 +331,10 @@ public final class PocketWasm implements AutoCloseable {
       close();
       Thread.currentThread().interrupt();
       throw new CancellationException("interrupted while the engine started");
+    }
+    if (failed != null) {
+      close();
+      throw new IllegalStateException("the engine does not start: a wrong engine.wasm, or too little memory for " + count + " threads", failed);
     }
   }
 
@@ -375,10 +377,16 @@ public final class PocketWasm implements AutoCloseable {
         answer = new CancellationException("the engine was closed");
       } catch (Throwable e) {
         answer = isClosed ? new CancellationException("the engine was closed") : new IllegalStateException("the engine broke at this, and a new one is there for the next", e);
+        if (job == null) {
+          // No engine at all. At the start load says so; later there may be memory again in a moment.
+          if (ready.getCount() > 0) failed = e;
+          ready.countDown();
+          LockSupport.parkNanos(200_000_000);
+        }
       }
       if (job != null) {
-        // Who asked may not interrupt any more, and what came until now was for this job.
-        synchronized (job) { job.isOver = true; if (!isClosed) Thread.interrupted(); }
+        // From here on nobody interrupts for this job. An interrupt that came a moment too late ends in take(), and takes no job with it.
+        synchronized (job) { job.isOver = true; }
         job.said.offer(answer);
       }
     }
@@ -491,7 +499,10 @@ public final class PocketWasm implements AutoCloseable {
   /** What a class shows to scripts: the methods of its interface with @Guest, and nothing else of Java. */
   private static final class Members {
     static final Members NONE = new Members("game\nc Game", Map.of());
-    private static final Map<Class<?>, Members> KNOWN = new ConcurrentHashMap<>();
+    private static final ClassValue<Members> KNOWN = new ClassValue<>() {
+      @Override
+      protected Members computeValue(Class<?> type) { return read(type); }
+    };
     final String text;
     final Map<String, Method> methods;
 
@@ -500,7 +511,7 @@ public final class PocketWasm implements AutoCloseable {
       this.methods = methods;
     }
 
-    static Members of(Class<?> type) { return KNOWN.computeIfAbsent(type, Members::read); }
+    static Members of(Class<?> type) { return KNOWN.get(type); }
 
     private static Members read(Class<?> type) {
       Class<?> shown = find(type);
