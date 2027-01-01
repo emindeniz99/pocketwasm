@@ -1,6 +1,6 @@
 # A Worker that runs your game's scripts
 
-A server of Cloudflare that runs a script or an event in PocketWasm and says what came out. **The same script with the same input gives the same bytes as in your game:** result, printed lines, errors with their lines, steps and memory. Copy this folder and change it.
+A server of Cloudflare that runs a script or an event in PocketWasm and says what came out. **The same script with the same input gives the same bytes as in your game:** result, printed lines, errors with their lines, steps and memory. Copy this folder and change it. Your server is in Java? [That one](../java/README.md).
 
 | File | |
 |---|---|

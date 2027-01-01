@@ -4,7 +4,7 @@
 // The Worker runs in workerd by wrangler, as Cloudflare runs it, on this computer. ADDRESS: one that is published already, in its place; then only the cases are played, and a minute more when it has enough of them.
 // N: the ceiling of the Worker here, 20 million without it.
 // Needs `pnpm install --frozen-lockfile` in tools/scripts and in samples/server/worker, and the SDK of .NET 10.
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import http from 'node:http'
 import { createRequire } from 'node:module'
@@ -16,6 +16,7 @@ import { PocketWasm } from '../../../samples/server/worker/pocketwasm.mjs'
 import { visitor } from '../../../samples/server/worker/visitor.mjs'
 import { ours, theirs } from '../../page/page/server.js'
 import { cases, clock } from './cases.mjs'
+import { apart, net } from './net.mjs'
 import others, { until } from './worker.mjs'
 
 const { values, positionals: [out] } = parseArgs({ allowPositionals: true, options: { page: { type: 'string' }, worker: { type: 'string' }, pictures: { type: 'string' }, steps: { type: 'string', default: '20000000' } } })
@@ -23,9 +24,6 @@ const here = path.dirname(fileURLToPath(import.meta.url)), sample = path.join(he
 let right = 0, wrong = 0
 const is = (what, good, got) => { if (good) right++; else { wrong++; console.log(`WRONG ${what}: ${String(got).slice(0, 900)}`) } }
 const wait = (ms) => new Promise(r => setTimeout(r, ms)), all = cases()
-
-// Where two texts begin to differ.
-const apart = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return `\n  ${JSON.stringify(a.slice(Math.max(0, i - 60), i + 120))}\n  ${JSON.stringify(b.slice(Math.max(0, i - 60), i + 120))}` }
 
 // ---- what needs no Worker
 
@@ -86,15 +84,7 @@ let browser, most
 try {
   // ---- .NET, the measure for the others, with the limits that this Worker has
   const { limit, megabytes: room } = JSON.parse(await ask({ language: 'js', script: '1' })); most = { steps: limit, megabytes: room }
-  fs.mkdirSync(path.join(work, 'ask')); fs.mkdirSync(path.join(work, 'net'))
-  all.forEach((c, i) => {
-    const { event, tests, script, language, name, function: called, arguments: a, clock, seed, steps = most.steps, megabytes = most.megabytes } = c, at = { steps: Math.min(steps, event === undefined ? most.steps : most.steps / 5), megabytes: Math.min(megabytes, most.megabytes) }
-    c.at = at
-    const question = event === undefined ? { language, name: 'script.' + language, function: called, arguments: a ?? [], clock, seed, ...at } : { tests, steps: at.steps, allSteps: most.steps, megabytes: at.megabytes }
-    fs.writeFileSync(path.join(work, 'ask', i + '.ask'), Buffer.concat([Buffer.from(JSON.stringify(question) + '\n'), event === undefined ? Buffer.from(script) : Buffer.from(event, 'base64')]))
-  })
-  execFileSync('dotnet', [path.join(out, 'net/engine.dll'), path.join(work, 'ask'), path.join(work, 'net')], { stdio: 'inherit' })
-  all.forEach((c, i) => { c.net = fs.readFileSync(path.join(work, 'net', i + '.json'), 'utf8') })
+  net(out, work, all, most)
   for (const c of all) is(`${c.name}: .NET understands it`, !c.net.startsWith('{"wrong"'), c.net)
 
   // ---- and the others

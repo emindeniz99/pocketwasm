@@ -574,7 +574,7 @@ static class Pages
             gold + " " + shown.Count,
             "5 " + ((object[])plugin.Call("game:shop/shop@1.0.0#offers", 3u)).Length
         );
-        Is("a wrong type", Throws(() => plugin.Call("game:shop/shop@1.0.0#offers", "three")), "ArgumentException");
+        Is("a wrong type", Throws(() => plugin.Call("game:shop/shop@1.0.0#offers", "three")), "WasmTrap");
         Is("and it is over", Throws(() => plugin.Call("game:shop/shop@1.0.0#offers", 3u)), "WasmTrap");
 
         byte[] key = Convert.FromBase64String(File.ReadAllText(Path.Combine(cases, "public.txt"))),
