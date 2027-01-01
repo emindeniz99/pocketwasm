@@ -1,11 +1,33 @@
-# The page on which visitors try PocketWasm, by hand: Actions > page > Run workflow. It takes main when check is green there, makes the website of site/ with the folder of tools/page in it, tries both, and puts them on GitHub Pages in the place of the one before. docs/publish-page.md says what to switch on first, and how to go back.
+# The website: the front page, the guides and the pages to try PocketWasm. Each push to main that changes something of it makes it from that commit, tries all of it in a browser, and puts it on GitHub Pages in the place of the one before. It does not wait for check.yml, which tries the engine: what is online has to work in a browser, and the tests here play it there.
+# By hand too: Actions > page > Run workflow. docs/publish-page.md says what to switch on first, and how to go back.
 name: page
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    # A folder that is not named here belongs to the page: a run too many costs minutes, and one too few leaves an old page online.
+    paths:
+      - '**'
+      - '!*.md'
+      - README.md
+      - '!docs/research/**'
+      - '!proof/**'
+      - '!bench/**'
+      - '!unity/Trial/**'
+      - '!unity/Check/**'
+      - '!test/**'
+      - test/ScriptGames/**
+      - test/EventDemo/**
+      - '!tools/server/**'
+      - '!tools/release/**'
+      - '!.github/**'
+      - .github/workflows/page.yml
+      - .github/tools.sh
 
 permissions: {}
 
+# One after the other, and of those that wait only the newest. None is stopped: with a push every few minutes none would ever come to its end.
 concurrency:
   group: page
 
@@ -16,19 +38,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      actions: read # whether check is green
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Only a run of main: a pull request can carry the same commit, and it runs with the check.yml that it brings.
-      - name: check is green for this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
-          [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
       # No cache: what another run left there would be on the page.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
@@ -37,7 +51,7 @@ jobs:
           cache: false
       - name: Tools
         run: |
-          .github/tools.sh long
+          .github/tools.sh
           dotnet workload install wasm-tools --version "$(dotnet --version)"
           pnpm --dir tools/scripts install --frozen-lockfile
           pnpm --dir tools/scripts/panel install --frozen-lockfile
@@ -57,18 +71,52 @@ jobs:
         env:
           SERVER: ${{ vars.SERVER }}
       - run: node site/links.mjs "$RUNNER_TEMP/page"
-      - run: node site/test.mjs "$RUNNER_TEMP/page"
-      - run: node tools/page/test.mjs "$RUNNER_TEMP/page"
-      - run: node tools/page/test-events.mjs "$RUNNER_TEMP/page"
-      - run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/page
 
+  # All at the same time, each on a computer of its own. They get the finished folder and can change nothing of it.
+  test:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: the website, run: node site/test.mjs "$PAGE" }
+          - { name: the games and the engine, run: node tools/page/test.mjs "$PAGE" }
+          - { name: the event demo, run: node tools/page/test-events.mjs "$PAGE" }
+          - { name: the page of the sample, run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.11.4
+          install_args: node pnpm
+          cache: false
+      - run: .github/tools.sh browser
+      # The games in TypeScript lose their types by a package of the panel.
+      - run: pnpm --dir tools/scripts/panel install --frozen-lockfile
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/made
+      - run: |
+          mkdir "$RUNNER_TEMP/page"; tar -C "$RUNNER_TEMP/page" -xf "$RUNNER_TEMP/made/artifact.tar"
+          echo "PAGE=$RUNNER_TEMP/page" >> "$GITHUB_ENV"
+          node site/sync.mjs
+      - run: ${{ matrix.run }}
+
   # Alone with the right to change the page, and it runs nothing of the repository.
   publish:
     name: publish
-    needs: build
+    needs: test
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:

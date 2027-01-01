@@ -1,6 +1,6 @@
 # Publish the website
 
-For the maintainer. [site](../site/README.md) makes the front page and the guides, [tools/page](../tools/page/README.md) the pages to try it, and the workflow [page.yml](../.github/workflows/page.yml) puts all of it on GitHub Pages. It runs only when you start it, five to six minutes. The first time was 2026-12-31: [the page](https://emindeniz99.github.io/pocketwasm/).
+For the maintainer. [site](../site/README.md) makes the front page and the guides, [tools/page](../tools/page/README.md) the pages to try it, and the workflow [page.yml](../.github/workflows/page.yml) puts all of it on GitHub Pages. It runs by itself when a push to `main` changes something of the website. The first time was 2026-12-31: [the page](https://emindeniz99.github.io/pocketwasm/).
 
 ## Once, in the settings of the repository
 
@@ -13,10 +13,11 @@ The workflow *page* needs no secret and no other setting.
 
 ## Publish
 
-1. Wait until `check` is green for the last commit of `main`. The workflow stops when it is not.
-2. *Actions > page > Run workflow*, on `main`.
-3. The run makes the folder, tries it in a browser, and publishes it. Its address then stands at the job *publish*, `https://NAME.github.io/pocketwasm/`.
-4. Open the address on a phone. Press *Play it*, pull the price, and run the script.
+Push to `main`. The workflow makes the folder, tries it in four browsers at the same time, and publishes it when all tests are right. It does not wait for `check`, which tries the engine: the tests here play the engine in a browser. A push that changes only tests, research or other workflows starts nothing. When one run is still going, the next one waits, and of several only the newest runs.
+
+By hand: *Actions > page > Run workflow*, on `main`. When one test failed for a reason that is not ours, *Re-run failed jobs* plays only that one again, with the folder that is there.
+
+Afterwards open the address on a phone. Press *Play it*, pull the price, and run the script.
 
 A visitor who was there before can see the old page for some minutes, for Pages lets browsers keep files for a while. Reload when a new page does not start.
 
@@ -28,8 +29,7 @@ The page links to [games](../unity/script-games.md) and to [an event demo](../to
 
 1. Once: *Settings > Environments*, make one with the name `unity`, and let only `main` use it. It needs three secrets of one Unity account, all of the same: `UNITY_LICENSE`, the text of the file `Unity_lic.ulf`, which is in `/Library/Application Support/Unity` on a Mac, `UNITY_EMAIL` and `UNITY_PASSWORD`. A free Personal licence will do. An account that logs in with Google or Apple needs a password of its own first.
 2. *Actions > games > Run workflow*, on `main`, when `check` is green there. It takes some 12 minutes. At its end the new file lies in the release, and the page of the run has the line for `tools/page/games.sum`.
-3. Commit that line. The workflow *page* takes no other file, and it plays the build before it publishes.
-4. Publish as above.
+3. Commit that line and push it. The workflow *page* takes no other file, and it plays the build before it publishes.
 
 **Or on a computer with Unity** and its WebGL module: [this list](../unity/MAC.md#the-build-for-the-demo-page), which also says what to look at in the editor and on phones. Then:
 
@@ -37,7 +37,7 @@ The page links to [games](../unity/script-games.md) and to [an event demo](../to
 2. **Look that no folder of yours is in it.** Unity writes the path of its own into the build, 16 times in messages of its C++, and `DemoBuild.cs` takes it out. `strings` and `grep` over the unpacked files find no `/Applications/Unity`.
 3. Give it its name: `name="games-$(date +%F)-$(sha256sum games.zip | cut -c1-8).zip" && mv games.zip "$name"`, on a Mac with `shasum -a 256`.
 4. `gh release upload demo-build "$name"`. Never overwrite a file that is there. A release that is gone: `gh release create demo-build --prerelease --latest=false --title "Build of the demo page" --notes "The games of the demo page, built by Unity. No version of PocketWasm." "$name"`.
-5. `sha256sum "$name" > tools/page/games.sum`, commit it, and publish as above.
+5. `sha256sum "$name" > tools/page/games.sum`, commit it and push.
 
 ## The button for a server
 
