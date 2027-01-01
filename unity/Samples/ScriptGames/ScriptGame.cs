@@ -70,6 +70,7 @@ namespace PocketWasm.Samples.Games
         const float ForReading = 5;
 
         readonly Stage stage;
+        readonly SolidWorld solids;
         readonly Func<bool, Module> engineOf; // true: for Lua
 
         Player now;
@@ -83,9 +84,10 @@ namespace PocketWasm.Samples.Games
             errorAt = -100;
         string error;
 
-        public ScriptGame(Stage stage, Func<bool, Module> engineOf)
+        public ScriptGame(Stage stage, SolidWorld solids, Func<bool, Module> engineOf)
         {
             this.stage = stage;
+            this.solids = solids;
             this.engineOf = engineOf;
             stage.Touched = (what, x, y, thing) => Call(Touch, what, x, y, thing);
         }
@@ -236,7 +238,7 @@ namespace PocketWasm.Samples.Games
         {
             bool isLua = IsLua(p.Name);
             p.Limits = new Limits { Fuel = 200000000, Bytes = 32 << 20 };
-            p.Scripts = new ScriptHost().Add(stage);
+            p.Scripts = new ScriptHost().Add(stage).Add(solids);
             p.Scripts.Printed += line => Said?.Invoke("print", line);
             p.Scripts.Failed += e => Failed(p.Name, e);
             Imports imports = p.Scripts.AddTo(new Imports());
@@ -319,8 +321,13 @@ namespace PocketWasm.Samples.Games
         {
             clock += seconds;
             stage.Step(seconds);
-            if (now == null)
-                return;
+            if (now != null)
+                Scripts(seconds);
+            stage.GoAlong();
+        }
+
+        void Scripts(float seconds)
+        {
             long begin = Stopwatch.GetTimestamp();
             Player p = now;
             if (!Has(p, Arrive))

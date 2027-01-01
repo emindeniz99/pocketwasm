@@ -43,6 +43,7 @@ namespace PocketWasm.Samples.Games
 
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
         Stage stage;
+        SolidWorld world;
         StageView view;
         ScriptGame game;
         Module javaScript,
@@ -96,11 +97,12 @@ namespace PocketWasm.Samples.Games
                 Reset();
 #endif
             stage = new Stage();
-            view = new StageView(stage);
+            world = new SolidWorld(stage);
+            view = new StageView(stage, world);
             vSync = QualitySettings.vSyncCount;
             if (FrameRate > 0 || IsPhone)
                 SetRate(FrameRate);
-            game = new ScriptGame(stage, Engine)
+            game = new ScriptGame(stage, world, Engine)
             {
                 MillionSteps = MillionSteps,
                 Said = Say,

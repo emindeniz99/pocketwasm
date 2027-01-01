@@ -37,7 +37,7 @@ namespace UnityEngine
         }
     }
 
-    public struct Vector3
+    public partial struct Vector3
     {
         public float x,
             y,
@@ -48,6 +48,44 @@ namespace UnityEngine
             this.x = x;
             this.y = y;
             this.z = z;
+        }
+
+        public static Vector3 operator +(Vector3 a, Vector3 b)
+        {
+            return new Vector3(a.x + b.x, a.y + b.y, a.z + b.z);
+        }
+    }
+
+    public partial struct Quaternion
+    {
+        public float x,
+            y,
+            z,
+            w;
+
+        public Quaternion(float x, float y, float z, float w)
+        {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+            this.w = w;
+        }
+
+        public static Quaternion identity
+        {
+            get { return new Quaternion(0, 0, 0, 1); }
+        }
+
+        public static Vector3 operator *(Quaternion q, Vector3 v)
+        {
+            float a = 2 * (q.y * v.z - q.z * v.y),
+                b = 2 * (q.z * v.x - q.x * v.z),
+                c = 2 * (q.x * v.y - q.y * v.x);
+            return new Vector3(
+                v.x + q.w * a + q.y * c - q.z * b,
+                v.y + q.w * b + q.z * a - q.x * c,
+                v.z + q.w * c + q.x * b - q.y * a
+            );
         }
     }
 
@@ -310,6 +348,8 @@ namespace UnityEngine
         public virtual Vector3 localPosition { get; set; }
         public Vector3 localScale { get; set; } = new Vector3(1, 1, 1);
         public Vector3 localEulerAngles { get; set; }
+        public Quaternion localRotation { get; set; } = Quaternion.identity;
+        public Quaternion rotation { get; set; } = Quaternion.identity;
         public Transform parent { get; private set; }
 
         internal readonly List<Transform> Children = new List<Transform>();
@@ -459,13 +499,44 @@ namespace UnityEngine
 
     public class Texture : Object { }
 
-    public class Mesh : Object { }
+    public partial class Mesh : Object
+    {
+        public Vector3[] vertices { get; set; }
+        public Vector2[] uv { get; set; }
+        public Color[] colors { get; set; }
+        public int[] triangles { get; set; }
+
+        public void Clear()
+        {
+            vertices = null;
+            uv = null;
+            colors = null;
+            triangles = null;
+        }
+
+        public void MarkDynamic() { }
+
+        // As Unity: a side of corners that are not there, or a colour for some of them only, is an error in the log and no picture.
+        public void RecalculateBounds()
+        {
+            if (
+                triangles.Length == 0
+                || triangles.Any(i => i < 0 || i >= vertices.Length)
+                || colors.Length != vertices.Length
+                || uv != null && uv.Length != vertices.Length
+            )
+                throw new InvalidOperationException("no form");
+        }
+    }
 
     public class Shader : Object { }
 
-    public class Material : Object
+    public partial class Material : Object
     {
         public Shader shader;
+        public Texture mainTexture { get; set; }
+
+        public Material(Material source) { }
 
         public Material(Shader shader)
         {
@@ -478,7 +549,7 @@ namespace UnityEngine
         public Mesh sharedMesh { get; set; }
     }
 
-    public class MeshRenderer : Component
+    public partial class MeshRenderer : Component
     {
         public Material material { get; set; }
         public Material sharedMaterial { get; set; }
@@ -506,7 +577,7 @@ namespace UnityEngine
 
     public class Font : Object
     {
-        public Material material = new Material(null);
+        public Material material = new Material((Shader)null);
 
         public void RequestCharactersInTexture(string characters, int size) { }
 
@@ -723,7 +794,7 @@ namespace UnityEngine
         }
     }
 
-    public static class Mathf
+    public static partial class Mathf
     {
         public static float Min(float a, float b)
         {
@@ -944,6 +1015,7 @@ namespace UnityEngine
     {
         public Sprite sprite { get; set; }
         public Color color { get; set; }
+        public Material sharedMaterial { get; set; } = new Material((Shader)null);
         public int sortingOrder { get; set; }
         public SpriteDrawMode drawMode { get; set; }
         public Vector2 size { get; set; }
@@ -973,7 +1045,7 @@ namespace UnityEngine
         SolidColor,
     }
 
-    public class Camera : Behaviour
+    public partial class Camera : Behaviour
     {
         public static Camera main
         {
@@ -2670,7 +2742,7 @@ namespace UnityEditor.AssetImporters
 
 namespace UnityEngine.SceneManagement
 {
-    public struct Scene
+    public partial struct Scene
     {
         public GameObject[] GetRootGameObjects()
         {
@@ -2678,7 +2750,7 @@ namespace UnityEngine.SceneManagement
         }
     }
 
-    public static class SceneManager
+    public static partial class SceneManager
     {
         public static int sceneCount
         {

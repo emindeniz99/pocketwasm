@@ -15,7 +15,11 @@ namespace PocketWasm.Samples.Games
             public SpriteRenderer Picture;
             public GameObject WordsAt;
             public TextMesh Words;
-            public MeshRenderer WordsLook;
+            public MeshRenderer WordsLook,
+                FormLook; // of a thing with corners of its own
+            public Mesh Form;
+            public Vector3[] Places; // of its corners
+            public Color[] Paints;
             public string Text = "";
             public float TextWidth;
         }
@@ -33,6 +37,7 @@ namespace PocketWasm.Samples.Games
             Letters = 64; // the size of the font: the texts on the screen are scaled
 
         readonly Stage stage;
+        readonly SolidWorld world;
         readonly GameObject root;
         readonly Camera camera;
         readonly AudioSource speaker;
@@ -40,13 +45,20 @@ namespace PocketWasm.Samples.Games
         readonly Dictionary<string, Look> looks = new Dictionary<string, Look>();
         readonly Dictionary<string, AudioClip> clips = new Dictionary<string, AudioClip>();
         readonly List<object> free = new List<object>();
+        readonly List<Mesh> forms = new List<Mesh>();
+        Material ofSand;
+        Texture2D grains;
         readonly Body message,
             speed;
         float messageTime;
+#if WASM_SAMPLE_PHYSICS
+        readonly SolidView solids;
+#endif
 
-        public StageView(Stage stage)
+        public StageView(Stage stage, SolidWorld world)
         {
             this.stage = stage;
+            this.world = world;
             root = new GameObject("Stage");
             camera = Camera.main;
             if (camera == null)
@@ -64,6 +76,18 @@ namespace PocketWasm.Samples.Games
             stage.Plays = Play;
             message = NewBody();
             speed = NewBody();
+#if WASM_SAMPLE_PHYSICS
+            solids = new SolidView(stage, world, camera, message.Picture.sharedMaterial);
+#endif
+            Measure();
+        }
+
+        // How much the script sees of the screen: the world needs it to know what lies under a finger.
+        void Measure()
+        {
+            float pixels = Unit() * Screen.height / 10;
+            world.HalfWide = Screen.width / 2f / pixels;
+            world.HalfHigh = Screen.height / 2f / pixels;
         }
 
         // How large 1 of the script is on the screen, where the camera sees 10 from below to above.
@@ -124,6 +148,7 @@ namespace PocketWasm.Samples.Games
         {
             World w = stage.World;
             float unit = Unit();
+            Measure();
             var random = w.ShakeTime > 0 && w.Pace > 0 ? w.Shake * 0.05f : 0;
             root.transform.localScale = new Vector3(unit, unit, 1);
             root.transform.localPosition = new Vector3(
@@ -132,6 +157,19 @@ namespace PocketWasm.Samples.Games
                 0
             );
             camera.backgroundColor = Paint(w.Back, 1);
+            bool has3D = false;
+#if WASM_SAMPLE_PHYSICS
+            has3D = solids.Draw();
+#endif
+            root.transform.localRotation = Quaternion.identity;
+            if (has3D)
+                InFront();
+            else if (!camera.orthographic)
+            {
+                camera.orthographic = true;
+                camera.transform.position = new Vector3(0, 0, -10);
+                camera.transform.rotation = Quaternion.identity;
+            }
             foreach (object one in stage.Bodies)
             {
                 var body = (Body)one;
@@ -146,6 +184,17 @@ namespace PocketWasm.Samples.Games
             message.At.SetActive(messageTime > 0);
             if (messageTime > 0)
                 ShowMessage(w);
+        }
+
+        // One camera for both, for with the Universal Render Pipeline a second one would hide the first: all of the stage stands on a plane a metre away from the eye.
+        void InFront()
+        {
+            Transform at = root.transform,
+                eye = camera.transform;
+            float part = SolidWorld.Lens / Math.Min(world.HalfWide, world.HalfHigh);
+            at.localScale = new Vector3(part, part, 1);
+            at.localPosition = eye.position + eye.rotation * new Vector3(0, 0, 1);
+            at.localRotation = eye.rotation;
         }
 
         void ShowMessage(World w)
@@ -183,8 +232,13 @@ namespace PocketWasm.Samples.Games
             int order = t.Layer * 1000 + (t.IsHeld ? World.MostRanks + 1 : t.Rank) * 2;
             bool isFlash = t.FlashTime > 0;
             Color color = Paint(isFlash ? t.FlashColor : t.Color, t.Alpha);
-            body.Picture.gameObject.SetActive(!t.IsText);
-            if (!t.IsText)
+            bool hasPicture = !t.IsText && t.Corners == null && t.Look != "sand";
+            body.Picture.gameObject.SetActive(hasPicture);
+            if (!hasPicture && !t.IsText)
+                Lay(body, t, color, order);
+            else if (body.Form != null)
+                body.FormLook.gameObject.SetActive(false);
+            if (hasPicture)
                 Fill(body, t.Look, t.Width, t.Height, color, order, isFlash);
             // On a picture a text is as large as there is room.
             Write(
@@ -215,6 +269,87 @@ namespace PocketWasm.Samples.Games
             }
             picture.drawMode = SpriteDrawMode.Simple;
             picture.transform.localScale = new Vector3(width, height / look.High, 1);
+        }
+
+        // A form of corners, as a fan from the first one.
+        void Lay(Body body, Thing t, Color color, int order)
+        {
+            float w = t.Width / 2,
+                h = t.Height / 2;
+            float[] corners = t.Corners ?? new[] { -w, -h, w, -h, w, h, -w, h };
+            int n = corners.Length / 2;
+            if (body.Form == null)
+            {
+                var o = new GameObject("Form");
+                o.transform.SetParent(body.At.transform, false);
+                body.Form = new Mesh();
+                body.Form.MarkDynamic();
+                forms.Add(body.Form);
+                o.AddComponent<MeshFilter>().sharedMesh = body.Form;
+                body.FormLook = o.AddComponent<MeshRenderer>();
+            }
+            body.FormLook.gameObject.SetActive(true);
+            body.FormLook.sortingOrder = order;
+            // The material of sprites: each project has it, and it takes the colours of the corners.
+            body.FormLook.sharedMaterial = t.Look == "sand" ? Sand(body) : body.Picture.sharedMaterial;
+            if (body.Places == null || body.Places.Length != n)
+            {
+                body.Places = new Vector3[n];
+                body.Paints = new Color[n];
+                var sides = new int[(n - 2) * 3];
+                for (int i = 0; i < n - 2; i++)
+                {
+                    sides[i * 3 + 1] = i + 1;
+                    sides[i * 3 + 2] = i + 2;
+                }
+                body.Form.Clear();
+                body.Form.vertices = body.Places;
+                body.Form.triangles = sides;
+            }
+            bool isFlash = t.FlashTime > 0;
+            for (int i = 0; i < n; i++)
+            {
+                body.Places[i] = new Vector3(corners[i * 2], corners[i * 2 + 1], 0);
+                body.Paints[i] = isFlash || t.Colors == null ? color : Paint(t.Colors[i], t.Alphas[i] * t.Alpha);
+            }
+            body.Form.vertices = body.Places;
+            body.Form.colors = body.Paints;
+            if (t.Look == "sand")
+            {
+                // 64 grains on a tenth of the screen, whatever the form is.
+                float part = 10 / Math.Min(stage.World.Width, stage.World.Height);
+                var at = new Vector2[n];
+                for (int i = 0; i < n; i++)
+                    at[i] = new Vector2(corners[i * 2] * part, corners[i * 2 + 1] * part);
+                body.Form.uv = at;
+            }
+            body.Form.RecalculateBounds();
+        }
+
+        // Grains: each a little lighter or darker than the colour of the thing.
+        Material Sand(Body body)
+        {
+            if (ofSand != null)
+                return ofSand;
+            const int size = 64;
+            var points = new Color32[size * size];
+            uint next = 7;
+            for (int i = 0; i < points.Length; i++)
+            {
+                next = next * 1664525 + 1013904223;
+                int light = 255 - (int)(next >> 26);
+                // One of some is a dark one.
+                light = (next >> 8 & 31) == 0 ? light * 3 / 4 : light;
+                points[i] = new Color32((byte)light, (byte)light, (byte)light, 255);
+            }
+            grains = new Texture2D(size, size, TextureFormat.RGBA32, true)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Repeat,
+            };
+            grains.SetPixels32(points);
+            grains.Apply(true, true);
+            return ofSand = new Material(body.Picture.sharedMaterial) { mainTexture = grains };
         }
 
         void Write(Body body, string text, float size, float most, Color color, int order)
@@ -469,6 +604,13 @@ namespace PocketWasm.Samples.Games
             foreach (KeyValuePair<string, Look> one in looks)
                 Forget(one.Value);
             ForgetSounds();
+            foreach (Mesh one in forms)
+                UnityEngine.Object.Destroy(one);
+            UnityEngine.Object.Destroy(ofSand);
+            UnityEngine.Object.Destroy(grains);
+#if WASM_SAMPLE_PHYSICS
+            solids.Destroy();
+#endif
             if (root != null)
                 UnityEngine.Object.Destroy(root);
         }

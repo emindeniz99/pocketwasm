@@ -1,0 +1,313 @@
+// Topple: a tower on a table high in the air. Pull to turn it, tap to shoot. All has to go over the edge, and the little tree has to stay.
+
+const GRAVITY = 10        // try 1, or -3
+const BALL = 0.9          // how large it is, in metres. Try 3
+const SPEED = 26          // of the ball, in metres a second
+const BALLS = 5           // for each level
+const BOUNCE = 0.05       // 0 to 1. Try 1
+const BLAST = 9           // how hard a red barrel goes off
+const GLASS = 4           // a knock of this strength breaks glass, and the double one sets off a barrel
+const WOOD = '#dba76a', STONE = '#9fb0c3', SKY = '#6fb7d8', HAZE = '#f6e3cb'
+
+stage.view(90, 120, HAZE)
+
+// What things are made of: colour, kind, how heavy a cubic metre is, how it bounces, and its grip.
+const made = {
+  wood: [WOOD, 'wood', 1], dark: ['#b97f4b', 'wood', 1], stone: [STONE, 'stone', 2.6], glass: ['#a8e6ee', 'glass', 1.2], barrel: ['#e0524a', 'plain', 1.2],
+  iron: ['#3b4254', 'metal', 7], table: ['#f4ead9', 'plain', 1], pillar: ['#d5c6b2', 'stone', 1], pot: ['#d9764a', 'plain', 6], trunk: ['#8a5a3b', 'wood', 1], leaves: ['#5fb36a', 'plain', 0.2],
+}
+for (const name in made) {
+  const [color, kind, weight] = made[name]
+  world.material(name, color, kind, weight, BOUNCE, 0.45)
+}
+const TABLE = 3.4         // how far it is from its middle to the edge
+
+// ---- the levels
+
+// One thing that counts. Its number and what it is made of stand in state.
+function put(kind, form, x, y, z, wide, high, deep, turn) {
+  const id = world.add(form, x, y, z, wide, high, deep, kind, turn || 0)
+  world.group(id, 'blocks')
+  state.blocks[id] = kind
+  state.all++
+}
+// The same thing some times in a circle. y is its lower side.
+function ring(count, far, y, kind, form, wide, high, deep, first) {
+  for (let i = 0; i < count; i++) {
+    const angle = (first || 0) + i * 360 / count, a = angle * Math.PI / 180
+    put(kind, form, Math.sin(a) * far, y + high / 2, Math.cos(a) * far, wide, high, deep, angle)
+  }
+}
+// A floor of four posts with a board on them. Gives the height above it.
+function floor(x, z, y, kind, wide, high, lid) {
+  const far = wide / 2 - 0.2
+  for (const [a, b] of [[-far, -far], [far, -far], [-far, far], [far, far]]) put(kind, 'box', x + a, y + high / 2, z + b, 0.34, high, 0.34)
+  put(lid || 'dark', 'box', x, y + high + 0.11, z, wide, 0.22, wide)
+  return y + high + 0.22
+}
+function tree(x, z) {
+  state.tree = world.add('cone', x, 0.45, z, 1, 0.9, 1, 'pot')
+  const parts = [world.add('post', x, 0.62, z, 0.94, 0.3, 0.94, 'pot'), world.add('post', x, 1.05, z, 0.16, 0.9, 0.16, 'trunk'), world.add('rock', x, 1.85, z, 1.15, 1.2, 1.15, 'leaves'), world.add('rock', x + 0.2, 2.45, z - 0.1, 0.75, 0.75, 0.75, 'leaves')]
+  for (const part of parts) world.join(part, state.tree)
+  world.group(state.tree, 'tree')
+}
+
+const levels = [
+  function first() {
+    let y = 0
+    for (let i = 0; i < 3; i++) y = floor(0, 0, y, 'wood', 2, 1)
+    put('wood', 'box', 0, y + 0.35, 0, 0.7, 0.7, 0.7, 20)
+  },
+  function crown() {                    // stones around a barrel. It goes off when something hits it hard
+    ring(8, 1.5, 0, 'stone', 'box', 0.5, 1.3, 0.4)
+    ring(8, 1.5, 1.3, 'wood', 'box', 1.25, 0.3, 0.5, 22.5)
+    put('barrel', 'barrel', 0, 0.6, 0, 0.9, 1.2, 0.9)
+    ring(4, 1.5, 1.6, 'glass', 'box', 0.5, 0.9, 0.5)
+  },
+  function stack() {                    // boards across each other: strong from two sides, weak from the two others
+    for (let i = 0; i < 8; i++)
+      for (let k = -1; k <= 1; k++) i % 2 ? put('wood', 'box', k * 0.72, 0.25 + i * 0.5, 0, 0.68, 0.48, 2.2) : put('dark', 'box', 0, 0.25 + i * 0.5, k * 0.72, 2.2, 0.48, 0.68)
+  },
+  function garden() {                   // the first tree
+    tree(-1.9, -1)
+    let y = 0
+    for (let i = 0; i < 3; i++) y = floor(0.9, 0.5, y, i ? 'wood' : 'glass', 1.9, 1.05)
+    put('barrel', 'barrel', 0.9, y + 0.5, 0.5, 0.8, 1, 0.8)
+  },
+  function shield() {                   // a wall in front. Who walks around it finds the barrels
+    for (let i = 0; i < 4; i++)
+      for (let k = 0; k < 3; k++) put('stone', 'box', (k - 1) * 1.1 + (i % 2) * 0.25 - 0.12, 0.35 + i * 0.7, -1.3, 1.08, 0.68, 0.6)
+    let y = 0
+    for (let i = 0; i < 2; i++) y = floor(0, 0.6, y, 'wood', 1.9, 1.2)
+    put('barrel', 'barrel', -0.45, 0.5, 0.6, 0.7, 1, 0.7)
+    put('barrel', 'barrel', 0.45, 0.5, 0.6, 0.7, 1, 0.7)
+    tree(0, 2.5)
+  },
+  function gate() {                     // two towers and a bridge, and the tree below it
+    for (const x of [-1.9, 1.9]) {
+      for (let i = 0; i < 4; i++) put(i % 2 ? 'wood' : 'stone', 'box', x, 0.45 + i * 0.9, 0, 0.9, 0.88, 0.9, i * 8)
+      put('glass', 'post', x, 4.45, 0, 0.5, 1, 0.5)
+    }
+    put('dark', 'box', 0, 3.75, 0, 2.9, 0.25, 0.8)
+    put('barrel', 'barrel', 0, 4.4, 0, 0.75, 1, 0.75)
+    tree(0, 0)
+  },
+  function castle() {
+    ring(4, 2.1, 0, 'stone', 'post', 0.9, 1.7, 0.9, 45)
+    ring(4, 2.1, 1.7, 'wood', 'cone', 1, 1, 1, 45)
+    ring(4, 1.5, 0, 'wood', 'box', 1.9, 1, 0.4)
+    ring(4, 1.5, 1, 'glass', 'box', 0.5, 0.6, 0.4)
+    let y = floor(0, 0, 0, 'wood', 1.5, 1.4)
+    floor(0, 0, y, 'glass', 1.3, 1.1)
+  },
+  function spire() {                    // high, and it stands on glass and a barrel
+    put('barrel', 'barrel', 0, 0.55, 0, 0.8, 1.1, 0.8)
+    let y = floor(0, 0, 0, 'glass', 2, 1.1)
+    for (let i = 0; i < 3; i++) y = floor(0, 0, y, i % 2 ? 'wood' : 'stone', 1.8 - i * 0.3, 0.9)
+    put('wood', 'cone', 0, y + 0.6, 0, 0.9, 1.2, 0.9)
+    tree(2.3, 0.6)
+    ring(3, 2.3, 0, 'stone', 'box', 0.6, 0.8, 0.6, 150)
+  },
+]
+const strong = { wood: 420, dark: 360, stone: 170, glass: 1500, barrel: 90, iron: 120, pot: 260 }   // the pitch of a knock
+
+// ---- the game
+
+let turning = 0, hold = 0, pulled = 0, lastX = 0, lastY = 0, fuse = [], icons = [], bar, percent, parts = [], ends = 0
+
+// What stays when you change this script. blocks: what each thing is made of that is still on the table.
+function start(level) {
+  for (const id of Object.keys(state?.blocks || {})) world.remove(Number(id))
+  if (state?.tree) world.remove(state.tree)
+  for (const id of state?.shot || []) world.remove(id)
+  state = { level: level || Number(stage.load('level')) || 1, balls: BALLS, all: 0, blocks: {}, shot: [], tree: 0, turn: 25, tilt: 16, wait: 0, end: '' }
+  levels[(state.level - 1) % levels.length]()
+}
+
+function build() {
+  for (const part of parts.concat(icons)) stage.remove(part)
+  parts = []; icons = []; fuse = []; ends = 0
+  world.sky(SKY, HAZE)
+  world.gravity(GRAVITY)
+  world.add('post', 0, -0.3, 0, TABLE * 2, 0.6, TABLE * 2, 'table', 0, true)
+  world.add('cone', 0, -7.6, 0, 4.4, 14, 4.4, 'pillar', 0, true)
+  world.add('post', 0, -0.95, 0, 3.4, 0.7, 3.4, 'pillar', 0, true)
+  look(0)
+  parts.push(stage.text('Level ' + state.level, 0, 53, 6, '#3b4254'))
+  // How much has gone. The marks are the stars.
+  parts.push(rectangle(0, 45, 60, 3.4, '#ffffff90'), bar = rectangle(0, 45, 0.1, 3.4, '#f2a93b'))
+  for (const [part] of stars) parts.push(stage.add('star', part * 60 - 30, 45, 6.5, 6.5, '#ffffff'))
+  for (let i = 0; i < state.balls; i++) icons.push(stage.add('circle', (i - (BALLS - 1) / 2) * 8, -53, 6, 6, '#3b4254'))
+  show()
+  if (state.end) finish()
+}
+const stars = [[0.6], [0.85], [1]]
+
+function rectangle(x, y, wide, high, color) {
+  const id = stage.add('box', x, y, wide, high)
+  const w = wide / 2, h = high / 2
+  stage.corners(id, [-w, -h, w, -h, w, h, -w, h], [color, color, color, color])
+  return id
+}
+
+function look(seconds) {
+  world.look(state.turn, state.tilt, 15.5, 2, seconds)
+}
+
+const gone = () => 1 - Object.keys(state.blocks).length / state.all
+
+function show() {
+  const part = gone(), to = part * 60
+  stage.corners(bar, [-30, -1.7, to - 30, -1.7, to - 30, 1.7, -30, 1.7], ['#f2a93b', '#ffd23f', '#ffd23f', '#f2a93b'])
+  stars.forEach(([needed], i) => stage.paint(parts[3 + i], part >= needed - 0.001 ? '#ff8a3d' : '#ffffff'))
+}
+
+// seconds: since the last frame, and fewer while the game holds its breath.
+function frame(seconds) {
+  const finger = stage.finger()
+  if (finger.length && !ends) {
+    const x = finger[0] - lastX, y = finger[1] - lastY
+    pulled += Math.abs(x) + Math.abs(y)
+    if (pulled > 4) turning = -x * 1.3
+    if (pulled > 4) state.tilt = Math.max(3, Math.min(62, state.tilt - y * 0.5))
+    lastX = finger[0]; lastY = finger[1]
+  }
+  if (Math.abs(turning) > 0.02) { state.turn += turning; look(0) }
+  turning *= finger.length ? 0 : 0.92
+  if (hold > 0 && (hold -= seconds) <= 0) stage.pace(1)
+  state.wait -= seconds
+
+  knocks()
+  let fell = 0
+  for (const id of world.below(-0.8)) {
+    if (id === state.tree && !state.end) lose()
+    if (!state.blocks[id]) continue
+    score(id)
+    fell++
+  }
+  if (fell) { show(); stage.sound(260 + gone() * 500, 420 + gone() * 900, 0.12) }
+  for (let i = fuse.length - 1; i >= 0; i--) if ((fuse[i].wait -= seconds) <= 0) blast(fuse.splice(i, 1)[0].id)
+
+  if (state.end) return
+  if (gone() > 0.999) return win()
+  // The last ball has to come to rest, or has a few seconds.
+  if (state.balls === 0 && state.wait < -1 && (world.still() || state.wait < -6)) gone() >= stars[0][0] ? win() : lose()
+}
+
+function score(id) {
+  const [x, y, z] = world.place(id), at = world.seen(x, y, z)
+  delete state.blocks[id]
+  if (at.length) stage.rise('+1', at[0], at[1], '#3b4254', 5)
+}
+
+// Who was hit, and how hard.
+function knocks() {
+  let most = 0, what = ''
+  const hits = world.knocks(1.5)
+  for (let i = 0; i < hits.length; i += 3) {
+    const hard = hits[i + 2]
+    for (const id of [hits[i], hits[i + 1]]) {
+      const kind = state.blocks[id]
+      if (kind === 'glass' && hard > GLASS) shatter(id)
+      if (kind === 'barrel' && hard > GLASS * 2 && !fuse.some(f => f.id === id)) { fuse.push({ id, wait: 0.12 }); world.flash(id, 'white', 0.2) }
+      if (hard > most) { most = hard; what = kind || what || (id === state.tree ? 'pot' : 'iron') }
+    }
+  }
+  if (most < 1.5) return
+  stage.sound(strong[what] || 300, (strong[what] || 300) / 2, 0.05 + Math.min(0.12, most / 100), 'noise')
+  // The first knock of a ball: the game stops for a moment, which makes it heavy.
+  if (most > 8 && state.fresh) {
+    state.fresh = false
+    hold = 0.005
+    stage.pace(0.08)
+    stage.shake(Math.min(7, most / 4), 0.25)
+    const [x, y, z] = world.place(state.shot[state.shot.length - 1])
+    if (x !== undefined) world.burst(x, y, z, '#fff4dd', 14, 0.18)
+  }
+}
+
+function shatter(id) {
+  const [x, y, z] = world.place(id)
+  score(id)
+  world.remove(id)
+  world.burst(x, y, z, '#d5f6fa', 22, 0.22)
+  stage.sound(2600, 1500, 0.16, 'square')
+  show()
+}
+
+function blast(id) {
+  const [x, y, z] = world.place(id)
+  if (x === undefined || !state.blocks[id]) return
+  score(id)
+  world.remove(id)
+  world.blast(x, y, z, 3.2, BLAST)
+  world.burst(x, y, z, '#ff9a3d', 34, 0.4)
+  world.burst(x, y, z, '#5b5566', 16, 0.5)
+  stage.shake(8, 0.4)
+  stage.sound(160, 30, 0.5, 'noise')
+  for (const other in state.blocks) {
+    if (state.blocks[other] !== 'glass' && state.blocks[other] !== 'barrel') continue
+    const [a, b, c] = world.place(Number(other))
+    if (Math.hypot(a - x, b - y, c - z) > 2) continue
+    if (state.blocks[other] === 'glass') shatter(Number(other))
+    else if (!fuse.some(f => f.id === Number(other))) fuse.push({ id: Number(other), wait: 0.15 })
+  }
+  show()
+}
+
+function shoot(x, y) {
+  if (state.balls < 1 || state.wait > 0 || state.end) return
+  state.balls--
+  state.wait = 0.4
+  const [, toX, toY, toZ] = world.under(x, y), [eyeX, eyeY, eyeZ] = world.eye()
+  // It starts a little before the eye and below it.
+  const fromX = eyeX + (toX - eyeX) * 0.2, fromY = eyeY + (toY - eyeY) * 0.2 - 1.1, fromZ = eyeZ + (toZ - eyeZ) * 0.2
+  const time = Math.hypot(toX - fromX, toY - fromY, toZ - fromZ) / SPEED
+  const ball = world.add('ball', fromX, fromY, fromZ, BALL, BALL, BALL, 'iron')
+  world.group(ball, 'balls')
+  // So much higher as it falls on its way.
+  world.push(ball, (toX - fromX) / time, (toY - fromY) / time + GRAVITY * time / 2, (toZ - fromZ) / time)
+  state.shot.push(ball)
+  state.fresh = true
+  stage.remove(icons.pop() || 0, 0.15)
+  stage.sound(180, 90, 0.12, 'square')
+}
+
+function win() {
+  const got = stars.filter(([needed]) => gone() >= needed - 0.001).length
+  state.end = 'x'.repeat(got)
+  const best = Number(stage.load('stars' + state.level)) || 0
+  stage.save('stars' + state.level, '' + Math.max(best, got))
+  stage.save('level', '' + (state.level + 1))
+  finish()
+}
+
+function lose() {
+  state.end = state.tree && !(world.place(state.tree)[1] > -0.8) ? 'tree' : 'again'
+  finish()
+}
+
+// The window at the end, from state alone: the script can change while it is open.
+function finish() {
+  const isWon = state.end[0] === 'x'
+  ends = 1
+  const back = stage.add('box', 0, 2, 74, 62, '#fffaf0'), title = stage.text(isWon ? ['Well done!', 'Very good!', 'All of it!'][state.end.length - 1] : state.end === 'tree' ? 'The tree fell!' : 'Too much is left', 0, 22, 8, '#3b4254')
+  const button = stage.button(isWon ? 'Next level' : 'Once more', 0, -17, 54, 14, isWon ? '#4caf7a' : '#e58a3c')
+  parts.push(back, title, button)
+  for (let i = 0; i < 3; i++) parts.push(stage.add('star', (i - 1) * 19, 4, i === 1 ? 19 : 16, i === 1 ? 19 : 16, isWon && i < state.end.length ? '#ffc53d' : '#e6dfd0'))
+  parts.slice(-6).forEach((part, i) => {
+    stage.layer(part, i ? 11 : 10)
+    stage.scale(part, 0)
+    stage.scale(part, 1, 0.35 + Math.max(0, i - 2) * 0.15)
+  })
+  if (isWon) for (let i = 0; i < 4; i++) stage.burst(i * 20 - 30, 30, ['yellow', 'red', 'green', 'blue'][i], 12)
+  stage.sound(isWon ? 500 : 300, isWon ? 1400 : 120, 0.5)
+}
+
+function touch(what, x, y) {
+  if (what === 'down') { pulled = 0; lastX = x; lastY = y }
+  if (what === 'up' && pulled <= 4) shoot(x, y)
+  if (what !== 'press') return
+  start(state.end[0] === 'x' ? state.level + 1 : state.level)
+  build()
+}
