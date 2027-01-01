@@ -100,7 +100,7 @@ function buy(item, price)
 end
 ```
 
-**In TypeScript** the file is `shop.ts`, without `.txt`. Unity takes the types away and makes a text of the rest, which you pull onto *Script* as the others. The engine is `quickjs.wasm`. Unity checks no type: your editor for code does that, once it [knows the class](#go-on).
+**In TypeScript** the file is `shop.ts`, without `.txt`. Unity takes the types away and makes a text of the rest, which you pull onto *Script* as the others. Does another package of your project import `.ts` already? Then it goes on, and you choose *WasmTypeScript* in the Inspector of each file that is for scripts. The engine is `quickjs.wasm`. Unity checks no type: your editor for code does that, once it [knows the class](#go-on).
 
 ```ts Assets/shop.ts
 shop.log(`the shop is open, you have ${shop.gold} gold`)

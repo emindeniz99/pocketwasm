@@ -238,6 +238,8 @@ namespace PocketWasm.Editor
                         folder != null
                         && a.StartsWith(folder + "/", StringComparison.Ordinal)
                         && ScriptLook.LanguageOf(a) != null
+                        // It comes once more, as a script: one line is enough.
+                        && !WasmTypeScriptFiles.Wants(a)
                     )
                     .ToList();
                 if (scripts.Count == 0)
