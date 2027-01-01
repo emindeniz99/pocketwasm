@@ -349,7 +349,10 @@ namespace PocketWasm.Converted
             MustNotRun();
             MustLive();
             isOver = IsRunning = true;
-            if (HasCome)
+            // First this, for another thread can answer meanwhile.
+            bool hasCome = HasCome;
+            HasCome = false;
+            if (hasCome)
                 for (int i = GivenUp.Count - 1; i >= 0; i--)
                 {
                     HostCall one = GivenUp[i];
@@ -359,7 +362,6 @@ namespace PocketWasm.Converted
                     GivenUp[i] = GivenUp[GivenUp.Count - 1];
                     GivenUp.RemoveAt(GivenUp.Count - 1);
                 }
-            HasCome = false;
             try
             {
                 Pending was = idle;
@@ -806,7 +808,11 @@ namespace PocketWasm.Converted
             // (string)c[0], where the component says that it gives a number.
             catch (InvalidCastException e)
             {
-                throw ComponentTasks.Trap("a C# function wants other values than the component gives: " + e.Message);
+                throw new WasmTrap(
+                    TrapKind.Trap,
+                    "a C# function wants other values than the component gives: " + e.Message,
+                    e
+                );
             }
             finally
             {
