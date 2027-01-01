@@ -1,0 +1,473 @@
+BEGIN 6000.6.7f1, motorola moto g play - 2024, debug False
+name before = says nothing
+name original = QuickJS-ng 0.19.0, the original
+name fast = QuickJS-ng 0.19.0, fast: changed by quickjs.patch
+deep original applyself: RangeError: Maximum call stack size exceeded 123, 62.5 ms
+deep original arrow: SyntaxError: missing formal parameter 123, 130.9 ms
+deep original assign: RangeError: Maximum call stack size exceeded 123, 122.9 ms
+deep original async_: RangeError: Maximum call stack size exceeded 123, 600.7 ms
+deep original block: RangeError: Maximum call stack size exceeded 123, 98.1 ms
+DEEPBAD original bound: ScriptError: script:1:74: InternalError: out of memory, 1593.8 ms
+DEEPBAD original boundinst: ScriptError: script:1:81: InternalError: out of memory, 1471.8 ms
+deep original call: RangeError: Maximum call stack size exceeded 123, 129.4 ms
+deep original callchain: ReferenceError: a is not defined 123, 568.5 ms
+deep original coalesce: fine 123, 2410.7 ms
+deep original comma: fine 123, 1532.3 ms
+deep original cond: RangeError: Maximum call stack size exceeded 123, 189.8 ms
+deep original condright: RangeError: Maximum call stack size exceeded 123, 167.0 ms
+deep original ctor: RangeError: Maximum call stack size exceeded 123, 67.9 ms
+deep original destr: SyntaxError: variable name expected 123, 103.7 ms
+deep original destrobj: SyntaxError: variable name expected 123, 138.2 ms
+deep original dot: ReferenceError: a is not defined 123, 680.5 ms
+deep original error: fine 123, 10741.0 ms
+deep original evalself: RangeError: Maximum call stack size exceeded 123, 113.4 ms
+deep original flat: RangeError: Maximum call stack size exceeded 123, 1310.0 ms
+deep original for_: RangeError: Maximum call stack size exceeded 123, 228.1 ms
+deep original freeclosure: fine 123, 3248.2 ms
+deep original freegen: fine 123, 4035.2 ms
+deep original freelist: fine 123, 1567.4 ms
+deep original freemap: fine 123, 5645.7 ms
+deep original func: RangeError: Maximum call stack size exceeded 123, 446.4 ms
+deep original funcctor: RangeError: Maximum call stack size exceeded 123, 188.3 ms
+deep original funcstat: SyntaxError: missing formal parameter 123, 219.8 ms
+deep original getter: RangeError: Maximum call stack size exceeded 123, 61.8 ms
+deep original if_: RangeError: Maximum call stack size exceeded 123, 182.9 ms
+deep original ifelse: RangeError: Maximum call stack size exceeded 123, 214.9 ms
+deep original index: RangeError: Maximum call stack size exceeded 123, 145.0 ms
+deep original instanceself: RangeError: Maximum call stack size exceeded 123, 66.3 ms
+deep original iterself: RangeError: Maximum call stack size exceeded 123, 67.7 ms
+deep original json: RangeError: Maximum call stack size exceeded 123, 103.2 ms
+deep original jsonobj: RangeError: Maximum call stack size exceeded 123, 172.6 ms
+deep original jsonok: RangeError: Maximum call stack size exceeded 123, 123.0 ms
+deep original klass: RangeError: Maximum call stack size exceeded 123, 386.7 ms
+deep original klass2: RangeError: Maximum call stack size exceeded 123, 244.3 ms
+deep original label: RangeError: Maximum call stack size exceeded 123, 1854.1 ms
+deep original list: RangeError: Maximum call stack size exceeded 123, 185.6 ms
+deep original mapcb: RangeError: Maximum call stack size exceeded 123, 79.7 ms
+deep original minus: RangeError: Maximum call stack size exceeded 123, 116.7 ms
+deep original newnew: RangeError: Maximum call stack size exceeded 123, 135.7 ms
+deep original not: RangeError: Maximum call stack size exceeded 123, 86.6 ms
+deep original object: RangeError: Maximum call stack size exceeded 123, 406.2 ms
+deep original objects: SyntaxError: invalid property name 123, 528.2 ms
+deep original optional: ReferenceError: a is not defined 123, 5740.2 ms
+deep original param: RangeError: Maximum call stack size exceeded 123, 492.1 ms
+deep original paren: RangeError: Maximum call stack size exceeded 123, 181.7 ms
+deep original plus: fine 123, 1561.7 ms
+deep original pow: RangeError: Maximum call stack size exceeded 123, 142.4 ms
+deep original promise: fine 123, 9256.8 ms
+deep original promiseof: fine 123, 8029.6 ms
+deep original protochain: fine 123, 1891.4 ms
+deep original protoset: fine 123, 1886.5 ms
+deep original proxyarr: RangeError: Maximum call stack size exceeded 123, 2171.7 ms
+deep original proxycall: RangeError: Maximum call stack size exceeded 123, 2160.7 ms
+deep original proxyget: RangeError: Maximum call stack size exceeded 123, 2198.5 ms
+deep original proxyhas: RangeError: Maximum call stack size exceeded 123, 2189.5 ms
+deep original proxykeys: RangeError: Maximum call stack size exceeded 123, 2210.2 ms
+deep original proxyproto: RangeError: Maximum call stack size exceeded 123, 2191.7 ms
+deep original proxyset: RangeError: Maximum call stack size exceeded 123, 2195.0 ms
+deep original reclass: SyntaxError: stack overflow 123, 102.6 ms
+deep original reflect: RangeError: Maximum call stack size exceeded 123, 71.9 ms
+deep original regexbt: fine 123, 570.0 ms
+deep original regroup: SyntaxError: too many captures 123, 92.2 ms
+deep original relook: SyntaxError: stack overflow 123, 134.7 ms
+deep original renc: SyntaxError: stack overflow 123, 188.0 ms
+deep original replacecb: RangeError: Maximum call stack size exceeded 123, 82.0 ms
+deep original reviver: fine 123, 83.3 ms
+DEEPBAD original rope: ScriptError: the script was stopped: out of fuel: more steps than Limits.Fuel. An endless loop?, 8233.3 ms
+deep original ropeleft: fine 123, 1032.8 ms
+deep original self: RangeError: Maximum call stack size exceeded 123, 64.2 ms
+deep original sortcb: RangeError: Maximum call stack size exceeded 123, 63.7 ms
+deep original spread: RangeError: Maximum call stack size exceeded 123, 288.4 ms
+deep original spreadself: RangeError: Maximum call stack size exceeded 123, 89.4 ms
+deep original stringify: RangeError: Maximum call stack size exceeded 123, 2328.1 ms
+deep original structured: fine 123, 1393.4 ms
+deep original switch_: RangeError: Maximum call stack size exceeded 123, 300.0 ms
+deep original symbolself: RangeError: Maximum call stack size exceeded 123, 61.5 ms
+deep original tagged: RangeError: Maximum call stack size exceeded 123, 62.8 ms
+deep original template: RangeError: Maximum call stack size exceeded 123, 179.3 ms
+deep original tojson: RangeError: Maximum call stack size exceeded 123, 67.0 ms
+deep original toprim: RangeError: Maximum call stack size exceeded 123, 68.0 ms
+deep original tostring: RangeError: Maximum call stack size exceeded 123, 1312.2 ms
+deep original try_: RangeError: Maximum call stack size exceeded 123, 236.6 ms
+deep original typeof_: RangeError: Maximum call stack size exceeded 123, 145.5 ms
+deep original while_: RangeError: Maximum call stack size exceeded 123, 185.6 ms
+deep original yield_: RangeError: Maximum call stack size exceeded 123, 135.8 ms
+deep original yieldstar: RangeError: Maximum call stack size exceeded 123, 68.1 ms
+DEEP original: 88 of 91 end well, 105.3 s; frames go on, 207
+deep fast applyself: RangeError: Maximum call stack size exceeded 123, 66.4 ms
+deep fast arrow: SyntaxError: missing formal parameter 123, 145.5 ms
+deep fast assign: RangeError: Maximum call stack size exceeded 123, 128.2 ms
+deep fast async_: RangeError: Maximum call stack size exceeded 123, 615.4 ms
+deep fast block: RangeError: Maximum call stack size exceeded 123, 114.5 ms
+DEEPBAD fast bound: ScriptError: script:1:74: InternalError: out of memory, 1402.1 ms
+DEEPBAD fast boundinst: ScriptError: script:1:81: InternalError: out of memory, 1394.8 ms
+deep fast call: RangeError: Maximum call stack size exceeded 123, 122.6 ms
+deep fast callchain: ReferenceError: a is not defined 123, 560.3 ms
+deep fast coalesce: fine 123, 2304.8 ms
+deep fast comma: fine 123, 1492.9 ms
+deep fast cond: RangeError: Maximum call stack size exceeded 123, 178.0 ms
+deep fast condright: RangeError: Maximum call stack size exceeded 123, 241.0 ms
+deep fast ctor: RangeError: Maximum call stack size exceeded 123, 67.5 ms
+deep fast destr: SyntaxError: variable name expected 123, 115.2 ms
+deep fast destrobj: SyntaxError: variable name expected 123, 140.0 ms
+deep fast dot: ReferenceError: a is not defined 123, 675.3 ms
+deep fast error: fine 123, 9815.4 ms
+deep fast evalself: RangeError: Maximum call stack size exceeded 123, 110.9 ms
+deep fast flat: RangeError: Maximum call stack size exceeded 123, 1289.3 ms
+deep fast for_: RangeError: Maximum call stack size exceeded 123, 224.8 ms
+deep fast freeclosure: fine 123, 2777.8 ms
+deep fast freegen: fine 123, 3542.6 ms
+deep fast freelist: fine 123, 1250.4 ms
+deep fast freemap: fine 123, 5358.3 ms
+deep fast func: RangeError: Maximum call stack size exceeded 123, 443.3 ms
+deep fast funcctor: RangeError: Maximum call stack size exceeded 123, 183.8 ms
+deep fast funcstat: SyntaxError: missing formal parameter 123, 217.1 ms
+deep fast getter: RangeError: Maximum call stack size exceeded 123, 60.3 ms
+deep fast if_: RangeError: Maximum call stack size exceeded 123, 181.1 ms
+deep fast ifelse: RangeError: Maximum call stack size exceeded 123, 219.8 ms
+deep fast index: RangeError: Maximum call stack size exceeded 123, 141.4 ms
+deep fast instanceself: RangeError: Maximum call stack size exceeded 123, 65.2 ms
+deep fast iterself: RangeError: Maximum call stack size exceeded 123, 66.6 ms
+deep fast json: RangeError: Maximum call stack size exceeded 123, 98.0 ms
+deep fast jsonobj: RangeError: Maximum call stack size exceeded 123, 165.1 ms
+deep fast jsonok: RangeError: Maximum call stack size exceeded 123, 119.1 ms
+deep fast klass: RangeError: Maximum call stack size exceeded 123, 386.8 ms
+deep fast klass2: RangeError: Maximum call stack size exceeded 123, 240.4 ms
+deep fast label: RangeError: Maximum call stack size exceeded 123, 1827.3 ms
+deep fast list: RangeError: Maximum call stack size exceeded 123, 183.5 ms
+deep fast mapcb: RangeError: Maximum call stack size exceeded 123, 70.4 ms
+deep fast minus: RangeError: Maximum call stack size exceeded 123, 115.5 ms
+deep fast newnew: RangeError: Maximum call stack size exceeded 123, 135.0 ms
+deep fast not: RangeError: Maximum call stack size exceeded 123, 84.9 ms
+deep fast object: RangeError: Maximum call stack size exceeded 123, 407.9 ms
+deep fast objects: SyntaxError: invalid property name 123, 526.4 ms
+deep fast optional: ReferenceError: a is not defined 123, 5732.1 ms
+deep fast param: RangeError: Maximum call stack size exceeded 123, 487.4 ms
+deep fast paren: RangeError: Maximum call stack size exceeded 123, 184.3 ms
+deep fast plus: fine 123, 1561.6 ms
+deep fast pow: RangeError: Maximum call stack size exceeded 123, 146.2 ms
+deep fast promise: fine 123, 7916.7 ms
+deep fast promiseof: fine 123, 6528.4 ms
+deep fast protochain: fine 123, 1904.9 ms
+deep fast protoset: fine 123, 1936.6 ms
+deep fast proxyarr: RangeError: Maximum call stack size exceeded 123, 2118.6 ms
+deep fast proxycall: RangeError: Maximum call stack size exceeded 123, 2136.7 ms
+deep fast proxyget: RangeError: Maximum call stack size exceeded 123, 2172.3 ms
+deep fast proxyhas: RangeError: Maximum call stack size exceeded 123, 2191.1 ms
+deep fast proxykeys: RangeError: Maximum call stack size exceeded 123, 2172.0 ms
+deep fast proxyproto: RangeError: Maximum call stack size exceeded 123, 2167.9 ms
+deep fast proxyset: RangeError: Maximum call stack size exceeded 123, 2154.5 ms
+deep fast reclass: SyntaxError: stack overflow 123, 103.0 ms
+deep fast reflect: RangeError: Maximum call stack size exceeded 123, 68.9 ms
+deep fast regexbt: fine 123, 542.3 ms
+deep fast regroup: SyntaxError: too many captures 123, 100.0 ms
+deep fast relook: SyntaxError: stack overflow 123, 146.5 ms
+deep fast renc: SyntaxError: stack overflow 123, 170.3 ms
+deep fast replacecb: RangeError: Maximum call stack size exceeded 123, 82.1 ms
+deep fast reviver: fine 123, 82.8 ms
+DEEPBAD fast rope: ScriptError: the script was stopped: out of fuel: more steps than Limits.Fuel. An endless loop?, 8201.2 ms
+deep fast ropeleft: fine 123, 1040.5 ms
+deep fast self: RangeError: Maximum call stack size exceeded 123, 62.1 ms
+deep fast sortcb: RangeError: Maximum call stack size exceeded 123, 62.1 ms
+deep fast spread: RangeError: Maximum call stack size exceeded 123, 290.4 ms
+deep fast spreadself: RangeError: Maximum call stack size exceeded 123, 73.9 ms
+deep fast stringify: RangeError: Maximum call stack size exceeded 123, 2294.7 ms
+deep fast structured: fine 123, 1371.3 ms
+deep fast switch_: RangeError: Maximum call stack size exceeded 123, 299.0 ms
+deep fast symbolself: RangeError: Maximum call stack size exceeded 123, 64.7 ms
+deep fast tagged: RangeError: Maximum call stack size exceeded 123, 60.6 ms
+deep fast template: RangeError: Maximum call stack size exceeded 123, 174.2 ms
+deep fast tojson: RangeError: Maximum call stack size exceeded 123, 64.8 ms
+deep fast toprim: RangeError: Maximum call stack size exceeded 123, 66.1 ms
+deep fast tostring: RangeError: Maximum call stack size exceeded 123, 1284.9 ms
+deep fast try_: RangeError: Maximum call stack size exceeded 123, 227.1 ms
+deep fast typeof_: RangeError: Maximum call stack size exceeded 123, 145.6 ms
+deep fast while_: RangeError: Maximum call stack size exceeded 123, 183.9 ms
+deep fast yield_: RangeError: Maximum call stack size exceeded 123, 134.1 ms
+deep fast yieldstar: RangeError: Maximum call stack size exceeded 123, 67.1 ms
+DEEP fast: 88 of 91 end well, 99.2 s; frames go on, 298
+deep before applyself: RangeError: Maximum call stack size exceeded 123, 70.0 ms
+deep before arrow: SyntaxError: missing formal parameter 123, 125.9 ms
+deep before assign: RangeError: Maximum call stack size exceeded 123, 116.9 ms
+deep before async_: RangeError: Maximum call stack size exceeded 123, 448.4 ms
+deep before block: RangeError: Maximum call stack size exceeded 123, 112.0 ms
+DEEPBAD before bound: ScriptError: the script was stopped: too much memory: code, above Limits.Bytes, 1428.9 ms
+DEEPBAD before boundinst: ScriptError: the script was stopped: too much memory: code, above Limits.Bytes, 1538.2 ms
+deep before call: RangeError: Maximum call stack size exceeded 123, 122.5 ms
+deep before callchain: ReferenceError: a is not defined 123, 548.5 ms
+deep before coalesce: fine 123, 2058.5 ms
+deep before comma: fine 123, 1266.2 ms
+deep before cond: RangeError: Maximum call stack size exceeded 123, 165.0 ms
+deep before condright: RangeError: Maximum call stack size exceeded 123, 110.7 ms
+deep before ctor: RangeError: Maximum call stack size exceeded 123, 53.8 ms
+deep before destr: SyntaxError: variable name expected 123, 87.8 ms
+deep before destrobj: SyntaxError: variable name expected 123, 119.2 ms
+deep before dot: ReferenceError: a is not defined 123, 605.2 ms
+deep before error: fine 123, 10992.8 ms
+deep before evalself: RangeError: Maximum call stack size exceeded 123, 110.0 ms
+deep before flat: RangeError: Maximum call stack size exceeded 123, 1238.2 ms
+deep before for_: RangeError: Maximum call stack size exceeded 123, 220.7 ms
+deep before freeclosure: fine 123, 2739.2 ms
+deep before freegen: fine 123, 3362.8 ms
+deep before freelist: fine 123, 1100.4 ms
+deep before freemap: fine 123, 5184.4 ms
+deep before func: RangeError: Maximum call stack size exceeded 123, 392.9 ms
+deep before funcctor: RangeError: Maximum call stack size exceeded 123, 179.6 ms
+deep before funcstat: SyntaxError: missing formal parameter 123, 216.6 ms
+deep before getter: RangeError: Maximum call stack size exceeded 123, 66.5 ms
+deep before if_: RangeError: Maximum call stack size exceeded 123, 176.2 ms
+deep before ifelse: RangeError: Maximum call stack size exceeded 123, 205.1 ms
+deep before index: RangeError: Maximum call stack size exceeded 123, 151.8 ms
+deep before instanceself: RangeError: Maximum call stack size exceeded 123, 66.4 ms
+deep before iterself: RangeError: Maximum call stack size exceeded 123, 76.2 ms
+deep before json: RangeError: Maximum call stack size exceeded 123, 106.2 ms
+deep before jsonobj: RangeError: Maximum call stack size exceeded 123, 163.5 ms
+deep before jsonok: RangeError: Maximum call stack size exceeded 123, 123.2 ms
+deep before klass: RangeError: Maximum call stack size exceeded 123, 346.0 ms
+deep before klass2: RangeError: Maximum call stack size exceeded 123, 229.8 ms
+deep before label: RangeError: Maximum call stack size exceeded 123, 1854.6 ms
+deep before list: RangeError: Maximum call stack size exceeded 123, 170.0 ms
+deep before mapcb: RangeError: Maximum call stack size exceeded 123, 73.6 ms
+deep before minus: RangeError: Maximum call stack size exceeded 123, 115.4 ms
+deep before newnew: RangeError: Maximum call stack size exceeded 123, 130.6 ms
+deep before not: RangeError: Maximum call stack size exceeded 123, 90.5 ms
+deep before object: RangeError: Maximum call stack size exceeded 123, 346.8 ms
+deep before objects: RangeError: Maximum call stack size exceeded 123, 417.8 ms
+deep before optional: ReferenceError: a is not defined 123, 5265.5 ms
+deep before param: RangeError: Maximum call stack size exceeded 123, 356.2 ms
+deep before paren: RangeError: Maximum call stack size exceeded 123, 168.6 ms
+deep before plus: fine 123, 1476.0 ms
+deep before pow: RangeError: Maximum call stack size exceeded 123, 129.8 ms
+deep before promise: fine 123, 7673.0 ms
+deep before promiseof: fine 123, 6135.0 ms
+deep before protochain: fine 123, 1786.9 ms
+deep before protoset: fine 123, 1825.2 ms
+deep before proxyarr: RangeError: Maximum call stack size exceeded 123, 2055.3 ms
+deep before proxycall: RangeError: Maximum call stack size exceeded 123, 2048.8 ms
+deep before proxyget: RangeError: Maximum call stack size exceeded 123, 2061.5 ms
+deep before proxyhas: RangeError: Maximum call stack size exceeded 123, 2071.4 ms
+deep before proxykeys: RangeError: Maximum call stack size exceeded 123, 2069.2 ms
+deep before proxyproto: RangeError: Maximum call stack size exceeded 123, 2077.0 ms
+deep before proxyset: RangeError: Maximum call stack size exceeded 123, 2060.0 ms
+deep before reclass: SyntaxError: stack overflow 123, 108.1 ms
+deep before reflect: RangeError: Maximum call stack size exceeded 123, 73.1 ms
+deep before regexbt: fine 123, 557.5 ms
+deep before regroup: SyntaxError: too many captures 123, 113.8 ms
+deep before relook: SyntaxError: stack overflow 123, 148.5 ms
+deep before renc: SyntaxError: stack overflow 123, 177.4 ms
+deep before replacecb: RangeError: Maximum call stack size exceeded 123, 84.6 ms
+deep before reviver: fine 123, 90.7 ms
+DEEPBAD before rope: ScriptError: the script was stopped: out of fuel: more steps than Limits.Fuel. An endless loop?, 7869.8 ms
+deep before ropeleft: fine 123, 940.5 ms
+deep before self: RangeError: Maximum call stack size exceeded 123, 71.3 ms
+deep before sortcb: RangeError: Maximum call stack size exceeded 123, 72.2 ms
+deep before spread: RangeError: Maximum call stack size exceeded 123, 261.6 ms
+deep before spreadself: RangeError: Maximum call stack size exceeded 123, 81.5 ms
+deep before stringify: RangeError: Maximum call stack size exceeded 123, 2080.9 ms
+deep before structured: fine 123, 1281.4 ms
+deep before switch_: RangeError: Maximum call stack size exceeded 123, 282.5 ms
+deep before symbolself: RangeError: Maximum call stack size exceeded 123, 66.3 ms
+deep before tagged: RangeError: Maximum call stack size exceeded 123, 67.8 ms
+deep before template: RangeError: Maximum call stack size exceeded 123, 182.4 ms
+deep before tojson: RangeError: Maximum call stack size exceeded 123, 74.5 ms
+deep before toprim: RangeError: Maximum call stack size exceeded 123, 71.3 ms
+deep before tostring: RangeError: Maximum call stack size exceeded 123, 1216.7 ms
+deep before try_: RangeError: Maximum call stack size exceeded 123, 227.6 ms
+deep before typeof_: RangeError: Maximum call stack size exceeded 123, 141.7 ms
+deep before while_: RangeError: Maximum call stack size exceeded 123, 181.1 ms
+deep before yield_: RangeError: Maximum call stack size exceeded 123, 134.3 ms
+deep before yieldstar: RangeError: Maximum call stack size exceeded 123, 74.0 ms
+DEEP before: 88 of 91 end well, 95.8 s; frames go on, 389
+games before 171.9 ms | entities 190.3/19981 vectors 246.0/22322 particles 118.1/14106 path 186.0/17344 events 279.9/22761 inventory 175.6/14632 results 186.4/15725 behaviour 59.9/6018 parse 232.7/18101
+calls before game.add(2, 3) | 6.580 us, 585 steps
+calls before hero.heal(1) | 5.747 us, 527 steps
+calls before game.hero.heal(1) | 11.5 us, 942 steps
+calls before taker.take({ text, count, on }) | 38.1 us, 2966 steps
+calls before 100 records in one call | 1897.8 us, 162189 steps
+calls before text = 'line 12' | 24.4 us, 1733 steps
+start before | text: read 23.9 start 16.2 scripts 782.4 all 822.5 | started: read 30.3 start 13.0 all 43.3 first 13.1 gives function function
+arena before | middle 0.448 mean 0.408 longest 2.602 most steps 2.589 ms, steps mean 6199 most 51164
+games original 222.8 ms | entities 224.8/22942 vectors 314.4/27345 particles 133.9/15578 path 235.6/21195 events 503.7/39304 inventory 254.3/20444 results 273.9/22424 behaviour 65.0/6372 parse 265.8/20438
+calls original game.add(2, 3) | 6.937 us, 639 steps
+calls original hero.heal(1) | 6.316 us, 581 steps
+calls original game.hero.heal(1) | 12.0 us, 1015 steps
+calls original taker.take({ text, count, on }) | 46.7 us, 3616 steps
+calls original 100 records in one call | 1886.5 us, 161867 steps
+calls original text = 'line 12' | 24.7 us, 1824 steps
+start original | text: read 23.4 start 14.9 scripts 847.0 all 885.4 | started: read 31.7 start 11.5 all 43.2 first 12.1 gives function function
+arena original | middle 0.172 mean 0.351 longest 2.694 most steps 2.694 ms, steps mean 4933 most 56845
+games fast 196.1 ms | entities 225.3/22913 vectors 266.7/24109 particles 133.2/15578 path 219.6/20074 events 325.5/26080 inventory 204.2/16704 results 220.9/18428 behaviour 64.7/6350 parse 257.2/19812
+calls fast game.add(2, 3) | 6.912 us, 639 steps
+calls fast hero.heal(1) | 6.308 us, 581 steps
+calls fast game.hero.heal(1) | 12.3 us, 1030 steps
+calls fast taker.take({ text, count, on }) | 41.0 us, 3221 steps
+calls fast 100 records in one call | 1892.5 us, 161074 steps
+calls fast text = 'line 12' | 25.6 us, 1869 steps
+start fast | text: read 23.7 start 15.4 scripts 846.4 all 885.5 | started: read 30.0 start 11.9 all 41.8 first 10.1 gives function function
+arena fast | middle 0.381 mean 0.380 longest 2.529 most steps 2.529 ms, steps mean 6075 most 53468
+games original 224.8 ms | entities 231.1/23159 vectors 316.7/27405 particles 135.9/15578 path 236.3/21169 events 506.5/39388 inventory 257.9/20504 results 272.3/22224 behaviour 65.4/6354 parse 268.0/20457
+calls original game.add(2, 3) | 6.959 us, 639 steps
+calls original hero.heal(1) | 6.324 us, 581 steps
+calls original game.hero.heal(1) | 12.1 us, 1015 steps
+calls original taker.take({ text, count, on }) | 47.1 us, 3604 steps
+calls original 100 records in one call | 1887.5 us, 161067 steps
+calls original text = 'line 12' | 25.2 us, 1833 steps
+start original | text: read 23.9 start 13.5 scripts 844.2 all 881.6 | started: read 30.8 start 11.9 all 42.7 first 8.290 gives function function
+arena original | middle 0.402 mean 0.403 longest 2.334 most steps 2.334 ms, steps mean 6881 most 56788
+games fast 196.1 ms | entities 225.4/23006 vectors 266.7/24154 particles 132.3/15578 path 221.4/20123 events 326.2/26056 inventory 202.7/16680 results 222.9/18603 behaviour 64.2/6332 parse 257.7/19917
+calls fast game.add(2, 3) | 6.925 us, 639 steps
+calls fast hero.heal(1) | 6.321 us, 581 steps
+calls fast game.hero.heal(1) | 12.1 us, 1015 steps
+calls fast taker.take({ text, count, on }) | 41.1 us, 3233 steps
+calls fast 100 records in one call | 1895.1 us, 161874 steps
+calls fast text = 'line 12' | 25.5 us, 1860 steps
+start fast | text: read 23.9 start 13.4 scripts 843.5 all 880.8 | started: read 31.0 start 12.0 all 42.9 first 8.278 gives function function
+arena fast | middle 0.179 mean 0.346 longest 2.344 most steps 2.344 ms, steps mean 5288 most 53528
+games before 172.3 ms | entities 190.4/19981 vectors 243.8/22322 particles 121.5/14106 path 186.0/17344 events 280.0/22761 inventory 174.8/14632 results 185.8/15725 behaviour 60.0/6018 parse 233.4/18101
+calls before game.add(2, 3) | 6.518 us, 585 steps
+calls before hero.heal(1) | 5.757 us, 527 steps
+calls before game.hero.heal(1) | 11.5 us, 942 steps
+calls before taker.take({ text, count, on }) | 37.9 us, 2966 steps
+calls before 100 records in one call | 1883.0 us, 162189 steps
+calls before text = 'line 12' | 24.2 us, 1733 steps
+start before | text: read 24.6 start 14.5 scripts 780.4 all 819.5 | started: read 33.1 start 10.3 all 43.4 first 12.3 gives function function
+arena before | middle 0.151 mean 0.281 longest 2.017 most steps 2.017 ms, steps mean 4420 most 51164
+games fast 195.2 ms | entities 224.6/22898 vectors 265.1/24109 particles 133.5/15578 path 220.0/20103 events 323.6/26017 inventory 201.5/16763 results 217.9/18503 behaviour 64.6/6350 parse 255.6/19836
+calls fast game.add(2, 3) | 6.907 us, 639 steps
+calls fast hero.heal(1) | 6.317 us, 581 steps
+calls fast game.hero.heal(1) | 12.3 us, 1030 steps
+calls fast taker.take({ text, count, on }) | 41.0 us, 3221 steps
+calls fast 100 records in one call | 1882.9 us, 161067 steps
+calls fast text = 'line 12' | 26.0 us, 1895 steps
+start fast | text: read 24.1 start 13.5 scripts 844.0 all 881.5 | started: read 31.4 start 12.1 all 43.5 first 8.443 gives function function
+arena fast | middle 0.407 mean 0.387 longest 2.273 most steps 2.273 ms, steps mean 6309 most 53887
+games before 171.7 ms | entities 190.6/19981 vectors 244.4/22322 particles 118.3/14106 path 185.6/17344 events 279.6/22761 inventory 174.6/14632 results 186.5/15725 behaviour 59.8/6018 parse 232.6/18101
+calls before game.add(2, 3) | 6.497 us, 585 steps
+calls before hero.heal(1) | 5.739 us, 527 steps
+calls before game.hero.heal(1) | 11.4 us, 942 steps
+calls before taker.take({ text, count, on }) | 37.8 us, 2966 steps
+calls before 100 records in one call | 1876.4 us, 162189 steps
+calls before text = 'line 12' | 24.1 us, 1733 steps
+start before | text: read 24.8 start 14.7 scripts 780.1 all 819.7 | started: read 33.4 start 13.0 all 46.5 first 12.6 gives function function
+arena before | middle 0.395 mean 0.400 longest 2.248 most steps 2.248 ms, steps mean 6710 most 51164
+games original 222.0 ms | entities 225.7/22948 vectors 313.8/27440 particles 132.8/15578 path 235.2/21168 events 498.8/39316 inventory 254.7/20452 results 271.1/22319 behaviour 64.6/6354 parse 266.6/20463
+calls original game.add(2, 3) | 6.920 us, 639 steps
+calls original hero.heal(1) | 6.317 us, 581 steps
+calls original game.hero.heal(1) | 12.1 us, 1015 steps
+calls original taker.take({ text, count, on }) | 46.9 us, 3608 steps
+calls original 100 records in one call | 1881.0 us, 161067 steps
+calls original text = 'line 12' | 25.1 us, 1833 steps
+start original | text: read 24.1 start 13.4 scripts 842.0 all 879.4 | started: read 31.1 start 11.9 all 43.0 first 8.417 gives function function
+arena original | middle 0.414 mean 0.404 longest 2.325 most steps 2.325 ms, steps mean 6795 most 56632
+games before 171.9 ms | entities 190.3/19981 vectors 244.6/22322 particles 118.3/14106 path 186.6/17344 events 280.3/22761 inventory 175.0/14632 results 185.7/15725 behaviour 59.9/6018 parse 233.4/18101
+calls before game.add(2, 3) | 6.498 us, 585 steps
+calls before hero.heal(1) | 5.735 us, 527 steps
+calls before game.hero.heal(1) | 11.4 us, 942 steps
+calls before taker.take({ text, count, on }) | 37.9 us, 2966 steps
+calls before 100 records in one call | 1884.1 us, 162189 steps
+calls before text = 'line 12' | 24.2 us, 1733 steps
+start before | text: read 24.7 start 14.7 scripts 779.1 all 818.4 | started: read 33.1 start 10.2 all 43.3 first 12.6 gives function function
+arena before | middle 0.174 mean 0.346 longest 2.157 most steps 2.157 ms, steps mean 4881 most 51164
+games original 222.1 ms | entities 228.6/23114 vectors 312.7/27435 particles 133.0/15578 path 234.4/21147 events 499.7/39244 inventory 253.3/20404 results 272.0/22374 behaviour 64.8/6372 parse 264.6/20468
+calls original game.add(2, 3) | 6.888 us, 632 steps
+calls original hero.heal(1) | 6.345 us, 581 steps
+calls original game.hero.heal(1) | 12.2 us, 1015 steps
+calls original taker.take({ text, count, on }) | 47.5 us, 3628 steps
+calls original 100 records in one call | 1888.2 us, 161874 steps
+calls original text = 'line 12' | 25.1 us, 1824 steps
+start original | text: read 23.9 start 13.5 scripts 843.1 all 880.5 | started: read 31.1 start 11.8 all 42.9 first 8.404 gives function function
+arena original | middle 0.483 mean 0.444 longest 2.336 most steps 2.336 ms, steps mean 7844 most 56489
+games fast 196.6 ms | entities 225.1/22900 vectors 272.8/24710 particles 134.4/15578 path 221.0/20067 events 323.6/25969 inventory 202.4/16680 results 221.5/18503 behaviour 64.7/6349 parse 256.6/19822
+calls fast game.add(2, 3) | 6.853 us, 632 steps
+calls fast hero.heal(1) | 6.304 us, 581 steps
+calls fast game.hero.heal(1) | 12.2 us, 1030 steps
+calls fast taker.take({ text, count, on }) | 41.2 us, 3233 steps
+calls fast 100 records in one call | 1900.0 us, 161867 steps
+calls fast text = 'line 12' | 25.6 us, 1860 steps
+start fast | text: read 24.1 start 13.5 scripts 843.3 all 880.8 | started: read 31.1 start 12.1 all 43.1 first 8.275 gives function function
+arena fast | middle 0.405 mean 0.406 longest 5.506 most steps 2.269 ms, steps mean 6622 most 53851
+games original 223.1 ms | entities 224.8/22948 vectors 314.5/27430 particles 134.6/15578 path 237.4/21236 events 501.6/39412 inventory 256.0/20383 results 273.2/22399 behaviour 65.0/6354 parse 265.7/20456
+calls original game.add(2, 3) | 6.987 us, 646 steps
+calls original hero.heal(1) | 6.321 us, 581 steps
+calls original game.hero.heal(1) | 12.2 us, 1030 steps
+calls original taker.take({ text, count, on }) | 46.7 us, 3604 steps
+calls original 100 records in one call | 1882.3 us, 161067 steps
+calls original text = 'line 12' | 25.0 us, 1840 steps
+start original | text: read 24.0 start 13.5 scripts 843.3 all 880.8 | started: read 31.2 start 11.9 all 43.1 first 8.306 gives function function
+arena original | middle 0.173 mean 0.340 longest 2.287 most steps 2.287 ms, steps mean 5275 most 56372
+games fast 196.4 ms | entities 228.0/23199 vectors 267.9/24314 particles 132.2/15578 path 221.6/20124 events 327.2/26104 inventory 202.3/16712 results 219.7/18428 behaviour 64.7/6368 parse 258.1/19882
+calls fast game.add(2, 3) | 6.908 us, 639 steps
+calls fast hero.heal(1) | 6.307 us, 581 steps
+calls fast game.hero.heal(1) | 12.3 us, 1030 steps
+calls fast taker.take({ text, count, on }) | 41.1 us, 3233 steps
+calls fast 100 records in one call | 1897.2 us, 161874 steps
+calls fast text = 'line 12' | 25.4 us, 1860 steps
+start fast | text: read 24.0 start 13.2 scripts 842.2 all 879.5 | started: read 31.2 start 13.7 all 44.9 first 8.286 gives function function
+arena fast | middle 0.467 mean 0.475 longest 2.261 most steps 2.261 ms, steps mean 7390 most 53925
+games before 172.0 ms | entities 190.4/19981 vectors 243.7/22322 particles 118.1/14106 path 185.6/17344 events 281.0/22761 inventory 175.1/14632 results 187.4/15725 behaviour 60.0/6018 parse 233.9/18101
+calls before game.add(2, 3) | 6.538 us, 585 steps
+calls before hero.heal(1) | 5.762 us, 527 steps
+calls before game.hero.heal(1) | 11.5 us, 942 steps
+calls before taker.take({ text, count, on }) | 37.9 us, 2966 steps
+calls before 100 records in one call | 1875.2 us, 162189 steps
+calls before text = 'line 12' | 24.2 us, 1733 steps
+start before | text: read 24.7 start 14.7 scripts 778.0 all 817.3 | started: read 33.1 start 10.4 all 43.5 first 12.6 gives function function
+arena before | middle 0.371 mean 0.356 longest 2.176 most steps 2.176 ms, steps mean 5532 most 51164
+games fast 195.8 ms | entities 224.8/22965 vectors 264.8/24144 particles 135.8/15578 path 219.9/20120 events 322.5/25993 inventory 202.2/16768 results 220.6/18538 behaviour 64.4/6332 parse 256.2/19892
+calls fast game.add(2, 3) | 6.970 us, 646 steps
+calls fast hero.heal(1) | 6.321 us, 581 steps
+calls fast game.hero.heal(1) | 12.2 us, 1030 steps
+calls fast taker.take({ text, count, on }) | 40.9 us, 3217 steps
+calls fast 100 records in one call | 1892.6 us, 161067 steps
+calls fast text = 'line 12' | 25.6 us, 1876 steps
+start fast | text: read 23.9 start 13.3 scripts 844.1 all 881.3 | started: read 31.3 start 11.7 all 43.0 first 8.265 gives function function
+arena fast | middle 0.535 mean 0.536 longest 2.277 most steps 2.277 ms, steps mean 8522 most 54010
+games before 172.4 ms | entities 191.5/19981 vectors 244.1/22322 particles 121.6/14106 path 186.2/17344 events 280.8/22761 inventory 174.6/14632 results 186.5/15725 behaviour 59.8/6018 parse 232.9/18101
+calls before game.add(2, 3) | 6.546 us, 585 steps
+calls before hero.heal(1) | 5.772 us, 527 steps
+calls before game.hero.heal(1) | 11.5 us, 942 steps
+calls before taker.take({ text, count, on }) | 38.0 us, 2966 steps
+calls before 100 records in one call | 1876.5 us, 162189 steps
+calls before text = 'line 12' | 24.1 us, 1733 steps
+start before | text: read 24.5 start 14.8 scripts 780.1 all 819.4 | started: read 33.2 start 10.5 all 43.7 first 12.5 gives function function
+arena before | middle 0.382 mean 0.370 longest 2.157 most steps 2.157 ms, steps mean 5889 most 51164
+games original 221.5 ms | entities 226.6/23025 vectors 311.9/27235 particles 132.3/15578 path 234.3/21167 events 498.6/39484 inventory 253.0/20419 results 271.2/22334 behaviour 65.0/6389 parse 263.8/20416
+calls original game.add(2, 3) | 6.857 us, 632 steps
+calls original hero.heal(1) | 6.310 us, 581 steps
+calls original game.hero.heal(1) | 12.4 us, 1030 steps
+calls original taker.take({ text, count, on }) | 46.8 us, 3600 steps
+calls original 100 records in one call | 1886.2 us, 161067 steps
+calls original text = 'line 12' | 25.2 us, 1833 steps
+start original | text: read 23.8 start 13.6 scripts 843.5 all 881.0 | started: read 30.7 start 12.0 all 42.7 first 8.255 gives function function
+arena original | middle 0.480 mean 0.515 longest 2.358 most steps 2.358 ms, steps mean 7317 most 57158
+END, frames 15664
+nest original through C# without end: C# GETS ScriptError: the script was stopped: C# and the module call each other too deep: Limits.Nesting | then 6 * 7 = ScriptError: a script was stopped before, and Checkpoint was never called, 5707.3 ms, frame 115
+nest original through C#, and deep in the script at each turn: Error: script:1:122: Error: script:1:122: Error: script:1:122: Error: script:1:122: Error: | depth 18 | then 6 * 7 = 42, 85.9 ms, frame 116
+nest original through C# in sort, without a catch: C# GETS ScriptError: script:1:124: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:
+nest original caught at each turn, and tried again: C# GETS ScriptError: the script was stopped: C# and the module call each other too deep: Limits.Nesting | then 6 * 7 = ScriptError: a script was stopped before, and Checkpoint was never called, 5708.5 ms, fra
+nest original down in the script first, then out to C# and down again: RangeError: Maximum call stack size exceeded | calls 0 | then 6 * 7 = 42, 52.4 ms, frame 119
+nest fast through C# without end: C# GETS ScriptError: the script was stopped: C# and the module call each other too deep: Limits.Nesting | then 6 * 7 = ScriptError: a script was stopped before, and Checkpoint was never called, 5703.1 ms, frame 120
+nest fast through C#, and deep in the script at each turn: Error: script:1:122: Error: script:1:122: Error: script:1:122: Error: script:1:122: Error: | depth 18 | then 6 * 7 = 42, 85.3 ms, frame 121
+nest fast through C# in sort, without a catch: C# GETS ScriptError: script:1:124: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72
+nest fast caught at each turn, and tried again: C# GETS ScriptError: the script was stopped: C# and the module call each other too deep: Limits.Nesting | then 6 * 7 = ScriptError: a script was stopped before, and Checkpoint was never called, 5702.5 ms, frame 1
+nest fast down in the script first, then out to C# and down again: RangeError: Maximum call stack size exceeded | calls 0 | then 6 * 7 = 42, 52.1 ms, frame 124
+nest before through C# without end: C# GETS ScriptError: the script was stopped: C# and the module call each other too deep: Limits.Nesting | then 6 * 7 = ScriptError: a script was stopped before, and Checkpoint was never called, 5714.3 ms, frame 125
+nest before through C#, and deep in the script at each turn: Error: script:1:122: Error: script:1:122: Error: script:1:122: Error: script:1:122: Error: | depth 18 | then 6 * 7 = 42, 88.7 ms, frame 126
+nest before through C# in sort, without a catch: C# GETS ScriptError: script:1:124: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:72: Error: script:1:
+nest before caught at each turn, and tried again: C# GETS ScriptError: the script was stopped: C# and the module call each other too deep: Limits.Nesting | then 6 * 7 = ScriptError: a script was stopped before, and Checkpoint was never called, 5709.9 ms, frame
+nest before down in the script first, then out to C# and down again: RangeError: Maximum call stack size exceeded | calls 0 | then 6 * 7 = 42, 54.0 ms, frame 129
+curve nesting 15: stopped after 48.0 ms (the script was stopped: C# and the module call each other too deep: Li); 5 deep and back without a stop 1.883 ms, fine
+curve nesting 30: stopped after 126.7 ms (the script was stopped: C# and the module call each other too deep: Li); 20 deep and back without a stop 1.970 ms, fine
+curve nesting 60: stopped after 411.8 ms (the script was stopped: C# and the module call each other too deep: Li); 50 deep and back without a stop 3.585 ms, fine
+curve nesting 125: stopped after 1533.4 ms (the script was stopped: C# and the module call each other too deep: Li); 115 deep and back without a stop 8.233 ms, fine
+curve nesting 250: stopped after 5693.4 ms (the script was stopped: C# and the module call each other too deep: Li); 240 deep and back without a stop 14.7 ms, fine
+curve nesting 15: stopped after 45.7 ms (the script was stopped: C# and the module call each other too deep: Li); 5 deep and back without a stop 1.115 ms, fine
+curve nesting 30: stopped after 126.2 ms (the script was stopped: C# and the module call each other too deep: Li); 20 deep and back without a stop 2.026 ms, fine
+curve nesting 60: stopped after 410.5 ms (the script was stopped: C# and the module call each other too deep: Li); 50 deep and back without a stop 4.026 ms, fine
+curve nesting 125: stopped after 1524.2 ms (the script was stopped: C# and the module call each other too deep: Li); 115 deep and back without a stop 8.281 ms, fine
+curve nesting 250: stopped after 5689.6 ms (the script was stopped: C# and the module call each other too deep: Li); 240 deep and back without a stop 14.9 ms, fine
+curve nesting 15: stopped after 45.7 ms (the script was stopped: C# and the module call each other too deep: Li); 5 deep and back without a stop 1.120 ms, fine
+curve nesting 30: stopped after 125.7 ms (the script was stopped: C# and the module call each other too deep: Li); 20 deep and back without a stop 1.935 ms, fine
+curve nesting 60: stopped after 401.9 ms (the script was stopped: C# and the module call each other too deep: Li); 50 deep and back without a stop 4.054 ms, fine
+curve nesting 125: stopped after 1522.8 ms (the script was stopped: C# and the module call each other too deep: Li); 115 deep and back without a stop 8.324 ms, fine
+curve nesting 250: stopped after 5691.7 ms (the script was stopped: C# and the module call each other too deep: Li); 240 deep and back without a stop 15.1 ms, fine
