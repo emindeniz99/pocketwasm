@@ -1,0 +1,90 @@
+# What scripts can use of kinds. Files for apps of different ages are made of it: do not change it.
+/// Gives back what it gets.
+game kinds: Kinds
+    call back2(n: s32, x: list<string>): string
+    both gold: f64
+    get count: s32; since 1.2
+    both best: @Rarity
+    call bool(x: bool): bool
+    call u8(x: u8): u8
+    call s8(x: s8): s8
+    call u16(x: u16): u16
+    call s16(x: s16): s16
+    call u32(x: u32): u32
+    call s32(x: s32): s32
+    call u64(x: u64): u64
+    call s64(x: s64): s64
+    call f32(x: f32): f32
+    call f64(x: f64): f64
+    call text(x: string): string
+    call bytes(x: bytes): bytes
+    call rarity(x: @Rarity): @Rarity
+    call side(x: @Side): @Side
+    call maybe(x?: option<s32>): option<s32>
+    call maybeText(x?: option<string>): option<string>
+    call point(x: @Point): @Point
+    call price(x: @Price): @Price
+    call thing(x: @Thing): @Thing
+    call maybeThing(x?: option<@Thing>): option<@Thing>
+    call things(x: list<@Thing>): list<@Thing>
+    call texts(x: list<string>): list<string>
+    call lists(x: list<list<s32>>): list<list<s32>>
+    call holes(x: list<option<string>>): list<option<string>>
+    call rarities(x: list<@Rarity>): list<@Rarity>
+    call sides(x: list<@Side>): list<@Side>
+    call say(text: string)
+    call many(a: string, b: s64, c: @Thing, d: bool, e: option<string>, f: f64): string
+    call sixteen(a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string): string
+    call seventeen(a: string, b: string, c: string, d: string, e: string, f: string, g: string, h: string, i: bool): string
+    call sided(x: @Side): string
+    call letters(count: s32): string
+    call pay(price: f64): f64; can fail
+    call check(good: bool); can fail
+    call broken(): s32
+    call nothing(): string
+    call find(name: string): option<@Hero>
+    call make(name: string): @Hero
+    call all(): list<@Hero>
+    get sword: @Item
+    call use(item: @Item): string
+    call strength(team: list<@Hero>, last?: option<@Hero>): s32
+    call ask(text: string, buttons: list<string>): option<s32>; later
+    call load(name: string): string; later
+    call get(name: string): string; later; can fail; since 1.2
+    call soon(x: s32): s32; later
+    call later(); later
+    call optional(a: string, b?: s32, c?: option<string>, d?: @Rarity, e?: f32): string
+/// How rare a thing is.
+enum Rarity
+    case common
+    case rare
+    case veryRare; since 1.10
+enum Side
+    case left
+    case right
+    case middle
+struct Point
+    field x: f32
+    field y: f32
+struct Price
+    field gold: f64
+/// A thing with everything in it.
+struct Thing
+    field tiny: u8
+    /// What players read.
+    field name: string
+    field large: s64
+    field rarity: @Rarity
+    field at: option<@Point>
+    field note: option<string>
+    field path: list<@Point>
+    field isOpen: bool
+/// Somebody of the game.
+object Hero
+    both name: string
+    get hp: s32
+    /// Takes some points.
+    call hit(damage: s32): s32
+    call friend(other: @Hero): @Hero
+object Item
+    both name: string

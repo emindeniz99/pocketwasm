@@ -183,7 +183,7 @@ shop 5: 100 percent
 - **A struct or an enum of a `[Guest]` class changed.** The types of the functions can be the same, so the old app loads the file, and says only then that the struct is another one. That counts as a failure.
 - **You want other percents or another switch** for each app.
 
-[How to make the folders](new-version.md#a-new-version-of-the-app). Events need neither: [an event names its functions](../tools/scripts/docs/after-release.md), and an older game does not begin it, without a report.
+[How to make the folders](new-version.md#a-folder-for-each-app). Events need neither: [an event names its functions](../tools/scripts/docs/after-release.md), and an older game does not begin it, without a report.
 
 ### Only one app breaks
 
@@ -297,7 +297,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
 - [ ] Look through the ticks: [what your app does not have on this day, no download brings later](../unity/settings.md#the-smallest-app).
 - [ ] Read [the rules of the stores](../README.md#the-rules-of-the-stores) and [the day for security](security-check.md).
-- [ ] Keep the `game.wit` of this app beside its source, with the version. Later you see in it what this app has, and [`grown.sh`](guests.md#leave-room-for-later) says whether a new one breaks a plugin.
+- [ ] *Tools > WebAssembly > This Version Is Out*, on the day. Then look in git: the folder `apps/` beside your scripts has one with the number of this app, and [what it offers](new-version.md#unity-writes-down-what-each-app-has) stands in it. Each later check of a script or a plugin for old apps rests on it. Raise the number of the project right after.
 - [ ] Nothing to build, only to know: a plugin of a later year [asks what this app has](compiled-plugins.md#one-plugin-for-apps-of-different-ages), and the engine answers by the names of your functions. So from this day on a function keeps its name, its types and its meaning, and something new gets a new name.
 - [ ] Read [what can never be changed](#what-you-cannot-change-later), with the address and the names in front of you.
 
@@ -310,7 +310,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 
 ## The years after
 
-- [ ] Before a new app with other functions for plugins: only add, and let plugins ask for what is new. Try them in the oldest app that you still support. Does it need [a folder of its own](#apps-of-different-ages) all the same? Then the old folder stays as long as players have the old app.
+- [ ] Before a new app with other functions for plugins and scripts: only add, and let both [ask for what is new](new-version.md#ask-first). The Console says what breaks scripts that are out, and [the look before an upload](new-version.md#look-before-you-upload) which apps a script fits. Try plugins in the oldest app that you still support. Does it need [a folder of its own](#apps-of-different-ages) all the same? Then the old folder stays as long as players have the old app.
 - [ ] You update this package: [what happens to old files, and five steps](new-version.md#you-update-this-package).
 - [ ] Twice a year: try the switch again, send a report by hand, and look whether both people still find the key.
 - [ ] Twice a year: ask your server with the oldest phone that you support. It has the certificates and the encryption of its year, and the kit follows no redirect. So the old address has to answer such a phone by itself.

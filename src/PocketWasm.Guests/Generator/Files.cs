@@ -4,18 +4,21 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace PocketWasm.Guests.Generator
 {
-    /// <summary>The files for who writes a guest: name.wit for compiled ones, name.d.ts for JavaScript and TypeScript, name.d.lua for Lua, name.pyi for Python. They stand as texts in a class that no finished game has.</summary>
+    /// <summary>The files for who writes a guest: name.wit and name.kt for compiled ones, and what ScriptTypes makes for scripts. They stand as texts in a class that no finished game has.</summary>
     sealed class Files
     {
         readonly Reach reach;
+        readonly Action<ISymbol, string> error;
         StringBuilder text;
 
-        public Files(Reach reach)
+        public Files(Reach reach, Action<ISymbol, string> error)
         {
             this.reach = reach;
+            this.error = error;
         }
 
         void Line(string line)
@@ -31,29 +34,30 @@ namespace PocketWasm.Guests.Generator
                 "    public static class GuestFiles\n    {\n        public static readonly string[] All =\n        {\n"
             );
             foreach (Class c in roots)
-            foreach (
-                (string end, Action<Class> write) in new (string, Action<Class>)[]
-                {
-                    (".wit", Wit),
-                    (".d.ts", TypeScript),
-                    (".d.lua", Lua),
-                    (".pyi", Python),
-                    (".kt", x => text.Append(new Kotlin(reach).Write(x))),
-                }
-            )
             {
                 text = new StringBuilder();
-                write(c);
-                r.Append("            \"" + (end == ".pyi" ? PythonName(c.Root) : c.Root) + end + "\",\n");
-                r.Append("            @\"" + text.ToString().Replace("\"", "\"\"") + "\",\n");
+                Wit(c);
+                ScriptApi api = ApiOf(c);
+                foreach (
+                    (string name, string what) in new[]
+                    {
+                        (c.Root + ".wit", text.ToString()),
+                        (c.Root + ".d.ts", ScriptTypes.TypeScript(api)),
+                        (c.Root + ".d.lua", ScriptTypes.Lua(api)),
+                        (ScriptTypes.PythonName(c.Root) + ".pyi", ScriptTypes.Python(api)),
+                        (c.Root + ".kt", new Kotlin(reach).Write(c)),
+                        (c.Root + ScriptApi.End, api.ToString()),
+                    }
+                )
+                {
+                    r.Append("            \"" + name + "\",\n");
+                    r.Append("            @\"" + what.Replace("\"", "\"\"") + "\",\n");
+                }
             }
             if (roots.Any())
             {
                 r.Append("            \"__builtins__.pyi\",\n");
-                r.Append("            @\"# Pylance and pyright read this for all scripts of the folder.\n");
-                foreach (Class c in roots)
-                    r.Append("from " + PythonName(c.Root) + " import *\n");
-                r.Append("\",\n");
+                r.Append("            @\"" + ScriptTypes.Builtins(roots.Select(c => c.Root)) + "\",\n");
             }
             // A whole name says that somebody else has the file.
             foreach (Class c in offered.Where(c => c.Root != null))
@@ -99,8 +103,14 @@ namespace PocketWasm.Guests.Generator
                     node = node.Parent;
                 if (s is IFieldSymbol { ContainingType: { TypeKind: not TypeKind.Enum } })
                     node = node.Parent?.Parent ?? node;
+                // What an #if leaves out belongs to a member that is not there.
+                string above = string.Concat(
+                    node.GetLeadingTrivia()
+                        .Where(t => !t.IsKind(SyntaxKind.DisabledTextTrivia))
+                        .Select(t => t.ToFullString())
+                );
                 var lines = Regex
-                    .Matches(node.GetLeadingTrivia().ToFullString(), @"^[ \t]*/// ?(.*?)\r?$", RegexOptions.Multiline)
+                    .Matches(above, @"^[ \t]*/// ?(.*?)\r?$", RegexOptions.Multiline)
                     .Cast<Match>()
                     .Select(m => m.Groups[1].Value);
                 string all = string.Join("\n", lines);
@@ -124,6 +134,12 @@ namespace PocketWasm.Guests.Generator
             return new string[0];
         }
 
+        /// <summary>The same for who writes a plugin, with what [Since] says. The files for scripts have that in words of their own.</summary>
+        public static IEnumerable<string> SaidToPlugins(ISymbol s)
+        {
+            return Shapes.SinceOf(s) is string since ? Said(s).Append("Since app " + since + ".") : Said(s);
+        }
+
         // ---- the interface file
 
         // Whose file this is.
@@ -133,35 +149,6 @@ namespace PocketWasm.Guests.Generator
         {
             return Word(reach.NamesOf(root)[s.Code].Wit);
         }
-
-        // For scripts. An enum that two files have would stand there twice, which TypeScript refuses, so each member has its names.
-        string ScriptName(Shape s)
-        {
-            return s.Kind == Kind.Enum && reach.IsShared(s) ? Cases(s) : reach.NamesOf(root)[s.Code].Script;
-        }
-
-        static string Cases(Shape s)
-        {
-            return string.Join(" | ", s.Cases.Select(n => "\"" + n + "\""));
-        }
-
-        /// <summary>Whether JavaScript, TypeScript or Lua have something of this name for all scripts, or no file for Python can have it.</summary>
-        public static bool IsTaken(string name)
-        {
-            return ScriptWords.Contains(name) || LuaWords.Contains(name) || Globals.Contains(name);
-        }
-
-        static readonly HashSet<string> Globals = new HashSet<string>(
-            (
-                "undefined NaN Infinity globalThis console Object Function Array Number Boolean String Symbol BigInt Math JSON Date RegExp Error EvalError RangeError ReferenceError SyntaxError TypeError URIError AggregateError "
-                + "Promise Proxy Reflect Map Set WeakMap WeakSet WeakRef FinalizationRegistry Iterator Generator ArrayBuffer SharedArrayBuffer Atomics DataView Int8Array Uint8Array Uint8ClampedArray Int16Array Uint16Array "
-                + "Int32Array Uint32Array Float16Array Float32Array Float64Array BigInt64Array BigUint64Array Intl Record Partial Required Readonly Pick Omit Exclude Extract Parameters ReturnType Awaited "
-                // What an editor knows beside, when no tsconfig.json says that there is no browser.
-                + "Text Node Event Range Image Element Document Window Location History Screen Animation Audio Option Selection Request Response File Blob Worker Notification Storage Lock Plugin Comment Cache Gamepad Touch Path2D "
-                + "None True False GameError "
-                + "string table math utf8 coroutine print pairs ipairs next select type tostring tonumber error assert pcall xpcall load require"
-            ).Split(' ')
-        );
 
         /// <summary>A line for each struct and enum: "offer name:string price:s32" or "rarity common rare", as GuestShapes reads them.</summary>
         public string Types(Class c)
@@ -267,7 +254,7 @@ namespace PocketWasm.Guests.Generator
 
         void Documented(string before, ISymbol s, string sign)
         {
-            foreach (string one in Said(s))
+            foreach (string one in SaidToPlugins(s))
                 Line(before + sign + " " + one);
         }
 
@@ -313,99 +300,117 @@ namespace PocketWasm.Guests.Generator
             }
         }
 
-        // ---- TypeScript
+        // ---- scripts
 
-        static readonly HashSet<string> ScriptWords = new HashSet<string>(
-            "function var let with yield await arguments eval delete export import instanceof debugger super extends package implements in new typeof default this class enum null void case switch for if else do while return try catch finally throw break continue const true false static interface private protected public".Split(
-                ' '
-            )
-        );
+        // What [Since("1.3")] says.
+        string SinceOf(ISymbol s)
+        {
+            string r = Shapes.SinceOf(s);
+            if (r != null && !Regex.IsMatch(r, "^[0-9][^\\s;]*$"))
+                error(
+                    s,
+                    "[Since(\""
+                        + r
+                        + "\")] is no version; write one as in Project Settings > Player, such as [Since(\"1.3\")]"
+                );
+            return r;
+        }
 
-        void TypeScript(Class c)
+        /// <summary>What the files for scripts say, in the words of ScriptTypes.cs. An app keeps it for the types of later apps.</summary>
+        ScriptApi ApiOf(Class c)
         {
             root = c;
-            Line("// Made from " + c.Symbol.Name + " in C#. Change it there.");
+            var api = new ScriptApi
+            {
+                Name = c.Root,
+                Class = c.Symbol.Name,
+                Said = Said(c.Symbol),
+                Since = SinceOf(c.Symbol),
+            };
+            api.Members.AddRange(Members(c));
             foreach (Shape s in reach.From(c))
             {
-                if (s.Kind == Kind.Enum && reach.IsShared(s))
-                    continue;
-                Comment("", Said(s.Symbol));
-                if (s.Kind == Kind.Enum)
+                var type = new ScriptType
                 {
-                    Line("type " + ScriptName(s) + " = " + Cases(s) + ";");
-                    Line("");
-                    continue;
-                }
-                Line("interface " + ScriptName(s) + " {");
-                if (s.Kind == Kind.Record)
+                    Name = reach.NamesOf(c)[s.Code].Script,
+                    Kind =
+                        s.Kind == Kind.Enum ? ScriptKind.Enum
+                        : s.Kind == Kind.Record ? ScriptKind.Struct
+                        : ScriptKind.Object,
+                    Said = Said(s.Symbol),
+                    IsShared = s.Kind == Kind.Enum && reach.IsShared(s),
+                };
+                if (s.Kind == Kind.Enum)
+                    foreach (string one in s.Cases)
+                        type.Members.Add(
+                            new ScriptMember
+                            {
+                                Use = ScriptUse.Case,
+                                Name = one,
+                                Since = SinceOf(
+                                    s.Symbol.GetMembers().First(m => m is IFieldSymbol && Shapes.NameOf(m) == one)
+                                ),
+                            }
+                        );
+                else if (s.Kind == Kind.Record)
                     foreach (Field f in s.Fields)
-                    {
-                        Comment("\t", Said(f.Symbol));
-                        Line("\t" + f.Name + (f.Shape.Kind == Kind.Option ? "?" : "") + ": " + ScriptOf(f.Shape) + ";");
-                    }
+                        type.Members.Add(
+                            new ScriptMember
+                            {
+                                Use = ScriptUse.Field,
+                                Name = f.Name,
+                                Type = TypeFor(f.Shape),
+                                Said = Said(f.Symbol),
+                                Since = SinceOf(f.Symbol),
+                            }
+                        );
                 else
-                    Members(reach.ClassOf(s));
-                Line("}");
-                Line("");
+                    type.Members.AddRange(Members(reach.ClassOf(s)));
+                api.Types.Add(type);
             }
-            string own = char.ToUpperInvariant(c.Root[0]) + c.Root.Substring(1);
-            Comment("", Said(c.Symbol));
-            Line("declare const " + c.Root + ": {");
-            Members(c);
-            Line("};");
+            return api;
         }
 
-        void Comment(string before, string[] said, string more = null)
-        {
-            if (more != null)
-                said = said.Concat(new[] { more }).ToArray();
-            if (said.Length == 1)
-                Line(before + "/** " + said[0].Replace("*/", "* /") + " */");
-            else if (said.Length > 1)
-            {
-                Line(before + "/**");
-                foreach (string one in said)
-                    Line(before + " * " + one.Replace("*/", "* /"));
-                Line(before + " */");
-            }
-        }
-
-        void Members(Class c)
+        IEnumerable<ScriptMember> Members(Class c)
         {
             foreach (Member m in c.Members)
             {
-                if (
-                    m.Use == Use.Set
-                    && c.Members.Any(o => o.Use == Use.Get && o.Symbol.Equals(m.Symbol, SymbolEqualityComparer.Default))
-                )
-                    continue;
-                Comment(
-                    "\t",
-                    Said(m.Symbol),
-                    m.CanFail ? "@throws an Error with the reason when it does not work" : null
+                bool hasOther = c.Members.Any(o =>
+                    o != m && o.Use != Use.Call && o.Symbol.Equals(m.Symbol, SymbolEqualityComparer.Default)
                 );
-                if (m.Use == Use.Get)
+                if (m.Use == Use.Set && hasOther)
+                    continue;
+                yield return new ScriptMember
                 {
-                    bool writes = c.Members.Any(o =>
-                        o.Use == Use.Set && o.Symbol.Equals(m.Symbol, SymbolEqualityComparer.Default)
-                    );
-                    Line("\t" + (writes ? "" : "readonly ") + m.Name + ": " + ScriptOf(m.Result) + ";");
-                }
-                else if (m.Use == Use.Set)
-                    Line("\tset " + m.Name + "(value: " + ScriptOf(m.Arguments[0].Shape) + ");");
-                else
-                {
-                    string result = m.Result == null ? "void" : ScriptOf(m.Result);
-                    Line(
-                        "\t"
-                            + m.Name
-                            + "("
-                            + string.Join(", ", m.Arguments.Select((a, i) => Parameter(a, CanLeaveOut(m, i))))
-                            + "): "
-                            + (m.IsLater ? "Promise<" + result + ">" : result)
-                            + ";"
-                    );
-                }
+                    Use =
+                        m.Use == Use.Call ? ScriptUse.Call
+                        : m.Use == Use.Set ? ScriptUse.Set
+                        : hasOther ? ScriptUse.Both
+                        : ScriptUse.Get,
+                    Name = m.Name,
+                    Type =
+                        m.Use == Use.Set ? TypeFor(m.Arguments[0].Shape)
+                        : m.Result == null ? null
+                        : TypeFor(m.Result),
+                    Arguments =
+                        m.Use != Use.Call
+                            ? new List<ScriptArgument>()
+                            : m
+                                .Arguments.Select(
+                                    (a, i) =>
+                                        new ScriptArgument
+                                        {
+                                            Name = a.Name,
+                                            Type = TypeFor(a.Shape),
+                                            CanLeaveOut = CanLeaveOut(m, i),
+                                        }
+                                )
+                                .ToList(),
+                    IsLater = m.IsLater,
+                    CanFail = m.CanFail,
+                    Said = Said(m.Symbol),
+                    Since = SinceOf(m.Symbol),
+                };
             }
         }
 
@@ -415,450 +420,21 @@ namespace PocketWasm.Guests.Generator
             return m.Arguments.Skip(i).All(a => a.Default != null || a.Shape.Kind == Kind.Option);
         }
 
-        string Parameter(Argument a, bool isOptional)
-        {
-            return (ScriptWords.Contains(a.Name) ? a.Name + "_" : a.Name)
-                + (isOptional ? "?" : "")
-                + ": "
-                + ScriptOf(a.Shape);
-        }
-
-        string ScriptOf(Shape s)
+        TypeUse TypeFor(Shape s)
         {
             switch (s.Kind)
             {
-                case Kind.Bool:
-                    return "boolean";
                 case Kind.Text:
-                    return "string";
-                case Kind.Bytes:
-                    return "Uint8Array";
+                    return new TypeUse { Word = "string" };
                 case Kind.List:
-                    string one = ScriptOf(s.Of);
-                    return (one.Contains(" ") ? "(" + one + ")" : one) + "[]";
                 case Kind.Option:
-                    return ScriptOf(s.Of) + " | null";
+                    return new TypeUse { Word = s.Kind == Kind.List ? "list" : "option", Of = TypeFor(s.Of) };
                 case Kind.Enum:
                 case Kind.Record:
                 case Kind.Object:
-                    return ScriptName(s);
-                case Kind.S64:
-                case Kind.U64:
-                    // Up to 2^53 it is a number.
-                    return "number | bigint";
+                    return new TypeUse { Word = reach.NamesOf(root)[s.Code].Script, IsNamed = true };
                 default:
-                    return "number";
-            }
-        }
-
-        // ---- Lua, for the language server LuaLS
-
-        static readonly HashSet<string> LuaWords = new HashSet<string>(
-            "and break do else elseif end false for function global goto if in local nil not or repeat return then true until while".Split(
-                ' '
-            )
-        );
-
-        void Lua(Class c)
-        {
-            root = c;
-            Line("---@meta");
-            // Two files of one game can have the same types.
-            Line("---@diagnostic disable: duplicate-doc-field, duplicate-set-field, duplicate-doc-alias");
-            Line("-- Made from " + c.Symbol.Name + " in C#. Change it there.");
-            Line("");
-            foreach (Shape s in reach.From(c))
-            {
-                if (s.Kind == Kind.Enum && reach.IsShared(s))
-                    continue;
-                foreach (string one in Said(s.Symbol))
-                    Line("---" + one);
-                string type = ScriptName(s);
-                if (s.Kind == Kind.Enum)
-                    Line("---@alias " + type + " " + Cases(s));
-                else if (s.Kind == Kind.Record)
-                {
-                    Line("---@class " + type);
-                    foreach (Field f in s.Fields)
-                        LuaField(f.Name, f.Shape, Said(f.Symbol));
-                }
-                else
-                    LuaClass(reach.ClassOf(s), type, "local " + type, type + ":");
-                Line("");
-            }
-            foreach (string one in Said(c.Symbol))
-                Line("---" + one);
-            LuaClass(c, c.Root + "lib", c.Root, c.Root + ".");
-        }
-
-        void LuaField(string name, Shape s, string[] said)
-        {
-            bool maybe = s.Kind == Kind.Option;
-            Line(
-                "---@field "
-                    + (LuaWords.Contains(name) ? "[\"" + name + "\"]" : name)
-                    + (maybe ? "?" : "")
-                    + " "
-                    + LuaOf(maybe ? s.Of : s)
-                    + (said.Length > 0 ? " " + string.Join(" ", said) : "")
-            );
-        }
-
-        void LuaClass(Class c, string type, string variable, string before)
-        {
-            Line("---@class " + type);
-            var done = new HashSet<string>();
-            foreach (Member m in c.Members.Where(m => m.Use != Use.Call))
-                if (done.Add(m.Name))
-                    LuaField(m.Name, m.Use == Use.Get ? m.Result : m.Arguments[0].Shape, Said(m.Symbol));
-            Line(variable + " = {}");
-            foreach (Member m in c.Members.Where(m => m.Use == Use.Call))
-            {
-                Line("");
-                foreach (string one in Said(m.Symbol))
-                    Line("---" + one);
-                if (m.CanFail)
-                    Line("---Raises an error with the reason when it does not work.");
-                if (m.IsLater)
-                    Line("---@async");
-                for (int i = 0; i < m.Arguments.Count; i++)
-                {
-                    Argument a = m.Arguments[i];
-                    bool maybe = a.Shape.Kind == Kind.Option;
-                    Line(
-                        "---@param "
-                            + LuaName(a.Name)
-                            + (CanLeaveOut(m, i) ? "?" : "")
-                            + " "
-                            + LuaOf(maybe && CanLeaveOut(m, i) ? a.Shape.Of : a.Shape)
-                    );
-                }
-                if (m.Result != null)
-                    Line("---@return " + LuaOf(m.Result));
-                string arguments = string.Join(", ", m.Arguments.Select(a => LuaName(a.Name)));
-                // A word of Lua cannot stand behind a dot.
-                Line(
-                    LuaWords.Contains(m.Name)
-                        ? before.Substring(0, before.Length - 1)
-                            + "[\""
-                            + m.Name
-                            + "\"] = function("
-                            + (before.EndsWith(":") ? "self" + (arguments == "" ? "" : ", ") : "")
-                            + arguments
-                            + ") end"
-                        : "function " + before + m.Name + "(" + arguments + ") end"
-                );
-            }
-        }
-
-        static string LuaName(string name)
-        {
-            return LuaWords.Contains(name) ? name + "_" : name;
-        }
-
-        string LuaOf(Shape s)
-        {
-            switch (s.Kind)
-            {
-                case Kind.Bool:
-                    return "boolean";
-                case Kind.F32:
-                case Kind.F64:
-                    return "number";
-                case Kind.Text:
-                case Kind.Bytes:
-                    return "string";
-                case Kind.List:
-                    string one = LuaOf(s.Of);
-                    return (one.EndsWith("?") || one.Contains(" ") ? "(" + one + ")" : one) + "[]";
-                case Kind.Option:
-                    string some = LuaOf(s.Of);
-                    return (some.Contains(" ") ? "(" + some + ")" : some) + "?";
-                case Kind.Enum:
-                case Kind.Record:
-                case Kind.Object:
-                    return ScriptName(s);
-                default:
-                    return "integer";
-            }
-        }
-
-        // ---- Python, for pyright, Pylance and mypy
-
-        // As in plugins/guests/python/python.c, which gives them the same _.
-        static readonly HashSet<string> PythonWords = new HashSet<string>(
-            "False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield".Split(
-                ' '
-            )
-        );
-
-        static readonly HashSet<string> PythonOwn = new HashSet<string>(
-            "bool bytearray bytes float int list property str Exception".Split(' ')
-        );
-
-        static readonly HashSet<string> PythonTypes = new HashSet<string>(
-            "Any Awaitable Coroutine Literal NotRequired Protocol Sequence TypeAlias TypedDict final".Split(' ')
-        );
-
-        // Something of the game has the name of a type: a method list would be what "list" means in its class.
-        bool isHidden;
-
-        // The names of the types in this file.
-        HashSet<string> pythonNames;
-
-        static string PythonName(string name)
-        {
-            return PythonWords.Contains(name) ? name + "_" : name;
-        }
-
-        string Py(string type)
-        {
-            return !isHidden ? type
-                : PythonOwn.Contains(type) ? "builtins." + type
-                : "typing." + type;
-        }
-
-        void Python(Class c)
-        {
-            root = c;
-            List<Shape> all = reach.From(c);
-            pythonNames = new HashSet<string>(all.Select(PythonType));
-            isHidden = pythonNames
-                .Concat(new[] { c.Root })
-                .Concat(c.Members.Select(m => m.Name))
-                .Concat(all.Where(s => s.Kind == Kind.Record).SelectMany(s => s.Fields.Select(f => f.Name)))
-                .Concat(
-                    all.Where(s => s.Kind == Kind.Object).SelectMany(s => reach.ClassOf(s).Members.Select(m => m.Name))
-                )
-                .Any(n => PythonOwn.Contains(n) || PythonTypes.Contains(n));
-            Line(
-                "# Made from "
-                    + c.Symbol.Name
-                    + " in C#. Change it there. The names of types are for annotations: scripts cannot use them in another way."
-            );
-            if (isHidden)
-            {
-                Line("import builtins");
-                Line("import typing");
-            }
-            else
-            {
-                Line("from collections.abc import Awaitable, Coroutine, Sequence");
-                Line("from typing import Any, Literal, NotRequired, Protocol, TypeAlias, TypedDict, final");
-            }
-            Line("");
-            Line("class GameError(" + Py("Exception") + "):");
-            Line("    \"\"\"The game says no.\"\"\"");
-            Line("");
-            Line(
-                "def create_task[T](run: "
-                    + Py("Coroutine")
-                    + "["
-                    + Py("Any")
-                    + ", "
-                    + Py("Any")
-                    + ", T], /) -> "
-                    + Py("Awaitable")
-                    + "[T]:"
-            );
-            Line("    \"\"\"Lets it run beside this script. await gives its result.\"\"\"");
-            foreach (Shape s in all)
-            {
-                Line("");
-                string type = PythonType(s);
-                if (s.Kind == Kind.Enum)
-                {
-                    Line(
-                        type
-                            + ": "
-                            + Py("TypeAlias")
-                            + " = "
-                            + Py("Literal")
-                            + "["
-                            + string.Join(", ", s.Cases.Select(n => "\"" + n + "\""))
-                            + "]"
-                    );
-                    Doc("", Said(s.Symbol));
-                }
-                else if (s.Kind == Kind.Record)
-                    PythonRecord(s, type);
-                else
-                    PythonClass(reach.ClassOf(s), type);
-            }
-            Line("");
-            string own = "_" + char.ToUpperInvariant(c.Root[0]) + c.Root.Substring(1);
-            while (pythonNames.Contains(own))
-                own += "_";
-            PythonClass(c, own);
-            Line("");
-            Line(PythonName(c.Root) + ": " + own);
-            Doc("", Said(c.Symbol));
-        }
-
-        string PythonType(Shape s)
-        {
-            return reach.NamesOf(root)[s.Code].Script;
-        }
-
-        // A record that a script makes as a dict.
-        string DictOf(Shape s)
-        {
-            string name = PythonType(s) + "Dict";
-            while (pythonNames.Contains(name))
-                name += "_";
-            return name;
-        }
-
-        bool Doc(string before, string[] said, string more = null)
-        {
-            if (more != null)
-                said = said.Concat(new[] { more }).ToArray();
-            if (said.Length == 0)
-                return false;
-            string all = string.Join("\n" + before, said).Replace("\\", "\\\\").Replace("\"\"\"", "\"\" \"");
-            Line(before + "\"\"\"" + all + (all.EndsWith("\"") ? " " : "") + "\"\"\"");
-            return true;
-        }
-
-        void PythonRecord(Shape s, string type)
-        {
-            // Any object with these fields will do, such as one of a dataclass.
-            Line("class " + type + "(" + Py("Protocol") + "):");
-            Doc("    ", Said(s.Symbol));
-            foreach (Field f in s.Fields)
-            {
-                Line("    " + PythonName(f.Name) + ": " + PythonOf(f.Shape, false));
-                Doc("    ", Said(f.Symbol));
-            }
-            if (s.Fields.Count == 0)
-                Line("    ...");
-            Line("");
-            string Field(Field f)
-            {
-                string of = PythonOf(f.Shape, true);
-                return f.Shape.Kind == Kind.Option ? Py("NotRequired") + "[" + of + "]" : of;
-            }
-            // In a dict a word of Python is a name like others, and only this form of a TypedDict can say so.
-            if (s.Fields.Any(f => PythonWords.Contains(f.Name)))
-            {
-                string name = DictOf(s);
-                Line(
-                    name
-                        + " = "
-                        + Py("TypedDict")
-                        + "(\""
-                        + name
-                        + "\", {"
-                        + string.Join(", ", s.Fields.Select(f => "\"" + f.Name + "\": " + Field(f)))
-                        + "})"
-                );
-                return;
-            }
-            Line("class " + DictOf(s) + "(" + Py("TypedDict") + "):");
-            foreach (Field f in s.Fields)
-                Line("    " + f.Name + ": " + Field(f));
-            if (s.Fields.Count == 0)
-                Line("    ...");
-        }
-
-        void PythonClass(Class c, string type)
-        {
-            Line("@" + Py("final"));
-            Line("class " + type + ":");
-            if (!Doc("    ", c.Root == null ? Said(c.Symbol) : new string[0]) && c.Members.Count == 0)
-                Line("    ...");
-            foreach (Member m in c.Members)
-            {
-                string name = PythonName(m.Name);
-                Member other = c.Members.FirstOrDefault(o =>
-                    o != m
-                    && o.Use != Use.Call
-                    && m.Use != Use.Call
-                    && o.Symbol.Equals(m.Symbol, SymbolEqualityComparer.Default)
-                );
-                if (m.Use == Use.Set && other != null)
-                    continue;
-                if (m.Use == Use.Get)
-                {
-                    string gives = PythonOf(m.Result, false),
-                        takes = other == null ? null : PythonOf(other.Arguments[0].Shape, true);
-                    if (gives == takes)
-                    {
-                        Line("    " + name + ": " + gives);
-                        Doc("    ", Said(m.Symbol));
-                        continue;
-                    }
-                    Line("    @" + Py("property"));
-                    Def("def " + name + "(self) -> " + gives, Said(m.Symbol), null);
-                    if (takes != null)
-                    {
-                        Line("    @" + name + ".setter");
-                        Def("def " + name + "(self, value: " + takes + ") -> None", new string[0], null);
-                    }
-                    continue;
-                }
-                if (m.Use == Use.Set)
-                {
-                    Line("    " + name + ": " + PythonOf(m.Arguments[0].Shape, true));
-                    Doc("    ", Said(m.Symbol));
-                    continue;
-                }
-                string arguments = string.Join(
-                    "",
-                    m.Arguments.Select(
-                        (a, i) =>
-                            ", "
-                            + (a.Name == "self" ? "self_" : PythonName(a.Name))
-                            + ": "
-                            + PythonOf(a.Shape, true)
-                            + (CanLeaveOut(m, i) ? " = ..." : "")
-                    )
-                );
-                Def(
-                    (m.IsLater ? "async " : "")
-                        + "def "
-                        + name
-                        + "(self"
-                        + arguments
-                        + ", /) -> "
-                        + (m.Result == null ? "None" : PythonOf(m.Result, false)),
-                    Said(m.Symbol),
-                    m.CanFail ? "Raises GameError with the reason when it does not work." : null
-                );
-            }
-        }
-
-        void Def(string head, string[] said, string more)
-        {
-            bool isSaid = said.Length > 0 || more != null;
-            Line("    " + head + (isSaid ? ":" : ": ..."));
-            Doc("        ", said, more);
-        }
-
-        string PythonOf(Shape s, bool isArgument)
-        {
-            switch (s.Kind)
-            {
-                case Kind.Bool:
-                    return Py("bool");
-                case Kind.F32:
-                case Kind.F64:
-                    return Py("float");
-                case Kind.Text:
-                    return Py("str");
-                case Kind.Bytes:
-                    return isArgument ? Py("bytes") + " | " + Py("bytearray") : Py("bytes");
-                case Kind.List:
-                    return Py(isArgument ? "Sequence" : "list") + "[" + PythonOf(s.Of, isArgument) + "]";
-                case Kind.Option:
-                    return PythonOf(s.Of, isArgument) + " | None";
-                case Kind.Record:
-                    return isArgument ? PythonType(s) + " | " + DictOf(s) : PythonType(s);
-                case Kind.Enum:
-                case Kind.Object:
-                    return PythonType(s);
-                default:
-                    return Py("int");
+                    return new TypeUse { Word = s.Kind.ToString().ToLowerInvariant() };
             }
         }
     }

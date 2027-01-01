@@ -123,9 +123,17 @@ buttons.onPress("buy", on(function(name) print(name .. " was pressed") end))
 
 ## In an editor
 
-`game.d.ts` types JavaScript and TypeScript, `game.d.lua` works with [LuaLS](https://luals.github.io), and `game.pyi` with [pyright](https://github.com/microsoft/pyright) and Pylance in VS Code. A wrong name or a missing check for null is a warning while you type. TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
+`game.d.ts` types JavaScript and TypeScript, `game.d.lua` works with [LuaLS](https://luals.github.io), and `game.pyi` with [pyright](https://github.com/microsoft/pyright) and Pylance in VS Code. A wrong name or a missing check for null is a warning while you type.
 
-**Without a `tsconfig.json`** TypeScript takes the types of a browser too, and a class that scripts begin with as `name` or `event` stands there already. Set `"lib": ["es2022"]`, or take another name.
+**Unity writes them by itself.** Choose the folder of your scripts once, with *Tools > WebAssembly > Write Files For Guests*. After each compile that changes a class with `[Guest]`, Unity writes the files that say something else than before, and a line in the Console names them. The folder stands in `ProjectSettings/WebAssemblyGuests.txt`, so the whole team has it. A file of a class that is gone stays, and the Console asks you to delete it. In a .NET program `PocketWasm.Generated.GuestFiles.Write(folder)` writes them, with the define `GUEST_FILES`.
+
+**They know the old apps of your players too.** A member that not every app has says so, and how to ask for it: [Players with an old app](new-version.md#a-new-version-of-the-app).
+
+TypeScript takes any object with the same members for an object of the game; the call says what is wrong then.
+
+**TypeScript runs as it is.** Unity makes JavaScript of each `.ts` file in the project, and so do [tools/run](../tools/run/README.md) and [tools/live](../unity/script-games.md#change-a-game-while-it-plays). They take the types away and check nothing, and each line stays where it is. [The page to try scripts](../tools/page/README.md) does it with the compiler of TypeScript, and shows wrong types. A script is one file, without `import` and `export`: [what else is more than a type](../tools/typescript/README.md#what-cannot-be-taken-away). Your server needs JavaScript: [*Write Scripts For Upload*](new-version.md#look-before-you-upload) makes it.
+
+**An editor for TypeScript and JavaScript reads the files beside a `tsconfig.json`.** Unity writes one into the folder when there is none, and never touches it again. In one of your own, `"strict": true` is what warns of a call that an old app lacks, and `"lib": ["es2022"]` takes the types of a browser away: with them, a class that scripts begin with as `name` or `event` stands there already.
 
 For Python put `game.pyi` and `__builtins__.pyi` into the first folder of the project. pyright takes the second one for what all files know, so scripts import nothing. It also warns when `await` is missing before a call that answers later. It does not know `await` outside of a function, which works here. Write `async def main():` and `create_task(main())` when you want no wrong line there. The names of the types are there for annotations; a script that runs does not have them.
 

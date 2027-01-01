@@ -67,6 +67,17 @@ namespace Happens
     //@ docs/script-host.md: [Guest("buttons")]
 }
 
+namespace Aged
+{
+    [Guest("aged")]
+    public sealed partial class Aged
+    {
+        public int Gold { get; private set; }
+
+        //@ docs/new-version.md: [Since("1.3")]
+    }
+}
+
 namespace OneClass
 {
     using EventSample;

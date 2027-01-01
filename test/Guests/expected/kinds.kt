@@ -97,6 +97,7 @@ object kinds {
     var gold: Double
         get() = gold_18()
         set(value) { set_gold_19(value) }
+    /** Since app 1.2. */
     val count: Int
         get() = count_20()
     var best: Rarity
@@ -358,7 +359,8 @@ object kinds {
             getText_0(to_0)
         }
     }
-    /** The answer can take a while, and the caller waits.
+    /** Since app 1.2.
+     * The answer can take a while, and the caller waits.
      * @throws GuestFailed with the reason when it does not work */
     fun get(name: String): String {
         val mark_0 = top_0

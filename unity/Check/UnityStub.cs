@@ -484,6 +484,13 @@ namespace UnityEngine
     public class TextAsset : Object
     {
         public string text;
+
+        public TextAsset() { }
+
+        public TextAsset(string text)
+        {
+            this.text = text;
+        }
     }
 
     public partial class Texture2D : Texture { }
@@ -2205,8 +2212,11 @@ namespace UnityEditor
 
         public static string Folder = ""; // what the user chooses
 
+        public static string From; // where the panel for it began
+
         public static string SaveFolderPanel(string title, string folder, string defaultName)
         {
+            From = folder;
             return Folder;
         }
     }
@@ -2293,7 +2303,8 @@ namespace UnityEditor
         {
             if (UnityEngine.Resources.Given.TryGetValue(path, out UnityEngine.Object given))
                 return given as T;
-            return File.Exists(path) ? (T)UnityEngine.Scene.Import(path) : null;
+            // No importer here takes a script in JavaScript or Lua.
+            return File.Exists(path) && !path.EndsWith(".js") ? (T)UnityEngine.Scene.Import(path) : null;
         }
 
         public static string GetAssetPath(UnityEngine.Object assetObject)
@@ -2302,10 +2313,62 @@ namespace UnityEditor
         }
 #endif
 
+        // One of the processes that only import.
+        public static bool IsWorker;
+
+        public static bool IsAssetImportWorkerProcess()
+        {
+            return IsWorker;
+        }
+
+        public static int Refreshed;
+
+        public static void Refresh()
+        {
+            Refreshed++;
+        }
+
         public static void RegisterCustomDependency(string dependency, UnityEngine.Hash128 hashOfValue)
         {
             Known[dependency] = hashOfValue + "";
         }
+    }
+
+    public class AssetPostprocessor
+    {
+        /// <summary>As Unity says it after an import, to each class that extends this one.</summary>
+        public static void Changed(params string[] imported)
+        {
+            foreach (Type one in typeof(AssetPostprocessor).Assembly.GetTypes())
+                if (one.IsSubclassOf(typeof(AssetPostprocessor)))
+                    one.GetMethod(
+                            "OnPostprocessAllAssets",
+                            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic
+                        )
+                        .Invoke(null, new object[] { imported, new string[0], new string[0], new string[0] });
+        }
+    }
+
+    /// <summary>What the editor keeps until it ends.</summary>
+    public static class SessionState
+    {
+        public static readonly Dictionary<string, bool> Kept = new Dictionary<string, bool>();
+
+        public static bool GetBool(string key, bool defaultValue)
+        {
+            return Kept.TryGetValue(key, out bool value) ? value : defaultValue;
+        }
+
+        public static void SetBool(string key, bool value)
+        {
+            Kept[key] = value;
+        }
+    }
+
+    public static class EditorApplication
+    {
+        public delegate void CallbackFunction();
+        public static CallbackFunction delayCall;
     }
 
     public enum SettingsScope
@@ -2409,6 +2472,7 @@ namespace UnityEditor
         public static void Space() { }
 
         public static int Choose = -1; // what the next look at the page chooses
+        public static string ChooseIn = ""; // in the list whose label begins so
 
         public static int Popup(
             string label,
@@ -2417,8 +2481,10 @@ namespace UnityEditor
             params UnityEngine.GUILayoutOption[] options
         )
         {
-            int now = Choose < 0 ? selectedIndex : Choose;
-            Choose = -1;
+            bool isThis = Choose >= 0 && label.StartsWith(ChooseIn, StringComparison.Ordinal);
+            int now = isThis ? Choose : selectedIndex;
+            if (isThis)
+                Choose = -1;
             Shown.Add(label + ": " + displayedOptions[now]);
             return now;
         }
@@ -2458,6 +2524,24 @@ namespace UnityEditor.Build
         public static NamedBuildTarget FromBuildTargetGroup(BuildTargetGroup group)
         {
             return new NamedBuildTarget { TargetName = group.ToString() };
+        }
+    }
+}
+
+namespace UnityEditor.PackageManager
+{
+    public class PackageInfo
+    {
+        public static string Path; // where the package lies
+
+        public string resolvedPath
+        {
+            get { return Path; }
+        }
+
+        public static PackageInfo FindForAssembly(System.Reflection.Assembly assembly)
+        {
+            return new PackageInfo();
         }
     }
 }

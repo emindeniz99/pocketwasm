@@ -1,3 +1,5 @@
+GUEST001: 'Aged' cannot be given to guests: [Since("the first one")] is no version; write one as in Project Settings > Player, such as [Since("1.3")]
+GUEST001: 'Aged.Wrong' cannot be given to guests: [Since("v1.3")] is no version; write one as in Project Settings > Player, such as [Since("1.3")]
 GUEST001: 'Both' cannot be given to guests: it cannot have [Guest] too: one is for what the game gives, the other for what a guest offers
 GUEST001: 'Generic<T>' cannot be given to guests: it is generic; mark a class that extends it and is not
 GUEST001: 'Good' cannot be given to guests: two classes have the name good for guests

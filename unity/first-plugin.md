@@ -130,7 +130,7 @@ In `Awake`, before the module starts:
 new Wallet().AddTo(plugin.Imports);
 ```
 
-**For a script** go on in [Your first script](first-script.md). **For a plugin,** *Tools > WebAssembly > Write Files For Guests* asks for a folder and writes `wallet.wit` for Rust, C, C++ and Go and `wallet.kt` for Kotlin. `docs/compiled-plugins.md` of the repository says what to do with them, and `docs/guests.md` which types a class may have.
+**For a script** go on in [Your first script](first-script.md). **For a plugin,** *Tools > WebAssembly > Write Files For Guests* asks for a folder once and writes `wallet.wit` for Rust, C, C++ and Go and `wallet.kt` for Kotlin, now and after each compile that changes the class. Take a folder outside of `Assets`: Unity builds a `.kt` file from there into an Android app, so it writes none there. `docs/compiled-plugins.md` of the repository says what to do with them, and `docs/guests.md` which types a class may have.
 
 ## When something is wrong
 

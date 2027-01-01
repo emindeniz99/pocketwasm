@@ -26,6 +26,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [The original QuickJS, and what our changes were worth](2026-12-31-the-original-quickjs.md)
 - [The same plugin on a server: Java, Node and Cloudflare](2026-12-31-the-same-plugin-on-a-server.md)
 - [The same script in the browser and on a server](2026-12-31-the-same-result-on-a-server.md)
+- [TypeScript without Node, and types that know old apps](2026-12-31-types-that-know-old-apps.md)
 - [What cannot come later](2026-12-31-what-cannot-come-later.md)
 - [Windows that a server sends after the release](2026-12-31-windows-from-a-server.md)
 - [Windows from a server in a real Unity](2026-12-31-windows-in-a-real-unity.md)

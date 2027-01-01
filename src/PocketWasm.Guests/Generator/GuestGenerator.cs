@@ -82,7 +82,7 @@ namespace PocketWasm.Guests.Generator
                     reason = "it has to be partial, because its other part is generated";
                 else if (!Shapes.IsName(t.Name) || root != null && !Shapes.IsName(root))
                     reason = "guests cannot write its name";
-                else if (root != null && Files.IsTaken(root))
+                else if (root != null && ScriptTypes.IsTaken(root))
                     reason = root + " means something else in JavaScript or in Lua; give it another name for guests";
                 else if (root == "guest")
                     reason = "the world of the .wit file is called guest; give it another name for guests";
@@ -164,7 +164,7 @@ namespace PocketWasm.Guests.Generator
             writer.Objects = c =>
                 reach.From(c).Where(s => s.Kind == Kind.Object).Select(s => (s.Code, reach.NamesOf(c)[s.Code].Wit));
             writer.IsGiven = reach.IsGiven;
-            var files = new Files(reach);
+            var files = new Files(reach, Error);
             writer.Types = files.Types;
             writer.IsObject = c => classes.Any(d => d.Root != null && reach.From(d).Any(s => s.Code == c.Code));
             // A member that gives a Hero can give a Boss.
@@ -353,7 +353,7 @@ namespace PocketWasm.Guests.Generator
                     if (Shapes.IsName(more))
                         script = more;
                 }
-                if (Files.IsTaken(script))
+                if (ScriptTypes.IsTaken(script))
                     script = char.ToUpperInvariant(c.Root[0]) + c.Root.Substring(1) + script;
                 string plain = script,
                     wit;
@@ -362,7 +362,7 @@ namespace PocketWasm.Guests.Generator
                     wit = Shapes.Kebab(script);
                     if (c.Members.Any(m => m.Kebab == wit))
                         wit += s.Kind == Kind.Object ? "-object" : "-value";
-                    if (!Files.IsTaken(script) && taken.Add(wit))
+                    if (!ScriptTypes.IsTaken(script) && taken.Add(wit))
                         break;
                     script = plain + i;
                 }

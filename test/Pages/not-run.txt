@@ -136,3 +136,7 @@ samples/server/worker/README.md | GAME=path/to/Game.cs | tried by hand on 2026-1
 tools/server/README.md | tools/server/build.sh out/server | takes a minute and 250 MB; long.yml builds it once a week
 tools/server/README.md | pnpm --dir tools/scripts install | long.yml runs this test once a week
 tools/server/README.md | {"language":"js","name" | two lines to read: pocketwasm.mjs writes such ones
+tools/apps/README.md | $ dotnet run -c Release --project tools/apps | tools/apps/test/run.sh has such scripts, and compares what the tool says with what four apps do
+tools/apps/README.md | { "oldest": "2.0" | the same test writes such a file and reads it
+tools/typescript/README.md | import fs from 'node:fs' | run by hand on 2027-01-01; tools/typescript/test/test.mjs calls the same function
+unity/MAC.md | "$UNITY" -batchmode -quit -createProject ~/old-apps | needs a Mac with Unity; unity/Check/Program.cs plays the same steps without it

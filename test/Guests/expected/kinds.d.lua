@@ -3,6 +3,7 @@
 -- Made from Kinds in C#. Change it there.
 
 ---How rare a thing is.
+---"veryRare": since app 1.10. An older one takes it for an error.
 ---@alias Rarity "common" | "rare" | "veryRare"
 
 ---@alias Side "left" | "right" | "middle"
@@ -47,7 +48,7 @@ local Item = {}
 ---Gives back what it gets.
 ---@class kindslib
 ---@field gold number
----@field count integer
+---@field count integer Since app 1.2.
 ---@field best Rarity
 ---@field sword Item
 kinds = {}
@@ -254,6 +255,7 @@ function kinds.ask(text, buttons) end
 ---@return string
 function kinds.load(name) end
 
+---Since app 1.2.
 ---Raises an error with the reason when it does not work.
 ---@async
 ---@param name string

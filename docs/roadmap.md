@@ -42,8 +42,8 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 
 - **Save, and see it in the running game,** on the phone too: [tools/live](../unity/script-games.md#change-a-game-while-it-plays) does it for the sample *Script games*, and no real phone has tried it yet.
 - **Windows from a server in a real app:** [the sample](../unity/windows.md) runs on a stand-in for Unity. [A Mac and two phones](../unity/MAC.md#windows-from-a-server) have to load the first real file, also with stripping *High*.
-- **One script for all ages of an app:** [the plan](research/2026-12-31-apps-of-different-ages.md). Type files that write themselves, that know what an old app lacks, and a check before an upload. Compiled plugins can ask already; that somebody reminds them is not planned yet.
-- **Scripts in TypeScript,** which Unity and the tools turn into JavaScript, and perhaps the phone.
+- **One script for all ages of an app, in a real Unity:** [it is built](new-version.md#a-new-version-of-the-app), and only a stand-in for Unity has played it. [A Mac](../unity/MAC.md#the-files-for-scripts-and-old-apps) has to look at it. That somebody reminds the writer of a compiled plugin to ask is not planned yet.
+- **TypeScript on the phone:** [what it costs](research/2026-12-31-types-that-know-old-apps.md), and nobody needs it so far.
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.
 

@@ -38,7 +38,7 @@
     <RestoreLockedMode Condition="'$(Locked)' != 'false'">true</RestoreLockedMode>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Engine.cs;$(Game);$(Root)/tools/run/Program.cs;$(Root)/src/PocketWasm/*.cs;$(Root)/src/PocketWasm.Guests/*.cs;$(Root)/tools/scripts/csharp/*.cs;$(Root)/tools/scripts/check/Player.cs" />
+    <Compile Include="Engine.cs;$(Game);$(Root)/tools/run/Program.cs;$(Root)/tools/typescript/TypeScript.cs;$(Root)/src/PocketWasm/*.cs;$(Root)/src/PocketWasm.Guests/*.cs;$(Root)/tools/scripts/csharp/*.cs;$(Root)/tools/scripts/check/Player.cs" />
     <EmbeddedResource Include="$(Root)/plugins/guests/engines/quickjs.wasm" LogicalName="js.wasm" />
     <EmbeddedResource Include="$(Root)/plugins/guests/engines/lua.wasm" LogicalName="lua.wasm" />
     <ProjectReference Include="$(Root)/src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishTrimmed;For" />

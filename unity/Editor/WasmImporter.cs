@@ -9,7 +9,7 @@ namespace PocketWasm.Editor
     [ScriptedImporter(1, "wasm")]
     public sealed class WasmImporter : ScriptedImporter
     {
-        const string Ticks = "PocketWasm/ticks";
+        internal const string Ticks = "PocketWasm/ticks";
 
         // With another tick a module that was wrong can be right, and the other way round. So it is with another version of this package, whose code has another number. Unity imports all of them again then.
         [InitializeOnLoadMethod]

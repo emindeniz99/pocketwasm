@@ -20,7 +20,7 @@ error: script: shop.js:7:10: TypeError: cannot read property 'name' of null
 
 | | |
 |---|---|
-| files | a module (`.wasm`), or a script in JavaScript or Lua as text (`.js`, `.lua`) |
+| files | a module (`.wasm`), or a script in JavaScript, TypeScript or Lua as text (`.js`, `.ts`, `.lua`). TypeScript loses its types, and nobody checks them here: your editor does |
 | functions of your game | are not here. A module that calls one gets 0, and the line `calls:` shows with what. A question, `has_gift()`, gets 0 too: the plugin goes [the way for an app without it](../../docs/compiled-plugins.md#one-plugin-for-apps-of-different-ages). A script needs a stand-in: `globalThis.game ??= { gold: 100 }` in front of it |
 | programs with a `main` | the function is `_start`. What they print comes as `prints:` |
 | `-steps 5`, `-memory 32` | the limits, in millions of steps and in MB. At first 100 and 64. The start of a script engine does not count |

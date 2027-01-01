@@ -67,6 +67,7 @@ interface kinds {
     back2: func(n: s32, x: list<string>) -> string;
     gold: func() -> f64;
     set-gold: func(value: f64);
+    /// Since app 1.2.
     count: func() -> s32;
     best: func() -> rarity-value;
     set-best: func(value: rarity-value);
@@ -117,6 +118,7 @@ interface kinds {
     ask: func(text: string, buttons: list<string>) -> option<s32>;
     /// The answer can take a while, and the caller waits.
     load: func(name: string) -> string;
+    /// Since app 1.2.
     /// The answer can take a while, and the caller waits.
     get: func(name: string) -> result<string, string>;
     /// The answer can take a while, and the caller waits.

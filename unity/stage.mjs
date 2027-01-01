@@ -50,6 +50,10 @@ put("unity/Browser/WasmBrowser.jslib", "Runtime/Browser/WasmBrowser.jslib");
 all("unity/Components", "Components"); all("unity/Editor", "Editor");
 // Each assembly asks il2cpp for the checks of arrays by itself, so Checks.cs is in each.
 put("src/PocketWasm/Checks.cs", "Components/Checks.cs"); put("tools/sign.mjs", "Tools~/sign.mjs");
+// What takes the types out of a .ts file while Unity imports it. No game has it.
+put("tools/typescript/TypeScript.cs", "Editor/TypeScript.cs"); put("tools/typescript/typescript.wasm", "Tools~/typescript.wasm"); put("tools/typescript/LICENSES.txt", "Tools~/typescript-LICENSES.txt");
+// Types for apps of different ages, as tools/apps has them.
+put("src/PocketWasm.Guests/Generator/ScriptTypes.cs", "Editor/ScriptTypes.cs"); for (const one of ["ScriptAges", "ScriptLook", "Apps"]) put(`tools/apps/${one}.cs`, `Editor/${one}.cs`);
 all("unity/Samples", "Samples~"); files.delete("Samples~/build.sh");
 // The event of the scripts' own sample, with the C# that goes with it. The names end in .txt so that no package for TypeScript takes them.
 for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/PocketWasm/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));

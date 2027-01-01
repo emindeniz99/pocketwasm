@@ -9,7 +9,8 @@ def create_task[T](run: typing.Coroutine[typing.Any, typing.Any, T], /) -> typin
     """Lets it run beside this script. await gives its result."""
 
 Rarity: typing.TypeAlias = typing.Literal["common", "rare", "veryRare"]
-"""How rare a thing is."""
+"""How rare a thing is.
+"veryRare": since app 1.10. An older one takes it for an error."""
 
 Side: typing.TypeAlias = typing.Literal["left", "right", "middle"]
 
@@ -68,7 +69,8 @@ class _Kinds:
     def back2(self, n: builtins.int, x: typing.Sequence[builtins.str], /) -> builtins.str: ...
     gold: builtins.float
     @builtins.property
-    def count(self) -> builtins.int: ...
+    def count(self) -> builtins.int:
+        """Since app 1.2."""
     best: Rarity
     def bool(self, x: builtins.bool, /) -> builtins.bool: ...
     def u8(self, x: builtins.int, /) -> builtins.int: ...
@@ -119,7 +121,8 @@ class _Kinds:
     async def ask(self, text: builtins.str, buttons: typing.Sequence[builtins.str], /) -> builtins.int | None: ...
     async def load(self, name: builtins.str, /) -> builtins.str: ...
     async def get(self, name: builtins.str, /) -> builtins.str:
-        """Raises GameError with the reason when it does not work."""
+        """Since app 1.2.
+        Raises GameError with the reason when it does not work."""
     async def soon(self, x: builtins.int, /) -> builtins.int: ...
     async def later(self, /) -> None: ...
     def optional(self, a: builtins.str, b: builtins.int = ..., c: builtins.str | None = ..., d: Rarity = ..., e: builtins.float = ..., /) -> builtins.str: ...

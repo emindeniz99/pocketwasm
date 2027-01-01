@@ -39,6 +39,12 @@ static class Program
             ["package"] = Package,
 #if FIRST_SCRIPT
             ["first-script js"] = () => Script("shop.js", Engine("quickjs")),
+#if UNITY_EDITOR
+            ["first-script ts"] = () => Script("shop.ts", Engine("quickjs")),
+#else
+            // A build gets the text that the editor made of it.
+            ["first-script ts"] = () => { },
+#endif
             ["first-script lua"] = () => Script("shop.lua", Engine("lua")),
             ["first-script py"] = () => Script("shop.py", "Assets/python.wasm"),
 #endif
@@ -194,11 +200,18 @@ static class Program
     {
         var made = new GameObject();
         made.AddComponent<WasmBehaviour>().Asset = Asset(engine);
-        var script = new TextAsset
+        TextAsset script;
+#if UNITY_EDITOR
+        if (name == "shop.ts")
         {
-            name = name,
-            text = File.ReadAllText(Path.Combine(project, "Assets", name + ".txt")),
-        };
+            UnityEditor.PackageManager.PackageInfo.Path = Path.Combine(project, "Packages/com.emindeniz99.pocketwasm");
+            var asset = new AssetImportContext(Path.Combine(project, "Assets", name));
+            new WasmTypeScript().OnImportAsset(asset);
+            script = (TextAsset)asset.mainObject;
+        }
+        else
+#endif
+        script = new TextAsset { name = name, text = File.ReadAllText(Path.Combine(project, "Assets", name + ".txt")) };
         var one = made.AddComponent<ShopScripts>();
         one.Script = script;
         Frames(3);
@@ -216,7 +229,7 @@ static class Program
             try
             {
                 scripts.Run(
-                    name == "shop.js" ? "for (;;);"
+                    name == "shop.js" || name == "shop.ts" ? "for (;;);"
                     : name == "shop.lua" ? "while true do end"
                     : "while True: pass"
                 );

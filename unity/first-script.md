@@ -100,6 +100,23 @@ function buy(item, price)
 end
 ```
 
+**In TypeScript** the file is `shop.ts`, without `.txt`. Unity takes the types away and makes a text of the rest, which you pull onto *Script* as the others. The engine is `quickjs.wasm`. Unity checks no type: your editor for code does that, once it [knows the class](#go-on).
+
+```ts Assets/shop.ts
+shop.log(`the shop is open, you have ${shop.gold} gold`)
+
+function buy(item: string, price: number): string {
+  try {
+    shop.pay(price)
+  } catch (error) {
+    return `no ${item}: ${(error as Error).message}`
+  }
+  return `one ${item}, ${shop.gold} gold left`
+}
+```
+
+An `enum`, a `namespace`, `import` and `export` are more than types. Unity says in the Console what to write in their place.
+
 **In Python** too, with an engine of 3 MB, zipped, that is not in the package. `plugins/guests/build.sh python python.wasm` in a clone of the repository makes it on Linux ([what to know](../docs/script-host.md#python)). Put it below `Assets` and pull it onto *Asset*.
 
 ```py Assets/shop.py.txt
@@ -141,7 +158,8 @@ void Begin(WasmBehaviour engine)    // all is there
 
 ## Go on
 
-- **Your editor knows the class:** *Tools > WebAssembly > Write Files For Guests* asks for a folder and writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua. A wrong name is a red line while you type.
+- **Your editor knows the class.** Choose the folder of your scripts once, with *Tools > WebAssembly > Write Files For Guests*. Unity writes `shop.d.ts` for JavaScript and `shop.d.lua` for Lua into it, and writes them again after each compile that changes your class. A wrong name is a red line while you type. *Project Settings > WebAssembly* shows the folder, and there you change or stop it.
+- **Your app is with players, and the next one has more for scripts?** They do not all update. A script asks first: `if (shop.gift) shop.gift(5)`, in Lua `if shop.gift then shop.gift(5) end`. Unity keeps a list of what each version has, tells you where you forgot to ask, and [writes the right scripts for each app](../docs/new-version.md#a-new-version-of-the-app).
 - **Write it into `Awake`,** and not into `Start`. The module starts in the component's `Start`, which can come before yours, and then a function that you add is too late.
 - **A script saved on Windows** runs as it is: line ends and the mark at the front of a file do no harm.
 - **Only scripts, and no plugins that use the class?** Take the tick *Plugins for them* away, below the first one: 18 KB less.

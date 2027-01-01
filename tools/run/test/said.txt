@@ -71,6 +71,18 @@ cost: N steps, N KB of memory
 $ run shop.js forever -steps 5
 error: script: the script was stopped: out of fuel: more steps than Limits.Fuel. An endless loop?
 (1)
+$ run shop.ts price 7
+prints: level 7
+result: 70
+cost: N steps, N KB of memory
+(0)
+$ run shop.ts breaks Ada
+error: script: shop.ts:9:10: TypeError: cannot read property 'name' of null
+    at breaks (shop.ts:9:10)
+(1)
+$ run enum.ts
+error: script: enum.ts:1:1: an enum is more than a type, so it cannot be taken away. Write const Kind = { sword: 1, shield: 2 }, or a type such as "sword" | "shield"
+(1)
 $ run shop.lua price 7
 prints: level 7.0
 result: 70

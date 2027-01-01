@@ -28,7 +28,8 @@ try {
   is("no such file", (await live("send", file("none.js"))).code, 2);
   fs.writeFileSync(file("a.js"), "function start() { state = { n: 1 } }\nfunction build() { b = stage.button('Go ' + state.n, 0, 0, 30, 10); console.log('built ' + state.n) }\nfunction touch(what, x, y, thing) { if (thing === b) { state.n++; console.log(what) } }\nlet b");
   fs.copyFileSync(path.join(resources, "board.lua.txt"), file("board.lua.txt"));
-  const server = begin(process.execPath, [tool, "serve", file("a.js"), file("board.lua.txt"), "--lan"], { env });
+  fs.writeFileSync(file("typed.ts.txt"), "interface S { n: number }\ndeclare let state: S\nfunction start(): void { state = { n: 7 } }\nfunction build(): void { console.log('typed ' + state.n) }");
+  const server = begin(process.execPath, [tool, "serve", file("a.js"), file("board.lua.txt"), file("typed.ts.txt"), "--lan"], { env });
   await until("the server is there", () => server.text.includes("Code"));
   const code = fs.readFileSync(key, "utf8").trim();
   is("the code is a secret of this user", (fs.statSync(key).mode & 0o777).toString(8), "600");
@@ -61,6 +62,18 @@ try {
   is("a line of Lua", (await live("run", "#state.cells")).text, "30");
   a = await live("send", file("a.js"), "--new");
   is("from the front", a.text + (await live("run", "state.n")).text, "a.js begins from the front.1");
+  // TypeScript loses its types on the way, and each place stays.
+  const typed = fs.readFileSync(file("typed.ts.txt"), "utf8");
+  fs.writeFileSync(file("typed.ts.txt"), typed.replace("'typed '", "'with types ' as string"));
+  await until("a file in TypeScript that is saved", () => server.text.includes("print: with types 7"));
+  fs.writeFileSync(file("typed.ts.txt"), typed + "\nenum Kind { sword }");
+  await until("one with more than types stays out, and says why", () => server.text.includes("error: typed.ts:5:1: an enum is more than a type"));
+  is("and the game plays on", (await live("run", "state.n")).text, "7");
+  fs.writeFileSync(file("other.ts"), "type T = number\nfunction build(): void {\n  const a: T = 1; (stage as any).oops(a)\n}");
+  a = await live("send", file("other.ts"));
+  has("an error behind types has its place", a.code + " " + a.text, "1 other.ts, in build: other.ts:3:");
+  a = await live("send", file("typed.ts.txt"));
+  has("a script with more than types", a.code + " " + a.text, "1 typed.ts:5:1: an enum is more than a type");
   // The game of the page that tells how to write one.
   fs.writeFileSync(file("chest.js"), fs.readFileSync(path.join(path.dirname(tool), "../../unity/script-games.md"), "utf8").match(/```js\n(.*?)```/s)[1]);
   is("the game of the page", (await live("send", file("chest.js"))).text + (await live("touch", "0", "0")).code + (await live("run", "state.gold")).text, "chest.js begins from the front.05");

@@ -26,7 +26,7 @@ You need a clone of the repository and Node 18 or later. In the folder of your s
 node $WASM/tools/live/live.mjs serve arena.js board.lua
 ```
 
-Take the texts from the sample's `Resources`, or begin with your own file. It prints an address and a code. **In the editor** put the component *Live Link* beside *Script Games* and press Play. Save `arena.js`, and the game has it.
+Take the texts from the sample's `Resources`, or begin with your own file. It prints an address and a code. **In the editor** put the component *Live Link* beside *Script Games* and press Play. Save `arena.js`, and the game has it. A file that ends in `.ts` loses its types on the way.
 
 **The Console says that http is not allowed?** Set *Project Settings > Player > Other Settings > Allow downloads over HTTP* to *Allowed In Development Builds*.
 
@@ -84,7 +84,7 @@ There are two more functions: `frame(seconds)` in each frame, and `arrived(thing
 - **A thing in a group stays** when the script changes: `stage.group(id, 'monsters')`. All others go, and `build` makes them anew.
 - **Pictures are text:** `stage.picture('heart', ['.r.r.', 'rrrrr', '.rrr.', '..r..'])`. Letters are colours. Beside them there are circle, box, ring, triangle, diamond, star and glow.
 - **No emoji:** in a browser Unity has the letters of its own font only.
-- **All 29 functions** with a line for each: `Stage.cs` of the sample, or *Tools > WebAssembly > Write Files For Guests*, which writes `stage.d.ts` and `stage.d.lua` for your editor.
+- **All 29 functions** with a line for each: `Stage.cs` of the sample, or `stage.d.ts` and `stage.d.lua` for your editor, which Unity writes into the folder that you choose with *Tools > WebAssembly > Write Files For Guests*.
 
 The host is yours. When your game wants more, write a public method into `Stage.cs`, and scripts have it.
 

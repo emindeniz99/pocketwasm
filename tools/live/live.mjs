@@ -5,6 +5,7 @@
 //        --lan: also for a phone in the same network. Without it only this computer reaches it.
 // With the server running, in another terminal:
 //   node tools/live/live.mjs send FILE [--new]          a script, now. --new: from the front, without the state of before
+//        A FILE that ends in .ts loses its types before the game gets it. Your editor checks them, and nothing here does.
 //   node tools/live/live.mjs run CODE                   a line in the script that plays, and its value
 //   node tools/live/live.mjs touch X Y [X2 Y2] [SECONDS]   a finger, as the script counts: 0 0 is the middle
 //   node tools/live/live.mjs look [OUT.svg]             what is on the screen, and the state. With a file also as a picture
@@ -17,6 +18,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isTypeScript, stripper } from "../typescript/typescript.mjs";
 import { draw } from "./draw.mjs";
 
 const end = (code, text) => { (code ? console.error : console.log)(text); process.exit(code); };
@@ -42,10 +44,14 @@ const same = (a, b) => typeof a === "string" && a.length === b.length && crypto.
 
 // Unity takes only files that end in .txt for texts: arena.js.txt is arena.js.
 const nameOf = one => path.basename(one).replace(/\.txt$/, "");
+function read(one) {
+  try { return fs.readFileSync(one, "utf8"); } catch (e) { end(2, `${one} cannot be read: ${e.code}`); }
+}
+// As the game runs it. An Error says where a script has more than types.
+const plain = (one, code) => isTypeScript(one) ? (plain.strip ??= stripper(fs.readFileSync(new URL("../typescript/typescript.wasm", import.meta.url))))(code, nameOf(one)) : code;
 function script(one, on) {
-  let code;
-  try { code = fs.readFileSync(one, "utf8"); } catch (e) { end(2, `${one} cannot be read: ${e.code}`); }
-  return { do: "script", name: nameOf(one), code, on };
+  const code = read(one);
+  try { return { do: "script", name: nameOf(one), code: plain(one, code), on }; } catch (e) { end(1, e.message); }
 }
 
 if (what === "serve") serve(rest);
@@ -99,7 +105,7 @@ function show(all, who, game) {
 function serve(files) {
   if (!files.length) end(2, usage);
   // By its name a game knows whether a script is a change, so two files cannot share one.
-  const first = script(files[0], false), known = new Map(files.map(one => [path.resolve(one), script(one, false).code]));
+  const first = script(files[0], false), known = new Map(files.map(one => [path.resolve(one), read(one)]));
   if (new Set(files.map(nameOf)).size < files.length) end(2, "two files have the same name");
   const games = new Map(), said = [], seen = new Set();
   let last = first, next = 1;
@@ -180,7 +186,9 @@ function serve(files) {
           if (path.dirname(one) !== folder || code === before || !code.length) continue;
           known.set(one, code);
           say(`${path.basename(one)} was saved`);
-          await giveAll({ do: "script", name: nameOf(one), code, on: false });
+          let runs;
+          try { runs = plain(one, code); } catch (e) { say(`error: ${e.message}`); continue; }
+          await giveAll({ do: "script", name: nameOf(one), code: runs, on: false });
         }
       }, 60);
     });

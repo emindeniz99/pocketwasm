@@ -1,6 +1,6 @@
 # To try on a Mac
 
-Five things: an app that tries the engine on a phone by itself, a short list for an eye, [the games made of scripts](#the-games-made-of-scripts), [windows from a server](#windows-from-a-server), and [the build for the demo page](#the-build-for-the-demo-page) with the event demo, which no real Unity has shown yet. Never commit or upload Unity's files or a build.
+Six things: an app that tries the engine on a phone by itself, a short list for an eye, [the files for scripts, and old apps](#the-files-for-scripts-and-old-apps), [the games made of scripts](#the-games-made-of-scripts), [windows from a server](#windows-from-a-server), and [the build for the demo page](#the-build-for-the-demo-page) with the event demo, which no real Unity has shown yet. Never commit or upload Unity's files or a build.
 
 ## The app that tries everything
 
@@ -89,6 +89,36 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 3. Start without a network, put the app into the background, switch the network on and come back: the module starts by itself.
 4. Leave the scene in the middle of a slow download: the server sees the connection end. The same with an object that is switched off and a file without an end, which stops at *Max Download Megabytes*.
 5. Swipe the app away in its first second, ten times. No version is left out at the next start.
+
+## The files for scripts, and old apps
+
+Ten minutes in an editor, 2022.3 and 6000.3, with an empty project. No real Unity has seen this yet: a stand-in played all of it, and the code was compiled against the DLLs of 6000.0.
+
+```sh
+"$UNITY" -batchmode -quit -createProject ~/old-apps
+node unity/stage.mjs ~/old-apps/Packages/com.emindeniz99.pocketwasm
+mkdir -p ~/old-apps/Assets/Scripts && cat > ~/old-apps/Assets/Game.cs <<'CS'
+using PocketWasm;
+
+/// <summary>What scripts can do.</summary>
+[Guest("game")]
+public sealed partial class Game
+{
+    public int Gold { get; private set; } = 100;
+}
+CS
+```
+
+1. Tick *One class for all guests*, *Apply*. *Tools > WebAssembly > Write Files For Guests*, and choose `Assets/Scripts`. **Look:** `game.d.ts`, `game.d.lua`, `game.pyi`, `tsconfig.json`, `apps.json` and `apps/0.1` (or the number of the project) are there without a click into Unity, and no `.kt`. The Console has two lines and no warning.
+2. Add `public void Gift(int count) => Gold += count;` and go back to Unity. **Look:** one line in the Console names the three files that changed. Compile once more without a change: no line.
+3. Write `Assets/Scripts/shop.ts`: `const n: number = 5` and below it `game.gift(n)`. **Look:** the file has the sign of a text, the Inspector shows JavaScript, and a field for a `TextAsset` takes it. With `enum Kind { sword }` in it the Console has an error with the line, and the import does not hang. Does another package in your projects also import `.ts`? Then Unity says that two importers want it: write down what it says.
+4. *Project Settings > WebAssembly.* **Look:** the line *No app of this project is out yet. App 0.1 is still being made*, the button *App 0.1 is out* and two lists. Press the button: the Console says so, and `apps.json` has `"open": null`.
+5. Add `public void Fly() { }`. **Look:** a warning asks for a new number. Write `0.2` into *Project Settings > Player > Version*, and change a line of `Game.cs`, for Unity looks only after a compile. **Look:** `apps/0.2` is there, and `game.d.ts` has `fly?()` with *Not every app has it*.
+6. Write `Assets/Scripts/up.js.txt` with `game.fly()`. **Look:** a warning with the line, *app 0.1 does not have game.fly*. A click on it shows the file.
+7. Open the folder in VS Code. **Look:** `game.fly()` in a `.ts` file has a red line, and `if (game.fly) game.fly()` has none.
+8. *Tools > WebAssembly > Write Scripts For Upload* into a new folder outside. **Look:** `0.1/shop.js`, `0.2/shop.js`, and `up.js` only in `0.2`.
+9. Close Unity, and as a build server does it: `"$UNITY" -batchmode -quit -projectPath ~/old-apps -executeMethod PocketWasm.Editor.WasmApps.ThisVersionIsOut -logFile -`. **Look:** it ends with 0, and the log has *app 0.2 is out*.
+10. Build for Android once with the folder as it is. **Look:** no error of Gradle, and the `.apk` has no `scripts.txt` and no `game.wit`: `unzip -l`, and `strings` over `assets/bin/Data/*`, for *Files for apps of different ages*.
 
 ## The games made of scripts
 
