@@ -10,7 +10,9 @@ import { worker } from './worker.js'
 import { gifts, isLabel, isNumber, next as number_, order, tighter, times, within } from '../../order.mjs'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
-const kit = await (await fetch('kit.json')).json(), code = await (await fetch('browser.js')).text()
+// The files of the panel lie beside this one, which need not be where its page is.
+const beside = file => new URL(file, import.meta.url).href
+const kit = await (await fetch(beside('kit.json'))).json(), code = await (await fetch(beside('browser.js'))).text()
 
 // ---- languages: languages/NAME.json has a text for each English one. What is not there stays English.
 
@@ -28,7 +30,7 @@ translate()
 
 // ---- workers
 
-const tools = worker('tools.js'), engine = worker('engine.js', ({ show, value, time }) => sees[show](value, time)), checker = worker('engine.js')
+const tools = worker(beside('tools.js')), engine = worker(beside('engine.js'), ({ show, value, time }) => sees[show](value, time)), checker = worker(beside('engine.js'))
 const limits = () => ({ fuel: at('fuel').valueAsNumber * 1e6, bytes: at('megabytes').valueAsNumber * 2 ** 20 })
 
 // ---- the preview
@@ -88,7 +90,7 @@ const sees = {
       if (p.kind === 'column' || p.kind === 'scroll') return make('div', { className: p.kind === 'scroll' ? 'column scrolls' : 'column' }, ...all.map(make_))
       if (p.kind === 'row') return make('div', { className: 'lies' }, ...all.map(x => { const one = make_(x); one.style.flex = `${x.share > 0 ? x.share : 1} 1 0`; return one }))
       if (p.kind === 'tabs') { const open = Math.max(0, Math.min(p.value ?? 0, all.length - 1)); return make('div', { className: 'column' }, make('div', { className: 'lies' }, ...all.map((x, i) => make('button', { type: 'button', textContent: x.text ?? '', className: i === open ? 'main' : '', ariaPressed: i === open, onclick: () => use(p.id, String(i)) }))), ...(all[open] ? [make_(all[open])] : [])) }
-      if (p.kind === 'picture') return kit.pictures.includes(p.picture) ? make('img', { src: `pictures/${p.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: p.picture ?? '' }) })
+      if (p.kind === 'picture') return kit.pictures.includes(p.picture) ? make('img', { src: beside(`pictures/${p.picture}.png`), alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: p.picture ?? '' }) })
       if (p.kind === 'button') return make('button', { type: 'button', onclick: () => use(p.id, '') }, ...priced(p.text ?? '', p.price))
       if (p.kind === 'bar') return make('progress', { value: Math.max(0, Math.min(1, p.value ?? 0)), max: 1 })
       if (p.kind === 'field') {
@@ -106,12 +108,12 @@ const sees = {
   },
   things(all) {
     at('things').hidden = !all?.length
-    at('things').replaceChildren(...(all ?? []).map(one => make('button', { type: 'button', title: one.asset, onclick: () => usePart(one.id, '', true) }, kit.pictures.includes(one.asset) ? make('img', { src: `pictures/${one.asset}.png`, alt: one.asset }) : make('span', { textContent: one.asset }), make('small', { textContent: one.place + (one.animation ? ', ' + one.animation : '') }))))
+    at('things').replaceChildren(...(all ?? []).map(one => make('button', { type: 'button', title: one.asset, onclick: () => usePart(one.id, '', true) }, kit.pictures.includes(one.asset) ? make('img', { src: beside(`pictures/${one.asset}.png`), alt: one.asset }) : make('span', { textContent: one.asset }), make('small', { textContent: one.place + (one.animation ? ', ' + one.animation : '') }))))
   },
   dialog(v) {
     at('dialog').hidden = !v
     if (!v) return
-    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [kit.pictures.includes(v.picture) ? make('img', { src: `pictures/${v.picture}.png`, alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: v.picture }) })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { onclick: () => touch(i) }, ...priced(b, i === 0 ? v.price : 0))), make('button', { textContent: '✕', ariaLabel: t('Close'), onclick: () => touch(null) })))
+    at('dialog').firstElementChild.replaceChildren(...(v.title ? [make('h3', { textContent: v.title })] : []), ...(v.picture ? [kit.pictures.includes(v.picture) ? make('img', { src: beside(`pictures/${v.picture}.png`), alt: '' }) : make('div', { className: 'picture', textContent: t('picture: {name}', { name: v.picture }) })] : []), make('p', { textContent: v.text }), make('div', { className: 'row' }, ...(v.buttons ?? []).map((b, i) => make('button', { onclick: () => touch(i) }, ...priced(b, i === 0 ? v.price : 0))), make('button', { textContent: '✕', ariaLabel: t('Close'), onclick: () => touch(null) })))
     at('dialog').querySelector('button').focus()
   },
 }
@@ -269,7 +271,7 @@ at('template').onchange = async () => {
   at('write').hidden = !!name; at('fill').hidden = !name; at('inside').open = !name
   if (!name) return compile()
   if (at('name').value === named) at('name').value = named = name
-  const one = kit.templates[name], wasm = new Uint8Array(await (await fetch(`templates/${name}.wasm`)).arrayBuffer())
+  const one = kit.templates[name], wasm = new Uint8Array(await (await fetch(beside(`templates/${name}.wasm`))).arrayBuffer())
   if (at('template').value !== name) return
   chosen = { ...one, name, wasm }; filled = defaults(one.schema, t); at('state').textContent = t('Ready')
   form()
@@ -280,7 +282,7 @@ at('template').onchange = async () => {
 // The same tests in the browser's own engine, in a frame without rights. An endless script ends with the frame.
 function inBrowser(job, stop) {
   return new Promise(yes => {
-    const frame = make('iframe', { src: 'frame.html', hidden: true }), done = (r) => { clearTimeout(late); removeEventListener('message', hear); frame.remove(); yes(r) }
+    const frame = make('iframe', { src: beside('frame.html'), hidden: true }), done = (r) => { clearTimeout(late); removeEventListener('message', hear); frame.remove(); yes(r) }
     const hear = (e) => { if (e.source === frame.contentWindow) done(e.data) }, late = setTimeout(() => done({ error: 'took longer than 20 seconds' }), 20000)
     frame.setAttribute('sandbox', 'allow-scripts')
     stop.addEventListener('abort', () => done({ error: 'stopped, because our engine stopped the script' }))

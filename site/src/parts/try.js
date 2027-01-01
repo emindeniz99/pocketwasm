@@ -4,7 +4,7 @@ import { toAddress } from '../../../tools/page/page/address.js'
 import { facts } from '../../../tools/page/page/said.js'
 import { ask, compare, question, words } from '../../../tools/page/page/server.js'
 
-const at = name => document.querySelector(`[data-try="${name}"]`), box = at('box'), { files, play, server } = box.dataset, script = at('script'), run = at('run'), too = at('too'), state = at('state')
+const at = name => document.querySelector(`[data-try="${name}"]`), box = at('box'), { play, server } = box.dataset, script = at('script'), run = at('run'), too = at('too'), state = at('state')
 let engine, busy = false
 const make = (tag, props, ...inside) => { const e = Object.assign(document.createElement(tag), props); e.append(...inside); return e }
 
@@ -15,8 +15,8 @@ function show(list, all, wrong = []) {
   list.dataset.ended = all.some(f => f.name === 'error') ? 'error' : 'yes'
 }
 async function here(more = [], limits = {}) {
-  engine ??= worker(files + 'engine.js')
-  const { said, error } = await engine.ask({ name: 'script.js', file: script.value, words: [...more, '-steps', String(limits.steps ?? 20), '-memory', String(limits.megabytes ?? 64)], engine: 'engines/quickjs.wasm' })
+  engine ??= worker(box.dataset.engine)
+  const { said, error } = await engine.ask({ name: 'script.js', file: script.value, words: [...more, '-steps', String(limits.steps ?? 20), '-memory', String(limits.megabytes ?? 64)], engine: 'quickjs' })
   return error === undefined ? facts(said) : [{ name: 'error', text: error }]
 }
 /** One thing after the other, with a word on what is going on. */

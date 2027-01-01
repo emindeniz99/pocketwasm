@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// build.mjs -o FOLDER [--game FOLDER] [--server ADDRESS] [--panel FOLDER] [--engine FOLDER] [--aot] [--page FOLDER]: the whole website, a folder of plain files for GitHub Pages: this site at the top, and below it what tools/page/build.mjs makes, with its page in play/. The options are those of tools/page/build.mjs.
+// build.mjs -o FOLDER [--game FOLDER] [--server ADDRESS] [--panel FOLDER] [--engine FOLDER] [--aot] [--page FOLDER] [--before ADDRESS]: the whole website, a folder of plain files for GitHub Pages: this site at the top, and below it what tools/page/build.mjs makes, with its page in play/. The options are those of tools/page/build.mjs.
 // BASE=/some/folder/ builds it for another place than /pocketwasm/, and asks search engines to leave it alone.
 // --page: a folder that tools/page/build.mjs made with --under play. It is copied and not built again, which saves minutes while somebody works on the site.
+// --before: the site that is online, https://NAME/FOLDER/. The files of the last builds there stay beside the new ones, for pages that somebody still has: names.mjs.
 // Without --game and without the engine, `node site/build.mjs -o FOLDER --only` makes the front page and the guides alone, in seconds: the live parts are then left out.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -9,10 +10,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
-import { address } from './where.mjs'
+import { give, keep } from './names.mjs'
+import { address, base, origin } from './where.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), stop = why => { console.error(why); process.exit(1) }, run = (file, args, env, says = 'inherit') => execFileSync('node', [file, ...args], { cwd: here, stdio: ['ignore', says, 'inherit'], env: { ...process.env, ...env } })
-const { values } = parseArgs({ options: { output: { type: 'string', short: 'o' }, game: { type: 'string' }, server: { type: 'string', default: '' }, aot: { type: 'boolean' }, panel: { type: 'string' }, engine: { type: 'string' }, page: { type: 'string' }, only: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { output: { type: 'string', short: 'o' }, game: { type: 'string' }, server: { type: 'string', default: '' }, aot: { type: 'boolean' }, panel: { type: 'string' }, engine: { type: 'string' }, page: { type: 'string' }, before: { type: 'string' }, only: { type: 'boolean' } } })
 if (!values.output) stop('-o names a new folder')
 const out = path.resolve(values.output), files = folder => fs.readdirSync(folder, { recursive: true }).map(f => path.join(folder, f)).filter(f => fs.statSync(f).isFile())
 if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
@@ -38,5 +40,7 @@ const letters = values.only ? '\n' + fs.readFileSync(path.join(here, 'public/loo
 fs.appendFileSync(path.join(out, 'licences.txt'), (has('licences.txt') ? '' : 'This website holds code of others, and each part keeps its licence.\n') + [['astro', 'LICENSE'], ['@astrojs/starlight', 'LICENSE'], ['astro-expressive-code', 'LICENSE'], ['pagefind', 'LICENSE/LICENSE']].map(licence).join('') + letters)
 // Pages of GitHub gives folders with a _ in front only when this file is there.
 fs.writeFileSync(path.join(out, '.nojekyll'), '')
+give(out, { base, origin })
+if (values.before) console.log(await keep(out, values.before))
 const all = files(out)
 console.log(`${out}: ${all.length} files, ${(all.reduce((n, f) => n + fs.statSync(f).size, 0) / 1e6).toFixed(1)} MB, for ${address}`)

@@ -2,7 +2,7 @@
 #   plan      a key for each slow part, made of the files in it, and whether an earlier run built that one
 #   games     Unity builds the games, and parts: the engine and the event panel for the browser. Each only when its key is new, and all at the same time
 #   website   puts all of it together
-#   test      plays it in four browsers at the same time
+#   test      plays it in browsers, all at the same time
 #   publish   puts it on GitHub Pages in the place of the one before
 # It does not wait for check.yml, which tries the engine: what is online has to work in a browser, and the tests here play it there.
 # By hand too: Actions > page > Run workflow. docs/publish-page.md says what to switch on first, and how to go back.
@@ -169,7 +169,7 @@ jobs:
       - name: Packages
         run: for one in tools/scripts tools/scripts/panel tools/page site; do pnpm --dir "$one" install --frozen-lockfile; done
       # SERVER is a variable of the repository, and there only when the Worker is online: docs/publish-server.md.
-      - run: node site/build.mjs -o "$RUNNER_TEMP/page" --panel "$RUNNER_TEMP/panel" --engine "$RUNNER_TEMP/engine" --game "$RUNNER_TEMP/games" ${SERVER:+--server "$SERVER"}
+      - run: node site/build.mjs -o "$RUNNER_TEMP/page" --panel "$RUNNER_TEMP/panel" --engine "$RUNNER_TEMP/engine" --game "$RUNNER_TEMP/games" --before "https://${GITHUB_REPOSITORY_OWNER}.github.io/${GITHUB_REPOSITORY#*/}/" ${SERVER:+--server "$SERVER"}
         env:
           SERVER: ${{ vars.SERVER }}
       - run: node site/links.mjs "$RUNNER_TEMP/page"
@@ -193,6 +193,7 @@ jobs:
         include:
           - { name: all pages, run: HALF=1 node site/test.mjs "$PAGE" }
           - { name: what one can do on them, run: HALF=2 node site/test.mjs "$PAGE" }
+          - { name: somebody who comes back, run: node site/again.mjs "$PAGE" }
           - { name: the games and the engine, run: node tools/page/test.mjs "$PAGE" }
           - { name: the event demo, run: node tools/page/test-events.mjs "$PAGE" }
           - { name: the page of the sample, run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template" }

@@ -3,11 +3,12 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { guides } from './guides.mjs'
+import { named } from './names.mjs'
 import { address, base, isTrial, origin } from './where.mjs'
 
-const root = path.resolve(process.argv[2]), isOnly = process.argv.includes('--only'), bad = [], read = f => fs.readFileSync(path.join(root, f), 'utf8'), has = f => fs.existsSync(path.join(root, f))
+const root = path.resolve(process.argv[2]), isOnly = process.argv.includes('--only'), bad = [], read = f => fs.readFileSync(path.join(root, f), 'utf8'), has = f => fs.existsSync(path.join(root, f)), { at } = named(root)
 // The panel has a page and a test of its own, and the search brings files for itself.
-const files = fs.readdirSync(root, { recursive: true }).map(f => f.split(path.sep).join('/')).filter(f => !/^(panel|pagefind)\//.test(f) && fs.statSync(path.join(root, f)).isFile())
+const files = fs.readdirSync(root, { recursive: true }).map(f => f.split(path.sep).join('/')).filter(f => !/^(panel|pagefind)[.\w]*\//.test(f) && fs.statSync(path.join(root, f)).isFile())
 const pages = new Map(files.filter(f => f.endsWith('.html')).map(f => [f, read(f)])), plain = html => html.replace(/<(script|style)\b[^>]*>[^]*?<\/\1>/g, m => m.slice(0, m.indexOf('>') + 1)).replace(/<!--[^]*?-->/g, '')
 const ids = new Map([...pages].map(([f, html]) => [f, [...plain(html).matchAll(/\sid="([^"]+)"/g)].map(m => m[1])])), decode = text => text.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&amp;/g, '&')
 let links = 0
@@ -41,12 +42,13 @@ for (const [f, html] of pages) {
   if (!title || !about) bad.push(`${f}: no ${title ? 'description' : 'title'}`)
   for (const one of [title, about]) { if (seen.has(one)) bad.push(`${f} says the same as ${seen.get(one)}: ${one}`); seen.set(one, f) }
   if (/^(play|game|events)\//.test(f)) continue
-  for (const [what, is] of [['a canonical address', `rel="canonical" href="${address}${f.replace(/index\.html$/, '')}"`], ['a picture for who shares it', 'property="og:image"'], ['the look', `href="${base}look/look.css"`]]) if (!html.includes(is)) bad.push(`${f}: it lacks ${what}`)
+  for (const [what, is] of [['a canonical address', `rel="canonical" href="${address}${f.replace(/index\.html$/, '')}"`], ['a picture for who shares it', `property="og:image" content="${address}pictures/share.png"`], ['the look', `href="${base}${at('look/look.css')}"`]]) if (!html.includes(is)) bad.push(`${f}: it lacks ${what}`)
   if (isTrial !== /<meta name="robots" content="noindex"/.test(html)) bad.push(`${f}: ${isTrial ? 'a trial that search engines may take' : 'search engines are sent away'}`)
 }
 
 // For AI agents.
 for (const g of guides) { if (!pages.has(`docs/${g.slug}/index.html`)) bad.push(`no page for ${g.source}`); else if (!pages.get(`docs/${g.slug}/index.html`).includes(`rel="alternate" type="text/markdown" href="${address}docs/${g.slug}.md"`)) bad.push(`docs/${g.slug}/ does not name its Markdown`) }
+if (!has('pictures/share.png')) bad.push('pictures/share.png is missing, which others have the address of')
 for (const f of ['llms.txt', 'llms-full.txt', ...guides.map(g => `docs/${g.slug}.md`)]) {
   if (!has(f)) { bad.push(`${f} is missing`); continue }
   const text = read(f)

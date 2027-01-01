@@ -1,4 +1,4 @@
-// tools/run in a worker, as .NET WebAssembly. { id, name, file, words, engine } -> { id, said } or { id, error }: file is a text or bytes, words what stands behind it in the command, engine the file of the script engine that it needs.
+// tools/run in a worker, as .NET WebAssembly. { id, name, file, words, engine } -> { id, said } or { id, error }: file is a text or bytes, words what stands behind it in the command, engine the script engine that it needs, quickjs or lua.
 // A name that the bundler does not know: the file stands beside this one.
 const { dotnet } = await import(new URL('./_framework/dotnet.js', import.meta.url).href)
 const { getAssemblyExports, getConfig, runMain } = await dotnet.create()
@@ -7,9 +7,10 @@ const { Exports } = await getAssemblyExports(getConfig().mainAssemblyName), ther
 
 const load = async (engine) => {
   if (!engine || there.has(engine)) return
-  const r = await fetch(new URL(engine, import.meta.url))
-  if (!r.ok) throw new Error(`${engine} did not load`)
-  Exports.Keep(engine, new Uint8Array(await r.arrayBuffer()))
+  const file = engine + '.wasm', r = await fetch(new URL('./engines/' + file, import.meta.url))
+  if (!r.ok) throw new Error(`${file} did not load`)
+  // Where tools/run looks for it. The address is another one: site/names.mjs.
+  Exports.Keep(['engines', file].join('/'), new Uint8Array(await r.arrayBuffer()))
   there.add(engine)
 }
 addEventListener('message', async ({ data: { id, name, file, words, engine } }) => {
@@ -19,5 +20,5 @@ addEventListener('message', async ({ data: { id, name, file, words, engine } }) 
     postMessage({ id, said: Exports.Run([name, ...words]) })
   } catch (e) { postMessage({ id, error: String(e?.message ?? e) }) }
 })
-await load('engines/quickjs.wasm')
+await load('quickjs')
 postMessage({ ready: true })
