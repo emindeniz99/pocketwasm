@@ -103,7 +103,11 @@ namespace PocketWasm.Samples.Events
                 Coins = Math.Min(Coins + count, int.MaxValue / 2);
             else
                 Has[kind] = Math.Min(Has[kind] + count, int.MaxValue / 2);
-            Gifts.Add(new Gift { What = what, Count = count });
+            // Many of a kind in one frame are one, however often a script gives.
+            Gift gift = Gifts.Find(x => x.What == what);
+            if (gift == null)
+                Gifts.Add(gift = new Gift { What = what });
+            gift.Count = Math.Min(gift.Count + count, int.MaxValue / 2);
             Keep();
         }
 

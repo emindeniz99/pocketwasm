@@ -12,7 +12,8 @@ namespace PocketWasm.Samples.Events
     sealed class HomeScreen
     {
         const float FlySeconds = 0.6f;
-        const int MostFlying = 8; // pictures of one gift
+        const int MostOfOne = 8, // pictures of one gift
+            MostFlying = 24;
 
         // A button of an event.
         sealed class Shown
@@ -224,7 +225,7 @@ namespace PocketWasm.Samples.Events
         void Fly(Garden.Gift gift)
         {
             int kind = Array.IndexOf(Garden.Kinds, gift.What),
-                count = Math.Min(MostFlying, gift.Count);
+                count = Math.Min(Math.Min(MostOfOne, gift.Count), MostFlying - flying.Count);
             for (int i = 0; i < count; i++)
             {
                 RectTransform at = Make.Place(above.transform, "Gift", (i % 3 - 1) * 90, (i / 3 - 1) * 70, 110, 110);
