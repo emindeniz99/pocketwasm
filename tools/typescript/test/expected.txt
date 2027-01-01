@@ -56,6 +56,12 @@ a.ts:1:11: Unexpected token `@`. Expected identifier, string literal, numeric li
 const x = <b>text</b>
 a.ts:1:19: Expression expected
 a.ts:1:19: Unterminated regexp literal
+import { type A } from './日本'; export {}; let x = 1
+RIGHT ;                              ;          let x = 1
+import { type A } from './ö'; export {}; import { type B } from './😀'; export {}; let y: number = 1
+RIGHT ;                             ;          ;                              ;          let y         = 1
+import { type A } from '😀'; enum Kind { sword }
+a.ts:1:30: an enum is more than a type, so it cannot be taken away. Write const Kind = { sword: 1, shield: 2 }, or a type such as "sword" | "shield"
 it runs: one sword, 70 left, 5
 late.ts:4:68: TypeError: not a function
 deep.ts:1:1: the types cannot be taken away:
