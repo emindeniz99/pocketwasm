@@ -210,6 +210,7 @@ static class Program
                 Looks,
                 Plants,
                 Ends,
+                NothingIsLost,
                 TwoPages,
             }
         )
@@ -768,6 +769,77 @@ static class Program
         Is("nothing of it stays", Scene.Made.Count(o => o.name != "EventSystem"), 0);
         Frames(3);
         demo = null;
+    }
+
+    // What the player has, and how many rewards and spins are used.
+    static string Mine()
+    {
+        string kept = PlayerPrefs.GetString("event-demo/new/events", "");
+        string used(string name) =>
+            System.Text.RegularExpressions.Regex.Match(kept, "\"" + name + "\":(\\d+)") is { Success: true } m
+                ? m.Groups[1].Value
+                : "0";
+        return Garden().Coins + ", " + string.Join(" ", Garden().Has) + ", " + used("taken") + "-" + used("spins");
+    }
+
+    // The player pays or takes, and the app ends in some frame behind it. With the next start he has paid once and has the thing once, whatever the frame.
+    static void NothingIsLost()
+    {
+        foreach (
+            (string name, string button, double seconds, string wanted) in new[]
+            {
+                ("offer", "buy", 0.4, "380, 3 1 3 0 0 0 0, 0-0"),
+                ("days", "take", 0.35, "550, 3 1 0 0 0 0 0, 1-0"),
+                ("wheel", "spin", 2.9, "450, 6 1 0 0 0 0 0, 0-1"),
+            }
+        )
+        {
+            New();
+            // The same prize each time, and no coins, for those the price would hide.
+            Do("values", name, With("35]", "0]").Replace("25]", "1000000]"));
+            Seconds(1);
+            Touch(At(name + "/" + button));
+            var moments = new List<Dictionary<string, string>>();
+            int early = 0;
+            for (int i = 0; i * Time.Step < seconds + 0.5; i++)
+            {
+                if (i * Time.Step < seconds && Mine().Split(", ")[1] != "3 1 0 0 0 0 0")
+                    early++;
+                moments.Add(new Dictionary<string, string>(PlayerPrefs.All));
+                Frames(1);
+            }
+            Is(button + ", and the app goes on", Mine(), wanted);
+            Is(button + ": no news before the movement is over", early, 0);
+            string lost = "";
+            // The touch is heard in the frame behind it. An app that ended before has taken nothing.
+            for (int i = 1; i < moments.Count; i++)
+            {
+                PlayerPrefs.All.Clear();
+                foreach (KeyValuePair<string, string> one in moments[i])
+                    PlayerPrefs.All.Add(one.Key, one.Value);
+                for (int start = 1; start <= 2; start++)
+                {
+                    Open(false);
+                    Frames(2);
+                    if (Mine() != wanted && !lost.EndsWith(" " + i))
+                        lost += " " + i;
+                }
+            }
+            Is(button + ": wrong when the app ended in frame, of " + (moments.Count - 1), lost, "");
+        }
+
+        // Somebody sends another script while the wheel turns. One with a mistake does not stay, and the one from before gives nothing again.
+        foreach ((string text, string what) in new[] { (script, "another script"), (script + "\noops()", "a mistake") })
+        {
+            New();
+            Do("values", "wheel", With("35]", "0]").Replace("25]", "1000000]"));
+            Seconds(1);
+            Touch(At("wheel/spin"));
+            Seconds(1);
+            Do("script", "wheel", text);
+            Seconds(3);
+            Is(what + " while the wheel turns", Mine(), "450, 6 1 0 0 0 0 0, 0-1");
+        }
     }
 
     // One build for the page of the games and for this one.
