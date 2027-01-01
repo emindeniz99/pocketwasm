@@ -9,6 +9,7 @@ The flags are those that Unity 6000.0.85f1 gives clang for a Release build on Li
 
 From moonsharp's src/DevTools/Research/UnityLocal/il2cpp/build.py; new here: the shared folder for libil2cpp.
 """
+import contextlib
 import fcntl
 import hashlib
 import os
@@ -92,8 +93,10 @@ def kept(files):
     folder = runtime.parent / "objects"
     folder.mkdir(exist_ok=True)
     for old in folder.iterdir():
-        if old.stat().st_mtime < time.time() - 14 * 86400:
-            old.unlink(missing_ok=True)
+        # A program beside this one can give a file its name, or clear it away, between the two lines.
+        with contextlib.suppress(FileNotFoundError):
+            if old.stat().st_mtime < time.time() - 14 * 86400:
+                old.unlink()
     clang = subprocess.run(["clang++", "--version"], check=True, capture_output=True).stdout
     # The headers that il2cpp writes beside the C++ go into all of it, and the paths of this program do not.
     base = hashlib.sha256(clang + (common + flags["generated"]).replace(str(cpp), "").encode())
