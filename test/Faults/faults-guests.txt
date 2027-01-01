@@ -382,8 +382,8 @@ src/PocketWasm.Guests/Generator/Shapes.cs
 
 two types with one name
 src/PocketWasm.Guests/Generator/GuestGenerator.cs
-- if (!Files.IsTaken(script) && taken.Add(wit)) break;
-+ if (!Files.IsTaken(script) && (taken.Add(wit) || i > 1)) break;
+- if (!ScriptTypes.IsTaken(script) && taken.Add(wit)) break;
++ if (!ScriptTypes.IsTaken(script) && (taken.Add(wit) || i > 1)) break;
 
 casts are checked
 src/PocketWasm.Guests/Generator/Writer.cs
@@ -732,8 +732,8 @@ plugins/guests/python/python.c
 
 the file for Python forgets that an answer comes later
 src/PocketWasm.Guests/Generator/ScriptTypes.cs
-- m.IsLater ? "async "
-+ m.IsLater ? ""
+- (m.IsLater ? "async " : "") + "def "
++ "def "
 
 Kotlin: the plugin keeps the room of what it gets
 test/Guests/expected/guest.kt
