@@ -59,7 +59,7 @@ The page with scripts and the games have the same one, `page/writer.js`. The bui
 
 **The whole screen.** A button beside each game gives it all of the screen, `page/full.js`. Safari on an iPhone has that for videos alone, so there the game fills the window. A bar with *Close* stands beside the game and never over it.
 
-**The home screen of a phone.** Each game has a file `game/app/NAME.webmanifest`, so the one that is open comes to the home screen and begins from there without the bar of the browser. One line below the game says how. Nothing asks for it. `game/?game=board.lua` begins with that game.
+**The home screen of a phone** gets the game that is open, and it begins from there without the bar of the browser. Each game has a file `game/app/NAME.webmanifest`, and `games.js` names that of the open one. **Safari on an iPhone gets none:** it asks for the first manifest that it sees and for no other, so every game came there as the first one. It takes the title and the address that the page says, which change with the game. One line below the game says how. Nothing asks for it. `game/?game=board.lua` begins with that game.
 
 ## Change a game that is in the store
 

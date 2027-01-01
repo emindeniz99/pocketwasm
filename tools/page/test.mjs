@@ -211,13 +211,14 @@ async function play(name, address, isReal, options = {}) {
   ok('all is from the folder', late === 'codicon.ttf,editor.css,game.css,games.js,knows.js,monaco-worker.js,monaco.css,monaco.js,stage.d.lua,stage.d.ts,state.d.lua,state.d.ts,world.d.lua,world.d.ts,writer.js', late)
 
   // The choice stays, and the way back is there.
-  await page.reload(); await page.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); ok('the choice stays', await page.isChecked('.choice input'), 'not chosen'); await page.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); await says('topple.js begins')
-  await listen(page); await press('.choice input'); await page.waitForSelector('.cm-content'); ok('and back', await which(page) === 'plain' && await read() === texts.texts['topple.js'], await read())
+  const open = await page.innerText('#tabs [aria-selected=true]'); await page.reload(); await page.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); ok('the choice stays', await page.isChecked('.choice input'), 'not chosen'); await page.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); await says(open + ' begins'); ok('and the game that was open', open !== 'topple.js' && await page.innerText('#tabs [aria-selected=true]') === open, open)
+  await listen(page); await press('.choice input'); await page.waitForSelector('.cm-content'); ok('and back', await which(page) === 'plain' && await read() === texts.texts[open], await read())
 
   // Share: the address has the script, and it plays only when somebody wants it.
   await tab('arena.ts'); await page.evaluate(t => scriptPage.write(t), texts.texts['arena.ts'].replace('MONSTER_SPEED: number = 11', 'MONSTER_SPEED: number = 33')); await sent('MONSTER_SPEED         = 33'); await press('.under .btn:last-of-type'); await until(page, 'shared', "() => /address/.test(document.querySelector('.under .quiet').textContent)")
-  const shared = page.url(); ok('the address has the script', shared.startsWith(address + '#arena.ts=') && shared.length < 5000, shared.slice(0, 100)); await page.context().close()
-  const other = await visit(shared, options); await other.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); const text = (on) => other.locator(on).textContent()
+  const shared = page.url(); ok('the address has the script', shared.startsWith(address + '?game=arena.ts#arena.ts=') && shared.length < 5000, shared.slice(0, 100)); await page.context().close()
+  const other = await visit(isPhone ? shared.replace('?game=arena.ts', '') : shared, options); // On the phone as the addresses were before 2027-01-02.
+  await other.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); const text = (on) => other.locator(on).textContent()
   await until(other, 'a game', "() => document.getElementById('message').textContent === 'arena.ts begins from the front.'"); await listen(other)
   const theirs = () => other.evaluate(() => got.filter(c => c.do === 'script' && /MONSTER_SPEED\s*= 33/.test(c.code)).length)
   ok('it says so where the visitor looks first', await other.evaluate(() => { scrollTo(0, 0); const { top, bottom } = document.querySelector('.shared').getBoundingClientRect(); return bottom > top && bottom < innerHeight / 2 }), 'below the screen')
