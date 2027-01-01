@@ -23,6 +23,13 @@ html, body { background-color: var(--look-sky); } body > main:not(.hero, .lost),
   .look-tabs { grid-area: 2 / 1 / 3 / 3; justify-content: space-between; max-width: 30rem; margin: 0 -8px 0 -10px; font-size: clamp(.8rem, 3.6vw, .9rem); } .look-tabs a { height: 36px; padding: 0 9px 0 20px; } .look-tabs a[aria-current]::before { left: 7.5px; width: 8px; height: 8px; }
 }
 
+/* The front page of a phone, and only this one: somebody who does not know yet what this is reads no five words first. Events, Games and Code each have a button in their part of the page. Logo and switch stand where they always do. */
+@media (max-width: 40rem) {
+  :root.look-cover { --look-head: 52px; } .look-cover .look-head > .wrap { grid-template: 52px / 1fr auto auto; } .look-cover .look-tabs { grid-area: 1 / 2; margin: 0 4px 0 0; } .look-cover .look-light { grid-area: 1 / 3; }
+  .look-cover .look-tabs a { padding: 0 8px; } .look-cover .look-tabs a:nth-child(-n+3) { display: none; }
+}
+@media (max-width: 21rem) { .look-cover .look-tabs a:last-child { display: none; } }
+
 /* From one page to the next the head stands still, and the rest fades. */
 @view-transition { navigation: auto; }
 ::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .18s; } ::view-transition-group(look-head), ::view-transition-old(look-head), ::view-transition-new(look-head) { animation: none; }

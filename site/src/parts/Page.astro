@@ -7,13 +7,13 @@ import { foot } from '../band.mjs'
 import { head } from '../head.mjs'
 import { address, base, isTrial, to } from '../../where.mjs'
 
-const { title, about, canonical, here, server = '' } = Astro.props
+const { title, about, canonical, here, cover, server = '' } = Astro.props
 // The page with scripts was at the top once, and an address that somebody shared has the script behind its #.
 const old = `if (/^#[\\w.-]+=/.test(location.hash)) location.replace('${base}play/' + location.hash)`, hash = createHash('sha256').update(old).digest('base64')
 const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-${hash}'; connect-src 'self' ${server}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'`
 ---
 <!doctype html>
-<html lang="en">
+<html lang="en" class={cover && 'look-cover'}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
