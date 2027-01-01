@@ -52,7 +52,10 @@ export async function check(got, wasm, tests, { node = true, limits, own: ofJz =
     try { text = (await run(program, a, { maxBuffer: 1 << 28, timeout: 120000, env: { ...process.env, TZ: 'Etc/GMT+5', NODE_NO_WARNINGS: '1' } })).stdout }
     catch (e) { throw new Error(`${name} does not run: ${(e.stderr || e.message).slice(0, 500)}`) }
     times[name] = Math.round(performance.now() - t)
-    return [name, parse(text, got.names)]
+    const trace = parse(text, got.names)
+    // Seen once, on a computer with much other work: an answer without all tests, which ended in the middle of comparing.
+    if (trace.length !== p.tests.length) throw new Error(`${name} told of ${trace.length} of ${p.tests.length} tests, in ${text.length} letters that end with: ${text.slice(-200)}`)
+    return [name, trace]
   }
   const js = path.join(here, 'check/play.mjs'), jz = !WebAssembly.Module.imports(new WebAssembly.Module(wasm)).some(i => i.module === 'scriptc'), core = jz ? 'JZ on PocketWasm' : 'scriptc on PocketWasm'
   // A file that was made before has no notes any more, and V8 cannot take it.
