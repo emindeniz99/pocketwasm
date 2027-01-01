@@ -22,6 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - name: scripts, plugins with a class of the game, and the samples
+            run: test/check.sh guests
           - name: programs of 14 languages
             run: test/check.sh languages
           - name: the tables of sizes are of this core
