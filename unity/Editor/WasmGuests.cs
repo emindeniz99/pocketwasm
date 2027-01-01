@@ -151,9 +151,14 @@ namespace PocketWasm.Editor
         internal static SortedDictionary<string, string> Made()
         {
             var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
-            foreach (
-                Assembly one in AppDomain.CurrentDomain.GetAssemblies().OrderBy(a => a.FullName, StringComparer.Ordinal)
-            )
+            IEnumerable<Assembly> loaded =
+#if UNITY_6000_6_OR_NEWER
+                // That of .NET can have classes of before a compile there, and the Console warns of it at each compile.
+                UnityEngine.Assemblies.CurrentAssemblies.GetLoadedAssemblies();
+#else
+            AppDomain.CurrentDomain.GetAssemblies();
+#endif
+            foreach (Assembly one in loaded.OrderBy(a => a.FullName, StringComparer.Ordinal))
             {
                 System.Type made = one.GetType("PocketWasm.Generated.GuestFiles");
                 if (made == null)
