@@ -127,6 +127,7 @@ docs/script-host.md | File.WriteAllBytes("app-2.1.start" | samples/live-game/run
 docs/script-host.md | node out/start.mjs quickjs.wasm -o scripts.wasm | samples/live-game/run.sh and tools/started/test/run.sh run it
 docs/live-game.md | public class GameScripts : MonoBehaviour | samples/live-game/run.sh takes the class from the page and plays it with files that have started
 docs/live-game.md | node out/start.mjs quickjs.wasm -o scripts.wasm | samples/live-game/run.sh runs both commands
+docs/publish-server.md | gh run download RUN | needs a run on GitHub and an account at Cloudflare
 docs/publish-server.md | CLOUDFLARE_API_TOKEN=... | needs an account at Cloudflare; publish.sh try does all before the last step
 samples/server/worker/README.md | tools/server/build.sh out/server && cp | tools/server/publish.sh try does the same
 samples/server/worker/README.md | curl http://127.0.0.1:8787/ -d | tools/server/test/test.mjs asks the Worker so

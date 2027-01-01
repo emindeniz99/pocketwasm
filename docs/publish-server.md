@@ -20,10 +20,11 @@ For the maintainer. [The demo page](publish-page.md) can run a script a second t
 
 ## Once
 
-1. **An account** at [dash.cloudflare.com](https://dash.cloudflare.com), best one that has nothing else in it: the right in step 3 is for all its Workers.
+1. **An account** at [dash.cloudflare.com](https://dash.cloudflare.com).
 2. **An address:** open *Workers & Pages* once and choose the name in front of `workers.dev`. Without it the first publishing stops.
-3. **A token:** *Manage Account > Account API tokens > Create Token*, a custom one with a single right: **Account, Workers Scripts, Edit**. Only for this account, and with an end in some weeks. Cloudflare's template *Edit Cloudflare Workers* has eight rights, and seven of them are not needed here.
-4. **On GitHub:** *Settings > Environments*, a new one with the name `cloudflare`. *Deployment branches and tags*: only `main`. In it a secret `CLOUDFLARE_API_TOKEN`, and a variable `CLOUDFLARE_ACCOUNT_ID`, which stands on the page *Workers & Pages*.
+3. **An empty Worker** with the name `pocketwasm`: *Workers & Pages > Create*, the smallest example that Cloudflare offers. The token of the next step can change a Worker and cannot make one. The workflow puts ours in its place.
+4. **A token for this one Worker:** *Manage Account > Account API tokens > Create Token*, with the scope *Specified Workers*, `pocketwasm`, and the role *Editor*. So nobody who gets hold of it reaches your other Workers. [Cloudflare's list of roles](https://developers.cloudflare.com/workers/authorization/), read on 2027-01-01.
+5. **On GitHub:** *Settings > Environments*, a new one with the name `cloudflare`. *Deployment branches and tags*: only `main`. In it a secret `CLOUDFLARE_API_TOKEN`, and a variable `CLOUDFLARE_ACCOUNT_ID`, which stands on the page *Workers & Pages*.
 
 ## Publish
 
@@ -59,7 +60,7 @@ In [wrangler.jsonc](../samples/server/worker/wrangler.jsonc) set `STEPS` to `200
 |---|---|
 | no button on the page | delete the variable `SERVER`, publish the page again |
 | no server, at once | in Cloudflare *Workers & Pages > pocketwasm > Settings > Domains & Routes*, at `workers.dev` *Disable*. The button then says that the server gave no answer |
-| no server at all | the same place, *Delete*. Or `pnpm --dir samples/server/worker exec wrangler delete` with the token |
+| no server at all | the same place, *Delete*. To publish again after that, begin with step 3 of [once](#once): the token cannot make the Worker anew, and perhaps does not know the new one |
 | nobody publishes any more | delete the token in Cloudflare |
 
 ## What the server sees
