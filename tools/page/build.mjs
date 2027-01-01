@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--under NAME] [--panel FOLDER] [--engine FOLDER] [--aot]: makes the page on which visitors try PocketWasm, a folder of plain files for any web server, with the event panel in it. FOLDER of --game is a WebGL build with an index.html; without it the page has no link to one. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
-// --under play: the page lies in the folder play and not at the top, where a site has a front page of its own. site/build.mjs does that.
+// build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--panel FOLDER] [--engine FOLDER] [--aot]: makes what the pages of the website need on which visitors try PocketWasm: their scripts, the engine, the editor, the event panel and the games. site/build.mjs calls it, and Astro writes the pages. FOLDER of --game is a WebGL build with an index.html. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
 // A build that has the file pages.json with "events" in it, which tools/page/unity writes, has the sample Event demo too, and gets a second page, in the folder events, for the same files of Unity.
 // --panel and --engine: what ../scripts/panel/build.mjs and engine.mjs made already. Both are slow, and the workflow page.yml takes them from an earlier run when nothing in them changed.
 // Needs `pnpm install --frozen-lockfile` here, in ../scripts and in ../scripts/panel, and the SDK of .NET 10. --aot, for both engines: ../scripts/README.md says what it brings and needs.
@@ -10,12 +9,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { gzipSync } from 'node:zlib'
 import { engine, licences, typescript } from '../scripts/panel/parts.mjs'
-import { apps, events, fill, games, look, names, panel as panelPage, sample, withEditor, write } from './template.mjs'
+import { apps, events, fill, games, look, names, panel as panelPage, sample, withEditor } from './template.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../..'), panel = path.join(here, '../scripts/panel')
-const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, under: { type: 'string', default: '' }, panel: { type: 'string' }, engine: { type: 'string' }, aot: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, panel: { type: 'string' }, engine: { type: 'string' }, aot: { type: 'boolean' } } })
 const out = path.resolve(values.output), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
 if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
 for (const [folder, name] of [['tools/page', 'monaco-editor'], ['tools/scripts/panel', 'esbuild'], ['tools/scripts', 'typescript']]) if (!fs.existsSync(path.join(root, folder, 'node_modules', name))) stop(`run pnpm --dir ${folder} install --frozen-lockfile first`)
@@ -23,8 +21,6 @@ for (const [name, file] of [['panel', 'kit.json'], ['engine', 'licences.json']])
 if (values.game && !fs.existsSync(path.join(values.game, 'index.html'))) stop(`${values.game} has no index.html`)
 // http only for a try on this computer.
 if (values.server && !/^(https:\/\/[a-z0-9.-]+|http:\/\/127\.0\.0\.1:\d+)$/.test(values.server)) stop(`--server is an address such as https://pocketwasm.NAME.workers.dev, with nothing behind it, and not ${values.server}`)
-if (!/^[a-z]*$/.test(values.under)) stop('--under is the name of a folder, such as play')
-const page = values.under && values.under + '/', up = page && '../'
 const { build } = await import(path.join(panel, 'node_modules/esbuild/lib/main.js'))
 fs.mkdirSync(path.join(out, 'engines'), { recursive: true })
 
@@ -61,8 +57,8 @@ if (values.game) {
   if (given) {
     hasEvents = fs.existsSync(path.join(values.game, 'pages.json')) && JSON.parse(text(values.game, 'pages.json')).includes('events')
     const all = await games()
-    fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), all, { page, events: hasEvents })); apps(out, all, hasEvents)
-    if (hasEvents) { fs.mkdirSync(path.join(out, 'events/game'), { recursive: true }); fs.writeFileSync(path.join(out, 'events/index.html'), events(given, { page })); fs.writeFileSync(path.join(out, 'events/game/index.html'), events(given, { alone: true })) }
+    fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), all)); apps(out, all, hasEvents)
+    if (hasEvents) { fs.mkdirSync(path.join(out, 'events/game'), { recursive: true }); fs.writeFileSync(path.join(out, 'events/index.html'), events(given)); fs.writeFileSync(path.join(out, 'events/game/index.html'), events(given, true)) }
   } else console.error(`${values.game} is no build with the page of the sample Script games, so its page stays as it is`)
 }
 const program = () => { if (!values.engine) return engine(path.join(here, 'engine'), out, values.aot); fs.cpSync(path.resolve(values.engine, '_framework'), path.join(out, '_framework'), { recursive: true }); return JSON.parse(text(values.engine, 'licences.json')) }
@@ -71,23 +67,10 @@ catch (e) { stop(e.message) }
 
 const examples = fs.readdirSync(path.join(here, 'examples')).sort().map(f => { const all = text(here, 'examples', f).trimEnd(); return { language: path.extname(f).slice(1), title: all.split('\n')[0].replace(/^(\/\/|--) /, ''), text: all } })
 const offered = text(here, 'engine/Game.cs')
-fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ steps: 20, examples, offered: offered.slice(offered.indexOf('[Guest')), games: !!values.game, events: hasEvents }))
+fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ steps: 20, examples, offered: offered.slice(offered.indexOf('[Guest')) }))
 
 { const [code] = await ended; if (code) stop('the panel was not built') }
 // The same files zipped are for servers that look for them. Pages of GitHub zips by itself.
 for (const f of fs.readdirSync(out, { recursive: true })) if (/\.(br|gz)$/.test(f) && !f.startsWith('game')) fs.rmSync(path.join(out, f))
-// What a first visit loads until the first script can run, as a server sends it that zips.
-const first = ['page.js', 'editor/writer.js', 'editor/editor.css', 'engine.js', 'kit.json', 'engines/quickjs.wasm', ...fs.readdirSync(path.join(out, '_framework')).map(f => '_framework/' + f)].map(f => fs.readFileSync(path.join(out, f)))
-const mb = (n) => (n / 1e6).toFixed(1) + '\u00a0MB', zipped = mb(first.reduce((n, b) => n + gzipSync(b).length, 0)), plain = mb(first.reduce((n, b) => n + b.length, 0))
-let html = write({ up, page, size: zipped, games: !!values.game, events: hasEvents })
-const change = (from, to) => { if (html.split(from).length !== 2) stop(`page/index.html does not have this once: ${from}`); html = html.replace(from, () => to) }
-if (values.server) {
-  change("content=\"default-src 'self';", `content="default-src 'self'; connect-src 'self' ${values.server};`)
-  change('<!-- Nothing leaves this page. -->', '<!-- A script leaves this page for this one server, when the visitor presses the button for it. Nothing else does. -->')
-  change('Nothing that you write leaves it.', 'Nothing that you write leaves it, except when you press <em>Run it on a server too</em>: that server keeps nothing of it.')
-}
 look(out)
-fs.writeFileSync(path.join(out, 'panel/index.html'), panelPage(text(out, 'panel/index.html'), { page, games: !!values.game, events: hasEvents }))
-fs.mkdirSync(path.join(out, page), { recursive: true }); fs.writeFileSync(path.join(out, page, 'index.html'), html)
-const all = fs.readdirSync(out, { recursive: true }).map(f => fs.statSync(path.join(out, f))).filter(s => s.isFile())
-console.log(`${out}: ${all.length} files, ${mb(all.reduce((n, s) => n + s.size, 0))}. A first visit loads ${zipped} zipped, ${plain} if not.`.replaceAll('\u00a0', ' '))
+fs.writeFileSync(path.join(out, 'panel/index.html'), panelPage(text(out, 'panel/index.html')))

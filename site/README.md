@@ -17,8 +17,8 @@ The links begin with `/pocketwasm/`, so for a look at home build it with `BASE=/
 | `/` | the front page | `src/pages/index.astro`, its words in `src/words.mjs` |
 | `/docs/NAME/` | the guides | the Markdown of this repository, `guides.mjs` says which |
 | `/docs/NAME.md`, `/llms.txt`, `/llms-full.txt` | the same for AI agents, as plain Markdown | `sync.mjs` |
-| `/play/` | the page with scripts and plugins | `tools/page` |
-| `/events/`, `/game/`, `/panel/` | the event demo, the games, the panel for events | the same |
+| `/play/` | the page with scripts and plugins | `src/pages/play.astro`, and what runs on it from `tools/page` |
+| `/events/`, `/game/`, `/panel/` | the event demo, the games, the panel for events | `tools/page` |
 
 An address of before, `/#js=...`, goes to `/play/` with its script.
 
@@ -41,6 +41,8 @@ An address of before, `/#js=...`, goes to `/play/` with its script.
 | `public/pictures`, `logo`, `../docs/pictures` | pictures of the running demos, the logo as files, the two pictures of the README. `pictures.mjs` makes all that show the script of the front page, and `film.mjs` the film of the arena |
 
 [DESIGN.md](DESIGN.md) says what each colour means, when the cube moves, and what not to do.
+
+**A page with a tool** on a white card is `src/parts/Tool.astro`, with its words as properties.
 
 **The front page only puts parts together.** What moves is in `src/parts`, and finds its place by names such as `data-live="pull"`, so another page can hold the same parts:
 

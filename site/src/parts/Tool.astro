@@ -1,0 +1,16 @@
+---
+// A page with a tool on its white card: above it the sky with one sentence, below it the hill with three notes. The pages to try it are such ones.
+import { cloud, hills, signs } from '../art.mjs'
+import { address } from '../../where.mjs'
+import Page from './Page.astro'
+
+// sun: how far to the right it stands; it moves on from tab to tab. notes: [title, text] each. lead and the texts are HTML.
+const { here, name = here, title, about, sun, who, head, lead, notes, ...more } = Astro.props
+---
+<Page title={title} about={about} canonical={`${address}${name}/`} here={here} {...more}>
+<slot name="head" slot="head" />
+<main id="main" class="hero inner" style={`--sun-x:${sun}`}><span class="sun"></span><Fragment set:html={cloud('a') + cloud('b')} />
+<div class="wrap"><p class="who"><Fragment set:html={signs.square} />{who}</p><h1>{head}</h1><p class="lead" set:html={lead} />
+<div class="tool"><slot /></div></div>
+<div class="ground"><Fragment set:html={hills()} /><div class="wrap notes3">{notes.map(([head, text]: string[]) => <div><h3>{head}</h3><p set:html={text} /></div>)}</div></div></main>
+</Page>

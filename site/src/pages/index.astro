@@ -1,5 +1,6 @@
 ---
 // The front page. It only puts parts together: the words are in src/words.mjs, the drawings in src/art.mjs, the look in public/look/look.css and src/front.css, and what moves in src/parts. Another design changes this file and front.css, and keeps the data- names that the parts look for.
+import '../front.css'
 import w from '../words.json'
 import { cloud, empty, hills, logo, mascot, signs } from '../art.mjs'
 import { address, base } from '../../where.mjs'
@@ -10,7 +11,7 @@ const { GAME_SIZE: game, ENGINE_SIZE: engine, SERVER: server = '' } = process.en
 const to = (link: string) => /^(https:|#)/.test(link) ? link : base + link, picture = (name: string) => `${base}pictures/${name}.avif`, { top } = w
 const title = 'PocketWasm: change your Unity game without an app update'
 ---
-<Page cover title={title} about={top.lead} canonical={address} server={server}>
+<Page look="cover" title={title} about={top.lead} canonical={address} server={server}>
 <main id="main">
 
 <section class="hero">

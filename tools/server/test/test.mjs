@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // test.mjs OUT [--page FOLDER] [--worker ADDRESS] [--steps N] [--pictures FOLDER]: each case of cases.mjs in .NET, in the Worker and on the page: the same bytes. Then the limits of the Worker, and the button of the page.
-// OUT is that of build.sh. FOLDER is a page that tools/page/build.mjs made with --server http://127.0.0.1:8787, for Chromium by Playwright. It is tried with the ceiling of 20 million. Without it the page is not tried.
+// OUT is that of build.sh. FOLDER is a website that site/build.mjs made with --server http://127.0.0.1:8787, for Chromium by Playwright. It is tried with the ceiling of 20 million. Without it the page is not tried.
 // The Worker runs in workerd by wrangler, as Cloudflare runs it, on this computer. ADDRESS: one that is published already, in its place; then only the cases are played, and a minute more when it has enough of them.
 // N: the ceiling of the Worker here, 20 million without it.
 // Needs `pnpm install --frozen-lockfile` in tools/scripts and in samples/server/worker, and the SDK of .NET 10.
@@ -10,6 +10,8 @@ import http from 'node:http'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
+import { named } from '../../../site/names.mjs'
+import { base } from '../../../site/where.mjs'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { PocketWasm } from '../../../samples/server/worker/pocketwasm.mjs'
@@ -45,7 +47,7 @@ if (!values.worker) {
 const port = 8787, address = values.worker ?? `http://127.0.0.1:${port}`
 // The page stands on its own address, as on GitHub.
 const site = http.createServer((q, r) => {
-  const file = path.join(values.page ?? work, path.normalize(new URL(q.url, 'http://x').pathname.replace(/\/$/, '/index.html')))
+  const file = path.join(values.page ?? work, path.normalize(new URL(q.url, 'http://x').pathname.replace(values.page ? base : '', '/').replace(/\/$/, '/index.html')))
   if (!fs.existsSync(file)) return r.writeHead(404).end()
   r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' }[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
 })
@@ -92,7 +94,7 @@ try {
   for (const c of all) { const got = await ask(c); is(`${c.name}: the Worker gives the bytes of .NET`, got === c.net, apart(c.net, got)) }
   console.log(`${all.length} cases in .NET and in ${values.worker ?? 'workerd'}: ${right} right, ${wrong} wrong`)
   if (!values.worker) await others({ is, post, ask, all, home, most })
-  if (values.page) browser = await import('./page.mjs').then(m => m.default({ is, all, address, home, apart, ours, theirs, most, pictures: values.pictures, playwright: createRequire(import.meta.url)('playwright') }))
+  if (values.page) browser = await import('./page.mjs').then(m => m.default({ is, all, address, home: home + base, at: named(values.page).at, apart, ours, theirs, most, pictures: values.pictures, playwright: createRequire(import.meta.url)('playwright') }))
   if (worker) { // Many visitors at once, each with an address of its own.
     await stop(); await start(5)
     const got = await until(5, () => post({ language: 'js', script: '1' })); is('all visitors together have an end too', !got, got)

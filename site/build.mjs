@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// build.mjs -o FOLDER [--game FOLDER] [--server ADDRESS] [--panel FOLDER] [--engine FOLDER] [--aot] [--page FOLDER] [--before ADDRESS]: the whole website, a folder of plain files for GitHub Pages: this site at the top, and below it what tools/page/build.mjs makes, with its page in play/. The options are those of tools/page/build.mjs.
+// build.mjs -o FOLDER [--game FOLDER] [--server ADDRESS] [--panel FOLDER] [--engine FOLDER] [--aot] [--page FOLDER] [--before ADDRESS]: the whole website, a folder of plain files for GitHub Pages: the pages that Astro writes, and what tools/page/build.mjs makes for them. The options are those of tools/page/build.mjs.
 // BASE=/some/folder/ builds it for another place than /pocketwasm/, and asks search engines to leave it alone.
-// --page: a folder that tools/page/build.mjs made with --under play. It is copied and not built again, which saves minutes while somebody works on the site.
+// --page: a folder that tools/page/build.mjs made. It is copied and not built again, which saves minutes while somebody works on the site.
 // --before: the site that is online, https://NAME/FOLDER/. The files of the last builds there stay beside the new ones, for pages that somebody still has: names.mjs.
 // Without --game and without the engine, `node site/build.mjs -o FOLDER --only` makes the front page and the guides alone, in seconds: the live parts are then left out.
 import { execFileSync } from 'node:child_process'
@@ -23,12 +23,12 @@ if (!fs.existsSync(astro)) stop('run pnpm --dir site install --frozen-lockfile f
 
 // The page with its engine first: the site says how large the parts are.
 if (values.page) fs.cpSync(path.resolve(values.page), out, { recursive: true })
-else if (!values.only) run(path.join(here, '../tools/page/build.mjs'), ['-o', out, '--under', 'play', ...values.game ? ['--game', path.resolve(values.game)] : [], ...values.server ? ['--server', values.server] : [], ...['panel', 'engine'].flatMap(one => values[one] ? ['--' + one, path.resolve(values[one])] : []), ...values.aot ? ['--aot'] : []])
+else if (!values.only) run(path.join(here, '../tools/page/build.mjs'), ['-o', out, ...values.game ? ['--game', path.resolve(values.game)] : [], ...values.server ? ['--server', values.server] : [], ...['panel', 'engine'].flatMap(one => values[one] ? ['--' + one, path.resolve(values[one])] : []), ...values.aot ? ['--aot'] : []])
 const mb = list => (list.reduce((n, f) => n + (f.endsWith('.unityweb') ? fs.statSync(f).size : gzipSync(fs.readFileSync(f)).length), 0) / 1e6).toFixed(1) + '\u00a0MB', has = f => fs.existsSync(path.join(out, f))
-const made = path.join(here, 'dist')
+const made = path.join(here, 'dist'), engine = has('_framework') ? ['engine.js', 'engines/quickjs.wasm'].map(f => path.join(out, f)).concat(files(path.join(out, '_framework'))) : []
 run('sync.mjs', [])
 // --force: Astro keeps pages, and does not see that the colours of code changed.
-run(astro, ['build', '--force'], { ASTRO_TELEMETRY_DISABLED: '1', OUT: made, SERVER: values.server, GAME_SIZE: has('events/game') ? mb(files(path.join(out, 'game/Build'))) : '', ENGINE_SIZE: has('_framework') ? mb([path.join(out, 'engine.js'), path.join(out, 'engines/quickjs.wasm'), ...files(path.join(out, '_framework'))]) : '' }, 'ignore')
+run(astro, ['build', '--force'], { ASTRO_TELEMETRY_DISABLED: '1', OUT: made, SERVER: values.server, GAME_SIZE: has('events/game') ? mb(files(path.join(out, 'game/Build'))) : '', ENGINE_SIZE: engine.length ? mb(engine) : '', FIRST_SIZE: engine.length ? mb([...engine, ...['page.js', 'kit.json', 'editor/writer.js', 'editor/editor.css'].map(f => path.join(out, f))]) : '' }, 'ignore')
 for (const f of files(made)) {
   const to = path.join(out, path.relative(made, f))
   if (fs.existsSync(to) && !fs.readFileSync(to).equals(fs.readFileSync(f))) stop(`both the site and the page have ${path.relative(made, f)}, and not the same`)

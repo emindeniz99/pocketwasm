@@ -1,5 +1,5 @@
 // node links.mjs FOLDER [--only]: looks through the finished folder without a browser. Exit 1 when a link or an anchor leads nowhere, a page has no title or sentence of its own, two things in a page have one name, something comes from another server, or a file for AI agents is missing.
-// --only: the folder has no page of tools/page in it, so links into play/, game/, events/ and panel/ are taken as good.
+// --only: the folder has no page of tools/page in it, so what it would bring is taken as good.
 import fs from 'node:fs'
 import path from 'node:path'
 import { guides } from './guides.mjs'
@@ -18,7 +18,7 @@ function follow(from, raw, url) {
   links++
   if (!url.pathname.startsWith(base)) return bad.push(`${from}: leads out of ${base}: ${raw}`)
   let to = decodeURIComponent(url.pathname.slice(base.length)); if (to === '' || to.endsWith('/')) to += 'index.html'
-  if (isOnly && /^(play|game|events|panel)\//.test(to)) return
+  if (isOnly && /^((game|events|panel)\/|page\.js|editor\/)/.test(to)) return
   if (!has(to)) return bad.push(`${from}: a link to nothing: ${raw}`)
   const anchor = decodeURIComponent(url.hash.slice(1))
   if (anchor && ids.has(to) && anchor !== '_top' && !ids.get(to).includes(anchor)) bad.push(`${from}: no such place in the page: ${raw}`)
@@ -41,7 +41,7 @@ for (const [f, html] of pages) {
   const [title, about] = [/<title>([^<]+)</, /<meta name="description" content="([^"]+)"/].map(what => what.exec(html)?.[1])
   if (!title || !about) bad.push(`${f}: no ${title ? 'description' : 'title'}`)
   for (const one of [title, about]) { if (seen.has(one)) bad.push(`${f} says the same as ${seen.get(one)}: ${one}`); seen.set(one, f) }
-  if (/^(play|game|events)\//.test(f)) { if (!html.includes(`<link rel="canonical" href="${address}${f.replace('index.html', '')}">`)) bad.push(`${f}: it lacks a canonical address`); continue }
+  if (/^(game|events)\//.test(f)) { if (!html.includes(`<link rel="canonical" href="${address}${f.replace('index.html', '')}">`)) bad.push(`${f}: it lacks a canonical address`); continue }
   for (const [what, is] of [['a canonical address', `rel="canonical" href="${address}${f.replace(/index\.html$/, '')}"`], ['a picture for who shares it', `property="og:image" content="${address}pictures/share.png"`], ['the look', `href="${base}${at('look/look.css')}"`]]) if (!html.includes(is)) bad.push(`${f}: it lacks ${what}`)
   if (isTrial !== /<meta name="robots" content="noindex"/.test(html)) bad.push(`${f}: ${isTrial ? 'a trial that search engines may take' : 'search engines are sent away'}`)
 }
@@ -53,7 +53,7 @@ for (const f of ['llms.txt', 'llms-full.txt', ...guides.map(g => `docs/${g.slug}
   if (!has(f)) { bad.push(`${f} is missing`); continue }
   const text = read(f)
   if (!text.startsWith('# ')) bad.push(`${f} has no title in its first line`)
-  for (const [, raw] of text.matchAll(/\]\((https:[^)\s]+)\)/g)) if (raw.startsWith(address) && !/^(play|game|events|panel)\//.test(raw.slice(address.length))) { const url = new URL(raw); links++; const to = url.pathname.slice(base.length); if (to && !has(to) && !has(to + 'index.html')) bad.push(`${f}: a link to nothing: ${raw}`) }
+  for (const [, raw] of text.matchAll(/\]\((https:[^)\s]+)\)/g)) if (raw.startsWith(address) && !/^(game|events|panel)\//.test(raw.slice(address.length))) { const url = new URL(raw); links++; const to = url.pathname.slice(base.length); if (to && !has(to) && !has(to + 'index.html')) bad.push(`${f}: a link to nothing: ${raw}`) }
 }
 if (!read('llms.txt').includes(`${address}docs/for-agents.md`)) bad.push('llms.txt does not begin with the page for agents')
 if (!/docs\/for-agents\//.test(read('index.html'))) bad.push('the front page does not name the page for agents')
