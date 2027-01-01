@@ -122,7 +122,12 @@ namespace PocketWasm.Editor
                 && path.StartsWith("Assets/", StringComparison.Ordinal)
                 && !AssetDatabase.IsValidFolder(path)
                 && AssetDatabase.GetImporterOverride(path) == null
+#if UNITY_2022_3_OR_NEWER
                 && AssetDatabase.GetDefaultImporter(path) == null;
+#else
+                // 2021.3 cannot say it. A file that nobody takes has Unity's own importer, which is no ScriptedImporter.
+                && !(AssetImporter.GetAtPath(path) is ScriptedImporter);
+#endif
         }
     }
 }

@@ -32,7 +32,11 @@ namespace PocketWasm.Samples
         public EventWindows(MonoBehaviour owner)
         {
             this.owner = owner;
+#if UNITY_2022_3_OR_NEWER
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+#else
+            font = Resources.GetBuiltinResource<Font>("Arial.ttf"); // the same font, by its name in 2021.3
+#endif
             var o = new GameObject("Event", typeof(RectTransform));
             canvas = (RectTransform)o.transform;
             o.AddComponent<Canvas>().renderMode = RenderMode.ScreenSpaceOverlay;

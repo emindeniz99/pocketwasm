@@ -136,7 +136,16 @@ namespace PocketWasm.Samples.Games
         {
             // A screen of 59.94 is one of 60: with 59 Unity would take the next rate that fits, 30.
             if (rate <= 0 && IsPhone)
-                rate = Math.Max(30, (int)Math.Round(Screen.currentResolution.refreshRateRatio.value));
+            {
+#if UNITY_2022_3_OR_NEWER
+                rate = (int)Math.Round(Screen.currentResolution.refreshRateRatio.value);
+#else
+                rate = Screen.currentResolution.refreshRate; // a whole number in 2021.3, which can be 59
+                if (rate % 10 == 9)
+                    rate++;
+#endif
+                rate = Math.Max(30, rate);
+            }
             // Unity looks at only one of the two.
             QualitySettings.vSyncCount = rate > 0 ? 0 : vSync;
             Application.targetFrameRate = rate > 0 ? rate : -1;

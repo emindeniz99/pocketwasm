@@ -138,6 +138,7 @@ namespace UnityEngine
     {
         public object Engine; // not in Unity: what stands for it in the engine
         public bool IsAsleep;
+        public bool IsWoken; // for who plays the physics: its time without a movement begins anew
         public bool isKinematic { get; set; }
         public bool useGravity { get; set; } = true;
         public int solverIterations { get; set; }
@@ -166,6 +167,7 @@ namespace UnityEngine
         public void WakeUp()
         {
             IsAsleep = false;
+            IsWoken = true;
         }
     }
 

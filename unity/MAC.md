@@ -25,7 +25,7 @@ SERIAL=... unity/Trial/run.sh android ~/wasm-trial/engines ~/wasm-trial/moto-eng
 
 Without those tools, make the project on another computer and copy the folder. Nothing of Unity is in it.
 
-**2. Start.** With Unity 2022.3 or 6000.0 and later. The first time it also builds the app.
+**2. Start.** With the latest version of each line: Unity 2021.3, 2022.3, 6000.0 and later. The first time it also builds the app.
 
 ```sh
 export UNITY=/Applications/Unity/Hub/Editor/6000.3.27f2/Unity.app/Contents/MacOS/Unity
@@ -167,7 +167,7 @@ Import the sample *Script games*. In a new scene put *Script Games* and *Live Li
 
 **4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for each game, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. What does the line in the corner say: 60, 90, 120? On an iPhone with 120 once with *Enable ProMotion Support* and once without. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
 
-**5. Topple and Sand,** which came after the others. Nobody has seen them in Unity: the pictures of their report are drawn by three.js, with the same numbers in the same two shaders. In the editor, in a browser and on a phone:
+**5. Topple and Sand,** which came after the others. A script [played them in the editors of 2021.3 and 2022.3](../docs/research/2027-01-01-topple-and-sand-in-unity.md), without a window and with the Built-in Render Pipeline. No hand has, and no phone and no browser yet. In the editor, in a browser and on a phone:
 
 1. `topple.js`: a round table with a tower in blue and cream light. **Nothing pink, no white tower, shadows on the table and none outside of it, none darker where two lie on each other.** Once in a project with the Built-in and once with the Universal Render Pipeline. With Managed Stripping *High* too.
 2. The red barrel has two dark bands, wood has fibres along its length, and one sees through glass. Things behind glass are not in front of it. The texts, stars and balls stand in front of the tower, and nothing of them is cut off by it.

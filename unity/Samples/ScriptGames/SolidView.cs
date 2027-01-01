@@ -55,7 +55,8 @@ namespace PocketWasm.Samples.Games
         }
 
         const int MostSteps = 3, // in a frame. A phone that is slower than that gets a slower game, and not a frame that is longer and longer
-            MostBits = 160;
+            MostBits = 160,
+            QuietSteps = 30; // then all of it rests
         const float StepTime = 1 / 60f;
 
         readonly Stage stage;
@@ -75,8 +76,10 @@ namespace PocketWasm.Samples.Games
             skyForm = new Mesh();
         readonly Transform sky;
         readonly MeshRenderer bitsLook;
-        float time;
-        int seed = 1;
+        float time,
+            pulled;
+        int seed = 1,
+            quiet; // steps in which nothing moved
 
         public SolidView(Stage stage, SolidWorld world, Camera camera, Material ofSprites)
         {
@@ -250,6 +253,8 @@ namespace PocketWasm.Samples.Games
         void Falls(float seconds)
         {
             Space s = world.Space;
+            bool isNew = stage.Bodies3D.Count > 0 || s.Pull != pulled;
+            pulled = s.Pull;
             foreach (object old in stage.Bodies3D)
                 End((Body)old);
             stage.Bodies3D.Clear();
@@ -259,16 +264,32 @@ namespace PocketWasm.Samples.Games
             steps = Math.Min(steps, MostSteps);
             foreach (Solid one in s.Solids)
                 if (!one.IsLeaving)
+                {
+                    var known = (Body)one.Body;
+                    isNew |=
+                        known == null
+                        || known.Stuff != s.Stuffs[one.Made]
+                        || one.Whole == 0 && (one.HasMoved || one.HasSpeed && !one.IsFixed);
                     Take(one);
+                }
                 else if (one.Body is Body b && b.Form.enabled)
                 {
+                    isNew = true;
                     // It gets smaller and holds up nothing any more.
                     b.Form.enabled = false;
                     if (b.Falls != null)
                         b.Falls.isKinematic = true;
                 }
             Physics.SyncTransforms();
-            // All physics scenes of Unity have one gravity. Yours comes back before anything else runs. A force for each thing would do it too, but then none of them would ever sleep.
+            // Unity wakes each body when the gravity changes, so none would ever sleep: what has not moved for half a second rests here, without a step, until the script does something.
+            if (isNew)
+                quiet = 0;
+            if (quiet >= QuietSteps)
+            {
+                Fly(seconds, s.Pull);
+                return;
+            }
+            // All physics scenes of Unity have one gravity. Yours comes back before anything else runs.
             Vector3 yours = Physics.gravity;
             Physics.gravity = new Vector3(0, -s.Pull, 0);
             for (int i = 0; i < steps; i++)
@@ -283,9 +304,31 @@ namespace PocketWasm.Samples.Games
             }
             Physics.gravity = yours;
             if (steps > 0)
+            {
                 foreach (Solid one in s.Solids)
                     Read(one);
+                quiet = IsQuiet(s) ? quiet + steps : 0;
+                if (quiet >= QuietSteps)
+                    foreach (Solid one in s.Solids)
+                        one.IsAsleep = true;
+            }
             Fly(seconds, s.Pull);
+        }
+
+        static bool IsQuiet(Space s)
+        {
+            foreach (Solid one in s.Solids)
+                if (
+                    one.Body is Body b
+                    && b.Falls != null
+                    && !one.IsLeaving
+                    && (
+                        one.SpeedX * one.SpeedX + one.SpeedY * one.SpeedY + one.SpeedZ * one.SpeedZ > 0.0025f
+                        || one.SpinX * one.SpinX + one.SpinY * one.SpinY + one.SpinZ * one.SpinZ > 0.01f
+                    )
+                )
+                    return false;
+            return true;
         }
 
         // Back to the numbers that a script can ask for, and that a kept moment has.

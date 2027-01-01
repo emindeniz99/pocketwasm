@@ -100,7 +100,11 @@ namespace PocketWasm.Samples
         {
             RectTransform r = Place(parent, name, x, y, width, height);
             var t = r.gameObject.AddComponent<Text>();
+#if UNITY_2022_3_OR_NEWER
             t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+#else
+            t.font = Resources.GetBuiltinResource<Font>("Arial.ttf"); // the same font, by its name in 2021.3
+#endif
             t.fontSize = size;
             t.alignment = TextAnchor.MiddleCenter;
             t.color = new Color(1, 1, 1);

@@ -123,6 +123,9 @@ static partial class Program
         Frames(120);
         Is("it lies on the floor", Near(Place("a", "world"), 0.06, 0, 0.5, 0), "near");
         Is("and is still", Run("world.still()"), "true");
+        int steps = ((Falls)Physics.Outside).Steps;
+        Frames(60);
+        Is("what rests takes no step of the physics", ((Falls)Physics.Outside).Steps - steps, 0);
         double[] knock = Numbers(Run("world.knocks(3)"));
         Is("the floor was hit with the speed of five metres", knock.Length >= 3 && Math.Abs(knock[2] - 10) < 1.5, true);
         Is("heard once, and by one of both", knock.Length + Run("world.knocks(0)"), "3[]");

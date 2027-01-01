@@ -60,7 +60,7 @@ const levels = [
   },
   function crown() {                    // stones around a barrel. It goes off when something hits it hard
     ring(8, 1.5, 0, 'stone', 'box', 0.5, 1.3, 0.4)
-    ring(8, 1.5, 1.3, 'wood', 'box', 1.25, 0.3, 0.5, 22.5)
+    ring(8, 1.5, 1.3, 'wood', 'box', 1, 0.3, 0.5, 22.5)      // longer ones are inside of each other, and the physics throws them apart
     put('barrel', 'barrel', 0, 0.6, 0, 0.9, 1.2, 0.9)
     ring(4, 1.5, 1.6, 'glass', 'box', 0.5, 0.9, 0.5)
   },
