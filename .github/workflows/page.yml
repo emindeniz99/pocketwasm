@@ -22,11 +22,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Only a run of main: a pull request can carry the same commit, and it runs with the check.yml that it brings.
       - name: check is green for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
           [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
       # No cache: what another run left there would be on the page.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
