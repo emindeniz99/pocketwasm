@@ -12,8 +12,8 @@ There is no day for it and no hurry: it comes when it feels right.
 
 Then, without hurry:
 
-4. **The repairs of the security review of 2027-01-01,** each with its test. Then the whole review is published here with a page on what became of each finding.
-5. **Two more looks at the repaired code:** by a reviewer that wrote none of it, and by the same outside review once more.
+4. **The repairs of the security review of 2027-01-01** are in, each with its test, and a reviewer that wrote none of it has looked at them: two more faults, repaired too. Four small points are left. Then the whole review is published here, with a page on what became of each finding.
+5. **The same outside review once more,** on the repaired code.
 6. **A last round on real phones,** Android and iOS, and all checks green on GitHub, [the long ones](../.github/workflows/long.yml) too.
 7. **Somebody installs it from the public address as a stranger would,** in Unity and in .NET.
 8. **Somebody who knows nothing of it makes a small event** with the website and the guides alone. Where they get stuck, the guide is wrong and not they.
@@ -40,6 +40,14 @@ The page is there: [tools/page](../tools/page/README.md) runs scripts and plugin
 
 - A plugin on the server too, beside the scripts.
 - The panel writes the offer of the event.
+- All pages through Astro, so that none has a head or files of its own. Under way.
+
+Ideas to talk over first, and nothing is decided:
+
+- **The games:** a prettier tower and sand, more levels, and a better start of the page.
+- **The texts:** shorter, so that somebody knows after ten seconds what it is for.
+- **The page of the events:** clearer what one changes, and what then happens in the game.
+- **The guides** find their place in the menu by themselves, and the reports of research get a part of their own.
 
 The page itself is plain files, on GitHub Pages at first.
 
@@ -56,7 +64,6 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 ## Later, or when somebody asks
 
 - **More events that are ready,** beside [those of today](../tools/scripts/docs/five-events.md): a season pass, a goal that a team reaches together.
-- **The tower and the sand, prettier and with more levels.**
 - **A debugger for scripts:** stop at a line, look at the values, go on. Not before QuickJS-ng has one itself, [which they work at](https://github.com/quickjs-ng/quickjs/pull/1421): it would be the largest change of ours in an engine of others. Lua has what it takes in its own library. Until then an error names its line and its calls, and [tools/live](../unity/script-games.md) runs a line in the game that plays. A debugger for WebAssembly itself helps nobody who writes scripts.
 - NuGet and OpenUPM: the files fit both already.
 - A look at the code by somebody from outside. [The texts for it](ask-for-a-review.md) are ready.
