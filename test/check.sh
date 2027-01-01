@@ -5,7 +5,7 @@
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   guests      classes with [Guest]: plugins, one of them for apps of two ages, scripts, the types for editors, a sample in five languages, and attacks on all of it
 #   fast        guests once more with quickjs-fast.wasm, the engine with our patch
-#   pages       what the pages show, as somebody who copies it
+#   pages       what the pages show, as somebody who copies it, and the website out of them, with its links
 #   languages   programs of 14 languages, and programs and components that others published. The first time downloads them and the tools, 1.2 GB
 #   lower       modules that tools/lower made simple before: official tests, random, damaged and hostile ones, two languages
 #   safety      damaged and hostile modules
@@ -114,6 +114,8 @@ if part fast; then AFTER=all start fast "$here/fast.sh"; fi
 if part pages; then
   # What the pages show, as somebody who copies it.
   start pages python3 "$here/Pages/pages.py"
+  # The website out of the guides: no new page is forgotten, and each link and anchor leads somewhere. In a browser: site/test.mjs.
+  start site "$here/../site/check.sh"
   # The kit of docs/live-game.md, with the class on that page.
   start live-game "$here/../samples/live-game/run.sh"
   # What the editor of the demo page knows of a game. It names the files of a sample one by one, and nothing else here makes that page.

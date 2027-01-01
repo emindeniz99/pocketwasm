@@ -2,19 +2,16 @@
 import { worker } from '../../scripts/panel/page/worker.js'
 import { fromAddress, share } from './address.js'
 import { writer } from './editor/writer.js'
+import { facts } from './said.js'
 import { alsoOnServer } from './server.js'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
-const kit = await (await fetch('kit.json')).json(), engine = worker('engine.js')
+// The page can lie in a folder beside its files: build.mjs --under.
+const beside = (file) => new URL(file, import.meta.url).href, kit = await (await fetch(beside('kit.json'))).json(), engine = worker(beside('engine.js'))
 engine.ready.then(() => { document.documentElement.dataset.ready = 'yes'; at('state').textContent = 'Ready' }, e => { at('state').textContent = e.message; at('state').className = 'error' })
 
-// ---- what tools/run says: one fact in a line, "result: 5". A line without such a word goes on with the one before.
+// ---- what tools/run says
 
-const facts = (said) => {
-  const r = []
-  for (const line of said.replace(/\n$/, '').split('\n')) { const [, name, text] = /^(prints|calls|result|cost|error|wrong|waits|wants|has): (.*)$/s.exec(line) ?? []; if (name) r.push({ name, text }); else if (r.length) r.at(-1).text += '\n' + line; else r.push({ name: 'error', text: line }) }
-  return r
-}
 const mostLines = 300
 function show(list, all) {
   // The last lines say how it ended.
@@ -47,7 +44,7 @@ async function run(button, steps, list, job) {
 // ---- a script
 
 let example = null
-const script = writer(at('script'), { label: 'Script', types: { ts: ['editor/game.d.ts'], lua: ['editor/game.d.lua'] }, changed: () => { script.mark([]); if (example && script.text !== example.text) choose(null) } })
+const script = writer(at('script'), { label: 'Script', types: { ts: [beside('editor/game.d.ts')], lua: [beside('editor/game.d.lua')] }, changed: () => { script.mark([]); if (example && script.text !== example.text) choose(null) } })
 at('foot').append(script.choice)
 function choose(next) { example = next; for (const b of at('examples').children) b.ariaPressed = String(b.example === next) }
 function open(next, text) { choose(null); at('language').value = next; script.open(text, next); at('said').replaceChildren(); delete at('said').dataset.ended }
@@ -120,7 +117,7 @@ const read = async (file) => {
   if (language) open(language, await file.text()); else if (file) await take(file.name, new Uint8Array(await file.arrayBuffer()))
 }
 at('choose').onchange = async () => { await read(at('choose').files[0]); at('choose').value = '' }
-at('small').onclick = async () => take('loot.wasm', new Uint8Array(await (await fetch('loot.wasm')).arrayBuffer()))
+at('small').onclick = async () => take('loot.wasm', new Uint8Array(await (await fetch(beside('loot.wasm'))).arrayBuffer()))
 // Anywhere on the page: a file beside the field would take the browser away from here.
 addEventListener('dragover', e => { e.preventDefault(); at('drop').classList.add('over') })
 addEventListener('dragleave', e => { if (!e.relatedTarget) at('drop').classList.remove('over') })

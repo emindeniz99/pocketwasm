@@ -1,7 +1,7 @@
 # Sizes in the pages that say what something adds to a game and that are not in docs/sizes.md: page | words of the line | where it was measured.
 # tools/sizes.py words check reads this. Nothing measures these again by itself: look at them when their subject changes.
-README.md | A script engine is a file beside it | docs/script-host.md: the files in plugins/guests/engines
-README.md | A game that asks no server at all saves another 550 to 620 KB | docs/research/2026-12-27-first-script-in-an-editor.md, and an older project on a phone
+docs/README.md | A script engine is a file beside it | docs/script-host.md: the files in plugins/guests/engines
+docs/README.md | A game that asks no server at all saves another 550 to 620 KB | docs/research/2026-12-27-first-script-in-an-editor.md, and an older project on a phone
 docs/browser.md | A WebGL build grows by 24 KB | docs/research/2026-12-27-the-size-in-webgl.md
 docs/browser.md | *Tiny* adds 129 KB to a WebGL build | docs/research/2026-12-27-later-on-the-web.md
 docs/how-it-works.md | `WASM_NO_MEMORIES` | no size of a game: a page of memory has 64 KB

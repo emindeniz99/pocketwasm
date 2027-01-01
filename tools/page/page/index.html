@@ -8,30 +8,30 @@
 <meta name="referrer" content="no-referrer">
 <title>Try PocketWasm</title>
 <meta name="description" content="Run a script or a plugin in PocketWasm, in your browser, without installing anything.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23137a63'/%3E%3Cpath d='M6 4.5v7l5.5-3.5z' fill='%23fff'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="editor/editor.css">
+{{look}}
+<link rel="stylesheet" href="{{up}}editor/editor.css">
 <style>
+  /* The colours of the site, by the names that the editor of this page asks for. */
   :root {
-    color-scheme: light dark; font: 16px/1.55 system-ui, sans-serif; --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --page: light-dark(#f6f7f6, #131615); --card: light-dark(#fff, #1b1f1d); --soft: light-dark(#eef1ef, #252a28); --line: light-dark(#d9dedb, #343b38);
-    --text: light-dark(#1b211f, #e4e9e6); --quiet: light-dark(#59635f, #9ca8a3); --main: light-dark(#11705b, #62d3b4); --on: light-dark(#fff, #0c1714); --bad: light-dark(#b3261e, #ff9a8f);
+    font: 16px/1.55 var(--look-words); --code: var(--look-code); --page: var(--look-page); --card: var(--look-card); --soft: var(--look-soft); --line: var(--look-line);
+    --text: var(--look-ink); --quiet: var(--look-text); --main: var(--look-leaf); --on: var(--look-on-leaf); --bad: var(--look-bad);
   }
   * { box-sizing: border-box; }
-  body { margin: 0 auto; padding: 2.5rem 1.5rem 3rem; max-width: 78rem; background: var(--page); color: var(--text); }
-  h1 { font-size: 1.6rem; line-height: 1.2; letter-spacing: -.01em; margin: 0 0 .6rem; } h2 { font-size: 1rem; margin: 0; }
+  body { margin: 0 auto; padding: 1.2rem 1.5rem 3rem; max-width: 78rem; background: var(--page); color: var(--text); }
+  h1 { font: var(--look-title-weight) 2rem/1.15 var(--look-words); letter-spacing: var(--look-title-gap); margin: 1.6rem 0 .6rem; } h2 { font-size: 1rem; margin: 0; }
   p { margin: 0; max-width: 46rem; } .quiet { color: var(--quiet); font-size: .9rem; } a { color: var(--main); text-underline-offset: .15em; }
   header p + p { margin-top: .5rem; } .large { display: inline-block; margin-top: .6rem; padding: .6rem 1rem; border: 1px solid var(--main); border-radius: 8px; font-weight: 600; text-decoration: none; }
-  nav { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 2rem 0 1.25rem; border-bottom: 1px solid var(--line); }
-  nav > :is(a, button) { all: unset; box-sizing: border-box; cursor: pointer; padding: .5rem 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--quiet); }
-  nav > :is(a, button):hover { color: var(--text); } nav > button[aria-selected=true] { color: var(--text); border-color: var(--main); font-weight: 600; }
+  [role=tablist] { display: flex; flex-wrap: wrap; gap: 1.5rem; margin: 2rem 0 1.25rem; border-bottom: 1px solid var(--line); }
+  [role=tablist] > :is(a, button) { all: unset; box-sizing: border-box; cursor: pointer; padding: .5rem 0; margin-bottom: -1px; border-bottom: 2px solid transparent; color: var(--quiet); }
+  [role=tablist] > :is(a, button):hover { color: var(--text); } [role=tablist] > button[aria-selected=true] { color: var(--text); border-color: var(--main); font-weight: 600; }
   button, select, input { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .8rem; }
   button { cursor: pointer; } button:hover { border-color: var(--main); } button:disabled { opacity: .5; cursor: default; }
-  button.main { background: var(--main); border-color: var(--main); color: var(--on); font-weight: 600; min-width: 5.5rem; }
+  button.main { background: var(--look-button); border-color: transparent; color: var(--look-on-button); font-weight: 650; min-width: 5.5rem; box-shadow: 0 3px 0 var(--look-button-low); } button.main:hover { border-color: transparent; }
   :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
   #examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
-  #examples button { flex: none; border-radius: 99px; padding: .25rem .85rem; font-size: .9rem; } #examples [aria-pressed=true] { border-color: var(--main); color: var(--main); background: color-mix(in srgb, var(--main) 9%, var(--card)); }
+  #examples button { flex: none; border-radius: 99px; padding: .25rem .85rem; font-size: .9rem; } #examples [aria-pressed=true] { border-color: var(--main); color: var(--look-on-chosen); background: var(--look-chosen); }
   .two { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 1.25rem; align-items: start; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--look-round); overflow: hidden; }
   .bar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1rem; padding: .6rem .75rem; border-bottom: 1px solid var(--line); min-height: 3.6rem; }
   .bar label { color: var(--quiet); font-size: .9rem; } .bar input { width: 5.5rem; } .last { margin-left: auto; } .bar + .bar, .foot { border-bottom: 0; }
   .foot { border-top: 1px solid var(--line); }
@@ -47,11 +47,11 @@
   .button { cursor: pointer; border: 1px solid var(--main); background: var(--main); color: var(--on); border-radius: 8px; padding: .4rem .8rem; font-weight: 600; }
   .names { list-style: none; margin: .25rem 0 0; padding: 0; font: 13px/1.7 var(--code); overflow-wrap: anywhere; max-height: 12rem; overflow: auto; }
   #arguments { display: flex; flex-wrap: wrap; gap: .5rem .75rem; } #function { max-width: 100%; }
-  nav > :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; border-radius: 4px; }
+  [role=tablist] > :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; border-radius: 4px; }
   footer { margin-top: 2.5rem; } [hidden] { display: none !important; }
   @media (max-width: 56rem) { .two { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 40rem) {
-    body { padding: 1.25rem 1rem 2rem; } h1 { font-size: 1.4rem; } nav { gap: 1.1rem; margin: 1.25rem 0 1rem; font-size: .95rem; }
+    body { padding: 1.25rem 1rem 2rem; } h1 { font-size: 1.6rem; margin-top: 1rem; } [role=tablist] { gap: 1.1rem; margin: 1.25rem 0 1rem; font-size: .95rem; }
     #examples { flex-wrap: nowrap; overflow-x: auto; margin-inline: -1rem; padding: .15rem 1rem; scrollbar-width: none; }
     #script { height: 19rem; } .said { min-height: 7rem; }
     #steps, #plugin-steps { width: 4.5rem; }
@@ -59,17 +59,18 @@
 </style>
 </head>
 <body>
+{{top}}
 <header>
   <h1>Try PocketWasm</h1>
   <p>PocketWasm is an engine in C# that brings new rules, events and plugins into a Unity or .NET game that players have already. Write a script here and run it in that engine, without installing anything.</p>
   <p class="quiet">All of it runs in your browser, and nothing that you write goes to a server. Your first visit loads {{size}}. <a href="https://github.com/emindeniz99/pocketwasm">The code on GitHub</a> · <span id="state" role="status">The engine loads</span></p>
-  <p id="to-events" hidden><a class="large" href="events/index.html">See what it is for: change an offer in a game that is in the store</a></p>
+  <p id="to-events" hidden><a class="large" href="{{up}}events/index.html">See what it is for: change an offer in a game that is in the store</a></p>
 </header>
 <nav role="tablist" aria-label="What to try">
   <button id="to-write" type="button" role="tab" aria-controls="write" aria-selected="true">A script</button>
   <button id="to-plugin" type="button" role="tab" aria-controls="plugin" aria-selected="false" tabindex="-1">Your plugin</button>
-  <a id="to-games" href="game/index.html">Games made of scripts</a>
-  <a href="panel/index.html">Events for a game</a>
+  <a id="to-games" href="{{up}}game/index.html">Games made of scripts</a>
+  <a href="{{up}}panel/index.html">Events for a game</a>
 </nav>
 <main>
   <section id="write" role="tabpanel" aria-labelledby="to-write">
@@ -122,7 +123,7 @@
     </div>
   </section>
 </main>
-<footer class="quiet">MIT licence. <a href="licences.txt">Licences of all parts</a></footer>
-<script type="module" src="page.js"></script>
+<footer class="quiet">MIT licence. <a href="{{up}}licences.txt">Licences of all parts</a></footer>
+<script type="module" src="{{up}}page.js"></script>
 </body>
 </html>

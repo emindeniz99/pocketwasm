@@ -1,0 +1,8 @@
+node_modules/
+.astro/
+dist/
+# sync.mjs writes these from the Markdown of the repository.
+src/content/docs/
+public/docs/
+public/llms*.txt
+src/words.json

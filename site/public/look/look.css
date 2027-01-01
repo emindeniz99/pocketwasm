@@ -1,0 +1,69 @@
+/* The look of all pages: every colour, typeface, corner and shadow stands here, and nowhere else. Another look is another list like this one, and other drawings in src/art.mjs.
+   The pages stand in the world of the demo game: its sky, its green hill, white below. Gold says "this changed", green is what somebody presses, and the pocket is indigo.
+   light-dark(): the first for a light page, the second for a dark one. */
+@font-face { font-family: 'Rubik'; src: url(fonts/rubik.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: 'JetBrains Mono'; src: url(fonts/jetbrains-mono.woff2) format('woff2'); font-weight: 100 800; font-display: swap; }
+/* A letter of this is as wide as one of the real ones, so nothing jumps when the real ones are there. */
+@font-face { font-family: 'Before Rubik'; src: local('Arial'), local('Liberation Sans'); size-adjust: 105%; ascent-override: 89%; descent-override: 24%; line-gap-override: 0%; }
+
+:root {
+  color-scheme: light dark;
+
+  /* Letters */
+  --look-words: 'Rubik', 'Before Rubik', system-ui, sans-serif;
+  --look-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --look-title-weight: 750;
+  --look-title-gap: -.025em;
+
+  /* The page and its words */
+  --look-page: light-dark(#ffffff, #0d1914);
+  --look-card: light-dark(#ffffff, #15261f);
+  --look-soft: light-dark(#eef5f0, #1b2e26);       /* a quiet part of a page */
+  --look-ink: light-dark(#12261e, #eef6ef);        /* titles */
+  --look-text: light-dark(#44564c, #a8bdb0);
+  --look-line: light-dark(#d8e5dd, #24382f);
+  --look-edge: light-dark(#71897c, #6f897b);       /* of a field, strong enough to be seen */
+
+  /* Green goes on. */
+  --look-leaf: light-dark(#0f6a35, #7fdca6);       /* links, and what is chosen */
+  --look-on-leaf: light-dark(#ffffff, #0d1914);
+  --look-chosen: light-dark(#dff0e3, #24402f);
+  --look-on-chosen: light-dark(#12261e, #eef6ef);
+  --look-button: light-dark(#14713a, #4cc482);
+  --look-button-low: light-dark(#0c4f27, #2a8f57);
+  --look-on-button: light-dark(#ffffff, #0d1914);
+
+  /* Gold marks what changed. */
+  --look-gold: #ffc42e;
+  --look-on-gold: #12261e;
+  --look-pocket: light-dark(#4236d9, #a59dff);
+  --look-good: light-dark(#14713a, #6fd397);
+  --look-bad: light-dark(#b3261e, #ff9a8f);
+
+  /* Code: in a guide it is quiet, and on the front page it stands on a dark card. */
+  --look-paper: light-dark(#eef5f0, #08110d);
+  --look-night: light-dark(#12261e, #08110d);
+  --look-night-ink: #eef6ef;
+  --look-night-note: #9fb5a8;
+  --look-night-word: #c9c0ff;
+  --look-night-text: #a9e5a8;
+  --look-night-number: #ffc49a;
+
+  /* The world of the demo game: the sky at the top, where it meets the hill, and two hills */
+  --look-sky: light-dark(#bfe3ff, #0b1730);
+  --look-sky-low: light-dark(#eaf6ff, #10233a);
+  --look-sun: light-dark(#fff6cf, #e9edf7);
+  --look-cloud: light-dark(#ffffff, #1c2f4a);
+  --look-hill: light-dark(#aee19a, #1b4a36);
+  --look-hill-far: light-dark(#cdeebd, #14382b);
+  --look-band: light-dark(#0f3d28, #0a2a1c);       /* the same hill at night, behind the last words of a page */
+  --look-band-far: light-dark(#155236, #0f3a27);
+  --look-on-band: #ffffff;
+  --look-band-text: #c4dccd;
+
+  /* Corners and shadows */
+  --look-round-small: 10px;
+  --look-round: 16px;
+  --look-round-large: 28px;
+  --look-shadow: 0 2px 0 light-dark(rgb(18 38 30 / .05), transparent), 0 18px 40px -16px light-dark(rgb(18 38 30 / .28), rgb(0 0 0 / .7));
+}

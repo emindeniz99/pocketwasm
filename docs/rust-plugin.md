@@ -116,7 +116,7 @@ The file is `target/wasm32-unknown-unknown/release/shop.wasm`. That is what the 
 
 ## A game of 20 lines
 
-It takes the place of the real one and runs your file on the same engine. Ask the team for theirs: the names, types and limits have to be those of the game. `WASM` is the folder of [this project](../README.md#how-to-start).
+It takes the place of the real one and runs your file on the same engine. Ask the team for theirs: the names, types and limits have to be those of the game. `WASM` is the folder of [this project](README.md#see-it-in-a-minute).
 
 ```sh run
 cd ..
