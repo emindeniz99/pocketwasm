@@ -3688,6 +3688,19 @@ static class Program
                 + File.ReadAllText(apps).Contains("\"oldest\": null"),
             "True True True"
         );
+        // What is not there any more cannot be written again.
+        Directory.Move(folder + "/apps", folder + "/old");
+        File.WriteAllText(folder + "/apps", "");
+        Is(
+            "a folder that Unity cannot write into",
+            compiled("2.4")
+                .StartsWith(
+                    "Warning: WebAssembly: the files for scripts and plugins are old now, for Unity cannot write them: "
+                ),
+            true
+        );
+        File.Delete(folder + "/apps");
+        Directory.Move(folder + "/old", folder + "/apps");
         // Somebody's merge.
         File.WriteAllText(folder + "/apps/2.1/shop.scripts.txt", "<<<<<<< mine\n" + left);
         string kept = File.ReadAllText(folder + "/shop.d.ts");

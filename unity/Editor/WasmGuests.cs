@@ -96,16 +96,18 @@ namespace PocketWasm.Editor
                     Debug.LogWarning("WebAssembly: no class of this project has [Guest(\"name\")]");
                 return;
             }
-            files = WasmApps.Types(folder, files, Once);
-            // Unity takes a .kt file below Assets for a part of an Android app.
             bool isBuilt = IsBuilt(folder);
-            foreach (
-                string one in files.Keys.Where(n => isBuilt && n.EndsWith(".kt", StringComparison.Ordinal)).ToArray()
-            )
-                files.Remove(one);
             var written = new List<string>();
             try
             {
+                files = WasmApps.Types(folder, files, Once);
+                // Unity takes a .kt file below Assets for a part of an Android app.
+                foreach (
+                    string one in files
+                        .Keys.Where(n => isBuilt && n.EndsWith(".kt", StringComparison.Ordinal))
+                        .ToArray()
+                )
+                    files.Remove(one);
                 foreach (KeyValuePair<string, string> one in files)
                     if (Put(Path.Combine(folder, one.Key), one.Value))
                         written.Add(one.Key);
