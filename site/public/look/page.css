@@ -50,5 +50,5 @@ mark { display: inline-block; padding: 0 .3em; border-radius: 4px; background: v
 /* What the editor of tools/page asks for. */
 .tool { --line: var(--look-line); --text: var(--look-ink); --quiet: var(--look-text); --main: var(--look-leaf); --on: var(--look-on-leaf); --bad: var(--look-bad); --back: var(--look-soft); }
 @media (max-width: 900px) { .notes3 { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
-@media (max-width: 40rem) { .tool { margin-inline: -6px; padding: 14px 12px; } .seg :is(label, button) { padding: 9px; font-size: .82rem; } .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -12px; padding-inline: 12px; scrollbar-width: none; } }
+@media (max-width: 40rem) { .tool { margin-inline: -6px; padding: 14px 12px; } .edit { margin-inline: -6px; } .seg :is(label, button) { padding: 9px; font-size: .82rem; } .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -12px; padding-inline: 12px; scrollbar-width: none; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

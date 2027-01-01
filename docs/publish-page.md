@@ -16,7 +16,7 @@ The workflow *page* needs no secret and no other setting.
 1. Wait until `check` is green for the last commit of `main`. The workflow stops when it is not.
 2. *Actions > page > Run workflow*, on `main`.
 3. The run makes the folder, tries it in a browser, and publishes it. Its address then stands at the job *publish*, `https://NAME.github.io/pocketwasm/`.
-4. Open the address on a phone. Press *Play it here*, pull the price, and run the script.
+4. Open the address on a phone. Press *Play it*, pull the price, and run the script.
 
 A visitor who was there before can see the old page for some minutes, for Pages lets browsers keep files for a while. Reload when a new page does not start.
 
