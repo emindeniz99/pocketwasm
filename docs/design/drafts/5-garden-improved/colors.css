@@ -1,0 +1,7 @@
+/* All colours of the site. Green is the only colour of what one can press. Red is only in the pictures of the game. */
+:root {
+  --page: #ffffff; --ink: #22301f; --text: #4d574a; --line: #dfe6da;
+  --green: #1c7f3f; --green-edge: #125a2b; --green-line: #2e9e4f;
+  --mist: #f3f9ef; --sky: #cdeefc; --sky-low: #eaf8fe; --cream: #fbf8ef;
+  --gold: #ffc94d; --blue: #2f6fe0; --blue-text: #1e4fae; --brown-text: #7a4a00;
+}
