@@ -15,6 +15,11 @@
 .choice label input { appearance: none; flex: none; margin: 0; padding: 0; width: 2.3rem; height: 1.35rem; border: 1px solid var(--quiet); border-radius: 1rem; background: none; cursor: pointer; }
 .choice label input::before { content: ''; display: block; width: .95rem; height: .95rem; margin: calc(.2rem - 1px); border-radius: 50%; background: var(--quiet); transition: translate .15s; }
 .choice label input:checked { background: var(--main); border-color: var(--main); } .choice label input:checked::before { background: var(--on); translate: .95rem 0; }
+/* Beside the page that the sample itself has, in a build of somebody else. That of the site has game.css. The script takes all the height that is there, and what stands below it goes while a phone shows its keyboard. */
+#paper.better { --back: var(--panel); --main: var(--mark); --on: #1a1c2c; display: flex; flex-direction: column; overflow: hidden; }
+#paper.better .writer { flex: 1 1 0; } #paper.better [hidden], #paper.better .low + .foot { display: none; }
+#paper.better .foot { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; padding: .5rem .75rem; border-top: 1px solid var(--line); } #paper.better .quiet { color: var(--quiet); font-size: .85rem; }
+header .shared { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; } header .shared[hidden] { display: none; } header .shared button { background: var(--mark); border-color: var(--mark); color: #1a1c2c; font-weight: 600; }
 /* On a phone the description stands below the words and not beside them, and a word is as high as a finger wants it. */
 @media (max-width: 760px) {
   .cm-editor .cm-tooltip.cm-tooltip-autocomplete { width: min(24rem, 94vw); display: flex; flex-direction: column; overflow: hidden; } .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul { flex: 0 1 auto; max-width: none; max-height: 8.6rem; min-height: 4.3rem; } .cm-editor .cm-tooltip.cm-tooltip-autocomplete > ul > li { line-height: 2.15rem; }

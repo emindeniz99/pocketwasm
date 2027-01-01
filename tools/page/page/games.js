@@ -10,15 +10,18 @@ const kit = JSON.parse(document.getElementById('texts')?.textContent ?? '{"texts
 
 const inside = make('div', { className: 'writer' }), said = make('span', { className: 'quiet', role: 'status' }), share_ = make('button', { type: 'button', className: 'btn line slim', textContent: 'Share' }), start = make('button', { type: 'button', className: 'btn slim', textContent: 'Play it' }), shared = make('div', { className: 'shared', hidden: true }, make('span', { textContent: 'Somebody shared this script. Read it, then' }), start)
 const script = writer(inside, { label: 'The script of the game', types: { ts: [beside('stage.d.ts'), beside('world.d.ts'), beside('state.d.ts')], lua: [beside('stage.d.lua'), beside('world.d.lua'), beside('state.d.lua')] }, changed: () => { said.textContent = ''; page.changed() } })
-const paper = document.getElementById('paper')
-// Above all else, for on a phone the script stands below the game.
-document.querySelector('.who').before(shared)
-paper.replaceChildren(inside, make('div', { className: 'bar' }, script.choice)); document.querySelector('.under').append(share_, said)
-
-// The whole screen, and the home screen of a phone: each game has a manifest of its own, for it begins with the game that was open then, ?game=NAME.
-const view = fills(document.getElementById('screen'), document.querySelector('.says'), document.getElementById('message')), manifest = document.querySelector('link[rel=manifest]'), wanted = new URLSearchParams(location.search).get('game')
-home(document.querySelector('.tool'))
-if (isApp) view.whole()
+const paper = document.getElementById('paper'), tool = document.querySelector('.gm')?.parentElement, manifest = document.querySelector('link[rel=manifest]'), wanted = new URLSearchParams(location.search).get('game')
+// A script that somebody shared is told above the game, for on a phone the script stands below it.
+if (tool) {
+  document.querySelector('.who').before(shared)
+  paper.replaceChildren(inside, make('div', { className: 'bar' }, script.choice)); document.querySelector('.under').append(share_, said)
+  // The whole screen, and the home screen of a phone: each game has a manifest of its own, for it begins with the game that was open then, ?game=NAME.
+  const view = fills(document.getElementById('screen'), document.querySelector('.says'), document.getElementById('message'))
+  home(tool); if (isApp) view.whole()
+} else { // The page of the sample as it is, where somebody put the folder editor beside a build.
+  paper.classList.add('better'); document.querySelector('header').append(shared)
+  paper.replaceChildren(inside, make('div', { className: 'foot' }, share_, said, script.choice))
+}
 
 // The game whose script came from somebody else and waits for the button. The game's own one plays until then.
 let game, held = null
