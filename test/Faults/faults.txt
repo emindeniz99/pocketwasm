@@ -3026,3 +3026,8 @@ a signature with a byte less than it has to have
 Signature.cs
 < || r.P + 64 != file.Length
 > 
+
+a call behind a block that catches becomes the last of it
+Exceptions.cs
+< last = -1;\n            // A call behind the block would join the copy that is the last of it, and what it throws would be caught here.\n            copyAt = -3;
+> last = -1;

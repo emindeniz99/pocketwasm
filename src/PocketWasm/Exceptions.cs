@@ -104,6 +104,8 @@ namespace PocketWasm
                 regions[regionCount++] = one;
             }
             last = -1;
+            // A call behind the block would join the copy that is the last of it, and what it throws would be caught here.
+            copyAt = -3;
         }
     }
 
