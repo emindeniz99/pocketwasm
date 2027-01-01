@@ -185,7 +185,7 @@ What is settled and why. Change this page before the code that it describes.
 - **TypeScript 7 for the checker and the panel** (2027-01-01). They take the compiler as a library, and 6.0.3 is the last one that is JavaScript. 7 is a program in Go: 7.0 had no interface, and 7.1 of 2026-12-17 has a new one, so eight files would be written anew. Two of them run in the browser. 7.1 can do that too, by `typescript/wasm`, but its makers call it an experiment that changes without notice, and the file has 54 MB, 14 packed, against 9 MB of JavaScript. And it proposes words, and cannot yet say what a name is or what a call wants, as the editor asks. Read in the package and not tried.
   *What has to come first:* an editor's questions in the interface, and the build for browsers as a promise. Until then `.github/dependabot.yml` leaves out 7. Your own editor may have it: 7.1.2 finds nothing wrong in our types, samples and events.
 - **Custom descriptors, half precision.** Later, in this order of use. [features.md](features.md) has the reasons.
-- **`wasi:sockets`.** A game has better ways. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets)
+- **`wasi:sockets`.** A game with several players has a connection already, and a browser has no sockets. So a script or plugin sends through [a class of the game](several-players.md). [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets)
 
 ## What waits for somebody
 

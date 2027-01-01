@@ -139,8 +139,9 @@ if only in "net":
 if only in "text":
     folder = place("text")
     walk("docs/scripts.md", folder)
-    # This page goes on where that one ended.
+    # These pages go on where that one ended.
     walk("docs/new-version.md", folder)
+    walk("docs/several-players.md", folder)
 if only in "rust":
     walk("docs/rust-plugin.md", place("rust"))
 if only in "components":
@@ -200,8 +201,8 @@ if not only:
         shutil.copy(os.path.join(out, "components/shop.wasm"), os.path.join(folder, "published.wasm"))
         shutil.copy(os.path.join(out, "components/public.txt"), folder)
     open(os.path.join(folder, "stacks.c"), "w", encoding="utf-8").write(sample("docs/stacks.md", "int stack_new("))
-    for start, name in (("const functions = new Map()", "fire.js"), ("local functions, last = {}, 0", "fire.lua")):
-        open(os.path.join(folder, name), "w", encoding="utf-8").write(sample("docs/script-host.md", start))
+    for page, start, name in (("docs/script-host.md", "const functions = new Map()", "fire.js"), ("docs/script-host.md", "local functions, last = {}, 0", "fire.lua"), ("docs/several-players.md", "const board =", "board.js")):
+        open(os.path.join(folder, name), "w", encoding="utf-8").write(sample(page, start))
     shutil.copy("plugins/guests/engines/quickjs.wasm", folder)
     shutil.copy("plugins/files/files.wasm", folder)
     made = [

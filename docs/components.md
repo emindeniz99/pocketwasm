@@ -170,7 +170,7 @@ services.Close();
 | `wasi:http` 0.2, to ask | `wasi2http.wasm` in place of `wasi2.wasm`, 82 KB (23 KB) | [below](#ask-a-server) |
 | `wasi:http` 0.3, to ask | `http3.wasm` beside `wasi3.wasm`, 37 KB (11 KB) | [below](#ask-a-server) |
 | `wasi:config`, `wasi:keyvalue`, `wasi:logging` | a file of C# each | [below](#settings-values-and-lines-for-the-log) |
-| `wasi:sockets` | nothing. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets) | set `MissingFunctionsTrap` for a program that names them and does not call them |
+| `wasi:sockets` | nothing. [A game with several players](several-players.md) has a better way. [What it would take](research/2026-12-26-wasi-beyond-files.md#sockets) | set `MissingFunctionsTrap` for a program that names them and does not call them |
 
 There are no links between files, no terminal and no time zone. [The page about files](../plugins/wasi/README.md) says what a program can reach.
 
