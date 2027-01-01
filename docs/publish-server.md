@@ -32,7 +32,16 @@ For the maintainer. [The demo page](publish-page.md) can run a script a second t
 3. The address stands at the end of the job *publish*, `https://pocketwasm.NAME.workers.dev`. **Play the cases there,** some minutes: `node tools/server/test/test.mjs out/server --worker https://pocketwasm.NAME.workers.dev`. Nobody has tried a real one yet.
 4. **The button:** *Settings > Secrets and variables > Actions > Variables*, a variable `SERVER` with this address and nothing behind it. Then publish [the page](publish-page.md#publish) again.
 
-**From a terminal** in place of the workflow, on Linux:
+**From a computer where `wrangler` is logged in,** without a token, also a Mac. Run the workflow with the tick *Publish it* taken away, and then, in the repository at the same commit:
+
+```sh
+gh run download RUN -n engine -D samples/server/worker
+(cd samples/server/worker && shasum -a 256 -c ../../../tools/server/engine.sum)
+pnpm --dir samples/server/worker install --frozen-lockfile
+pnpm --dir samples/server/worker exec wrangler deploy
+```
+
+**From a terminal with a token** in place of the workflow, on Linux:
 
 ```sh
 CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... tools/server/publish.sh

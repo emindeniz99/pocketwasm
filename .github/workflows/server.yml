@@ -3,6 +3,11 @@ name: server
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish it. Without it the engine is only built and tried, for who publishes from a computer where wrangler is logged in
+        type: boolean
+        default: true
 
 permissions: {}
 
@@ -49,6 +54,7 @@ jobs:
   publish:
     name: publish
     needs: build
+    if: inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
