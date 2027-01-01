@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // test.mjs OUT [--page FOLDER] [--worker ADDRESS] [--steps N] [--pictures FOLDER]: each case of cases.mjs in .NET, in the Worker and on the page: the same bytes. Then the limits of the Worker, and the button of the page.
 // OUT is that of build.sh. FOLDER is a page that tools/page/build.mjs made with --server http://127.0.0.1:8787, for Chromium by Playwright. It is tried with the ceiling of 20 million. Without it the page is not tried.
-// The Worker runs in workerd by wrangler, as Cloudflare runs it, on this computer. ADDRESS: one that is published already, in its place; then only the cases are played, in some minutes, for it answers 30 requests in one.
+// The Worker runs in workerd by wrangler, as Cloudflare runs it, on this computer. ADDRESS: one that is published already, in its place; then only the cases are played, and a minute more when it has enough of them.
 // N: the ceiling of the Worker here, 20 million without it.
 // Needs `pnpm install --frozen-lockfile` in tools/scripts and in samples/server/worker, and the SDK of .NET 10.
 import { execFileSync, spawn } from 'node:child_process'

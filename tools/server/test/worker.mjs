@@ -70,7 +70,7 @@ export default async function ({ is, post, ask, all, home, most }) {
 
   { // One visitor who does not stop. Another one in each run, for wrangler remembers them.
     const one = `192.0.2.${Math.random()}`
-    const got = await until(30, () => post(js('1'), { headers: { 'cf-connecting-ip': one } })); is('one visitor has 30 requests in a minute', !got, got)
+    const got = await until(120, () => post(js('1'), { headers: { 'cf-connecting-ip': one } })); is('one visitor has 120 requests in a minute', !got, got)
     const r = await post(js('1'), { headers: { 'cf-connecting-ip': one + 1 } }); is('and the next visitor is served', r.status === 200, await say(r))
   }
 
