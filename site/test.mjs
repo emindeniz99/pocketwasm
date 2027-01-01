@@ -144,7 +144,7 @@ is('nothing asks another address', !outside.length, outside.join(' ')); is('no e
 
 if (pictures) { // Of the front page, a guide and the three pages beside it.
   fs.mkdirSync(pictures, { recursive: true })
-  for (const [name, options] of [['1280', {}], ['390', phone]]) for (const [what, address, schemes] of [['front', '', ['light']], ['guide', 'docs/scripts/', ['light', 'dark']], ['play', 'play/index.html', ['light', 'dark']], ['events', 'events/index.html', ['light', 'dark']], ['game', 'game/index.html', ['light']]]) for (const colorScheme of schemes) {
+  for (const [name, options] of [['1280', {}], ['390', phone]]) for (const [what, address, schemes] of [['front', '', ['light', 'dark']], ['lost', '404.html', ['light', 'dark']], ['guide', 'docs/scripts/', ['light', 'dark']], ['play', 'play/index.html', ['light', 'dark']], ['events', 'events/index.html', ['light', 'dark']], ['game', 'game/index.html', ['light']]]) for (const colorScheme of schemes) {
     if (!fs.existsSync(path.join(root, address.replace(/\/$|^$/, '/index.html')))) continue
     const p = await open(address, { ...options, colorScheme, deviceScaleFactor: name === '390' ? 2 : 1 }); if (what === 'front' && hasGame && name !== '390') await plays(p)
     if (what === 'front') { for (let y = 0; y < 12000; y += 700) { await p.evaluate(y => scrollTo(0, y), y); await p.waitForTimeout(60) } await p.evaluate(() => scrollTo(0, 0)) }
