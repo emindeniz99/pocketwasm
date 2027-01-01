@@ -11,8 +11,8 @@ const kit = JSON.parse(document.getElementById('texts')?.textContent ?? '{"texts
 const inside = make('div', { className: 'writer' }), said = make('span', { className: 'quiet', role: 'status' }), share_ = make('button', { type: 'button', className: 'btn line slim', textContent: 'Share' }), start = make('button', { type: 'button', className: 'btn slim', textContent: 'Play it' }), shared = make('div', { className: 'shared', hidden: true }, make('span', { textContent: 'Somebody shared this script. Read it, then' }), start)
 const script = writer(inside, { label: 'The script of the game', types: { ts: [beside('stage.d.ts'), beside('state.d.ts')], lua: [beside('stage.d.lua'), beside('state.d.lua')] }, changed: () => { said.textContent = ''; page.changed() } })
 const paper = document.getElementById('paper')
-// Above the game too, for on a phone the script stands below it.
-document.querySelector('.gm').before(shared)
+// Above all else, for on a phone the script stands below the game.
+document.querySelector('.who').before(shared)
 paper.replaceChildren(inside, make('div', { className: 'bar' }, script.choice)); document.querySelector('.under').append(share_, said)
 
 // The whole screen, and the home screen of a phone: each game has a manifest of its own, for it begins with the game that was open then, ?game=NAME.

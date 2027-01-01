@@ -159,7 +159,7 @@ async function play(name, address, isReal, options = {}) {
   await says('arena.js begins from the front.')
   ok('the page has the games of the repository, and one in TypeScript', (await page.locator('#tabs [role=tab]').allTextContents()).join() === Object.keys(texts.texts).join() && texts.made['arena.ts'] && await read() === texts.texts['arena.js'], await page.locator('#tabs').innerText())
   const early = asked.filter(f => /editor\//.test(f)).map(f => path.basename(f)).sort().join()
-  ok('a first visit loads neither TypeScript nor Monaco', early === 'editor.css,games.js,writer.js', early)
+  ok('a first visit loads neither TypeScript nor Monaco', early === 'editor.css,game.css,games.js,writer.js', early)
 
   for (const kind of ['plain', 'monaco']) {
     if (kind === 'monaco') { await press('.choice input'); await page.waitForSelector('.monaco-editor .view-line'); ok('Monaco comes with the switch, and has the text', await which(page) === 'monaco' && (await read()).replace('// plain\n', '') === texts.texts['towers.js'] && (await read()).includes('// plain\n'), await read()) }
@@ -209,7 +209,7 @@ async function play(name, address, isReal, options = {}) {
     await tab('towers.js'); ok(its_ + 'a text stays with its game', (await read()).includes('\n// ' + kind + '\n'), (await read()).slice(0, 400))
   }
   const late = [...new Set(asked.filter(f => /editor\//.test(f)).map(f => path.basename(f).replace(/-\w{8}\.ttf/, '.ttf')))].sort().join()
-  ok('all is from the folder', late === 'codicon.ttf,editor.css,games.js,knows.js,monaco-worker.js,monaco.css,monaco.js,stage.d.lua,stage.d.ts,state.d.lua,state.d.ts,writer.js', late)
+  ok('all is from the folder', late === 'codicon.ttf,editor.css,game.css,games.js,knows.js,monaco-worker.js,monaco.css,monaco.js,stage.d.lua,stage.d.ts,state.d.lua,state.d.ts,writer.js', late)
 
   // The choice stays, and the way back is there.
   await page.reload(); await page.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); ok('the choice stays', await page.isChecked('.choice input'), 'not chosen'); await page.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); await says('arena.js begins')

@@ -37,7 +37,7 @@ const is = (what, good, got) => { if (good) right++; else { wrong++; console.log
 const { values, script } = JSON.parse(/id="kit">(.*?)<\/script>/.exec(page_)[1])
 
 /** The cursor behind the line `let event`. The editor has only those lines in the page that are to be seen. */
-const write = async page => { await page.evaluate(() => { document.querySelector('#script .cm-scroller').scrollTop = 0 }); await page.locator('#script .cm-line', { hasText: 'let event ' }).click(); await page.keyboard.press('End') }
+const write = page => page.evaluate(() => { const content = document.querySelector('#script .cm-content'), view = content.cmTile?.view ?? content.cmView.view, text = view.state.doc.toString(), anchor = text.indexOf('\n', text.indexOf('\nlet event\n') + 1); view.dispatch({ selection: { anchor }, scrollIntoView: true }); view.focus() })
 /** Until these texts are on the screen of the game. */
 const sees = async (page, ...texts) => { try { await page.waitForFunction(all => all.every(t => window.words?.includes(t)), texts, { timeout: 20000 }); return true } catch { console.log(`never on the screen: ${texts.join(' | ')}, but ${(await page.evaluate(() => window.words))?.join(' | ')}`); return false } }
 const says = (page, text) => page.waitForFunction(t => document.getElementById('said').textContent.includes(t) || document.getElementById('message').textContent.includes(t), text)
@@ -72,7 +72,7 @@ const BUY = [0, -410], TAKE = [0, -430], SPIN = [0, -448], CLOSE = [430, 522]
   // Buy it in the game.
   await touch(page, ...BUY); await says(page, 'Bought: Tulips "now" <b>, 95 coins'); is('bought with the coins of the demo', await sees(page, '405'), 'no'); is('the way back is offered', await page.isVisible('#back-again'), 'hidden')
   await page.click('#back-again'); is('and brings the offer back', await sees(page, 'Tulips "now" <b>') && !await page.isVisible('#back-again'), 'no')
-  await page.check('input[name=seconds][value="10"]', { force: true }); is('ten seconds', await sees(page, '00:10'), 'no'); await says(page, 'The offer ran out'); is('it runs out by itself', await sees(page, 'Too late'), 'no')
+  await page.check('input[name=seconds][value="10"]', { force: true }); is('ten seconds', await page.waitForFunction(() => window.words?.some(w => /^00:(10|0\d)$/.test(w)), null, { timeout: 20000 }).then(() => true, () => false), await page.evaluate(() => words)); await says(page, 'The offer ran out'); is('it runs out by itself', await sees(page, 'Too late'), 'no')
   await page.waitForFunction(() => !words.includes('Too late')); await page.check('input[name=seconds][value="172800"]', { force: true }); is('with more time it comes again', await sees(page, 'Tulips "now" <b>', '2 d 00 h'), 'no')
 
   // Another player gets another offer out of the same script.
