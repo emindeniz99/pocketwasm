@@ -170,6 +170,16 @@ for f in sorted({f for pattern in PACKAGE for f in files(pattern)} | set(copied)
     for m in () if "Generator" in f.parts else re.finditer(r'\.(?:IndexOf|LastIndexOf|StartsWith|EndsWith)\((?:"(?:[^"\\]|\\.)*"|\w+Text)((?:, \w+)*)\)', f.read_text(encoding="utf-8")):
         print("%s:%d: %s searches as the language of the phone does, slowly, and finds letters that nobody sees: StringComparison.Ordinal" % (f.relative_to(ROOT), f.read_text(encoding="utf-8")[:m.start()].count("\n") + 1, m[0]))
         bad = 1
+# What a script does has one way into its module, class Inside, which counts the steps and gives no call more than what is left.
+script = (ROOT / "tools/scripts/csharp/Script.cs").read_text(encoding="utf-8")
+for one in re.findall(r"public (?:int|long) (\w+)", (ROOT / "src/PocketWasm/Limits.cs").read_text(encoding="utf-8")):
+    if not re.search(r"\b%s = limits\.%s," % (one, one), script):
+        print("tools/scripts/csharp/Script.cs: Inside does not carry Limits.%s over, so a script does not keep to it" % one)
+        bad = 1
+for name in ("JzScript.cs", "ScriptcScript.cs"):
+    for one in sorted(set(re.findall(r"\b(?:Instance|Function|Execution)\b(?=[ .]\w)|new Store\b", re.sub(r"//[^\n]*", "", (ROOT / "tools/scripts/csharp" / name).read_text(encoding="utf-8"))))):
+        print("tools/scripts/csharp/%s: %s: a script calls its module by Inside of Script.cs alone, which counts the steps" % (name, one))
+        bad = 1
 if not bad:
     print("%d files that a game copies and %d assembly ask for the checks" % (len(copied), len(ASSEMBLIES)))
 sys.exit(bad)

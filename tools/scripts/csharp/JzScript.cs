@@ -34,9 +34,8 @@ namespace PocketWasm.Scripts
             View = 8,
             Kind = 0x37;
 
-        readonly Instance wasm;
-        readonly Limits limits;
-        readonly Function allocate,
+        readonly Inside wasm;
+        readonly Inside.Entry allocate,
             drain,
             compact,
             mark,
@@ -71,14 +70,13 @@ namespace PocketWasm.Scripts
                 else
                     imports.Add(from, name, null, Runtime(name));
             }
-            this.limits = limits = limits ?? new Limits { Fuel = 100000000, Bytes = 32 << 20 };
-            wasm = new Instance(module, imports, new Store(limits));
+            wasm = new Inside(this, module, imports, limits ?? new Limits { Fuel = 100000000, Bytes = 32 << 20 });
             allocate = Own("__jz_alloc", 1);
             drain = Own("__jz_mt_drain", 0);
             compact = Own("__jz_compact", 1);
             mark = Own("__jz_base", 1);
-            heap = wasm.Export("__jz_heap") as Global;
-            cost = wasm.Export("__jz_g_cost") as Global;
+            heap = wasm.Global("__jz_heap");
+            cost = wasm.Global("__jz_g_cost");
             top = Own("_initialize", 0);
             where = Own("$where", 0);
         }
@@ -87,14 +85,13 @@ namespace PocketWasm.Scripts
         protected override void RunTop()
         {
             bool ended = false;
+            wasm.Begin();
             // A function of the game may call the script already.
             depth++;
             try
             {
-                if (top != null)
-                    Paid(top.Call());
-                if (drain != null)
-                    Paid(drain.Call());
+                top?.Call();
+                drain?.Call();
                 ended = true;
             }
             finally
@@ -106,9 +103,9 @@ namespace PocketWasm.Scripts
         }
 
         // A function of JZ itself, or null.
-        Function Own(string name, int count)
+        Inside.Entry Own(string name, int count)
         {
-            var f = wasm.Export(name) as Function;
+            Inside.Entry f = wasm.Find(name);
             if (f != null && (f.Signature.IndexOf(':') != count || f.Signature.IndexOfAny(vectors) >= 0))
                 throw Strange(name + " is " + f.Signature);
             return f;
@@ -118,7 +115,7 @@ namespace PocketWasm.Scripts
 
         public override long MaxSteps
         {
-            get { return limits.Fuel; }
+            get { return wasm.MaxSteps; }
         }
 
         public override bool WarmUp(double milliseconds = double.MaxValue)
@@ -126,16 +123,9 @@ namespace PocketWasm.Scripts
             return wasm.WarmUp(milliseconds);
         }
 
-        // Each call from C# has all the steps again.
-        long Paid(long result)
-        {
-            Steps += limits.Fuel - wasm.Store.Fuel;
-            return result;
-        }
-
         Memory Memory
         {
-            get { return wasm.Memory ?? throw Strange("it has no memory"); }
+            get { return wasm.Memory; }
         }
 
         long Top()
@@ -149,10 +139,10 @@ namespace PocketWasm.Scripts
             {
                 if (!IsBroken || where == null)
                     return null;
-                // It has all its steps again, and touches nothing but a number.
+                // It touches nothing but a number.
                 try
                 {
-                    return PlaceOf(Bits.Double(where.Call()));
+                    return PlaceOf(Bits.Double(where.Ask()));
                 }
                 catch (WasmTrap)
                 {
@@ -163,19 +153,19 @@ namespace PocketWasm.Scripts
 
         public override bool Has(string name)
         {
-            return wasm.Export(name) is Function;
+            return wasm.Find(name) != null;
         }
 
         public override int Takes(string name)
         {
-            return wasm.Export(name) is Function f ? f.Signature.IndexOf(':') : 0;
+            return wasm.Find(name)?.Signature.IndexOf(':') ?? 0;
         }
 
         protected override object Run(string name, object[] arguments)
         {
             if (IsBroken)
                 throw new InvalidOperationException("the script reached a limit or broke before: take a new one");
-            var f = wasm.Export(name) as Function;
+            Inside.Entry f = wasm.Find(name);
             if (f == null)
                 throw new ArgumentException("the script exports no function " + name);
             string signature = f.Signature;
@@ -185,10 +175,12 @@ namespace PocketWasm.Scripts
             if (arguments.Length > count)
                 throw new ArgumentException(name + " takes " + count + " arguments and got " + arguments.Length);
             bool ended = false;
-            if (depth++ == 0 && mark != null)
-                Paid(mark.Call(-1));
+            wasm.Begin();
+            depth++;
             try
             {
+                if (depth == 1)
+                    mark?.Call(-1);
                 var a = new long[count];
                 for (int i = 0; i < count; i++)
                 {
@@ -202,11 +194,10 @@ namespace PocketWasm.Scripts
                     r = Go(f.Begin(a), false);
                 else
 #endif
-                r = Take(Paid(f.Call(a)));
+                r = Take(f.Call(a));
                 if (depth == 1 && !MayWait)
                 {
-                    if (drain != null)
-                        Paid(drain.Call());
+                    drain?.Call();
                     Compact();
                 }
                 ended = true;
@@ -239,7 +230,7 @@ namespace PocketWasm.Scripts
         public bool MayWait;
 
         // The call that stands still, whether it is the one for promises that comes after each other, and where its answer goes.
-        Execution stands;
+        Inside.Slow stands;
         bool last;
         Pending pending;
 
@@ -250,7 +241,7 @@ namespace PocketWasm.Scripts
         bool begun;
 
         // Runs a call and then what promises wait for. Both can stand still.
-        object Go(Execution x, bool promises)
+        object Go(Inside.Slow x, bool promises)
         {
             object r = null;
             for (; ; )
@@ -259,17 +250,11 @@ namespace PocketWasm.Scripts
                 bool done;
                 try
                 {
-                    done = x.Run(limits.Fuel);
+                    done = x.Run();
                 }
                 finally
                 {
                     begun = false;
-                }
-                Steps += Math.Max(0, limits.Fuel - wasm.Store.Fuel);
-                if (!done && !x.IsWaiting)
-                {
-                    x.Stop();
-                    throw new WasmTrap(TrapKind.Limit, "out of fuel: the script took too many steps");
                 }
                 if (!done)
                 {
@@ -299,8 +284,9 @@ namespace PocketWasm.Scripts
                 throw new InvalidOperationException("the script reached a limit or broke before: take a new one");
             if (depth != 1)
                 throw new InvalidOperationException("the script is running");
+            wasm.Begin();
             long given = Give(value);
-            Execution x = stands;
+            Inside.Slow x = stands;
             Asked = null;
             stands = null;
             pending.Done(given);
@@ -325,9 +311,12 @@ namespace PocketWasm.Scripts
         {
             if (compact == null || (++calls & 15) != 0 || Top() - bottom <= 2 * live + 65536)
                 return;
-            long to = (uint)Paid(compact.Call(bottom));
+            long to = (uint)compact.Call(bottom);
             live = Math.Max(to - bottom, cost == null ? 0 : (uint)cost.Value);
         }
+
+        // What it costs to come to C# and back, beside what C# does there: as much as some 20 instructions.
+        const int Way = 20;
 
         long Called(string name, int count, Call c)
         {
@@ -335,14 +324,20 @@ namespace PocketWasm.Scripts
             for (int i = 0; i < count; i++)
             {
                 a[i] = Take(c.Long(i));
-                c.Spend(
-                    a[i] is string s ? s.Length
-                    : a[i] is byte[] b ? b.Length
-                    : 1
-                );
+                // A text and bytes have paid already.
+                if (!(a[i] is string || a[i] is byte[]))
+                    c.Spend(1);
             }
             object r = Host(name, a);
-            c.Spend((r is string text ? text.Length : 1) + Work);
+            c.Spend(
+                Way
+                    + (
+                        r is string text ? text.Length
+                        : r is byte[] bytes ? bytes.Length
+                        : 1
+                    )
+                    + Work
+            );
             Work = 0;
 #if !WASM_NO_PAUSE
             if (r != null && r == Asked)
@@ -360,12 +355,24 @@ namespace PocketWasm.Scripts
             switch (name)
             {
                 case "now":
-                    return c => Bits.Of(c.Int(0) == 1 ? Time : Now());
+                    return c =>
+                    {
+                        c.Spend(Way);
+                        return Bits.Of(c.Int(0) == 1 ? Time : Now());
+                    };
                 case "rngSeed":
-                    return c => Seed ?? Guid.NewGuid().GetHashCode();
+                    return c =>
+                    {
+                        c.Spend(Way);
+                        return Seed ?? Guid.NewGuid().GetHashCode();
+                    };
                 // JZ asks for a plain number too when some bits of it are those of such an object: 43 is one. No script has something that the host can call.
                 case "__ext_callable":
-                    return c => 0;
+                    return c =>
+                    {
+                        c.Spend(Way);
+                        return 0;
+                    };
                 case "__ext_method":
                 case "__ext_get":
                     return c =>
@@ -435,6 +442,7 @@ namespace PocketWasm.Scripts
             return Box | (long)Text << 47 | (uint)at;
         }
 
+        // A text and bytes pay for each letter and byte before C# copies them: a module can give the same long one again and again.
         object Take(long value)
         {
             if ((value & Mask) != Box)
@@ -461,6 +469,7 @@ namespace PocketWasm.Scripts
                 if ((details & Short) != 0)
                 {
                     var few = new char[(details >> 10) & 7];
+                    wasm.Spend(few.Length);
                     for (int i = 0; i < few.Length; i++)
                         few[i] = (char)(value >> i * 7 & 127);
                     return new string(few);
@@ -468,6 +477,7 @@ namespace PocketWasm.Scripts
                 int length = (details & Part) != 0 ? details & 0x1FFF : Get(at - 4);
                 if ((uint)length > 1 << 29)
                     throw new WasmTrap(TrapKind.Trap, "a text without an end");
+                Pay(at, length * 2, length);
                 byte[] from = Memory.Read(at, length * 2).ToArray(); // the Mono of Linux has no index for a span of these
                 var r = new char[length];
                 for (int i = 0; i < length; i++)
@@ -475,13 +485,25 @@ namespace PocketWasm.Scripts
                 return new string(r);
             }
             if (type == Typed && (details & Kind) == Byte)
-                return (details & View) != 0
-                    ? Memory.Read(Get(at + 4), Get(at)).ToArray()
-                    : Memory.Read(at, Get(at - 8)).ToArray();
+            {
+                bool isView = (details & View) != 0;
+                int length = Get(isView ? at : at - 8);
+                if (isView)
+                    at = Get(at + 4);
+                Pay(at, length, length);
+                return Memory.Read(at, length).ToArray();
+            }
             throw new WasmTrap(
                 TrapKind.Trap,
                 "a value came from the script that is no number, text, boolean, null or Uint8Array: give its type in the script, then it comes as JSON"
             );
+        }
+
+        // For what is there. A place outside is a lie and no lack of steps: reading it says so.
+        void Pay(int at, int length, long steps)
+        {
+            if ((uint)at + (long)(uint)length <= Memory.Size)
+                wasm.Spend(steps);
         }
 
         int Allocate(int size)

@@ -318,6 +318,68 @@ static class Program
         Throws<WasmTrap>("a function is missing", "not there: list", () => make(less, null));
     }
 
+    // All that a module does counts, and no call gets more than what is left.
+    static void Counted(Func<Dictionary<string, Func<object[], object>>, Limits, Script> make, bool canNest)
+    {
+        // The steps of a call, whether it ends well or not.
+        Func<Script, string, object[], long> cost = (s, name, a) =>
+        {
+            s.Start();
+            long before = s.Steps;
+            try
+            {
+                s.Call(name, a);
+            }
+            catch (WasmTrap) { }
+            return s.Steps - before;
+        };
+        Func<long, long, long, bool> about = (got, least, more) => got >= least && got <= least + more;
+        var limits = new Limits { Fuel = 3000000, Bytes = 64 << 20 };
+        long steps = cost(make(Game(), limits), "endless", new object[0]);
+        Same("a call that ended at its limit counts, " + steps, about(steps, 3000000, 1000), true);
+        Same("the limits of the game stay as they were", limits.Fuel + "", "3000000");
+        Script some = make(Game(), null);
+        some.Start();
+        some.MostSteps = some.Steps + 1000000;
+        steps = cost(some, "endless", new object[0]);
+        Same("a call gets what is left of all steps, " + steps, about(steps, 1000000, 1000), true);
+        some = make(Game(), null);
+        some.Start();
+        some.MostSteps = some.Steps;
+        steps = cost(some, "state", new object[0]);
+        Same("and nothing when nothing is left, " + steps, about(steps, 0, 1000), true);
+
+        // C# copies a long text four times: from the script to the game and back, and into and out of the call.
+        some = make(Game(), null);
+        long few = cost(some, "sendText", new object[] { new string('x', 10) }),
+            many = cost(some, "sendText", new object[] { new string('x', 100010) });
+        Same("letters cost steps, " + (many - few), many - few >= 300000, true);
+        few = cost(some, "part", new object[] { new byte[10] });
+        many = cost(some, "sendBytes", new object[] { new byte[100010] });
+        Same("bytes cost steps, " + (many - few), many - few >= 300000, true);
+        // Two of the four stand in the call itself, and the last one is what C# reads when it is over.
+        some = make(Game(), new Limits { Fuel = 250000, Bytes = 64 << 20 });
+        Throws<WasmTrap>("what comes after a call has no steps of its own", "fuel", () =>
+            some.Call("sendText", new string('x', 100010))
+        );
+        // An exception of the game is dear for C#, and a script can catch one after the other.
+        some = make(Game(), null);
+        few = cost(some, "catches", new object[0]);
+        angry = true;
+        many = cost(some, "catches", new object[0]);
+        angry = false;
+        Same("an error of the game costs steps, " + (many - few), many - few >= 5000, true);
+
+        if (!canNest)
+            return;
+        var game = Game();
+        game["nothing"] = a => some.Call("garbage", 100);
+        some = make(game, null);
+        few = cost(some, "garbage", new object[] { 100.0 });
+        many = cost(some, "nothingAtAll", new object[0]);
+        Same("a call inside of another counts once, " + many + " beside " + few, about(many, few / 2, few), true);
+    }
+
     // Values that no compiler makes: C# has to end in a WasmTrap, not in another exception and not in much work.
     static void Evil(Module module)
     {
@@ -436,12 +498,19 @@ static class Program
         s.Answer(id, "b");
         Same("and the right one after it", s.IsWaiting, false);
         s.Call("endless");
+        long before = s.Steps;
         Throws<WasmTrap>("endless after an answer", "fuel", () => s.Answer(id, "a"));
+        Same("and its steps count", s.Steps >= before + 3000000 && s.Steps < before + 3010000, true);
         Same("broken", s.IsBroken, true);
         Throws<InvalidOperationException>("a script that broke", "take a new one", () => s.Call("state"));
         make().Clock = () => -1;
         Throws<WasmTrap>("an endless top", "fuel", () => s.Start());
         Throws<InvalidOperationException>("and then it is broken", "take a new one", () => s.Call("state"));
+        make().Start();
+        s.Call("endless");
+        s.MostSteps = before = s.Steps + 500000;
+        Throws<WasmTrap>("endless with few steps left", "fuel", () => s.Answer(id, "a"));
+        Same("takes those few", s.Steps >= before && s.Steps < before + 10000, true);
         make().MayWait = false;
         Same("without MayWait", s.Call("asksWhile"), "caught the script cannot wait here");
         Same("runs on", s.Call("works", 3), 3.0);
@@ -452,6 +521,7 @@ static class Program
         part = "JZ";
         var jz = new Module(File.ReadAllBytes(a[0]));
         Values((game, limits) => new JzScript(jz, game, limits));
+        Counted((game, limits) => new JzScript(jz, game, limits), true);
         part = "evil";
         Evil(new Module(File.ReadAllBytes(a[1])));
         part = "waits";
@@ -461,6 +531,7 @@ static class Program
             part = "scriptc";
             var other = new Module(File.ReadAllBytes(a[3]));
             Values((game, limits) => new ScriptcScript(other, game, limits));
+            Counted((game, limits) => new ScriptcScript(other, game, limits), false);
         }
         Console.WriteLine(
             "values: " + right + " right, " + wrong + " wrong" + (a.Length > 3 ? "" : ", scriptc NOT TRIED")

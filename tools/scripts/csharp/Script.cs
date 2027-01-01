@@ -198,7 +198,7 @@ namespace PocketWasm.Scripts
         /// <summary>Whether the script reached a limit or broke. It is of no use any more.</summary>
         public bool IsBroken { get; protected set; }
 
-        /// <summary>The steps that calls and timers took so far, about one for each instruction: the price of an event, the same on each device.</summary>
+        /// <summary>The steps that the script took so far, about one for each instruction: the price of an event, the same on each device. All that its module does counts, also around a call, and a call that ended at a limit.</summary>
         public long Steps { get; protected set; }
 
         // Work: what Host did for it since somebody asked, for which it has to pay.
@@ -208,6 +208,199 @@ namespace PocketWasm.Scripts
         public virtual long MaxSteps
         {
             get { return long.MaxValue; }
+        }
+
+        /// <summary>Where <see cref="Steps"/> has to end: a call gets no more than what is left up to there. For who runs scripts of strangers and has so many steps for all together.</summary>
+        public long MostSteps = long.MaxValue;
+
+        /// <summary>The steps that it took to make the script, with something for what C# made. They are not among <see cref="Steps"/>. For who makes a new script again and again for somebody else.</summary>
+        public long StepsToMake { get; protected set; }
+
+        /// <summary>The module of a script, and the one way into it: nobody outside of this class can call one of its functions. So whatever a module does is among <see cref="Steps"/>, and no function of it gets more steps than its call has left.</summary>
+        protected sealed class Inside
+        {
+            readonly Script script;
+            readonly Instance wasm;
+            readonly Limits given,
+                limits;
+
+            // Steps when the call of the game began that runs now.
+            long begun;
+
+            public Inside(Script script, Module module, Imports imports, Limits limits)
+            {
+                this.script = script;
+                given = limits;
+                // One of its own: what is left of a call goes into it, and a game can give the same limits to many scripts.
+                this.limits = new Limits
+                {
+                    Fuel = limits.Fuel,
+                    Bytes = limits.Bytes,
+                    Registers = limits.Registers,
+                    Depth = limits.Depth,
+                    Nesting = limits.Nesting,
+                    NativeStack = limits.NativeStack,
+                };
+                var store = new Store(this.limits);
+                wasm = new Instance(module, imports, store);
+                // No compiler of tools/scripts makes a start function. One of somebody else counts here too.
+                long memory = wasm.Memory == null ? 0 : wasm.Memory.Size;
+                script.StepsToMake = limits.Fuel - store.Fuel + (store.BytesUsed - memory) / 2 + memory / 64;
+            }
+
+            public long MaxSteps
+            {
+                get { return given.Fuel; }
+            }
+
+            public Memory Memory
+            {
+                get { return wasm.Memory ?? throw Strange("it has no memory"); }
+            }
+
+            public Global Global(string name)
+            {
+                return wasm.Export(name) as Global;
+            }
+
+            public bool WarmUp(double milliseconds)
+            {
+                // Translating a function takes steps of its own.
+                limits.Fuel = given.Fuel;
+                return wasm.WarmUp(milliseconds);
+            }
+
+            /// <summary>A function that the module exports, or null.</summary>
+            public Entry Find(string name)
+            {
+                return wasm.Export(name) is Function f ? new Entry(this, f) : null;
+            }
+
+            /// <summary>The game calls: all up to the next time share the steps of one call. What a function of the game calls shares those of the script that called it.</summary>
+            public void Begin()
+            {
+                if (!wasm.Store.IsBusy)
+                    begun = script.Steps;
+            }
+
+            long Left
+            {
+                get
+                {
+                    return Math.Max(0, Math.Min(given.Fuel - (script.Steps - begun), script.MostSteps - script.Steps));
+                }
+            }
+
+            /// <summary>Takes steps for work of C# whose size the script chose, before it is done.</summary>
+            public void Spend(long steps)
+            {
+                if (wasm.Store.IsBusy)
+                {
+                    wasm.Store.Spend(steps);
+                    return;
+                }
+                bool enough = steps <= Left;
+                script.Steps += enough ? steps : Left;
+                if (!enough)
+                    throw Enough();
+            }
+
+            static WasmTrap Enough()
+            {
+                return new WasmTrap(TrapKind.Limit, "out of fuel: the script took too many steps");
+            }
+
+            // Every call goes through here. One inside of another takes the steps of that one, which counts both.
+            long Call(Function f, long most, long[] arguments)
+            {
+                Store store = wasm.Store;
+                if (store.IsBusy)
+                    return f.Call(arguments);
+                limits.Fuel = most;
+                try
+                {
+                    return f.Call(arguments);
+                }
+                finally
+                {
+                    script.Steps += most - Math.Max(0, Math.Min(most, store.Fuel));
+                }
+            }
+
+            /// <summary>A function of the module.</summary>
+            public sealed class Entry
+            {
+                readonly Inside module;
+                readonly Function f;
+                public readonly string Signature;
+
+                public Entry(Inside module, Function f)
+                {
+                    this.module = module;
+                    this.f = f;
+                    Signature = f.Signature;
+                }
+
+                public long Call(params long[] arguments)
+                {
+                    return module.Call(f, module.Left, arguments);
+                }
+
+                /// <summary>For one that looks something up, also when the script has no steps any more.</summary>
+                public long Ask()
+                {
+                    return module.Call(f, 1000, new long[0]);
+                }
+
+#if !WASM_NO_PAUSE
+                public Slow Begin(params long[] arguments)
+                {
+                    return new Slow(module, f.Begin(arguments));
+                }
+#endif
+            }
+
+#if !WASM_NO_PAUSE
+            /// <summary>A call that can stand still.</summary>
+            public sealed class Slow
+            {
+                readonly Inside module;
+                readonly Execution x;
+
+                public Slow(Inside module, Execution x)
+                {
+                    this.module = module;
+                    this.x = x;
+                }
+
+                public long Result
+                {
+                    get { return x.Result; }
+                }
+
+                /// <summary>Goes on until it is done, or false when it waits for an answer.</summary>
+                public bool Run()
+                {
+                    long before = x.Steps,
+                        left = module.Left;
+                    // What cannot stop would take these on top.
+                    module.limits.Fuel = 0;
+                    try
+                    {
+                        if (x.Run(left))
+                            return true;
+                    }
+                    finally
+                    {
+                        module.script.Steps += Math.Max(0, x.Steps - before);
+                    }
+                    if (x.IsWaiting)
+                        return false;
+                    x.Stop();
+                    throw Enough();
+                }
+            }
+#endif
         }
 
         /// <summary>Lets time pass for setTimeout and setInterval. Call it in each frame or each second, with 0 while the game stands still.</summary>
@@ -229,7 +422,8 @@ namespace PocketWasm.Scripts
                             next = one;
                     if (next == null)
                         break;
-                    Steps += timers.Count;
+                    // To look for it, and for the way to it and back.
+                    Steps += 100 + timers.Count;
                     timers.Remove(next);
                     Time = Math.Max(Time, next.Due);
                     Run("$answer", new object[] { next.Id, null });
@@ -276,8 +470,9 @@ namespace PocketWasm.Scripts
                     + (
                         e is WasmTrap t ? t.Kind + (t.Kind == TrapKind.Limit ? ", " + t.Message : "") : e.GetType().Name
                     );
-            if (!(e is ScriptException) && Place != null)
-                r += "\nline: " + Place;
+            string place = e is ScriptException ? null : Place;
+            if (place != null)
+                r += "\nline: " + place;
             r += "\nsteps: " + Steps;
 #if !WASM_NO_TRACES
             if (e is WasmTrap trap && trap.Calls != "")
@@ -416,6 +611,8 @@ namespace PocketWasm.Scripts
 #endif
                 error = e.Message;
                 refused = name;
+                // What .NET takes for an exception, as in ScriptHost.
+                Work += 5000 + error.Length;
                 return Undefined;
             }
         }
