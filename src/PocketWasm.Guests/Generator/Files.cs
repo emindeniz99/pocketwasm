@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace PocketWasm.Guests.Generator
 {
@@ -102,8 +103,14 @@ namespace PocketWasm.Guests.Generator
                     node = node.Parent;
                 if (s is IFieldSymbol { ContainingType: { TypeKind: not TypeKind.Enum } })
                     node = node.Parent?.Parent ?? node;
+                // What an #if leaves out belongs to a member that is not there.
+                string above = string.Concat(
+                    node.GetLeadingTrivia()
+                        .Where(t => !t.IsKind(SyntaxKind.DisabledTextTrivia))
+                        .Select(t => t.ToFullString())
+                );
                 var lines = Regex
-                    .Matches(node.GetLeadingTrivia().ToFullString(), @"^[ \t]*/// ?(.*?)\r?$", RegexOptions.Multiline)
+                    .Matches(above, @"^[ \t]*/// ?(.*?)\r?$", RegexOptions.Multiline)
                     .Cast<Match>()
                     .Select(m => m.Groups[1].Value);
                 string all = string.Join("\n", lines);

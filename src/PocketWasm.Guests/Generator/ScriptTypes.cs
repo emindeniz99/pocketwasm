@@ -105,6 +105,11 @@ namespace PocketWasm.Guests.Generator
         }
 
         public static readonly Age OfAll = new Age(false, null, null);
+
+        public bool IsOfAll
+        {
+            get { return !MayMiss && From == null && Until == null; }
+        }
     }
 
     /// <summary>A struct, a class or an enum of the game, as scripts know it.</summary>
@@ -427,7 +432,8 @@ namespace PocketWasm.Guests.Generator
             }
             Comment("", Said(api.Said, api.Age, api.Since, "if (typeof " + api.Name + " !== \"undefined\")", true));
             // Only a var can be missing for TypeScript.
-            Line("declare " + (api.Age.MayMiss ? "var " : "const ") + api.Name + ": {");
+            // Only what stands there as var can a script ask for with globalThis.shop.
+            Line("declare " + (api.Age.IsOfAll ? "const " : "var ") + api.Name + ": {");
             Members(api.Members, api.Name);
             Line(api.Age.MayMiss ? "} | undefined;" : "};");
         }
@@ -620,15 +626,14 @@ namespace PocketWasm.Guests.Generator
                 + ": "
                 + LuaOf(a.CanLeaveOut && a.Type.IsOption ? a.Type.Of : a.Type)
             );
+            string type =
+                (m.IsLater ? "async " : "")
+                + "fun("
+                + string.Join(", ", self == null ? arguments : new[] { "self: " + self }.Concat(arguments))
+                + ")";
+            // Behind fun() without a result the language server takes the next comment for a part of this line.
             Line(
-                "---@field "
-                    + LuaKey(m.Name)
-                    + "? "
-                    + (m.IsLater ? "async " : "")
-                    + "fun("
-                    + string.Join(", ", self == null ? arguments : new[] { "self: " + self }.Concat(arguments))
-                    + ")"
-                    + (m.Type == null ? "" : ": " + LuaOf(m.Type))
+                "---@field " + LuaKey(m.Name) + "? " + (m.Type == null ? "(" + type + ")" : type + ": " + LuaOf(m.Type))
             );
         }
 

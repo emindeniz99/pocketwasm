@@ -53,7 +53,7 @@ if part core; then
   # Languages on top of each other: each floor reaches the game.
   start tower "$here/Tower/run.sh"
   # The files of a release, and a program that has only them.
-  release() { local to; to="$(mktemp -d)"; "$here/../tools/release/release.sh" try "$to/out"; local code=$?; rm -rf "$to"; return $code; }; start release release; start run "$here/../tools/run/test/run.sh"; start typescript "$here/../tools/typescript/test/run.sh"
+  release() { local to; to="$(mktemp -d)"; "$here/../tools/release/release.sh" try "$to/out"; local code=$?; rm -rf "$to"; return $code; }; start release release; start run "$here/../tools/run/test/run.sh"; start typescript "$here/../tools/typescript/test/run.sh"; start apps "$here/../tools/apps/test/run.sh"
   start use "$here/Use/run.sh"; start random "$here/Random/run.sh" 1000
   start branches "$here/Branches/run.sh"; start branches-tiny env TICKS="$(python3 "$here/../unity/parts.py" tiny)" "$here/Branches/run.sh"
   start random-phones env TICKS=WASM_SECOND_SWITCH "$here/Random/run.sh" 500 3

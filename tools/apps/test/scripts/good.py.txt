@@ -1,0 +1,15 @@
+# Fits each app: it asks before it uses what not every app has.
+if hasattr(game, "gift"):
+    game.gift(5)
+if hasattr(game, "hero"):
+    hero = game.hero()
+    hero.hit(1)
+    if hasattr(hero, "fly"):
+        hero.fly(3)
+if "shop" in globals():
+    shop.buy('a "game.old(1)"')
+print(getattr(game, "bonus", "none"), f"you have {game.gold} gold, not game.old(1)", """game.gift(1)""")  # game.gift(1)
+if hasattr(game, "old"):
+    game.old(1)
+game.pay(3)
+game.best = "rare"
