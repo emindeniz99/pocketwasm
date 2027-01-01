@@ -27,7 +27,7 @@ All seven designs that were drawn for the website and the README on 2027-01-01, 
 6. **Number 7 joins both parents:** the order and the square of 6, the sky and the green of 5. Cream paper and the typeface of 6 were left behind, because we see that look on many pages that AI makes now.
 7. **The owner's remark changed the first screen:** "it looks as if we sent JSON, but what we offer is the script". The drafts 3, 5 and 6 show JSON there. Now it is a small script with a rule, and the real game runs it.
 
-[All typefaces that were compared for number 7](7-the-mix/letters-compared.avif), and [its moving first screen](7-the-mix/first-screen.avif).
+[All typefaces that were compared for number 7](7-the-mix/letters-compared.avif), and [its moving first screen](7-the-mix/first-screen.webp).
 
 ## The logos
 
