@@ -1,16 +1,17 @@
 # What comes next
 
-As of 2026-12-31. The order can change, and [an issue](https://github.com/emindeniz99/pocketwasm/issues) can change it. What is settled and why stands in [the decisions](decisions.md).
+As of 2027-01-01. The order can change, and [an issue](https://github.com/emindeniz99/pocketwasm/issues) can change it. What is settled and why stands in [the decisions](decisions.md).
 
 ## Before 0.1.0
 
 There is no hurry: it comes when it is good.
 
-1. **What no later version can bring into an app that players have:** windows from a server on real phones, and large collections of scripts that start fast. [A question of a plugin whether the app has a function](compiled-plugins.md#one-plugin-for-apps-of-different-ages) is in, and has to run on a phone once.
-2. [The demo](https://emindeniz99.github.io/pocketwasm/) shows what the engine is for: more games, a better editor beside them, an event with a window.
-3. All checks green on GitHub, and on a phone with Android and one with iOS.
-4. Somebody installs it from the public address as a stranger would, in Unity and in .NET.
-5. **0.1.0, for games:** the Unity package, the package for .NET as a file, the script engines. [The steps](versions.md#a-release-step-by-step).
+1. **What no later version can bring into an app that players have** is in: [what was looked for](research/2026-12-31-a-second-look-at-later.md). Windows from a server and large collections of scripts ran on real phones. [A question of a plugin whether the app has a function](compiled-plugins.md#one-plugin-for-apps-of-different-ages) has to run on one once.
+2. **The demo is online:** [scripts, also on a server](https://emindeniz99.github.io/pocketwasm/), [games](https://emindeniz99.github.io/pocketwasm/game/) and [an event](https://emindeniz99.github.io/pocketwasm/events/).
+3. **A last look for mistakes that somebody could use,** and the repairs: on the way.
+4. All checks green on GitHub, and the last state on a phone with Android and one with iOS.
+5. Somebody installs it from the public address as a stranger would, in Unity and in .NET.
+6. **0.1.0, for games:** the Unity package, the package for .NET as a file, the script engines. [The steps](versions.md#a-release-step-by-step).
 
 ## 0.2: the same plugins on a server
 
@@ -29,10 +30,10 @@ The steps:
 
 ## A page to try it
 
-The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them and small Unity games whose scripts change while they play. [The maintainer publishes it](publish-page.md). Still to come:
+The page is there: [tools/page](../tools/page/README.md) runs scripts and plugins in the browser, with the event panel beside them, small Unity games whose scripts change while they play, and [an event whose offer you change](../tools/page/README.md#change-a-game-that-is-in-the-store). A script also runs [on a server](../samples/server/worker/README.md), with both answers side by side. GitHub builds all of it, and [the maintainer publishes it](publish-page.md). Still to come, when somebody wants it:
 
-- **A script that runs on a Worker too, with both answers side by side,** is built and waits for [its publishing](publish-server.md). A plugin could follow.
-- **[A game for events](../tools/page/README.md#change-a-game-that-is-in-the-store)** is built, with a form beside it: an offer, daily rewards, a lucky wheel. [A Mac](../unity/MAC.md#the-build-for-the-demo-page) has to build it and look at it, and then it can go online. The panel could write such an offer later.
+- A plugin on the server too, beside the scripts.
+- The panel writes the offer of the event.
 
 The page itself is plain files, on GitHub Pages at first.
 
@@ -41,8 +42,7 @@ The page itself is plain files, on GitHub Pages at first.
 All of them have to work from a terminal, so that an AI agent can use them as well as a person. [tools/run](../tools/run/README.md) is the first one.
 
 - **Save, and see it in the running game,** on the phone too: [tools/live](../unity/script-games.md#change-a-game-while-it-plays) does it for the sample *Script games*, and no real phone has tried it yet.
-- **Windows from a server in a real app:** [the sample](../unity/windows.md) runs on a stand-in for Unity. [A Mac and two phones](../unity/MAC.md#windows-from-a-server) have to load the first real file, also with stripping *High*.
-- **One script for all ages of an app, in a real Unity:** [it is built](new-version.md#a-new-version-of-the-app), and only a stand-in for Unity has played it. [A Mac](../unity/MAC.md#the-files-for-scripts-and-old-apps) has to look at it. That somebody reminds the writer of a compiled plugin to ask is not planned yet.
+- **Who writes a compiled plugin** could be told when it forgets to ask an old app.
 - **TypeScript on the phone:** [what it costs](research/2026-12-31-types-that-know-old-apps.md), and nobody needs it so far.
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.
