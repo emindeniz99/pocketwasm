@@ -136,7 +136,7 @@ static class Objects
         string end = Misbehave.End(() =>
         {
             var thief = new Instance(
-                new Module(file),
+                new Module(file, true, 1 << 30), // a million types count some 400 MB
                 new Imports().Add("v", "holder", victim.Export("holder")),
                 store
             );
