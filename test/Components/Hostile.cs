@@ -1,0 +1,257 @@
+// components hostile FOLDER [NAME]: small components that ask for much beside what they pay for, from hostile.py. Each has to end soon, in a WasmTrap or a result, and C# may hold little more than the limit says. run.sh gives each a process of its own, for some of them once ended it, where no catch sees anything. Without NAME all in this one.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using PocketWasm;
+
+static class Hostile
+{
+    static int wrong;
+    static string folder;
+
+    // Of this process and not of the clock, for other programs run beside it.
+    static double Seconds()
+    {
+#if NET
+        return Process.GetCurrentProcess().TotalProcessorTime.TotalSeconds;
+#else
+        return Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
+#endif
+    }
+
+    static ComponentFile Read(string name)
+    {
+        return new ComponentFile(File.ReadAllBytes(Path.Combine(folder, name + ".wasm")));
+    }
+
+    static string End(Func<string> run)
+    {
+        try
+        {
+            return run();
+        }
+        catch (WasmTrap e)
+        {
+            return e.Kind.ToString();
+        }
+        catch (Exception e)
+        {
+            return e.GetType().Name + ": " + e.Message;
+        }
+    }
+
+    // most: seconds and megabytes.
+    static void Try(string name, string want, double seconds, int megabytes, Func<string> run)
+    {
+        long before = GC.GetTotalMemory(true);
+        double start = Seconds();
+        string got = End(run);
+        double took = Seconds() - start;
+        long holds = Held - before >> 20;
+        Held = 0;
+        bool isRight = got == want && took <= seconds && holds <= megabytes;
+        if (!isRight)
+            wrong++;
+        Console.WriteLine(
+            (isRight ? "right " : "WRONG ")
+                + name
+                + ": "
+                + got
+                + (got == want ? "" : ", want " + want)
+                + "; "
+                + took.ToString("0.00")
+                + " s, C# holds "
+                + Math.Max(0, holds)
+                + " MB more"
+        );
+    }
+
+    // What C# holds while the store is still there.
+    static long Held;
+
+    static void Look(object store)
+    {
+        Held = GC.GetTotalMemory(true);
+        GC.KeepAlive(store);
+    }
+
+    static Limits Small(long fuel = 100000000)
+    {
+        return new Limits { Bytes = 16 << 20, Fuel = fuel };
+    }
+
+    // A call that waits for the game, and goes on when the game answers.
+    static string Waits(string name, int calls)
+    {
+        var asked = new List<HostCall>();
+        var one = new ComponentInstance(Read(name), new ComponentImports().Add("later", c =>
+            {
+                asked.Add(c);
+                return c.Later();
+            }));
+        var all = new ComponentCall[calls];
+        for (int i = 0; i < calls; i++)
+            all[i] = one.Begin("run");
+        for (int k = 0; k < 10; k++)
+            foreach (ComponentCall call in all)
+                call.Run(100000);
+        string said = "";
+        foreach (ComponentCall call in all)
+            said +=
+                call.IsDone ? "done "
+                : call.IsWaiting ? "waits "
+                : "runs ";
+        foreach (HostCall c in asked)
+            c.Done();
+        foreach (ComponentCall call in all)
+        {
+            for (int k = 0; k < 100 && !call.Run(100000); k++) { }
+            said += call.IsDone;
+        }
+        return said;
+    }
+
+    // Runs to its end with a store of this size, and looks what C# holds then.
+    static string Fills(string name, string function, object argument, ComponentImports imports = null)
+    {
+        var store = new Store(Small());
+        var one = new ComponentInstance(Read(name), imports, store);
+        try
+        {
+            ComponentCall call = argument == null ? one.Begin(function) : one.Begin(function, argument);
+            for (int k = 0; k < 2000 && !call.Run(50000); k++) { }
+            return call.IsDone ? "done" : "runs on";
+        }
+        finally
+        {
+            Look(store);
+            GC.KeepAlive(one);
+        }
+    }
+
+    static string Starts(string name, ComponentImports imports = null)
+    {
+        ComponentFile file = Read(name);
+        var store = new Store(Small());
+        ComponentInstance one = null;
+        try
+        {
+            one = new ComponentInstance(file, imports, store);
+            return "starts";
+        }
+        finally
+        {
+            Look(store);
+            GC.KeepAlive(one);
+        }
+    }
+
+    static string Calls(string name, string function, long fuel)
+    {
+        new ComponentInstance(Read(name), null, new Store(Small(fuel))).Call(function);
+        return "done";
+    }
+
+    static void All(string only)
+    {
+        void one(string name, Action run)
+        {
+            if (only == null || only == name)
+                run();
+        }
+#if !WASM_NO_ASYNC
+        one("itself", () => Try("a component that waits for itself", "waits True", 1, 20, () => Waits("itself", 1)));
+        one("chain", () =>
+            Try("two calls down a chain of 40 components", "waits waits TrueTrue", 1, 20, () => Waits("chain", 2))
+        );
+        one("tuples", () =>
+            Try("streams of a type that looks like another one", "Limit", 1, 20, () => Calls("tuples", "run", 100000))
+        );
+        one("records", () => Try("the same with long names", "Limit", 2, 20, () => Calls("records", "run", 20000)));
+        one("results", () =>
+            Try("results of a type that looks like another one", "done Limit", 1, 20, () =>
+            {
+                var it = new ComponentInstance(Read("results"), null, new Store(Small(1000000)));
+                it.Call("run");
+                return "done " + End(() => Calls("results", "run", 50000));
+            })
+        );
+        one("borrowed", () =>
+            Try("handles that waiting calls have on loan", "Limit", 4, 60, () => Fills("borrowed", "run", 200u))
+        );
+        foreach (string how in new[] { "cancel", "keep" })
+        {
+            one("given-up-" + how, () =>
+                Try(
+                    "arguments of calls that a component " + (how == "cancel" ? "gave up" : "keeps when they are over"),
+                    how == "cancel" ? "Limit" : "done",
+                    4,
+                    40,
+                    () => Fills("given-up", how, 2000u, new ComponentImports().Add("load", c =>
+                            {
+                                c.Later();
+                                if (how == "keep")
+                                    c.Done(1u);
+                                return null;
+                            }))
+                )
+            );
+        }
+#endif
+        foreach (string thief in new[] { "thief", "thief-alone" })
+            one(thief, () =>
+                Try("a stranger that wants a function as a resource: " + thief, "5 Unlinkable 5", 2, 20, () =>
+                {
+                    string said = "";
+                    ComponentImports imports = new ComponentImports()
+                        .Add("game:host/log@1.0.0", "say", c =>
+                        {
+                            said += c[0] + " ";
+                            return null;
+                        })
+                        .Add("say", c => null);
+                    new ComponentInstance(Read("honest"), imports).Call("run");
+                    said += End(() => new ComponentInstance(Read(thief), imports) == null ? "" : "starts") + " ";
+                    new ComponentInstance(Read("honest"), imports).Call("run");
+                    return said.Trim();
+                })
+            );
+        one("long-import", () =>
+            Try("a long name that modules import often", "Limit", 2, 20, () => Starts("long-import"))
+        );
+        one("long-import-of-a-type", () =>
+            Try("the same of a module that is imported", "Limit", 2, 20, () => Starts("long-import-of-a-type"))
+        );
+        one("long-label", () =>
+            Try("types with a long name, compared often", "Limit", 2, 20, () => Starts("long-label"))
+        );
+        one("module-types", () =>
+            Try("types of modules, compared often", "Limit", 2, 20, () => Starts("module-types"))
+        );
+        one("long-start", () =>
+            Try("a component with a long name, started often", "Limit", 2, 40, () => Starts("long-start"))
+        );
+        one("many-imports", () =>
+            Try("a large interface, imported often", "Limit", 3, 60, () => Starts("many-imports"))
+        );
+        one("many-exports", () =>
+            Try("a large interface, exported often", "Limit", 3, 60, () => Starts("many-exports", Nothing()))
+        );
+        one("long-interface", () =>
+            Try("many resources of an interface with a long name", "Limit", 2, 60, () => Starts("long-interface"))
+        );
+    }
+
+    static ComponentImports Nothing()
+    {
+        return new ComponentImports { MissingFunctionsTrap = true };
+    }
+
+    public static int Run(string[] a)
+    {
+        folder = a[1];
+        All(a.Length > 2 ? a[2] : null);
+        return wrong == 0 ? 0 : 1;
+    }
+}

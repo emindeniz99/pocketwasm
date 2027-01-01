@@ -111,4 +111,6 @@ own.mkdir(exist_ok=True)
 convert_all(Path(__file__).resolve().parent / "own", own)
 for name in ("host", "asks"):
     run(tools, "parse", Path(__file__).resolve().parent / f"own/{name}.wat", "-o", own / f"{name}.wasm")
+(own / "hostile").mkdir(exist_ok=True)
+run(sys.executable, Path(__file__).resolve().parent / "hostile.py", own / "hostile", tools)
 print(out)

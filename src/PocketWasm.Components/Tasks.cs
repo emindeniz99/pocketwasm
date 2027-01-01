@@ -120,8 +120,9 @@ namespace PocketWasm
         // Says whether it can go on. Null: it runs, or waits until another one says so.
         public Func<bool> Ready;
 
-        // Whether it waits for something outside of all components.
-        public bool IsOutside;
+        // Whether it waits for something outside of all components, or for a synchronous call whose end depends on others.
+        public bool IsOutside,
+            IsCalling;
 
         // Who gets control when this one stops.
         public Thread Resumer;
@@ -262,6 +263,7 @@ namespace PocketWasm
         {
             one.Ready = ready;
             one.IsOutside = outside;
+            one.IsCalling = false;
 #if !WASM_NO_ASYNC
             one.IsSuspended = ready == null;
 #endif
@@ -364,14 +366,18 @@ namespace PocketWasm
             Thread next = Helper(task, true);
             if (next != null)
                 Resume(next, () => Settle(task, then));
-            // A function of C# that takes its time holds up only the time: the component cannot see it.
+            // A function of C# that takes its time holds up only the time: the component cannot see it. Whoever can help meanwhile is asked by Pick itself. Were it asked here too, one that waits like this would ask all others that do, those ask it again, and nobody counts that.
             else if (Helper(task, false) != null)
-                Block(() => task.IsResolved || Helper(task, true) != null, () => Settle(task, then), true);
+            {
+                Thread me = Current;
+                Block(() => task.IsResolved, () => then(task));
+                me.IsCalling = true;
+            }
             else
                 Fail.Trap("cannot block a synchronous task before returning");
         }
 
-        // A thread of the task's instance that can go on, or one that waits for a function of C#.
+        // A thread of the task's instance that can go on, or one that waits for a function of C#, itself or through another call.
         Thread Helper(Task task, bool isReady)
         {
             looked += waiting.Count;
@@ -382,7 +388,7 @@ namespace PocketWasm
                     one.Inst == task.F.Inst
                     && one.Index > 0
                     && (one.Run == null || one.Level == level)
-                    && (isReady ? one.Ready() : one.IsOutside)
+                    && (isReady ? one.Ready() : one.IsOutside || one.IsCalling)
                 )
                     return one;
             }
