@@ -610,6 +610,28 @@ namespace PocketWasm.Converted
         }
     }
 
+    // The hash code of names that a module chose, as NameHash of the core, which a plugin cannot use. That of .NET has a secret for each process, but that of Unity's class library is the same everywhere: a module brought 16,000 exports of one code, and the table of them took 2.4 s.
+    sealed class Names : IEqualityComparer<string>
+    {
+        readonly ulong secret = ((ulong)Guid.NewGuid().GetHashCode() << 32 | (uint)Guid.NewGuid().GetHashCode()) | 1;
+
+        public bool Equals(string x, string y)
+        {
+            return string.Equals(x, y);
+        }
+
+        public int GetHashCode(string s)
+        {
+            ulong h = secret;
+            foreach (char c in s)
+            {
+                h = (h ^ c) * secret;
+                h ^= h >> 29;
+            }
+            return (int)(h >> 32);
+        }
+    }
+
     /// <summary>A component that runs. Its functions have names such as "add", or "game:plugin/shop@1.0.0#buy" when an interface has them.</summary>
     public sealed class ComponentInstance
     {
@@ -652,7 +674,7 @@ namespace PocketWasm.Converted
         readonly List<object> asked = new List<object>();
 
         // The names of what it gives, by the names that versions have in common.
-        readonly Dictionary<string, object> functions = new Dictionary<string, object>(StringComparer.Ordinal);
+        readonly Dictionary<string, object> functions = new Dictionary<string, object>(new Names());
 
         /// <summary>Links the module and starts it.</summary>
         /// <param name="services">What the plugins for WASI need, or null.</param>
