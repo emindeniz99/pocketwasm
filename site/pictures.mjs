@@ -1,5 +1,5 @@
 // node pictures.mjs ADDRESS: makes the pictures that show the script of the front page, out of the real game on a finished website at that address: the offer for each price of the slider; share.png, which others show beside a link to the site; the logo as files in logo; and the two at the top of the README, in ../docs/pictures. Two minutes. Needs Playwright, avifenc and ffmpeg. After a change of that script, of the demo game or of the look; look at them, and commit them.
-// The other pictures are of the demo that is online, and arena-moves came out of its frames, as H.264 for all and VP9 for a browser without it: an animated AVIF stood still and black on an iPhone. All are AVIF with losses, and 4:4:4 for the edges of pixels and letters.
+// The other pictures are of the demo that is online, and film.mjs makes the film of the arena. All are AVIF with losses, and 4:4:4 for the edges of pixels and letters.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
