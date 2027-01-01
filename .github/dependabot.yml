@@ -13,6 +13,10 @@ updates:
       actions:
         patterns: ["*"]
         update-types: [minor, patch]
+    ignore:
+      # games.yml says why.
+      - dependency-name: game-ci/unity-builder
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(ci)"
   # The packages of the page, the tools and the example for a server.

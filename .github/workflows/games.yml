@@ -52,6 +52,7 @@ jobs:
           sudo systemctl restart docker
           df -h /
       # Two starts: the first one sets the ticks, and Unity compiles anew at the next. The image is named by its sum, for it gets the licence: 6000.6.7f1-webgl-4.0.0.
+      # Version 5, though 6 is there: 6 only starts a program that it fetches each time by the name of a tag, without a sum of ours, and keeps in the cache. Here it would get the password of Unity.
       - name: Settings
         uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
         env:
