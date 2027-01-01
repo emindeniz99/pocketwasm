@@ -14,6 +14,26 @@ export function ours(facts, { prints = [], dropped }) {
   return dropped ? [...printed.slice(0, prints.length), { name: '', text: `${printed.length - prints.length} more lines` }, ...end] : [...printed, ...end]
 }
 
+/** Asks the Worker at address. An exception says in plain words why there is no answer. */
+export async function ask(address, question) {
+  const from = performance.now()
+  let r
+  try { r = await fetch(address, { method: 'POST', body: JSON.stringify(question), signal: AbortSignal.timeout(30000) }) } catch { throw new Error('The server gave no answer. It may have reached its limit for today.') }
+  const answer = await r.json().catch(() => ({ wrong: `it answered ${r.status}` }))
+  if (answer.wrong) throw new Error('The server says: ' + answer.wrong)
+  return { answer, time: performance.now() - from }
+}
+/** What the Worker is asked for a script, and then the run here with what it allowed. Both get the same clock and seed. */
+export const question = ({ language, text }, steps) => ({ language, script: text, name: 'script.' + language, clock: Date.now(), seed: Math.random() * 2 ** 31 | 0, steps, megabytes: 64 })
+export const words = (answer) => ['-clock', String(answer.clock), '-seed', String(answer.seed)]
+
+/** Both results beside each other: the lines of each, which of them differ, and what to say of it. */
+export function compare(facts, answer) {
+  const mine = ours(facts, answer), its = theirs(answer), other = (a, b) => a?.name !== b?.name || a?.text !== b?.text, wrong = Array.from({ length: Math.max(mine.length, its.length) }, (_, i) => other(mine[i], its[i])), same = !wrong.includes(true)
+  // Behind an error the page does not say how many steps it took, so nobody compared them.
+  return { mine, its, wrong, same, text: !same ? 'Not equal: the marked lines differ' : answer.error === undefined ? `Equal, to the last letter and after the same ${answer.steps.toLocaleString('en')} steps` : 'Equal, to the last letter' }
+}
+
 const style = `
   .beside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .beside > section + section { border-left: 1px solid var(--line); }
   .beside h3 { font-size: .9rem; font-weight: 600; margin: .75rem 1rem 0; } .beside h3 span { font-weight: 400; color: var(--quiet); } .beside .said { min-height: 0; }
@@ -31,14 +51,6 @@ export function alsoOnServer({ at, make, show, run, ready, script }, address) {
   document.head.append(make('style', { textContent: style }))
   at('share').before(button, steps); document.querySelector('#write > .two').after(both)
 
-  async function ask(question) {
-    const from = performance.now()
-    let r
-    try { r = await fetch(address, { method: 'POST', body: JSON.stringify(question), signal: AbortSignal.timeout(30000) }) } catch { throw new Error('The server gave no answer. It may have reached its limit for today.') }
-    const answer = await r.json().catch(() => ({ wrong: `it answered ${r.status}` }))
-    if (answer.wrong) throw new Error('The server says: ' + answer.wrong)
-    return { answer, time: performance.now() - from }
-  }
   const say = (text, good) => { equal.textContent = text; equal.className = good ? 'yes' : 'error' }, ms = (time) => `${Math.max(1, Math.round(time))} ms`
 
   button.onclick = async () => {
@@ -46,20 +58,18 @@ export function alsoOnServer({ at, make, show, run, ready, script }, address) {
     for (const one of [here, there]) { one.list.replaceChildren(); one.time.textContent = '' }
     button.disabled = true
     try {
-      const { language, text } = await script(), name = 'script.' + language
+      const { language, text } = await script()
       // The server first: it may allow less than the visitor asks for, and the run here gets the same.
-      const asked = at('steps').value * 1e6 || 2e7, { answer, time } = await ask({ language, script: text, name, clock: Date.now(), seed: Math.random() * 2 ** 31 | 0, steps: asked, megabytes: 64 })
+      const asked = at('steps').value * 1e6 || 2e7, { answer, time } = await ask(address, question({ language, text }, asked))
       await ready()
       button.disabled = false; equal.textContent = 'Now your browser'; steps.value = answer.limit / 1e6
-      const from = performance.now(), facts = await run(button, 'server-steps', here.list, { name, file: text, words: ['-clock', String(answer.clock), '-seed', String(answer.seed)], megabytes: String(answer.megabytes), engine: `engines/${language === 'js' ? 'quickjs' : 'lua'}.wasm` })
+      const from = performance.now(), facts = await run(button, 'server-steps', here.list, { name: 'script.' + language, file: text, words: words(answer), megabytes: String(answer.megabytes), engine: `engines/${language === 'js' ? 'quickjs' : 'lua'}.wasm` })
       if (!facts) return
-      const mine = ours(facts, answer), its = theirs(answer), other = (a, b) => a?.name !== b?.name || a?.text !== b?.text, wrong = Array.from({ length: Math.max(mine.length, its.length) }, (_, i) => other(mine[i], its[i]))
+      const { mine, its, wrong, same, text: says } = compare(facts, answer)
       here.time.textContent = ms(performance.now() - from); there.time.textContent = ms(time) + ', with the way there and back'
       show(here.list, mine); show(there.list, its)
       for (const one of [here, there]) [...one.list.children].forEach((li, i) => li.classList.toggle('other', !!wrong[i]))
-      const same = !wrong.includes(true)
-      // Behind an error this page does not say how many steps it took, so nobody compared them.
-      say(!same ? 'Not equal: the marked lines differ' : answer.error === undefined ? `Equal, to the last letter and after the same ${answer.steps.toLocaleString('en')} steps` : 'Equal, to the last letter', same)
+      say(says, same)
       less.textContent = answer.limit < asked ? `This server allows ${answer.limit.toLocaleString('en')} steps, so your browser got no more.` : ''
     } catch (e) { say(e.message, false) }
     finally { button.disabled = false; both.dataset.ended = 'yes'; both.scrollIntoView({ block: 'nearest' }) }

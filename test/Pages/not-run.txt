@@ -1,4 +1,5 @@
 # PAGE | the beginning of the block | why pages.py does not run it, and what does
+docs/README.md | 2. The same plugin never ends | a part of what samples/try says, and its times differ on each machine
 docs/ask-for-a-review.md | Read docs/ask-for-a-review.md of this repository | a text to paste, for a reviewer from outside
 docs/ask-for-a-review.md | You review code of ours before its first release | the same
 docs/ask-for-a-review.md | curl -fsSL https://dot.net/v1/dotnet-install.sh | writes into /usr/local; its two downloads were tried by hand on 2026-12-29
@@ -21,7 +22,7 @@ docs/net.md | export WASM= | the test sets it
 docs/net.md | <ProjectReference | nobody runs it: a person built a project with it on 2026-12-26
 docs/rust-plugin.md | CARGO_PROFILE_RELEASE_DEBUG=1 | the place depends on the version of Rust. Tried by hand on 2026-12-26
 docs/scripts.md | var services = new Services | test/Languages/run.sh lua python runs both with the same calls, and needs 1 GB of tools
-README.md | 2. The same plugin never ends | a part of what samples/try says, and its times differ on each machine
+README.md | git clone https://github.com/emindeniz99/pocketwasm | needs a project of Unity; unity/check.sh stages the package with the same script
 plugins/components/join/README.md | using PocketWasm; | test/ComponentConverter/run.sh converts, keeps and finds with the same calls
 plugins/components/join/README.md | var game = new ComponentImports() | test/ComponentConverter/run.sh talks to a shop that way
 plugins/components/join/README.md | var store = new Store(); | test/ComponentConverter/tasks.sh runs the programs for WASI 0.3 with the same calls

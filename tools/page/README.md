@@ -27,6 +27,8 @@ Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet
 - **Limits:** 20 million steps at first, which the visitor can change, and 64 MB. *Stop* ends a long run and starts the engine anew.
 - **Licences** of all parts are in `licences.txt`. Leave it in the folder.
 
+**Under a front page:** `--under play` puts the page into the folder `play`, and all else stays where it is. [The website](../../site/README.md) is built that way. The head of each page, its colours and letters come from `site/public/look`.
+
 ## The editor
 
 The page with scripts and the games have the same one, `page/writer.js`. The build puts all of it into the folder `editor`.
@@ -60,6 +62,7 @@ The page `events/`: a form, what goes to the players, and a small game in which 
 
 - **One build of Unity has the games and this.** `unity/make.sh` writes the project for it, and `unity/DemoPage.cs` looks at the address of the page to see which of the two begins. A visitor of both loads it once.
 - **The build puts `pages.json` beside its `index.html`.** Without that file there is no page `events/` and no link to it.
+- **The game alone** is in `events/game/`, for a page that holds it in a frame and talks to it. The front page of the website does.
 - **The script, the values and the pictures** are those of the sample in the repository now. Only a change of C# needs a new build.
 - **To try it without Unity:** `node tools/page/test-events.mjs out/page serve` prints an address. The C# of the sample then runs in .NET on a stand-in for Unity, and the page shows what that draws, ten times a second.
 

@@ -1,0 +1,109 @@
+---
+// The front page. It only puts parts together: the words are in src/words.mjs, the drawings in src/art.mjs, the look in public/look/look.css and src/front.css, and what moves in src/parts. Another design changes this file and front.css, and keeps the data- names that the parts look for.
+import w from '../words.json'
+import { cloud, empty, hills, logo, mascot, signs } from '../art.mjs'
+import { address, base } from '../../where.mjs'
+import Page from '../parts/Page.astro'
+
+// What site/build.mjs knows of the files beside this page: how large the game and the engine are, zipped, and the address of the server. Without the game the pictures stay.
+const { GAME_SIZE: game, ENGINE_SIZE: engine, SERVER: server = '' } = process.env
+const to = (link: string) => /^(https:|#)/.test(link) ? link : base + link, picture = (name: string) => `${base}pictures/${name}.avif`, { top } = w
+const title = 'PocketWasm: change your Unity game without an app update'
+---
+<Page title={title} about={top.lead} canonical={address} menu={[['#events', 'Events'], ['#games', 'Games'], ['#code', 'Code']]} server={server}>
+<main id="main">
+
+<section class="hero">
+  <span class="sun"></span><Fragment set:html={cloud('a') + cloud('b')} />
+  <div class="wrap">
+    <p class="who"><Fragment set:html={signs.square} />{top.kicker}</p>
+    <h1>{top.title[0]} <br>{top.title[1]}<span class="dot" aria-hidden="true"></span><span class="unseen">.</span></h1>
+    <div class="hero-top"><p class="lead">{top.lead}</p>
+      <div class="hero-side"><div class="acts"><a class="btn" href="#install">Install in Unity<Fragment set:html={signs.arrow} /></a><a class="btn line" href={base + 'events/index.html'}>The whole demo</a></div><p class="small">{top.note}</p></div></div>
+
+    <div class="stage" data-live="stage" data-game={game ? base + 'events/game/index.html' : undefined} data-pictures={base + 'pictures/'} data-coins={top.coins} data-full={top.full}>
+      <span class="chip" data-live="chip" aria-hidden="true"></span>
+      <div class="st s1"><h2 class="st-head"><Fragment set:html={empty(38)} /><span>{top.steps[0]}</span></h2>
+        <div class="st-body">
+          <p class="hard try">{top.try}</p>
+          <div class="field"><label for="pull">{top.price}</label><div class="pull"><input id="pull" type="range" data-live="pull" min="30" max="110" step="10" value="60" style="--fill:37.5%"><output for="pull" data-live="price">60</output></div></div>
+          <fieldset class="field rules"><legend>{top.who}</legend>{top.rules.map(([under, text], i) => <label><input type="radio" name="rule" value={under} data-live="rule" checked={i === 0}><span>{text}</span></label>)}</fieldset>
+          <p class="small">{top.more}</p>
+        </div></div>
+      <div class="st s2"><h2 class="st-head"><Fragment set:html={empty(38)} /><span>{top.steps[1]}</span></h2>
+        <div class="st-body">
+          <div class="code" data-live="sent"><span class="tab">{top.file}</span><pre data-live="script">{top.parts.map(({ fold, html }, i) => <><span class={fold && 'folded ' + fold} data-live="part" set:html={html} />{fold && i > 0 && <button class={'fold ' + fold} data-live="fold" data-fold={fold} aria-expanded="false">{top.folds[fold]}</button>}</>)}</pre></div>
+          <p class="bytes"><b><span data-live="bytes">{top.bytes}</span> bytes</b><span class="small" data-live="took"></span></p>
+          <p class="small">{top.differ}</p>
+        </div></div>
+      <div class="st s3"><h2 class="st-head"><Fragment set:html={empty(38)} /><span>{top.steps[2]}</span></h2>
+        <div class="st-body">
+          <div class="phone" data-live="phone"><div class="screen" data-live="screen">
+            <img src={picture('offer')} width="540" height="960" alt={top.phone.replace('PRICE', '60')} data-live="game" fetchpriority="high">
+            <img class="price" src={picture('price-60')} width="302" height="104" alt="" data-live="button">
+          </div></div>
+          <p class="small">{top.has} <span class="hard" data-live="pays" data-words={JSON.stringify(top.pays)}>{top.pays[0]}</span> {top.same}</p>
+          {game && <button class="btn line" data-live="play" hidden>Play it, {game}</button>}<p class="small" data-live="state" role="status"></p>
+        </div></div>
+    </div>
+  </div>
+  <div class="ground"><Fragment set:html={hills()} /><ul class="wrap facts">{w.facts.map(([number, head, text]) => <li><b>{number}</b><h3>{head}</h3><p>{text}</p></li>)}</ul></div>
+</section>
+
+<section class="part" id="events"><div class="wrap">
+  <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.events.who}</p><h2>{w.events.title}</h2><p class="lead">{w.events.lead}</p></div>
+  <ul class="wins">{w.events.list.map(([name, head, text, alt]) => <li><img src={picture(name)} width="560" height={/offer|orchard/.test(name) ? 636 : 611} loading="lazy" decoding="async" alt={alt}><h3>{head}</h3><p class="small">{text}</p></li>)}</ul>
+  <div class="notes">{w.events.notes.map(([head, text]) => <div><h3>{head}</h3><p class="small">{text}</p></div>)}</div>
+  <p class="after"><a class="hard" href={to(w.events.go[1])}>{w.events.go[0]}</a></p>
+  <h2 class="ways-title">{w.today.title}</h2>
+  <div class="ways">{w.today.ways.map(([way, ...cells], i) => <div class={i === 2 ? 'way ours' : 'way'}><h3>{i === 2 && <Fragment set:html={logo(22)} />}{way}</h3><dl>{cells.map((cell, k) => <div><dt>{w.today.rows[k]}</dt><dd>{cell}</dd></div>)}</dl></div>)}</div>
+  <p class="small ways-note">{w.today.note}</p>
+</div></section>
+
+<section class="part tint" id="games"><div class="wrap">
+  <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.games.who}</p><h2>{w.games.title}</h2><p class="lead">{w.games.lead}</p></div>
+  <div class="play" data-film="box">
+    <div class="code"><span class="tab">{w.games.file}</span><pre set:html={w.games.code} /><p class="says"><b>The game has your script.</b> It was {w.games.was} a moment ago.</p></div>
+    <div class="film"><img src={picture('arena')} data-film="moves" data-src={picture('arena-moves')} width="640" height="320" alt="The hero of the game shoots 2.5 times a second, then 25 times"><button data-film="button" hidden>Pause</button></div>
+  </div>
+  <ul class="tiles" style={`--across: ${w.games.list.length % 3 ? 4 : 3}`}>{w.games.list.map(([name, head, alt]) => <li><img src={picture(name)} width="420" height="420" loading="lazy" decoding="async" alt={alt}><p>{head}</p></li>)}</ul>
+  <p class="after"><a class="btn" href={base + w.games.go[1] + 'index.html'}>{w.games.go[0]}<Fragment set:html={signs.arrow} /></a></p>
+</div></section>
+
+<section class="part" id="code"><div class="wrap">
+  <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.code.who}</p><h2>{w.code.title}</h2><p class="lead">{w.code.lead}</p></div>
+  <div class="two">
+    <div class="stack"><div class="code"><span class="tab">ShopGame.cs, in your game</span><pre set:html={w.code.shop} /></div><div class="code"><span class="tab">shop.js, from your server</span><pre set:html={w.code.greets} /></div></div>
+    <div class="panel" id="install"><h3>Install it</h3><div class="code"><pre>{w.code.install}</pre></div><p class="small">{w.code.need}</p><p><a class="hard" href={to(w.code.go[1])}>{w.code.go[0]}</a></p></div>
+  </div>
+</div></section>
+
+<section class="part tint" id="write"><div class="wrap">
+  <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.write.who}</p><h2>{w.write.title}</h2><p class="lead">{w.write.lead} {server && w.write.compare}</p></div>
+  <div class="two" data-try="box" data-files={base} data-play={base + 'play/index.html'} data-server={server} data-size={engine}>
+    <div class="stack"><div class="code"><span class="tab">JavaScript</span><textarea data-try="script" rows="4" readonly spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your script, in JavaScript" set:text={w.write.script} /></div>
+      <div class="acts">{engine && <button class="btn" data-try="run" hidden>Run<Fragment set:html={signs.arrow} /></button>}{engine && server && <button class="btn line" data-try="too" hidden>Run it on a server too</button>}<a class="hard" data-try="larger" href={base + 'play/index.html'}>Open it in the large editor</a></div></div>
+    <div class="panel"><div class="out"><div><p class="small">{server ? 'In your browser' : 'The engine says'}</p><ul data-try="here" aria-live="polite"><li class="prints">{w.write.says[0]}</li><li class="result">{w.write.says[1]}</li></ul></div>{server && <div><p class="small">On a server of Cloudflare</p><ul data-try="there" aria-live="polite"></ul></div>}</div><p data-try="state" role="status"></p><p class="small">{server ? w.write.except : w.write.stays}</p></div>
+  </div>
+</div></section>
+
+<section class="part" id="ask"><div class="wrap">
+  <div class="part-head"><p class="who"><Fragment set:html={signs.square} />If you decide</p><h2>{w.ask.title}</h2></div>
+  <ul class="rows">{w.ask.list.map(([head, text, but, [name, link]]) => <li><h3>{head}</h3><div><p>{text}</p><p class="hard">{but}</p></div><a href={to(link as string)}>{name}</a></li>)}</ul>
+  <div class="fit"><h2>{w.fit.title}</h2>{([['Yes', 'yes', w.fit.yes], ['Not yet, or no', 'no', w.fit.no]] as const).map(([head, kind, list]) => <div class={kind}><h3>{head}</h3><ul>{list.map(one => <li><Fragment set:html={signs[kind]} /><span>{one}</span></li>)}</ul></div>)}</div>
+</div></section>
+
+<section class="band"><Fragment set:html={hills('var(--look-band-far)', 'var(--look-band)')} /><div class="wrap"><Fragment set:html={mascot(176, '#a59dff')} /><div><h2>{w.made.title}</h2><p>{w.made.text}</p></div></div></section>
+
+<section class="part"><div class="wrap">
+  <div class="part-head"><h2>{w.more.title}</h2></div>
+  <div class="reads">{w.more.list.map(([name, text, link]) => <a href={to(link)}><b>{name}</b><span>{text}</span><Fragment set:html={signs.arrow} /></a>)}</div>
+  <p class="help">Need help? <a href="https://github.com/emindeniz99/pocketwasm/issues">Ask on GitHub Issues</a></p>
+</div></section>
+</main>
+<script>
+  import '../parts/live.js'
+  import '../parts/film.js'
+</script>
+{engine && <script>import '../parts/try.js'</script>}
+</Page>

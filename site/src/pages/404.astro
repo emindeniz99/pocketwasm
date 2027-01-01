@@ -1,0 +1,11 @@
+---
+import { cloud, hills, mascot, signs } from '../art.mjs'
+import { base } from '../../where.mjs'
+import Page from '../parts/Page.astro'
+---
+<Page title="This page is not in the pocket | PocketWasm" about="The address is wrong, or the page has moved.">
+<main id="main" class="lost"><span class="sun"></span><Fragment set:html={cloud('a')} />
+  <div class="wrap"><Fragment set:html={mascot(200)} /><div><h1>This page is not in the pocket<span class="dot" aria-hidden="true"></span><span class="unseen">.</span></h1><p class="lead">The address is wrong, or the page has moved.</p><div class="acts"><a class="btn" href={base}>To the front page<Fragment set:html={signs.arrow} /></a><a class="btn line" href={base + 'docs/'}>Search the guides</a></div></div></div>
+  <div class="ground"><Fragment set:html={hills()} /></div>
+</main>
+</Page>

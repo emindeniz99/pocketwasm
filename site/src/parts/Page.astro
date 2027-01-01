@@ -1,0 +1,40 @@
+---
+// The head and the foot of a page that is no guide: the front page, and the one for a wrong address.
+import { createHash } from 'node:crypto'
+import '../front.css'
+import w from '../words.json'
+import { logo } from '../art.mjs'
+import { address, base, isTrial } from '../../where.mjs'
+
+const { title, about, canonical, menu = [], server = '' } = Astro.props, code = 'https://github.com/emindeniz99/pocketwasm'
+// The page with scripts was at the top once, and an address that somebody shared has the script behind its #.
+const old = `if (/^#[\\w.-]+=/.test(location.hash)) location.replace('${base}play/' + location.hash)`, hash = createHash('sha256').update(old).digest('base64')
+const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-${hash}'; connect-src 'self' ${server}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'`
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content={policy}>
+  <meta name="referrer" content="no-referrer">
+  {canonical && <script is:inline set:html={old} />}
+  <title>{title}</title>
+  <meta name="description" content={about}>
+  {canonical && <link rel="canonical" href={canonical}>}
+  {(isTrial || !canonical) && <meta name="robots" content="noindex">}
+  <meta property="og:title" content={title}><meta property="og:description" content={about}><meta property="og:type" content="website"><meta property="og:url" content={canonical ?? address}><meta property="og:image" content={address + 'pictures/share.png'}><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content={w.share}><meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#bfe3ff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1730" media="(prefers-color-scheme: dark)">
+  <link rel="alternate" type="text/markdown" href={address + 'llms.txt'} title="For AI agents">
+  <link rel="sitemap" href={base + 'sitemap-index.xml'}>
+  <link rel="icon" href={base + 'look/logo.svg'} type="image/svg+xml"><link rel="apple-touch-icon" href={base + 'look/logo-180.png'}>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href={base + 'look/fonts/rubik.woff2'}>
+  <link rel="stylesheet" href={base + 'look/look.css'}><link rel="stylesheet" href={base + 'look/head.css'}>
+</head>
+<body>
+<a class="skip" href="#main">To the content</a>
+<header class="head"><div class="wrap look-head"><a class="look-name" href={base} translate="no"><Fragment set:html={logo(32)} />PocketWasm</a><nav aria-label="PocketWasm">{menu.map(([link, name]) => <a class="near" href={link}>{name}</a>)}<a href={base + 'docs/'}>Docs</a><a href={code}>GitHub</a></nav></div></header>
+<slot />
+<footer class="foot"><div class="wrap"><a class="look-name" href={base} translate="no"><Fragment set:html={logo(26)} />PocketWasm</a><nav aria-label="More"><a href={base + 'docs/'}>All guides</a><a href={base + 'docs/for-agents/'}>For AI agents</a><a href={code + '/blob/main/LICENSE'}>MIT licence</a><a href={base + 'licences.txt'}>Licences of all parts</a></nav><span>Nobody counts visitors here.</span></div></footer>
+</body>
+</html>

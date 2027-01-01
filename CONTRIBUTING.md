@@ -40,6 +40,7 @@ The part `languages` takes up to 10 GB below `~/.cache/pocketwasm-tests`; the ot
 | `test/Faults/table.py` | which tests notice which fault, all of them: before you join or drop a test. Hours. [What it said](docs/research/2026-12-28-fewer-tests.md) |
 | `tools/scripts/test/run.sh` | events in TypeScript and the panel; after `pnpm install --frozen-lockfile` in `tools/scripts`, and in its `panel` with [Playwright](https://playwright.dev) |
 | `tools/page/test.mjs` | [the page to try it](tools/page/README.md#test), in a browser |
+| `site/test.mjs` | [the website](site/README.md#test), in a browser. `site/check.sh` needs none, and `test/check.sh pages` runs it |
 | `tools/sizes.py` | measures what each part adds to a game and writes all tables that show it, ten minutes. `tools/sizes.py check` fails when they are of another core |
 | `bench/size.sh`, `bench/speed.sh` | two states of the core side by side: what they add, and how fast they are |
 
