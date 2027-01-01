@@ -54,11 +54,14 @@ const PAGES = Object.fromEntries(Object.entries({
 }).filter(([one]) => has(one + 'index.html')))
 /** Where things stand, and in which colour and letters. */
 const look = page => page.evaluate(() => { scrollTo(0, 0); return JSON.stringify(['body', '.look-name', '.look-tabs', '.look-light', 'h1', 'main', 'footer'].map(one => { const e = document.querySelector(one); if (!e) return one; const b = e.getBoundingClientRect(), s = getComputedStyle(e); return [one, s.display, s.color, s.fontFamily.slice(0, 20), one === 'h1' ? s.fontSize : '', Math.round(b.x), one === 'footer' || one === 'main' ? '' : Math.round(b.y), Math.round(b.width)] })) })
+/** What came with an answer. Chromium sometimes never gives the one of a page that went away, so there is an end to the wait, and the last line says how many were not read. */
+let unread = 0
+const read = r => { let late; return Promise.race([r.body().catch(() => null), new Promise(then => { late = setTimeout(() => { unread++; then(null) }, 10000) })]).finally(() => clearTimeout(late)) }
 /** Tells what a page got and said, until the next call. */
 function listen(page) {
   let got = [], said = []
   page.on('response', r => got.push(r)); page.on('pageerror', e => said.push(String(e))); page.on('console', m => { if (m.type() === 'error') said.push(`${m.text()} ${m.location().url}`) })
-  return async folder => { const all = got, errors = said, old = []; got = []; said = []; for (const r of all) if (r.url().startsWith(home) && r.status() !== 304) { const body = await r.body().catch(() => null), file = fileOf(folder, r.url()); if (body?.length && (!fs.existsSync(file) || sum(body) !== sum(fs.readFileSync(file)))) old.push(r.url().slice(home.length)) } return { old: [...new Set(old)], errors, count: all.length } }
+  return async folder => { const all = got, errors = said, old = []; got = []; said = []; for (const r of all) if (r.url().startsWith(home) && r.status() !== 304) { const body = await read(r), file = fileOf(folder, r.url()); if (body?.length && (!fs.existsSync(file) || sum(body) !== sum(fs.readFileSync(file)))) old.push(r.url().slice(home.length)) } return { old: [...new Set(old)], errors, count: all.length } }
 }
 
 for (const [one, use] of Object.entries(PAGES)) {
@@ -102,4 +105,4 @@ for (const [one, use] of Object.entries(PAGES)) {
   fs.writeFileSync(list, JSON.stringify([other, { files: { '../out.js': '0' } }, { files: { 'index.html': '0' } }])); const says = await keep(target, home); is('a file that is not what it was is not taken, nor one outside or a page', says.startsWith('0 builds') && says.split('\n').length === 4, says)
 }
 await browser.close(); server.close()
-console.log(`again: ${right} right, ${wrong} wrong`); process.exit(wrong ? 1 : 0)
+console.log(`again: ${right} right, ${wrong} wrong${unread ? `, and ${unread} answers that nobody could read` : ''}`); process.exit(wrong ? 1 : 0)
