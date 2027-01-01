@@ -56,14 +56,13 @@ GitHub tells each browser to keep a file for ten minutes. On 2027-01-01 a new fr
 
 - **Each file that is no page has its content in its name:** `look.3f2a9c1b7d/head.css`, `kit.3f2a9c1b7d.json`. `names.mjs` does it as the last step of `build.mjs`, for a folder as a whole. In the sources all keeps its plain name. A file that is asked for by its plain name is not there, so a test finds it.
 - **Pages keep their addresses,** and so do the texts for agents, `pictures/share.png` and what a home screen has.
-- **The files of the last three versions stay online** (`--before`, `builds.json`), for a page that the browser kept or that somebody has open.
-- **When a style or a script is gone all the same,** `public/again.js` loads the page once more. It does not when somebody has begun to write or a game runs: then one line says that there is a new version.
+- **The files of the last three versions stay online** (`--before`, `builds.json`), for a page that the browser kept or that somebody has open. When a page is older still and wants a file, it says that it has to be loaded again.
 
 ## Test
 
 - `site/check.sh`: the list of guides, all links and anchors, the numbers. Ten seconds and no browser. It is a part of `test/check.sh pages`.
 - `node site/links.mjs out/site`: the same for a whole folder.
-- `node site/again.mjs out/site`: somebody who was there before the new version comes back, to each page.
+- `node site/back.mjs out/site`: somebody who was there before the new version comes back, to each page.
 - `node site/test.mjs out/site`: the folder in Chromium with [Playwright](https://playwright.dev): each page on a phone and a computer, light and dark, how strong the letters are, the way from each page through all tabs, with the same head at the same place everywhere, the button for light and dark, the game and its form, the game on the whole screen and on its side, what a phone needs for its home screen, the script, old addresses, the search, the page without JavaScript, and how much a first visit loads. A second folder behind it gets pictures.
 
 **What no test here sees: Safari on an iPhone,** 26 and later. In the iPhone simulator or on a phone, each in light and in dark:

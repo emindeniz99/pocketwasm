@@ -33,7 +33,7 @@ export function writer(parent, { label, types, changed }) {
       await w.ask({ help: 'begin', types: texts })
       rest()
       return w
-    } catch (e) { note.textContent = 'The suggestions did not load'; throw e }
+    } catch (e) { note.textContent = 'The suggestions did not load. Load the page again.'; throw e }
   })
   async function ask(question) {
     const job = { ...question, language }
@@ -85,7 +85,7 @@ export function writer(parent, { label, types, changed }) {
     if (wants) {
       hint.textContent = 'it loads, 1.3 MB'
       try { const m = await monaco(); next = () => m.monaco(parent, label, typed, ask, language) }
-      catch (e) { console.error(e); if (mine === turn) { hint.textContent = 'it did not load'; box.checked = false } return }
+      catch (e) { console.error(e); if (mine === turn) { hint.textContent = 'it did not load: load the page again'; box.checked = false } return }
     }
     hint.textContent = size
     if (mine !== turn || wants === isMonaco) return

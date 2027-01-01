@@ -203,8 +203,9 @@ async function change() {
 
 at('made').addEventListener('toggle', async () => {
   if (!at('made').open || editor) return
-  const beside = file => new URL(file, import.meta.url).href, { writer } = await import('./writer.js')
+  const beside = file => new URL(file, import.meta.url).href, { writer } = await import('./writer.js').catch(() => ({}))
   if (editor) return
+  if (!writer) { at('wrong').textContent = 'The editor did not load. Load the page again.'; at('wrong').className = 'error'; return }
   editor = writer(at('script'), { label: 'The script of the events', types: { ts: [beside('windows.d.ts'), beside('garden.d.ts')], lua: [] }, changed: () => { clearTimeout(timer); if (editor.text !== script) timer = setTimeout(change, 350) } })
   editor.open(script, 'js'); at('foot').append(editor.choice)
 }, { passive: true })

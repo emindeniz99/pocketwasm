@@ -6,7 +6,7 @@ import { defaults, empty, given, isName, mistakes, say, uses } from '../../setti
 import { over } from 'rules'
 import { editor } from './editor.js'
 import { isSigned, sign, signOrder } from './sign.js'
-import { worker } from './worker.js'
+import { GONE, worker } from './worker.js'
 import { gifts, isLabel, isNumber, next as number_, order, tighter, times, within } from '../../order.mjs'
 
 const at = (id) => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
@@ -271,8 +271,9 @@ at('template').onchange = async () => {
   at('write').hidden = !!name; at('fill').hidden = !name; at('inside').open = !name
   if (!name) return compile()
   if (at('name').value === named) at('name').value = named = name
-  const one = kit.templates[name], wasm = new Uint8Array(await (await fetch(beside(`templates/${name}.wasm`))).arrayBuffer())
+  const one = kit.templates[name], got = await fetch(beside(`templates/${name}.wasm`)).catch(() => null), wasm = got?.ok && new Uint8Array(await got.arrayBuffer())
   if (at('template').value !== name) return
+  if (!wasm) return void (at('state').textContent = GONE)
   chosen = { ...one, name, wasm }; filled = defaults(one.schema, t); at('state').textContent = t('Ready')
   form()
 }

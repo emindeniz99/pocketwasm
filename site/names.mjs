@@ -1,14 +1,14 @@
 // The last step of build.mjs: each file that is no page gets a name that changes with what is in it, look.3f2a9c1b7d/head.css or kit.3f2a9c1b7d.json. GitHub tells browsers to keep each file for ten minutes. Under a name that stays, somebody who was here a moment ago gets the new page with the old look and the old scripts.
 // A folder changes its name as one, so what its files say of each other stays right. All else that names it is written anew here, and what this step does not see leads to nothing: each test finds that at once. With ?v= behind a name that stays, nobody would see it.
-// Then there is the page that the browser kept, which names files of then. keep() leaves those of the last builds online, and public/again.js loads a page again whose files are gone.
+// Then there is the page that the browser kept, which names files of then. keep() leaves those of the last builds online.
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 
 const { basename, dirname, extname, join, relative } = path.posix, sum = (...all) => { const h = createHash('sha256'); for (const one of all) h.update(one).update('\0'); return h.digest('hex').slice(0, 10) }
 const files = root => fs.readdirSync(root, { recursive: true }).map(f => f.split(path.sep).join('/')).filter(f => fs.statSync(path.join(root, f)).isFile()).sort()
-/** What others have the address of: the pages, the texts for agents and for search engines, the picture for who shares a link, and what a phone keeps for its home screen. And the two files that older pages and builds look for. */
-const stays = f => /(^|\/)(index|404)\.html$|\.(md|xml|webmanifest)$|^[^/]+\.txt$|^(\.nojekyll|builds\.json|again\.js|pictures\/share\.png|game\/pages\.json)$/.test(f)
+/** What others have the address of: the pages, the texts for agents and for search engines, the picture for who shares a link, and what a phone keeps for its home screen. And the list for the next build. */
+const stays = f => /(^|\/)(index|404)\.html$|\.(md|xml|webmanifest)$|^[^/]+\.txt$|^(\.nojekyll|builds\.json|pictures\/share\.png|game\/pages\.json)$/.test(f)
 /** Unity names the files of a build by what is in them. */
 const byUnity = f => f.startsWith('game/Build/')
 /** The part of the site that gets one name: a folder, or a file at the top. */

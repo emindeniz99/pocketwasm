@@ -200,7 +200,7 @@ jobs:
         include:
           - { name: all pages, run: HALF=1 node site/test.mjs "$PAGE" }
           - { name: what one can do on them, run: HALF=2 node site/test.mjs "$PAGE" }
-          - { name: somebody who comes back, run: node site/again.mjs "$PAGE" }
+          - { name: somebody who comes back, run: node site/back.mjs "$PAGE" }
           - { name: the games and the engine, run: node tools/page/test.mjs "$PAGE" }
           - { name: the event demo, run: node tools/page/test-events.mjs "$PAGE" }
           - { name: the page of the sample, run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template" }
