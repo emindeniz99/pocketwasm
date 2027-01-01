@@ -5,7 +5,7 @@ import java.util.concurrent.atomic.*;
 import pocketwasm.PocketWasm;
 import pocketwasm.PocketWasm.Script;
 
-/** Times FOLDER THREADS SECONDS: the samples' PocketWasm.java, for questions of questions.mjs: load, the first answer, each again and again, and how many in a second on THREADS threads. */
+/** Times FOLDER THREADS SECONDS SAMPLE: PocketWasm.java of samples/server/java, with a question of questions.mjs in FOLDER and the rules.lua of the folder SAMPLE. It measures load, the first answer, each again and again, and how many in a second on THREADS threads. */
 class Times {
   static double since(long t) { return (System.nanoTime() - t) / 1e6; }
 
@@ -30,7 +30,7 @@ class Times {
 
     long t = System.nanoTime();
     var engine = PocketWasm.load(threads);
-    System.out.printf("load: %.0f ms, %d ms after the start of the process%n", since(t), Duration.between(began, Instant.now()).toMillis());
+    System.out.printf("load: %.0f ms, %d ms after the start of the process, which took %d ms of all processors%n", since(t), Duration.between(began, Instant.now()).toMillis(), ProcessHandle.current().info().totalCpuDuration().get().toMillis());
     var work = new LinkedHashMap<String, Runnable>();
     work.put("the claim, Lua", () -> { if (engine.run(new Script("rules.lua", rules).call("reward", 12, 30, 80)).whole() != 540) throw new IllegalStateException(); });
     work.put("a small script, JavaScript", () -> { if (engine.run(new Script("shop.js", shop).call("total", List.of("potion", "shield"))).whole() != 100) throw new IllegalStateException(); });

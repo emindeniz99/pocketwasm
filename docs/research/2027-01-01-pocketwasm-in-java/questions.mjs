@@ -1,3 +1,4 @@
+// questions.mjs REPOSITORY FOLDER: writes the question of each case as NUMBER.ask, and names.txt. `dotnet OUT/net/engine.dll FOLDER ANSWERS` gives the answers of .NET.
 import fs from 'node:fs'
 const { cases } = await import(process.argv[2] + '/tools/server/test/cases.mjs')
 const to = process.argv[3]; fs.mkdirSync(to, { recursive: true }); const names = []

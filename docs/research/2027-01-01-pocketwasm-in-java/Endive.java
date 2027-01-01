@@ -3,7 +3,7 @@ import java.util.function.Function;
 import run.endive.runtime.*;
 import run.endive.wasm.*;
 
-/** With the classes that endive.sh made ahead, pocketwasm.Engine. */
+/** With pocketwasm.Engine, which `mvn -Pahead package` makes of an engine.wasm of tools/server/build.sh in samples/server/java. */
 class Endive implements Compare.Runtime {
   public Compare.Engine open(Path wasm) throws Exception {
     var made = (CompiledModule) Class.forName("pocketwasm.Engine").getConstructor().newInstance();
