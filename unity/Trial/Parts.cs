@@ -249,7 +249,9 @@ namespace WasmTrial
                 In("more/keeps.wasm"),
                 In("more/keeps.txt"),
                 In("more/limits.wasm"),
-                In("more/limits.txt")
+                In("more/limits.txt"),
+                In("more/hoards.wasm"),
+                In("more/lies")
             );
         }
 

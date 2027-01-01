@@ -107,8 +107,9 @@ for one in ("shop-component", "go", "c"):
 add("http/late.wasm", read(work + "/late.wasm"))
 add("http/asks.txt", read(test + "WasiHttp/programs/rust/asks.txt"))
 a = arguments("WasiMore")
-for one, path in zip(("keeps.wasm", "keeps.txt", "limits.wasm", "limits.txt"), a[1:]):
+for one, path in zip(("keeps.wasm", "keeps.txt", "limits.wasm", "limits.txt", "hoards.wasm"), a[1:]):
     add("more/" + one, read(path))
+folder(a[6], "more/lies")
 folder(arguments("Use")[0], "use")
 
 for one in ("plain", "quickjs-alone", "jz-fib", "jz-loop", "jz-objects", "jz-text", "jz-event"):
