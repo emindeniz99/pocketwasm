@@ -116,4 +116,5 @@ Scripts Remember | src/PocketWasm.Guests/ScriptHost.cs | if (isOutdated) { isOut
 Scripts Remember | src/PocketWasm.Guests/ScriptHost.cs | state = engine.Copy(); objectsThen = (object[])objects.Clone();
 Scripts Other | - | a call of another plugin in the store begins to wait, or ends
 Scripts Save | - | the game or SavedStart writes the state of the engine
-Scripts Use | src/PocketWasm.Guests/ScriptHost.cs | isSame = (int)Of(instance, "guest_forget", ":i").Call() == BitConverter.ToInt32(Beginning(), 0);
+Scripts Use | src/PocketWasm.Guests/ScriptHost.cs | int sum = (int)Of(engine, "guest_forget", ":i").Call();
+Scripts Use | src/PocketWasm.Guests/ScriptHost.cs | if (sum == BitConverter.ToInt32(Beginning(), 0)) return;
