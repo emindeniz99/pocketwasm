@@ -10,7 +10,7 @@
 @media (max-width: 50rem) { :root, :root[data-theme='light'] { --sl-text-h1: 2.1rem; --sl-text-h2: 1.45rem; } }
 .sl-markdown-content :is(h2, h3, h4, h5) { font-family: var(--look-words); font-weight: var(--look-title-weight); letter-spacing: var(--look-title-gap); text-wrap: balance; }
 /* The menu, the page, and what is on it. */
-:root { --sl-nav-height: var(--look-head); --sl-mobile-toc-height: 0rem; } body { margin: 0; background: var(--look-page); } main { padding: 0; }
+:root { --sl-nav-height: var(--look-head); --sl-mobile-toc-height: 0rem; } body { margin: 0; background-color: var(--look-sky); } main { padding: 0; }
 .guide { display: grid; grid-template-columns: 232px minmax(0, 1fr) 190px; gap: 48px; padding-block: 36px 64px; } .guide > .ways { display: none; } .doc { min-width: 0; max-width: 46rem; } .doc .content-panel { padding: 0; border: 0; } .doc .content-panel:first-child { display: none; } .doc .sl-container { max-width: none; margin: 0; }
 .side, .near { position: sticky; top: calc(var(--look-head) + 16px); max-height: calc(100dvh - var(--look-head) - 32px); overflow-y: auto; scrollbar-width: thin; } .side { display: block; width: auto; height: auto; margin: 0; padding: 0 0 0 6px; border: 0; background: none; color: inherit; } .shut { display: none; }
 /* The search stands beside the title. */

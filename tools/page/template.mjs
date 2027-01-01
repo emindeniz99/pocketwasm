@@ -45,7 +45,7 @@ export function look(out) {
   fs.writeFileSync(path.join(out, 'look/logo.svg'), logoFile)
 }
 /** For the head of a page. up: the way from it to the folder of all. */
-const styles = up => `<link rel="icon" href="${up}look/logo.svg">\n<link rel="apple-touch-icon" href="${up}look/logo-180.png">\n<meta name="theme-color" content="#bfe3ff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1730" media="(prefers-color-scheme: dark)">\n${['look', 'head', 'page'].map(name => `<link rel="stylesheet" href="${up}look/${name}.css">`).join('\n')}`
+const styles = up => `<link rel="icon" href="${up}look/logo.svg">\n<link rel="apple-touch-icon" href="${up}look/logo-180.png">\n<meta name="theme-color" content="#bfe3ff">\n${['look', 'head', 'page'].map(name => `<link rel="stylesheet" href="${up}look/${name}.css">`).join('\n')}\n<script src="${up}look/light.js"></script>`
 
 // What stands above and below the tool of each page. GUIDE(name) is the address of a guide.
 const WORDS = {

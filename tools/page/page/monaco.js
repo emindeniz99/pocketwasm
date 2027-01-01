@@ -30,8 +30,9 @@ export function monaco(parent, label, changed, ask, language) {
   const host = document.createElement('div'), pen = document.createElement('canvas').getContext('2d')
   host.className = 'monaco'; parent.append(host)
   const style = getComputedStyle(host), colour = (css) => { pen.fillStyle = css; pen.fillRect(0, 0, 1, 1); return '#' + [...pen.getImageData(0, 0, 1, 1).data.slice(0, 3)].map(n => n.toString(16).padStart(2, '0')).join('') }
-  const back = colour(style.backgroundColor), isDark = parseInt(back.slice(3, 5), 16) < 128
-  editor.defineTheme('page', { base: isDark ? 'vs-dark' : 'vs', inherit: true, rules: [], colors: { 'editor.background': back } })
+  const paint = () => { const back = colour(style.backgroundColor), isDark = parseInt(back.slice(3, 5), 16) < 128; editor.defineTheme('page', { base: isDark ? 'vs-dark' : 'vs', inherit: true, rules: [], colors: { 'editor.background': back } }) }
+  // The button in the head of the page, or the system, goes to dark.
+  paint(); new MutationObserver(paint).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
   const model = (text, language) => editor.createModel(text, names[language])
   const view = editor.create(host, {
     model: model('', language), theme: 'page', ariaLabel: label, automaticLayout: true, fontFamily: style.fontFamily, fontSize: parseFloat(style.fontSize), lineHeight: 1.5, tabSize: 2, minimap: { enabled: false }, wordWrap: 'on', scrollBeyondLastLine: false, fixedOverflowWidgets: true, padding: { top: 10, bottom: 10 },

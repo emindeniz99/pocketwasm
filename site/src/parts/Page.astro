@@ -25,12 +25,13 @@ const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256
   {canonical && <link rel="canonical" href={canonical}>}
   {(isTrial || !canonical) && <meta name="robots" content="noindex">}
   <meta property="og:title" content={title}><meta property="og:description" content={about}><meta property="og:type" content="website"><meta property="og:url" content={canonical ?? address}><meta property="og:image" content={address + 'pictures/share.png'}><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content={w.share}><meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#bfe3ff" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#0b1730" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#bfe3ff">
   <link rel="alternate" type="text/markdown" href={address + 'llms.txt'} title="For AI agents">
   <link rel="sitemap" href={base + 'sitemap-index.xml'}>
   <link rel="icon" href={base + 'look/logo.svg'} type="image/svg+xml"><link rel="apple-touch-icon" href={base + 'look/logo-180.png'}>
   <link rel="preload" as="font" type="font/woff2" crossorigin href={base + 'look/fonts/rubik.woff2'}>
   <link rel="stylesheet" href={base + 'look/look.css'}><link rel="stylesheet" href={base + 'look/head.css'}><link rel="stylesheet" href={base + 'look/page.css'}>
+  <script is:inline src={base + 'look/light.js'}></script>
 </head>
 <body>
 <Fragment set:html={head(to, here)} />
