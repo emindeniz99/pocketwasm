@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""run.py [MODEL...]: TLC goes through all states of the models of this folder, five minutes with 4 cores. MODEL: Saving, Loader, Waiting, Stacks, Shared, Scripts.
+"""run.py [MODEL...]: TLC goes through all states of the models of this folder, twelve minutes with 4 cores that do other things too. MODEL: Saving, Loader, Waiting, Stacks, Shared, Scripts.
 Before that it looks whether each step of a model still has its line of C#, in steps.txt.
 Each model has to hold as the code is, and the rule that is written here has to break for each fault that is planted, and for each assumption that is taken away. TRACE=1 prints how it breaks.
 It needs Java 11 or newer, and downloads TLC (tla2tools.jar, 2.3 MB) by its hash into ~/.cache."""
@@ -28,8 +28,8 @@ def saving(rewards="One", starts=3, fails=1, busy=1, saves=1, apps=1, names="TRU
     return {"Files": ["bag", *events], "Apps": range(1, apps + 1), "Rewards": "<- " + rewards, "MaxStarts": starts, "MaxFails": fails, "MaxBusy": busy, "MaxSaves": saves, "NamesLast": names, "Broken": broken}
 
 
-def loader(apps=1, keeps=3, fails=1, names="TRUE", broken=""):
-    return {"Files": ["module"], "Apps": range(1, apps + 1), "Versions": [1, 2, 3], "MaxStarts": 3, "MaxKeeps": keeps, "MaxFails": fails, "MaxBusy": 1, "NamesLast": names, "Broken": broken}
+def loader(apps=1, keeps=3, fails=1, starts=3, names="TRUE", broken=""):
+    return {"Files": ["module"], "Apps": range(1, apps + 1), "Versions": [1, 2, 3], "MaxStarts": starts, "MaxKeeps": keeps, "MaxFails": fails, "MaxBusy": 1, "NamesLast": names, "Broken": broken}
 
 
 def waiting(calls=3, questions=1, threads=2, order="FALSE", broken=""):
@@ -78,11 +78,15 @@ MODELS = {
         ],
     ),
     "Loader": (
-        ["OnlyGood", "KeptStays"],
+        ["OnlyGood", "KeptStays", "NeverOlder"],
         ["TwoStay"],
         [
             (loader(keeps=5, fails=2), None, 400000),
             (loader(apps=2, keeps=4), None, 400000),
+            # a fault that was in the code: one that reads, and two that write meanwhile, or one that does it twice
+            (loader(apps=2, keeps=4, fails=0, starts=2, broken="one look"), "NeverOlder", 0),
+            # faults that were planted
+            (loader(apps=2, keeps=4, fails=0, broken="one look, the other way"), "NeverOlder", 0),
             (loader(broken="uncertain"), "KeptStays", 0),
             (loader(broken="blind"), "KeptStays", 0),
             (loader(apps=2, broken="no lock"), "KeptStays", 0),

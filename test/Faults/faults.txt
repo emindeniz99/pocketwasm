@@ -3051,3 +3051,13 @@ a place that a table does not have
 Externs.cs
 < Fail.Trap("undefined element");
 > ;
+
+Find does not look again at the place that it read first
+TwoPlaces.cs
+< (b == null || Read(path, 1, writes, out int now, out int mark) == null || now != versionB)
+> b == null
+
+Find reads the first place first
+TwoPlaces.cs
+< b = Read(path, 1, writes, out versionB, out markB); a = Read(path, 0, writes, out versionA, out markA);
+> a = Read(path, 0, writes, out versionA, out markA); b = Read(path, 1, writes, out versionB, out markB);

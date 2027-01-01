@@ -81,7 +81,7 @@ namespace PocketWasm
             return (long)r;
         }
 
-        /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="FromState"/>. Not while the module runs. Equal states are equal bytes from the 21st on; the 16 before them, which know the module, are others in each run of the program.</summary>
+        /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="FromState"/>. Not while the module runs. Equal states are equal bytes from the 21st on; the 16 before them, which know the module, are others in each run of the program. They hold its key, one for the whole run: whoever gives a state to strangers gives the key away, and with it they can make another module that <see cref="Restore"/> takes for this one.</summary>
         /// <exception cref="InvalidOperationException">A table or global refers to a function of another module, to an object of C#, to an exception or, with garbage collection, to an object. Or the module imports a memory, a table or a global that changes, and another module has it too.</exception>
         public byte[] Save()
         {

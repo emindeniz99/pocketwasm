@@ -316,7 +316,7 @@ namespace PocketWasm
             if (m.MakesObjects)
                 No(MakesObjects);
 #endif
-            // An exception that is kept takes some hundred bytes or more in the browser, which nobody counts. The variables of functions can keep as many as the browser's stack has room for, some 100,000 of up to 1 KB. So none may keep another one, and none may be larger.
+            // An exception that is kept takes some hundred bytes or more in the browser, which nobody counts. The variables of functions can keep as many as the browser's stack has room for, some 120,000 of 88 to 185 bytes in V8. So none may keep another one, and none may be larger: 16 vectors in each were 122 MB. C++, Rust and jz write one number.
             foreach (Item one in m.Items[1])
                 if (!IsHarmless(one.Type))
                     No("it has a table of exceptions or objects");
@@ -326,11 +326,11 @@ namespace PocketWasm
                     No("it has a variable with an exception");
             foreach (Item one in m.Items[4])
             {
-                if (one.Function.Params.Length > 16)
-                    No("an exception has more than 16 values");
+                if (one.Function.Params.Length > 4)
+                    No("an exception has more than 4 values");
                 foreach (var t in one.Function.Params)
-                    if (IsException(t))
-                        No("an exception holds another one");
+                    if (IsException(t) || t == Type.V128)
+                        No("an exception holds another one or a vector");
             }
 #endif
             foreach (Item one in m.Imports)
