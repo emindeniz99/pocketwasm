@@ -93,19 +93,12 @@ namespace PocketWasm
 
         CType Typed(CType type)
         {
-            Count(type, Imports);
-            Count(type, Exports);
+            type.Count(Imports);
+            type.Count(Exports);
             type.HasBorrow = false;
             type.HasResource |= own.Count > 0;
             budget.Take(type.Weight >> 2);
             return type;
-        }
-
-        static void Count(CType type, Bag all)
-        {
-            for (int i = 0; i < all.Count; i++)
-                if (all[i].Type != null)
-                    type.Count(all[i].Type);
         }
 
         public void Run()
@@ -131,6 +124,8 @@ namespace PocketWasm
                     Add(new Thing(Sort.Component, its, new Closure(section.Component, this)));
                     continue;
                 }
+                // The names in it, which an instance reads once more each time.
+                budget.Pay(r.End - r.P >> 4);
                 if (id == 9 || id == 12)
                     Fail.Malformed("values and start functions of components are not known here");
                 for (int i = r.Count(); i > 0; i--)
@@ -283,7 +278,7 @@ namespace PocketWasm
                 else
                 {
                     Module known = module.Real as Module;
-                    budget.Pay(module.Type.Imports.Count);
+                    budget.Pay(module.Type.Weight);
                     if (known != null)
                     {
                         if (!known.Links(arguments, out string missing))
@@ -333,6 +328,8 @@ namespace PocketWasm
             var imports = new Imports();
             foreach (Item one in module.Imports)
             {
+                // Six times through both names, until it is linked.
+                budget.Pay(one.Module.Length + one.Name.Length >> 2);
                 Thing have = arguments.Find(one.Module)?.Type.Exports.Find(one.Name);
                 if (have != null)
                     imports.Add(one.Module, one.Name, (Extern)have.Real);
@@ -341,7 +338,10 @@ namespace PocketWasm
             Instance instance = inst.Tasks.Store.Start(module, imports);
             var all = new Bag();
             foreach (Item one in module.Exports)
+            {
+                budget.Pay(one.Name.Length >> 4);
                 all.Add(one.Name, new Thing((Sort)one.Kind, null, instance.Export(one.Name)));
+            }
             return all;
         }
 
@@ -415,9 +415,8 @@ namespace PocketWasm
                     Take(name, extra, one, Fixed.Bag, names, "export");
                 if (!all.Add(name, one) && Rules)
                     Fail.Invalid("export name `" + name + "` conflicts with previous name");
-                if (one.Type != null)
-                    type.Count(one.Type);
             }
+            type.Count(all);
             type.HasBorrow = false;
             return new Thing(Sort.Instance, type);
         }
@@ -447,7 +446,7 @@ namespace PocketWasm
                 Supply(arguments.Find(type.Imports.Name(i)), type.Imports[i], types);
             budget.Take(type.Weight * 100);
             CType r = CType.Giving(new Copy(known, types).Of(type.Exports));
-            Count(r, r.Exports);
+            r.Count(r.Exports);
             r.HasBorrow = false;
             return new Thing(Sort.Instance, r);
         }
@@ -592,7 +591,7 @@ namespace PocketWasm
         }
 
         // What others see of a thing whose type is told: nothing that the type leaves out.
-        static Thing Seen(Thing one, Thing type)
+        Thing Seen(Thing one, Thing type)
         {
             if (one.Sort == Sort.Module || one.Sort == Sort.Component)
                 return new Thing(one.Sort, type.Type, one.Real);
@@ -600,6 +599,8 @@ namespace PocketWasm
                 return one;
             var all = new Bag();
             Bag wanted = type.Type.Exports;
+            budget.Pay(wanted.Weight);
+            budget.Take(wanted.Count * 100L);
             for (int i = 0; i < wanted.Count; i++)
             {
                 string name = wanted.Name(i);

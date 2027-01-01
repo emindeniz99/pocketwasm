@@ -37,7 +37,13 @@ namespace PocketWasm.Components
         {
             return imports.Add("wasi:logging/logging@0.1.0-draft", "log", c =>
             {
-                int level = ((Case)c[0]).Index;
+                var of = c[0] as Case;
+                var context = c[1] as string;
+                var line = c[2] as string;
+                // A component says itself what it gives. The levels go to 5, and a game may look for its word or colour for each.
+                if (of == null || of.Index > 5 || context == null || line == null)
+                    throw new WasmTrap(TrapKind.Trap, "wasi:logging gets a level and two texts");
+                int level = of.Index;
                 if (level < Level)
                     return null;
                 long now = Stopwatch.GetTimestamp();
@@ -47,7 +53,7 @@ namespace PocketWasm.Components
                     inMinute = 0;
                 }
                 if (inMinute++ < LinesInMinute)
-                    log(level, Cut((string)c[1]), Cut((string)c[2]));
+                    log(level, Cut(context), Cut(line));
                 return null;
             });
         }

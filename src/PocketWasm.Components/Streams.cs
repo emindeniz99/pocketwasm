@@ -255,11 +255,11 @@ namespace PocketWasm
         }
 
         // Whether it is of the type that a module says.
-        public bool Is(CType type, bool isReader)
+        public bool Is(CType type, bool isReader, Tasks tasks)
         {
             return IsReader == isReader
                 && IsFuture == (type.Kind == Kind.Future)
-                && CType.Same(Type, type.Of.Length > 0 ? type.Of[0] : null, null);
+                && tasks.Same(Type, type.Of.Length > 0 ? type.Of[0] : null);
         }
 
         public bool IsBusy
@@ -407,7 +407,7 @@ namespace PocketWasm
         public static End Lift(Inst inst, int k, CType type)
         {
             var one = inst.Handles.Get(k) as End;
-            if (one == null || !one.Is(type, true))
+            if (one == null || !one.Is(type, true, inst.Tasks))
                 Slots.Wrong(k);
             one.MustRest("lift");
             if (one.Set != null)

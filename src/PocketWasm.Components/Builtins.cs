@@ -308,6 +308,7 @@ namespace PocketWasm
 
         Thing Lifted(Thing callee, Options o, CType type)
         {
+            budget.Pay(type.Of.Length);
             if (Rules && o.IsAsync && !type.IsAsync)
                 Fail.Invalid("the `async` canonical option requires an async function type");
             bool async = o.IsAsync;
@@ -353,6 +354,7 @@ namespace PocketWasm
         Thing Lowered(Thing callee, Options o)
         {
             CType type = callee.Type;
+            budget.Pay(type.Of.Length);
             bool async = o.IsAsync;
             if (Rules && async && !type.IsAsync)
                 Fail.Invalid("the `async` canonical option requires an async function type");
@@ -641,7 +643,7 @@ namespace PocketWasm
             Task task = Mine();
             // The text wants the same memory always. The official tests leave it out when the result needs none.
             if (
-                !CType.Same(Type, task.F.Type.Result, null)
+                !Tasks.Same(Type, task.F.Type.Result)
                 || Options.Encoding != task.F.Options.Encoding
                 || Options.Memory != null && Options.Memory != task.F.Options.Memory
             )
@@ -681,7 +683,7 @@ namespace PocketWasm
             var host = new HostCall(tasks, Type, sub.Gives());
             object now = host.Run(f.Host);
             if (host.IsLater)
-                sub.Keep();
+                sub.Keep(host);
             else
             {
                 sub.Takes(now);
@@ -693,21 +695,21 @@ namespace PocketWasm
                 return sub.Flat.Length > 0 ? sub.Flat[0] : 0;
             }
 #if !WASM_NO_ASYNC
-            sub.Host = host;
             if (IsAsync)
             {
                 Thread waits = tasks.New(null, Inst);
-                waits.Then = () => sub.Takes(host.Result);
-                tasks.Later(waits, () => host.IsDone || sub.IsResolved);
+                sub.Waits = waits;
+                waits.Then = () => sub.Takes(sub.Host.Result);
+                tasks.Later(waits, () => sub.Host.IsDone);
                 return tasks.Pause(c, () => sub.Begun(null));
             }
 #endif
             return tasks.Pause(c, () =>
                 tasks.Block(
-                    () => host.IsDone,
+                    () => sub.Host.IsDone,
                     () =>
                     {
-                        sub.Takes(host.Result);
+                        sub.Takes(sub.Host.Result);
                         sub.Begun(null);
                     },
                     true
@@ -790,7 +792,11 @@ namespace PocketWasm
             {
                 // A function of C# may hear of it. What it still gives does not count.
                 if (one.Host != null)
-                    one.Host.IsCancelled = true;
+                {
+                    Tasks.Forget(one.Waits);
+                    Tasks.GiveUp(one.Host);
+                    one.Host = null;
+                }
                 one.Change(SubtaskState.CancelledBeforeReturned);
                 return one.TakeEvent();
             }
@@ -822,7 +828,7 @@ namespace PocketWasm
         End Ended(int k, bool isReader)
         {
             var one = Inst.Handles.Get(k) as End;
-            if (one == null || !one.Is(Type, isReader))
+            if (one == null || !one.Is(Type, isReader, Tasks))
                 Slots.Wrong(k);
             return one;
         }
@@ -999,18 +1005,22 @@ namespace PocketWasm
         readonly long[] arguments;
         public long[] Flat = Fixed.NoRegisters;
 
-        // What the arguments take, and how much of it counts in the store.
-        long held,
-            kept;
+        // What the arguments take.
+        long held;
         public Loan Lent;
         public SubtaskState State;
 
 #if !WASM_NO_ASYNC
-        // The other side: a component, or a function of C# whose result comes later.
+        // The other side, when it is a component.
         public Task Task;
-        public HostCall Host;
+
+        // What waits for a function of C#, when this does not.
+        public Thread Waits;
         public bool IsCancelling;
 #endif
+
+        // The other side, when it is a function of C# whose result comes later.
+        public HostCall Host;
 
         // Whether the one who called knows of its end.
         public bool IsDelivered;
@@ -1051,15 +1061,20 @@ namespace PocketWasm
         }
 
         // C# has the arguments until it gives the result, which can be long after this call.
-        public void Keep()
+        public void Keep(HostCall host)
         {
             by.Inst.Tasks.Store.Charge(held + 1000, "arguments of calls that wait");
-            kept = held + 1000;
+            host.Held = held + 1000;
+            Host = host;
         }
 
         // The result.
         public void Takes(object result)
         {
+            if (Host != null)
+                by.Inst.Tasks.Store.Charge(-Host.Held);
+            // A component can keep the handle of a call that is over, and nobody counts the arguments any more.
+            Host = null;
             if (IsResolved)
                 return;
 #if !WASM_NO_ASYNC
@@ -1131,11 +1146,6 @@ namespace PocketWasm
         public void Change(SubtaskState state)
         {
             State = state;
-            if (IsResolved)
-            {
-                by.Inst.Tasks.Store.Charge(-kept);
-                kept = 0;
-            }
 #if !WASM_NO_ASYNC
             if (Index > 0)
                 Tell();
@@ -1144,7 +1154,7 @@ namespace PocketWasm
 
         public void Deliver()
         {
-            Loan.End(ref Lent);
+            Loan.End(ref Lent, by.Inst.Tasks.Store);
             IsDelivered = true;
         }
 

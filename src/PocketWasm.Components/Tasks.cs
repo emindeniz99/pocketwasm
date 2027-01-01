@@ -120,8 +120,9 @@ namespace PocketWasm
         // Says whether it can go on. Null: it runs, or waits until another one says so.
         public Func<bool> Ready;
 
-        // Whether it waits for something outside of all components.
-        public bool IsOutside;
+        // Whether it waits for something outside of all components, or for a synchronous call whose end depends on others.
+        public bool IsOutside,
+            IsCalling;
 
         // Who gets control when this one stops.
         public Thread Resumer;
@@ -167,7 +168,36 @@ namespace PocketWasm
 #if !WASM_NO_ASYNC
         // How many ends of streams and futures the game has. A component may wait for one of them.
         public int Open;
+
+        // The calls that a component gave up. The game has their arguments until it answers, or knows that nobody wants the result.
+        readonly List<HostCall> givenUp = new List<HostCall>();
+
+        public void GiveUp(HostCall one)
+        {
+            one.WasGivenUp = true;
+            givenUp.Add(one);
+            // What is left of such a call: the object and the arguments.
+            one.Held -= 800;
+            Store.Charge(-800);
+        }
+
+        // What counted for those that the game is through with.
+        void GiveBack()
+        {
+            for (int i = givenUp.Count - 1; i >= 0; i--)
+            {
+                HostCall one = givenUp[i];
+                if (!one.IsDone && !one.IsHeard)
+                    continue;
+                Store.Charge(-one.Held);
+                givenUp[i] = givenUp[givenUp.Count - 1];
+                givenUp.RemoveAt(givenUp.Count - 1);
+            }
+        }
 #endif
+
+        // Those that components name and the game does not.
+        public readonly Bag Resources = new Bag();
 
         // After an error of a component nothing in the store runs any more: nobody knows in which state it stopped.
         public bool IsDead;
@@ -206,9 +236,10 @@ namespace PocketWasm
                 throw new InvalidOperationException("the component is running");
         }
 
-        // Gives up a call that did not begin yet.
+        // Gives up what stands in the list and did not begin yet.
         public void Forget(Thread one)
         {
+            looked += waiting.Count;
             waiting.Remove(one);
             Store.Charge(-ThreadBytes);
         }
@@ -262,6 +293,7 @@ namespace PocketWasm
         {
             one.Ready = ready;
             one.IsOutside = outside;
+            one.IsCalling = false;
 #if !WASM_NO_ASYNC
             one.IsSuspended = ready == null;
 #endif
@@ -364,14 +396,18 @@ namespace PocketWasm
             Thread next = Helper(task, true);
             if (next != null)
                 Resume(next, () => Settle(task, then));
-            // A function of C# that takes its time holds up only the time: the component cannot see it.
+            // A function of C# that takes its time holds up only the time: the component cannot see it. Whoever can help meanwhile is asked by Pick itself. Were it asked here too, one that waits like this would ask all others that do, those ask it again, and nobody counts that.
             else if (Helper(task, false) != null)
-                Block(() => task.IsResolved || Helper(task, true) != null, () => Settle(task, then), true);
+            {
+                Thread me = Current;
+                Block(() => task.IsResolved, () => then(task));
+                me.IsCalling = true;
+            }
             else
                 Fail.Trap("cannot block a synchronous task before returning");
         }
 
-        // A thread of the task's instance that can go on, or one that waits for a function of C#.
+        // A thread of the task's instance that can go on, or one that waits for a function of C#, itself or through another call.
         Thread Helper(Task task, bool isReady)
         {
             looked += waiting.Count;
@@ -382,11 +418,19 @@ namespace PocketWasm
                     one.Inst == task.F.Inst
                     && one.Index > 0
                     && (one.Run == null || one.Level == level)
-                    && (isReady ? one.Ready() : one.IsOutside)
+                    && (isReady ? one.Ready() : one.IsOutside || one.IsCalling)
                 )
                     return one;
             }
             return null;
+        }
+
+        // Whether two types look the same. A component can write one down twice and ask often, so it pays for the way through both.
+        public bool Same(CType a, CType b)
+        {
+            if (a != null && a != b)
+                Store.Spend(a.Weight);
+            return CType.Same(a, b, null);
         }
 
         // Lets go of a resource: its component hears of it, or C#.
@@ -455,6 +499,9 @@ namespace PocketWasm
         // Goes on until done says so. False when the steps are used up, or when everything waits for something outside.
         public bool Loop(Func<bool> done, ref long steps, bool sliced)
         {
+#if !WASM_NO_ASYNC
+            GiveBack();
+#endif
             long reserve = sliced ? Store.MaxSteps : 0;
             isSliced = sliced;
             steps = Math.Min(steps, Store.MaxSteps);
@@ -507,10 +554,10 @@ namespace PocketWasm
 #endif
                 throw trap;
             }
-            // A wrong argument is a mistake of the game too.
-            catch (Exception e) when (!InGame && !(e is WasmTrap) && !(e is ArgumentException))
+            catch (Exception e) when (!InGame && !(e is WasmTrap))
             {
-                throw Store.Converted(e);
+                // .NET says so of an array that no component can have, such as one of dates.
+                throw e is ArgumentException ? new WasmTrap(TrapKind.Trap, e.Message, e) : Store.Converted(e);
             }
             finally
             {
@@ -826,7 +873,7 @@ namespace PocketWasm
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
-            Loan.End(ref Lent);
+            Loan.End(ref Lent, Tasks.Store);
             takes(result);
         }
 
@@ -838,7 +885,7 @@ namespace PocketWasm
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
-            Loan.End(ref Lent);
+            Loan.End(ref Lent, Tasks.Store);
             takes(Fixed.Cancelled);
         }
 #endif

@@ -19,7 +19,14 @@ namespace PocketWasm.Components
     /// <summary>The values of one program. They stay in memory: when <see cref="HasChanged"/>, keep <see cref="Save"/> where the game keeps the player's other things, once in a while and not for each change.</summary>
     public sealed class WasiValues
     {
-        readonly Dictionary<string, byte[]> all = new Dictionary<string, byte[]>();
+        // A value and its key. Each change makes a new one, and the old one lets go of its bytes: a program can hold any number of them.
+        internal sealed class Entry
+        {
+            public string Key;
+            public byte[] Value;
+        }
+
+        readonly Dictionary<string, Entry> all = new Dictionary<string, Entry>();
         long bytes;
 
         public int MaxKeys = 200,
@@ -40,28 +47,35 @@ namespace PocketWasm.Components
         /// <summary>A value, or null. Do not change the bytes.</summary>
         public byte[] Get(string key)
         {
-            return all.TryGetValue(key, out byte[] r) ? r : null;
+            return Find(key)?.Value;
+        }
+
+        internal Entry Find(string key)
+        {
+            return all.TryGetValue(key, out Entry r) ? r : null;
         }
 
         /// <summary>Sets a value, or removes it with null. False when it has no room.</summary>
         public bool Set(string key, byte[] value)
         {
-            byte[] old = Get(key);
+            Entry old = Find(key);
             if (value == null)
             {
                 if (old == null)
                     return true;
                 all.Remove(key);
-                bytes -= Size(key, old);
+                bytes -= Size(key, old.Value);
             }
             else
             {
-                long now = bytes + Size(key, value) - (old == null ? 0 : Size(key, old));
+                long now = bytes + Size(key, value) - (old == null ? 0 : Size(key, old.Value));
                 if (key.Length > LettersInKey || now > MaxBytes || old == null && all.Count >= MaxKeys)
                     return false;
-                all[key] = value;
+                all[key] = new Entry { Key = key, Value = value };
                 bytes = now;
             }
+            if (old != null)
+                old.Value = null;
             HasChanged = true;
             return true;
         }
@@ -76,7 +90,7 @@ namespace PocketWasm.Components
             var r = new string[all.Count];
             int i = 0;
             // The dictionary's own list of keys would add 4 KB to a game.
-            foreach (KeyValuePair<string, byte[]> one in all)
+            foreach (KeyValuePair<string, Entry> one in all)
                 r[i++] = one.Key;
             return r;
         }
@@ -85,10 +99,10 @@ namespace PocketWasm.Components
         public string Save()
         {
             var r = new StringBuilder();
-            foreach (KeyValuePair<string, byte[]> one in all)
+            foreach (KeyValuePair<string, Entry> one in all)
                 r.Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(one.Key)))
                     .Append(' ')
-                    .Append(Convert.ToBase64String(one.Value))
+                    .Append(Convert.ToBase64String(one.Value.Value))
                     .Append('\n');
             HasChanged = false;
             return r.ToString();
@@ -125,7 +139,7 @@ namespace PocketWasm.Components
                 return false;
             }
             all.Clear();
-            foreach (KeyValuePair<string, byte[]> one in read.all)
+            foreach (KeyValuePair<string, Entry> one in read.all)
                 all.Add(one.Key, one.Value);
             bytes = read.bytes;
             HasChanged = false;
@@ -135,12 +149,12 @@ namespace PocketWasm.Components
 
     public static class WasiKeyValue
     {
-        // What a program saw of a value, and may change when it is still so.
+        // What a program saw of a value, and may change when it is still so. Null for a key that had none.
         sealed class Seen
         {
             public WasiValues Of;
             public string Key;
-            public byte[] Value;
+            public WasiValues.Entry Value;
         }
 
         static object Other(string why)
@@ -170,22 +184,31 @@ namespace PocketWasm.Components
             string store = "wasi:keyvalue/store" + version,
                 atomics = "wasi:keyvalue/atomics" + version,
                 batch = "wasi:keyvalue/batch" + version;
+            // A component says itself what it gives, and nothing of the game runs in these functions: whatever goes wrong with a value is the component's.
+            Action<string, string, Func<HostCall, object>> add = (where, name, function) =>
+                imports.Add(where, name, c =>
+                {
+                    try
+                    {
+                        return function(c);
+                    }
+                    catch (Exception e) when (!(e is WasmTrap))
+                    {
+                        throw new WasmTrap(TrapKind.Trap, "wasi:keyvalue gets other values than its draft says", e);
+                    }
+                });
             imports.AddResource(store, "bucket").AddResource(atomics, "cas");
-            imports.Add(store, "open", c =>
+            add(store, "open", c =>
                 stores.TryGetValue((string)c[0], out WasiValues one)
                     ? Case.Ok(one)
                     : Case.Error(new Case("no-such-store"))
             );
-            imports.Add(store, "[method]bucket.get", c => Case.Ok(((WasiValues)c[0]).Get((string)c[1])));
-            imports.Add(store, "[method]bucket.set", c =>
-                Put((WasiValues)c[0], (string)c[1], (byte[])c[2]) ?? Case.Ok(null)
-            );
-            imports.Add(store, "[method]bucket.delete", c =>
-                Put((WasiValues)c[0], (string)c[1], null) ?? Case.Ok(null)
-            );
-            imports.Add(store, "[method]bucket.exists", c => Case.Ok(((WasiValues)c[0]).Get((string)c[1]) != null));
+            add(store, "[method]bucket.get", c => Case.Ok(((WasiValues)c[0]).Get((string)c[1])));
+            add(store, "[method]bucket.set", c => Put((WasiValues)c[0], (string)c[1], (byte[])c[2]) ?? Case.Ok(null));
+            add(store, "[method]bucket.delete", c => Put((WasiValues)c[0], (string)c[1], null) ?? Case.Ok(null));
+            add(store, "[method]bucket.exists", c => Case.Ok(((WasiValues)c[0]).Get((string)c[1]) != null));
             // All of them at once, so there is no cursor to go on from.
-            imports.Add(store, "[method]bucket.list-keys", c =>
+            add(store, "[method]bucket.list-keys", c =>
             {
                 var of = (WasiValues)c[0];
                 c.Spend(of.Count * 20L);
@@ -193,7 +216,7 @@ namespace PocketWasm.Components
             });
 
             // A number is its text, as in wasmtime.
-            imports.Add(atomics, "increment", c =>
+            add(atomics, "increment", c =>
             {
                 var of = (WasiValues)c[0];
                 var key = (string)c[1];
@@ -211,27 +234,36 @@ namespace PocketWasm.Components
                 object now = isOld ? unchecked(large + (ulong)c[2]) : (object)unchecked(number + (long)c[2]);
                 return Put(of, key, Encoding.UTF8.GetBytes(Convert.ToString(now, all))) ?? Case.Ok(now);
             });
+            // The key that stands in the store when there is one, for a program can hold any number of these too.
             Func<WasiValues, string, Seen> look = (of, key) =>
-                new Seen
+            {
+                WasiValues.Entry one = of.Find(key);
+                return new Seen
                 {
                     Of = of,
-                    Key = key,
-                    Value = of.Get(key),
+                    Key = one == null ? key : one.Key,
+                    Value = one,
                 };
-            imports.Add(atomics, "[static]cas.new", c => Case.Ok(look((WasiValues)c[0], (string)c[1])));
-            imports.Add(atomics, "[method]cas.current", c => Case.Ok(((Seen)c[0]).Value));
-            imports.Add(atomics, "swap", c =>
+            };
+            add(atomics, "[static]cas.new", c =>
+            {
+                var of = (WasiValues)c[0];
+                var key = (string)c[1];
+                return key.Length > of.LettersInKey ? Other("the key is too long") : Case.Ok(look(of, key));
+            });
+            // The value of now. When somebody changed it since, swap says so.
+            add(atomics, "[method]cas.current", c => Case.Ok(((Seen)c[0]).Of.Get(((Seen)c[0]).Key)));
+            add(atomics, "swap", c =>
             {
                 var seen = (Seen)c[0];
-                // Each change makes a new array, so the same one means that nobody changed it.
-                if (seen.Of.Get(seen.Key) != seen.Value)
+                if (seen.Of.Find(seen.Key) != seen.Value)
                     return Case.Error(new Case("cas-failed", look(seen.Of, seen.Key)));
                 return Put(seen.Of, seen.Key, (byte[])c[1]) is Case failed
                     ? Case.Error(new Case("store-error", failed.Value))
                     : Case.Ok(null);
             });
 
-            imports.Add(batch, "get-many", c =>
+            add(batch, "get-many", c =>
             {
                 var keys = (object[])c[1];
                 var r = new object[keys.Length];
@@ -243,14 +275,14 @@ namespace PocketWasm.Components
                 return Case.Ok(r);
             });
             // Up to the first one that fails: those before it stay, as the draft allows.
-            imports.Add(batch, "set-many", c =>
+            add(batch, "set-many", c =>
             {
                 foreach (object[] one in (object[])c[1])
                     if (Put((WasiValues)c[0], (string)one[0], (byte[])one[1]) is object failed)
                         return failed;
                 return Case.Ok(null);
             });
-            imports.Add(batch, "delete-many", c =>
+            add(batch, "delete-many", c =>
             {
                 foreach (string key in (object[])c[1])
                     if (Put((WasiValues)c[0], key, null) is object failed)

@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Text;
 using PocketWasm;
 #if WASM_CONVERTED
@@ -292,11 +293,35 @@ static class Host
         add = c => "a text";
         Same(
             Error(() => one.Call("add", 1u, 1u)).Split(':')[0],
-            "ArgumentException",
+            "Trap",
             "a result of another type than the interface says"
         );
+        // A component of a stranger says itself which types its functions have. So a game that catches WasmTrap has to have caught everything.
         one = Make(component);
-        Same(Error(() => one.Call("add", 1u)).Split(':')[0], "ArgumentException", "too few arguments");
+        add = c => null;
+        Same(Error(() => one.Call("add", 1u, 1u)).Split(':')[0], "Trap", "no result");
+        one = Make(component);
+        add = c => (string)c[0];
+        Same(
+            string.Join(":", Error(() => one.Call("add", 1u, 1u)).Split(':').Take(2)),
+            "Trap: a C# function wants other values than the component gives",
+            "a C# function that wants other values"
+        );
+        one = Make(component);
+        add = c => c.Stream(-1, out writer);
+        Same(
+            Error(() => one.Call("add", 1u, 1u)),
+            "Trap: the type there is no stream and no future",
+            "a C# function that gives a stream where none is wanted"
+        );
+        foreach (int i in new[] { 0, 7 })
+            Same(
+                Error(() => Make(component).Stream("add", i, out _)),
+                "Trap: the type there is no stream and no future",
+                "a parameter that is no stream, or not there: " + i
+            );
+        one = Make(component);
+        Same(Error(() => one.Call("add", 1u)).Split(':')[0], "Trap", "too few arguments");
         one = Make(component);
         Same(
             Error(() => one.Call("nothing")),
@@ -422,6 +447,24 @@ static class Host
     }
 #endif
 
+#if !WASM_CONVERTED
+    // The same as with values: what such a function gives after the component gave it up changes nothing.
+    static void GivesUp(ComponentFile component)
+    {
+        Pending late = null;
+        Imports functions = new Imports { MissingFunctionsTrap = true }.Add("game", "slow", "i:i", c =>
+        {
+            late = c.Later();
+            return 0;
+        });
+        ComponentInstance one = New(component, new ComponentImports().Add("test:host/all@1.0.0", functions, "game"));
+        Same(Show(one.Call("give-up")), "UInt32 4", "a C# function for modules that the component gives up");
+        late.Done(99);
+        one.Run(2000);
+        Same(Show(one.Call("found")), "UInt32 0", "what it gives later");
+    }
+#endif
+
     public static int Run(string path)
     {
         byte[] file = File.ReadAllBytes(path);
@@ -437,6 +480,7 @@ static class Host
             "True False False",
             "what is a component"
         );
+        GivesUp(component);
 #endif
         ComponentInstance one = Make(component);
         Values(one);

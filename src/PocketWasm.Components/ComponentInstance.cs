@@ -11,6 +11,9 @@ namespace PocketWasm
         readonly Tasks tasks;
         readonly CType type;
 
+        // What counts for the arguments while the result has not come.
+        internal long Held;
+
         // Whether the result comes later, and has come.
         internal bool IsLater;
         volatile bool isDone;
@@ -32,8 +35,16 @@ namespace PocketWasm
         }
 
 #if !WASM_NO_ASYNC
-        /// <summary>Whether the component does not want the result any more.</summary>
-        public bool IsCancelled { get; internal set; }
+        internal bool WasGivenUp;
+
+        // Whether the game knows that.
+        internal volatile bool IsHeard;
+
+        /// <summary>Whether the component does not want the result any more. Until the game asks this, or gives a result all the same, the arguments count for <see cref="Limits.Bytes"/>: nobody else knows how long the game keeps them.</summary>
+        public bool IsCancelled
+        {
+            get { return WasGivenUp && (IsHeard = true); }
+        }
 #endif
 
         internal HostCall(Tasks tasks, CType type, object[] arguments)
@@ -51,9 +62,21 @@ namespace PocketWasm
         internal object Run(Func<HostCall, object> f)
         {
             tasks.InGame = true;
-            object r = f(this);
-            tasks.InGame = false;
-            return r;
+            try
+            {
+                object r = f(this);
+                tasks.InGame = false;
+                return r;
+            }
+            // (string)c[0], where the component says that it gives a number.
+            catch (InvalidCastException e)
+            {
+                throw new WasmTrap(
+                    TrapKind.Trap,
+                    "a C# function wants other values than the component gives: " + e.Message,
+                    e
+                );
+            }
         }
 
         /// <summary>Says that the result comes later: what the function returns does not count then. Give it with <see cref="Done"/>. The component waits, or goes on with something else.</summary>
@@ -85,7 +108,7 @@ namespace PocketWasm
         /// <param name="at">Where its type stands when the result is a tuple, or -1 when it is the result itself.</param>
         public ComponentStream Stream(int at, out ComponentStream writer)
         {
-            return ComponentStream.Pair(tasks, at < 0 ? type.Result : type.Result.Of[at], out writer);
+            return ComponentStream.Pair(tasks, type.Result, at, out writer);
         }
 #endif
     }
@@ -163,13 +186,15 @@ namespace PocketWasm
             return this;
         }
 
-        internal Thing Find(string name, Thing wanted, Tasks tasks)
+        internal Thing Find(string name, Thing wanted, Tasks tasks, Budget budget)
         {
+            budget.Pay(wanted.Type?.Weight ?? 0);
             items.TryGetValue(Track(name), out object found);
             if (found is ComponentInstance other)
             {
                 if (other.Store != tasks.Store)
                     Fail.Unlinkable("a component of another store gives " + name);
+                budget.Pay(other.Exports.Weight);
                 Thing its = other.Export(Track(name));
 #if !WASM_NO_VALIDATOR
                 if (!CType.Fits(its, wanted, CType.Unknown(wanted.Own, null)))
@@ -183,7 +208,7 @@ namespace PocketWasm
             {
                 if (wanted.Own == null)
                     return wanted;
-                return new Thing(Sort.Type, CType.For(found as Resource ?? new Resource { Dropped = Fixed.Nothing }));
+                return new Thing(Sort.Type, CType.For(Its(name, found, tasks, budget)));
             }
             if (wanted.Sort != Sort.Instance)
             {
@@ -195,6 +220,8 @@ namespace PocketWasm
             for (int i = 0; i < wanted.Type.Exports.Count; i++)
             {
                 string one = wanted.Type.Exports.Name(i);
+                // Here and below each of them is looked for with the name of the interface before its own.
+                budget.Pay(name.Length + one.Length >> 2);
                 CType type = wanted.Type.Exports[i].Type;
                 if (
                     type == null
@@ -203,10 +230,9 @@ namespace PocketWasm
                     || known[type.Resource] != null
                 )
                     continue;
-                items.TryGetValue(Key(name, one), out object its);
-                if (!(its is Resource))
-                    items[Key(name, one)] = its = new Resource { Dropped = Fixed.Nothing };
-                known[type.Resource] = its;
+                string key = Key(name, one);
+                items.TryGetValue(key, out object its);
+                known[type.Resource] = Its(key, its, tasks, budget);
             }
             var all = new Bag();
             Bag types = new Copy(known, null).Of(wanted.Type.Exports);
@@ -226,23 +252,46 @@ namespace PocketWasm
             return new Thing(Sort.Instance, CType.Giving(all));
         }
 
+        // The resource that the game gave by this name. One of which it said nothing is the same for all components of a store, and nothing of it gets into this list: other stores have it too.
+        static Resource Its(string key, object found, Tasks tasks, Budget budget)
+        {
+            if (found != null)
+            {
+                if (!(found is Resource))
+                    Fail.Unlinkable("the game gives something else than a resource with the name " + key);
+                return (Resource)found;
+            }
+            Thing one = tasks.Resources.Find(key);
+            if (one == null)
+            {
+                budget.Take(200 + key.Length * 2L);
+                tasks.Resources.Add(key, one = new Thing(Sort.Type, null, new Resource { Dropped = Fixed.Nothing }));
+            }
+            return (Resource)one.Real;
+        }
+
         Thing Function(string where, string name, CType type, Tasks tasks)
         {
             items.TryGetValue(Key(where, name), out object found);
             var f = found as Func<HostCall, object>;
-            string full = where == null ? name : where + "#" + name;
             if (f == null)
             {
                 if (!MissingFunctionsTrap)
-                    Fail.Unlinkable("unknown import: " + full + ". ComponentImports.Add has to give it");
+                    Fail.Unlinkable("unknown import: " + Full(where, name) + ". ComponentImports.Add has to give it");
                 f = c =>
                 {
                     tasks.InGame = false;
-                    Fail.Trap("nothing gives the function " + full);
+                    Fail.Trap("nothing gives the function " + Full(where, name));
                     return null;
                 };
             }
             return new Thing(Sort.Func, type, new ComponentFunction { Type = type, Host = f });
+        }
+
+        // Only for an error: of a thousand functions each would keep the name of its interface.
+        static string Full(string where, string name)
+        {
+            return where == null ? name : where + "#" + name;
         }
 
         Thing Raw(Plain plain, string where, string name, CType type, Tasks tasks)
@@ -283,13 +332,10 @@ namespace PocketWasm
                 tasks.Deep = 0;
                 Store.Refuel();
                 Inst inst = tasks.Enter(new Inst(tasks));
+                var budget = new Budget(component.Root.Bytes.Length, 0, Store);
                 imports = imports ?? new ComponentImports();
-                var scope = new Scope(
-                    component.Root,
-                    null,
-                    new Budget(component.Root.Bytes.Length, 0, Store),
-                    inst,
-                    (name, wanted) => imports.Find(name, wanted, tasks)
+                var scope = new Scope(component.Root, null, budget, inst, (name, wanted) =>
+                    imports.Find(name, wanted, tasks, budget)
                 );
                 scope.Run();
                 Exports = scope.Exports;
@@ -392,7 +438,7 @@ namespace PocketWasm
             ComponentFunction f = Find(name);
             if (f == null)
                 Fail.Unlinkable("the component exports no function " + name);
-            return ComponentStream.Pair(tasks, f.Type.Of[parameter], out writer);
+            return ComponentStream.Pair(tasks, f.Type, parameter, out writer);
         }
 #endif
 

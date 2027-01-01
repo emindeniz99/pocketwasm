@@ -125,6 +125,9 @@ namespace PocketWasm
 
         public int Count { get; private set; }
 
+        // What it costs to go through those with a name.
+        public long Weight { get; private set; }
+
         public void Add(Thing one)
         {
             if (Count == all.Length)
@@ -144,6 +147,7 @@ namespace PocketWasm
             if (Count == names.Length)
                 Array.Resize(ref names, Count * 2);
             names[Count] = name;
+            Weight += Steps(name);
             Add(one);
             return true;
         }
@@ -158,6 +162,12 @@ namespace PocketWasm
         public string Name(int i)
         {
             return names[i];
+        }
+
+        // What it costs to compare a name or to look for it. A file writes it down once, and can use it a thousand times.
+        public static int Steps(string name)
+        {
+            return 1 + (name.Length >> 4);
         }
 
         public Thing this[int i]
@@ -271,7 +281,7 @@ namespace PocketWasm
         // Whether a string or a list crosses with it, so that memory is needed for each value.
         public bool HasPlace;
 
-        // How many types are in it when each is counted where it stands. Who goes through all of them pays for them.
+        // How many types and names are in it when each is counted where it stands, a long name as several. Who goes through all of them pays for them.
         public long Weight = 1;
 
         // How deep types stand in each other here. Many functions go down one call for each, and so does a value, on the stack of the thread. wasmtime has the same limit.
@@ -298,7 +308,8 @@ namespace PocketWasm
             Of = of ?? Fixed.NoTypes;
             Names = names ?? Fixed.NoNames;
             Length = length;
-            Weight += Names.Length;
+            foreach (string one in Names)
+                Weight += Bag.Steps(one);
             foreach (CType one in Of)
                 if (one != null)
                     Count(one);
@@ -327,6 +338,15 @@ namespace PocketWasm
         public static CType Giving(Bag exports, Kind kind = Kind.Instance)
         {
             return new CType(kind) { Exports = exports };
+        }
+
+        // Adds what it needs or gives, if anything: the names, and the types in it.
+        public void Count(Bag all)
+        {
+            Weight += all.Weight;
+            for (int i = 0; i < all.Count; i++)
+                if (all[i].Type != null)
+                    Count(all[i].Type);
         }
 
         // Adds what stands in this type.

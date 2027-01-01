@@ -103,23 +103,28 @@ namespace PocketWasm
         public int Lends;
     }
 
-    // What a call has on loan, one after the other. It cannot go away before the call ends.
+    // What a call has on loan, one after the other. It cannot go away before the call ends. A list can name one handle a million times, and a call can wait for ever.
     sealed class Loan
     {
+        const long Bytes = 40;
         readonly Handle what;
         readonly Loan next;
 
-        public Loan(Handle what, Loan next)
+        public Loan(Handle what, Loan next, Store store)
         {
+            store.Charge(Bytes, "handles on loan");
             this.what = what;
             this.next = next;
             what.Lends++;
         }
 
-        public static void End(ref Loan all)
+        public static void End(ref Loan all, Store store)
         {
             for (; all != null; all = all.next)
+            {
                 all.what.Lends--;
+                store.Charge(-Bytes);
+            }
         }
     }
 
@@ -605,7 +610,7 @@ namespace PocketWasm
                 inst.Handles.Remove(k);
             }
             else
-                Subtask.Lent = new Loan(one, Subtask.Lent);
+                Subtask.Lent = new Loan(one, Subtask.Lent, store);
             return !IsForHost || one.Type.Dropped != null
                 ? one.Rep
                 : new ComponentResource(one, type.Kind == Kind.Own ? null : Subtask);
@@ -619,7 +624,7 @@ namespace PocketWasm
             if (values == null)
                 values = Fixed.NoValues;
             if (values.Length != types.Length)
-                throw new ArgumentException("the function takes " + types.Length + " values and got " + values.Length);
+                Fail.Trap("the function takes " + types.Length + " values and got " + values.Length);
             int count = Registers(types);
             i = 0;
             if (count > most)
@@ -652,7 +657,7 @@ namespace PocketWasm
             {
                 int size = Buffer.ByteLength(list);
                 if (size != list.Length * type.Size(wide))
-                    throw new ArgumentException("a list of " + type.Kind + " got " + values.GetType().Name);
+                    Fail.Trap("a list of " + type.Kind + " got " + values.GetType().Name);
                 store.Spend(size >> 4);
                 var bytes = values as byte[];
                 if (bytes == null)
@@ -666,9 +671,7 @@ namespace PocketWasm
             {
                 var all = values as object[];
                 if (all == null)
-                    throw new ArgumentException(
-                        "a list of " + type.Kind + " is an object[], not " + values.GetType().Name
-                    );
+                    Fail.Trap("a list of " + type.Kind + " is an object[], not " + values.GetType().Name);
                 foreach (object one in all)
                     Lower(type, one);
             }
@@ -732,14 +735,15 @@ namespace PocketWasm
                 case char x:
                     return x;
                 default:
-                    throw new ArgumentException("a whole number, not " + (v == null ? "null" : v.GetType().Name));
+                    throw new WasmTrap(TrapKind.Trap, "a whole number, not " + (v == null ? "null" : v.GetType().Name));
             }
         }
 
-        // C# gave another type than the interface has.
-        static ArgumentException Not(CType type, object v)
+        // C# gave another type than the interface has. A component says itself what its interface is, so nobody knows whose mistake it is, and a game that catches what a component does has to catch this too.
+        static WasmTrap Not(CType type, object v)
         {
-            return new ArgumentException(
+            return new WasmTrap(
+                TrapKind.Trap,
                 "a value of the type " + type.Kind + " cannot be " + (v == null ? "null" : "a " + v.GetType().Name)
             );
         }
@@ -754,7 +758,7 @@ namespace PocketWasm
             {
                 case Kind.Bool:
                     if (!(v is bool))
-                        throw new ArgumentException("a bool");
+                        Fail.Trap("a bool");
                     Put(1, (bool)v ? 1 : 0);
                     break;
                 case Kind.S8:
@@ -771,7 +775,7 @@ namespace PocketWasm
                         int bytes = (int)type.Size(false),
                             bits = bytes * 8 - (type.Kind - Kind.S8 & 1 ^ 1);
                         if (bytes < 8 && x >> bits != 0 && (x >> bits != -1 || bits == bytes * 8))
-                            throw new ArgumentException(x + " is no number of the type " + type.Kind);
+                            Fail.Trap(x + " is no number of the type " + type.Kind);
                         Put(bytes, x);
                     }
                     break;
@@ -785,7 +789,7 @@ namespace PocketWasm
                     {
                         long c = Whole(v);
                         if (c < 0 || c > 0x10FFFF || c >= 0xD800 && c < 0xE000)
-                            throw new ArgumentException(c + " is no character");
+                            Fail.Trap(c + " is no character");
                         Put(4, c);
                     }
                     break;
@@ -821,7 +825,7 @@ namespace PocketWasm
                     {
                         Array all = (v as Array ?? throw Not(type, v));
                         if (all.Length != type.Length)
-                            throw new ArgumentException("the list has " + type.Length + " elements, not " + all.Length);
+                            Fail.Trap("the list has " + type.Length + " elements, not " + all.Length);
                         if (inMemory)
                             LowerMany(type.Of[0], v, at);
                         else
@@ -834,7 +838,7 @@ namespace PocketWasm
                     {
                         object[] all = (v as object[] ?? throw Not(type, v));
                         if (all.Length != type.Of.Length)
-                            throw new ArgumentException("a value has " + type.Of.Length + " fields, not " + all.Length);
+                            Fail.Trap("a value has " + type.Of.Length + " fields, not " + all.Length);
                         for (int k = 0; k < all.Length; k++)
                             Lower(type.Of[k], all[k]);
                     }
@@ -847,13 +851,13 @@ namespace PocketWasm
                             {
                                 int k = Array.IndexOf(type.Names, one);
                                 if (k < 0)
-                                    throw new ArgumentException("no flag is called " + one);
+                                    Fail.Trap("no flag is called " + one);
                                 bits |= 1L << k;
                             }
                         else
                             bits = Whole(v);
                         if (bits >> type.Names.Length != 0)
-                            throw new ArgumentException("more flags than the type has");
+                            Fail.Trap("more flags than the type has");
                         Put((int)type.Size(wide), bits);
                     }
                     break;
@@ -868,7 +872,7 @@ namespace PocketWasm
                             : (v as Case ?? throw Not(type, v));
                         int which = one.Index < 0 && one.Name != null ? Array.IndexOf(type.Names, one.Name) : one.Index;
                         if ((uint)which >= (uint)type.Names.Length)
-                            throw new ArgumentException("the type has no case " + one);
+                            Fail.Trap("the type has no case " + one);
                         CType its = type.Of.Length > 0 ? type.Of[which] : null;
                         Put(type.Selector, which);
                         if (inMemory)
@@ -926,11 +930,11 @@ namespace PocketWasm
                 string problem =
                     one.Handle.Type != its ? "a resource of another type" : one.Problem(type.Kind == Kind.Own);
                 if (problem != null)
-                    throw new ArgumentException(problem);
+                    Fail.Trap(problem);
                 if (type.Kind == Kind.Own)
                     one.IsGone = true;
                 else
-                    Task.Lent = new Loan(one.Handle, Task.Lent);
+                    Task.Lent = new Loan(one.Handle, Task.Lent, store);
                 v = one.Handle.Rep;
             }
             // The component that defines it sees its own number, not a handle.

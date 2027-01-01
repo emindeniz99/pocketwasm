@@ -17,8 +17,8 @@ ComponentStream.cs
 
 the result of a call counts after it was cancelled
 Builtins.cs
-< public void Takes(object result) { if (IsResolved)
-> public void Takes(object result) { if (false)
+< Host = null; if (IsResolved)
+> Host = null; if (false)
 
 a component that starts itself has no limit
 Scope.cs
@@ -97,7 +97,7 @@ Values.cs
 
 arguments of calls that wait are not counted
 Builtins.cs
-< sub.Keep();
+< sub.Keep(host);
 > ;
 
 each start function has the steps of a whole call
@@ -112,7 +112,7 @@ Scope.cs
 
 a resource that C# lent to a call can be dropped
 Values.cs
-< Task.Lent = new Loan(one.Handle, Task.Lent);
+< Task.Lent = new Loan(one.Handle, Task.Lent, store);
 > ;
 
 C# keeps a resource that was only lent to it
@@ -139,3 +139,113 @@ C# can let go of a resource that it gave away
 Values.cs
 < one.IsGone = true;
 > one.IsGone = false;
+
+who waits for a call asks all others that wait like it
+Tasks.cs
+< Block(() => task.IsResolved, () => then(task)); me.IsCalling = true;
+> Block(() => task.IsResolved || Helper(task, true) != null, () => Settle(task, then), true);
+
+a call that waits for another one waits for nobody
+Tasks.cs
+< one.IsOutside || one.IsCalling
+> one.IsOutside
+
+comparing types costs nothing
+Tasks.cs
+< Store.Spend(a.Weight);
+> ;
+
+a long name costs as much as a short one
+Types.cs
+< return 1 + (name.Length >> 4);
+> return 1;
+
+handles on loan are not counted
+Values.cs
+< store.Charge(Bytes, "handles on loan");
+> ;
+
+handles on loan count when they are back
+Values.cs
+< store.Charge(-Bytes);
+> ;
+
+arguments of a call that was given up count no more
+Builtins.cs
+< Tasks.GiveUp(one.Host);
+> { one.Host.WasGivenUp = true; Tasks.Store.Charge(-one.Host.Held); }
+
+arguments of a call that was given up count for ever
+Tasks.cs
+< if (!one.IsDone && !one.IsHeard)
+> if (true)
+
+the handle of a call that is over keeps its arguments
+Builtins.cs
+< Host = null; if (IsResolved)
+> if (IsResolved)
+
+a component gets a function of the game as a resource
+ComponentInstance.cs
+< if (!(found is Resource))
+> if (false)
+
+each component has another resource of the same name
+ComponentInstance.cs
+< Thing one = tasks.Resources.Find(key);
+> Thing one = null;
+
+names of resources that the game does not know are not counted
+ComponentInstance.cs
+< budget.Take(200 + key.Length * 2L);
+> ;
+
+the name of an interface costs nothing for each resource in it
+ComponentInstance.cs
+< budget.Pay(name.Length + one.Length >> 2);
+> ;
+
+an instance of a module pays for the number of names
+Scope.cs
+< budget.Pay(module.Type.Weight);
+> budget.Pay(module.Type.Imports.Count);
+
+names that a module links cost nothing when a component starts
+Scope.cs
+< budget.Pay(one.Module.Length + one.Name.Length >> 2);
+> ;
+
+reading a definition again costs nothing
+Scope.cs
+< budget.Pay(r.End - r.P >> 4);
+> ;
+
+what an instance keeps of an interface is not counted
+Scope.cs
+< budget.Take(wanted.Count * 100L);
+> ;
+
+what a type keeps of an interface is not counted
+Names.cs
+< budget.Take(((type.Exports?.Count ?? 0) + (type.Imports?.Count ?? 0)) * 100L);
+> ;
+
+what stands in an interface has no weight
+Types.cs
+< Weight += all.Weight;
+> ;
+
+parameters of a function cost nothing when it crosses
+Builtins.cs
+< budget.Pay(type.Of.Length);
+> ;
+
+a cast in C# that does not fit is no trap
+ComponentInstance.cs
+< catch (InvalidCastException e)
+> catch (InvalidCastException e) when (e.Data == null)
+
+a stream for a parameter that is not there
+ComponentStream.cs
+< if (type == null || type.Kind != Kind.Stream
+> if (type.Kind != Kind.Stream

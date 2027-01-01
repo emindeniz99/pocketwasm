@@ -228,15 +228,15 @@ static class Tasks_
         {
             var w = new World(many);
             string hears = End(() => Rest(w.One.Begin("late", "text"))).Split(':')[0];
-            Same("a call with a wrong argument", hears, "NO TRAP, ArgumentException");
+            Same("a call with a wrong argument", hears, "Trap");
 #if WASM_CONVERTED
             // Something that no component can have: C# sees that by itself, and the module everything else.
             Same(
                 "a call with a date",
-                End(() => w.One.Call("add", new DateTime(2026, 1, 1))).Split(',')[0]
+                End(() => w.One.Call("add", new DateTime(2026, 1, 1))).Split(':')[0]
                     + " "
                     + End(() => w.One.Call("add", 1u)),
-                "NO TRAP 2"
+                "Trap 2"
             );
 #endif
             // The loader hears of it when the call begins to run, and then all is over.
@@ -283,6 +283,25 @@ static class Tasks_
             foreach (HostCall c in w.Waits)
                 c.Done(1u);
             Same("answers that nobody wants", End(() => w.One.Call("add", 1u)), 2);
+        }
+        // The game has the arguments of such a call until it answers, or asks and hears that nobody wants the result. So they count until then, and no longer.
+        {
+            var left = new List<long>();
+            foreach (string game in new[] { "forgets", "asks", "answers" })
+            {
+                var w = new World(many);
+                string end = End(() => w.One.Call("again", 10000u));
+                foreach (HostCall c in w.Waits)
+                    if (game == "answers")
+                        c.Done(1u);
+                    else if (game == "asks")
+                        end += c.IsCancelled ? "" : " unheard";
+                w.One.Run(20000);
+                Same("10,000 calls that are given up, and the game " + game, end, 7);
+                left.Add(w.Store.BytesUsed);
+            }
+            Same("those that the game forgets count", left[0] - left[1] >= 2000000, true);
+            Same("those that it asks about or answers do not", left[1] - left[2], 0);
         }
         // Work of C# that is larger than the slice, and much smaller than what the game allows.
         foreach (long steps in new[] { 100, 1000000 })
@@ -748,11 +767,7 @@ static class Tasks_
             object box = two[0].Call("[constructor]box", 12345u);
             Same("a box in its own component", End(() => two[0].Call("[method]box.number", box)), 12345);
             two[1].Call("[constructor]box", 7u);
-            Same(
-                "a box of another component",
-                End(() => two[1].Call("[method]box.number", box)).Split(':')[0],
-                "NO TRAP, ArgumentException"
-            );
+            Same("a box of another component", End(() => two[1].Call("[method]box.number", box)).Split(':')[0], "Trap");
             Same(
                 "the end of a box in another component",
                 End(() =>
@@ -1010,6 +1025,8 @@ static class Tasks_
                     && w.Waits.Any(c => !c.IsCancelled && c.Arguments.FirstOrDefault() is Door d && d.IsGone)
                 )
                     bad = "an object ended while a function of the game has it";
+                else if (w != null && w.Store.BytesUsed < 0)
+                    bad = "the store counts less than nothing";
                 else if ((GC.GetTotalMemory(false) - bytes) >> 20 > 300)
                     bad = "makes more than 300 MB in C#";
                 if (bad != null)

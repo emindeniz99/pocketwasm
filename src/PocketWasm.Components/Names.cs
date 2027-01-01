@@ -39,6 +39,8 @@ namespace PocketWasm
                         imported[one.Own[i]] = one;
                 if (one.Sort == Sort.Type)
                 {
+                    // One of an instance or a component has its own list of what it gives.
+                    budget.Take(((type.Exports?.Count ?? 0) + (type.Imports?.Count ?? 0)) * 100L);
                     one = new Thing(Sort.Type, new Copy(null, null).New(type)) { Own = one.Own };
                     if (!isInstance && !IsVisibleInside(one.Type, import))
                         Fail.Invalid("type not valid to be used as " + (import ? "import" : "export"));

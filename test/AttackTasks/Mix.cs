@@ -192,7 +192,7 @@ sealed class Mix
 #else
                 deed.Call.Stop();
 #endif
-                deed.Wants = "ArgumentException";
+                deed.Wants = "WasmTrap";
                 deed.Error = "";
                 break;
             case 5:
@@ -247,9 +247,9 @@ sealed class Mix
         {
             deed.Gets = deed.Wants.StartsWith("InvalidOperationException")
                 ? e.GetType().Name + ": " + e.Message
-                : "ArgumentException";
+                : "WasmTrap";
             // The converter knows only after the call began that it was stopped, and which of the arguments is wrong.
-            Need(e is InvalidOperationException || e is ArgumentException, "a mistake ends in " + e);
+            Need(e is InvalidOperationException || e is WasmTrap, "a mistake ends in " + e);
         }
         ended++;
     }

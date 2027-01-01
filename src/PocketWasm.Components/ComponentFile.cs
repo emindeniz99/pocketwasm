@@ -254,6 +254,8 @@ namespace PocketWasm
                 else
                     Scope.Lead("type definition");
             }
+            type.Count(type.Imports);
+            type.Count(type.Exports);
             return type;
         }
 
@@ -312,6 +314,8 @@ namespace PocketWasm
                         Fail.Invalid("duplicate import name `" + one.Module + ":" + one.Name + "`");
                 foreach (Item one in Exports)
                     type.Exports.Add(one.Name, new Thing(Items[(int)one.Kind][one.At]) { Sort = (Sort)one.Kind });
+                type.Count(type.Imports);
+                type.Count(type.Exports);
                 return known = type;
             }
         }
@@ -323,9 +327,10 @@ namespace PocketWasm
             foreach (Item one in Imports)
             {
                 Thing have = arguments.Find(one.Module)?.Type.Exports.Find(one.Name);
+                if (have != null && CType.CoreFits(have.Core, one))
+                    continue;
                 missing = one.Module + "::" + one.Name;
-                if (have == null || !CType.CoreFits(have.Core, one))
-                    return false;
+                return false;
             }
             return true;
         }

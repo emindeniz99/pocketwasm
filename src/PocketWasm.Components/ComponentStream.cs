@@ -28,11 +28,15 @@ namespace PocketWasm
             isLeft = true;
         }
 
-        // The end that reads, and the other one.
-        internal static ComponentStream Pair(Tasks tasks, CType type, out ComponentStream writer)
+        // The end that reads, and the other one. at: which part of all has the type, or below 0 for all itself. A component says what there is, or that there is nothing.
+        internal static ComponentStream Pair(Tasks tasks, CType all, int at, out ComponentStream writer)
         {
-            if (type.Kind != Kind.Stream && type.Kind != Kind.Future)
-                throw new ArgumentException("the type there is no stream and no future");
+            CType type =
+                at < 0 ? all
+                : all != null && at < all.Of.Length ? all.Of[at]
+                : null;
+            if (type == null || type.Kind != Kind.Stream && type.Kind != Kind.Future)
+                Fail.Trap("the type there is no stream and no future");
             End reader = End.Pair(type, null);
             writer = new ComponentStream(tasks, reader.Other);
             return new ComponentStream(tasks, reader);
@@ -134,7 +138,7 @@ namespace PocketWasm
             if (IsClosed)
                 return false;
             if (end.IsFuture && values.Length != 1)
-                throw new ArgumentException("a future has one value");
+                Fail.Trap("a future has one value");
             Copy(
                 new Part
                 {
@@ -169,9 +173,9 @@ namespace PocketWasm
         internal End Give(CType type, Tasks to)
         {
             if (to != tasks)
-                throw new ArgumentException("a stream or future of another store");
-            if (end == null || !end.Is(type, true) || end.State != EndState.Idle)
-                throw new ArgumentException("not a stream or future of the type that the component wants, or not free");
+                Fail.Trap("a stream or future of another store");
+            if (end == null || !end.Is(type, true, tasks) || end.State != EndState.Idle)
+                Fail.Trap("not a stream or future of the type that the component wants, or not free");
             End r = end;
             end = null;
             Leave();

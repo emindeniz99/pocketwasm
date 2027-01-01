@@ -59,8 +59,6 @@ static class Hurt
                     {
                         traps++;
                     }
-                    // It wants arguments.
-                    catch (ArgumentException) { }
                 }
             }
             catch (WasmTrap)
