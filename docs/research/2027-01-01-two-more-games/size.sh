@@ -30,8 +30,10 @@ of() { # NAME LEVEL DEFINES FILE..: zipped bytes. The code of the app stays whol
   out="$(il2cpp "games-$name" "$dll" "@$work/$name.rsp" "$level")"; size_of "$out" | awk '{ print $3 + $4 }'; rm -r "${out:?}"
 }
 mapfile -t host < <(sources "$work/package/Samples~/ScriptGames" | grep -v /Checks.cs)
+# The host as it was before both games, for comparison.
+mkdir "$work/before"; git -C "$project" archive "${BEFORE:-072ff9b2}" unity/Samples/ScriptGames | tar x -C "$work/before"; mapfile -t old < <(sources "$work/before/unity")
 for level in ${LEVELS:-Minimal Experimental}; do
-  a=$(of uses "$level" NONE "$work/Uses.cs"); b=$(of host "$level" NONE "$work/Uses.cs" "${host[@]}"); c=$(of world "$level" WASM_SAMPLE_PHYSICS "$work/Uses.cs" "${host[@]}")
-  echo "$level: the host without physics $((b - a)); with the world in 3D $((c - b)) more, the C# of Unity for physics in it"
+  z=$(of before "$level" NONE "$work/Uses.cs" "${old[@]}"); a=$(of uses "$level" NONE "$work/Uses.cs"); b=$(of host "$level" NONE "$work/Uses.cs" "${host[@]}"); c=$(of world "$level" WASM_SAMPLE_PHYSICS "$work/Uses.cs" "${host[@]}")
+  echo "$level: the host before $((z - a)), now without physics $((b - a)); with the world in 3D $((c - b)) more, the C# of Unity for physics in it"
 done
 for one in topple.js sand.lua; do f="$project/unity/Samples/ScriptGames/Resources/$one.txt"; echo "$one: $(wc -l < "$f") lines, $(wc -c < "$f") bytes, zipped $(gzip -9c "$f" | wc -c)"; done

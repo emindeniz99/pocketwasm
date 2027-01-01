@@ -508,27 +508,27 @@ namespace PocketWasm.Samples.Games
             Form f = Form.Of(s.Form, s.Wide, s.High, s.Deep);
             if (s.Form == SolidForm.Ball)
                 f.Smooth();
-            int n = f.Places.Count / 3;
+            int n = f.Count;
+            Array.Resize(ref f.Sides, f.SideCount);
             Vector3[] places = new Vector3[n],
                 outs = new Vector3[n];
-            var grain = new List<Vector3>(n);
+            var grain = new Vector3[n];
             for (int i = 0; i < n; i++)
             {
                 places[i] = new Vector3(f.Places[i * 3], f.Places[i * 3 + 1], f.Places[i * 3 + 2]);
                 outs[i] = new Vector3(f.Outs[i * 3], f.Outs[i * 3 + 1], f.Outs[i * 3 + 2]);
                 // The fibres of wood go along its longest side.
                 Vector3 p = places[i];
-                grain.Add(
+                grain[i] =
                     s.High >= s.Wide && s.High >= s.Deep ? new Vector3(p.y, p.x + p.z * 0.7f, f.Dark[i])
                     : s.Wide >= s.Deep ? new Vector3(p.x, p.y + p.z * 0.7f, f.Dark[i])
-                    : new Vector3(p.z, p.y + p.x * 0.7f, f.Dark[i])
-                );
+                    : new Vector3(p.z, p.y + p.x * 0.7f, f.Dark[i]);
             }
             mesh = new Mesh
             {
                 vertices = places,
                 normals = outs,
-                triangles = f.Sides.ToArray(),
+                triangles = f.Sides,
             };
             mesh.SetUVs(0, grain);
             return forms[name] = mesh;

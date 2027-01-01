@@ -25,7 +25,7 @@ namespace PocketWasm.Samples.Games
         {
             this.stage = stage;
             stage.Moves = Step;
-            stage.Set3D = knocks.Clear;
+            stage.Set3D = () => knocked = 0;
             stage.Writes3D = Write;
         }
 
@@ -51,15 +51,18 @@ namespace PocketWasm.Samples.Games
         internal float HalfWide = 50,
             HalfHigh = 50;
 
-        readonly List<double> knocks = new List<double>();
+        // One, other, how hard. No List of numbers: that would be machine code of .NET once more.
+        readonly double[] knocks = new double[MostKnocks * 3];
+        int knocked;
 
         internal void Knock(int one, int other, float hard)
         {
-            if (knocks.Count >= MostKnocks * 3)
+            if (knocked == knocks.Length)
                 return;
-            knocks.Add(one);
-            knocks.Add(other);
-            knocks.Add(hard);
+            knocks[knocked] = one;
+            knocks[knocked + 1] = other;
+            knocks[knocked + 2] = hard;
+            knocked += 3;
         }
 
         void Step(float seconds)
@@ -369,15 +372,15 @@ namespace PocketWasm.Samples.Games
         public double[] Knocks(double least = 1)
         {
             int n = 0;
-            for (int i = 0; i < knocks.Count; i += 3)
+            for (int i = 0; i < knocked; i += 3)
                 n += knocks[i + 2] >= least ? 3 : 0;
             var some = new double[n];
             n = 0;
-            for (int i = 0; i < knocks.Count; i += 3)
+            for (int i = 0; i < knocked; i += 3)
                 if (knocks[i + 2] >= least)
                     for (int k = 0; k < 3; k++)
                         some[n++] = knocks[i + k];
-            knocks.Clear();
+            knocked = 0;
             return some;
         }
 

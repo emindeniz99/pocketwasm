@@ -1,16 +1,18 @@
 #if WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
 using System;
-using System.Collections.Generic;
 
 namespace PocketWasm.Samples.Games
 {
     // The forms of solid things as corners and sides, for the picture and for the physics. Each side has corners of its own, so that it is flat. It knows nothing of Unity.
     sealed class Form
     {
-        public readonly List<float> Places = new List<float>(), // x, y, z
-            Outs = new List<float>(), // the direction out of the side
-            Dark = new List<float>(); // what metal a barrel has around it: 1, and 0 elsewhere
-        public readonly List<int> Sides = new List<int>(); // three corners each, to the right around as seen from outside
+        // Lists of my own: List of float and of int would be machine code of .NET once more.
+        public float[] Places = new float[96], // x, y, z
+            Outs = new float[96], // the direction out of the side
+            Dark = new float[32]; // what metal a barrel has around it: 1, and 0 elsewhere
+        public int[] Sides = new int[96]; // three corners each, to the right around as seen from outside
+        public int Count, // corners
+            SideCount; // numbers in Sides
 
         int around = 12;
 
@@ -64,13 +66,20 @@ namespace PocketWasm.Samples.Games
 
         void Corner(float x, float y, float z, float outX, float outY, float outZ, float dark)
         {
-            Places.Add(x);
-            Places.Add(y);
-            Places.Add(z);
-            Outs.Add(outX);
-            Outs.Add(outY);
-            Outs.Add(outZ);
-            Dark.Add(dark);
+            if (Count == Dark.Length)
+            {
+                Array.Resize(ref Places, Count * 6);
+                Array.Resize(ref Outs, Count * 6);
+                Array.Resize(ref Dark, Count * 2);
+            }
+            int at = Count * 3;
+            Places[at] = x;
+            Places[at + 1] = y;
+            Places[at + 2] = z;
+            Outs[at] = outX;
+            Outs[at + 1] = outY;
+            Outs[at + 2] = outZ;
+            Dark[Count++] = dark;
         }
 
         // A flat side of some corners around the middle of the form, which is inside. Their order does not matter: the side looks away from the middle.
@@ -90,15 +99,18 @@ namespace PocketWasm.Samples.Games
                 return;
             bool isIn = x * p[0] + y * p[1] + z * p[2] < 0;
             far = isIn ? -far : far;
-            int first = Places.Count / 3,
+            int first = Count,
                 n = p.Length / 3;
             for (int i = 0; i < p.Length; i += 3)
                 Corner(p[i], p[i + 1], p[i + 2], x / far, y / far, z / far, dark);
             for (int i = 1; i + 1 < n; i++)
             {
-                Sides.Add(first);
-                Sides.Add(first + (isIn ? i + 1 : i));
-                Sides.Add(first + (isIn ? i : i + 1));
+                if (SideCount + 3 > Sides.Length)
+                    Array.Resize(ref Sides, Sides.Length * 2);
+                Sides[SideCount] = first;
+                Sides[SideCount + 1] = first + (isIn ? i + 1 : i);
+                Sides[SideCount + 2] = first + (isIn ? i : i + 1);
+                SideCount += 3;
             }
         }
 
@@ -326,7 +338,7 @@ namespace PocketWasm.Samples.Games
         // A ball has round light, though its sides are flat.
         public void Smooth()
         {
-            for (int i = 0; i < Places.Count; i += 3)
+            for (int i = 0; i < Count * 3; i += 3)
             {
                 float far = (float)
                     Math.Sqrt(Places[i] * Places[i] + Places[i + 1] * Places[i + 1] + Places[i + 2] * Places[i + 2]);

@@ -77,7 +77,7 @@ namespace UnityEngine
     {
         public Vector3[] normals { get; set; }
 
-        public void SetUVs(int channel, List<Vector3> uvs) { }
+        public void SetUVs(int channel, Vector3[] uvs) { }
     }
 
     public partial class Material
