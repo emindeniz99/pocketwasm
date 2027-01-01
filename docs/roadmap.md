@@ -4,14 +4,18 @@ As of 2027-01-01. The order can change, and [an issue](https://github.com/eminde
 
 ## Before 0.1.0
 
-There is no hurry: it comes when it is good.
+There is no day for it and no hurry: it comes when it feels right.
 
 1. **What no later version can bring into an app that players have** is in: [what was looked for](research/2026-12-31-a-second-look-at-later.md). Windows from a server and large collections of scripts ran on real phones. [A question of a plugin whether the app has a function](compiled-plugins.md#one-plugin-for-apps-of-different-ages) has to run on one once.
-2. **The demo is online:** [scripts, also on a server](https://emindeniz99.github.io/pocketwasm/), [games](https://emindeniz99.github.io/pocketwasm/game/) and [an event](https://emindeniz99.github.io/pocketwasm/events/).
-3. **A last look for mistakes that somebody could use,** and the repairs: on the way.
-4. All checks green on GitHub, and the last state on a phone with Android and one with iOS.
-5. Somebody installs it from the public address as a stranger would, in Unity and in .NET.
-6. **0.1.0, for games:** the Unity package, the package for .NET as a file, the script engines. [The steps](versions.md#a-release-step-by-step).
+2. **The website is online,** with [the guides](https://emindeniz99.github.io/pocketwasm/docs/), [scripts to write](https://emindeniz99.github.io/pocketwasm/play/), [games](https://emindeniz99.github.io/pocketwasm/game/) and [an event](https://emindeniz99.github.io/pocketwasm/events/). Next on it: a game that fills the screen of a phone, and two more games, a tower in 3D to knock over and coloured sand to sort.
+3. **The newest versions of all that we use,** where they are old enough to trust.
+
+Then, without hurry:
+
+4. **A last round on real phones,** Android and iOS, and all checks green on GitHub, [the long ones](../.github/workflows/long.yml) too.
+5. **Somebody installs it from the public address as a stranger would,** in Unity and in .NET.
+6. **Somebody who knows nothing of it makes a small event** with the website and the guides alone. Where they get stuck, the guide is wrong and not they.
+7. **0.1.0, for games:** the Unity package, the package for .NET as a file, the script engines. [The steps](versions.md#a-release-step-by-step).
 
 ## 0.2: the same plugins on a server
 
@@ -49,6 +53,8 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 
 ## Later, or when somebody asks
 
+- **More events that are ready,** beside [those of today](../tools/scripts/docs/five-events.md): a season pass, a goal that a team reaches together.
+- **The tower and the sand, prettier and with more levels.**
 - **A debugger for scripts:** stop at a line, look at the values, go on. Not before QuickJS-ng has one itself, [which they work at](https://github.com/quickjs-ng/quickjs/pull/1421): it would be the largest change of ours in an engine of others. Lua has what it takes in its own library. Until then an error names its line and its calls, and [tools/live](../unity/script-games.md) runs a line in the game that plays. A debugger for WebAssembly itself helps nobody who writes scripts.
 - NuGet and OpenUPM: the files fit both already.
 - A look at the code by somebody from outside. [The texts for it](ask-for-a-review.md) are ready.
