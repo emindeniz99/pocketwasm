@@ -1196,7 +1196,15 @@ namespace UnityEngine
             All[key] = text;
         }
 
-        public static void Save() { }
+        // What an app that is ended finds at its next start: the others are in memory alone until Save, or until Unity says goodbye to the app.
+        public static Dictionary<string, string> OnDisk = new Dictionary<string, string>();
+        public static int Saves;
+
+        public static void Save()
+        {
+            OnDisk = new Dictionary<string, string>(All);
+            Saves++;
+        }
     }
 
     public static class Random

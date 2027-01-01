@@ -802,16 +802,19 @@ static class Program
             Seconds(1);
             Touch(At(name + "/" + button));
             var moments = new List<Dictionary<string, string>>();
-            int early = 0;
+            int early = 0,
+                saves = PlayerPrefs.Saves;
             for (int i = 0; i * Time.Step < seconds + 0.5; i++)
             {
                 if (i * Time.Step < seconds && Mine().Split(", ")[1] != "3 1 0 0 0 0 0")
                     early++;
-                moments.Add(new Dictionary<string, string>(PlayerPrefs.All));
+                // Of the disk, where the price and what is owed have to come together.
+                moments.Add(PlayerPrefs.OnDisk);
                 Frames(1);
             }
             Is(button + ", and the app goes on", Mine(), wanted);
             Is(button + ": no news before the movement is over", early, 0);
+            Is(button + ": to the disk with the price, and with the thing", PlayerPrefs.Saves - saves, 2);
             string lost = "";
             // The touch is heard in the frame behind it. An app that ended before has taken nothing.
             for (int i = 1; i < moments.Count; i++)

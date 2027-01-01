@@ -31,7 +31,9 @@ Price, turn and what is owed are kept in one step, before the first `await`. The
 
 The other example events were read for the same mistake. The templates, `offer.ts`, the sample shop and the examples of the pages take and give in one step.
 
-**What is left:** the coins and the text of the script are two keys of `PlayerPrefs`, written one after the other. A process that ends between these two lines loses the price. Unity writes them to the disk together, and a game whose goods cost real money keeps both on its server.
+The coins and the text of the script are two keys of `PlayerPrefs`. `SetString` changes them in memory alone, so the demo calls `PlayerPrefs.Save` once, at the end of a frame in which one changed: both reach the disk in one go, or none does. The script games have one key for each game and nothing to split, and leave the disk to Unity.
+
+**What is left:** Unity writes by itself when the app goes to the background or ends. That is between two frames, as its documentation has it, and nobody tried it on a phone. A game whose goods cost real money keeps them on its server.
 
 ## The others
 

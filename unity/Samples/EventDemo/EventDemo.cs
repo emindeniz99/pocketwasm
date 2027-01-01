@@ -71,6 +71,7 @@ namespace PocketWasm.Samples.Events
         string code, // of the script that runs, or that a new player gets
             before, // the one that ran until then
             values;
+        bool hasChanged; // what the device shall keep
 
         void Awake()
         {
@@ -83,7 +84,11 @@ namespace PocketWasm.Samples.Events
             game = new Garden
             {
                 Loads = key => PlayerPrefs.GetString("event-demo/" + key, ""),
-                Saves = (key, text) => PlayerPrefs.SetString("event-demo/" + key, text),
+                Saves = (key, text) =>
+                {
+                    PlayerPrefs.SetString("event-demo/" + key, text);
+                    hasChanged = true;
+                },
             };
             long.TryParse(game.Loads("skipped"), out game.Skipped);
             screen = new HomeScreen(game, Press);
@@ -109,6 +114,10 @@ namespace PocketWasm.Samples.Events
             now?.Frame(seconds);
             if (now != null && now.IsBroken)
                 GoBack();
+            // Until here it is in memory alone. All that a script did in its call comes to the disk at once: the price, and what the player gets for it.
+            if (hasChanged)
+                PlayerPrefs.Save();
+            hasChanged = false;
             screen.Frame(seconds);
         }
 
