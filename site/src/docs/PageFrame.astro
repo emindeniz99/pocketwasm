@@ -1,0 +1,20 @@
+---
+// A guide has the head, the low sky and the foot of all pages. Between them stand the menu and the page; on a phone two buttons open the menu and the list of what is on the page.
+import MobileTableOfContents from '@astrojs/starlight/components/MobileTableOfContents.astro'
+import Search from '@astrojs/starlight/components/Search.astro'
+import { groups } from '../../guides.mjs'
+import { foot, low } from '../band.mjs'
+import { head } from '../head.mjs'
+import { to } from '../../where.mjs'
+
+const { id, entry } = Astro.locals.starlightRoute, group = groups.find(({ guides }) => guides.some(({ slug }) => `docs/${slug}` === id))?.label
+const [sky, hill] = low({ sun: '92%', who: group ? `Guides \u00b7 ${group}` : 'Guides', title: entry.data.title })
+---
+<Fragment set:html={head(to, 'docs')} />
+<div class="hero inner low"><Fragment set:html={sky} /><div class="find"><Search /></div><Fragment set:html={hill} /></div>
+<div class="paper"><div class="wrap guide">
+  <div class="ways"><button type="button" popovertarget="starlight__sidebar">All guides</button><MobileTableOfContents /></div>
+  <nav class="side" id="starlight__sidebar" popover aria-label="Guides"><p class="shut"><b>All guides</b><button type="button" popovertarget="starlight__sidebar" popovertargetaction="hide">Close</button></p><slot name="sidebar" /></nav>
+  <slot />
+</div></div>
+<Fragment set:html={foot(to)} />

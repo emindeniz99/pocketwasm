@@ -1,6 +1,8 @@
 // A form that changes a script, and the real game that runs it, for any page: the page has elements with data-live, and this finds them. pull is the slider, rule the two choices, script the text, whose parts are low and under for the two numbers, and screen has a picture of the game with the picture of its button above it.
 // What goes to the game is the text on the page, letter for letter. Until the game runs, the pictures follow the form, by the rule of the script.
 // The game stands in a frame, for Unity takes the keys of the whole page that it is in. Its address has /events/ in it, and by that the build knows which of its two demos to show.
+import { fills } from '../../../tools/page/page/full.js'
+
 const all = name => [...document.querySelectorAll(`[data-live="${name}"]`)], one = name => all(name)[0], stage = one('stage'), screen = one('screen'), pull = one('pull'), rules = all('rule'), chip = one('chip')
 const { pictures, coins, full } = stage.dataset, pays = JSON.parse(one('pays').dataset.words), picture = one('game'), button = one('button'), alt = picture.alt, calm = matchMedia('(prefers-reduced-motion: reduce)')
 const say = (name, text) => { for (const e of all(name)) e.textContent = text }, text = () => all('part').map(e => e.textContent).join(''), rule = () => rules.find(e => e.checked).value
@@ -52,7 +54,7 @@ async function begin() {
     await inside.game.ready
     // The scene begins with its own first frame, which closes what was open before it. So the script comes once more, its window flies in, and only then the game takes the place of the picture, where the same window is open.
     for (const wait of [0, 400, 700]) { await new Promise(then => setTimeout(then, wait)); await inside.game.ask({ do: 'script', name: '', code: text() }) }
-    await new Promise(then => setTimeout(then, 500)); game = inside.game; await phone(); stage.dataset.state = 'plays'
+    await new Promise(then => setTimeout(then, 500)); game = inside.game; await phone(); stage.dataset.state = 'plays'; fills(screen, one('full'), one('state'))
   } catch { frame.remove(); stage.dataset.state = 'failed'; say('state', 'The game does not run in this browser.') }
 }
 

@@ -2,6 +2,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { coloured } from './coloured.mjs'
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), read = file => fs.readFileSync(path.join(root, file), 'utf8')
 const find = (file, what, text = read(file)) => { const m = what.exec(text); if (!m) throw new Error(`${file} does not have ${what} any more, and site/src/words.mjs wants it`); return m[1] }
@@ -20,21 +21,10 @@ export const numbers = {
   unity: find('unity/README.md', /For Unity ([\d., and]+ and later)/),
 }
 
-// ---- code, with its colours
-
-const plain = text => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-/** HTML of a piece of code. [[25]] is a value with a mark. */
-export const coloured = code => code.split('\n').map(line => {
-  let out = '', from = 0
-  for (const m of line.matchAll(/(\/\/.*$)|(`[^`]*`|"[^"]*"|'[^']*')|\b(using|public|sealed|partial|class|int|void|string|get|private|set|if|throw|new|const|function|return|try|catch|let|while|true)\b|\b(\d+(?:\.\d+)?)\b|(\[\[.*?\]\])/g)) {
-    const [all, note, text, word, , mark] = m
-    out += plain(line.slice(from, m.index)) + (mark ? `<mark>${plain(mark.slice(2, -2))}</mark>` : `<i class="${note ? 'note' : text ? 'text' : word ? 'word' : 'number'}">${plain(all)}</i>`); from = m.index + all.length
-  }
-  return out + plain(line.slice(from))
-}).join('\n')
+// ---- code
 
 // The games of the sample, each with its picture public/pictures/NAME.avif. A new one in the folder wants a line here.
-const GAMES = { arena: [], board: ['A garden', 'Plants on a board'], towers: ['Towers', 'Beetles on a way between towers'], weather: ['Three in a row', 'Suns, drops and leaves in rows'], quiz: ['Questions', 'An owl asks who has three hearts'], topple: ['A tower to topple', 'A tower of wood and stone falls beside a little tree'], sand: ['Sand to sort', 'Blue sand runs from one jar into another'] }
+const GAMES = { arena: [], topple: ['A tower to topple', 'A tower of wood and stone falls beside a little tree'], sand: ['Sand to sort', 'Blue sand runs from one jar into another'], board: ['A garden', 'Plants on a board'], towers: ['Towers', 'Beetles on a way between towers'], weather: ['Three in a row', 'Suns, drops and leaves in rows'], quiz: ['Questions', 'An owl asks who has three hearts'] }
 const made = fs.readdirSync(path.join(root, 'unity/Samples/ScriptGames/Resources')).map(f => /^(\w+)\.(js|lua)\.txt$/.exec(f)).filter(Boolean).map(([, name, kind]) => ({ name, kind }))
 for (const { name } of made) if (!GAMES[name] || !fs.existsSync(path.join(root, `site/public/pictures/${name}.avif`))) throw new Error(`the game ${name} has no words in site/src/words.mjs, or no picture site/public/pictures/${name}.avif of 540 by 540`)
 const tiles = made.filter(({ name }) => GAMES[name].length).sort((a, b) => Object.keys(GAMES).indexOf(a.name) - Object.keys(GAMES).indexOf(b.name)).map(({ name, kind }) => [name, `${GAMES[name][0]}, in ${kind === 'js' ? 'JavaScript' : 'Lua'}`, GAMES[name][1]])

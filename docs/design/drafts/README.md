@@ -1,13 +1,13 @@
 # How the website got its look
 
-All seven designs that were drawn for the website and the README on 2027-01-01, in the order in which they came, with what was said about each. Number 7 was chosen. AI drew and judged them, and the owner of PocketWasm decided.
+All eight designs that were drawn for the website and the README on 2027-01-01, in the order in which they came, with what was said about each. Number 7 was chosen, and number 8 carries it to the other pages. AI drew and judged them, and the owner of PocketWasm decided.
 
 | | |
 |---|---|
 | ![Pixel letters on a blue sky](first/1-pocket-garden.avif) **1. [Pocket garden](1-pocket-garden)** | ![Black letters on white](first/2-quiet-tool.avif) **2. [Quiet tool](2-quiet-tool)** |
 | ![A dark editor beside the game](first/3-night-studio.avif) **3. [Night studio](3-night-studio)** | ![Round letters over smooth hills](first/4-garden-of-today.avif) **4. [Garden of today](4-garden-of-today)** |
 | ![Form, file and phone in a garden](first/5-garden-improved.avif) **5. [Garden, improved](5-garden-improved)** | ![Black letters on paper, one gold square](first/6-paper-and-gold.avif) **6. [Paper and gold](6-paper-and-gold)** |
-| ![Sky, a green hill, and a script in the middle](first/7-the-mix.avif) **7. [The mix](7-the-mix), chosen** | |
+| ![Sky, a green hill, and a script in the middle](first/7-the-mix.avif) **7. [The mix](7-the-mix), chosen** | ![A headline in the sky, and a form, a script and a phone on one white card](first/8-one-body.avif) **8. [One body for all pages](8-one-body), chosen for the other pages** |
 
 ## What happened
 
@@ -26,6 +26,9 @@ All seven designs that were drawn for the website and the README on 2027-01-01, 
 5. **Number 6 is the second designer's own.** Only the real game is loud, and one gold square flies from the form to the phone.
 6. **Number 7 joins both parents:** the order and the square of 6, the sky and the green of 5. Cream paper and the typeface of 6 were left behind, because we see that look on many pages that AI makes now.
 7. **The owner's remark changed the first screen:** "it looks as if we sent JSON, but what we offer is the script". The drafts 3, 5 and 6 show JSON there. Now it is a small script with a rule, and the real game runs it.
+8. **Number 8 is for the pages behind the front page.** When the site was online, whoever pressed a tab came to another design each time: another head, another width, a dark page for the games, and on a phone the tabs were gone on `/events/`. So all pages got one head and one body: a band of sky with one sentence, the tool on a white card, and the hill with three notes. Only the card differs, and the sun moves on from tab to tab.
+
+[All pages of number 8 side by side](8-one-body/all-1280.avif), and [on a phone](8-one-body/all-390.avif). The real ones differ in a few places: the tab is called "Code" and not "Write", chips and fields have more room, and at night a line says where the card ends.
 
 [All typefaces that were compared for number 7](7-the-mix/letters-compared.avif), and [its moving first screen](7-the-mix/first-screen.avif).
 
@@ -39,6 +42,6 @@ All seven designs that were drawn for the website and the README on 2027-01-01, 
 
 ## Look at them
 
-GitHub shows these pictures inside of this page. A link to one opens a page with *View raw*. Each folder has the whole page as `front-1280.avif`, and **the pages work:** open `index.html` of a folder in a browser, also as narrow as a phone. In 6 and 7 the slider works. Links to other pages lead nowhere.
+GitHub shows these pictures inside of this page. A link to one opens a page with *View raw*. Each folder has the whole page as `front-1280.avif`, and **the pages work:** open `index.html` of a folder in a browser, also as narrow as a phone. In 6 and 7 the slider works. Links to other pages lead nowhere; in 8 the tabs lead from page to page, and it takes its letters and pictures from the folder of 7.
 
 Nothing here is built or shipped, and the numbers in the drafts are those of their day. The typefaces have the SIL Open Font License, and the licences lie beside them. The pictures of the game are from [the demo](https://emindeniz99.github.io/pocketwasm/events/).

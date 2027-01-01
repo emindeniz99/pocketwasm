@@ -22,6 +22,9 @@ static partial class Program
     static string engines;
     static readonly Dictionary<string, WasmFile> files = new Dictionary<string, WasmFile>();
     static ScriptGames game;
+
+    // What the sample names before somebody changes the list in the Inspector.
+    static string[] atFirst;
     static readonly string[] games =
     {
         "arena.js",
@@ -68,6 +71,7 @@ static partial class Program
         {
             g.JavaScript = Engine("quickjs.wasm");
             g.Lua = Engine("lua.wasm");
+            atFirst = g.Games;
             g.Games = first == null ? new string[0] : new[] { first };
         });
         game.Said += (kind, text) => said.Add(kind + ": " + text);
@@ -320,6 +324,19 @@ static partial class Program
     static string Text(string name)
     {
         return Resources.Load<TextAsset>(name).text;
+    }
+
+    // Two new games were in the folder and in no list, so nobody who opened the sample saw them, and each test named them itself.
+    static void Names()
+    {
+        New(null);
+        var there = new List<string>();
+        foreach (string file in Directory.GetFiles("Assets", "*.*.txt"))
+            there.Add(Path.GetFileNameWithoutExtension(file));
+        there.Sort(string.CompareOrdinal);
+        var named = new List<string>(atFirst);
+        named.Sort(string.CompareOrdinal);
+        Is("the sample names each game that it has", string.Join(" ", named), string.Join(" ", there));
     }
 
     static void Change()
@@ -1383,6 +1400,7 @@ static partial class Program
                 foreach (
                     Action test in new Action[]
                     {
+                        Names,
                         Stages,
                         Keeps,
                         Arrivals,
