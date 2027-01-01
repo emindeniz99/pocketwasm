@@ -15,8 +15,10 @@ csc() { # NAME FOLDER OPTIONS
 }
 # The samples Event and Windows use Unity UI, which an editor has as sources, from 6000.0 on with TextMeshPro. UI: another folder Runtime of that package.
 ui="${UI:-$data/Resources/PackageManager/BuiltInPackages/com.unity.ugui/Runtime}"; tmp="$ui/TMP"; [ ! -d "$ui/UGUI" ] || ui="$ui/UGUI"
+# The editors from 6000.0 on have another name for what two bodies do when they touch.
+six=""; ! grep -q PhysicsMaterial "$data/Managed/UnityEngine/UnityEngine.PhysicsModule.dll" || six=";UNITY_6000_0_OR_NEWER"
 for kind in ${KINDS:-editor player}; do
-  d="UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_3_OR_NEWER;${TICKS:-NONE}"; r=("${engine[@]}"); [ "$kind" = player ] && d="$d;ENABLE_IL2CPP${WEB:+;UNITY_WEBGL}" || { d="$d;UNITY_EDITOR"; r=("${editor[@]}"); }
+  d="UNITY_5_3_OR_NEWER;UNITY_2021_3_OR_NEWER;UNITY_2022_3_OR_NEWER$six;${TICKS:-NONE}"; r=("${engine[@]}"); [ "$kind" = player ] && d="$d;ENABLE_IL2CPP${WEB:+;UNITY_WEBGL}" || { d="$d;UNITY_EDITOR"; r=("${editor[@]}"); }
   o="$out/$kind"; mkdir -p "$o"
   csc "$o/PocketWasm.dll" "$package/Runtime" "-define:$d"
   csc "$o/PocketWasm.Unity.dll" "$package/Components" "-define:$d" "${r[@]}" "-r:$o/PocketWasm.dll"
@@ -35,11 +37,11 @@ for kind in ${KINDS:-editor player}; do
       [ -f "$o/Unity.TextMeshPro.dll" ] || csc "$o/Unity.TextMeshPro.dll" "$tmp" "-define:$d" "${r[@]}" "-r:$o/UnityEngine.UI.dll" -unsafe+ -warnaserror- -warn:0
       more+=("-define:WASM_SAMPLE_TMP" "-r:$o/Unity.TextMeshPro.dll")
     fi
-    csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d;WASM_SAMPLE_UI;WASM_SAMPLE_BUNDLES" "${more[@]}" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll" "-r:$o/UnityEngine.UI.dll"
+    csc "$o/Assembly-CSharp.dll" "$package/Samples~" "-define:$d;WASM_SAMPLE_UI;WASM_SAMPLE_BUNDLES;WASM_SAMPLE_PHYSICS" "${more[@]}" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll" "-r:$o/UnityEngine.UI.dll"
   else
     echo "NOT COMPILED: the windows of the samples Event and Windows, for there is no $ui"
   fi
-  # As in a project without the package Unity UI.
-  csc "$o/samples-without-ui.dll" "$package/Samples~" "-define:$d" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll"
+  # As in a project without the package Unity UI. The player lacks Unity's physics too.
+  csc "$o/samples-without-ui.dll" "$package/Samples~" "-define:$d$([ "$kind" = player ] || echo ';WASM_SAMPLE_PHYSICS')" "${r[@]}" "-r:$o/PocketWasm.dll" "-r:$o/PocketWasm.Unity.dll"
 done
 echo "compiled with $(basename "$data"), ${KINDS:-editor and player}, symbols: ${TICKS:-none}"

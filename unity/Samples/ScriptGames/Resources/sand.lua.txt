@@ -1,0 +1,457 @@
+-- Sand: pour it from jar to jar, until each jar has one colour. Tap a jar, and then the one that shall get its upper layer.
+
+local KINDS = 0             -- how many colours. 0: more with each level, and 9 at most
+local EMPTY = 2             -- jars without sand at the beginning
+local LAYERS = 4            -- that fit into a jar. Try 3
+local SPEED = 1             -- of the sand
+local SLOPE = 33            -- how steep a heap is, in degrees. With 0 it is water
+local HEAP = 5              -- how high it piles up below the stream
+local COLORS = { "#c9533b", "#2f6690", "#e9b44c", "#3a9d8f", "#7d5ba6", "#f0e2c0", "#e58fa3", "#7c9440", "#4b4a57" }
+
+stage.view(90, 128, "#eadbc2")
+
+-- A jar from inside, and its sizes. Its middle is 0, 0.
+local WIDE, HIGH, LOW = 10.6, 31, -16.5
+local LAYER, ROOM = HIGH / LAYERS, WIDE * HIGH / LAYERS
+local LIP, GLASS = LOW + HIGH + 2.5, 0.9
+local rise, sink, back = 0.2, 0.3, 0.24         -- seconds: to the other jar, for the heap to lie flat, and home
+
+jars, chosen = {}, nil       -- the things of each jar: whole, sand, all. And the jar that somebody has taken
+local others, streams = {}, {}
+local title, undoButton, jarButton
+
+-- ---- what is in the jars
+
+-- The same numbers for the same level on each phone, so that a level that can be solved can be solved everywhere.
+function deal(level)
+  local kinds = KINDS > 0 and KINDS or math.min(9, 3 + level // 2)
+  kinds = math.min(kinds, #COLORS)
+  math.randomseed(level * 7919 + 17)
+  local grains, all = {}, {}
+  for i = 1, kinds * LAYERS do grains[i] = (i - 1) % kinds + 1 end
+  repeat
+    for i = #grains, 2, -1 do
+      local k = math.random(i)
+      grains[i], grains[k] = grains[k], grains[i]
+    end
+    local isDone = false
+    for jar = 1, kinds do
+      all[jar] = {}
+      for i = 1, LAYERS do all[jar][i] = grains[(jar - 1) * LAYERS + i] end
+      isDone = isDone or isFull(all[jar])
+    end
+  until not isDone
+  for jar = kinds + 1, kinds + EMPTY do
+    all[jar] = {}
+    for i = 1, LAYERS do all[jar][i] = 0 end
+  end
+  return all
+end
+
+-- How high the sand is in a jar, its upper colour, and how many layers of it lie there.
+function top(jar)
+  local high = LAYERS
+  while high > 0 and jar[high] == 0 do high = high - 1 end
+  local color, count = jar[high] or 0, 0
+  while high > count and jar[high - count] == color do count = count + 1 end
+  return high, color, count
+end
+
+function isFull(jar)
+  local high, _, count = top(jar)
+  return high == LAYERS and count == LAYERS
+end
+
+-- How many layers go from one jar into another.
+function fits(from, to)
+  local high, color, count = top(state.jars[from])
+  local toHigh, toColor = top(state.jars[to])
+  if from == to or high == 0 or isFull(state.jars[from]) or toHigh > 0 and toColor ~= color then return 0 end
+  return math.min(count, LAYERS - toHigh), color
+end
+
+function put(from, to, count, color)
+  local high, toHigh = top(state.jars[from]), top(state.jars[to])
+  for i = 0, count - 1 do
+    state.jars[from][high - i] = 0
+    state.jars[to][toHigh + 1 + i] = color
+  end
+end
+
+-- What stays when you change this script. pours: sand that is on its way, so that it goes on.
+function start(level)
+  level = level or tonumber(stage.load("level")) or 1
+  state = { level = level, jars = deal(level), undo = {}, pours = {}, hasMore = false, isOver = false, ends = 0 }
+end
+
+-- ---- the picture
+
+local function home(jar)
+  local count = #state.jars
+  local rows = count > 5 and 2 or 1
+  local row = rows == 2 and jar > (count + 1) // 2 and 2 or 1
+  local first = row == 2 and (count + 1) // 2 or 0
+  local inRow = rows == 1 and count or row == 1 and (count + 1) // 2 or count // 2
+  return (jar - first - (inRow + 1) / 2) * math.min(17, 88 / inRow), rows == 1 and 2 or row == 1 and 27 or -21
+end
+
+-- A form between corners, and a colour for each of them.
+local function form(points, colors, layer, look)
+  local id = stage.add(look or "box", 0, 0, 1, 1)
+  stage.corners(id, points, colors)
+  if layer then stage.layer(id, layer) end
+  others[#others + 1] = id
+  return id
+end
+
+local function strip(left, right, low, high, a, b)
+  return { left, low, right, low, right, high, left, high }, { a, b, b, a }
+end
+
+-- All of it is in front of what was made before, so the sand lies between the back of the glass and its light.
+function makeJar(jar)
+  local x, y = home(jar)
+  local w, low, lip = WIDE / 2 + GLASS, LOW - 1.4, LIP
+  local it = { sand = {}, all = {}, x = x, y = y }
+  local function part(points, colors, look)
+    local id = stage.add(look or "box", x, y, WIDE, HIGH)
+    if points then stage.corners(id, points, colors or {}) end
+    it.all[#it.all + 1] = id
+    if it.whole then stage.join(id, it.whole) end
+    return id
+  end
+  local shade = stage.add("glow", x, y + low + 0.3, WIDE * 1.9, 5, "#6b4423")
+  others[#others + 1] = shade
+  local glass = { -w + 2.4, low, w - 2.4, low, w - 0.6, low + 0.8, w, low + 2.6, w, lip, -w, lip, -w, low + 2.6, -w + 0.6, low + 0.8 }
+  it.whole = part(glass, { "#8fb7b560", "#8fb7b560", "#8fb7b560", "#8fb7b560", "#d9eeee40", "#d9eeee40", "#8fb7b560", "#8fb7b560" })
+  for i = 1, LAYERS do it.sand[i] = part({ 0, 0, 0.01, 0, 0, 0.01 }, nil, "sand") end
+  it.run = part({ 0, 0, 0.01, 0, 0, 0.01 }, nil, "sand")
+  -- Round like a pipe: darker at both sides, with a line of light on the left and a faint one on the right.
+  part(strip(-w, -w + 4.2, low + 1.4, lip, "#4a3a5a66", "#4a3a5a00"))
+  part(strip(w - 5, w, low + 1.4, lip, "#4a3a5a00", "#4a3a5a70"))
+  part(strip(-w + 1.5, -w + 2.8, LOW + 2, lip - 3, "#ffffffc0", "#ffffff50"))
+  part(strip(w - 1.9, w - 1.2, LOW + 5, lip - 8, "#ffffff10", "#ffffff70"))
+  part({ -w + 1, low + 0.3, w - 1, low + 0.3, w - 1.6, low + 1.5, -w + 1.6, low + 1.5 }, { "#ffffff20", "#ffffff20", "#ffffffa0", "#ffffffa0" })
+  part({ -w - 0.9, lip - 0.9, w + 0.9, lip - 0.9, w + 0.9, lip + 0.9, -w - 0.9, lip + 0.9 }, { "#b4d2d4", "#b4d2d4", "#f6fcfc", "#f6fcfc" })
+  jars[jar] = it
+  fill(jar)
+  if isFull(state.jars[jar]) and not isBusy(jar) then cork(jar, true) end
+end
+
+-- Sand on the bed at this height, so much of it. slope: how much higher it lies at one side of the jar, for one that leans. side: 1 for the right.
+local function lying(bed, much, slope, side)
+  local w, high = WIDE / 2, much / WIDE
+  if slope <= 2 * high / WIDE then
+    local more = slope * w * side
+    -- The corners of the floor are round.
+    if bed < LOW + 0.1 and high - math.abs(more) > 1.6 then
+      return { -w + 1.5, bed, w - 1.5, bed, w, bed + 1.5, w, bed + high + more, -w, bed + high - more, -w, bed + 1.5 }
+    end
+    return { -w, bed, w, bed, w, bed + high + more, -w, bed + high - more }
+  end
+  local long = math.sqrt(2 * much / slope)
+  return { side * w, bed, side * w, bed + slope * long, side * (w - long), bed }
+end
+
+-- The sand of a jar as it lies. slope and side for one that leans, less for what has left its upper layer, more for a heap.
+function fill(jar, slope, side, less, heap)
+  local it, sand = jars[jar], state.jars[jar]
+  local at, part = 1, 0
+  while at <= LAYERS and sand[at] ~= 0 do
+    local color, last = sand[at], at
+    while last < LAYERS and sand[last + 1] == color do last = last + 1 end
+    part = part + 1
+    local bed, much, isTop = LOW + (at - 1) * LAYER, (last - at + 1) * ROOM, last == LAYERS or sand[last + 1] == 0
+    if isTop then much = much - (less or 0) end
+    local points
+    if much < 0.05 then
+      points = { 0, 0, 0.01, 0, 0, 0.01 }
+    elseif isTop and heap then
+      local high = much / WIDE
+      local peak, w = math.min(heap, high * 2), WIDE / 2
+      points = { -w, bed, w, bed, w, bed + high - peak / 2, 0, bed + high + peak / 2, -w, bed + high - peak / 2 }
+    else
+      points = lying(bed, much, isTop and slope or 0, side or 1)
+    end
+    stage.corners(it.sand[part], points)
+    stage.paint(it.sand[part], COLORS[color])
+    at = last + 1
+  end
+  for i = part + 1, LAYERS do stage.corners(it.sand[i], { 0, 0, 0.01, 0, 0, 0.01 }) end
+end
+
+function cork(jar, isQuiet)
+  local it = jars[jar]
+  local w = WIDE / 2
+  local id = stage.add("sand", it.x, it.y, WIDE, 5, "#c99a62")
+  stage.corners(id, { -w + 0.6, LIP - 3, w - 0.6, LIP - 3, w + 0.2, LIP + 2.6, -w - 0.2, LIP + 2.6 }, { "#a07040", "#a07040", "#dbae78", "#dbae78" })
+  others[#others + 1] = id
+  it.cork = id
+  if isQuiet then return stage.join(id, it.whole) end
+  stage.move(id, it.x, it.y + 14)
+  stage.move(id, it.x, it.y, 0.45, "bounce")
+  stage.burst(it.x, it.y + LIP, COLORS[state.jars[jar][1]], 14)
+  stage.sound(500, 1100, 0.2)
+end
+
+-- All that is on the screen, from state alone. The host calls it after start and after each change.
+function build()
+  for _, id in ipairs(others) do stage.remove(id) end
+  for _, it in ipairs(jars) do stage.remove(it.whole) end
+  others, jars, streams, chosen = {}, {}, {}, nil
+  form({ -200, -200, 200, -200, 200, 200, -200, 200 }, { "#d8c09a", "#d8c09a", "#f9f1e2", "#f9f1e2" }, -20)
+  form({ -60, -90, -20, -90, 70, 90, 20, 90 }, { "#ffffff00", "#ffffff00", "#ffffff70", "#ffffff70" }, -19)
+  for _, y in ipairs(#state.jars > 5 and { 27, -21 } or { 2 }) do
+    local board = y + LOW - 1.5
+    form({ -200, board - 9, 200, board - 9, 200, board - 3.4, -200, board - 3.4 }, { "#8a5f3a00", "#8a5f3a00", "#8a5f3a70", "#8a5f3a70" }, -18)
+    form({ -200, board - 3.6, 200, board - 3.6, 200, board - 0.6, -200, board - 0.6 }, { "#8c5e37", "#8c5e37", "#bd8757", "#bd8757" }, -17)
+    form({ -200, board - 0.7, 200, board - 0.7, 200, board + 2.2, -200, board + 2.2 }, { "#d09f6e", "#d09f6e", "#e0b588", "#e0b588" }, -17)
+  end
+  title = stage.text("Level " .. state.level, 0, 57, 7, "#6b4a2f")
+  stage.layer(title, 1)      -- behind a jar that pours
+  undoButton = stage.button("Undo", -29, -55, 26, 11, "#a8744a")
+  jarButton = stage.button("One jar more", 0, -55, 28, 11, state.hasMore and "#cdb896" or "#a8744a")
+  local again = stage.button("Again", 29, -55, 26, 11, "#a8744a")
+  for _, id in ipairs({ title, undoButton, jarButton, again }) do others[#others + 1] = id end
+  buttons = { [undoButton] = undo, [jarButton] = more, [again] = function() begin(state.level) end }
+  for jar = 1, #state.jars do makeJar(jar) end
+  for _, pour in ipairs(state.pours) do lift(pour) end
+  if state.isOver and state.ends <= 0 then finish() end
+end
+
+function begin(level)
+  start(level)
+  build()
+end
+
+-- ---- pouring
+
+-- Seconds in which the sand runs.
+function running(pour)
+  return (0.14 + 0.16 * pour.count) / SPEED
+end
+
+-- A jar that got its sand can pour again, while its heap still sinks.
+function isBusy(jar)
+  for _, pour in ipairs(state.pours) do
+    if pour.from == jar or pour.to == jar and pour.time < rise + running(pour) + 0.08 then return true end
+  end
+  return false
+end
+
+-- The jar that pours is above all others.
+function lift(pour)
+  for _, id in ipairs(jars[pour.from].all) do stage.layer(id, 2) end
+  local stream = form({ 0, 0, 0.01, 0, 0, 0.01 }, {}, 1, "sand")
+  stage.paint(stream, COLORS[pour.color])
+  streams[pour.from] = stream
+  stage.paint(jars[pour.from].run, COLORS[pour.color])
+end
+
+local function ease(t)
+  t = math.max(0, math.min(1, t))
+  return t * t * (3 - 2 * t)
+end
+
+-- One frame of it, from its time alone. False: it is over.
+function flow(pour)
+  local from, to = jars[pour.from], jars[pour.to]
+  local long = running(pour)
+  local part = math.max(0, math.min(1, (pour.time - rise) / long))
+  local side = to.x > 0 and 1 or -1                  -- it leans to the right above a jar on the right, so that it stays on the screen
+  local high, _, count = top(state.jars[pour.from])
+  -- The sand that is gone stands in state already. What is still here lies on the bed of its own colour.
+  local stays = pour.stays * ROOM
+  local much = stays + (1 - part) * pour.count * ROOM
+  local bed = LOW + (high - pour.stays) * LAYER
+  local way = LIP - bed
+  -- It has to lean until the sand reaches the lip, and the less there is the more.
+  local slope = 2 * (way - much / WIDE) / WIDE
+  if slope > 2 * much / WIDE / WIDE then slope = way * way / (2 * math.max(much, 1)) end
+  local lean = math.min(88, SLOPE + math.deg(math.atan(slope)))
+  local there = ease(pour.time / rise) * (1 - ease((pour.time - rise - long) / back))
+  lean = lean * there
+  local a = -side * math.rad(lean)
+  local cos, sin = math.cos(a), math.sin(a)
+  local cornerX, cornerY = side * (WIDE / 2 + GLASS), LIP
+  local overX, overY = to.x - side * 0.6, to.y + LIP + 5
+  local x = from.x + (overX - cornerX * cos + cornerY * sin - from.x) * there
+  local y = from.y + (overY - cornerX * sin - cornerY * cos - from.y) * there + 5 * (1 - there) * (pour.time < rise and 1 or 0)
+  stage.move(from.whole, x, y)
+  stage.turn(from.whole, -side * lean)
+
+  -- Its surface: as steep as sand can lie, whatever the jar does.
+  local steep = math.tan(math.rad(math.max(0, lean - SLOPE)))
+  local own = lying(bed, math.max(much, 0.05), steep, side)
+  local index = bands(pour.from) + (pour.stays > 0 and 0 or 1)
+  stage.corners(from.sand[index], much < 0.05 and { 0, 0, 0.01, 0, 0, 0.01 } or own)
+  stage.paint(from.sand[index], COLORS[pour.color])
+
+  -- What runs along the glass to the lip, and falls.
+  local isRunning = part > 0 and part < 1
+  local w, stream = side * WIDE / 2, streams[pour.from]
+  local reach = math.min(LIP, bed + (steep > 2 * much / WIDE / WIDE and math.sqrt(2 * much * steep) or much / WIDE + steep * WIDE / 2))
+  if isRunning then
+    stage.corners(from.run, { w, reach - 3, w, LIP + 0.6, w - side * 1.3, LIP + 0.3, w - side * 2.2, reach - 3 })
+  else
+    stage.corners(from.run, { 0, 0, 0.01, 0, 0, 0.01 })
+  end
+  local arrives = math.max(0, math.min(1, (pour.time - rise - 0.07) / long))
+  local toHigh = top(state.jars[pour.to])
+  local flat = 1 - ease((pour.time - rise - long) / sink)
+  for _, other in ipairs(state.pours) do pour.left = pour.left or other.from == pour.to end
+  if not pour.left then fill(pour.to, 0, 1, (1 - arrives) * pour.count * ROOM, HEAP * flat * math.min(1, arrives * 4)) end
+  if isRunning or arrives > 0 and arrives < 1 then
+    local floorY = to.y + LOW + (toHigh - (1 - arrives) * pour.count) * LAYER + 1
+    local fromY = part < 1 and overY or overY + (floorY - overY) * (pour.time - rise - long) / 0.07
+    local trembles = math.sin(pour.time * 70) * 0.25
+    -- The grains of the picture move with the place of the thing, and the corners stay where they are.
+    local shift = -(pour.time * 90 % 9)
+    stage.move(stream, to.x, shift)
+    stage.corners(stream, { -0.45 + trembles, floorY - shift, 0.55 + trembles, floorY - shift, 0.75, fromY - shift, -0.75, fromY - shift })
+    pour.hiss = (pour.hiss or 0) - 1
+    if pour.hiss <= 0 then
+      pour.hiss = 6
+      stage.sound(5200, 4300, 0.14, "noise")
+      local grain = stage.add("circle", to.x + math.random() - 0.5, floorY + 1, 0.9, 0.9, COLORS[pour.color])
+      stage.move(grain, to.x + (math.random() - 0.5) * WIDE * 0.8, floorY + math.random() * 3, 0.16)
+      stage.remove(grain, 0.3)
+    end
+  else
+    stage.corners(stream, { 0, 0, 0.01, 0, 0, 0.01 })
+  end
+  return pour.time < rise + long + math.max(back, sink)
+end
+
+-- How many colours lie above each other in a jar.
+function bands(jar)
+  local count, sand = 0, state.jars[jar]
+  for i = 1, LAYERS do
+    if sand[i] ~= 0 and sand[i] ~= sand[i - 1] then count = count + 1 end
+  end
+  return count
+end
+
+function frame(seconds)
+  if state.isOver and state.ends > 0 then
+    state.ends = state.ends - seconds
+    if state.ends <= 0 then finish() end
+  end
+  for i = #state.pours, 1, -1 do
+    local pour = state.pours[i]
+    pour.time = pour.time + seconds
+    if not flow(pour) then
+      table.remove(state.pours, i)
+      stage.remove(streams[pour.from])
+      for _, id in ipairs(jars[pour.from].all) do stage.layer(id, 0) end
+      fill(pour.from)
+      if not pour.left then fill(pour.to) end
+      stage.sound(240, 200, 0.06, "square")
+      if isFull(state.jars[pour.to]) then
+        cork(pour.to)
+        check()
+      end
+    end
+  end
+end
+
+function check()
+  for _, jar in ipairs(state.jars) do
+    if top(jar) > 0 and not isFull(jar) then return end
+  end
+  state.isOver, state.ends = true, 0.6      -- seconds for the last cork
+  stage.save("level", tostring(state.level + 1))
+end
+
+-- The jars jump one after the other, and a button comes.
+function finish()
+  for i, it in ipairs(jars) do
+    if it.cork then stage.join(it.cork, it.whole) end
+    stage.move(it.whole, it.x, it.y + 6 + i % 3 * 2)
+    stage.move(it.whole, it.x, it.y, 0.7 + i * 0.08, "bounce")
+    stage.burst(it.x, it.y + LIP, COLORS[(i - 1) % #COLORS + 1], 8)
+  end
+  stage.label(title, "Sorted!")
+  stage.scale(title, 2)
+  stage.scale(title, 1.3, 0.6)
+  for id in pairs(buttons) do stage.remove(id, 0.15) end
+  local go = stage.button("Next level", 0, -55, 50, 13, "#3a9d8f")
+  stage.scale(go, 0)
+  stage.scale(go, 1, 0.5)
+  others[#others + 1] = go
+  buttons = { [go] = function() begin(state.level + 1) end }
+  stage.sound(400, 1300, 0.5)
+end
+
+-- ---- the player
+
+function choose(jar)
+  if chosen then
+    local it = jars[chosen]
+    stage.move(it.whole, it.x, it.y, 0.16, "over")
+  end
+  chosen = jar
+  if not jar then return stage.sound(300, 220, 0.06) end
+  local it = jars[jar]
+  stage.move(it.whole, it.x, it.y + 5, 0.16, "over")
+  stage.sound(420, 560, 0.07)
+end
+
+function pour(from, to, count, color)
+  put(from, to, count, color)
+  -- stays: layers of this colour that do not fit, and lie on below what goes.
+  local high, under, left = top(state.jars[from])
+  state.pours[#state.pours + 1] = { from = from, to = to, count = count, color = color, stays = under == color and left or 0, time = 0 }
+  lift(state.pours[#state.pours])
+  chosen = nil
+end
+
+function undo()
+  local last = state.undo[#state.undo]
+  if not last or isBusy(last[1]) or isBusy(last[2]) then return stage.sound(200, 150, 0.1) end
+  table.remove(state.undo)
+  if chosen then choose(nil) end
+  local from, to, count, color = table.unpack(last)
+  put(to, from, count, color)
+  if jars[to].cork then
+    stage.remove(jars[to].cork, 0.2)
+    jars[to].cork = nil
+  end
+  for _, jar in ipairs({ from, to }) do
+    fill(jar)
+    stage.move(jars[jar].whole, jars[jar].x, jars[jar].y + 3)
+    stage.move(jars[jar].whole, jars[jar].x, jars[jar].y, 0.25, "bounce")
+  end
+  stage.sound(500, 300, 0.12)
+end
+
+-- Help for who is stuck, once in a level.
+function more()
+  if state.hasMore or #state.pours > 0 then return stage.sound(200, 150, 0.1) end
+  state.hasMore = true
+  local jar = {}
+  for i = 1, LAYERS do jar[i] = 0 end
+  state.jars[#state.jars + 1] = jar
+  stage.sound(300, 900, 0.2)
+  build()
+end
+
+function touch(what, x, y, thing)
+  if what == "press" and buttons[thing] then return buttons[thing]() end
+  if what ~= "down" or state.isOver then return end
+  local jar
+  for i, it in ipairs(jars) do
+    if math.abs(x - it.x) < 8 and math.abs(y - it.y) < 24 and (not jar or math.abs(x - it.x) < math.abs(x - jars[jar].x)) then jar = i end
+  end
+  if not jar then return chosen and choose(nil) end
+  if isBusy(jar) then return end
+  local count, color = 0, 0
+  if chosen then count, color = fits(chosen, jar) end
+  if count > 0 then
+    state.undo[#state.undo + 1] = { chosen, jar, count, color }
+    return pour(chosen, jar, count, color)
+  end
+  if jar == chosen then return choose(nil) end
+  if top(state.jars[jar]) == 0 or isFull(state.jars[jar]) then return stage.sound(200, 150, 0.1) end
+  choose(jar)
+end

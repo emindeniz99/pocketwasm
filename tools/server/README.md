@@ -32,7 +32,7 @@ pnpm --dir samples/server/worker install --frozen-lockfile
 node tools/server/test/test.mjs out/server
 ```
 
-It plays 110 cases of [cases.mjs](test/cases.mjs) in .NET and in the Worker, and each has to give the same bytes: numbers at their edges, dates, emoji, loops without an end, too much memory, mistakes with their lines, events. Then it tries what a public address needs.
+It plays 110 cases of [cases.mjs](test/cases.mjs) in .NET and in the Worker, and each has to give the same bytes: numbers at their edges, dates, emoji, loops without an end, too much memory, mistakes with their lines, events. Then it tries what a public address needs, also with events that work where no step of their script is: [hidden.mjs](test/hidden.mjs). `node tools/server/test/hidden.mjs out/server/net 20000000` plays those in .NET alone, in half a minute, and says how long each took.
 
 - `--page FOLDER`: the page too, made with `node tools/page/build.mjs -o FOLDER --server http://127.0.0.1:8787`. Its engine plays the same cases, and its button is pressed. Needs Playwright.
 - `--worker https://ADDRESS`: a Worker that is published already, in some minutes.

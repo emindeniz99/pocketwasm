@@ -171,7 +171,7 @@ async function play(name, address, isReal, options = {}) {
       await page.waitForSelector(e.words, { timeout: 60000 })
       // Monaco draws only the words that are to be seen, all in their order.
       const words = (await seen(page, 'words')).map(w => w.replace(/^ƒ|\(method\).*/g, '').trim())
-      ok(its_ + `${file}: stage. shows what a stage can do, and nothing else`, words.slice(0, 6).join() === 'add,burst,button,chase,count,drag', words)
+      ok(its_ + `${file}: stage. shows what a stage can do, and nothing else`, words.slice(0, 6).join() === 'add,burst,button,chase,corners,count', words)
       await type(page, 'mo'); await until(page, 'move is chosen', `s => /move/.test(document.querySelector(s)?.textContent)`, e.chosen)
       if (kind === 'plain' || !isPhone) { await until(page, 'the description of move', `s => /Goes there in so many seconds/.test(document.querySelector(s)?.textContent)`, e.says); ok(its_ + `${file}: and what it does`, (await page.locator('.cm-completionInfo, .suggest-details').first().innerText()).replace(/\s+/g, ' ').includes(call), await page.locator('.cm-completionInfo, .suggest-details').first().innerText()) }
       // For 75 ms after its words come, the plain editor takes Enter for a new line, so that nobody takes a word by mistake. No person is as fast as this test.
@@ -209,7 +209,7 @@ async function play(name, address, isReal, options = {}) {
     await tab('towers.js'); ok(its_ + 'a text stays with its game', (await read()).includes('\n// ' + kind + '\n'), (await read()).slice(0, 400))
   }
   const late = [...new Set(asked.filter(f => /editor\//.test(f)).map(f => path.basename(f).replace(/-\w{8}\.ttf/, '.ttf')))].sort().join()
-  ok('all is from the folder', late === 'codicon.ttf,editor.css,game.css,games.js,knows.js,monaco-worker.js,monaco.css,monaco.js,stage.d.lua,stage.d.ts,state.d.lua,state.d.ts,writer.js', late)
+  ok('all is from the folder', late === 'codicon.ttf,editor.css,game.css,games.js,knows.js,monaco-worker.js,monaco.css,monaco.js,stage.d.lua,stage.d.ts,state.d.lua,state.d.ts,world.d.lua,world.d.ts,writer.js', late)
 
   // The choice stays, and the way back is there.
   await page.reload(); await page.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); ok('the choice stays', await page.isChecked('.choice input'), 'not chosen'); await page.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); await says('arena.js begins')

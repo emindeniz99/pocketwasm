@@ -7,11 +7,13 @@
     <AssemblyName>games</AssemblyName>
     <InvariantGlobalization>true</InvariantGlobalization>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
-    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;WASM_GUESTS;DEVELOPMENT_BUILD</DefineConstants>
+    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;WASM_GUESTS;WASM_SAMPLE_PHYSICS;DEVELOPMENT_BUILD</DefineConstants>
     <NoWarn>$(NoWarn);0649;0067;0414;0618</NoWarn>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="*.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Guests/*.cs;../../unity/Components/*.cs;../../unity/Check/UnityStub.cs;../../unity/Samples/ScriptGames/*.cs" />
+    <Compile Include="*.cs;../../src/PocketWasm/*.cs;../../src/PocketWasm.Guests/*.cs;../../unity/Components/*.cs;../../unity/Check/UnityStub.cs;../../unity/Check/PhysicsStub.cs;../../unity/Samples/ScriptGames/*.cs" />
+    <!-- In the place of Unity's physics, for the games in 3D: Falls.cs. Only this test has it. -->
+    <PackageReference Include="Jitter2" Version="2.15.1" />
     <ProjectReference Include="../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

@@ -39,7 +39,7 @@ static partial class Exports
         {
             return "!" + e.Kind + ": " + e.Message;
         }
-        return Player.Play(JsonNode.Parse(plan), game => new JzScript(module, game, Limits(fuel, bytes)));
+        return Player.Play(JsonNode.Parse(plan), (game, _) => new JzScript(module, game, Limits(fuel, bytes)));
     }
 
     /// <summary>Begins a script with the limits of the game. waits: the functions, with a space behind each, for which it can stand still.</summary>

@@ -12,7 +12,8 @@ namespace PocketWasm.Samples.Games
             Layer,
             Color,
             FlashColor,
-            Chases;
+            Chases,
+            Whole; // the thing with which it goes along, or 0
         public string Look = "", // the name of a picture. A text has none
             Words = "",
             Group = "",
@@ -28,7 +29,10 @@ namespace PocketWasm.Samples.Games
             FlashTime,
             Speed, // of chasing, steering and a path
             SpeedX, // of a spark
-            SpeedY;
+            SpeedY,
+            PartX, // where it is on the thing with which it goes
+            PartY,
+            PartAngle;
         public bool IsButton,
             CanDrag,
             IsHeld, // by the finger
@@ -37,7 +41,10 @@ namespace PocketWasm.Samples.Games
             IsLeaving, // it goes, and no script finds it any more
             IsGone,
             HasChanged = true;
-        public float[] Path; // x, y, x, y
+        public float[] Path, // x, y, x, y
+            Corners, // the same around its place, in the place of a picture
+            Alphas; // of each corner, with its colour in Colors. Null: all have that of the thing
+        public int[] Colors;
         public int PathAt;
         public Tween MoveX,
             MoveY,
@@ -76,6 +83,9 @@ namespace PocketWasm.Samples.Games
             t.Turns = Turns?.Copy();
             t.Fades = Fades?.Copy();
             t.Counts = Counts?.Copy();
+            t.Corners = (float[])Corners?.Clone();
+            t.Colors = (int[])Colors?.Clone();
+            t.Alphas = (float[])Alphas?.Clone();
             t.Body = null;
             t.HasChanged = true;
             return t;
@@ -90,6 +100,7 @@ namespace PocketWasm.Samples.Games
             Pace = 1,
             Shake,
             ShakeTime;
+        public Space Space = new Space(); // what is in 3D
         public int Back = 0x1b2030,
             Last, // the number of the newest thing
             lastRank;
@@ -144,10 +155,13 @@ namespace PocketWasm.Samples.Games
             var w = (World)MemberwiseClone();
             w.Things = new List<Thing>(Things.Count);
             w.Pictures = new Dictionary<string, string[]>(Pictures);
+            w.Space = Space.Copy(actors);
             foreach (Thing t in Things)
             {
                 // Sparks are not worth it.
-                if (t.IsGone || t.IsOurs || t.IsLeaving || actors && t.Group.Length == 0)
+                if (t.IsGone || t.IsOurs || t.IsLeaving)
+                    continue;
+                if (actors && (t.Whole == 0 ? t : Find(t.Whole))?.Group.Length == 0)
                     continue;
                 Thing copy = t.Copy();
                 copy.IsHeld = false;
@@ -212,6 +226,16 @@ namespace PocketWasm.Samples.Games
             throw new ArgumentException(
                 "no colour \"" + color + "\": one of " + string.Join(", ", names) + ", or \"#ff8800\""
             );
+        }
+
+        /// <summary>The same with two digits more for how much one sees of it: "#ffffff80" is half a white.</summary>
+        public static int Of(string color, out float alpha)
+        {
+            alpha = 1;
+            if (color == null || color.Length != 9)
+                return Of(color);
+            alpha = (Of("#0000" + color.Substring(7)) & 255) / 255f;
+            return Of(color.Substring(0, 7));
         }
 
         /// <summary>Of a letter in a picture, or -1 for a hole. A capital letter is the darker one.</summary>

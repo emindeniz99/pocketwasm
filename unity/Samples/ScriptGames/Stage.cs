@@ -43,9 +43,19 @@ namespace PocketWasm.Samples.Games
                         Bodies.Add(old.Body);
                     old.Body = null;
                 }
+            foreach (Solid old in World.Space.Solids)
+                if (old.Body != null)
+                {
+                    if (!old.IsGone && next.Space.Find(old.Id) is Solid now && now.Body == null)
+                        now.Body = old.Body;
+                    else
+                        Bodies3D.Add(old.Body);
+                    old.Body = null;
+                }
             World = next;
             foreach (Thing t in next.Things)
                 t.HasChanged = true;
+            Set3D?.Invoke();
             // The finger holds nothing any more.
             held = ring = knob = 0;
             StickX = StickY = 0;
@@ -67,6 +77,11 @@ namespace PocketWasm.Samples.Games
 
         /// <summary>Pitch, last pitch, seconds.</summary>
         internal Action<float, float, float, Tone> Plays;
+
+        /// <summary>The world in 3D: lets it go on by so many seconds, and forgets what it heard of another moment.</summary>
+        internal Action<float> Moves;
+        internal Action Set3D;
+        internal Action<StringBuilder> Writes3D;
         int sounds,
             looks;
 
@@ -105,7 +120,7 @@ namespace PocketWasm.Samples.Games
                 t.HasChanged = true;
         }
 
-        /// <summary>Adds a thing and gives its number. look: circle, box, ring, triangle, diamond, star, glow, or a picture of yours. Without a height it is as high as wide. A picture of yours in white keeps its colours.</summary>
+        /// <summary>Adds a thing and gives its number. look: circle, box, ring, triangle, diamond, star, glow, sand, or a picture of yours. Without a height it is as high as wide. A picture of yours in white keeps its colours.</summary>
         public int Add(string look, double x, double y, double width, double height = 0, string color = "white")
         {
             if (Array.IndexOf(Shapes, look) < 0 && !World.Pictures.ContainsKey(look))
@@ -115,7 +130,17 @@ namespace PocketWasm.Samples.Games
             return New(look, x, y, width, height == 0 ? width : height, color).Id;
         }
 
-        internal static readonly string[] Shapes = { "circle", "box", "ring", "triangle", "diamond", "star", "glow" };
+        internal static readonly string[] Shapes =
+        {
+            "circle",
+            "box",
+            "ring",
+            "triangle",
+            "diamond",
+            "star",
+            "glow",
+            "sand", // a box full of grains
+        };
 
         /// <summary>A text around this place. size: how high its letters are.</summary>
         public int Text(string words, double x, double y, double size, string color = "white")
@@ -134,6 +159,97 @@ namespace PocketWasm.Samples.Games
             t.Layer = 3;
             t.IsButton = true;
             return t.Id;
+        }
+
+        /// <summary>Gives a thing these corners in the place of its outline: [x, y, x, y] around its place, one after the other without a dent, 3 to 32 of them. With a colour for each corner they run into each other, and "#ffffff80" is half to be seen. Sand in a jar, light on glass, a hill. Call it again to change them.</summary>
+        public void Corners(int thing, double[] points, string[] colors = null)
+        {
+            int n = points.Length / 2;
+            if (n < 3 || n > 32 || points.Length % 2 != 0)
+                throw new ArgumentException("corners are two numbers for each, and 3 to 32 corners");
+            bool hasColors = colors != null && colors.Length > 0;
+            if (hasColors && colors.Length != n)
+                throw new ArgumentException("one colour for each corner: " + n + ", and not " + colors.Length);
+            if (!(Find(thing) is Thing t))
+                return;
+            // A game changes them in each frame, so the lists stay. A moment that is kept has its own.
+            if (t.Corners?.Length != points.Length)
+                t.Corners = new float[points.Length];
+            for (int i = 0; i < points.Length; i++)
+                t.Corners[i] = Number(points[i]);
+            if (!hasColors)
+                t.Colors = null;
+            else if (t.Colors?.Length != n)
+            {
+                t.Colors = new int[n];
+                t.Alphas = new float[n];
+            }
+            for (int i = 0; hasColors && i < n; i++)
+                t.Colors[i] = Colors.Of(colors[i], out t.Alphas[i]);
+            t.HasChanged = true;
+        }
+
+        /// <summary>Lets a thing go along with another one, as it lies now: when that one moves, turns or gets smaller, so does this. When it goes, this one goes too. 0 lets it loose.</summary>
+        public void Join(int thing, int to)
+        {
+            if (!(Find(thing) is Thing t))
+                return;
+            t.Whole = 0;
+            if (!(Find(to) is Thing w) || w == t)
+                return;
+            if (w.Whole != 0 || World.Things.Exists(one => one.Whole == thing))
+                throw new InvalidOperationException("what goes along with a thing has nothing that goes along with it");
+            double angle = -w.Angle * Math.PI / 180,
+                x = t.X - w.X,
+                y = t.Y - w.Y;
+            t.StopMoving();
+            t.Whole = to;
+            t.PartX = (float)(x * Math.Cos(angle) - y * Math.Sin(angle));
+            t.PartY = (float)(x * Math.Sin(angle) + y * Math.Cos(angle));
+            t.PartAngle = t.Angle - w.Angle;
+        }
+
+        // To find a thing takes some steps, and the parts of one stand beside each other.
+        internal void GoAlong()
+        {
+            Thing w = null;
+            int at = 0;
+            float cos = 1,
+                sin = 0;
+            List<Thing> all = World.Things;
+            foreach (Thing t in all)
+            {
+                if (t.Whole == 0 || t.IsGone)
+                    continue;
+                if (w == null || w.Id != t.Whole)
+                {
+                    at = 0;
+                    for (int to = all.Count; at < to; )
+                    {
+                        int half = (at + to) / 2;
+                        if (all[half].Id < t.Whole)
+                            at = half + 1;
+                        else
+                            to = half;
+                    }
+                    w = at < all.Count && all[at].Id == t.Whole ? all[at] : null;
+                    cos = w == null ? 1 : (float)Math.Cos(w.Angle * Math.PI / 180);
+                    sin = w == null ? 0 : (float)Math.Sin(w.Angle * Math.PI / 180);
+                }
+                if (w == null || w.IsGone)
+                {
+                    t.IsGone = true;
+                    continue;
+                }
+                float x = w.X + (t.PartX * cos - t.PartY * sin) * w.Scale,
+                    y = w.Y + (t.PartX * sin + t.PartY * cos) * w.Scale;
+                t.IsLeaving |= w.IsLeaving;
+                t.HasChanged |= x != t.X || y != t.Y || w.Scale != t.Scale || w.Angle + t.PartAngle != t.Angle;
+                t.X = x;
+                t.Y = y;
+                t.Scale = w.Scale;
+                t.Angle = w.Angle + t.PartAngle;
+            }
         }
 
         /// <summary>Takes a thing away. With seconds it gets smaller until it is gone, and no script finds it meanwhile.</summary>
@@ -353,6 +469,12 @@ namespace PocketWasm.Samples.Games
             return Find(thing) is Thing t ? new double[] { t.X, t.Y } : new double[0];
         }
 
+        /// <summary>Where the finger is, [x, y], or an empty list when it is not on the screen.</summary>
+        public double[] Finger()
+        {
+            return isDown ? new double[] { fingerX, fingerY } : new double[0];
+        }
+
         /// <summary>All pairs of two groups that touch now, in one list: [first, second, first, second].</summary>
         public int[] Hits(string first, string second)
         {
@@ -566,10 +688,12 @@ namespace PocketWasm.Samples.Games
             all.RemoveRange(left, all.Count - left);
             if (game > 0)
                 KeepApart(game);
+            Moves?.Invoke(game);
         }
 
         /// <summary>What StageView made for things that are gone.</summary>
-        internal readonly List<object> Bodies = new List<object>();
+        internal readonly List<object> Bodies = new List<object>(),
+            Bodies3D = new List<object>();
 
         void Step(Thing t, float seconds)
         {
@@ -713,13 +837,17 @@ namespace PocketWasm.Samples.Games
             ring,
             knob;
         float fromX,
-            fromY;
+            fromY,
+            fingerX,
+            fingerY;
         bool isDown;
 
         /// <summary>The finger, in each frame: whether it is on the screen, and where.</summary>
         internal void Finger(bool down, float x, float y)
         {
             Thing t = Find(held);
+            fingerX = x;
+            fingerY = y;
             if (down && !isDown)
             {
                 isDown = true;
@@ -840,6 +968,12 @@ namespace PocketWasm.Samples.Games
                     b.Append(",\"angle\":").Append(Json.Of(t.Angle));
                 if (t.Alpha != 1)
                     b.Append(",\"alpha\":").Append(Json.Of(t.Alpha));
+                if (t.Corners != null)
+                    b.Append(",\"corners\":").Append(Json.Of(t.Corners)).Append(",\"scale\":").Append(Json.Of(t.Scale));
+                if (t.Corners != null && t.Colors != null)
+                    b.Append(",\"colors\":").Append(Json.Of(Array.ConvertAll(t.Colors, Colors.Text)));
+                if (t.Corners != null && t.Colors != null)
+                    b.Append(",\"alphas\":").Append(Json.Of(t.Alphas));
                 if (t.IsButton)
                     b.Append(",\"button\":true");
                 if (t.IsOurs)
@@ -854,7 +988,10 @@ namespace PocketWasm.Samples.Games
                 b.Append(comma).Append(Json.Of(one.Key)).Append(':').Append(Json.Of(one.Value));
                 comma = ",";
             }
-            return b.Append("}}").ToString();
+            b.Append('}');
+            if (World.Space.IsOn)
+                Writes3D?.Invoke(b);
+            return b.Append('}').ToString();
         }
     }
 }

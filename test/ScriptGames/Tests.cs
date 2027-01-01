@@ -15,14 +15,23 @@ using UnityEngine;
 using UnityEngine.Networking;
 using Debug = UnityEngine.Debug;
 
-static class Program
+static partial class Program
 {
     static int bad,
         good;
     static string engines;
     static readonly Dictionary<string, WasmFile> files = new Dictionary<string, WasmFile>();
     static ScriptGames game;
-    static readonly string[] games = { "arena.js", "board.lua", "towers.js", "weather.lua", "quiz.js" };
+    static readonly string[] games =
+    {
+        "arena.js",
+        "board.lua",
+        "towers.js",
+        "weather.lua",
+        "quiz.js",
+        "topple.js",
+        "sand.lua",
+    };
     static readonly List<string> said = new List<string>();
 
     static void Is(string what, object got, object wanted)
@@ -53,6 +62,7 @@ static class Program
         Scene.Clear();
         said.Clear();
         PlayerPrefs.All.Clear();
+        Physics.Outside = new Falls();
         Time.Step = 1f / 60;
         game = new GameObject().AddComponent<ScriptGames>(g =>
         {
@@ -1207,6 +1217,8 @@ static class Program
                 Run("state.wave = 9; state.hp = 999; nextWave()");
             if (name == "towers.js")
                 Run("state.gold = 999; for (const i in spots) buildAt(Number(i)); state.wave = 5");
+            if (name == "sand.lua")
+                Run("begin(20)");
             Frames(300);
             long calls = Calls(out _, out _),
                 most = 0,
@@ -1225,6 +1237,10 @@ static class Program
                         ? "(function() local m = "
                             + AnyMove
                             + " local x, y = placeOf(m[1]) local a, b = placeOf(m[2]) return { x, y, a, b } end)()"
+                    : name == "topple.js"
+                        ? "(() => { if (state.balls < 1 || state.end) { start(2 + state.level % 7); build() } const ids = Object.keys(state.blocks), [x, y, z] = world.place(Number(ids[ids.length >> 1])), at = world.seen(x, y, z); return [...at, ...at] })()"
+                    : name == "sand.lua"
+                        ? "(function() if state.isOver or #state.undo > 12 then begin(20) end for a = 1, #jars do for b = 1, #jars do if not isBusy(a) and not isBusy(b) and fits(a, b) > 0 then choose(a) return { jars[b].x, jars[b].y, jars[b].x, jars[b].y } end end end end)()"
                     : name == "quiz.js" ? "[...stage.place(buttons[0]), ...stage.place(buttons[0])]"
                     : "";
                 if (finger.Length > 0 && Run(finger) is string at && at[0] == '[' && at.Length > 2)
@@ -1355,6 +1371,7 @@ static class Program
         engines = Path.GetFullPath(engines);
         foreach (string file in Directory.GetFiles(a[1]))
             File.Copy(file, Path.Combine(folder, "Assets", Path.GetFileName(file)));
+        File.Copy(Path.Combine(a[1], "../../../script-games.md"), Path.Combine(folder, "Assets", "guide.txt"));
         Directory.SetCurrentDirectory(folder);
         try
         {
@@ -1380,6 +1397,14 @@ static class Program
                         Towers,
                         Weather,
                         Quiz,
+                        Corners,
+                        Solids,
+                        SolidsStay,
+                        Guide,
+                        Topple,
+                        ToppleLevels,
+                        Sand,
+                        SandLevels,
                     }
                 )
                     try

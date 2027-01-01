@@ -4,6 +4,7 @@
 2. What does not go into the public repository, by the list "exclude" in scripts/split-repo/split.config.json of the repository around this project: no file that goes may name one of those. Only where that file is.
 3. A guide that gives a program files says which tick of Unity it needs: Tiny has none, and nobody finds that out before the first file is opened.
 4. Links and names that lead out of the project, such as ../../AGENTS.md, and words about the sessions of the agents that made it, which nobody outside can follow. Only PLAN.md may, which stays.
+5. A moving picture as AVIF has 8 bits. With 4:4:4 and 10 Safari showed a black box, on iPhones and an iPad, and no browser on a computer says so.
 """
 import json
 import os
@@ -75,6 +76,11 @@ for f in files:
                 bad.append(at + "a link to nothing: " + target)
             elif anchor and to.endswith(".md") and anchor not in slugs(to):
                 bad.append(at + "no such heading: " + target)
+for f in subprocess.run(["git", "ls-files", "--cached", "--others", "--exclude-standard", "*.avif"], capture_output=True, text=True, check=True).stdout.split("\n"):
+    head = open(f, "rb").read(4096) if f and os.path.exists(f) else b""
+    # Behind "av1C" stand the version, the level and a byte of marks, whose second one means more than 8 bits.
+    if b"avis" in head[:48] and head[head.index(b"av1C") + 6] & 0x40:
+        bad.append(f + ": a moving AVIF with more than 8 bits, which Safari can show as a black box: -pix_fmt yuv444p")
 for b in bad:
     print(b)
 print("%d links in %d files, %d wrong" % (links, len(files), len(bad)))

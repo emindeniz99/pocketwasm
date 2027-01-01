@@ -107,9 +107,14 @@ static partial class Program
             var module = new Module(file);
             r["lines"] = Player.Play(
                 tests,
-                game => new JzScript(module, game, limits) { TimersWaiting = 200 },
+                (game, steps) =>
+                    new JzScript(module, game, new Limits { Fuel = steps, Bytes = limits.Bytes })
+                    {
+                        TimersWaiting = 200,
+                    },
                 all,
-                MostText
+                MostText,
+                limits.Fuel
             );
         }
         catch (WasmTrap e)
