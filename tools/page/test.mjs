@@ -272,7 +272,12 @@ if (kind !== 'firefox') { // The page goes on a little when the list of Monaco i
   const line = page.locator('.view-line', { hasText: /^\s*game\.$/ }).first(), apart = async () => { const at = await line.boundingBox(), list = await page.locator('.suggest-widget.visible').boundingBox(); return Math.round(list.y > at.y ? list.y - at.y - at.height : at.y - list.y - list.height) }
   const before = await apart(); await page.evaluate(() => scrollBy(0, 11)); await page.waitForTimeout(400); const after = await apart()
   is('the list of Monaco stays at its line when the page goes on', after === before && await page.evaluate(() => scrollY) >= 11, [before, after])
-  await page.evaluate(() => { isSafari = true; scrollBy(0, 9) }); await page.waitForTimeout(400)
+  // Monaco looks for room with the place of the line in the whole page. So with the line at the upper edge of a page that is far down it finds none below, and puts the list above, where it does not fit either.
+  await page.keyboard.press('Escape'); await page.waitForSelector(words, { state: 'hidden' }); await page.keyboard.press('Backspace'); await page.waitForFunction(() => window.bare = [...document.querySelectorAll('.view-line')].find(l => /^\s*game$/.test(l.textContent))); await page.waitForTimeout(300)
+  await page.evaluate(() => scrollBy(0, bare.getBoundingClientRect().top - 12)); await page.waitForTimeout(300)
+  await page.keyboard.type('.'); await page.waitForSelector(words); await page.waitForTimeout(400); const at = await line.boundingBox(), list = await page.locator('.suggest-widget.visible').boundingBox()
+  is('nor does it lie over a line at the upper edge', at.y < 40 && list.y >= at.y + at.height - 2 && list.y + list.height <= 664, JSON.stringify([at, list]))
+  await page.evaluate(() => { isSafari = true; scrollBy(0, -9) }); await page.waitForTimeout(400)
   const [margin, scrolled] = await page.evaluate(() => [document.documentElement.style.getPropertyValue('--behind'), scrollY]); is('and what Safari says late counts', margin === scrolled + 'px', [margin, scrolled]); await page.context().close()
 }
 { // The policy of the page with the games: no script but those of this server, no code out of a text, and no other server.

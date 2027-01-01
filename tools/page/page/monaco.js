@@ -38,6 +38,17 @@ export function monaco(parent, label, changed, ask, language) {
     lineNumbersMinChars: 3, folding: false, glyphMargin: false, stickyScroll: { enabled: false }, wordBasedSuggestions: 'off', overviewRulerLanes: 0, scrollbar: { alwaysConsumeMouseWheel: false }, unicodeHighlight: { ambiguousCharacters: false },
   })
 
+  // Monaco looks for room below a line with the place of the line in the whole page. Far down in a page it finds none, and puts the list above, where it lies over the line when there is no room either. Then it goes below.
+  let lists, over
+  const watch = new MutationObserver(() => {
+    const list = lists.querySelector('.suggest-widget.visible')?.getBoundingClientRect(), at = view.getScrolledVisiblePosition(view.getPosition()), was = over; over = 0
+    if (list && at) { const line = host.getBoundingClientRect().top + at.top, top = list.top - was; if (top < line + at.height && top + list.height > line) over = Math.ceil(line + at.height - top) }
+    if (over !== was) lists.style.setProperty('--over', over + 'px')
+  })
+  // Another text gets another view inside, with lists of its own, and an editor at its end has none.
+  const look = () => { watch.disconnect(); over = 0; lists = host.querySelector('.overflowingContentWidgets'); if (lists) watch.observe(lists, { attributes: true, childList: true, subtree: true }) }
+  look(); view.onDidChangeModel(look)
+
   const job = (model, position, help) => ({ help, script: model.getValue(), pos: model.getOffsetAt(position) }), split = (text = '') => { const [how, ...says] = text.split('\n'); return [how, says.join('\n')] }
   const providers = [
     languages.registerCompletionItemProvider(all, {
