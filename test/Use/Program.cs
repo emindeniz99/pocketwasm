@@ -180,7 +180,8 @@ static class Program
         byte[] state = one.Save();
         Check(state.Length < 300, "zeros take no room: " + state.Length + " bytes for 3 pages");
 
-        // A phone has to have room for the state once, and not three to five times, as an array that grows takes.
+#if NET
+        // A phone has to have room for the state once, and not three to five times, as an array that grows takes. Only .NET can say it: il2cpp ends the process when somebody asks.
         var full = new Instance(module);
         full.Call("grow", 2);
         for (int i = 0; i < 190000; i += 4)
@@ -190,6 +191,7 @@ static class Program
         int length = full.Save().Length;
         asked = GC.GetAllocatedBytesForCurrentThread() - asked;
         Check(length >= 190000 && asked < length + 10000, "a state of " + length + " bytes asked for " + asked);
+#endif
 
 #if !WASM_NO_MEMORIES
         // Three memories: the first one, one with addresses of 64 bits, one whose size is no whole number of words. put(k, x) writes x at 5 in each.
