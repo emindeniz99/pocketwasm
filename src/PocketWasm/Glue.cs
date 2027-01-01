@@ -111,6 +111,9 @@ namespace PocketWasm
                     Store(s.At(0x20, at).At(0x20, i), f.Params[i], i);
                 // A trap goes through the module, and nothing in it can catch that.
                 s.Code("#\0A").S(k).Code("\u0010\0\u0004@\0\u000B" + "A\u0001\u0011\u0002\0");
+                // C# may have got a larger array for the registers meanwhile, and the results are in that one.
+                if (f.Results.Length > 0)
+                    s.Code("#\u0001\u0028\u0002" + AtTop).At(0x21, at);
                 for (int i = 0; i < f.Results.Length; i++)
                     Load(s.At(0x20, at), f.Results[i], i);
                 code.Part(s.Byte(0x0B));

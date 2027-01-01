@@ -122,6 +122,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 - The lines stand on the assembly, because an attribute on a class does not reach a class in it, a lambda or an iterator. The il2cpp of Unity 2021.3 to 6000.6 takes them there.
 - `Compiled.cs` takes them away in two places, with the reason: null for `N`, and the place inside of a piece in `N.In`.
 - The rest does not depend on that setting. A division looks for 0 by itself, for no build of Unity checks that. A `Span`, a `string` and a `List` look at the index in code of .NET, and so do casts and arrays of objects.
+- **With `WASM_BROWSER` the glue writes to addresses,** and no check of il2cpp stands there: it is WebAssembly that reads and writes the registers in the game's memory. `Guest` in `Browser.cs` gives it only places in an array that is pinned, and the store may take a larger array at each call. So `Guest.Register` looks at each call, and behind each function of C#, whether it is another one, and keeps the one before pinned until the instance goes. Whoever gives an address to the glue takes it from there.
 - **A game's own functions are not covered.** `prices[c.Int(0)]` in a WebGL build reads what a module chose. So files of `plugins` have the same lines, and [unity/README.md](../unity/settings.md#webgl) says what a game does.
 - *Enable Exceptions: None* cannot work: a trap would end the page.
 

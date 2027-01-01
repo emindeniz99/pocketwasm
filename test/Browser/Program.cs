@@ -101,7 +101,11 @@ static class Program
     {
         const int Slots = 1 << 17,
             Registers = Slots + 4096,
-            Free = Registers + 16384;
+            Free = Registers + 16384,
+            More = 16384;
+
+        // Where the free registers begin now: at Free, or so many bytes behind it.
+        int free = Free;
         readonly Memory game;
         readonly Instance outward;
         public readonly Instance Guest;
@@ -121,7 +125,7 @@ static class Program
             game = new Memory(Store, 4, 65536);
             var table = new Table(Store, 'r', 2);
             // Rubbish where nobody may rely on 0.
-            for (int at = Slots; at < Free + 16384; at += 4)
+            for (int at = Slots; at < Free + More + 16384; at += 4)
                 game.WriteInt(at, unchecked((int)0xABCDABCD));
             var e = new Imports()
                 .Add("e", "m", game)
@@ -142,6 +146,14 @@ static class Program
                     log.Add(Said(k, type, i => Long(at + i * 8)));
                     if (before-- == 0)
                         return 1;
+                    // Each second time the store got an array with more registers meanwhile. What stood in the old one is of no use, and the results are in the new one.
+                    if (log.Count % 2 == 0)
+                    {
+                        free = at = Free + Free - free + More;
+                        this[Glue.Top] = free;
+                        for (int i = 0; i < 64; i++)
+                            Long(Free + Free - free + More + i * 8, unchecked((long)0xABCDABCDABCDABCD));
+                    }
                     for (int i = 0; i < type.Results.Length; i++)
                         Long(at + i * 8, k + i);
                     // What C# takes of the steps has to reach the module.
@@ -191,7 +203,7 @@ static class Program
 
         public string Call(int k, FuncType type, long[] arguments, out bool dry)
         {
-            this[Glue.Top] = Free;
+            this[Glue.Top] = free = Free;
             this[Glue.Seen] = this[Glue.Steps];
             for (int i = 0; i < arguments.Length; i++)
                 Long(Registers + i * 8, arguments[i]);
@@ -203,7 +215,7 @@ static class Program
                 outward.Call("save");
             for (int i = 0; good && i < type.Results.Length; i++)
                 end += Bits.Clean(Long(Registers + i * 8), type.Results[i]) + (i < type.Results.Length - 1 ? " " : "");
-            if (this[Glue.Top] != Free)
+            if (this[Glue.Top] != free)
                 Wrong("the glue changed where the free registers are");
             return end;
         }
