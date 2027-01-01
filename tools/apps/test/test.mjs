@@ -9,7 +9,7 @@ const here = path.dirname(fileURLToPath(import.meta.url)), out = process.env.OUT
 let good = 0, bad = 0
 const is = (name, got, wanted) => { if (got === wanted) good++; else { bad++; console.log(`WRONG ${name}\n  got    ${got}\n  wanted ${wanted}`) } }
 const has = (name, got, wanted) => { if (got.includes(wanted)) good++; else { bad++; console.log(`WRONG ${name}\n  got    ${got}\n  wanted ${wanted}`) } }
-const dotnet = (...a) => { const r = spawnSync('dotnet', a, { encoding: 'utf8', maxBuffer: 1 << 28 }); return { said: r.stdout + r.stderr, status: r.status } }
+const dotnet = (...a) => { const r = spawnSync('dotnet', a, { encoding: 'utf8', maxBuffer: 1 << 28, timeout: 120_000 }); return { said: r.stdout + r.stderr, status: r.status } }
 const apps = (...a) => dotnet(path.join(out, 'bin/apps.dll'), ...a)
 const fresh = (name) => { const at = path.join(out, name); fs.rmSync(at, { recursive: true, force: true }); fs.mkdirSync(at, { recursive: true }); return at }
 const read = (...at) => fs.readFileSync(path.join(...at), 'utf8')
@@ -223,6 +223,7 @@ look('a text without an end', { 'a.js': 'if (game.gold > 1) { `\n', 'b.lua': '--
   const fill = (text, size) => text.repeat(Math.ceil(size / text.length)), large = {
     'a.lua': size => `game.pay(1)\n${fill('-- as large as a library\n', size)}`, 'b.js': size => fill('game.gift(5); ', size), 'c.js': size => fill('const { gift: g } = game;', size), 'd.js': size => fill('({[', size), 'e.js': size => fill('"\'`${(', size), 'f.js': size => fill(') /', size), 'g.js': size => fill('fly(a), b.fly(c); ', size),
     'h.js': size => `const a0 = game\n${Array.from({ length: size / 20 }, (_, i) => `const a${i + 1} = a${i}\n`).join('')}`, 'i.js': size => Array.from({ length: size / 12 }, (_, i) => `game.a${i}();`).join(''), 'j.py': size => fill('f"{game', size),
+    'k.js': size => Array.from({ length: size / 24 }, (_, i) => `if (game.a${i}) game.a${i}();`).join(''),
   }
   for (const [f, text] of Object.entries(large)) {
     const took = size => { const at = fresh('large'); fs.cpSync(path.join(folder, 'apps'), path.join(at, 'apps'), { recursive: true }); fs.writeFileSync(path.join(at, f), text(size)); const begin = performance.now(); is(`${f}, ${size} letters`, [0, 1].includes(apps('check', at, ...none).status), true); return performance.now() - begin }

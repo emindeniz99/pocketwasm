@@ -119,22 +119,21 @@ namespace PocketWasm.Guests.Generator
             var has = new HashSet<string>(
                 all.Members.Select(m => m.Name).Concat(new[] { "constructor", "hasOwnProperty", "toString", "valueOf" })
             );
-            int wrong = 0;
+            int looked = 0;
             if (!isOwn)
                 foreach (Match m in Find(Of(Names(root)) + Dot + @"(?<name>[A-Za-z_][\w$]*)(?=\s*\()").Matches(code))
                 {
                     string name = m.Groups["name"].Value;
-                    if (
-                        name.StartsWith("__", StringComparison.Ordinal)
-                        || !has.Add(name)
-                        || See(root, name) is { Asks: true }
-                    )
+                    if (name.StartsWith("__", StringComparison.Ordinal) || !has.Add(name))
                         continue;
-                    foreach (int at in See(root, name).Uses)
-                        r.Add(At(at, "no app has " + root + "." + name + ". Is the name right?", name));
-                    // Who has more has another game.
-                    if (++wrong == 20)
+                    // Each name is a look at the whole script, and who has more of them has another game.
+                    if (looked++ == 100)
                         break;
+                    Seen seen = See(root, name);
+                    if (seen.Asks)
+                        continue;
+                    foreach (int at in seen.Uses)
+                        r.Add(At(at, "no app has " + root + "." + name + ". Is the name right?", name));
                 }
             // Names that this app has somewhere, or that the script or the language has, say nothing.
             var known = new HashSet<string>(
