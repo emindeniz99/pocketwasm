@@ -38,16 +38,16 @@ export async function games() {
 const site = path.join(here, '../../site')
 /** The files of the look: colours, letters and the logo, which site/ has. */
 export async function look(out) {
-  const { logo } = await import(path.join(site, 'src/art.mjs'))
+  const { logoFile } = await import(path.join(site, 'src/art.mjs'))
   fs.cpSync(path.join(site, 'public/look'), path.join(out, 'look'), { recursive: true })
-  fs.writeFileSync(path.join(out, 'look/logo.svg'), logo(64))
+  fs.writeFileSync(path.join(out, 'look/logo.svg'), logoFile)
 }
 /** For the head of a page. up: the way from it to the folder of all. */
 const styles = up => `<link rel="icon" href="${up}look/logo.svg">\n<link rel="stylesheet" href="${up}look/look.css">\n<link rel="stylesheet" href="${up}look/head.css">`
 /** The bar at its top, with the way home. page: where the page with scripts lies, "play/" below a front page of its own, and "" when it is the first page itself. */
 export function top({ up, here, page = '', games = true, events = true }) {
   const link = (name, to, text) => `<a href="${to}"${name === here ? ' aria-current="page"' : ''}>${text}</a>`
-  return `<div class="look-head"><a class="look-name" href="${up}${page ? '' : 'index.html'}"><img src="${up}look/logo.svg" alt="">PocketWasm</a><nav aria-label="PocketWasm">${events ? link('events', up + 'events/index.html', 'Events') : ''}${games ? link('game', up + 'game/index.html', 'Games') : ''}${link('play', `${up}${page}index.html`, 'Write')}${link('docs', page ? up + 'docs/' : 'https://github.com/emindeniz99/pocketwasm#all-pages', 'Guides')}${link('', 'https://github.com/emindeniz99/pocketwasm', 'GitHub')}</nav></div>`
+  return `<div class="look-head"><a class="look-name" href="${up}${page ? '' : 'index.html'}"><img src="${up}look/logo.svg" alt="">PocketWasm</a><nav aria-label="PocketWasm">${events ? link('events', up + 'events/index.html', 'Events') : ''}${games ? link('game', up + 'game/index.html', 'Games') : ''}${link('play', `${up}${page}index.html`, 'Write')}${link('docs', page ? up + 'docs/' : 'https://github.com/emindeniz99/pocketwasm#all-pages', 'Docs')}${link('', 'https://github.com/emindeniz99/pocketwasm', 'GitHub')}</nav></div>`
 }
 /** page/index.html for its place. */
 export const write = ({ up, page, size, ...has }) => fill_(fs.readFileSync(path.join(here, 'page/index.html'), 'utf8'), { up, size, look: styles(up), top: top({ up, page, here: 'play', ...has }) })

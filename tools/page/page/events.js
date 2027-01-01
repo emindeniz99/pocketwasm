@@ -68,12 +68,14 @@ const kinds = (now, label) => { const s = make('select', { ariaLabel: label }, .
 const count = (now, max, label) => make('input', { type: 'number', min: 1, max, step: 1, required: true, value: now, ariaLabel: label })
 const checked = (name, value) => { for (const one of document.getElementsByName(name)) one.checked = one.value === String(value) }
 
+/** The line of the slider is green up to its handle. */
+function line() { const { min, max, value } = at('pull'); at('pull').style.setProperty('--fill', `${(value - min) / (max - min) * 100}%`) }
 /** Writes the values into the form. What somebody writes into it goes to values by itself. */
 function fill() {
   const { title, picture: which, count: many, price, seconds } = values.offers[player]
   at('title').value = title; at('price').value = price; checked('picture', which); at('many-of-it').value = many; checked('seconds', seconds)
   // To a price of twice what it is now, so that a finger can pull both ways.
-  at('pull').max = Math.max(100, price * 2); at('pull').step = price >= 1000 ? 50 : 1; at('pull').value = price
+  at('pull').max = Math.max(100, price * 2); at('pull').step = price >= 1000 ? 50 : 1; at('pull').value = price; line()
   checked('missed', values.missed); at('spin').value = values.wheel.price; at('seed').value = values.wheel.seed
 }
 
@@ -84,6 +86,7 @@ at('offer').addEventListener('input', e => {
   if (!e.target.validity.valid) return
   if (id === 'pull') at('price').value = it.price = Number(value)
   if (id === 'price') { it.price = Number(value); if (it.price > at('pull').max) at('pull').max = it.price * 2; at('pull').value = it.price }
+  line()
   if (id === 'title') it.title = value
   if (id === 'many-of-it') it.count = Number(value)
   if (name === 'picture') it.picture = value

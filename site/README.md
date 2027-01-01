@@ -32,15 +32,17 @@ An address of before, `/#js=...`, goes to `/play/` with its script.
 |---|---|
 | `public/look/look.css` | all colours, typefaces, corners and shadows, as variables. All pages have this file, also those of `tools/page` |
 | `public/look/head.css` | the head of the pages beside the guides |
-| `src/art.mjs` | all drawings, and the logo. Nothing else draws one |
-| `src/front.css` | where things stand on the front page |
+| `src/art.mjs` | all drawings, the logo and the mascot. Nothing else draws one |
+| `src/front.css` | where things stand on the front page, and on the page for a wrong address |
 | `src/docs` | Starlight in these colours |
-| `public/pictures` | pictures of the running demos, and a film of six seconds |
+| `public/pictures`, `logo`, `../docs/pictures` | pictures of the running demos, the logo as files, the two pictures of the README. `pictures.mjs` makes all that show the script of the front page |
 
-**The front page only puts parts together.** What moves is in `src/parts`, and finds its place by names such as `data-live="price"`, so another page can hold the same parts:
+[DESIGN.md](DESIGN.md) says what each colour means, when the cube moves, and what not to do.
 
-- `live.js`: the running game of the event demo in a frame, a form, and what the server sends. On a computer the game loads when all else is there. On a phone, on a slow or saving connection, and for somebody who wants no motion it waits for a button.
-- `film.js`: the film plays while somebody sees it, and has a button that stops it.
+**The front page only puts parts together.** What moves is in `src/parts`, and finds its place by names such as `data-live="pull"`, so another page can hold the same parts:
+
+- `live.js`: a form that changes a script, and the running game of the event demo, in a frame, that gets this script letter for letter. Before the game is there, pictures of it follow the form. On a computer the game loads when all else is there. On a phone, on a slow or saving connection, and for somebody who wants no motion it waits for a button.
+- `film.js`: a picture that moves while somebody sees it, and has a button that stops it.
 - `try.js`: a script in the real engine, which loads when somebody presses *Run*, and on a server when the site was built with `--server`.
 
 **Numbers and code on the front page come from the repository.** `src/words.mjs` looks for them in the README, in the guides and in the samples. When a sentence there is gone, the build stops and says which.

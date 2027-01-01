@@ -10,7 +10,7 @@ import { guides } from './guides.mjs'
 import { base } from './where.mjs'
 
 const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], words = JSON.parse(fs.readFileSync(new URL('src/words.json', import.meta.url), 'utf8'))
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.gif': 'image/gif', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.md': 'text/markdown', '.txt': 'text/plain', '.xml': 'text/xml' }
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.gif': 'image/gif', '.woff2': 'font/woff2', '.md': 'text/markdown', '.txt': 'text/plain', '.xml': 'text/xml' }
 const server = http.createServer((q, r) => {
   const name = decodeURIComponent(q.url.split('?')[0]); let file = name.startsWith(base) ? path.join(root, path.normalize('/' + name.slice(base.length))) : ''
   if (file && fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html')
@@ -68,17 +68,17 @@ const weak = page => page.evaluate(() => {
 
 { // The front page on a computer. What a first visit loads, as a server sends it that zips; the game and what comes with it is not in it.
   const got = new Map(), count = page => page.on('response', async r => { const url = r.url(); if (url.startsWith(home) && r.ok()) got.set(url.slice(home.length) || 'index.html', r.request().resourceType()) })
-  const size = names => names.reduce((n, f) => { const all = fs.readFileSync(path.join(root, f)); return n + (/\.(woff2|webp|mp4)$/.test(f) ? all.length : gzipSync(all).length) }, 0) / 1000, isGame = f => /^(events\/game|game|editor)\//.test(f)
+  const size = names => names.reduce((n, f) => { const all = fs.readFileSync(path.join(root, f)); return n + (/\.(woff2|avif)$/.test(f) ? all.length : gzipSync(all).length) }, 0) / 1000, isGame = f => /^(events\/game|game|editor)\//.test(f)
   const still = await open('', { reducedMotion: 'reduce' }, count); await still.waitForLoadState('networkidle'); const first = [...got.keys()].filter(f => !isGame(f)), at = size(first)
-  is('the game waits when somebody wants things to stand still', ![...got.keys()].some(isGame) && await still.isVisible(live('play')) === hasGame, [...got.keys()].filter(isGame)); is('and so does the film', await still.evaluate(() => document.querySelector('video').paused) && !got.has('pictures/arena.mp4'), 'it plays')
+  is('the game waits when somebody wants things to stand still', ![...got.keys()].some(isGame) && await still.isVisible(live('play')) === hasGame, [...got.keys()].filter(isGame)); is('and so does the moving picture', !got.has('pictures/arena-moves.avif'), 'it moves')
   for (let y = 0; y < 9000; y += 500) { await still.mouse.wheel(0, 500); await still.waitForTimeout(40) } await still.waitForLoadState('networkidle')
-  const whole = size([...got.keys()].filter(f => !isGame(f))); console.log(`a first visit of the front page: ${Math.round(at)} KB in ${first.length} files, and ${Math.round(whole)} KB when somebody has seen all of it, without the game and the film of ${Math.round(size(['pictures/arena.mp4']))} KB`)
-  is('it is below 400 KB', whole + size(['pictures/arena.mp4']) < 400, whole); await still.context().close()
+  const whole = size([...got.keys()].filter(f => !isGame(f))); console.log(`a first visit of the front page: ${Math.round(at)} KB in ${first.length} files, and ${Math.round(whole)} KB when somebody has seen all of it, without the game and the moving picture of ${Math.round(size(['pictures/arena-moves.avif']))} KB`)
+  is('it is below 400 KB', whole + size(['pictures/arena-moves.avif']) < 400, whole); await still.context().close()
 }
 
 { // Its words are there without a script, and so is the way to all of it.
-  const bare = await open('', { javaScriptEnabled: false }), text = await bare.innerText('body')
-  for (const one of [words.title, words.lead, words.events.title, words.games.title, words.code.title, words.numbers.core, words.numbers.tests, words.ask.list[0][1], 'Ask on GitHub Issues', 'For AI agents', words.write.says[0]]) is(`without JavaScript: “${one.slice(0, 40)}”`, text.includes(one), 'not there')
+  const bare = await open('', { javaScriptEnabled: false }), text = (await bare.innerText('body')).replace(/\s+/g, ' ')
+  for (const one of [...words.top.title, words.top.lead, words.events.title, words.games.title, words.code.title, words.numbers.core, words.numbers.tests, words.ask.list[0][1], 'Ask on GitHub Issues', 'For AI agents', words.write.says[0]]) is(`without JavaScript: “${one.slice(0, 40)}”`, text.includes(one), 'not there')
   is('without JavaScript no button that does nothing', await bare.evaluate(() => [...document.querySelectorAll('button')].every(b => !b.checkVisibility())), await bare.locator('button:visible').allInnerTexts()); await bare.context().close()
 }
 
@@ -88,25 +88,32 @@ const weak = page => page.evaluate(() => {
   const near = await open('#games'); is('a place in the page is no script', near.url() === home + '#games', near.url()); await near.context().close()
 }
 
-const page = await open(''), look = async () => page.locator(live('stage')).screenshot()
+const page = await open(''), look = async () => page.locator(live('screen')).screenshot()
 { // By the keyboard.
   await page.keyboard.press('Tab'); is('the first key leads past the head', await page.evaluate(() => document.activeElement.className) === 'skip', await page.evaluate(() => document.activeElement.outerHTML.slice(0, 200))); is('and one sees where one is', await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'no line')
   const seen = []; for (let i = 0; i < 60; i++) { await page.keyboard.press('Tab'); seen.push(await page.evaluate(() => document.activeElement.dataset?.live ?? document.activeElement.dataset?.try ?? '')) }
-  for (const one of ['price', 'title', ...hasEngine ? ['script', 'run'] : []]) is(`a key comes to ${one}`, seen.includes(one), seen.filter(Boolean).join()); await page.evaluate(() => scrollTo(0, 0))
+  for (const one of ['pull', 'rule', 'fold', ...hasEngine ? ['script', 'run'] : []]) is(`a key comes to ${one}`, seen.includes(one), seen.filter(Boolean).join()); await page.evaluate(() => scrollTo(0, 0))
 }
-if (hasGame) { // The game and the form.
-  await plays(page); await page.waitForTimeout(600); const before = await look()
-  await page.focus(`input[type=range]${live('price')}`); for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight')
-  is('both fields have the new price', await page.inputValue(`input[type=number]${live('price')}`) === '80', await page.inputValue(`input[type=number]${live('price')}`)); is('the message has it with a mark', (await page.locator(`${live('sent')} mark`).allTextContents()).join() === '80', await page.locator(`${live('sent')} mark`).allTextContents())
-  await page.waitForFunction(() => / ms$/.test(document.querySelector('[data-live=took]').textContent)); await page.waitForTimeout(400); const after = await look(); is('and the game shows something else', !before.equals(after), 'the same picture')
-  const asked = await page.evaluate(() => new Promise(then => { const g = document.querySelector('iframe').contentWindow.game, real = g.timed; g.timed = c => { then(c); return real(c) }; const t = document.querySelector('[data-live=title]'); t.value = 'Snow "melts" <b>'; t.dispatchEvent(new Event('input')) }))
-  is('a title goes as it is', JSON.parse(asked.code).offers.new.title === 'Snow "melts" <b>' && JSON.parse(asked.code).offers.new.price === 80, asked.code); is('the size is that of the message', await page.innerText(live('bytes')) === String(Buffer.byteLength(asked.code)), await page.innerText(live('bytes'))); await page.waitForTimeout(500); is('the game shows it', !after.equals(await look()), 'the same picture')
-  await page.fill(`input[type=number]${live('price')}`, ''); is('no price is no change', JSON.parse(asked.code).offers.new.price === 80 && (await page.innerText(live('sent'))).includes('"price":80'), await page.innerText(live('sent')))
-  const { x, y, width, height } = await page.locator(live('stage')).boundingBox(); await page.mouse.move(x + width / 2, y + height / 2); await page.mouse.wheel(0, 300); await page.waitForTimeout(500); is('the wheel moves the page also above the game', await page.evaluate(() => scrollY) > 100, await page.evaluate(() => scrollY))
+const shown = page => page.locator('pre [data-live=part]').allTextContents().then(all => all.join('')), button = page => page.getAttribute('img[data-live=button]', 'src').then(src => path.basename(src, '.avif')), set = (page, value) => page.fill(live('pull'), String(value))
+{ // The form, without the game: the pictures follow it, by the rule of the script. The script on the page is the one that the sample plays in test/EventDemo.
+  const still = await open('', { reducedMotion: 'reduce' }), first = await shown(still); is('the script has no mark left, and both functions', /^let price\n\nfunction onEvent\(\) \{\n.*\n  price = garden\.coins < 1000 \? 60 : 120\n/.test(first) && first.includes('\nfunction onWindow(window, part) {\n') && first.endsWith('}\n'), first)
+  is('a player with 500 coins gets the low price', await button(still) === 'price-60' && await still.innerText(live('pays')) === 'the low price.', await button(still)); await set(still, 90); is('the slider changes the script, its size and the picture', (await shown(still)) === first.replace('? 60', '? 90') && await button(still) === 'price-90' && await still.innerText(live('price')) === '90', await shown(still))
+  await set(still, 110); await still.check('.rules input[value="100"]'); is('with the other rule he pays all', (await shown(still)) === first.replace('1000 ? 60', '100 ? 110') && await button(still) === 'price-120' && await still.innerText(live('pays')) === 'the full price.', await button(still)); is('the size is that of the script', Number(await still.innerText(live('bytes'))) === Buffer.byteLength(await shown(still)), await still.innerText(live('bytes')))
+  const fold = still.locator('[data-fold=wide]'), line = still.locator('.folded.wide'); is('lines are folded', !await line.isVisible(), 'they are there'); await fold.click(); is('and a button shows them', await line.isVisible() && await fold.getAttribute('aria-expanded') === 'true', 'no'); await still.context().close()
+  for (let price = 30; price <= 120; price += 10) is(`there is a picture of ${price}`, fs.existsSync(path.join(root, `pictures/price-${price}.avif`)), 'no'); is('and one for who shares a link', fs.existsSync(path.join(root, 'pictures/share.png')), 'no')
 }
-{ // The film.
-  const film = page.locator('video'), paused = () => film.evaluate(v => v.paused); await film.scrollIntoViewIfNeeded(); await page.waitForFunction(() => !document.querySelector('video').paused && document.querySelector('video').currentTime > 3.2); is('the script beside the film has the number of that moment', await page.innerText('[data-film=says]') === '25', await page.innerText('[data-film=says]'))
-  await page.click('[data-film=button]'); is('a button stops it', await paused() && await page.innerText('[data-film=button]') === 'Play', await page.innerText('[data-film=button]')); await page.click('[data-film=button]'); await page.waitForTimeout(200); is('and lets it go on', !await paused(), 'it stands'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); is('out of sight it stands', await paused(), 'it plays')
+if (hasGame) { // The game and the form, and nobody has touched it.
+  await page.reload()
+  await plays(page); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(900); const before = await look(), took = () => page.waitForFunction(() => / ms$/.test(document.querySelector('[data-live=took]').textContent)); is('by itself the rule has changed once, and is as it was', await button(page) === 'price-60', await button(page))
+  const sent = page.evaluate(() => new Promise(then => { const g = document.querySelector('iframe').contentWindow.game, real = g.timed; let last; g.timed = async c => { last = c; const a = await real(c); then({ ...last, ...a }); return a } }))
+  await page.focus(live('pull')); for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight'); const { do: what, code, ok, text } = await sent
+  is('the game gets the text on the page, letter for letter, and runs it', what === 'script' && ok && code === await shown(page) && code.includes('? 90 :'), `${text}\n${code}`); await took(); await page.waitForTimeout(900); const after = await look(); is('and shows another price', !before.equals(after), 'the same picture'); is('without a mistake', await page.innerText(live('state')) === '', await page.innerText(live('state')))
+  const { x, y, width, height } = await page.locator('iframe').boundingBox(); await page.mouse.click(x + width * .5, y + height * .715); await page.waitForTimeout(1500); is('the player buys', !after.equals(await look()), 'the same picture')
+  await page.mouse.move(x + width / 2, y + height / 2); await page.mouse.wheel(0, 300); await page.waitForTimeout(500); is('the wheel moves the page also above the game', await page.evaluate(() => scrollY) > 100, await page.evaluate(() => scrollY))
+}
+{ // The moving picture.
+  const film = page.locator('[data-film=moves]'), moves = () => film.evaluate(i => /arena-moves/.test(i.src)); await film.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); is('it moves while somebody sees it', await moves() && await film.evaluate(i => i.decode().then(() => i.naturalWidth > 0)), await film.getAttribute('src'))
+  await page.click('[data-film=button]'); is('a button stops it', !await moves() && await page.innerText('[data-film=button]') === 'Play', await page.innerText('[data-film=button]')); await page.click('[data-film=button]'); is('and lets it go on', await moves(), 'it stands'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); is('out of sight it stands', !await moves(), 'it moves')
 }
 if (hasEngine) { // The field for a script.
   const run = async text => { if (text !== undefined) await page.fill('[data-try=script]', text); await page.evaluate(() => { delete document.querySelector('[data-try=here]').dataset.ended }); await page.click('[data-try=run]'); await page.waitForSelector('[data-try=here][data-ended]', { timeout: 60000 }); return page.innerText('[data-try=here]') }
@@ -122,14 +129,14 @@ await page.context().close()
 
 { // On a phone.
   const small = await open('', phone); await small.waitForLoadState('networkidle'); is('a phone: nothing beside the screen', await wide(small) <= 0, await wide(small)); const high = await small.evaluate(() => document.documentElement.scrollHeight / innerHeight); console.log(`the front page is ${high.toFixed(1)} screens of a phone`)
-  if (hasGame) { is('a phone: the game waits for the button', await small.locator('iframe').count() === 0 && await small.isVisible(live('play')), 'it loads'); await small.tap(live('play')); await plays(small); await small.fill(live('title'), 'On a phone'); await small.waitForFunction(() => / ms$/.test(document.querySelector('[data-live=took]').textContent)); is('a phone: and then it plays', await small.isVisible('iframe'), 'no') }
-  is('a phone: Safari does not zoom in', await small.evaluate(() => [...document.querySelectorAll('input, textarea')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 16)), 'small letters'); await small.context().close()
+  if (hasGame) { is('a phone: the game waits for the button', await small.locator('iframe').count() === 0 && await small.isVisible(live('play')), 'it loads'); await small.tap(live('play')); await plays(small); await set(small, 40); await small.waitForFunction(() => / ms$/.test(document.querySelector('[data-live=took]').textContent)); is('a phone: and then it plays', await small.isVisible('iframe'), 'no') }
+  is('a phone: Safari does not zoom in', await small.evaluate(() => [...document.querySelectorAll('input:not([type=range], [type=radio]), textarea')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 16)), 'small letters'); await small.context().close()
 }
 
 { // The guides: search, the menu, light and dark.
   const docs = await open('docs/scripts/'); is('the menu says where one is', await docs.innerText('nav [aria-current=page]') === 'Scripts as text', await docs.innerText('nav [aria-current=page]'))
   await docs.keyboard.press('Control+k'); await docs.fill('dialog input', 'endless loop'); await docs.waitForSelector('dialog .pagefind-ui__result-link'); const to = await docs.locator('dialog .pagefind-ui__result-link').first().getAttribute('href'); is('the search finds something', to.startsWith(base + 'docs/'), to); await docs.keyboard.press('Escape')
-  await docs.click('.sidebar-content a >> text="Your first script"'); await docs.waitForURL('**/docs/first-script/'); is('a name in the menu leads there', (await docs.innerText('h1')) === 'Your first script in Unity', await docs.innerText('h1')); await docs.click('.site-title, .name'); await docs.waitForURL(home); is('and the name of the site leads home', await docs.innerText('h1') === words.title, await docs.innerText('h1')); await docs.context().close()
+  await docs.click('.sidebar-content a >> text="Your first script"'); await docs.waitForURL('**/docs/first-script/'); is('a name in the menu leads there', (await docs.innerText('h1')) === 'Your first script in Unity', await docs.innerText('h1')); await docs.click('.site-title, .name'); await docs.waitForURL(home); is('and the name of the site leads home', (await docs.innerText('h1')).startsWith(words.top.title[0]), await docs.innerText('h1')); await docs.context().close()
   const small = await open('docs/scripts/', phone); await small.tap('.sl-menu-button'); await small.waitForSelector('.sidebar-content >> text="If you plan events"'); is('a phone: the menu opens', await small.isVisible('.sidebar-content >> text="If you plan events"'), 'no'); await small.context().close()
   const text = await (await fetch(home + 'docs/scripts.md')).text(); is('a guide as plain Markdown', text.startsWith('# Scripts as text') && text.includes('```csharp'), text.slice(0, 200))
 }

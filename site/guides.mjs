@@ -9,7 +9,7 @@ export const groups = [
     { slug: 'after-release', source: 'tools/scripts/docs/after-release.md', title: 'When an event goes wrong', about: 'For the one who has the phone at night: how to end an event now, answer players, and publish without a mistake.' },
   ] },
   { label: 'Begin', guides: [
-    { slug: 'start', source: 'README.md', title: 'PocketWasm in short', about: 'What PocketWasm is, what it costs, what the stores allow, and where to go on.' },
+    { slug: 'start', source: 'docs/README.md', title: 'What it costs, and all pages', about: 'What PocketWasm adds to a game, how fast it is, what is still a risk, and which page says what.' },
     { slug: 'unity', source: 'unity/README.md', title: 'Install in Unity', about: 'Put the package into a Unity project with one command, and run the samples.' },
     { slug: 'first-script', source: 'unity/first-script.md', title: 'Your first script', about: 'A script in JavaScript, Lua or Python uses a class of your Unity game. No compiler, six steps.' },
     { slug: 'first-plugin', source: 'unity/first-plugin.md', title: 'Your first plugin', about: 'A plugin in C or Rust that counts coins and calls your Unity game, and what to do when something is wrong.' },
@@ -45,6 +45,7 @@ export const groups = [
     { slug: 'doors', source: 'docs/doors.md', title: 'What an app answers for years', about: 'The functions that every app with this engine gives to modules, and what never changes about them.' },
   ] },
   { label: 'Before you decide', guides: [
+    { slug: 'app-stores', source: 'docs/app-stores.md', title: 'The rules of the stores', about: 'What the rules of Apple and Google say about code that a game downloads, and how we read them.' },
     { slug: 'security-check', source: 'docs/security-check.md', title: 'A day for security', about: 'What tests show, what nobody has looked at yet, and what to look at yourself before a product depends on it.' },
     { slug: 'plugins-of-others', source: 'docs/plugins-of-others.md', title: 'Plugins of others', about: 'Run plugins of partners or players: what the engine holds them to, and what stays your work.' },
     { slug: 'sizes', source: 'docs/sizes.md', title: 'What each part adds', about: 'The bytes that each part of the engine adds to the download of a game, measured with il2cpp.' },
@@ -115,12 +116,14 @@ export const out = {
   'plugins/signatures/README.md': 'a second format of signatures, for who has files in it already',
   'proof/': 'the proofs about the core',
   'samples/ready/README.md': 'a list of files; ready-programs.md says what they are for',
+  'site/DESIGN.md': 'the look of the website',
   'site/README.md': 'how this site is made',
   'test/': 'the tests',
   'tools/release/': 'for the maintainer',
   'tools/scripts/docs/research/': 'reports of one day',
   'tools/to-csharp/docs/research/': 'reports of one day',
   'unity/MAC.md': 'for who tries a release on a Mac',
+  'README.md': 'the front page of the website says the same',
   'unity/Size/README.md': 'how the sizes of the package are measured; sizes.md has them',
   'unity/THIRD-PARTY-NOTICES.md': 'licences, in the package',
 }

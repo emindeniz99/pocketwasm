@@ -1,67 +1,69 @@
 /* The look of all pages: every colour, typeface, corner and shadow stands here, and nowhere else. Another look is another list like this one, and other drawings in src/art.mjs.
-   light-dark(): the first for a light page, the second for a dark one. The front page is light only. */
-@font-face { font-family: 'Lilita One'; src: url(fonts/lilita-one.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: 'Inter'; src: url(fonts/inter.woff2) format('woff2'); font-weight: 100 900; font-display: swap; }
+   The pages stand in the world of the demo game: its sky, its green hill, white below. Gold says "this changed", green is what somebody presses, and the pocket is indigo.
+   light-dark(): the first for a light page, the second for a dark one. */
+@font-face { font-family: 'Rubik'; src: url(fonts/rubik.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
 @font-face { font-family: 'JetBrains Mono'; src: url(fonts/jetbrains-mono.woff2) format('woff2'); font-weight: 100 800; font-display: swap; }
-/* A letter of these is as wide as one of the real ones, so nothing jumps when the real ones are there. */
-@font-face { font-family: 'Before Inter'; src: local('Arial'), local('Liberation Sans'); size-adjust: 107%; ascent-override: 90%; descent-override: 22%; line-gap-override: 0%; }
-@font-face { font-family: 'Before Lilita'; src: local('Arial Black'), local('Arial Bold'), local('Liberation Sans Bold'); size-adjust: 91%; }
+/* A letter of this is as wide as one of the real ones, so nothing jumps when the real ones are there. */
+@font-face { font-family: 'Before Rubik'; src: local('Arial'), local('Liberation Sans'); size-adjust: 105%; ascent-override: 89%; descent-override: 24%; line-gap-override: 0%; }
 
 :root {
   color-scheme: light dark;
 
   /* Letters */
-  --look-name: 'Lilita One', 'Before Lilita', system-ui, sans-serif;   /* the name and the headline of the front page */
-  --look-title: 'Inter', 'Before Inter', system-ui, sans-serif;        /* all other titles */
-  --look-title-weight: 800;
-  --look-title-gap: -.022em;
-  --look-words: 'Inter', 'Before Inter', system-ui, sans-serif;
+  --look-words: 'Rubik', 'Before Rubik', system-ui, sans-serif;
   --look-code: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --look-title-weight: 750;
+  --look-title-gap: -.025em;
 
   /* The page and its words */
-  --look-page: light-dark(#ffffff, #161c17);
-  --look-card: light-dark(#ffffff, #1d241e);
-  --look-soft: light-dark(#f4faf0, #20281f);       /* a quiet part of a page */
-  --look-sky: light-dark(#e6f6fe, #1b2a33);
-  --look-ink: light-dark(#33251b, #f2eee8);        /* titles */
-  --look-text: light-dark(#5b4f46, #c3bcb2);
-  --look-line: light-dark(#eee3d3, #333c34);
-  --look-edge: light-dark(#a8937a, #7d877d);       /* of a field, strong enough to be seen */
+  --look-page: light-dark(#ffffff, #0d1914);
+  --look-card: light-dark(#ffffff, #15261f);
+  --look-soft: light-dark(#eef5f0, #1b2e26);       /* a quiet part of a page */
+  --look-ink: light-dark(#12261e, #eef6ef);        /* titles */
+  --look-text: light-dark(#44564c, #a8bdb0);
+  --look-line: light-dark(#d8e5dd, #24382f);
+  --look-edge: light-dark(#71897c, #6f897b);       /* of a field, strong enough to be seen */
 
   /* Green goes on. */
-  --look-leaf: light-dark(#1c7f3f, #7fd78c);       /* links, and what is chosen */
-  --look-on-leaf: light-dark(#ffffff, #10190f);
-  --look-chosen: light-dark(#e6f5df, #254330);
-  --look-on-chosen: light-dark(#14602d, #b4f0bd);
-  --look-button: linear-gradient(#269a4e, #1c7f3f 60%);
-  --look-button-low: #115c2b;
-  --look-on-button: #ffffff;
+  --look-leaf: light-dark(#0f6a35, #7fdca6);       /* links, and what is chosen */
+  --look-on-leaf: light-dark(#ffffff, #0d1914);
+  --look-chosen: light-dark(#dff0e3, #24402f);
+  --look-on-chosen: light-dark(#12261e, #eef6ef);
+  --look-button: light-dark(#14713a, #4cc482);
+  --look-button-low: light-dark(#0c4f27, #2a8f57);
+  --look-on-button: light-dark(#ffffff, #0d1914);
 
-  /* Gold marks a value. */
-  --look-gold: #ffc94d;
-  --look-on-gold: #33251b;
-  --look-tag: light-dark(#fff1c9, #4a3a12);
-  --look-on-tag: light-dark(#33251b, #ffe9b0);
-  --look-bad: light-dark(#b3262f, #ff9f97);
+  /* Gold marks what changed. */
+  --look-gold: #ffc42e;
+  --look-on-gold: #12261e;
+  --look-pocket: light-dark(#4236d9, #a59dff);
+  --look-good: light-dark(#14713a, #6fd397);
+  --look-bad: light-dark(#b3261e, #ff9a8f);
 
-  /* Code */
-  --look-paper: light-dark(#fdf7ec, #20281f);
-  --look-code-word: light-dark(#a3262f, #ff9f97);
-  --look-code-text: light-dark(#855000, #ffd275);
-  --look-code-note: light-dark(#75685c, #a8a396);
+  /* Code: in a guide it is quiet, and on the front page it stands on a dark card. */
+  --look-paper: light-dark(#eef5f0, #08110d);
+  --look-night: light-dark(#12261e, #08110d);
+  --look-night-ink: #eef6ef;
+  --look-night-note: #9fb5a8;
+  --look-night-word: #c9c0ff;
+  --look-night-text: #a9e5a8;
+  --look-night-number: #ffc49a;
 
-  /* The garden at the top of the front page */
-  --look-top: linear-gradient(#a9dffa, #e9f8fe 70%);
-  --look-sun: radial-gradient(#fff3b8 0 13%, rgb(255 243 184 / .55) 15%, rgb(255 255 255 / 0) 62%);
-  --look-meadow: #e6f5df;                          /* behind the foot of the page */
-  --look-phone: #2b211b;
+  /* The world of the demo game: the sky at the top, where it meets the hill, and two hills */
+  --look-sky: light-dark(#bfe3ff, #0b1730);
+  --look-sky-low: light-dark(#eaf6ff, #10233a);
+  --look-sun: light-dark(#fff6cf, #e9edf7);
+  --look-cloud: light-dark(#ffffff, #1c2f4a);
+  --look-hill: light-dark(#aee19a, #1b4a36);
+  --look-hill-far: light-dark(#cdeebd, #14382b);
+  --look-band: light-dark(#0f3d28, #0a2a1c);       /* the same hill at night, behind the last words of a page */
+  --look-band-far: light-dark(#155236, #0f3a27);
+  --look-on-band: #ffffff;
+  --look-band-text: #c4dccd;
 
   /* Corners and shadows */
-  --look-round: 18px;
-  --look-round-small: 12px;
-  --look-round-large: 26px;
-  --look-button-shadow: inset 0 -6px 0 var(--look-button-low), inset 0 2px 0 rgb(255 255 255 / .35), 0 8px 18px rgb(28 90 45 / .2);
-  --look-plain-shadow: inset 0 0 0 2px light-dark(#dccbb1, #4b554c), inset 0 -6px 0 light-dark(#e9dcc8, #39433a);
-  --look-card-shadow: 0 14px 34px light-dark(rgb(80 50 20 / .1), rgb(0 0 0 / .3));
-  --look-phone-shadow: 0 24px 50px rgb(40 60 30 / .3);
+  --look-round-small: 10px;
+  --look-round: 16px;
+  --look-round-large: 28px;
+  --look-shadow: 0 2px 0 light-dark(rgb(18 38 30 / .05), transparent), 0 18px 40px -16px light-dark(rgb(18 38 30 / .28), rgb(0 0 0 / .7));
 }

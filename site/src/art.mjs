@@ -1,48 +1,31 @@
-// All drawings of the site, as SVG: the logo, the plants, hills and clouds. They are our own. The logo is not chosen yet, so nothing else draws one: change `logo` here, and each page has the new one.
+// All drawings of the site, as SVG: the logo, the mascot, the hills, the sky and the small signs. They are our own. Nothing else draws a logo: change it here, and each page has the new one.
+// The square of WebAssembly with its round notch is a pocket, and one gold cube drops in.
 
-/** A small creature in a pocket, in a square of 16. `pocket` is its colour. */
-const creature = (pocket = '#2f6fe0') => `<path fill="#2f9e4f" d="M8 4C7.9 1.6 6.1.2 3 .3 3.1 2.9 5.1 4.4 8 4z"/><path fill="#58c05a" d="M8 4C8.1 1.6 9.9.2 13 .3 12.9 2.9 10.9 4.4 8 4z"/><path fill="#58c05a" d="M2.6 11.5V8.7a5.4 5.4 0 0 1 10.8 0v2.8z"/><circle cx="5.8" cy="7.4" r="1.2" fill="#14301c"/><circle cx="10.2" cy="7.4" r="1.2" fill="#14301c"/><path fill="${pocket}" d="M1 8.4C3.6 10.9 12.4 10.9 15 8.4v2.4a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5z"/>`
-/** The other one that is open: number 4 with a sprout. */
-export const sprout = (pocket = '#2f6fe0') => `<path fill="none" stroke="#2f9e4f" stroke-width="1.3" d="M8 5v6"/><path fill="#2f9e4f" d="M8 6C8 2.7 6 .6 2.2.7 2.3 4.2 4.7 6.4 8 6z"/><path fill="#58c05a" d="M8 6C8 2.7 10 .6 13.8.7 13.7 4.2 11.3 6.4 8 6z"/><path fill="${pocket}" d="M1 6.6h2.9a4.2 4.2 0 0 0 8.2 0H15v4.2a5 5 0 0 1-5 5H6a5 5 0 0 1-5-5z"/>`
+const POCKET = 'M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z', GOLD = '#ffc42e', INK = '#12261e'
+const cube = `<rect fill="${GOLD}" x="21.5" y="5.5" width="21" height="21" rx="4.2" transform="rotate(-12 32 16)"/>`
+const svg = (size, inside, box = '0 0 64 64') => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="${box}" aria-hidden="true">${inside}</svg>`
+const pocket = (fill = 'var(--look-pocket)') => `<path fill="${fill}" d="${POCKET}"/>`
 
-const inside = creature
-export const logo = size => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true">${inside()}</svg>`
-/** Who stands beside "Built with AI": the creature, whatever the logo is. */
-export const mascot = size => `<svg width="${size}" height="${size}" viewBox="0 0 16 16" aria-hidden="true">${creature()}</svg>`
+/** The logo in a page that has the look. */
+export const logo = size => svg(size, pocket() + cube)
+/** The logo as a file, for the tab of a browser and for an <img>: it follows light and dark by itself. */
+export const logoFile = svg(64, `<style>.p{fill:#4236d9}@media (prefers-color-scheme:dark){.p{fill:#a59dff}}</style><path class="p" d="${POCKET}"/>${cube}`)
+/** The pocket without its cube: a stop on the way of a change. */
+export const empty = size => svg(size, pocket())
+/** The cube with eyes looks out of the pocket. It stands on the page for a wrong address and beside "Built with AI", and is never the logo. */
+export const mascot = (size, fill) => svg(size, `<g transform="translate(0 5) rotate(-10 32 18)"><rect fill="${GOLD}" x="18" y="2" width="28" height="29" rx="6"/><rect fill="${INK}" x="23.4" y="10" width="6.8" height="10.6" rx="3.4"/><rect fill="${INK}" x="33.8" y="10" width="6.8" height="10.6" rx="3.4"/><circle fill="#fff" cx="28.1" cy="13.1" r="1.5"/><circle fill="#fff" cx="38.5" cy="13.1" r="1.5"/></g>${pocket(fill)}`)
 
-const fade = (id, a, b, isRound) => isRound ? `<radialGradient id="${id}" cx=".35" cy=".28" r=".85"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></radialGradient>` : `<linearGradient id="${id}" x2="0" y2="1"><stop stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient>`
-/** The colours of the plants, once in a page. */
-export const colours = `<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>${[['gl', '#8fdc6a', '#35a24d'], ['gd', '#4db355', '#1f7f41'], ['rd', '#ff7d6e', '#d8323f', 1], ['rk', '#e8434b', '#a92233'], ['yl', '#ffe488', '#ffb01f', 1], ['yk', '#ffc241', '#e68a12'], ['og', '#ffb357', '#ee6f1c', 1], ['ok', '#f58a2c', '#d2560f'], ['br', '#b9774a', '#7c4727'], ['bk', '#9a5f38', '#5a331c', 1], ['tr', '#9be070', '#2f9a4c', 1], ['so', '#a8673d', '#6f4026'], ['h1', '#cdeeb4', '#a5dc92'], ['h2', '#a4de8b', '#74c673'], ['h3', '#86d179', '#58b364']].map(one => fade(...one)).join('')}</defs></svg>`
-
-const shine = (x, y, a, b, turn = 0, strong = .42) => `<ellipse cx="${x}" cy="${y}" rx="${a}" ry="${b}" transform="rotate(${turn} ${x} ${y})" fill="#fff" opacity="${strong}"/>`
-const stem = (y = 70) => `<path fill="none" stroke="#3a9d4c" stroke-width="8" stroke-linecap="round" d="M60 148C58 128 61 104 60 ${y}"/>`
-const leaves = `<path fill="url(#gd)" d="M60 149C31 146 15 122 15 94 42 97 60 120 60 149z"/><path fill="url(#gl)" d="M60 149C61 118 80 98 107 97 105 126 88 147 60 149z"/><path fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2.5" stroke-linecap="round" d="M67 141C73 126 84 113 97 105"/>`
-const flower = (a, b) => stem(78) + leaves + `<path fill="url(#${b})" d="M60 88C28 90 18 58 27 20 45 26 56 42 60 60 64 42 75 26 93 20 102 58 92 90 60 88z"/><path fill="url(#${a})" d="M60 90C33 88 34 50 60 11 86 50 87 88 60 90z"/><path fill="url(#${a})" d="M60 90C34 94 19 72 24 36 42 46 54 64 60 90z"/>${shine(36, 62, 4.5, 13, -20)}${shine(56, 42, 4, 12, 12, .34)}`
-const petals = (turn, long, colour) => Array.from({ length: 12 }, (_, i) => `<ellipse cx="60" cy="25" rx="9.5" ry="${long}" fill="url(#${colour})" transform="rotate(${i * 30 + turn} 60 50)"/>`).join('')
-const plants = {
-  tulip: flower('rd', 'rk'), gold: flower('yl', 'yk'),
-  sunflower: stem() + leaves + petals(15, 21, 'yk') + petals(0, 22, 'yl') + `<circle cx="60" cy="50" r="21" fill="url(#bk)"/><circle cx="60" cy="50" r="13" fill="#4a2a17" opacity=".35"/>${shine(53, 41, 7, 4, -25, .28)}`,
-  sprout: `<path d="M60 150C58 132 62 116 60 98" fill="none" stroke="#3a9d4c" stroke-width="9" stroke-linecap="round"/><path fill="url(#gd)" d="M61 108C60 76 40 54 8 54 10 88 30 108 61 108z"/><path fill="url(#gl)" d="M59 108C58 68 80 42 115 40 114 82 92 108 59 108z"/><path fill="none" stroke="#fff" stroke-opacity=".4" stroke-width="3" stroke-linecap="round" d="M70 97C78 78 90 64 103 54"/>`,
-  pumpkin: `<path fill="none" stroke="#35a24d" stroke-width="9" stroke-linecap="round" d="M60 84C59 70 66 60 77 58"/><ellipse cx="26" cy="116" rx="23" ry="31" fill="url(#ok)"/><ellipse cx="94" cy="116" rx="23" ry="31" fill="url(#ok)"/><ellipse cx="41" cy="115" rx="22" ry="35" fill="url(#og)"/><ellipse cx="79" cy="115" rx="22" ry="35" fill="url(#ok)"/><ellipse cx="60" cy="115" rx="21" ry="37" fill="url(#og)"/>${shine(36, 98, 5, 12, 18)}${shine(55, 96, 4, 11, 6, .3)}`,
-  tree: `<path fill="url(#br)" d="M50 150C54 128 52 108 48 92H72C68 108 66 128 72 150z"/><circle cx="34" cy="70" r="27" fill="url(#tr)"/><circle cx="86" cy="70" r="27" fill="#2f9a4c"/><circle cx="86" cy="68" r="26" fill="url(#tr)"/><circle cx="60" cy="44" r="36" fill="url(#tr)"/><ellipse cx="60" cy="80" rx="30" ry="17" fill="#4fb458"/>${[[42, 42], [74, 34], [30, 76], [62, 70], [90, 70]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="8" fill="url(#rd)"/>${shine(x - 2.5, y - 3, 2.4, 1.8, -30, .7)}`).join('')}${shine(44, 20, 11, 6, -28, .35)}`,
+/** The logo in other places, which pictures.mjs writes into the folder logo. */
+const plain = (pocket, square = GOLD) => `<path fill="${pocket}" d="${POCKET}"/>` + cube.replace(GOLD, square), small = (up, size, inside) => `<g transform="translate(32 ${up}) scale(${size}) translate(-32 -32)">${inside}</g>`
+export const files = {
+  logo: svg(64, plain('#4236d9')), 'logo-on-dark': svg(64, plain('#a59dff')), 'one-colour': svg(64, plain(INK, INK)), 'one-colour-white': svg(64, plain('#fff', '#fff')), mascot: mascot(64, '#4236d9'),
+  avatar: svg(64, `<rect width="64" height="64" fill="#bfe3ff"/><path fill="#aee19a" d="M0 50c16-8 40-8 64 0v14H0z"/>${small(31, .6, plain('#4236d9'))}`),
+  'package-icon': svg(64, `<rect width="64" height="64" rx="14" fill="${INK}"/>${small(33, .62, plain('#fff'))}`),
 }
-export const plant = (name, wide = 96) => `<svg width="${wide}" height="${wide * 1.25}" viewBox="0 0 120 150" aria-hidden="true">${plants[name]}</svg>`
-/** The same plant in a bed of earth. */
-export const bed = (name, wide = 150) => `<svg width="${wide}" height="${wide * 1.14}" viewBox="-15 -18 150 171" aria-hidden="true"><path fill="#1d5f36" opacity=".18" d="M-12 145a72 9 0 0 1 144 0 72 8 0 0 1-144 0z"/><path fill="url(#so)" d="M-8 144C-8 128 8 120 28 121 40 113 78 113 92 121 112 120 128 128 128 144 128 151 110 152 60 152S-8 151-8 144z"/><path fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="3" stroke-linecap="round" d="M8 132C20 126 32 126 40 128M78 126C90 124 104 127 112 133"/><g transform="translate(12 7) scale(.8)">${plants[name]}</g></svg>`
-export const cloud = (wide, style) => `<svg class="cloud" width="${wide}" height="${wide * .42}" viewBox="0 0 200 84" aria-hidden="true" style="${style}"><path fill="#fff" opacity=".85" d="M30 82C10 82 2 70 4 58 6 46 18 40 30 42 34 18 56 6 78 10 92 13 102 22 106 34 124 24 148 30 154 48 176 44 196 54 196 68 196 78 186 82 172 82z"/></svg>`
-/** Below the sky at the top, with the white of the page at its foot, and the small one above the foot of the page. */
-export const hills = `<svg class="hills" viewBox="0 0 1280 400" preserveAspectRatio="none" aria-hidden="true"><path fill="url(#h1)" d="M0 130C220 10 430 40 640 110S1080 60 1280 0V400H0z"/><path fill="url(#h2)" d="M0 190C300 250 520 110 800 130S1160 200 1280 120V400H0z"/><path fill="url(#h3)" d="M0 260C260 180 560 260 800 240S1140 190 1280 230V400H0z"/><path fill="#fff" d="M0 352C330 410 900 410 1280 346V401H0z"/></svg>`
-export const meadow = `<svg class="meadow" viewBox="0 0 1280 60" preserveAspectRatio="none" aria-hidden="true"><path fill="var(--look-meadow)" d="M0 60V40C300-10 560 10 800 30S1150 50 1280 16V60z"/></svg>`
 
-const LEAF = '#2e9e4f', FACE = '#58c05a', GOLD = '#ffc94d', INK = '#22301f', BLUE = '#2f6fe0', SKY = '#cdeefc', LINE = '#dfe6da'
-// ---- three steps, 320 by 190
-const box = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="12" fill="#fff"/><path fill="${LEAF}" d="M${x} ${y + 12}a12 12 0 0 1 12-12h${w - 24}a12 12 0 0 1 12 12v-6H${x}z"/><path fill="${LEAF}" d="M${x + 8} ${y}h${w - 16}v5H${x + 8}z"/>`
-const tile = (x, y, s, r) => `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s * .2}" fill="${GOLD}" transform="rotate(${r} ${x + s / 2} ${y + s / 2})"/>`
-const bar = (x, y, w, c = LINE, h = 9) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${h / 2}" fill="${c}"/>`
-const frame = s => `<svg viewBox="0 0 320 190" aria-hidden="true"><rect width="320" height="190" rx="20" fill="${SKY}"/>${s}</svg>`
-/** How it works: a form, a server that sends something, a phone that shows it. */
-export const steps = [
-  frame(`<path fill="#9fd78f" d="M0 150C90 120 220 170 320 138V170a20 20 0 0 1-20 20H20A20 20 0 0 1 0 170z"/><rect x="62" y="30" width="196" height="130" rx="14" fill="#fff"/><rect x="62" y="30" width="196" height="6" rx="3" fill="${LEAF}"/>${bar(82, 54, 60, INK)}${bar(82, 84, 156)}${bar(82, 84, 66, LEAF)}<rect x="136" y="75" width="26" height="27" rx="9" fill="${GOLD}" stroke="#fff" stroke-width="3"/>${bar(82, 118, 44)}<rect x="82" y="132" width="156" height="16" rx="6" fill="none" stroke="${LINE}" stroke-width="3"/>`),
-  frame(`<path fill="#9fd78f" d="M0 160C110 130 210 168 320 150V170a20 20 0 0 1-20 20H20A20 20 0 0 1 0 170z"/><path fill="#fff" d="M196 84a17 17 0 0 1 0-34 30 30 0 0 1 56-5 22 22 0 0 1 36 12 14 14 0 0 1 2 27z"/>${[40, 76, 112].map(y => `<rect x="44" y="${y}" width="96" height="32" rx="9" fill="${BLUE}"/><circle cx="62" cy="${y + 16}" r="5" fill="${GOLD}"/><rect x="92" y="${y + 13}" width="34" height="6" rx="3" fill="#a9c6fb"/>`).join('')}<path fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 11" d="M152 92C178 70 196 112 216 116"/>${tile(224, 96, 38, -12)}<path fill="none" stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-dasharray="1 11" d="M276 122C288 126 298 126 308 122"/>`),
-  frame(`<path fill="#9fd78f" d="M0 146C90 166 220 120 320 150V170a20 20 0 0 1-20 20H20A20 20 0 0 1 0 170z"/><rect x="112" y="12" width="96" height="172" rx="17" fill="${INK}"/><rect x="118" y="18" width="84" height="160" rx="12" fill="#eaf8fe"/><path fill="${FACE}" d="M118 138c26-10 56 6 84-4v32a12 12 0 0 1-12 12h-60a12 12 0 0 1-12-12z"/><rect x="127" y="52" width="66" height="84" rx="10" fill="#fff6dc"/><path fill="#e5484d" d="M123 54a8 8 0 0 1 8-8h58a8 8 0 0 1 8 8v8h-74z"/>${tile(144, 72, 32, -12)}<rect x="138" y="115" width="44" height="13" rx="5" fill="${LEAF}"/>`),
-]
+/** Two hills as wide as the page. The colours are those of the day, or of the band at its end. */
+export const hills = (far = 'var(--look-hill-far)', near = 'var(--look-hill)') => `<svg class="hills" viewBox="0 0 1440 320" preserveAspectRatio="none" aria-hidden="true"><path fill="${far}" d="M0 120C240 40 470 30 720 86s520 40 720-46v280H0z"/><path fill="${near}" d="M0 196c260-84 520-66 760-22s470 34 680-40v186H0z"/></svg>`
+export const cloud = name => `<svg class="cloud ${name}" viewBox="0 0 120 48" aria-hidden="true"><path fill="var(--look-cloud)" d="M20 48a20 20 0 0 1 4-39.6A26 26 0 0 1 72 12a18 18 0 0 1 28 36z"/></svg>`
+
+const sign = inside => `<svg class="sign" viewBox="0 0 24 24" aria-hidden="true">${inside}</svg>`, line = d => sign(`<path fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" stroke-linejoin="round" d="${d}"/>`)
+export const signs = { square: sign('<rect fill="currentColor" x="2" y="2" width="20" height="20" rx="4.5"/>'), arrow: line('M5 12h14m-6-6 6 6-6 6'), yes: line('m5 12.5 4.5 4.5L19 7.5'), no: line('m7 7 10 10M17 7 7 17') }

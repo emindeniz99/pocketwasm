@@ -1,0 +1,32 @@
+# The look: sky, hill and one gold cube
+
+The pages stand in the world of the demo game: its sky at the top, its green hill below, white under it. At night it is the same hill after dark. All values are in [look.css](public/look/look.css), and nothing else sets a colour or a typeface.
+
+**Logo.** The square of WebAssembly with its round notch is a pocket, and one gold cube drops in. It is the sign everywhere: the head, the tab, the avatar, the package. It has no face, no shadow and no fade. Around it stays room of half a cube. The files are in [logo](logo).
+
+**Colours, and what each one says**
+
+| | |
+|---|---|
+| Gold | this changed: the value, the handle of the slider, the cube that hops, the full stop of a headline |
+| Green | press here to go on. One thick button in a part; the second one is white with a dark edge |
+| Indigo, lilac on dark | the pocket, and the line around what a key has reached |
+| A dark card | code. In the guides code is quiet, on a pale green |
+
+Letters stand at 4.5 to 1 or more on what is behind them, and `test.mjs` measures it.
+
+**Letters.** Rubik for titles and text, JetBrains Mono for code. Headlines are short and heavy, and the words below them plain.
+
+**The cube moves when something was sent, and only then.** It hops from the form to the script to the phone in 0.9 seconds, and rests in the third pocket, which is then the logo. At the start it does that once by itself. For somebody who wants no motion nothing moves, and the values change at once.
+
+**The mascot** is the cube with eyes that looks out of the pocket. It stands on the page for a wrong address and beside "Built with AI". It is never the logo.
+
+**Pictures of the game are real,** out of the running demo. Drawn are only the sky, the sun, the clouds and the hills. Pictures are AVIF, and a moving one has a button that stops it.
+
+**Not like this**
+
+- gold for decoration or for a button, or a second colour for "changed"
+- a face in the logo, or the mascot in the head, the tab or a guide
+- a drawn screen of a game, or a number that nobody measured
+- a second typeface for titles, or a shadow below something that one cannot use
+- words hidden on a phone, or a part that one has to swipe sideways
