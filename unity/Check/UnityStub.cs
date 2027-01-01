@@ -2179,7 +2179,8 @@ namespace UnityEditor
         {
             if (UnityEngine.Resources.Given.TryGetValue(path, out UnityEngine.Object given))
                 return given as T;
-            return File.Exists(path) ? (T)UnityEngine.Scene.Import(path) : null;
+            // No importer here takes a script in JavaScript or Lua.
+            return File.Exists(path) && !path.EndsWith(".js") ? (T)UnityEngine.Scene.Import(path) : null;
         }
 
         public static string GetAssetPath(UnityEngine.Object assetObject)
@@ -2206,6 +2207,21 @@ namespace UnityEditor
         public static void RegisterCustomDependency(string dependency, UnityEngine.Hash128 hashOfValue)
         {
             Known[dependency] = hashOfValue + "";
+        }
+    }
+
+    public class AssetPostprocessor
+    {
+        /// <summary>As Unity says it after an import, to each class that extends this one.</summary>
+        public static void Changed(params string[] imported)
+        {
+            foreach (Type one in typeof(PocketWasm.Editor.WasmSettings).Assembly.GetTypes())
+                if (one.IsSubclassOf(typeof(AssetPostprocessor)))
+                    one.GetMethod(
+                            "OnPostprocessAllAssets",
+                            System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic
+                        )
+                        .Invoke(null, new object[] { imported, new string[0], new string[0], new string[0] });
         }
     }
 
@@ -2332,6 +2348,7 @@ namespace UnityEditor
         public static void Space() { }
 
         public static int Choose = -1; // what the next look at the page chooses
+        public static string ChooseIn = ""; // in the list whose label begins so
 
         public static int Popup(
             string label,
@@ -2340,8 +2357,10 @@ namespace UnityEditor
             params UnityEngine.GUILayoutOption[] options
         )
         {
-            int now = Choose < 0 ? selectedIndex : Choose;
-            Choose = -1;
+            bool isThis = Choose >= 0 && label.StartsWith(ChooseIn, StringComparison.Ordinal);
+            int now = isThis ? Choose : selectedIndex;
+            if (isThis)
+                Choose = -1;
             Shown.Add(label + ": " + displayedOptions[now]);
             return now;
         }

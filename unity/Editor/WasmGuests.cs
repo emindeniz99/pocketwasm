@@ -51,7 +51,21 @@ namespace PocketWasm.Editor
             );
             if (string.IsNullOrEmpty(folder))
                 return;
-            Folder = Near(folder);
+            folder = Near(folder);
+            // Unity puts all that lies there into the game, and players need none of it.
+            string packed = folder.Split('/').FirstOrDefault(p => p == "Resources" || p == "StreamingAssets");
+            if (packed != null)
+            {
+                Debug.LogError(
+                    "WebAssembly: "
+                        + folder
+                        + " is no place for these files, for all that lies in a folder "
+                        + packed
+                        + " goes into the game. Choose another one, such as Assets/Scripts"
+                );
+                return;
+            }
+            Folder = folder;
             Write(true);
         }
 
@@ -63,7 +77,7 @@ namespace PocketWasm.Editor
                 Write(false);
         }
 
-        static void Write(bool isAsked)
+        internal static void Write(bool isAsked)
         {
             string folder = Folder;
             if (!Directory.Exists(folder))
@@ -82,6 +96,7 @@ namespace PocketWasm.Editor
                     Debug.LogWarning("WebAssembly: no class of this project has [Guest(\"name\")]");
                 return;
             }
+            files = WasmApps.Types(folder, files, Once);
             // Unity takes a .kt file below Assets for a part of an Android app.
             bool isBuilt = IsBuilt(folder);
             foreach (
@@ -131,7 +146,7 @@ namespace PocketWasm.Editor
         }
 
         // The generator writes one such class into each assembly that has a class with a name.
-        static SortedDictionary<string, string> Made()
+        internal static SortedDictionary<string, string> Made()
         {
             var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
             foreach (
@@ -143,15 +158,14 @@ namespace PocketWasm.Editor
                     continue;
                 var all = (string[])made.GetField("All").GetValue(null);
                 for (int i = 0; i < all.Length; i += 2)
-                    if (!all[i].EndsWith(".scripts.txt", StringComparison.Ordinal))
-                        // One file says for all classes that scripts in Python know them.
-                        files[all[i]] =
-                            all[i] == Builtins && files.TryGetValue(Builtins, out string other)
-                                ? other
-                                    + string.Concat(
-                                        all[i + 1].Split('\n').Where(l => l != "" && l[0] != '#').Select(l => l + "\n")
-                                    )
-                                : all[i + 1];
+                    // One file says for all classes that scripts in Python know them.
+                    files[all[i]] =
+                        all[i] == Builtins && files.TryGetValue(Builtins, out string other)
+                            ? other
+                                + string.Concat(
+                                    all[i + 1].Split('\n').Where(l => l != "" && l[0] != '#').Select(l => l + "\n")
+                                )
+                            : all[i + 1];
             }
             return files;
         }
@@ -234,8 +248,11 @@ namespace PocketWasm.Editor
                 )
             )
                 EditorApplication.delayCall += Write;
-            if (folder != null && GUILayout.Button("Stop writing them", GUILayout.ExpandWidth(false)))
+            if (folder == null)
+                return;
+            if (GUILayout.Button("Stop writing them", GUILayout.ExpandWidth(false)))
                 Folder = null;
+            WasmApps.Show(folder);
         }
     }
 }

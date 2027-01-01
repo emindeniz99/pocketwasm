@@ -3360,7 +3360,8 @@ static class Program
         Is(
             "says where",
             Lines(),
-            "WebAssembly: the files for scripts and plugins are in scripts. Unity writes them again when your classes change"
+            "WebAssembly: What app 2.1 offers to scripts stands in scripts/apps/2.1 and changes with your classes. Put it into git: later apps compare with it"
+                + " | WebAssembly: the files for scripts and plugins are in scripts. Unity writes them again when your classes change"
         );
         Is("files for guests", names("scripts"), "shop.d.lua shop.d.ts shop.kt shop.pyi shop.wit");
         Is("the settings have the way from the project", File.ReadAllLines(chosen).Last(), "scripts");
@@ -3409,7 +3410,7 @@ static class Program
             "files whose class is gone",
             Lines(),
             "Warning: WebAssembly: shop.d.lua, shop.d.ts, shop.kt, shop.pyi, shop.wit in scripts belong to a class that this game no longer has. Delete them: a script that uses it looks right in an editor and fails in the game"
-                + " | WebAssembly: your classes have changed, and so have store.d.lua, store.d.ts, store.kt, store.pyi, store.wit in scripts"
+                + " | WebAssembly: your classes have changed, and so have __builtins__.pyi, store.d.lua, store.d.ts, store.kt, store.pyi, store.wit in scripts"
         );
         File.WriteAllText("scripts/mine.d.ts", "declare const mine: number;");
         WasmGuests.Compiled();
@@ -3472,7 +3473,239 @@ static class Program
         File.Delete(chosen);
         Directory.Delete("scripts", true);
         SessionState.Kept.Clear();
+#if !WASM_NO_GUEST_SCRIPTS
+        AppsTests();
+#endif
     }
+
+#if !WASM_NO_GUEST_SCRIPTS
+    // Scripts for apps of different ages: each version leaves what it offers, and a number that is new says that the one before is out.
+    static void AppsTests()
+    {
+        const string folder = "Assets/Scripts",
+            apps = folder + "/apps.json";
+        string[] all = PocketWasm.Generated.GuestFiles.All;
+        int at = Array.IndexOf(all, "shop.scripts.txt") + 1;
+        string now = all[at];
+        Action<string> also = member =>
+            all[at] = all[at].Replace("game shop: Shop\n", "game shop: Shop\n    " + member + "\n");
+        Func<string, string> compiled = version =>
+        {
+            Application.version = version;
+            WasmGuests.Compiled();
+            return Lines();
+        };
+        EditorUtility.Folder = Path.GetFullPath("Assets/Resources/Scripts");
+        WasmGuests.Write();
+        Is(
+            "a folder that goes into the game",
+            Lines() + WasmGuests.Folder,
+            "Error: WebAssembly: Assets/Resources/Scripts is no place for these files, for all that lies in a folder Resources goes into the game. Choose another one, such as Assets/Scripts"
+        );
+        WasmApps.ThisVersionIsOut();
+        WasmApps.WriteScripts();
+        const string unknown =
+            "Warning: WebAssembly: Unity does not know the folder of your scripts yet. Choose it with Tools > WebAssembly > Write Files For Guests";
+        Is("no folder yet", Lines(), unknown + " | " + unknown);
+        Directory.CreateDirectory(folder);
+        EditorUtility.Folder = Path.GetFullPath(folder);
+        WasmGuests.Write();
+        Lines();
+        Is("the app of today", File.ReadAllText(folder + "/apps/2.1/shop.scripts.txt"), now);
+        Is("and what plugins see", File.Exists(folder + "/apps/2.1/shop.wit"), true);
+        Is("settings for an editor", File.ReadAllText(folder + "/tsconfig.json").Contains("\"strict\": true"), true);
+        File.Delete(folder + "/tsconfig.json");
+        Is("is not out", File.ReadAllText(apps), "{\n  \"open\": \"2.1\"\n}\n");
+        also("call gift(count: s32)");
+        Is("it changes until it is out", compiled("2.1"), "");
+        Is("and is written down again", File.ReadAllText(folder + "/apps/2.1/shop.scripts.txt"), all[at]);
+        WasmApps.ThisVersionIsOut();
+        Is(
+            "it is out",
+            Lines() + " | " + File.ReadAllText(apps),
+            "WebAssembly: app 2.1 is out. What it offers is in Assets/Scripts/apps/2.1 and does not change any more: put it into git. Before you change your classes, raise the number in Project Settings > Player > Version"
+                + " | {\n  \"open\": null\n}\n"
+        );
+        WasmApps.ThisVersionIsOut();
+        Is("twice", Lines(), "WebAssembly: players have app 2.1 already, says Assets/Scripts/apps.json");
+        string left = all[at];
+        also("call fly(height: f32)");
+        const string raise =
+            "Warning: WebAssembly: players have app 2.1, and your classes offer something else now. Give this one a new number in Project Settings > Player > Version. Did nobody get app 2.1? Then delete Assets/Scripts/apps/2.1";
+        Is(
+            "a change with the same number",
+            compiled("2.1") + " | " + compiled("2.1"),
+            raise
+                + " | WebAssembly: your classes have changed, and so have shop.d.lua, shop.d.ts, shop.pyi in Assets/Scripts | "
+        );
+        Is("who deletes the settings has none", File.Exists(folder + "/tsconfig.json"), false);
+        Is("what is out stays", File.ReadAllText(folder + "/apps/2.1/shop.scripts.txt"), left);
+        Is("the types know both", File.ReadAllText(folder + "/shop.d.ts").Contains("@since the next version"), true);
+        SessionState.Kept.Clear();
+        File.WriteAllText(folder + "/shop.js", "shop.gift(5)");
+        EditorUtility.Folder = Path.GetFullPath("upload");
+        WasmApps.WriteScripts();
+        Is(
+            "no scripts for an app without a number",
+            Lines() + Directory.Exists("upload"),
+            raise.Replace("Warning", "Error") + "False"
+        );
+        Is(
+            "a new number",
+            compiled("2.2"),
+            "WebAssembly: What app 2.2 offers to scripts stands in Assets/Scripts/apps/2.2 and changes with your classes. Put it into git: later apps compare with it"
+                + " | WebAssembly: your classes have changed, and so have shop.d.lua, shop.d.ts, shop.pyi in Assets/Scripts"
+        );
+        string types = File.ReadAllText(folder + "/shop.d.ts");
+        Is("what is new may be missing", types.Contains("@since 2.2\n\t */\n\tfly?(height: number): void;"), true);
+        Is("what is old is not", types.Contains("\tgift(count: number): void;"), true);
+        // Unity looks at a script that has changed.
+        File.WriteAllText(folder + "/shop.js", "shop.gift(5)\nshop.fly(3)\n");
+        File.WriteAllText(folder + "/good.lua.txt", "if shop.fly then shop.fly(3) end\n");
+        File.WriteAllText("Assets/other.js", "shop.fly(3)");
+        AssetPostprocessor.Changed(
+            folder + "/shop.js",
+            folder + "/good.lua.txt",
+            "Assets/other.js",
+            folder + "/shop.d.ts"
+        );
+        const string lacks =
+            "Warning: WebAssembly: Assets/Scripts/shop.js:2:6: app 2.1 does not have shop.fly. Ask first: if (shop.fly)";
+        Is("a script that an older app cannot run", Lines(), lacks);
+        // A number that is new says that the one before is out.
+        all[at] = all[at].Replace("    both gold: s32\n", "");
+        Is(
+            "a number after it",
+            compiled("2.3") + " | " + compiled("2.3"),
+            "WebAssembly: the number of this project is new, so players have app 2.2, and what it offers stays as it is. Did nobody get it? Then delete Assets/Scripts/apps/2.2. What app 2.3 offers to scripts stands in Assets/Scripts/apps/2.3 and changes with your classes. Put it into git: later apps compare with it"
+                + " | Warning: WebAssembly: this app breaks scripts that are out:\nshop.gold is gone. Scripts that are out use it: keep it, also when it does nothing any more (scripts for app 2.1, 2.2)"
+                + " | WebAssembly: your classes have changed, and so have shop.d.lua, shop.d.ts, shop.pyi in Assets/Scripts | "
+        );
+        // What goes to the server.
+        File.WriteAllText(folder + "/typed.ts", "const n: number = 5\nenum Kind { sword }\n");
+        WasmApps.WriteScripts();
+        string said = Lines();
+        Is(
+            "a script that nobody can run",
+            said.StartsWith("Error: WebAssembly: Assets/Scripts/typed.ts:2:1: an enum is more than a type")
+                + " "
+                + said.Contains(" | Error: WebAssembly: good.lua.txt: fits")
+                + " "
+                + said.Contains("\ntyped.ts: fits no app, and nobody gets it\n")
+                + " "
+                + File.Exists("upload/2.3/typed.js"),
+            "True True True False"
+        );
+        Directory.Delete("upload", true);
+        File.WriteAllText(folder + "/typed.ts", "const n: number = 5\nshop.gift(n)\n");
+        WasmApps.WriteScripts();
+        Is(
+            "scripts for the server",
+            Lines(),
+            lacks
+                + " | WebAssembly: good.lua.txt: fits apps 2.1, 2.2 and 2.3"
+                + "\nshop.js: is for apps 2.2 and 2.3. App 2.1 goes on with what it has\nshop.js: app 2.1 has no shop.js so far, and gets none"
+                + "\ntyped.ts: fits apps 2.1, 2.2 and 2.3\nwritten: "
+                + Path.GetFullPath("upload")
+                + "/2.1, 2.2, 2.3"
+        );
+        Func<string> uploaded = () =>
+            string.Join(
+                " ",
+                Directory
+                    .GetFiles("upload", "*", SearchOption.AllDirectories)
+                    .Select(f => f.Substring(7).Replace('\\', '/'))
+                    .OrderBy(f => f, StringComparer.Ordinal)
+            );
+        Is(
+            "each app has a folder",
+            uploaded(),
+            "2.1/good.lua 2.1/typed.js 2.2/good.lua 2.2/shop.js 2.2/typed.js 2.3/good.lua 2.3/shop.js 2.3/typed.js"
+        );
+        Is("TypeScript is JavaScript", File.ReadAllText("upload/2.1/typed.js"), "const n         = 5\nshop.gift(n)\n");
+        // The page of settings.
+        Func<string, string, int, string> page = (press, list, choice) =>
+        {
+            EditorGUILayout.Shown.Clear();
+            GUILayout.Press = press;
+            EditorGUILayout.ChooseIn = list;
+            EditorGUILayout.Choose = choice;
+            WasmSettings.Page().guiHandler("");
+            GUILayout.Press = null;
+            EditorGUILayout.ChooseIn = "";
+            EditorGUILayout.Choose = -1;
+            EditorApplication.CallbackFunction later = EditorApplication.delayCall;
+            EditorApplication.delayCall = null;
+            later?.Invoke();
+            return string.Join(
+                " | ",
+                EditorGUILayout.Shown.Where(l =>
+                    l.StartsWith("Players") || l.StartsWith("Oldest") || l.StartsWith("A new script")
+                )
+            );
+        };
+        Is(
+            "the page",
+            page(null, "", -1),
+            "Players have apps 2.1 and 2.2. App 2.3 is still being made. | Oldest app that counts: All of them | A new script does not fit an app: It keeps the script that it has"
+        );
+        Directory.Delete("upload", true);
+        page(null, "A new script", 1);
+        Is("the page: stop", File.ReadAllText(apps).Contains("\"olderApps\": \"stop\""), true);
+        WasmApps.WriteScripts();
+        Is(
+            "stopped",
+            Lines().EndsWith("stopped: nothing is written, for apps.json says \"olderApps\": \"stop\"")
+                + " "
+                + Directory.Exists("upload"),
+            "True False"
+        );
+        page(null, "Oldest", 2);
+        Is("the page: the oldest one", File.ReadAllText(apps).Contains("\"oldest\": \"2.2\""), true);
+        Is(
+            "all apps that count have it",
+            File.ReadAllText(folder + "/shop.d.ts").Contains("\n\tfly(height: number): void;"),
+            true
+        );
+        Lines();
+        WasmApps.WriteScripts();
+        Is("and the script fits", Lines().Contains("shop.js: fits apps 2.2 and 2.3"), true);
+        page("App 2.3 is out", "Oldest", 0);
+        Is(
+            "the page: it is out",
+            Lines().Contains("this app breaks scripts that are out:\nshop.gold is gone")
+                + " "
+                + File.ReadAllText(apps).Contains("\"open\": null")
+                + " "
+                + File.ReadAllText(apps).Contains("\"oldest\": null"),
+            "True True True"
+        );
+        // Somebody's merge.
+        File.WriteAllText(folder + "/apps/2.1/shop.scripts.txt", "<<<<<<< mine\n" + left);
+        string kept = File.ReadAllText(folder + "/shop.d.ts");
+        Is(
+            "a file that is broken",
+            compiled("2.3").StartsWith("Warning: WebAssembly: Assets/Scripts/apps/2.1/shop.scripts.txt: "),
+            true
+        );
+        AssetPostprocessor.Changed(folder + "/shop.js");
+        Is(
+            "a script beside it",
+            Lines().StartsWith("Warning: WebAssembly: Assets/Scripts/apps/2.1/shop.scripts.txt: "),
+            true
+        );
+        all[at] = now;
+        Application.version = "2.1";
+        EditorUtility.Folder = null;
+        EditorApplication.delayCall = null;
+        File.Delete("ProjectSettings/WebAssemblyGuests.txt");
+        File.Delete("Assets/other.js");
+        Directory.Delete(folder, true);
+        Directory.Delete("upload", true);
+        SessionState.Kept.Clear();
+        Lines();
+    }
+#endif
 #endif
 
     static void Samples()
