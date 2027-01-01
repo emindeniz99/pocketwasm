@@ -583,6 +583,33 @@ static class Repairs
         one = new Instance(new Module(Join(module, 0, U(names.Length), names, 0, 2, "x")));
         t.Same("the name of a function", Text(one), "b");
 
+        // Somebody asks for the text when the code is gone that the places are of: another function took the place of the one that it called.
+        var late = new Instance(
+            new Module(
+                new Build().Type().Add(2, "e", "late", 0, 0).Function(0, none, 0x10, 0).Export("f", 0, 1).Bytes()
+            ),
+            new Imports { MissingFunctionsTrap = true }
+        );
+        WasmTrap early = null;
+        try
+        {
+            late.Call("f");
+        }
+        catch (WasmTrap e)
+        {
+            early = e;
+        }
+        // The first one has the number of the missing one, so the code stays. The second one has its own.
+        var with = new Module(new Build().Type().Function(0, none).Export("late", 0, 0).Bytes());
+        for (int i = 0; i < 2; i++)
+            late.Link("e", new Instance(with, null, late.Store));
+        text = early.ToString();
+        t.Check(
+            "a text whose code is gone",
+            text.Contains("    at wasm:wasm-function[1]\n") && Misbehave.End(() => late.Call("f")) == "returned",
+            text
+        );
+
         // Two functions of 1 MB that call each other until it is too deep, and a list of 1 MB with their names at its end. The text has 64 lines, and for each of them the function was translated and the list read anew.
         var two = new Build().Type();
         for (int i = 0; i < 2; i++)
