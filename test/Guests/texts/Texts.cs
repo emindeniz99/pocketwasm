@@ -13,8 +13,11 @@ public sealed partial class Game
     /// neither is this "one", or "this\n" @"one"
     public int Gold => 5;
 
+    /// """""
+    /// this is no Python
     /// #endif
-    /// #error it got out
+    /// #error it got out""
+    /// """a\
     public void Pay(string why = "a \"text\" \u2028\r\n#endif\n") { }
 }
 

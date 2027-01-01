@@ -851,7 +851,8 @@ namespace PocketWasm.Guests.Generator
                 said = said.Concat(new[] { more }).ToArray();
             if (said.Length == 0)
                 return false;
-            string all = string.Join("\n" + before, said).Replace("\\", "\\\\").Replace("\"\"\"", "\"\" \"");
+            // Three quotes end the text, and of five the last three do.
+            string all = string.Join("\n" + before, said).Replace("\\", "\\\\").Replace("\"\"", "\\\"\\\"");
             Line(before + "\"\"\"" + all + (all.EndsWith("\"", StringComparison.Ordinal) ? " " : "") + "\"\"\"");
             return true;
         }
