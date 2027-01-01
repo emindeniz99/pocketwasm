@@ -1,0 +1,4 @@
+{/* Light and dark as the reader's system has it, on all pages of the site, so there is nothing to choose here. Starlight wants the word before the page is drawn. */}
+<script is:inline>
+  (() => { const dark = matchMedia('(prefers-color-scheme: dark)'), set = () => { document.documentElement.dataset.theme = dark.matches ? 'dark' : 'light' }; set(); dark.addEventListener('change', set) })()
+</script>

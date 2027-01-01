@@ -66,6 +66,23 @@ const weak = page => page.evaluate(() => {
   await small.context().close(); await large.context().close()
 }
 
+{ // Somebody goes through all tabs, from each page to each other one. The head is the same everywhere: as high, the logo and the words at the same places, and only the mark of the page moves on.
+  const tabs = { Events: 'events/', Games: 'game/', Code: 'play/', Docs: 'docs/' }, from = ['', ...Object.values(tabs).filter(one => fs.existsSync(path.join(root, one, 'index.html'))), 'docs/scripts/', 'panel/', '404.html'].filter(one => fs.existsSync(path.join(root, one.replace(/\/$|^$/, '/index.html'))))
+  const head = page => page.evaluate(() => { const at = e => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(n => Math.round(n * 10) / 10) }, one = s => document.querySelector(s); return { head: at(one('.look-head')), logo: at(one('.look-head .look-name svg')), name: at(one('.look-head .look-name')), tabs: [...document.querySelectorAll('.look-tabs a')].map(a => [a.textContent, a.pathname, ...at(a)]), wide: document.documentElement.clientWidth, back: getComputedStyle(one('.look-head')).backgroundColor, letters: getComputedStyle(one('.look-tabs')).font, scheme: getComputedStyle(document.documentElement).colorScheme, sky: getComputedStyle(one('.hero, .lost')).backgroundImage } }), here = page => page.evaluate(() => [...document.querySelectorAll('.look-tabs [aria-current]')].map(a => a.textContent).join())
+  for (const [what, options] of [['a computer', {}], ['a tablet', { viewport: { width: 768, height: 1024 } }], ['a phone', phone], ['a small phone', { ...phone, viewport: { width: 360, height: 640 } }]]) for (const colorScheme of ['light', 'dark']) {
+    const page = await open('', { ...options, colorScheme, reducedMotion: 'reduce' }), first = JSON.stringify(await head(page))
+    is(`${what}, ${colorScheme}: all tabs are there, in order, and inside the screen`, await page.evaluate(() => [...document.querySelectorAll('.look-tabs a')].map(a => a.textContent).join()) === 'Events,Games,Code,Docs,GitHub' && await page.evaluate(() => [...document.querySelectorAll('.look-head a')].every(a => { const r = a.getBoundingClientRect(); return a.checkVisibility() && r.left >= 0 && r.right <= innerWidth && r.height >= 30 })), first)
+    for (const one of from) {
+      if (one) { await page.goto(home + one); is(`${what}, ${colorScheme}: ${one} has the same head`, JSON.stringify(await head(page)) === first, JSON.stringify(await head(page)) + '\n' + first) }
+      const mark = Object.keys(tabs).find(name => one.startsWith(tabs[name])) ?? (one === 'panel/' ? 'Events' : ''); is(`${what}, ${colorScheme}: ${one || 'the front page'} says where one is`, await here(page) === mark, await here(page))
+      // Each tab by a click, once for each page is enough.
+      if (colorScheme === 'light' && what !== 'a tablet') for (const [name, to] of Object.entries(tabs)) if (fs.existsSync(path.join(root, to, 'index.html'))) { await page.goto(home + one, { waitUntil: 'commit' }); await page.click(`.look-tabs >> text="${name}"`); await page.waitForURL(home + to, { waitUntil: 'commit' }); await page.waitForSelector('.look-tabs a >> nth=4'); is(`${what}: from ${one || 'the front page'} to ${name}`, await here(page) === name, page.url()) }
+    }
+    await page.context().close()
+  }
+  const wheel = await open('docs/scripts/'); await wheel.mouse.wheel(0, 900); await wheel.waitForTimeout(300); is('the head stays at the upper edge', await wheel.evaluate(() => scrollY > 500 && document.querySelector('.look-head').getBoundingClientRect().y === 0), 'it went'); await wheel.context().close()
+}
+
 { // The front page on a computer. What a first visit loads, as a server sends it that zips; the game and what comes with it is not in it.
   const got = new Map(), count = page => page.on('response', async r => { const url = r.url(); if (url.startsWith(home) && r.ok()) got.set(url.slice(home.length) || 'index.html', r.request().resourceType()) })
   const size = names => names.reduce((n, f) => { const all = fs.readFileSync(path.join(root, f)); return n + (/\.(woff2|avif)$/.test(f) ? all.length : gzipSync(all).length) }, 0) / 1000, isGame = f => /^(events\/game|game|editor)\//.test(f)
@@ -134,17 +151,17 @@ await page.context().close()
 }
 
 { // The guides: search, the menu, light and dark.
-  const docs = await open('docs/scripts/'); is('the menu says where one is', await docs.innerText('nav [aria-current=page]') === 'Scripts as text', await docs.innerText('nav [aria-current=page]'))
+  const docs = await open('docs/scripts/'); is('the menu says where one is', await docs.innerText('.side [aria-current=page]') === 'Scripts as text', await docs.innerText('.side [aria-current=page]'))
   await docs.keyboard.press('Control+k'); await docs.fill('dialog input', 'endless loop'); await docs.waitForSelector('dialog .pagefind-ui__result-link'); const to = await docs.locator('dialog .pagefind-ui__result-link').first().getAttribute('href'); is('the search finds something', to.startsWith(base + 'docs/'), to); await docs.keyboard.press('Escape')
-  await docs.click('.sidebar-content a >> text="Your first script"'); await docs.waitForURL('**/docs/first-script/'); is('a name in the menu leads there', (await docs.innerText('h1')) === 'Your first script in Unity', await docs.innerText('h1')); await docs.click('.site-title, .name'); await docs.waitForURL(home); is('and the name of the site leads home', (await docs.innerText('h1')).startsWith(words.top.title[0]), await docs.innerText('h1')); await docs.context().close()
-  const small = await open('docs/scripts/', phone); await small.tap('.sl-menu-button'); await small.waitForSelector('.sidebar-content >> text="If you plan events"'); is('a phone: the menu opens', await small.isVisible('.sidebar-content >> text="If you plan events"'), 'no'); await small.context().close()
+  await docs.click('.side a >> text="Your first script"'); await docs.waitForURL('**/docs/first-script/'); is('a name in the menu leads there', (await docs.innerText('h1')) === 'Your first script in Unity', await docs.innerText('h1')); await docs.click('.look-name'); await docs.waitForURL(home); is('and the name of the site leads home', (await docs.innerText('h1')).startsWith(words.top.title[0]), await docs.innerText('h1')); await docs.context().close()
+  const small = await open('docs/scripts/', phone); await small.tap('.ways > button'); await small.waitForSelector('.side >> text="If you plan events"'); is('a phone: the menu opens', await small.isVisible('.side >> text="If you plan events"'), 'no'); await small.tap('.shut button'); is('and closes', !await small.isVisible('.side'), 'it is there'); await small.tap('.ways summary'); is('what is on the page', await small.isVisible('.ways .dropdown a >> nth=1'), 'no'); await small.context().close()
   const text = await (await fetch(home + 'docs/scripts.md')).text(); is('a guide as plain Markdown', text.startsWith('# Scripts as text') && text.includes('```csharp'), text.slice(0, 200))
 }
 is('nothing asks another address', !outside.length, outside.join(' ')); is('no errors', !errors.length, errors.join('\n'))
 
 if (pictures) { // Of the front page, a guide and the three pages beside it.
   fs.mkdirSync(pictures, { recursive: true })
-  for (const [name, options] of [['1280', {}], ['390', phone]]) for (const [what, address, schemes] of [['front', '', ['light', 'dark']], ['lost', '404.html', ['light', 'dark']], ['guide', 'docs/scripts/', ['light', 'dark']], ['play', 'play/index.html', ['light', 'dark']], ['events', 'events/index.html', ['light', 'dark']], ['game', 'game/index.html', ['light']]]) for (const colorScheme of schemes) {
+  for (const [name, options] of [['1280', {}], ['768', { viewport: { width: 768, height: 1024 } }], ['390', phone]]) for (const [what, address, schemes] of [['front', '', ['light', 'dark']], ['lost', '404.html', ['light', 'dark']], ['guide', 'docs/scripts/', ['light', 'dark']], ['play', 'play/index.html', ['light', 'dark']], ['events', 'events/index.html', ['light', 'dark']], ['game', 'game/index.html', ['light', 'dark']]]) for (const colorScheme of schemes) {
     if (!fs.existsSync(path.join(root, address.replace(/\/$|^$/, '/index.html')))) continue
     const p = await open(address, { ...options, colorScheme, deviceScaleFactor: name === '390' ? 2 : 1 }); if (what === 'front' && hasGame && name !== '390') await plays(p)
     if (what === 'front') { for (let y = 0; y < 12000; y += 700) { await p.evaluate(y => scrollTo(0, y), y); await p.waitForTimeout(60) } await p.evaluate(() => scrollTo(0, 0)) }

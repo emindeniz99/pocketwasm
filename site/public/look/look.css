@@ -19,6 +19,7 @@
   --look-page: light-dark(#ffffff, #0d1914);
   --look-card: light-dark(#ffffff, #15261f);
   --look-soft: light-dark(#eef5f0, #1b2e26);       /* a quiet part of a page */
+  --look-pick: light-dark(#ffffff, #33493f);       /* on it, what is chosen */
   --look-ink: light-dark(#12261e, #eef6ef);        /* titles */
   --look-text: light-dark(#44564c, #a8bdb0);
   --look-line: light-dark(#d8e5dd, #24382f);
@@ -66,4 +67,5 @@
   --look-round: 16px;
   --look-round-large: 28px;
   --look-shadow: 0 2px 0 light-dark(rgb(18 38 30 / .05), transparent), 0 18px 40px -16px light-dark(rgb(18 38 30 / .28), rgb(0 0 0 / .7));
+  --look-rim: 0 0 0 1px light-dark(transparent, #355345);   /* of a card, where the hill is as dark as it */
 }

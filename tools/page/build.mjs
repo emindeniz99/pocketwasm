@@ -32,7 +32,7 @@ const inputs = {}, at = (f) => path.join(here, 'page', f), bundle = async (folde
   metafile: true, bundle: true, minify: true, format: 'esm', target: 'es2024', legalComments: 'none', logLevel: 'warning', define: { SERVER: JSON.stringify(values.server) },
 })).metafile.inputs)
 await bundle('', [at('page.js'), at('engine.js')])
-await bundle('editor', { writer: at('writer.js'), games: at('games.js'), events: at('events.js'), frame: at('frame.js'), knows: at('knows.js'), monaco: at('monaco.js'), 'monaco-worker': 'monaco-editor/editor/editor.worker', editor: at('editor.css') })
+await bundle('editor', { writer: at('writer.js'), games: at('games.js'), events: at('events.js'), frame: at('frame.js'), knows: at('knows.js'), monaco: at('monaco.js'), 'monaco-worker': 'monaco-editor/editor/editor.worker', editor: at('editor.css'), game: at('game.css') })
 // Monaco has copies of its packages inside, which esbuild does not name. Their licences come from the packages.
 const monaco = fs.realpathSync(path.join(here, 'node_modules/monaco-editor'))
 for (const name of Object.keys(JSON.parse(text(monaco, 'package.json')).dependencies)) inputs[path.join(monaco, '..', name, 'package.json')] = {}
@@ -55,7 +55,6 @@ if (values.game) {
   if (given) {
     hasEvents = fs.existsSync(path.join(values.game, 'pages.json')) && JSON.parse(text(values.game, 'pages.json')).includes('events')
     const all = await games()
-    fs.copyFileSync(path.join(sample, 'WebPage~/style.css'), path.join(out, 'game/style.css'))
     fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), all, { page, events: hasEvents })); apps(out, all, hasEvents)
     if (hasEvents) { fs.mkdirSync(path.join(out, 'events/game'), { recursive: true }); fs.writeFileSync(path.join(out, 'events/index.html'), events(given, { page })); fs.writeFileSync(path.join(out, 'events/game/index.html'), events(given, { alone: true })) }
   } else console.error(`${values.game} is no build with the page of the sample Script games, so its page stays as it is`)
@@ -77,9 +76,9 @@ const change = (from, to) => { if (html.split(from).length !== 2) stop(`page/ind
 if (values.server) {
   change("content=\"default-src 'self';", `content="default-src 'self'; connect-src 'self' ${values.server};`)
   change('<!-- Nothing leaves this page. -->', '<!-- A script leaves this page for this one server, when the visitor presses the button for it. Nothing else does. -->')
-  change('All of it runs in your browser, and nothing that you write goes to a server.', 'All of it runs in your browser. Only <em>Run it on a server too</em> sends your script to a server, which keeps nothing of it.')
+  change('Nothing that you write leaves it.', 'Nothing that you write leaves it, except when you press <em>Run it on a server too</em>: that server keeps nothing of it.')
 }
-await look(out)
+look(out)
 fs.writeFileSync(path.join(out, 'panel/index.html'), panelPage(text(out, 'panel/index.html'), { page, games: !!values.game, events: hasEvents }))
 fs.mkdirSync(path.join(out, page), { recursive: true }); fs.writeFileSync(path.join(out, page, 'index.html'), html)
 const all = fs.readdirSync(out, { recursive: true }).map(f => fs.statSync(path.join(out, f))).filter(s => s.isFile())

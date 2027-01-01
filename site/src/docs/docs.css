@@ -8,21 +8,33 @@
   --sl-text-h1: 2.75rem; --sl-text-h2: 1.65rem; --sl-text-h3: 1.3rem; --sl-text-h4: 1.1rem; --sl-text-body: 1.0625rem; --sl-line-height: 1.7; --sl-content-width: 46rem; --sl-sidebar-width: 17.5rem;
 }
 @media (max-width: 50rem) { :root, :root[data-theme='light'] { --sl-text-h1: 2.1rem; --sl-text-h2: 1.45rem; } }
-:root { color-scheme: dark; } :root[data-theme='light'] { color-scheme: light; }
-h1, h2, h3, h4, h5 { font-family: var(--look-words); letter-spacing: var(--look-title-gap); } h1, .sl-markdown-content :is(h2, h3, h4) { font-weight: var(--look-title-weight); text-wrap: balance; } h1 { font-weight: 800; }
-header.header { border-bottom: 3px solid var(--look-hill); }
+.sl-markdown-content :is(h2, h3, h4, h5) { font-family: var(--look-words); font-weight: var(--look-title-weight); letter-spacing: var(--look-title-gap); text-wrap: balance; }
+/* The menu, the page, and what is on it. */
+:root { --sl-nav-height: var(--look-head); --sl-mobile-toc-height: 0rem; } body { margin: 0; background: var(--look-page); } main { padding: 0; }
+.guide { display: grid; grid-template-columns: 232px minmax(0, 1fr) 190px; gap: 48px; padding-block: 36px 64px; } .guide > .ways { display: none; } .doc { min-width: 0; max-width: 46rem; } .doc .content-panel { padding: 0; border: 0; } .doc .content-panel:first-child { display: none; } .doc .sl-container { max-width: none; margin: 0; }
+.side, .near { position: sticky; top: calc(var(--look-head) + 16px); max-height: calc(100dvh - var(--look-head) - 32px); overflow-y: auto; scrollbar-width: thin; } .side { display: block; width: auto; height: auto; margin: 0; padding: 0 0 0 6px; border: 0; background: none; color: inherit; } .shut { display: none; }
+/* The search stands beside the title. */
+.find { flex: 0 1 260px; } .find button[data-open-modal] { display: flex; width: 100%; max-width: none; height: 44px; padding: 0 12px 0 16px; border: 0; border-radius: 99px; background: var(--look-card); box-shadow: 0 2px 0 light-dark(rgb(18 38 30 / .12), rgb(0 0 0 / .4)); color: var(--look-text); font-size: .95rem; } .find button > span { display: block; } .find button > kbd { margin-inline-start: auto; }
+@media (max-width: 66rem) {
+  .guide { grid-template-columns: minmax(0, 1fr); gap: 20px; padding-block: 16px 48px; } .near { display: none; } .doc { width: 100%; margin-inline: auto; }
+  .guide > .ways { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 46rem; margin-inline: auto; } .ways > button, .ways summary { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 44px; padding: 0 14px; border: 2px solid var(--look-line); border-radius: 12px; background: none; color: var(--look-ink); font: 600 .9rem/1 var(--look-words); cursor: pointer; }
+  .ways > button::after, .ways summary::after { content: ''; width: 7px; height: 7px; margin: -4px 2px 0 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); } .ways nav { position: static; border: 0; background: none; } .ways .toggle { padding: 0; border: 0; background: none; } .ways :is(.caret, .display-current) { display: none; }
+  .ways .dropdown { position: absolute; z-index: 4; inset: calc(100% + 6px) 0 auto; margin: 0; border: 2px solid var(--look-line); border-radius: 12px; max-height: 60vh; } .ways:not(:has(summary)) { grid-template-columns: 1fr; }
+  .side { display: none; } .side:popover-open { display: block; position: fixed; inset: 0; width: 100%; height: 100dvh; max-height: none; padding: 12px var(--look-pad) 40px; background: var(--look-page); overscroll-behavior: contain; } .side:popover-open .shut { display: flex; align-items: center; justify-content: space-between; margin: 0 0 12px; font-size: 1.1rem; } .shut button { height: 40px; padding: 0 16px; border: 2px solid var(--look-line); border-radius: 99px; background: none; color: var(--look-ink); font: 600 .9rem/1 var(--look-words); }
+  body:has(.side:popover-open) { overflow: hidden; }
+}
+@media (max-width: 40rem) { .find { flex-basis: 100%; } .low h1 { font-size: 1.7rem; } }
 /* What a guide is about stands a little larger. */
 .sl-markdown-content > p:first-child { font-size: 1.2rem; line-height: 1.55; color: var(--look-text); }
 .sl-markdown-content a:not(:where(.not-content *)) { text-underline-offset: .18em; font-weight: 500; } .sl-markdown-content strong { color: var(--look-ink); font-weight: 650; }
 .sl-markdown-content code:not(:where(.not-content *)) { border-radius: 5px; overflow-wrap: anywhere; }
 /* The menu: the gold cube stands at the page that is open. */
-.sidebar-content .large { font-size: var(--sl-text-base); font-weight: 700; }
-.sidebar-content ul ul li { margin: 0 0 0 .5rem; padding: 0; border: 0; } .sidebar-content ul ul a { position: relative; padding: .32rem .6rem .32rem 1rem; border-left: 2px solid var(--look-line); border-radius: 0; font-size: .93rem; }
-.sidebar-content ul ul a[aria-current='page'], .sidebar-content ul ul a[aria-current='page']:is(:hover, :focus) { background: var(--look-soft); color: var(--look-ink); font-weight: 650; border-left-color: var(--look-leaf); border-radius: 0 10px 10px 0; }
-.sidebar-content ul ul a[aria-current='page']::before { content: ''; position: absolute; left: -6px; top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 2.5px; background: var(--look-gold); transform: rotate(-12deg); }
-.sidebar-content .top-level > li > a[aria-current='page'], .sidebar-content .top-level > li > a[aria-current='page']:is(:hover, :focus) { background: var(--look-soft); color: var(--look-ink); border-radius: 10px; }
-.right-sidebar-panel h2 { font-size: .9rem; } .right-sidebar-panel ul { padding: 0; } .right-sidebar-panel a { border-left: 2px solid var(--look-line); border-radius: 0; font-size: .87rem; } .right-sidebar-panel a[aria-current='true'] { color: var(--look-ink); font-weight: 650; border-left-color: var(--look-leaf); }
-@media (min-width: 50rem) { button[data-open-modal] { border-radius: 99px; border-width: 1.5px; } button[data-open-modal]:not(:hover) { border-color: var(--look-edge); } }
+.side .large { font-size: var(--sl-text-base); font-weight: 700; }
+.side ul ul li { margin: 0 0 0 .5rem; padding: 0; border: 0; } .side ul ul a { position: relative; padding: .32rem .6rem .32rem 1rem; border-left: 2px solid var(--look-line); border-radius: 0; font-size: .93rem; }
+.side ul ul a[aria-current='page'], .side ul ul a[aria-current='page']:is(:hover, :focus) { background: var(--look-soft); color: var(--look-ink); font-weight: 650; border-left-color: var(--look-leaf); border-radius: 0 10px 10px 0; }
+.side ul ul a[aria-current='page']::before { content: ''; position: absolute; left: -6px; top: calc(50% - 5px); width: 10px; height: 10px; border-radius: 2.5px; background: var(--look-gold); transform: rotate(-12deg); }
+.side .top-level > li > a[aria-current='page'], .side .top-level > li > a[aria-current='page']:is(:hover, :focus) { background: var(--look-soft); color: var(--look-ink); border-radius: 10px; }
+.near h2 { margin-bottom: 8px; font: 700 .9rem/1.3 var(--look-words); } .near ul { padding: 0; list-style: none; } .near a { display: block; text-decoration: none; color: var(--look-text); border-left: 2px solid var(--look-line); border-radius: 0; font-size: .87rem; }   .near a[aria-current='true'] { color: var(--look-ink); font-weight: 650; border-left-color: var(--look-leaf); }
 :focus-visible { outline: 3px solid var(--look-pocket); outline-offset: 2px; }
 /* A wide table moves inside of itself, and the page stays. */
 .sl-markdown-content table:not(:where(.not-content *)) { display: block; overflow-x: auto; } .sl-markdown-content :is(th, td):not(:where(.not-content *)) { border-bottom: 1px solid var(--look-line); } .sl-markdown-content th:not(:where(.not-content *)) { border-bottom: 2px solid var(--look-ink); font-weight: 650; }

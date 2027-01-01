@@ -1,12 +1,13 @@
 ---
-// The head and the foot of a page that is no guide: the front page, and the one for a wrong address.
+// The front of a page that is no guide: the front page, and the one for a wrong address.
 import { createHash } from 'node:crypto'
 import '../front.css'
 import w from '../words.json'
-import { logo } from '../art.mjs'
-import { address, base, isTrial } from '../../where.mjs'
+import { foot } from '../band.mjs'
+import { head } from '../head.mjs'
+import { address, base, isTrial, to } from '../../where.mjs'
 
-const { title, about, canonical, menu = [], server = '' } = Astro.props, code = 'https://github.com/emindeniz99/pocketwasm'
+const { title, about, canonical, here, server = '' } = Astro.props
 // The page with scripts was at the top once, and an address that somebody shared has the script behind its #.
 const old = `if (/^#[\\w.-]+=/.test(location.hash)) location.replace('${base}play/' + location.hash)`, hash = createHash('sha256').update(old).digest('base64')
 const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-${hash}'; connect-src 'self' ${server}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'`
@@ -29,12 +30,11 @@ const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256
   <link rel="sitemap" href={base + 'sitemap-index.xml'}>
   <link rel="icon" href={base + 'look/logo.svg'} type="image/svg+xml"><link rel="apple-touch-icon" href={base + 'look/logo-180.png'}>
   <link rel="preload" as="font" type="font/woff2" crossorigin href={base + 'look/fonts/rubik.woff2'}>
-  <link rel="stylesheet" href={base + 'look/look.css'}><link rel="stylesheet" href={base + 'look/head.css'}>
+  <link rel="stylesheet" href={base + 'look/look.css'}><link rel="stylesheet" href={base + 'look/head.css'}><link rel="stylesheet" href={base + 'look/page.css'}>
 </head>
 <body>
-<a class="skip" href="#main">To the content</a>
-<header class="head"><div class="wrap look-head"><a class="look-name" href={base} translate="no"><Fragment set:html={logo(32)} />PocketWasm</a><nav aria-label="PocketWasm">{menu.map(([link, name]) => <a class="near" href={link}>{name}</a>)}<a href={base + 'docs/'}>Docs</a><a href={code}>GitHub</a></nav></div></header>
+<Fragment set:html={head(to, here)} />
 <slot />
-<footer class="foot"><div class="wrap"><a class="look-name" href={base} translate="no"><Fragment set:html={logo(26)} />PocketWasm</a><nav aria-label="More"><a href={base + 'docs/'}>All guides</a><a href={base + 'docs/for-agents/'}>For AI agents</a><a href={code + '/blob/main/LICENSE'}>MIT licence</a><a href={base + 'licences.txt'}>Licences of all parts</a></nav><span>Nobody counts visitors here.</span></div></footer>
+<Fragment set:html={foot(to)} />
 </body>
 </html>

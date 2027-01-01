@@ -43,7 +43,8 @@ const marked = (page) => page.evaluate(() => [...document.querySelectorAll('#scr
 const t0 = performance.now(), page = await visit(start), first = await run(page)
 console.log(`the first result after ${Math.round(performance.now() - t0)} ms, from an empty cache and a server on this machine, with a load of ${os.loadavg()[0].toFixed(1)} on ${os.cpus().length} cores`)
 is('the first example runs before anybody waits for the engine', first.includes('Ada has level 7') && /result\s+50\n/.test(first) && /cost\s+\d+ steps, \d+ KB of memory/.test(first), first)
-is('no link to games that are not there', kit.games || await page.locator('#to-games').count() === 0, 'a link'); is('nor to the event demo', kit.events || !await page.isVisible('#to-events'), 'a link')
+const tabs = page => page.locator('.look-tabs a').evaluateAll(all => Object.fromEntries(all.map(a => [a.textContent, a.getAttribute('href')])))
+is('no link to games that are not there', !!(await tabs(page)).Games === kit.games, 'a link'); is('nor to the event demo', !!(await tabs(page)).Events === kit.events, 'a link'); is('its own two tabs, and nothing of the head once more', (await page.locator('.tool [role=tab]').allInnerTexts()).join() === 'A script,Your plugin', await page.locator('.tool [role=tab]').allInnerTexts())
 
 const says = {
   'A price for a player': ['Ada has level 7', /result\s+50\n/],
@@ -116,10 +117,10 @@ await page.setInputFiles('#choose', path.join(root, 'loot.wasm')); await page.wa
 await page.click('#to-write'); await drop('#script .cm-content', 'mine.lua', Buffer.from('return 6 * 7')); await page.waitForFunction(() => document.querySelector('#script .cm-content').textContent === 'return 6 * 7'); is('a script that somebody drops', /result\s+42/.test(await run(page)), await page.innerText('#said'))
 
 // The panel in the same folder, and back.
-await page.click('text="Events for a game"'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel', page.url() === home + 'panel/index.html' && await page.innerText('h1') === 'Events', page.url())
+await page.goto(home + 'panel/index.html'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel, with the head of all pages', (await page.innerText('h1')).startsWith('Write an event') && await page.locator('#start').isEnabled(), await page.innerText('h1')); await page.click('.look-name'); is('and back', new URL(page.url()).pathname === (under ? '/page/' : '/page/index.html'), page.url())
 
 { // With games beside it.
-  const with_ = await visit(site + 'game-page/' + under); is('the way to the event demo', await with_.getAttribute('#to-events:not([hidden]) a', 'href') === (under && '../') + 'events/index.html', 'no link'); await with_.click('#to-games'); await with_.waitForURL('**/game/index.html'); await with_.waitForSelector('#tabs [role=tab]'); is('the games', await with_.title() === 'Games', with_.url()); await with_.context().close()
+  const with_ = await visit(site + 'game-page/' + under); is('the way to the event demo', (await tabs(with_)).Events === (under && '../') + 'events/', 'no link'); await with_.click('.look-tabs >> text=Games'); await with_.waitForURL('**/game/'); await with_.waitForSelector('#tabs [role=tab]'); is('the games', await with_.title() === 'Games', with_.url()); await with_.context().close()
 }
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, ...kind === 'firefox' ? {} : { isMobile: true } }
@@ -215,7 +216,7 @@ async function play(name, address, isReal, options = {}) {
   await listen(page); await press('.choice input'); await page.waitForSelector('.cm-content'); ok('and back', await which(page) === 'plain' && await read() === texts.texts['arena.js'], await read())
 
   // Share: the address has the script, and it plays only when somebody wants it.
-  await tab('arena.ts'); await page.evaluate(t => scriptPage.write(t), texts.texts['arena.ts'].replace('MONSTER_SPEED: number = 11', 'MONSTER_SPEED: number = 33')); await sent('MONSTER_SPEED         = 33'); await press('.foot button'); await until(page, 'shared', "() => /address/.test(document.querySelector('.foot .quiet').textContent)")
+  await tab('arena.ts'); await page.evaluate(t => scriptPage.write(t), texts.texts['arena.ts'].replace('MONSTER_SPEED: number = 11', 'MONSTER_SPEED: number = 33')); await sent('MONSTER_SPEED         = 33'); await press('.under .btn:last-of-type'); await until(page, 'shared', "() => /address/.test(document.querySelector('.under .quiet').textContent)")
   const shared = page.url(); ok('the address has the script', shared.startsWith(address + '#arena.ts=') && shared.length < 5000, shared.slice(0, 100)); await page.context().close()
   const other = await visit(shared, options); await other.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); const text = (on) => other.locator(on).textContent()
   await until(other, 'a game', "() => document.getElementById('message').textContent === 'arena.ts begins from the front.'"); await listen(other)
@@ -225,7 +226,7 @@ async function play(name, address, isReal, options = {}) {
   await other.locator('.cm-line', { hasText: 'const HERO' }).click({ position: { x: 3, y: 8 } }); await other.keyboard.press('End'); await other.keyboard.type(' // read'); await other.waitForTimeout(1500); await other.click('#again'); await other.waitForTimeout(500); ok('nor when somebody writes in it', await theirs() === 0, await theirs())
   await other.click('#back'); await other.waitForTimeout(100); ok('their text goes with Change back', !await other.isVisible('.shared') && await other.evaluate(() => scriptPage.read()) === texts.texts['arena.ts'], await text('#message')); await other.evaluate(h => { location.hash = '#'; location.hash = h }, new URL(shared).hash); await other.waitForSelector('.shared:visible')
   await other.click('.shared button'); await until(other, 'their script', "() => got.some(c => c.do === 'script' && /MONSTER_SPEED\\s*= 33/.test(c.code) && c.on)"); ok('until the button', !await other.isVisible('.shared') && (await other.evaluate(() => scriptPage.read())).includes('= 33'), await text('#message'))
-  await other.evaluate(() => { location.hash = '#nothing.js=AAAA' }); await until(other, 'broken', "() => /broken/.test(document.querySelector('.foot .quiet').textContent)"); ok('a broken address says so', (await other.evaluate(() => scriptPage.read())).includes('= 33'), await text('.foot .quiet'))
+  await other.evaluate(() => { location.hash = '#nothing.js=AAAA' }); await until(other, 'broken', "() => /broken/.test(document.querySelector('.under .quiet').textContent)"); ok('a broken address says so', (await other.evaluate(() => scriptPage.read())).includes('= 33'), await text('.under .quiet'))
   if (isPhone) { ok('nothing beside the screen', await other.evaluate(() => document.documentElement.scrollWidth) === 390, await other.evaluate(() => document.documentElement.scrollWidth)) }
   await other.context().close()
 }

@@ -4,7 +4,7 @@
 let event                                 // the values
 let offer = 0, days = 0, wheel = 0        // the windows, by their numbers
 let first = 0, isOver = false             // when this player saw the offer, and whether it is bought or too late
-let hasCome = false, isSpinning = false
+let hasCome = false, isSpinning = false, isNew = true
 const begin = garden.now
 
 // What stays when the player closes the game. For a real offer keep first and isOver too.
@@ -46,6 +46,7 @@ function onButton(name) {                 // the player wants to see one of them
 }
 
 function onSecond() {
+  isNew = false
   if (!isOver && left() <= 0) tooLate()
   if (!isOver && windows.isOpen(offer)) windows.text(offer, 'time', clock(left()))
   // The offer comes by itself, once.
@@ -70,7 +71,8 @@ function buttons() {                      // on the home screen, with a red poin
 function show(name) {                     // one window at a time, and it comes up from below
   for (const one of [offer, days, wheel]) windows.close(one)
   const window = windows.open(name)
-  windows.move(window, [{ y: -1700 }, { y: 0, seconds: 0.45, ease: 'over' }])
+  // A script that takes the place of another one has its window there at once.
+  if (!isNew) windows.move(window, [{ y: -1700 }, { y: 0, seconds: 0.45, ease: 'over' }])
   return window
 }
 

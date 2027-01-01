@@ -35,21 +35,21 @@ export function compare(facts, answer) {
 }
 
 const style = `
-  .beside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .beside > section + section { border-left: 1px solid var(--line); }
-  .beside h3 { font-size: .9rem; font-weight: 600; margin: .75rem 1rem 0; } .beside h3 span { font-weight: 400; color: var(--quiet); } .beside .said { min-height: 0; }
-  .beside .other { background: color-mix(in srgb, var(--bad) 13%, transparent); } #both { margin-top: 1.25rem; } #equal { font-weight: 600; } #equal.yes { color: var(--main); }
-  @media (max-width: 40rem) { .beside { grid-template-columns: minmax(0, 1fr); } .beside > section + section { border-left: 0; border-top: 1px solid var(--line); } }`
+  .beside { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); margin-top: 12px; } .beside > section { padding-top: 8px; border-top: 2px solid var(--look-ink); }
+  .beside h3 { font: 500 .85rem/1.4 var(--look-words); color: var(--look-text); } .beside .said { min-height: 0; margin-top: 4px; }
+  .beside .other { background: color-mix(in srgb, var(--look-bad) 13%, transparent); } #both { margin-top: var(--gap); } #both .head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; } #equal { font-weight: 600; } #equal.yes { color: var(--look-good); }
+  @media (max-width: 40rem) { .beside { grid-template-columns: minmax(0, 1fr); } }`
 
 /** Puts the button and the place for both results into the page. page: what page.js has: at, make, show, run, ready, script(), which gives { language, text } as the engine takes them or throws what is wrong. address: that of the Worker. */
 export function alsoOnServer({ at, make, show, run, ready, script }, address) {
   const list = (id) => make('ul', { id, className: 'said' }), side = (name, id) => { const time = make('span'); return { time, list: list(id), whole: make('section', {}, make('h3', {}, name + ' ', time)) } }
   const here = side('In your browser', 'here'), there = side('On a server of Cloudflare', 'there'), equal = make('span', { id: 'equal', role: 'status' }), less = make('span', { id: 'less', className: 'quiet' })
   // The limit that the server took, for the run here: page.js reads it from a field.
-  const steps = make('input', { id: 'server-steps', hidden: true }), button = make('button', { id: 'too', type: 'button', textContent: 'Run it on a server too' })
-  const both = make('div', { id: 'both', className: 'card', hidden: true }, make('div', { className: 'bar' }, make('h2', { textContent: 'The same script in two places' }), equal, less), make('div', { className: 'beside' }, here.whole, there.whole))
+  const steps = make('input', { id: 'server-steps', hidden: true }), button = make('button', { id: 'too', type: 'button', className: 'btn line slim', textContent: 'Run it on a server too' })
+  const both = make('div', { id: 'both', className: 'answer', hidden: true }, make('div', { className: 'head' }, make('h2', { textContent: 'The same script in two places' }), equal, less), make('div', { className: 'beside' }, here.whole, there.whole))
   here.whole.append(here.list); there.whole.append(there.list)
   document.head.append(make('style', { textContent: style }))
-  at('share').before(button, steps); document.querySelector('#write > .two').after(both)
+  at('share').before(button, steps); document.querySelector('#write > .columns').after(both)
 
   const say = (text, good) => { equal.textContent = text; equal.className = good ? 'yes' : 'error' }, ms = (time) => `${Math.max(1, Math.round(time))} ms`
 

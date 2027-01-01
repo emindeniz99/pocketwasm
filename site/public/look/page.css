@@ -1,0 +1,54 @@
+/* What the front page and the pages to try it are made of: letters, buttons, fields, code, the phone. The guides have those of Starlight. */
+:root { --small: .9rem; --code: .8125rem; --gap: clamp(16px, 2.4vw, 28px); --ease: cubic-bezier(.6, .05, .2, 1); }
+*, *::before, *::after { box-sizing: border-box; }
+html { scroll-padding-top: calc(var(--look-head) + 8px); -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--look-page); color: var(--look-ink); font: 400 1rem/1.6 var(--look-words); -webkit-font-smoothing: antialiased; }
+h1, h2, h3, p, ul, dl, dd, pre { margin: 0; padding: 0; } ul { list-style: none; } [hidden] { display: none !important; }
+img { display: block; max-width: 100%; height: auto; }
+a { color: inherit; text-decoration-color: var(--look-button); text-decoration-thickness: .08em; text-underline-offset: .18em; } a:hover { text-decoration-color: var(--look-gold); text-decoration-thickness: .18em; }
+:focus-visible { outline: 3px solid var(--look-pocket); outline-offset: 3px; border-radius: 4px; }
+.unseen { position: absolute; left: -999px; }
+.dot { display: inline-block; width: .2em; height: .2em; margin-left: .06em; border-radius: .045em; background: var(--look-gold); transform: rotate(-12deg); }
+h3 { font: 650 1.125rem/1.3 var(--look-words); }
+mark { display: inline-block; padding: 0 .3em; border-radius: 4px; background: var(--look-gold); color: var(--look-on-gold); font-weight: 700; }
+
+/* A button is thick, as those of the game: a darker edge below, and it goes down. */
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.btn { display: inline-flex; align-items: center; gap: .55em; min-height: 48px; padding: 0 20px; border: 0; border-radius: 14px; background: var(--look-button); color: var(--look-on-button); box-shadow: 0 4px 0 var(--look-button-low); font: 650 1rem/1 var(--look-words); text-decoration: none; white-space: nowrap; cursor: pointer; transition: transform .12s var(--ease), box-shadow .12s var(--ease); }
+.btn:hover { transform: translateY(2px); box-shadow: 0 2px 0 var(--look-button-low); } .btn .sign { transition: transform .15s var(--ease); } .btn:hover .sign { transform: translateX(3px); } .btn[aria-disabled='true'] { opacity: .6; cursor: default; }
+.btn.line { background: var(--look-card); color: var(--look-ink); box-shadow: inset 0 0 0 2px var(--look-ink), 0 4px 0 var(--look-ink); } .btn.line:hover { box-shadow: inset 0 0 0 2px var(--look-ink), 0 2px 0 var(--look-ink); }
+.field { display: grid; gap: 6px; min-width: 0; margin: 0; padding: 0; border: 0; } .field > :is(label, legend) { font-size: var(--small); color: var(--look-text); } legend { padding: 0; }
+.pull { display: grid; grid-template-columns: 1fr 84px; gap: 12px; align-items: center; } .pull output { display: grid; align-items: center; height: 46px; padding: 0 14px; border: 2px solid var(--look-edge); border-radius: var(--look-round-small); font: 600 1.05rem/1 var(--look-words); }
+
+/* Lines that one need not read at first are folded. They go to the game all the same. */
+.fold { display: block; width: 100%; margin: 2px 0; padding: 5px 8px; border: 1px dashed var(--look-night-note); border-radius: 7px; background: none; color: var(--look-night-ink); font: 500 .75rem/1.3 var(--look-words); text-align: left; white-space: normal; cursor: pointer; } .fold::before { content: '\22EF'; margin-right: .5em; } .fold[aria-expanded='true']::before { content: '\2212'; }
+.fold.narrow, .folded.wide:not(.open) { display: none; }
+@media (scripting: none) { .fold { display: none !important; } .folded { display: inline !important; } }
+.bytes { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; } .bytes b { font: 700 1.75rem/1 var(--look-words); letter-spacing: -.03em; }
+.phone { padding: 7px; border-radius: 30px; background: #12261e; box-shadow: 0 0 0 1px light-dark(transparent, var(--look-edge)), var(--look-shadow); } .screen { position: relative; aspect-ratio: 9 / 16; border-radius: 24px; overflow: hidden; } .screen > img:first-child { width: 100%; height: 100%; object-fit: cover; } .price { position: absolute; left: 21.85%; top: 66.04%; width: 55.93%; height: 10.83%; }
+
+/* Code */
+.code { min-width: 0; border: 1px solid var(--look-line); border-radius: var(--look-round); background: var(--look-night); color: var(--look-night-ink); overflow: hidden; } .tab { display: block; padding: 10px 16px 0; font: 500 .75rem/1.2 var(--look-code); color: var(--look-night-note); }
+.code :is(pre, textarea) { display: block; padding: 12px 16px 16px; font: var(--code)/1.7 var(--look-code); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; tab-size: 2; } .code textarea { width: 100%; margin: 0; border: 0; background: none; color: inherit; resize: vertical; } .code textarea:focus-visible { outline-offset: -4px; outline-color: var(--look-gold); border-radius: var(--look-round); }
+.code i { font-style: normal; } .code .note { color: var(--look-night-note); } .code .word { color: var(--look-night-word); } .code .text { color: var(--look-night-text); } .code .number { color: var(--look-night-number); }
+
+/* The tool of a page on its white card. At night a line says where the card ends. */
+.tool { position: relative; z-index: 2; margin-top: clamp(18px, 2.4vw, 28px); padding: clamp(14px, 2.2vw, 24px); border-radius: var(--look-round-large); background: var(--look-card); box-shadow: var(--look-rim), var(--look-shadow); }
+.tool h2, .tool h3 { max-width: none; font: 750 1.05rem/1.2 var(--look-words); letter-spacing: 0; } .notes3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--gap); } .notes3 h3 { font: 750 1.1rem/1.2 var(--look-words); } .notes3 p { margin-top: 4px; font-size: var(--small); } .notes3 a { font-weight: 600; text-decoration-color: currentColor; }
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-bottom: 14px; } .quiet { color: var(--look-text); font-size: var(--small); line-height: 1.5; } .error { color: var(--look-bad); }
+/* One of two or three, as a switch: radio buttons, or tabs. */
+.seg { display: inline-flex; flex-wrap: wrap; gap: 4px; max-width: 100%; padding: 4px; border: 0; border-radius: 14px; background: var(--look-soft); } .seg :is(label, button) { position: relative; display: block; margin: 0; padding: 8px 14px; border: 0; border-radius: 10px; background: none; color: var(--look-text); font: 600 .9rem/1.2 var(--look-words); cursor: pointer; }
+.seg input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; } .seg :is(label:has(:checked), [aria-selected='true']) { background: var(--look-pick); color: var(--look-ink); box-shadow: 0 2px 0 light-dark(rgb(18 38 30 / .14), rgb(0 0 0 / .35)); } .seg label:has(:focus-visible) { outline: 3px solid var(--look-pocket); outline-offset: 2px; }
+/* A row of files or examples. On a phone it slides. */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; padding-bottom: 3px; } .chips button { flex: none; padding: 7px 12px; border: 2px solid var(--look-line); border-radius: 99px; background: none; color: var(--look-text); font: 600 .85rem/1.2 var(--look-words); white-space: nowrap; cursor: pointer; } .chips button:hover { border-color: var(--look-edge); } .chips :is([aria-pressed='true'], [aria-selected='true']) { border-color: var(--look-ink); color: var(--look-ink); box-shadow: 0 2px 0 var(--look-ink); }
+.box { box-sizing: border-box; min-width: 0; height: 44px; padding: 0 12px; border: 2px solid var(--look-edge); border-radius: var(--look-round-small); background: var(--look-card); color: var(--look-ink); font: 500 1rem/1.2 var(--look-words); } .box:invalid { border-color: var(--look-bad); }
+.btn.slim { min-height: 40px; padding: 0 14px; border-radius: 12px; font-size: .9rem; } .btn.line.slim { background: none; } .btn:disabled { opacity: .5; cursor: default; }
+.look-fill { min-height: 40px; padding: 0 14px; border: 2px solid var(--look-ink); border-radius: 12px; background: none; color: var(--look-ink); font: 650 .9rem/1 var(--look-words); cursor: pointer; }
+/* Where somebody writes follows light and dark; what is sent is a dark slate. */
+.edit { display: flex; flex-direction: column; min-width: 0; border: 2px solid var(--look-line); border-radius: var(--look-round); background: var(--look-soft); overflow: hidden; } .edit .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 8px 12px; border-bottom: 2px solid var(--look-line); font: 500 .85rem/1.35 var(--look-words); color: var(--look-text); } .edit .bar:last-child { border-top: 2px solid var(--look-line); border-bottom: 0; }
+.answer { min-width: 0; padding: 14px 16px; border: 2px solid var(--look-line); border-radius: var(--look-round); }
+/* What the editor of tools/page asks for. */
+.tool { --line: var(--look-line); --text: var(--look-ink); --quiet: var(--look-text); --main: var(--look-leaf); --on: var(--look-on-leaf); --bad: var(--look-bad); --back: var(--look-soft); }
+@media (max-width: 900px) { .notes3 { grid-template-columns: minmax(0, 1fr); gap: 12px; } }
+@media (max-width: 40rem) { .tool { margin-inline: -6px; padding: 14px 12px; } .seg :is(label, button) { padding: 9px; font-size: .82rem; } .chips { flex-wrap: nowrap; overflow-x: auto; margin-inline: -12px; padding-inline: 12px; scrollbar-width: none; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

@@ -10,7 +10,7 @@ const { GAME_SIZE: game, ENGINE_SIZE: engine, SERVER: server = '' } = process.en
 const to = (link: string) => /^(https:|#)/.test(link) ? link : base + link, picture = (name: string) => `${base}pictures/${name}.avif`, { top } = w
 const title = 'PocketWasm: change your Unity game without an app update'
 ---
-<Page title={title} about={top.lead} canonical={address} menu={[['#events', 'Events'], ['#games', 'Games'], ['#code', 'Code']]} server={server}>
+<Page title={title} about={top.lead} canonical={address} server={server}>
 <main id="main">
 
 <section class="hero">
@@ -19,7 +19,7 @@ const title = 'PocketWasm: change your Unity game without an app update'
     <p class="who"><Fragment set:html={signs.square} />{top.kicker}</p>
     <h1>{top.title[0]} <br>{top.title[1]}<span class="dot" aria-hidden="true"></span><span class="unseen">.</span></h1>
     <div class="hero-top"><p class="lead">{top.lead}</p>
-      <div class="hero-side"><div class="acts"><a class="btn" href="#install">Install in Unity<Fragment set:html={signs.arrow} /></a><a class="btn line" href={base + 'events/index.html'}>The whole demo</a></div><p class="small">{top.note}</p></div></div>
+      <div class="hero-side"><div class="acts"><a class="btn" href="#install">Install in Unity<Fragment set:html={signs.arrow} /></a><a class="btn line" href={base + 'events/'}>The whole demo</a></div><p class="small">{top.note}</p></div></div>
 
     <div class="stage" data-live="stage" data-game={game ? base + 'events/game/index.html' : undefined} data-pictures={base + 'pictures/'} data-coins={top.coins} data-full={top.full}>
       <span class="chip" data-live="chip" aria-hidden="true"></span>
@@ -54,7 +54,7 @@ const title = 'PocketWasm: change your Unity game without an app update'
   <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.events.who}</p><h2>{w.events.title}</h2><p class="lead">{w.events.lead}</p></div>
   <ul class="wins">{w.events.list.map(([name, head, text, alt]) => <li><img src={picture(name)} width="560" height={/offer|orchard/.test(name) ? 636 : 611} loading="lazy" decoding="async" alt={alt}><h3>{head}</h3><p class="small">{text}</p></li>)}</ul>
   <div class="notes">{w.events.notes.map(([head, text]) => <div><h3>{head}</h3><p class="small">{text}</p></div>)}</div>
-  <p class="after"><a class="hard" href={to(w.events.go[1])}>{w.events.go[0]}</a></p>
+  <p class="after acts"><a class="btn" href={base + 'events/'}>Change an event yourself<Fragment set:html={signs.arrow} /></a><a class="hard" href={to(w.events.go[1])}>{w.events.go[0]}</a></p>
   <h2 class="ways-title">{w.today.title}</h2>
   <div class="ways">{w.today.ways.map(([way, ...cells], i) => <div class={i === 2 ? 'way ours' : 'way'}><h3>{i === 2 && <Fragment set:html={logo(22)} />}{way}</h3><dl>{cells.map((cell, k) => <div><dt>{w.today.rows[k]}</dt><dd>{cell}</dd></div>)}</dl></div>)}</div>
   <p class="small ways-note">{w.today.note}</p>
@@ -67,7 +67,7 @@ const title = 'PocketWasm: change your Unity game without an app update'
     <div class="film"><img src={picture('arena')} data-film="moves" data-src={picture('arena-moves')} width="640" height="320" alt="The hero of the game shoots 2.5 times a second, then 25 times"><button data-film="button" hidden>Pause</button></div>
   </div>
   <ul class="tiles" style={`--across: ${w.games.list.length % 3 ? 4 : 3}`}>{w.games.list.map(([name, head, alt]) => <li><img src={picture(name)} width="420" height="420" loading="lazy" decoding="async" alt={alt}><p>{head}</p></li>)}</ul>
-  <p class="after"><a class="btn" href={base + w.games.go[1] + 'index.html'}>{w.games.go[0]}<Fragment set:html={signs.arrow} /></a></p>
+  <p class="after"><a class="btn" href={base + w.games.go[1]}>{w.games.go[0]}<Fragment set:html={signs.arrow} /></a></p>
 </div></section>
 
 <section class="part" id="code"><div class="wrap">
