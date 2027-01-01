@@ -10,7 +10,7 @@ import { guides } from './guides.mjs'
 import { base } from './where.mjs'
 
 const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], words = JSON.parse(fs.readFileSync(new URL('src/words.json', import.meta.url), 'utf8'))
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.avif': 'image/avif', '.png': 'image/png', '.gif': 'image/gif', '.woff2': 'font/woff2', '.md': 'text/markdown', '.txt': 'text/plain', '.xml': 'text/xml' }
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.avif': 'image/avif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.gif': 'image/gif', '.woff2': 'font/woff2', '.md': 'text/markdown', '.txt': 'text/plain', '.xml': 'text/xml' }
 const server = http.createServer((q, r) => {
   const name = decodeURIComponent(q.url.split('?')[0]); let file = name.startsWith(base) ? path.join(root, path.normalize('/' + name.slice(base.length))) : ''
   if (file && fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html')
@@ -68,12 +68,12 @@ const weak = page => page.evaluate(() => {
 
 { // The front page on a computer. What a first visit loads, as a server sends it that zips; the game and what comes with it is not in it.
   const got = new Map(), count = page => page.on('response', async r => { const url = r.url(); if (url.startsWith(home) && r.ok()) got.set(url.slice(home.length) || 'index.html', r.request().resourceType()) })
-  const size = names => names.reduce((n, f) => { const all = fs.readFileSync(path.join(root, f)); return n + (/\.(woff2|avif)$/.test(f) ? all.length : gzipSync(all).length) }, 0) / 1000, isGame = f => /^(events\/game|game|editor)\//.test(f)
+  const size = names => names.reduce((n, f) => { const all = fs.readFileSync(path.join(root, f)); return n + (/\.(woff2|avif|mp4|webm)$/.test(f) ? all.length : gzipSync(all).length) }, 0) / 1000, isFilm = f => /arena-moves/.test(f), isGame = f => /^(events\/game|game|editor)\//.test(f)
   const still = await open('', { reducedMotion: 'reduce' }, count); await still.waitForLoadState('networkidle'); const first = [...got.keys()].filter(f => !isGame(f)), at = size(first)
-  is('the game waits when somebody wants things to stand still', ![...got.keys()].some(isGame) && await still.isVisible(live('play')) === hasGame, [...got.keys()].filter(isGame)); is('and so does the moving picture', !got.has('pictures/arena-moves.avif'), 'it moves')
+  is('the game waits when somebody wants things to stand still', ![...got.keys()].some(isGame) && await still.isVisible(live('play')) === hasGame, [...got.keys()].filter(isGame)); is('and so does the moving picture', ![...got.keys()].some(isFilm), 'it moves')
   for (let y = 0; y < 9000; y += 500) { await still.mouse.wheel(0, 500); await still.waitForTimeout(40) } await still.waitForLoadState('networkidle')
-  const whole = size([...got.keys()].filter(f => !isGame(f))); console.log(`a first visit of the front page: ${Math.round(at)} KB in ${first.length} files, and ${Math.round(whole)} KB when somebody has seen all of it, without the game and the moving picture of ${Math.round(size(['pictures/arena-moves.avif']))} KB`)
-  is('it is below 400 KB', whole + size(['pictures/arena-moves.avif']) < 400, whole); await still.context().close()
+  const whole = size([...got.keys()].filter(f => !isGame(f))), film = ['pictures/arena-moves.mp4']; console.log(`a first visit of the front page: ${Math.round(at)} KB in ${first.length} files, and ${Math.round(whole)} KB when somebody has seen all of it, without the game and the moving picture of ${Math.round(size(film))} KB`)
+  is('it is below 400 KB', whole + size(film) < 400, whole); await still.context().close()
 }
 
 { // Its words are there without a script, and so is the way to all of it.
@@ -111,9 +111,14 @@ if (hasGame) { // The game and the form, and nobody has touched it.
   const { x, y, width, height } = await page.locator('iframe').boundingBox(); await page.mouse.click(x + width * .5, y + height * .715); await page.waitForTimeout(1500); is('the player buys', !after.equals(await look()), 'the same picture')
   await page.mouse.move(x + width / 2, y + height / 2); await page.mouse.wheel(0, 300); await page.waitForTimeout(500); is('the wheel moves the page also above the game', await page.evaluate(() => scrollY) > 100, await page.evaluate(() => scrollY))
 }
-{ // The moving picture.
-  const film = page.locator('[data-film=moves]'), moves = () => film.evaluate(i => /arena-moves/.test(i.src)); await film.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); is('it moves while somebody sees it', await moves() && await film.evaluate(i => i.decode().then(() => i.naturalWidth > 0)), await film.getAttribute('src'))
-  await page.click('[data-film=button]'); is('a button stops it', !await moves() && await page.innerText('[data-film=button]') === 'Play', await page.innerText('[data-film=button]')); await page.click('[data-film=button]'); is('and lets it go on', await moves(), 'it stands'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); is('out of sight it stands', !await moves(), 'it moves')
+{ // The film. Whether it moves is asked of the film, and not of a name: an animated picture stood still and black on an iPhone while the test for its name was right.
+  const film = page.locator('[data-film=moves]'), button = '[data-film=button]', at = () => film.evaluate(v => v.currentTime), runs = async () => { const from = await at(); await page.waitForTimeout(600); return await at() !== from }
+  await film.scrollIntoViewIfNeeded(); await page.waitForTimeout(600); is('it moves while somebody sees it', await runs(), await at())
+  await film.evaluate(v => { v.currentTime = v.duration - .2 }); await page.waitForTimeout(900); is('it begins again at its end', await runs() && await at() < 5, await at())
+  await page.click(button); is('a button stops it', !await runs() && await page.innerText(button) === 'Play', await page.innerText(button)); await page.click(button); is('and lets it go on', await runs() && await page.innerText(button) === 'Pause', 'it stands')
+  await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); is('out of sight it stands', !await runs(), 'it moves')
+  await film.evaluate(v => { v.play = () => Promise.reject(new DOMException('', 'NotAllowedError')) }); await film.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); is('a phone that lets no film begin by itself has a button that says Play', await page.innerText(button) === 'Play', await page.innerText(button))
+  const head = fs.readFileSync(path.join(root, 'pictures/arena-moves.mp4')).subarray(0, 9000).toString('latin1'); is('the film for an iPhone is H.264, with its table at the front', head.includes('avc1') && !head.slice(0, head.indexOf('avc1')).includes('mdat'), head.slice(0, 60))
 }
 if (hasEngine) { // The field for a script.
   const run = async text => { if (text !== undefined) await page.fill('[data-try=script]', text); await page.evaluate(() => { delete document.querySelector('[data-try=here]').dataset.ended }); await page.click('[data-try=run]'); await page.waitForSelector('[data-try=here][data-ended]', { timeout: 60000 }); return page.innerText('[data-try=here]') }
