@@ -31,11 +31,13 @@ export function names(page) {
   return { ...r, USE_WASM: r.CODE_FILENAME !== '' }
 }
 
+/** The games that come first on the page, in this order: the first one opens, for it shows the most. The others follow by their names. */
+const FIRST = ['topple.js', 'arena.js', 'arena.ts']
 /** The texts of the games, those of the sample and those in the folder games in TypeScript, and what an engine runs of the latter. */
 export async function games() {
   const { default: blank } = await import('../scripts/panel/node_modules/ts-blank-space/out/index.js')
-  const those = (folder) => fs.readdirSync(folder).filter(f => f.endsWith('.txt')).map(f => [f.slice(0, -4), fs.readFileSync(path.join(folder, f), 'utf8')]), typed = those(path.join(here, 'games'))
-  return { texts: Object.fromEntries([...those(path.join(sample, 'Resources')), ...typed].sort(([a], [b]) => a < b ? -1 : 1)), made: Object.fromEntries(typed.map(([name, text]) => [name, blank(text)])) }
+  const those = (folder) => fs.readdirSync(folder).filter(f => f.endsWith('.txt')).map(f => [f.slice(0, -4), fs.readFileSync(path.join(folder, f), 'utf8')]), typed = those(path.join(here, 'games')), place = name => (FIRST.indexOf(name) + FIRST.length + 1) % (FIRST.length + 1)
+  return { texts: Object.fromEntries([...those(path.join(sample, 'Resources')), ...typed].sort(([a], [b]) => place(a) - place(b) || (a < b ? -1 : 1))), made: Object.fromEntries(typed.map(([name, text]) => [name, blank(text)])) }
 }
 
 const site = path.join(here, '../../site')
@@ -51,7 +53,7 @@ const styles = up => `<link rel="icon" href="${up}look/logo.svg">\n<link rel="ap
 const WORDS = {
   events: { sun: '58%', who: 'If you plan events', title: 'Change a game that is already in the store.', lead: 'Players have this game on their phones. Change the offer, and they see the new one at once, without a new version of the app.',
     notes: guide => [['The app did not change', 'From its first day it has the garden, the coins and three empty windows. The script fills them.'], ['No real money', 'The coins are those of the demo. All of it runs in your browser, and nothing that you write goes to a server.'], ['Do it in your game', `<a href="${guide('idea-to-phone')}">From an idea to a phone</a>, step by step.`]] },
-  game: { sun: '70%', who: 'If you make games', title: 'Change a number, and the game changes while you play.', lead: 'Each of these games is one script. Your gold, the monsters and the hero stay when you change a line.',
+  game: { sun: '70%', who: 'If you make games', title: 'Change a number, and the game changes while you play.', lead: 'Each of these games is one script. Change a line, and what you have played so far stays.',
     notes: guide => [['Each file is a whole game', 'In JavaScript, TypeScript or Lua, on the engine that a Unity game has on a phone.'], ['A mistake stays small', 'Write an endless loop: it is stopped, and the game goes on.'], ['Do it in your game', `<a href="${guide('script-games')}">Games made of scripts</a>, step by step.`]] },
   play: { sun: '82%', who: 'If you want to try it now', title: 'Write a script here. The engine of the game answers.', lead: 'All of it runs in your browser, in the same engine that a Unity game gets. Nothing that you write leaves it.',
     notes: (guide, size) => [['Nothing to install', `The first visit loads ${size}: the engine, and JavaScript on top of it.`], ['Limits that you set', 'Too many steps or too much memory is an error, not a frozen game.'], ['Do it in Unity', `<a href="${guide('first-script')}">Your first script</a>, without a compiler.`]] },

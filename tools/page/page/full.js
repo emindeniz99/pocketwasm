@@ -8,17 +8,19 @@ export function fills(box, place, message) {
   const sign = make('span', { className: 'look-corners', ariaHidden: 'true' }), button = make('button', { type: 'button', className: 'look-fill', ariaLabel: 'Full screen', title: 'Full screen' }, sign, make('span', { textContent: 'Full screen' }))
   const says = make('span'), close = make('button', { type: 'button', textContent: 'Close' }), bar = make('div', { className: 'look-bar' }, says, close)
   place.append(button); box.append(bar)
-  let isWindow = false, isByKey = false
+  let isWindow = false, isByKey = false, before = 0
   const shown = isFull => {
     if (isFull === box.classList.contains('look-full')) return
     box.classList.toggle('look-full', isFull); root.classList.toggle('look-still', isFull)
+    // The page has closed up behind the game, and stands somewhere else.
+    if (!isFull) scrollTo({ top: before, behavior: 'instant' })
     // Who came by the keyboard goes on by it.
     if (isByKey) (isFull ? close : button).focus()
   }
-  const whole = () => { box.popover = 'manual'; box.showPopover(); isWindow = true; shown(true) }
+  const whole = () => { before = scrollY; box.popover = 'manual'; box.showPopover(); isWindow = true; shown(true) }
   const leave = () => { if (document.fullscreenElement === box) return document.exitFullscreen(); if (isWindow) { box.removeAttribute('popover'); isWindow = false; shown(false) } }
   button.addEventListener('click', async () => {
-    isByKey = button.matches(':focus-visible')
+    isByKey = button.matches(':focus-visible'); before = scrollY
     if (box.requestFullscreen && document.fullscreenEnabled) try { return await box.requestFullscreen({ navigationUI: 'hide' }) } catch { /* then the window */ }
     whole()
   })

@@ -156,7 +156,7 @@ async function play(name, address, isReal, options = {}) {
   const says = (text) => until(page, text, "t => document.getElementById('message').textContent.includes(t)", text), sent = (text) => until(page, 'sent: ' + text, "t => got.filter(c => c.do === 'script').at(-1)?.code.includes(t)", text)
   const tab = async (name) => { await press(`#tabs >> text=${name}`); await says(name + ' begins from the front.') }
 
-  await says('arena.js begins from the front.')
+  await says('topple.js begins from the front.'); ok('the tower comes first', (await page.locator('#tabs [role=tab]').first().innerText()) === 'topple.js' && await read() === texts.texts['topple.js'], await page.locator('#tabs').innerText()); await press('#tabs >> text=arena.js'); await says('arena.js begins from the front.')
   ok('the page has the games of the repository, and one in TypeScript', (await page.locator('#tabs [role=tab]').allTextContents()).join() === Object.keys(texts.texts).join() && texts.made['arena.ts'] && await read() === texts.texts['arena.js'], await page.locator('#tabs').innerText())
   const early = asked.filter(f => /editor\//.test(f)).map(f => path.basename(f)).sort().join()
   ok('a first visit loads neither TypeScript nor Monaco', early === 'editor.css,game.css,games.js,writer.js', early)
@@ -204,7 +204,7 @@ async function play(name, address, isReal, options = {}) {
     }
 
     // Each game keeps its text, and Ctrl+Z does not bring that of another one.
-    await behind(page, 'const RANGE'); await type(page, '// ' + kind); await page.evaluate(() => [...document.querySelectorAll('#tabs [role=tab]')][0].click()); await says('arena.js begins from the front.')
+    await behind(page, 'const RANGE'); await type(page, '// ' + kind); await page.evaluate(() => [...document.querySelectorAll('#tabs [role=tab]')].find(b => b.textContent === 'arena.js').click()); await says('arena.js begins from the front.')
     if (!isPhone) { await behind(page, 'const HERO'); await page.keyboard.press('Backspace'); for (let i = 0; i < 5; i++) await page.keyboard.press('Control+z'); ok(its_ + 'Ctrl+Z ends at the text of this game', await read() === texts.texts['arena.js'], (await read()).slice(0, 200)) }
     await tab('towers.js'); ok(its_ + 'a text stays with its game', (await read()).includes('\n// ' + kind + '\n'), (await read()).slice(0, 400))
   }
@@ -212,8 +212,8 @@ async function play(name, address, isReal, options = {}) {
   ok('all is from the folder', late === 'codicon.ttf,editor.css,game.css,games.js,knows.js,monaco-worker.js,monaco.css,monaco.js,stage.d.lua,stage.d.ts,state.d.lua,state.d.ts,world.d.lua,world.d.ts,writer.js', late)
 
   // The choice stays, and the way back is there.
-  await page.reload(); await page.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); ok('the choice stays', await page.isChecked('.choice input'), 'not chosen'); await page.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); await says('arena.js begins')
-  await listen(page); await press('.choice input'); await page.waitForSelector('.cm-content'); ok('and back', await which(page) === 'plain' && await read() === texts.texts['arena.js'], await read())
+  await page.reload(); await page.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); ok('the choice stays', await page.isChecked('.choice input'), 'not chosen'); await page.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); await says('topple.js begins')
+  await listen(page); await press('.choice input'); await page.waitForSelector('.cm-content'); ok('and back', await which(page) === 'plain' && await read() === texts.texts['topple.js'], await read())
 
   // Share: the address has the script, and it plays only when somebody wants it.
   await tab('arena.ts'); await page.evaluate(t => scriptPage.write(t), texts.texts['arena.ts'].replace('MONSTER_SPEED: number = 11', 'MONSTER_SPEED: number = 33')); await sent('MONSTER_SPEED         = 33'); await press('.under .btn:last-of-type'); await until(page, 'shared', "() => /address/.test(document.querySelector('.under .quiet').textContent)")
@@ -247,7 +247,7 @@ if (kit.games) await play('the games from Unity', home + 'game/index.html', true
 for (const editor of kind === 'firefox' ? [] : ['plain', 'monaco']) { // The keyboard of a phone lies over the page, and only visualViewport hears of it. There is none here, so the test takes its place.
   const page = await visit(site + 'game-page/' + under, { ...phone, viewport: { width: 390, height: 664 } }), left = 374
   await page.context().addInitScript(() => { let hidden = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight - hidden }, get pageTop() { return scrollY }, get pageLeft() { return scrollX }, offsetTop: 0, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (height) => { hidden = height; v.dispatchEvent(new Event('resize')) } })
-  await page.goto(site + 'game-page/game/index.html'); await page.waitForSelector('#tabs [role=tab]'); if (editor === 'monaco') { await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line') }
+  await page.goto(site + 'game-page/game/index.html?game=arena.js'); await page.waitForSelector('#tabs [role=tab]'); if (editor === 'monaco') { await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line') }
   await behind(page, 'function nextWave'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(300); await type(page, 'stage.'); await page.waitForSelector(inside[editor].words); await page.waitForTimeout(500)
   const at = await page.locator(inside[editor].line, { hasText: /^\s*stage\.$/ }).first().boundingBox(), list = await page.locator(editor === 'plain' ? '.cm-tooltip-autocomplete' : '.suggest-widget.visible').boundingBox()
   is(`the keyboard of a phone, ${editor}: the line is above it`, at && at.y >= 0 && at.y + at.height <= left, JSON.stringify(at))

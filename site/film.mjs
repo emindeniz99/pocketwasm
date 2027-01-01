@@ -16,7 +16,7 @@ await page.addInitScript(() => {
 })
 const says = () => page.evaluate(() => document.getElementById('message').textContent), steps = n => page.evaluate(n => { for (let i = 0; i < n; i++) step(1000 / 60) }, n)
 const change = (from, to, isNew) => page.evaluate(([from, to, isNew]) => { document.getElementById('message').textContent = ''; scriptPage.write(scriptPage.read().replace(from, to)); scriptPage.send(isNew) }, [from, to, isNew])
-await page.goto(new URL('game/index.html', process.argv[2]).href); await page.waitForFunction(() => /front/.test(document.getElementById('message').textContent), null, { timeout: 120000 })
+await page.goto(new URL('game/index.html?game=arena.js', process.argv[2]).href); await page.waitForFunction(() => /front/.test(document.getElementById('message').textContent), null, { timeout: 120000 })
 await page.evaluate(() => { const c = document.getElementById('unity-canvas'); document.body.append(c); c.style.cssText = 'position:fixed;inset:auto;left:0;top:0;width:555px;height:880px;max-height:none;border-radius:0;z-index:9999' }); await page.waitForTimeout(800)
 await page.evaluate(() => hold()); await page.waitForTimeout(300)
 // The fifth wave, in which there is something to shoot at. Five seconds later the film begins.

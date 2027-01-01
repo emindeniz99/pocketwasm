@@ -24,7 +24,7 @@ export const numbers = {
 // ---- code
 
 // The games of the sample, each with its picture public/pictures/NAME.avif. A new one in the folder wants a line here.
-const GAMES = { arena: [], board: ['A garden', 'Plants on a board'], towers: ['Towers', 'Beetles on a way between towers'], weather: ['Three in a row', 'Suns, drops and leaves in rows'], quiz: ['Questions', 'An owl asks who has three hearts'], topple: ['A tower to topple', 'A tower of wood and stone falls beside a little tree'], sand: ['Sand to sort', 'Blue sand runs from one jar into another'] }
+const GAMES = { arena: [], topple: ['A tower to topple', 'A tower of wood and stone falls beside a little tree'], sand: ['Sand to sort', 'Blue sand runs from one jar into another'], board: ['A garden', 'Plants on a board'], towers: ['Towers', 'Beetles on a way between towers'], weather: ['Three in a row', 'Suns, drops and leaves in rows'], quiz: ['Questions', 'An owl asks who has three hearts'] }
 const made = fs.readdirSync(path.join(root, 'unity/Samples/ScriptGames/Resources')).map(f => /^(\w+)\.(js|lua)\.txt$/.exec(f)).filter(Boolean).map(([, name, kind]) => ({ name, kind }))
 for (const { name } of made) if (!GAMES[name] || !fs.existsSync(path.join(root, `site/public/pictures/${name}.avif`))) throw new Error(`the game ${name} has no words in site/src/words.mjs, or no picture site/public/pictures/${name}.avif of 540 by 540`)
 const tiles = made.filter(({ name }) => GAMES[name].length).sort((a, b) => Object.keys(GAMES).indexOf(a.name) - Object.keys(GAMES).indexOf(b.name)).map(({ name, kind }) => [name, `${GAMES[name][0]}, in ${kind === 'js' ? 'JavaScript' : 'Lua'}`, GAMES[name][1]])
