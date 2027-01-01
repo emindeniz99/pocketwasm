@@ -126,7 +126,11 @@ BuildPipeline.BuildAssetBundles("out/windows/web", new[] { file }, BuildAssetBun
 
 **In a browser** Unity keeps no such files, and a file lies in the memory as long as its script runs. Let your server send it with gzip, and with a header that lets the browser keep it.
 
-**The file is not signed.** It holds no code, and it comes over https from your address. Who gets into your server can show other pictures and words.
+**Trust a window file as you trust the code of your app.** It brings no code, but it can use all that the app has: Unity wakes every component in a prefab, with the values that the file gives it, and a button in it can call a public method of any component beside it. None of that goes through the script, its limits or a signature. So:
+
+- *Address* is a server of yours, with `https`. Never take a window file, or its address, from players, partners or a folder that others write to.
+- Who can put files there, or make them, can do in your app what its own components can do. That is everybody with a key to the server, to its storage and to the computer that builds the files. Give these keys to those who may also release the app.
+- The file has no signature, and the app does not check who made it. `https` shows only that it comes from your address.
 
 ## What it costs
 
