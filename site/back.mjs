@@ -8,7 +8,7 @@ import http from 'node:http'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
-import { give, keep, named } from './names.mjs'
+import { give, keep, named, stays } from './names.mjs'
 import { base } from './where.mjs'
 
 const { chromium } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), work = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'back-')), before = path.join(work, 'before'), both = path.join(work, 'both'), files = folder => fs.readdirSync(folder, { recursive: true }).filter(f => fs.statSync(path.join(folder, f)).isFile())
@@ -16,10 +16,10 @@ process.on('exit', () => fs.rmSync(work, { recursive: true, force: true })); for
 let right = 0, wrong = 0
 const is = (what, good, got) => { if (good) right++; else { wrong++; console.log(`WRONG ${what}: ${String(got).slice(0, 900)}`) } }
 
-// The version of before. Its names go back to what they were, each file that can be another one without breaking is, and then they get names again. .NET and Unity look at theirs, so those stay as they are.
+// The version of before, out of what belongs to this build alone: beside it stand the files of others. Its names go back to what they were, each file that can be another one without breaking is, and then they get names again. .NET and Unity look at theirs, so those stay as they are.
 {
-  const { names } = named(root), old = text => Object.entries(names).reduce((t, [was, now]) => t.replaceAll(now, was).replaceAll(path.posix.basename(now), path.posix.basename(was)), text), isText = f => /\.(html|css|js|webmanifest)$/.test(f)
-  for (const f of files(root).filter(f => f !== 'builds.json')) { const to = path.join(before, old(f)), all = fs.readFileSync(path.join(root, f)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, isText(f) && Object.keys(names).length ? old(all.toString()) : all) }
+  const { names, files: own } = named(root), old = text => Object.entries(names).reduce((t, [was, now]) => t.replaceAll(now, was).replaceAll(path.posix.basename(now), path.posix.basename(was)), text), isText = f => /\.(html|css|js|webmanifest)$/.test(f)
+  for (const f of Object.keys(names).length ? [...Object.keys(own), ...files(root).filter(stays)] : files(root)) { if (f === 'builds.json') continue; const to = path.join(before, old(f)), all = fs.readFileSync(path.join(root, f)); fs.mkdirSync(path.dirname(to), { recursive: true }); fs.writeFileSync(to, isText(f) && Object.keys(names).length ? old(all.toString()) : all) }
   for (const f of files(before)) {
     if (/_framework\/(?!dotnet\.js$)|^game\/Build\/|^pagefind\//.test(f)) continue
     const more = { '.css': '\nh1 { font-size: 9px !important; }', '.js': '\n;(globalThis.old ??= []).push(1);', '.ts': '\n// old', '.lua': '\n-- old', '.wasm': Buffer.from([0, 4, 3, 111, 108, 100]), '.avif': 'old', '.png': 'old' }[path.extname(f)]
@@ -64,11 +64,11 @@ function listen(page) {
 }
 
 for (const [one, use] of Object.entries(PAGES)) {
-  const name = one || 'the front page', visit = async () => { const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })).newPage(); page.setDefaultTimeout(30000); return { page, tells: listen(page) } }, tried = async (page, what) => { try { await use(page) } catch (e) { is(what, false, e.message.split('\n')[0]) } }
-  online = root; const fresh = await visit(); await fresh.page.goto(home + one); await tried(fresh.page, `${name}, a new visitor`); const should = await look(fresh.page); { const { old, errors } = await fresh.tells(root); is(`${name}, a new visitor`, !old.length && !errors.length, [...old, ...errors].join('\n')) } await fresh.page.context().close()
+  const name = one || 'the front page', visit = async () => { const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' })).newPage(); page.setDefaultTimeout(30000); return { page, tells: listen(page) } }, tried = async ({ page, tells }, what, folder) => { try { await use(page) } catch (e) { const { errors } = await tells(folder); is(what, false, [e.message.split('\n')[0], ...errors].join('\n')) } }
+  online = root; const fresh = await visit(); await fresh.page.goto(home + one); await tried(fresh, `${name}, a new visitor`, root); const should = await look(fresh.page); { const { old, errors } = await fresh.tells(root); is(`${name}, a new visitor`, !old.length && !errors.length, [...old, ...errors].join('\n')) } await fresh.page.context().close()
   // Here before, and here again. A reload asks for the page alone, and so does a browser that has lost only the page.
-  online = before; const again = await visit(); await again.page.goto(home + one); await tried(again.page, `${name}, before`); await again.tells(before)
-  online = root; await again.page.reload(); await tried(again.page, `${name}, somebody who was here before`); const { old, errors } = await again.tells(root)
+  online = before; const again = await visit(); await again.page.goto(home + one); await tried(again, `${name}, before`, before); await again.tells(before)
+  online = root; await again.page.reload(); await tried(again, `${name}, somebody who was here before`, root); const { old, errors } = await again.tells(root)
   is(`${name}, somebody who was here before gets no old file`, !old.length && !await again.page.evaluate(() => globalThis.old), old.join(', ')); is(`${name}, and no error`, !errors.length, errors.join('\n')); const now = await look(again.page); is(`${name}, and it looks as it should`, now === should, `${now}\n${should}`)
   await again.page.context().close()
 }
