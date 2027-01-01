@@ -1,6 +1,6 @@
 # Security
 
-**The engine is made to keep a module in,** and it is new. Nobody from outside has attacked it. AI agents that did not write it did: they found dozens of faults, and all that a module can use are repaired. [What still stands](docs/security-check.md#what-is-open). [What they found](docs/research/2026-12-26-repairs-after-the-attack.md), and [an independent reading](docs/research/2026-12-26-review.md).
+**The engine is made to keep a module in,** and it is new. Nobody from outside has attacked it. AI agents that did not write it did: they found dozens of faults, and all that a module can use are repaired. [What still stands](docs/security-check.md#what-is-open). [What they found](docs/research/2026-12-26-repairs-after-the-attack.md), [an independent reading](docs/research/2026-12-26-review.md), and [a review of 2027-01-01 with what became of its 15 findings](docs/research/2027-01-01-security-review.md).
 
 **You have to decide whether it may go into a product?** [What is shown, what is not, and a plan for a day](docs/security-check.md).
 
