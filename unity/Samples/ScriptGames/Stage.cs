@@ -24,6 +24,7 @@ namespace PocketWasm.Samples.Games
     {
         const int MostThings = 1500,
             MostLetters = 500,
+            MostKept = 100000, // letters that a game keeps on the device
             MostSounds = 8, // in a frame
             MostPairs = 500000; // that Hits compares in a frame, for no step of the script counts them
 
@@ -56,6 +57,7 @@ namespace PocketWasm.Samples.Games
         {
             public string Game = "";
             public readonly Dictionary<string, string> Texts = new Dictionary<string, string>();
+            public int Letters; // in all of them, and in their names
             public bool HasChanged;
         }
 
@@ -412,11 +414,18 @@ namespace PocketWasm.Samples.Games
             World.Pace = Math.Max(0, Math.Min(4, Number(factor)));
         }
 
-        /// <summary>Keeps a text on the device, for this game only.</summary>
+        /// <summary>Keeps a text on the device, for this game only. All of them together have room for 100,000 letters.</summary>
         public void Save(string name, string text)
         {
             if (name.Length > 40 || text.Length > 10000)
                 throw new ArgumentException("a name of 40 letters and a text of 10000 are the most");
+            int letters =
+                Kept.Letters + text.Length + (Kept.Texts.TryGetValue(name, out string old) ? -old.Length : name.Length);
+            if (letters > MostKept)
+                throw new InvalidOperationException(
+                    "the texts that a game keeps have " + MostKept + " letters together at most: " + letters
+                );
+            Kept.Letters = letters;
             Kept.Texts[name] = text;
             Kept.HasChanged = true;
         }

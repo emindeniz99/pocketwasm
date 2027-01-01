@@ -147,7 +147,10 @@ namespace PocketWasm.Samples.Games
                 return kept;
             var all = JsonUtility.FromJson<OnDevice>(json);
             for (int i = 0; i < all.names.Length; i++)
+            {
                 kept.Texts[all.names[i]] = all.texts[i];
+                kept.Letters += all.names[i].Length + all.texts[i].Length;
+            }
             return kept;
         }
 

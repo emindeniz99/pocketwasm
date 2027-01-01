@@ -665,6 +665,26 @@ static class Program
         );
         Run("stage.save('best', '9')");
         Frames(1);
+        // A game has room for 100,000 letters in all, names too, however many names its script thinks of.
+        Has(
+            "too much",
+            Run("for (let i = 10; i < 22; i++) stage.save('k' + i, 'x'.repeat(10000))"),
+            "the texts that a game keeps have 100000 letters together at most"
+        );
+        Is("what fits is there", Run("stage.load('k18').length + stage.load('k19').length"), "10000");
+        Is(
+            "a new text takes the room of the old one",
+            Run("stage.save('k18', 'y'.repeat(10000)); stage.load('k18')[0]"),
+            "\"y\""
+        );
+        Run("for (let i = 10; i < 19; i++) stage.save('k' + i, ''); stage.save('k20', 'x'.repeat(10000))");
+        Is("shorter ones make room", Run("stage.load('k20').length"), "10000");
+        Frames(1);
+        Is(
+            "one key for each game",
+            string.Join(" ", PlayerPrefs.All.Keys.OrderBy(k => k)),
+            "script-games/first.js script-games/second.js"
+        );
         PlayerPrefs.IsFull = true;
         Said();
         Run("stage.save('best', '8')");
@@ -681,6 +701,13 @@ static class Program
             play("second.js", first.Replace("String(n)", "'second ' + n")) + Run("read()"),
             "True\"second 10\""
         );
+        // It counts what it reads back.
+        Has(
+            "with the room that is left",
+            Run("for (let i = 30; i < 40; i++) stage.save('k' + i, 'x'.repeat(10000))"),
+            "100000 letters"
+        );
+        Is("and not more", Run("stage.load('k37').length + stage.load('k38').length"), "10000");
     }
 
     // A script sends off as many things as there may be, and each that arrives is a call. 1,490 calls below the limit of one held a frame for 12 seconds.
