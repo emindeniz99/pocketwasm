@@ -3,8 +3,12 @@ tools="${TESTS:-$HOME/.cache/pocketwasm-tests}/languages"; mkdir -p "$tools/dl" 
 bring() { # NAME URL SHA256
   local file="$tools/dl/$1-$(basename "$2")" to="$tools/tools/$1"
   [ ! -d "$to/.done-$3" ] || return 0
-  [ -s "$file" ] || { curl -sSfL --retry 4 -o "$file.part" "$2"; mv "$file.part" "$file"; }
-  echo "$3  $file" | sha256sum -c --quiet >&2; mkdir -p "$to"; tar -xf "$file" -C "$to"; mkdir "$to/.done-$3"
+  # One at a time: on a new computer tests that run side by side want the same tool.
+  (
+    flock 9; [ ! -d "$to/.done-$3" ] || exit 0
+    [ -s "$file" ] || { curl -sSfL --retry 4 -o "$file.part" "$2"; mv "$file.part" "$file"; }
+    echo "$3  $file" | sha256sum -c --quiet >&2; mkdir -p "$to"; tar -xf "$file" -C "$to"; mkdir "$to/.done-$3"
+  ) 9> "$file.lock"
 }
 bring wasi-sdk https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz 92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72
 bring wasm-tools https://github.com/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1

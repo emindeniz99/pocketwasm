@@ -16,17 +16,21 @@ slow="emscripten kotlin teavm scala ocaml swift python ruby php csharp"
 # get NAME URL SHA256: a tool, unpacked in tools/NAME.
 get() {
   local file="$C/dl/$1-$(basename "$2")"
-  [ -d "$T/$1/.done-$3" ] && return
-  [ -s "$file" ] || { curl -sSfL --retry 4 -o "$file.part" "$2"; mv "$file.part" "$file"; }
-  echo "$3  $file" | sha256sum -c --quiet
-  mkdir -p "$T/$1"
-  case $file in
-    *.tar.* | *.tgz) tar -xf "$file" -C "$T/$1" ;;
-    *.zip) python3 -I -m zipfile -e "$file" "$T/$1" ;;
-    *.gz) gzip -dc "$file" > "$T/$1/$1"; chmod +x "$T/$1/$1" ;;
-    *) cp "$file" "$T/$1/$1"; chmod +x "$T/$1/$1" ;;
-  esac
-  mkdir "$T/$1/.done-$3"
+  [ ! -d "$T/$1/.done-$3" ] || return 0
+  # One at a time, also with plugins/guests/tools.sh, which brings some of the same ones.
+  (
+    flock 9; [ ! -d "$T/$1/.done-$3" ] || exit 0
+    [ -s "$file" ] || { curl -sSfL --retry 4 -o "$file.part" "$2"; mv "$file.part" "$file"; }
+    echo "$3  $file" | sha256sum -c --quiet
+    mkdir -p "$T/$1"
+    case $file in
+      *.tar.* | *.tgz) tar -xf "$file" -C "$T/$1" ;;
+      *.zip) python3 -I -m zipfile -e "$file" "$T/$1" ;;
+      *.gz) gzip -dc "$file" > "$T/$1/$1"; chmod +x "$T/$1/$1" ;;
+      *) cp "$file" "$T/$1/$1"; chmod +x "$T/$1/$1" ;;
+    esac
+    mkdir "$T/$1/.done-$3"
+  ) 9> "$file.lock"
 }
 npm_get() { [ -d "$T/$1/node_modules" ] || { mkdir -p "$T/$1"; (cd "$T/$1"; echo '{}' > package.json; npm install --silent --no-audit --no-fund "${@:2}"); }; }
 wasi_sdk() { get wasi-sdk $GH/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz 92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72; WASI="$T/wasi-sdk/wasi-sdk-35.0-x86_64-linux"; }
