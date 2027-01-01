@@ -6,3 +6,4 @@ src/content/docs/
 public/docs/
 public/llms*.txt
 src/words.json
+src/samples.json

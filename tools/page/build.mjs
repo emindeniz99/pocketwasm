@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 // build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--panel FOLDER] [--engine FOLDER] [--aot]: makes what the pages of the website need on which visitors try PocketWasm: their scripts, the engine, the editor, the event panel and the games. site/build.mjs calls it, and Astro writes the pages. FOLDER of --game is a WebGL build with an index.html. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
-// A build that has the file pages.json with "events" in it, which tools/page/unity writes, has the sample Event demo too, and gets a second page, in the folder events, for the same files of Unity.
 // --panel and --engine: what ../scripts/panel/build.mjs and engine.mjs made already. Both are slow, and the workflow page.yml takes them from an earlier run when nothing in them changed.
 // Needs `pnpm install --frozen-lockfile` here, in ../scripts and in ../scripts/panel, and the SDK of .NET 10. --aot, for both engines: ../scripts/README.md says what it brings and needs.
 import { execFileSync, spawn } from 'node:child_process'
@@ -10,7 +9,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { engine, licences, typescript } from '../scripts/panel/parts.mjs'
-import { apps, events, fill, games, look, names, panel as panelPage, sample, withEditor } from './template.mjs'
+import { apps, demo, files, fill, games, look, names, panel as panelPage, sample, withEditor } from './template.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../..'), panel = path.join(here, '../scripts/panel')
 const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, panel: { type: 'string' }, engine: { type: 'string' }, aot: { type: 'boolean' } } })
@@ -49,18 +48,17 @@ for (const f of ['state.d.ts', 'state.d.lua']) fs.copyFileSync(at(f), path.join(
 const engines = path.join(root, 'plugins/guests/engines')
 for (const f of ['quickjs.wasm', 'lua.wasm']) fs.copyFileSync(path.join(engines, f), path.join(out, 'engines', f))
 fs.copyFileSync(path.join(root, 'samples/try/loot.wasm'), path.join(out, 'loot.wasm'))
-let hasEvents = false
+const samples = demo()
 if (values.game) {
   fs.cpSync(values.game, path.join(out, 'game'), { recursive: true })
-  const given = names(text(values.game, 'index.html'))
+  const given = names(text(values.game, 'index.html')), all = await games()
+  if (!given) stop(`${values.game} is no build with the page of the sample Script games`)
   // A change of a script or of the page needs no new build.
-  if (given) {
-    hasEvents = fs.existsSync(path.join(values.game, 'pages.json')) && JSON.parse(text(values.game, 'pages.json')).includes('events')
-    const all = await games()
-    fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), all)); apps(out, all, hasEvents)
-    if (hasEvents) { fs.mkdirSync(path.join(out, 'events/game'), { recursive: true }); fs.writeFileSync(path.join(out, 'events/index.html'), events(given)); fs.writeFileSync(path.join(out, 'events/game/index.html'), events(given, true)) }
-  } else console.error(`${values.game} is no build with the page of the sample Script games, so its page stays as it is`)
+  samples.build = files(given)
+  fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), all)); apps(out, all)
 }
+// What the pages have from the samples. site/build.mjs gives it to Astro.
+fs.writeFileSync(path.join(out, 'samples.json'), JSON.stringify(samples))
 const program = () => { if (!values.engine) return engine(path.join(here, 'engine'), out, values.aot); fs.cpSync(path.resolve(values.engine, '_framework'), path.join(out, '_framework'), { recursive: true }); return JSON.parse(text(values.engine, 'licences.json')) }
 try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', { inputs }, program(), [['the script engines', text(engines, 'LICENSES.md')], ['the letters, in look/fonts', text(root, 'site/public/look/fonts/LICENSES.txt')], ['codicon.ttf, the icons in Monaco', 'By Microsoft, https://github.com/microsoft/vscode-codicons. Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode']])) }
 catch (e) { stop(e.message) }

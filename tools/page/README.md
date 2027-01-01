@@ -20,7 +20,7 @@ Open `http://127.0.0.1:8080/pocketwasm/play/`. For a public page add `--aot`, wh
 | A script | JavaScript, TypeScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
 | Your plugin | a `.wasm` file, what it wants and has, and a call. A `.js`, `.ts` or `.lua` file that somebody drops opens as a script |
 | Games made of scripts | only with `--game FOLDER`, see below |
-| Change a game that is in the store | only with `--game FOLDER` and a build that has it, [see below](#change-a-game-that-is-in-the-store) |
+| Change a game that is in the store | only with `--game FOLDER`, [see below](#change-a-game-that-is-in-the-store) |
 | Events for a game | [the event panel](../scripts/README.md#the-panel), in the folder `panel` |
 
 - **An example** is a file in `examples`. Its first line is its name on the page.
@@ -68,7 +68,6 @@ The page `events/`: a form, what goes to the players, and a small game in which 
 **What goes to the game is a script,** the text that the page shows, letter for letter. The form writes its first lines, plain constants for the offers, the rewards and the wheel, and below them stands the script of the sample: `page/wire.js`. The sample itself sends the values as data beside its script, and the page has these under *Change the script yourself*. [Who it is for, and what they see when](../../docs/research/2026-12-31-a-demo-of-events.md).
 
 - **One build of Unity has the games and this.** `unity/make.sh` writes the project for it, and `unity/DemoPage.cs` looks at the address of the page to see which of the two begins. A visitor of both loads it once.
-- **The build puts `pages.json` beside its `index.html`.** Without that file there is no page `events/` and no link to it.
 - **The game alone** is in `events/game/`, for a page that holds it in a frame and talks to it. The front page of the website does.
 - **The script, the values and the pictures** are those of the sample in the repository now. Only a change of C# needs a new build.
 - **To try it without Unity:** `node tools/page/test-events.mjs out/site/pocketwasm serve` prints an address. The C# of the sample then runs in .NET on a stand-in for Unity, and the page shows what that draws, ten times a second.

@@ -7,17 +7,19 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { loader, standIn, theirs } from '../../test/EventDemo/stand-in.mjs'
-import { named } from '../../site/names.mjs'
-import { events } from './template.mjs'
+import { base } from '../../site/where.mjs'
+import { files } from './template.mjs'
 
 const root = path.resolve(process.argv[2]), pictures = process.argv[3], work = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'events-'))
 process.on('exit', () => fs.rmSync(work, { recursive: true, force: true })); process.on('SIGINT', () => process.exit()); process.on('SIGTERM', () => process.exit())
 const game = standIn(work), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.txt': 'text/plain' }
-const { point } = named(root), page_ = point(events(theirs), 'events/index.html'), own = { '/page/events/index.html': page_, '/page/game/Build/g.loader.js': loader, '/page/broken/index.html': point(events({ ...theirs, LOADER_FILENAME: 'none.js' }), 'events/index.html') }
-// Under a folder, as on a page of a project on GitHub: page with the stand-in, and real with what is in FOLDER alone.
+// The page of the event demo in FOLDER, for a build with other names. It asks for the files of the game beside itself, and for all else where the website stands.
+const made = fs.readFileSync(path.join(root, 'events/index.html'), 'utf8'), kit = JSON.parse(/id="kit">(.*?)<\/script>/.exec(made)[1]), page_ = names => made.replace(JSON.stringify(kit.build), () => JSON.stringify(files(names)))
+const own = { '/page/events/index.html': page_(theirs), '/page/game/Build/g.loader.js': loader, '/page/broken/index.html': page_({ ...theirs, LOADER_FILENAME: 'none.js' }) }
+// FOLDER where it stands on GitHub, and page with the stand-in.
 const server = http.createServer((q, r) => {
   if (q.url.startsWith('/stand-in/')) return void game.answer(q, r)
-  const name = path.normalize(decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')), file = path.join(root, name.replace(/^\/\w+\//, '')), text = own[name] ?? (/^\/(page|real)\//.test(name) && fs.existsSync(file) ? fs.readFileSync(file) : null)
+  const name = path.normalize(decodeURIComponent(q.url.split('?')[0]).replace(/\/$/, '/index.html')), file = path.join(root, name.slice(base.length)), text = own[name] ?? (name.startsWith(base) && fs.existsSync(file) ? fs.readFileSync(file) : null)
   r.writeHead(text === null ? 404 : 200, { 'content-type': types[path.extname(name)] ?? 'application/octet-stream' }).end(text ?? '')
 })
 await new Promise(yes => server.listen(Number(process.env.PORT ?? 0), '127.0.0.1', yes))
@@ -35,7 +37,7 @@ const open = async (options = {}, where = address) => {
 }
 let right = 0, wrong = 0
 const is = (what, good, got) => { if (good) right++; else { wrong++; console.log(`WRONG ${what}: ${String(got).slice(0, 600)}`) } }
-const { values, script } = JSON.parse(/id="kit">(.*?)<\/script>/.exec(page_)[1])
+const { values, script } = kit
 
 /** The cursor behind the line `let event`. The editor has only those lines in the page that are to be seen. */
 const write = page => page.evaluate(() => { const content = document.querySelector('#script .cm-content'), view = content.cmTile?.view ?? content.cmView.view, text = view.state.doc.toString(), anchor = text.indexOf('\n', text.indexOf('\nlet event\n') + 1); view.dispatch({ selection: { anchor }, scrollIntoView: true }); view.focus() })
@@ -137,8 +139,8 @@ if (kind !== 'firefox') for (const isSafari of [false, true]) { // The keyboard 
   const page = await (await browser.newContext()).newPage(); await page.goto(address); const stopped = await page.evaluate(async () => { const all = []; addEventListener('securitypolicyviolation', e => all.push(e.effectiveDirective)); document.head.append(Object.assign(document.createElement('script'), { textContent: 'window.bad = 1' })); await fetch('https://example.com/').catch(() => { }); new Image().src = 'https://example.com/a.png'; await new Promise(r => setTimeout(r, 300)); return [window.bad, ...new Set(all)].join() }); is('the policy', stopped === ',script-src-elem,connect-src,img-src', stopped); await page.context().close()
 }
 
-if (fs.existsSync(path.join(root, 'events/index.html'))) { // The build from Unity. The page cannot read its screen: it says what it was told.
-  const page = await open({}, site + 'real/events/'); await page.waitForFunction(() => !document.querySelector('.loads') && /on the screen/.test(document.getElementById('took').textContent), null, { timeout: 120000 }); await page.waitForTimeout(3500)
+if (fs.existsSync(path.join(root, 'game/Build'))) { // The build from Unity. The page cannot read its screen: it says what it was told.
+  const page = await open({}, site + base.slice(1) + 'events/'); await page.waitForFunction(() => !document.querySelector('.loads') && /on the screen/.test(document.getElementById('took').textContent), null, { timeout: 120000 }); await page.waitForTimeout(3500)
   is('Unity: the game took the script and the values', await page.innerText('#message') === '', await page.innerText('#message')); await page.fill('#price', '95'); await page.waitForTimeout(300); is('Unity: a new price', await page.innerText('#message') === '' && /after \d+ ms/.test(await page.innerText('#took')), await page.innerText('#facts')); console.log(`Unity: a new price is ${await page.innerText('#took')}, in a browser without a graphics card`)
   await touch(page, ...BUY); await says(page, 'Bought: Spring flowers, 95 coins'); is('Unity: a finger buys', true); await page.click('#to-days'); await touch(page, ...TAKE); await says(page, 'Day 1 taken: 50 coins'); await page.click('#to-wheel'); await touch(page, ...SPIN); await says(page, 'Seed 7, spin 1: '); is('Unity: takes a reward and spins', true)
   await page.click('#made > summary'); await page.waitForSelector('#script .cm-line'); await page.click('#loop'); await says(page, 'An endless loop?'); await page.click('#undo'); await says(page, 'The game has your script.'); is('Unity: an endless loop, and back', true); await page.context().close()

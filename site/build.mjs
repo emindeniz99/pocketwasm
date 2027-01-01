@@ -27,8 +27,10 @@ else if (!values.only) run(path.join(here, '../tools/page/build.mjs'), ['-o', ou
 const mb = list => (list.reduce((n, f) => n + (f.endsWith('.unityweb') ? fs.statSync(f).size : gzipSync(fs.readFileSync(f)).length), 0) / 1e6).toFixed(1) + '\u00a0MB', has = f => fs.existsSync(path.join(out, f))
 const made = path.join(here, 'dist'), engine = has('_framework') ? ['engine.js', 'engines/quickjs.wasm'].map(f => path.join(out, f)).concat(files(path.join(out, '_framework'))) : []
 run('sync.mjs', [])
+// What the pages have from the samples of the package. Without the page there is none, and its pages are empty.
+fs.writeFileSync(path.join(here, 'src/samples.json'), has('samples.json') ? fs.readFileSync(path.join(out, 'samples.json')) : '{}'); fs.rmSync(path.join(out, 'samples.json'), { force: true })
 // --force: Astro keeps pages, and does not see that the colours of code changed.
-run(astro, ['build', '--force'], { ASTRO_TELEMETRY_DISABLED: '1', OUT: made, SERVER: values.server, GAME_SIZE: has('events/game') ? mb(files(path.join(out, 'game/Build'))) : '', ENGINE_SIZE: engine.length ? mb(engine) : '', FIRST_SIZE: engine.length ? mb([...engine, ...['page.js', 'kit.json', 'editor/writer.js', 'editor/editor.css'].map(f => path.join(out, f))]) : '' }, 'ignore')
+run(astro, ['build', '--force'], { ASTRO_TELEMETRY_DISABLED: '1', OUT: made, SERVER: values.server, GAME_SIZE: has('game/Build') ? mb(files(path.join(out, 'game/Build'))) : '', ENGINE_SIZE: engine.length ? mb(engine) : '', FIRST_SIZE: engine.length ? mb([...engine, ...['page.js', 'kit.json', 'editor/writer.js', 'editor/editor.css'].map(f => path.join(out, f))]) : '' }, 'ignore')
 for (const f of files(made)) {
   const to = path.join(out, path.relative(made, f))
   if (fs.existsSync(to) && !fs.readFileSync(to).equals(fs.readFileSync(f))) stop(`both the site and the page have ${path.relative(made, f)}, and not the same`)
