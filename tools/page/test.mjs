@@ -6,24 +6,23 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { fakeBuild } from '../../test/ScriptGames/fake.mjs'
+import { fakeBuild, files } from '../../test/ScriptGames/fake.mjs'
 import { named } from '../../site/names.mjs'
 import { base } from '../../site/where.mjs'
-import { apps, games, withEditor } from './template.mjs'
+import { games } from './template.mjs'
 
-const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], { at, point } = named(root)
+const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], { at } = named(root)
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json' }
 // In the place of the games from Unity one that only answers. Its build has one game, and the page brings the others. And a build of somebody else, with the folder editor beside it and the lines of unity/script-games.md.
 const texts = await games(), stand = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'games-')), page_ = (folder, games, change) => fs.writeFileSync(path.join(stand, folder, 'index.html'), change(fakeBuild(path.join(stand, folder), games)))
 process.on('exit', () => fs.rmSync(stand, { recursive: true }))
-page_('game', { 'arena.js': '// older' }, page => point(withEditor(page, texts), 'game/index.html'))
-apps(stand, texts, false)
+page_('game', { 'arena.js': '// older' }, () => fs.readFileSync(path.join(root, 'game/index.html'), 'utf8').replace(/(id="build">).*?(?=<\/script>)/, (_, begin) => begin + JSON.stringify(files)))
 page_('own', { 'shop.lua': 'local gold = 1\n' }, page => page.replace('</head>', () => /```html\n(<link[^]*?)```/.exec(fs.readFileSync(new URL('../../unity/script-games.md', import.meta.url), 'utf8'))[1] + '</head>'))
 const kit = JSON.parse(fs.readFileSync(path.join(root, at('kit.json')), 'utf8'))
 // FOLDER where it stands on GitHub, and game-page the same with those games.
 const server = http.createServer((q, r) => {
   const [, first, rest] = new RegExp(`^(${base}|/game-page/|/own/)([^?]*)`).exec(decodeURIComponent(q.url)) ?? [], name = path.normalize('/' + (!rest || rest.endsWith('/') ? (rest ?? '') + 'index.html' : rest))
-  const file = first === '/own/' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : first === '/game-page/' && name.startsWith('/game/') ? path.join(stand, name) : path.join(root, first === '/own/' ? at(name.slice(1)) : name)
+  const file = first === '/own/' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : first === '/game-page/' && fs.existsSync(path.join(stand, name)) ? path.join(stand, name) : path.join(root, first === '/own/' ? at(name.slice(1)) : name)
   if (!first || !fs.existsSync(file)) return r.writeHead(404).end()
   r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
 })
@@ -212,13 +211,14 @@ async function play(name, address, isReal, options = {}) {
   ok('all is from the folder', late === 'codicon.ttf,editor.css,game.css,games.js,knows.js,monaco-worker.js,monaco.css,monaco.js,stage.d.lua,stage.d.ts,state.d.lua,state.d.ts,world.d.lua,world.d.ts,writer.js', late)
 
   // The choice stays, and the way back is there.
-  await page.reload(); await page.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); ok('the choice stays', await page.isChecked('.choice input'), 'not chosen'); await page.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); await says('topple.js begins')
-  await listen(page); await press('.choice input'); await page.waitForSelector('.cm-content'); ok('and back', await which(page) === 'plain' && await read() === texts.texts['topple.js'], await read())
+  const open = await page.innerText('#tabs [aria-selected=true]'); await page.reload(); await page.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); ok('the choice stays', await page.isChecked('.choice input'), 'not chosen'); await page.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); await says(open + ' begins'); ok('and the game that was open', open !== 'topple.js' && await page.innerText('#tabs [aria-selected=true]') === open, open)
+  await listen(page); await press('.choice input'); await page.waitForSelector('.cm-content'); ok('and back', await which(page) === 'plain' && await read() === texts.texts[open], await read())
 
   // Share: the address has the script, and it plays only when somebody wants it.
   await tab('arena.ts'); await page.evaluate(t => scriptPage.write(t), texts.texts['arena.ts'].replace('MONSTER_SPEED: number = 11', 'MONSTER_SPEED: number = 33')); await sent('MONSTER_SPEED         = 33'); await press('.under .btn:last-of-type'); await until(page, 'shared', "() => /address/.test(document.querySelector('.under .quiet').textContent)")
-  const shared = page.url(); ok('the address has the script', shared.startsWith(address + '#arena.ts=') && shared.length < 5000, shared.slice(0, 100)); await page.context().close()
-  const other = await visit(shared, options); await other.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); const text = (on) => other.locator(on).textContent()
+  const shared = page.url(); ok('the address has the script', shared.startsWith(address + '?game=arena.ts#arena.ts=') && shared.length < 5000, shared.slice(0, 100)); await page.context().close()
+  const other = await visit(isPhone ? shared.replace('?game=arena.ts', '') : shared, options); // On the phone as the addresses were before 2027-01-02.
+  await other.waitForSelector('#tabs [role=tab]', { timeout: 120000 }); const text = (on) => other.locator(on).textContent()
   await until(other, 'a game', "() => document.getElementById('message').textContent === 'arena.ts begins from the front.'"); await listen(other)
   const theirs = () => other.evaluate(() => got.filter(c => c.do === 'script' && /MONSTER_SPEED\s*= 33/.test(c.code)).length)
   ok('it says so where the visitor looks first', await other.evaluate(() => { scrollTo(0, 0); const { top, bottom } = document.querySelector('.shared').getBoundingClientRect(); return bottom > top && bottom < innerHeight / 2 }), 'below the screen')
@@ -238,8 +238,20 @@ async function play(name, address, isReal, options = {}) {
 }
 await play('the games', site + 'game-page/game/index.html', false)
 await play('the games on a phone', site + 'game-page/game/index.html', false, phone)
-if (fs.existsSync(path.join(root, 'game/index.html'))) await play('the games from Unity', home + 'game/index.html', true)
+if (fs.existsSync(path.join(root, 'game/Build'))) await play('the games from Unity', home + 'game/index.html', true)
 
+for (const [who, isSafari] of [['Safari on a phone', true], ['another browser', false]]) { // The home screen: what the page says of the game that is open, at the start, by its address and after a tap. Safari takes the first manifest that it sees and no other, so it gets none.
+  const all = Object.keys(texts.names), title = /<title>(.*?)</.exec(fs.readFileSync(path.join(root, 'game/index.html'), 'utf8'))[1], context = await browser.newContext(phone), page = await context.newPage(), start = site + 'game-page/game/', address = name => start + (name === all[0] ? '' : '?game=' + name); page.setDefaultTimeout(30000); page.on('pageerror', e => errors.push(String(e)))
+  if (isSafari) await page.addInitScript(() => { navigator.standalone = false })
+  const says = async (name, when) => {
+    await page.waitForFunction(name => document.querySelector('#tabs [aria-selected=true]')?.textContent === name, name)
+    const { manifest, ...got } = await page.evaluate(async () => { const at = what => document.querySelector(what), links = [...document.querySelectorAll('link[rel=manifest]')]; return { name: document.title, short_name: at('meta[name=apple-mobile-web-app-title]').content, isApp: at('meta[name=apple-mobile-web-app-capable]').content, icon: (await fetch(at('link[rel=apple-touch-icon]').href)).status, manifest: links.length > 1 ? 'more than one' : links[0] ? await (await fetch(links[0].href)).json() : null } }), { name: own, short_name } = texts.names[name]
+    is(`${who}, ${name} ${when}: the page says this game`, JSON.stringify(got) === JSON.stringify({ ...isSafari ? { name: own, short_name } : { name: title, short_name: 'Games' }, isApp: 'yes', icon: 200 }) && page.url() === address(name), JSON.stringify([got, page.url()])); is(`${who}, ${name} ${when}: ${isSafari ? 'no manifest' : 'its manifest'}`, isSafari ? manifest === null : manifest?.name === own && manifest.short_name === short_name && manifest.start_url === '../index.html?game=' + name, JSON.stringify(manifest))
+  }
+  await page.goto(start); await says(all[0], 'at the start'); for (const name of [...all.slice(1), all[0]]) { await page.locator(`#tabs >> text="${name}"`).tap(); await says(name, 'after a tap') }
+  for (const name of all) { await page.goto('about:blank'); await page.goto(start + '?game=' + name); await says(name, 'by its address') }
+  await context.close()
+}
 { // The folder editor beside the build of somebody else.
   const page = await visit(site + 'own/'); await page.waitForSelector('#tabs [role=tab]'); await page.click('.cm-line >> nth=1'); await type(page, 'stage.'); await page.waitForSelector('.cm-tooltip-autocomplete li')
   is('a build of somebody else keeps its scripts, and has the editor', await page.locator('#tabs').innerText() === 'shop.lua' && (await page.evaluate(() => scriptPage.read())) === 'local gold = 1\nstage.', await page.evaluate(() => scriptPage.read())); await page.context().close()

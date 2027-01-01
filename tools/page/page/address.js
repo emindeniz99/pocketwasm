@@ -15,7 +15,7 @@ export async function toAddress(name, text) {
 }
 
 /** What Safari shares, and what a search engine takes for the address of this page. It begins as the page alone. */
-const own = () => { const link = document.querySelector('link[rel=canonical]'); if (link) link.href = location.href }
+export const own = () => { const link = document.querySelector('link[rel=canonical]'); if (link) link.href = location.href }
 
 /** Puts the script into the address of this page and copies that. Gives what to say of it. */
 export async function share(name, text) {

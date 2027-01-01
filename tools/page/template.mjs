@@ -1,5 +1,4 @@
-// The template WebPage~ of the sample Script Games, as Unity makes a page of it, and with the editor of this page. build.mjs puts the current one around an older build, and test.mjs and test/ScriptGames/page.mjs try it without Unity.
-import { createHash } from 'node:crypto'
+// What the pages of the website have of the samples of the package, and the page around the event panel.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -11,34 +10,23 @@ import { address, to } from '../../site/where.mjs'
 const here = path.dirname(fileURLToPath(import.meta.url)), sampleOfEvents = path.join(here, '../../unity/Samples/EventDemo')
 export const sample = path.join(here, '../../unity/Samples/ScriptGames')
 
-/** What Unity does with a template, as far as this one needs it. */
-export function fill(template, names) {
-  const on = [true]
-  return template.split('\n').filter(line => {
-    const how = line.match(/^#(if|endif)\s*(\w*)/)
-    if (how?.[1] === 'if') on.push(on.at(-1) && !!names[how[2]])
-    if (how?.[1] === 'endif') on.pop()
-    return !how && on.at(-1)
-  }).join('\n').replace(/\{\{\{ (.*?) \}\}\}/g, (_, code) => new Function(...Object.keys(names), `return ${code}`)(...Object.values(names)))
+/** The files of a build of the games, by what they are, and what Unity calls the game: the saved games of a visitor lie under these names, and unity/Editor/DemoBuild.cs has the same. */
+export function build(folder) {
+  const all = fs.readdirSync(folder), one = what => all.find(f => new RegExp(`\\.${what}(\\.\\w+)?$`).test(f))
+  return { loader: one('loader\\.js'), data: one('data'), framework: one('framework\\.js'), code: one('wasm'), company: 'PocketWasm', product: 'Games made of scripts', version: '1.0' }
 }
 
-/** The names that Unity put into a page of this template, and null for another page. */
-export function names(page) {
-  if (!page.includes('window.scriptGames =')) return null
-  const given = (what) => { const [, text] = new RegExp(`^\\s*(?:${what}): (".*"),$`, 'm').exec(page) ?? []; return text === undefined ? '' : JSON.parse(text) }, file = (what) => given(what).replace(/^Build\//, '')
-  const r = { LOADER_FILENAME: /loader\.src = "Build\/(.*?)"/.exec(page)?.[1] ?? '', DATA_FILENAME: file('dataUrl'), FRAMEWORK_FILENAME: file('frameworkUrl'), CODE_FILENAME: file('codeUrl'), SYMBOLS_FILENAME: file('symbolsUrl'), COMPANY_NAME: given('companyName'), PRODUCT_NAME: given('productName'), PRODUCT_VERSION: given('productVersion') }
-  const none = ['LOADER_FILENAME', 'DATA_FILENAME', 'FRAMEWORK_FILENAME', 'PRODUCT_NAME'].filter(n => !r[n])
-  if (none.length) throw new Error(`the page of the build does not say ${none.join(', ')}`)
-  return { ...r, USE_WASM: r.CODE_FILENAME !== '' }
-}
-
+/** What a game is called on the home screen of a phone, as a manifest has it. The page says the same. */
+const home = name => ({ name: `${name}, a game of PocketWasm`, short_name: name })
 /** The games that come first on the page, in this order: the first one opens, for it shows the most. The others follow by their names. */
 const FIRST = ['topple.js', 'arena.js', 'arena.ts']
-/** The texts of the games, those of the sample and those in the folder games in TypeScript, and what an engine runs of the latter. */
+/** The texts of the games, those of the sample and those in the folder games in TypeScript, what an engine runs of the latter, and the names of all. */
 export async function games() {
   const { default: blank } = await import('../scripts/panel/node_modules/ts-blank-space/out/index.js')
   const those = (folder) => fs.readdirSync(folder).filter(f => f.endsWith('.txt')).map(f => [f.slice(0, -4), fs.readFileSync(path.join(folder, f), 'utf8')]), typed = those(path.join(here, 'games')), place = name => (FIRST.indexOf(name) + FIRST.length + 1) % (FIRST.length + 1)
-  return { texts: Object.fromEntries([...those(path.join(sample, 'Resources')), ...typed].sort(([a], [b]) => place(a) - place(b) || (a < b ? -1 : 1))), made: Object.fromEntries(typed.map(([name, text]) => [name, blank(text)])) }
+  const texts = Object.fromEntries([...those(path.join(sample, 'Resources')), ...typed].sort(([a], [b]) => place(a) - place(b) || (a < b ? -1 : 1)))
+  const named = (name, kind) => name[0].toUpperCase() + name.slice(1) + (kind === 'ts' ? ' in TypeScript' : '')
+  return { texts, made: Object.fromEntries(typed.map(([name, text]) => [name, blank(text)])), names: Object.fromEntries(Object.keys(texts).map(file => [file, home(named(...file.split('.')))])) }
 }
 
 const site = path.join(here, '../../site')
@@ -52,8 +40,6 @@ const styles = (up, own) => `<link rel="canonical" href="${address}${own}">\n<li
 
 // What stands above and below the tool of each page. GUIDE(name) is the address of a guide.
 const WORDS = {
-  game: { sun: '70%', who: 'If you make games', title: 'Change a number, and the game changes while you play.', lead: 'Each of these games is one script. Change a line, and what you have played so far stays.',
-    notes: guide => [['Each file is a whole game', 'In JavaScript, TypeScript or Lua, on the engine that a Unity game has on a phone.'], ['A mistake stays small', 'Write an endless loop: it is stopped, and the game goes on.'], ['Do it in your game', `<a href="${guide('script-games')}">Games made of scripts</a>, step by step.`]] },
   panel: { sun: '58%', who: 'If you write events', title: 'Write an event, and try it beside a shop.', lead: 'A script in TypeScript with its settings and its tests. Here it is checked, compiled and played, all in your browser.',
     notes: guide => [['For who plans', 'Open a saved event, and a form takes the place of the script.'], ['One file goes', 'The event is one plugin. Games load it when they look again.'], ['How to write one', `<a href="${guide('programmer')}">Events in TypeScript</a>, with tests.`]] },
 }
@@ -62,40 +48,6 @@ export function around(here) {
   const { notes, ...words } = WORDS[here], [before, after] = band({ ...words, notes: notes(name => to('docs/' + name)) })
   return { top: head(to, here === 'panel' ? 'events' : here), before, after: `${after}\n${foot(to)}` }
 }
-/** The page with the folder editor of this page beside its own folder, and with a policy: this server only, no code out of a text but WebAssembly, and the one script that stands in the page. blob: is for Unity, which unpacks its own files that way. Its parts stand in the order of this site, and editor/game.css takes the place of its style.css. */
-export function withEditor(page, games) {
-  const own = createHash('sha256').update(/<script>([^]*?)<\/script>/.exec(page)[1]).digest('base64'), { top, before, after } = around('game')
-  const part = what => { const m = what.exec(page); if (!m) throw new Error(`WebPage~/index.html does not have ${what} any more`); return m[0] }
-  const buttons = ['back', 'again', 'loop'].map(id => part(new RegExp(`<button id="${id}"[^]*?</button>`)).replace('<button', `<button class="btn line slim"`)).join('\n')
-  return page.replace(/<body>[^]*<\/footer>/, () => `<body>\n${top}\n${before}
-<div class="top">${part(/<div id="tabs"[^]*?<\/div>/).replace('<div', '<div class="chips"')}${part(/<span id="time"><\/span>/)}</div>
-<div class="gm">
-  <div class="script">${part(/<div id="paper">.*<\/div>/).replace('<div', '<div class="edit"')}<div class="under">${buttons}</div></div>
-  <div class="plays">${part(/<div id="screen">.*<\/div>/)}<div class="says">${part(/<span id="message".*?<\/span>/)}</div></div>
-</div>
-<details class="more"><summary>More to try</summary><p>${page.match(/<label[^]*?<\/label>/g).join('\n')}</p></details>
-${after}`).replace('<html lang="en">', '<html lang="en" class="look-game">').replace('<link rel="icon" href="data:,">\n<link rel="stylesheet" href="style.css">\n', '').replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"').replace('<meta charset="utf-8">', () => `<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-${own}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'">
-<meta name="referrer" content="no-referrer">
-<meta name="description" content="Small Unity games that are one script each. Change a number in the script, and the game changes while you play it.">`).replace('</head>', () => `${styles('../', 'game/')}
-<link rel="stylesheet" href="../editor/editor.css">
-<link rel="stylesheet" href="../editor/game.css">
-<link rel="manifest" href="app/${Object.keys(games.texts)[0]}.webmanifest">
-<script type="application/json" id="texts">${JSON.stringify(games).replaceAll('<', '\\u003c')}</script>
-<script type="module" src="../editor/games.js"></script>
-</head>`)
-}
-
-/** What a phone needs to put a game on its home screen: one file for each game, which begins with that game, and one for the event demo. */
-export function apps(out, { texts }) {
-  const write = (file, name, start_url, colour) => {
-    const up = '../'.repeat(file.split('/').length - 1), icons = [192, 512].map(size => ({ src: `${up}look/logo-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any' }))
-    fs.mkdirSync(path.dirname(path.join(out, file)), { recursive: true }); fs.writeFileSync(path.join(out, file), JSON.stringify({ name: `${name}, a game of PocketWasm`, short_name: name, start_url, scope: path.posix.join(path.posix.dirname(start_url), '/'), display: 'standalone', background_color: colour, theme_color: colour, icons: [...icons, ...icons.map(one => ({ ...one, purpose: 'maskable' }))] }))
-  }
-  for (const file of Object.keys(texts)) { const [name, kind] = file.split('.'); write(`game/app/${file}.webmanifest`, name[0].toUpperCase() + name.slice(1) + (kind === 'ts' ? ' in TypeScript' : ''), `../index.html?game=${file}`, '#0d1914') }
-  write('events/app.webmanifest', 'Garden', './index.html', '#0d1914')
-}
-
 /** The event panel of tools/scripts as a page of the site. By itself, on the server of a team, it has its own look. */
 export function panel(page) {
   const { top, before, after } = around('panel')
@@ -116,7 +68,5 @@ export function demo() {
   for (const [, heads, rows] of code.matchAll(/^((?:[a-z]+ +)+[a-z]+)\n((?:[.a-zA-Z]{12}(?: |\n)){12,})/gm)) heads.split(/ +/).forEach((name, i) => { pictures[name] = rows.trim().split('\n').map(row => row.split(' ')[i]) })
   const letters = /Letters = "(\w+)"/.exec(code)[1], hex = n => '#' + n.map(c => Math.floor(c).toString(16).padStart(2, '0')).join('')
   ;[...code.slice(code.indexOf('int[] colors')).matchAll(/0x([0-9a-f]{6})/g)].slice(0, letters.length).forEach(([, all], i) => { const c = all.match(/../g).map(two => parseInt(two, 16)); colours[letters[i]] = hex(c); colours[letters[i].toUpperCase()] = hex(c.map(one => one * 5 / 8)) })
-  return { script, values: JSON.parse(text(sampleOfEvents, 'Resources/events.json.txt')), pictures, colours }
+  return { script, name: home('Garden'), values: JSON.parse(text(sampleOfEvents, 'Resources/events.json.txt')), pictures, colours }
 }
-/** The files of a build for its page, by the names that Unity gave them. */
-export const files = names => ({ loader: names.LOADER_FILENAME, data: names.DATA_FILENAME, framework: names.FRAMEWORK_FILENAME, code: names.CODE_FILENAME, symbols: names.SYMBOLS_FILENAME, company: names.COMPANY_NAME, product: names.PRODUCT_NAME, version: names.PRODUCT_VERSION })

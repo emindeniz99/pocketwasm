@@ -83,8 +83,6 @@ public static class DemoBuild
                 EditorApplication.Exit(1);
             return;
         }
-        // tools/page/build.mjs looks for it.
-        File.WriteAllText(Path.Combine(to, "pages.json"), "[\"games\", \"events\"]\n");
     }
 
     static T Off<T>(string name)

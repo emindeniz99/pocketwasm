@@ -1,17 +1,31 @@
 // A WebGL build of the sample Script Games without Unity: its page, and in the place of the game one that only answers. page.mjs plays with it, and tools/page/test.mjs.
 import fs from "node:fs";
 import path from "node:path";
-import { fill, sample } from "../../tools/page/template.mjs";
+import { sample } from "../../tools/page/template.mjs";
 
-/** The names that Unity would put into the page. */
-export const theirs = { LOADER_FILENAME: "g.loader.js", DATA_FILENAME: "g.data", FRAMEWORK_FILENAME: "g.framework.js", CODE_FILENAME: "g.wasm", SYMBOLS_FILENAME: "", COMPANY_NAME: 'Me "and" you', PRODUCT_NAME: "Games", PRODUCT_VERSION: "1", USE_WASM: true };
+/** What a template gets from Unity. */
+const theirs = { LOADER_FILENAME: "g.loader.js", DATA_FILENAME: "g.data", FRAMEWORK_FILENAME: "g.framework.js", CODE_FILENAME: "g.wasm", SYMBOLS_FILENAME: "", COMPANY_NAME: 'Me "and" you', PRODUCT_NAME: "Games", PRODUCT_VERSION: "1", USE_WASM: true };
+
+/** What Unity does with a template, as far as this one needs it. */
+function fill(template, names) {
+  const on = [true]
+  return template.split("\n").filter(line => {
+    const how = line.match(/^#(if|endif)\s*(\w*)/)
+    if (how?.[1] === "if") on.push(on.at(-1) && !!names[how[2]])
+    if (how?.[1] === "endif") on.pop()
+    return !how && on.at(-1)
+  }).join("\n").replace(/\{\{\{ (.*?) \}\}\}/g, (_, code) => new Function(...Object.keys(names), `return ${code}`)(...Object.values(names)))
+}
+
+/** The same as the page of the website has it. */
+export const files = { loader: "g.loader.js", data: "g.data", framework: "g.framework.js", code: "g.wasm", company: 'Me "and" you', product: "Games", version: "1" };
 
 /** Writes the build into the folder and gives its page. games: { "arena.js": "..." }. What the game got stands in window.got. */
 export function fakeBuild(folder, games) {
   const page = fill(fs.readFileSync(path.join(sample, "WebPage~/index.html"), "utf8"), theirs);
   fs.mkdirSync(path.join(folder, "Build"), { recursive: true });
   fs.writeFileSync(path.join(folder, "index.html"), page);
-  fs.copyFileSync(path.join(sample, "WebPage~/style.css"), path.join(folder, "style.css"));
+  for (const one of ["style.css", "page.js"]) fs.copyFileSync(path.join(sample, "WebPage~", one), path.join(folder, one));
   // It answers as ScriptGames.cs does.
   fs.writeFileSync(path.join(folder, "Build/g.loader.js"), `window.got = [];
 window.createUnityInstance = async (canvas, settings, progress) => {

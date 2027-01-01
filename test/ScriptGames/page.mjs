@@ -4,8 +4,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { createRequire, stripTypeScriptTypes } from "node:module";
-import { names, sample } from "../../tools/page/template.mjs";
-import { fakeBuild, theirs } from "./fake.mjs";
+import { sample } from "../../tools/page/template.mjs";
+import { fakeBuild } from "./fake.mjs";
 
 const [folder, picture] = process.argv.slice(2);
 const { chromium } = createRequire(path.join(process.env.NODE_PATH || "/usr/lib/node_modules", "x"))("playwright");
@@ -14,7 +14,6 @@ const is = (what, got, wanted) => { if (got === wanted) return void good++; bad+
 
 const games = Object.fromEntries(["arena.js", "board.lua"].map(name => [name, fs.readFileSync(path.join(sample, "Resources", name + ".txt"), "utf8")]));
 const built = fakeBuild(folder, games);
-is("the names of a build can be read from its page", JSON.stringify(names(built)), JSON.stringify(theirs));
 const server = http.createServer((q, r) => {
   const file = path.join(folder, q.url === "/" ? "index.html" : q.url);
   if (!fs.existsSync(file)) return r.writeHead(404).end();
@@ -32,7 +31,7 @@ const last = () => tab.evaluate(() => got.at(-1)), text = id => tab.textContent(
 is("a tab for each game", (await tab.$$eval("[role=tab]", all => all.map(x => x.textContent))).join(), "arena.js,board.lua");
 let c = await last();
 is("the first game is sent", [c.object, c.method, c.do, c.name, c.on, c.code === games["arena.js"]].join(), "Script Games,FromPage,script,arena.js,true,true");
-is("Unity's files", await tab.evaluate(() => settings.codeUrl + " " + settings.symbolsUrl), "Build/g.wasm undefined");
+is("Unity's files, and its names", await tab.evaluate(() => settings.codeUrl + " " + settings.symbolsUrl + " " + settings.companyName), 'Build/g.wasm undefined Me "and" you');
 await tab.fill("#code", games["arena.js"].replace("MONSTER_SPEED = 11", "MONSTER_SPEED = 44"));
 await tab.waitForFunction(() => got.at(-1).code.includes("SPEED = 44"));
 is("a change goes by itself", (await last()).on, false);

@@ -53,13 +53,13 @@ The page with scripts and the games have the same one, `page/writer.js`. The bui
 
 `--game FOLDER` copies a WebGL build into the folder `game`, and the page has a link to its `index.html`. The build of the sample [Script games](../../unity/script-games.md#on-a-web-page) has a page of its own: small games, each with its script beside it.
 
-**That build gets what is in the repository now:** the page around the games, their scripts, and the editor. Only a change of C# needs a new one. `games/arena.ts.txt` is the arena with types; a test says when it is no longer the same game as `arena.js`.
+**Of that build the website takes the folder `Build` alone.** The page around the games, `site/src/pages/game.astro`, its script `WebPage~/page.js`, the games and the editor are those in the repository now. Only a change of C# needs a new one. `games/arena.ts.txt` is the arena with types; a test says when it is no longer the same game as `arena.js`.
 
 *Share* works as on the page with scripts. A script that somebody shared is shown, and the game plays its own until the visitor presses *Play it*.
 
 **The whole screen.** A button beside each game gives it all of the screen, `page/full.js`. Safari on an iPhone has that for videos alone, so there the game fills the window. A bar with *Close* stands beside the game and never over it.
 
-**The home screen of a phone.** Each game has a file `game/app/NAME.webmanifest`, so the one that is open comes to the home screen and begins from there without the bar of the browser. One line below the game says how. Nothing asks for it. `game/?game=board.lua` begins with that game.
+**The home screen of a phone** gets the game that is open, and it begins from there without the bar of the browser. Each game has a file `game/app/NAME.webmanifest`, and `games.js` names that of the open one. **Safari on an iPhone gets none:** it asks for the first manifest that it sees and for no other, so every game came there as the first one. It takes the title and the address that the page says, which change with the game. One line below the game says how. Nothing asks for it. `game/?game=board.lua` begins with that game.
 
 ## Change a game that is in the store
 

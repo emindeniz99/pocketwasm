@@ -8,7 +8,7 @@ import path from 'node:path'
 const { basename, dirname, extname, join, relative } = path.posix, sum = (...all) => { const h = createHash('sha256'); for (const one of all) h.update(one).update('\0'); return h.digest('hex').slice(0, 10) }
 const files = root => fs.readdirSync(root, { recursive: true }).map(f => f.split(path.sep).join('/')).filter(f => fs.statSync(path.join(root, f)).isFile()).sort()
 /** What others have the address of: the pages, the texts for agents and for search engines, the picture for who shares a link, and what a phone keeps for its home screen. And the list for the next build. */
-export const stays = f => /(^|\/)(index|404)\.html$|\.(md|xml|webmanifest)$|^[^/]+\.txt$|^(\.nojekyll|builds\.json|pictures\/share\.png|game\/pages\.json)$/.test(f)
+export const stays = f => /(^|\/)(index|404)\.html$|\.(md|xml|webmanifest)$|^[^/]+\.txt$|^(\.nojekyll|builds\.json|pictures\/share\.png)$/.test(f)
 /** Unity names the files of a build by what is in them. */
 const byUnity = f => f.startsWith('game/Build/')
 /** The part of the site that gets one name: a folder, or a file at the top. */

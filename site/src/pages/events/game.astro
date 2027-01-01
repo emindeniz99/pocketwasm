@@ -2,6 +2,8 @@
 // The game of the event demo alone, for a page that holds it in a frame, such as the front page.
 import { base } from '../../../where.mjs'
 import samples from '../../samples.json'
+
+const { games, ...kit } = samples
 ---
 <!doctype html>
 <html lang="en">
@@ -14,7 +16,7 @@ import samples from '../../samples.json'
 <title>The game of the event demo</title>
 <link rel="icon" href="data:,">
 <style is:global>html, body { margin: 0; height: 100%; overflow: hidden; background: #7cc8ef; } canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none; }</style>
-<script is:inline type="application/json" id="kit" set:html={JSON.stringify(samples).replaceAll('<', '\\u003c')} />
+<script is:inline type="application/json" id="kit" set:html={JSON.stringify(kit).replaceAll('<', '\\u003c')} />
 <script is:inline type="module" src={base + 'editor/frame.js'}></script>
 </head>
 <body><canvas id="unity-canvas" tabindex="-1"></canvas></body>
