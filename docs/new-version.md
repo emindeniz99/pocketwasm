@@ -274,7 +274,7 @@ Later ones need no such line, and it does no harm: the files for scripts say *Si
 | Nobody gets a script until each one fits | for a team that wants one script for all |
 | It gets the new script all the same | the Console says what will fail |
 
-[tools/apps](../tools/apps/README.md) is the same for a terminal or a build server. It also takes the compiler of TypeScript, the language server of Lua and pyright where they are there, and those see more than the simple search in Unity: a wrong argument, and a field of a struct.
+[tools/apps](../tools/apps/README.md) is the same for a terminal or a build server. It also takes the compiler of TypeScript, the language server of Lua and pyright where they are there, and those see more than the simple search in Unity: a wrong argument, and a field of a struct. What the search cannot follow, such as `play(game)`, does not fit an older app, and the line says so: [what it sees and what not](../tools/apps/README.md#the-simple-search).
 
 Keep the upload folder, in git or on the server: an app that keeps its script has it there.
 

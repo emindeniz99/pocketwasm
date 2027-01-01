@@ -7,7 +7,7 @@ $ dotnet run -c Release --project tools/apps -- check Assets/Scripts --to upload
 shop.ts:3:1: app 2.0 does not have game.gift. Ask first: if (game.gift)
 prices.lua: fits apps 2.0 and 2.1
 shop.ts: is for app 2.1. App 2.0 goes on with what it has
-looked at shop.ts: tsc
+looked at shop.ts: tsc and a simple search that knows no types
 looked at prices.lua: a simple search that knows no types, for lua-language-server is not there
 written: upload/2.0, 2.1
 ```
@@ -32,7 +32,26 @@ Each app has a folder of its own in `upload`, and your game downloads from `uplo
 - `olderApps`: what an app gets when a new script does not fit it. `keep`: the script that it has. `stop`: nobody gets anything until each script fits each app. `warn`: the new script all the same.
 - `open`: the app that is still being made. All others are out, and nothing writes into their folders any more.
 
-**Without the three programs** a simple search looks at the scripts, as Unity does. It knows no types. It finds `game.gift(5)` and `hero.fly(3)`, and not a field of a struct such as `offer.left`, a wrong argument, or a name that the script puts together. It takes a script for right that asks for the name once, wherever that stands.
+**What nobody looked at does not fit.** `shop.js:3:1: could not be checked: ';' expected.` stands for a mistake in the text of a script, and `could not be checked: tsc: ...` for a program that is not where you said, that broke, or that did not find the mistakes which this tool puts beside your scripts to try it.
+
+**The programs get settings of this tool,** not your `tsconfig.json`, `.luarc.json` or `pyrightconfig.json`. Your own `.d.ts`, `.d.lua` and `.pyi` files beside the scripts count. Comments such as `@ts-nocheck`, `@ts-ignore`, `---@diagnostic disable` and `# type: ignore` hide no name that an app lacks.
+
+## The simple search
+
+It looks at each script, as in Unity, and beside it the three programs when they are there. What either one finds counts. It knows no types: it finds `game.gift(5)` and `hero.fly(3)`, and follows `const g = game`, `const { gift } = game`, `const gift = game.gift`, `local game = game` and `game['gift']`.
+
+**Where it cannot follow, it says so,** and the script does not fit: `app 2.0 does not have all of game, and this search does not see what becomes of it here`. That is `play(game)`, `game[name]`, `(game as any)`, `Object.keys(game)` and the like. Write `game.gift` at each place. A script with a `game` of its own gets a line too: give yours another name. An app that has all of `game` gets no such line.
+
+**It takes a script for right that asks for a name once, wherever that stands.** `if (game.gift)`, `if game.gift then` and `hasattr(game, "gift")` are questions. `game.gift?.(5)` needs none, and is none for the other places.
+
+**What it does not see:**
+
+- a field of a struct, such as `offer.left`, and a wrong argument. The three programs see both
+- a question that comes too late, or says the opposite: `if (!game.gift) game.gift(5)`
+- a method of an object with a name that the script, another class of the older app or the language has too: `add`, `get`, `remove`
+- a method of an object that the script takes by a name which it puts together, `hero[name]()`, or gives away, `[1, 2].forEach(hero.fly)`
+- a value that is missing and goes into something else: `string.upper(game.bonus)`
+- what `eval`, `load` or `exec` run
 
 **What no program sees:** whether a script asks before it says a new word of an enum. So this tool takes a script for right when it asks for anything that the older app lacks.
 

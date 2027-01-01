@@ -82,8 +82,8 @@ tools/apps/ScriptLook.cs
 
 the search takes a use for a question
 tools/apps/ScriptLook.cs
-- uses.Add(found.Index);
-+ asks = true;
+- Asks |= way == Way.Ask;
++ Asks |= way != Way.Safe;
 
 the compiler says that a question is not needed
 tools/apps/Checkers.cs
@@ -119,3 +119,33 @@ the settings for an editor warn of nothing
 tools/apps/Apps.cs
 - \"strict\": true,
 + \"strict\": false,
+
+a program that looked at nothing is believed
+tools/apps/Checkers.cs
+- if (found < lines && !said.Any(
++ if (found < 0 && !said.Any(
+
+a program that broke is believed
+tools/apps/Checkers.cs
+- if (p.ExitCode > most || p.ExitCode < 0)
++ if (p.ExitCode < 0)
+
+a comment hides what an app lacks
+tools/apps/Checkers.cs
+- "@(?=ts-(?:nocheck|ignore|expect-error))"
++ "@(?=ts-(?:nothing))"
+
+the search does not say where it cannot follow a class
+tools/apps/ScriptLook.cs
+- foreach (int at in Unseen(root))
++ foreach (int at in new int[0])
+
+the search believes a question about something else
+tools/apps/ScriptLook.cs
+- r.Asks = Find(quoted + @"\s+in\s+" + (root == null ? "" : @"(?:dir\s*\(\s*)?" + of)).IsMatch(code);
++ r.Asks = Find(quoted).IsMatch(code);
+
+the search looks at a long comment again and again
+tools/apps/ScriptLook.cs
+- pattern.Replace(@"\s*", @"\s{0,99}").Replace(@"\s+", @"\s{1,99}")
++ pattern

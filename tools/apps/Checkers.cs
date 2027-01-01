@@ -104,12 +104,14 @@ sealed class Checkers
             foreach (string script in mine)
             foreach (string app in versions)
             {
-                List<Problem> known = r[script].Where(x => x.App == app).Select(x => x.Problem).ToList();
+                var known = new HashSet<(int, string)>(
+                    r[script].Where(x => x.App == app).Select(x => (x.Problem.Line, x.Problem.Name))
+                );
                 r[script]
                     .AddRange(
                         apps.Look(script, texts[script], app, files, version)
                             // Both found it, and the program says more.
-                            .Where(p => p.Name == null || !known.Any(k => k.Line == p.Line && k.Name == p.Name))
+                            .Where(p => p.Name == null || !known.Contains((p.Line, p.Name)))
                             .Select(p => (app, p))
                     );
             }
@@ -188,7 +190,11 @@ sealed class Checkers
             }
             foreach (Said one in always)
                 // What is wrong in each app. JavaScript has no types, so what a program thinks of them there says little.
-                if (Script(scripts, one.File) is string script && ScriptLook.LanguageOf(script) == "ts")
+                if (
+                    Script(scripts, one.File) is string script
+                    && ScriptLook.LanguageOf(script) == "ts"
+                    && !IsQuiet(texts[script], one.Line)
+                )
                     to[script].AddRange(versions.Select(v => (v, Problem(one, one.Text, null))));
             var before = new HashSet<string>(always.Select(Key));
             foreach (string app in versions)
@@ -210,11 +216,12 @@ sealed class Checkers
                     // This program does not see that the script asks.
                     if (missing != null && isAlone)
                     {
-                        var asked = new ScriptLook(ScriptLook.LanguageOf(script), texts[script]);
                         if (
-                            missing.Contains('.')
-                                ? asked.AsksForMember(missing.Split('.').Last())
-                                : asked.AsksFor(missing)
+                            new ScriptLook(ScriptLook.LanguageOf(script), texts[script]).IsFine(
+                                missing,
+                                one.Line,
+                                apps.Roots(files)
+                            )
                         )
                             continue;
                     }
@@ -282,12 +289,38 @@ sealed class Checkers
         {
             string at = Path.Combine(to, Plain(script));
             Directory.CreateDirectory(Path.GetDirectoryName(at));
-            File.WriteAllText(at, texts[script]);
+            File.WriteAllText(at, Loud(script, texts[script]));
         }
         foreach (string gone in Directory.GetFiles(to).Where(f => !types.ContainsKey(Path.GetFileName(f)) && IsMade(f)))
             File.Delete(gone);
         foreach (KeyValuePair<string, string> one in types)
             File.WriteAllText(Path.Combine(to, one.Key), one.Value);
+    }
+
+    // A script without the comments that switch a program off, each letter at its place: none of them may hide a name that an app lacks.
+    static string Loud(string script, string text)
+    {
+        switch (ScriptLook.LanguageOf(script))
+        {
+            case "lua":
+                return Regex.Replace(text, "(---[ \t]*)@(?=diagnostic|meta)", "$1 ");
+            case "py":
+                return Regex.Replace(text, @"(#[ \t]*(?:type|pyright)[ \t]*):", "$1 ");
+            default:
+                return Regex.Replace(text, "@(?=ts-(?:nocheck|ignore|expect-error))", " ");
+        }
+    }
+
+    // Whether somebody does not want to hear what is wrong in a line in each app.
+    static bool IsQuiet(string text, int line)
+    {
+        string[] lines = text.Split('\n');
+        for (int i = Math.Min(line - 2, lines.Length - 1); i >= 0; i--)
+            if (Regex.IsMatch(lines[i], "@ts-(ignore|expect-error)"))
+                return true;
+            else if (!Regex.IsMatch(lines[i], @"^\s*(//.*|/?\*.*)?$"))
+                break;
+        return Regex.IsMatch(text, @"(?m)^\s*(//|/\*)\s*@ts-nocheck");
     }
 
     static bool IsMade(string file)
