@@ -3016,3 +3016,13 @@ a state of a module of the same length
 Snapshot.cs
 < r * key + next;
 > r * key;
+
+a stack out of a table that has no functions
+Stacks.cs
+< Function f = table[c.Int(0)];
+> Function f = store.Functions[table.Items[c.Int(0)]];
+
+a signature with a byte less than it has to have
+Signature.cs
+< || r.P + 64 != file.Length
+> 

@@ -19,7 +19,14 @@ namespace PocketWasm
                 const string label = "signature.ed25519";
                 int length = file.Length - (3 + label.Length + 64);
                 var r = new Reader(file, Ints.Max(length, 0), file.Length);
-                if (length < 8 || r.Byte() != 0 || r.U() != 1 + label.Length + 64 || r.Name() != label)
+                // A size can take a byte more than it has to, and then the 64 bytes are not all there.
+                if (
+                    length < 8
+                    || r.Byte() != 0
+                    || r.U() != 1 + label.Length + 64
+                    || r.Name() != label
+                    || r.P + 64 != file.Length
+                )
                     Fail.Malformed("the module is not signed");
                 var signature = new byte[64];
                 Array.Copy(file, r.P, signature, 0, 64);

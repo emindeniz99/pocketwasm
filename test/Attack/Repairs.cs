@@ -27,6 +27,9 @@ static class Repairs
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
         Starts(t);
 #endif
+#if !WASM_NO_STACKS
+        Tables(t);
+#endif
 #if !WASM_NO_LOADER && WASM_SIGNATURES
         Versions(t);
         Files(t);
@@ -582,6 +585,65 @@ static class Repairs
     }
 #endif
 
+#if !WASM_NO_STACKS
+    // ---- functions of C# that look into a table of the module that calls them
+
+    static void Tables(Tests t)
+    {
+        // Another module of the store has a function that it does not export. The first function of a store has the number 1.
+        var store = new Store();
+        var secret = new Instance(
+            new Module(
+                new Build()
+                    .Type("i")
+                    .Type("", "i")
+                    .Add(6, I32, 1, 0x41, 0, 0x0B)
+                    .Function(0, none, 0x20, 0, 0x24, 0)
+                    .Function(1, none, 0x23, 0)
+                    .Export("seen", 0, 1)
+                    .Bytes()
+            ),
+            null,
+            store
+        );
+        // A table of numbers that the game gives out, and with objects also one of small whole numbers.
+        foreach (string kind in new[] { "extern", "i31" })
+        {
+#if WASM_NO_GC
+            if (kind == "i31")
+                continue;
+            byte[] type =  { Build.Extern },
+                value =  { 0x20, 1 };
+#else
+            byte[] type =  { kind == "i31" ? (byte)0x6C : Build.Extern },
+                value = kind == "i31" ? Join(0x20, 1, 0xFB, 28) : Join(0x20, 1, 0xFB, 28, 0xFB, 27);
+#endif
+            var build = new Build()
+                .Type("ii", "i")
+#if WASM_NO_GC
+                .Type("ie", "")
+#else
+                .Type("ii", "")
+#endif
+                .Add(2, "stacks-1", "new", 0, 0)
+                .Type("i", "i")
+                .Add(2, "stacks-1", "resume", 0, 2)
+                .Add(4, type, 0, 1)
+                .Function(1, none, 0x41, 0, value, 0x26, 0, 0x41, 0, 0x41, 7, 0x10, 0, 0x10, 1, 0x1A)
+                .Export("f", 0, 2);
+            string bad = "";
+            for (int number = -3; number < 8; number++)
+            {
+                var one = new Instance(new Module(build.Bytes()), new Stacks(store).AddTo(new Imports()), store);
+                string end = Misbehave.End(() => one.Call("f", 0, number));
+                if (end != "Trap" || secret.Call("seen") != 0)
+                    bad += number + ": " + end + ", the other module saw " + secret.Call("seen") + "; ";
+            }
+            t.Same("a stack out of a table of " + kind, bad, "");
+        }
+    }
+#endif
+
 #if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
     // ---- the state of a module whose author wants it to be taken for that of another one
 
@@ -726,6 +788,11 @@ static class Repairs
             return Join(new Build().Bytes(), 0, size, "about", Join(about));
         }
         Func<byte[], string> says = b => Loader.VersionOf(b, out string of) + " " + of;
+        // A signature that is one byte short, behind a length that takes a byte more than it has to.
+        FileCheck check = Signature.Of(new byte[32]);
+        byte[] cut = Join(new Build().Bytes(), 0, 0xD2, 0, "signature.ed25519", new byte[63]);
+        t.Same("a signature that is cut off", Misbehave.End(() => check("shop", 1, cut)), "Malformed");
+
         t.Same("a file with its version", says(with(12, "shop", 3)), "3 shop");
         t.Same("a version behind its section", says(with(11, "shop", 3)), "-1 ");
         t.Same("a name that is longer than its section", says(Join(new Build().Bytes(), 0, 3, 5, "about", 3)), "-1 ");
