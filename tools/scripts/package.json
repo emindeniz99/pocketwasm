@@ -6,6 +6,6 @@
   "engines": { "node": ">=22.13" },
   "dependencies": {
     "jz": "1.0.3",
-    "typescript": "5.9.3"
+    "typescript": "6.0.3"
   }
 }
