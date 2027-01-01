@@ -3,6 +3,10 @@ name: page
 
 on:
   workflow_dispatch:
+    inputs:
+      stays:
+        description: "Empty: this commit is the website. A commit whose page is online: that page stays, and this one is a trial in next/"
+        default: ''
 
 permissions: {}
 
@@ -14,10 +18,12 @@ jobs:
     name: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     permissions:
       actions: read # whether check is green
       contents: read
+    env:
+      BASE: ${{ inputs.stays && '/pocketwasm/next/' || '/pocketwasm/' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,6 +66,21 @@ jobs:
       - run: node tools/page/test.mjs "$RUNNER_TEMP/page"
       - run: node tools/page/test-events.mjs "$RUNNER_TEMP/page"
       - run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template"
+      # A trial: the page of the other commit at the top, built as it was then, and this one below it.
+      - if: inputs.stays
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.stays }}
+          path: before
+          persist-credentials: false
+      - if: inputs.stays
+        env:
+          SERVER: ${{ vars.SERVER }}
+        run: |
+          mv "$RUNNER_TEMP/page" "$RUNNER_TEMP/next"
+          for one in tools/scripts tools/scripts/panel tools/page; do pnpm --dir "before/$one" install --frozen-lockfile; done
+          node before/tools/page/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games" ${SERVER:+--server "$SERVER"}
+          mv "$RUNNER_TEMP/next" "$RUNNER_TEMP/page/next"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/page

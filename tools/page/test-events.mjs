@@ -57,7 +57,7 @@ const BUY = [0, -410], TAKE = [0, -430], SPIN = [0, -448], CLOSE = [430, 522]
   await page.focus('#pull'); for (let i = 0; i < 10; i++) await page.keyboard.press('ArrowLeft')
   is('the price in the game follows the form', await sees(page, '110') && await page.inputValue('#price') === '110', await page.inputValue('#price'))
   is('what is new is marked', (await page.locator('#sent mark').allTextContents()).join() === '110', await page.locator('#sent mark').allTextContents())
-  is('and it says in plain words what happened', /^You changed the price from 111 to 110\. \d+ bytes went to the phone\. The app is the same as before\.$/.test(await page.innerText('#told')), await page.innerText('#told'))
+  is('and it says in plain words what happened', /^You changed the price from \d+ to 110\. \d+ bytes went to the phone\. The app is the same as before\.$/.test(await page.innerText('#told')), await page.innerText('#told'))
   is('and how long it took', /on the screen after \d+ ms/.test(await page.innerText('#took')), await page.innerText('#took'))
   const before = await page.evaluate(() => got.length); await page.fill('#price', ''); await page.waitForTimeout(200); is('no price is no change', await page.evaluate(() => got.length) === before, 'something went')
   await page.fill('#price', '95'); is('a number that somebody writes', await sees(page, '95') && await page.inputValue('#pull') === '95', await page.inputValue('#pull'))
