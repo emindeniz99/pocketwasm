@@ -32,13 +32,11 @@ namespace PocketWasm.Generated
         // The types of an instance or a component, by their number. A file names only those before, so each is read once.
         sealed class Scope
         {
-            public int Count;
-
             // As game.wit writes the type: "list<offer>". A struct or an enum without a name begins with a blank, and is what stands behind the name in a line of the game.
-            public string[] Words;
+            public readonly List<string> Words = new List<string>();
 
             // What differs in it or in one that it uses, or null.
-            public string[] Wrong;
+            public readonly List<string> Wrong = new List<string>();
         }
 
         GuestShapes(string at, string types)
@@ -101,7 +99,8 @@ namespace PocketWasm.Generated
             if (deep > 4)
                 Unknown();
             int n = r.Count();
-            var s = new Scope { Words = new string[n], Wrong = new string[n] };
+            // They grow with what is read: a file can say that there are as many as it has bytes, again in each one.
+            var s = new Scope();
             string first = null;
             for (; n > 0; n--)
             {
@@ -149,8 +148,8 @@ namespace PocketWasm.Generated
                 }
                 else
                     Unknown();
-                s.Words[s.Count] = word;
-                s.Wrong[s.Count++] = wrong;
+                s.Words.Add(word);
+                s.Wrong.Add(wrong);
             }
             return first;
         }
@@ -231,7 +230,7 @@ namespace PocketWasm.Generated
 
         string Word(int type, Scope s)
         {
-            if ((uint)type >= (uint)s.Count)
+            if ((uint)type >= (uint)s.Words.Count)
                 Unknown();
             wrong = wrong ?? s.Wrong[type];
             return s.Words[type] ?? "?";

@@ -355,8 +355,10 @@ static class Program
             many = cost(some, "sendText", new object[] { new string('x', 100010) });
         Same("letters cost steps, " + (many - few), many - few >= 300000, true);
         few = cost(some, "part", new object[] { new byte[10] });
-        many = cost(some, "sendBytes", new object[] { new byte[100010] });
-        Same("bytes cost steps, " + (many - few), many - few >= 300000, true);
+        var large = Game();
+        large["bytes"] = a => new byte[100010];
+        many = cost(make(large, null), "part", new object[] { new byte[10] });
+        Same("bytes cost steps, from the game and from the call, " + (many - few), many - few >= 200000, true);
         // Two of the four stand in the call itself, and the last one is what C# reads when it is over.
         some = make(Game(), new Limits { Fuel = 250000, Bytes = 64 << 20 });
         Throws<WasmTrap>("what comes after a call has no steps of its own", "fuel", () =>

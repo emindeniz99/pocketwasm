@@ -15,7 +15,10 @@ static partial class Program
 {
     // The most characters of what a script prints, of its result, and of an error.
     const int MostText = 1 << 16,
-        MostError = 4000;
+        MostError = 4000,
+        // The bytes of a question with its arguments that cost no steps, and the steps for each one more.
+        ReadsFree = 2000,
+        ForByte = 30;
 
     // The engines for scripts, read once. Nothing else stays from one question to the next: each script gets a new store.
     static readonly Dictionary<string, Module> engines = new Dictionary<string, Module>();
@@ -33,7 +36,7 @@ static partial class Program
         if (q["tests"] != null)
             Event(q["tests"], file.ToArray(), limits, (long)(double)q["allSteps"], r);
         else
-            Script(q, Encoding.UTF8.GetString(file), limits, r);
+            Script(q, line, Encoding.UTF8.GetString(file), limits, r);
         // With these the same comes out again, here and in a game.
         foreach (string one in new[] { "clock", "seed", "steps", "megabytes" })
             if (q[one] != null)
@@ -41,7 +44,8 @@ static partial class Program
         return r.ToJsonString();
     }
 
-    static void Script(JsonNode q, string text, Limits limits, JsonObject r)
+    // asked: the bytes of the question without the script.
+    static void Script(JsonNode q, int asked, string text, Limits limits, JsonObject r)
     {
         double clock = (double)q["clock"];
         var scripts = new ScriptHost
@@ -57,11 +61,21 @@ static partial class Program
             dropped = 0;
         scripts.Printed += said =>
         {
-            foreach (string one in (said.EndsWith('\n') ? said.Substring(0, said.Length - 1) : said).Split('\n'))
-                if (dropped == 0 && (room -= one.Length + 1) >= 0)
-                    prints.Add((JsonNode)one);
+            // Those that are dropped are only counted: a script can print a million line feeds again and again.
+            var rest = said.AsSpan(0, said.EndsWith('\n') ? said.Length - 1 : said.Length);
+            while (dropped == 0)
+            {
+                int end = rest.IndexOf('\n');
+                ReadOnlySpan<char> one = end < 0 ? rest : rest.Slice(0, end);
+                if ((room -= one.Length + 1) >= 0)
+                    prints.Add((JsonNode)one.ToString());
                 else
                     dropped++;
+                if (end < 0)
+                    return;
+                rest = rest.Slice(end + 1);
+            }
+            dropped += rest.Count('\n') + 1;
         };
         r["prints"] = prints;
         long all = limits.Fuel;
@@ -79,6 +93,14 @@ static partial class Program
             {
                 // Each call from C# has all steps again. Here the two share them.
                 limits.Fuel = Math.Max(0, store.Fuel);
+                // C# reads the arguments, and no step of the script does. Those of a usual call cost nothing.
+                long reading = ReadsFree >= asked ? 0 : (asked - ReadsFree) * ForByte;
+                if (reading > limits.Fuel)
+                    throw new WasmTrap(
+                        TrapKind.Limit,
+                        "out of fuel: reading such long arguments takes more steps than are left"
+                    );
+                limits.Fuel -= reading;
                 result = scripts.Call((string)q["function"], (object[])Value(q["arguments"]));
             }
             string written = result == null ? "none" : result as string ?? Written(result);

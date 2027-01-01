@@ -436,7 +436,8 @@ namespace PocketWasm.Generated
                 case Record_:
                     int count = Record();
                     Take(80 + count * 40L);
-                    var fields = new Dictionary<string, object>();
+                    // Scripts choose the names, and on Mono everybody knows which ones .NET's own hash puts in one place.
+                    var fields = new Dictionary<string, object>(NameHash.Compare);
                     for (; count > 0; count--)
                     {
                         string key = Text();

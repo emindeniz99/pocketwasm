@@ -87,7 +87,7 @@ public sealed partial class Hero
 
 A type with `[Guest]` is `partial`, stands in no other type and is not generic. When a member cannot be given, the compiler warns with `GUEST002` and says why, and the other members work. `GUEST001` is an error, and its text says what to change.
 
-**Classes that extend each other.** A guest that has a `Boss` can use what `Hero` offers, when both have `[Guest]`. A class between them without the mark is passed over, with a `GUEST002` for each public member of it. To hide a member, hide it where it first stands: the mark on an override alone is an error, because guests would still reach it through the class above.
+**Classes that extend each other.** A guest that has a `Boss` can use what `Hero` offers, when both have `[Guest]`. A class between them without the mark is passed over, with a `GUEST002` for each public member of it. To hide a member, hide it where it first stands: the mark on an override alone is an error, because guests would still reach it through the class above. A member that a lower class puts in front of it, with `new` or with other parameters, changes nothing for guests: they go on with that of the class above, and a private one or one with `[GuestHidden]` stays hidden.
 
 ## The types
 

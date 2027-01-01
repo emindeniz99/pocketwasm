@@ -1,4 +1,4 @@
-# A release, by hand: Actions > release > Run workflow, with the version. It takes main when check is green there, makes and tries all files with tools/release/release.sh, and then publishes them: the release with its tag, and the Unity package as branch upm and tag upm/VERSION. Nobody can take a version back that others have. It sends nothing to NuGet or OpenUPM.
+# A release, by hand: Actions > release > Run workflow, with the version. It takes main when check is green there, makes and tries all files with tools/release/release.sh, and then publishes them from another job: the release with its tag, and the Unity package as branch upm and tag upm/VERSION. Nobody can take a version back that others have. It sends nothing to NuGet or OpenUPM.
 name: release
 
 on:
@@ -14,13 +14,55 @@ concurrency:
   group: release
 
 jobs:
-  release:
-    name: release
+  # Makes and tries the files, with tools and packages of others, and can change nothing on GitHub.
+  build:
+    name: build
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
       actions: read # whether check is green
+      contents: read
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      # release.sh takes the word try too, which would become a release of that name.
+      - name: three numbers
+        run: '[[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "a version is three numbers, such as 0.1.0"; exit 1; }'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Only a run of main: a pull request can carry the same commit, and it runs with the check.yml that it brings.
+      - name: check is green for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+          [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
+      # No cache: what another run left there would be in the release.
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.11.4
+          install_args: node dotnet
+          cache: false
+      - run: CHECK=1 unity/Analyzers/build.sh
+      - run: tools/release/release.sh "$VERSION" "$RUNNER_TEMP/out"
+      # As one file, which keeps the modes and the names that begin with a dot.
+      - run: tar -C "$RUNNER_TEMP/out" -cf "$RUNNER_TEMP/release.tar" .
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release
+          path: ${{ runner.temp }}/release.tar
+          if-no-files-found: error
+          retention-days: 1
+
+  # Alone with the right to write. It runs git and gh, and nothing of what was built.
+  publish:
+    name: publish
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
       contents: write # the release and its tags
     env:
       GH_TOKEN: ${{ github.token }}
@@ -29,17 +71,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: check is green for this commit
-        run: |
-          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
-          [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
-      # No cache: what another run left there would be in the release.
-      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
-          version: 2026.11.4
-          install_args: node dotnet
-          cache: false
-      - run: tools/release/release.sh "$VERSION" "$RUNNER_TEMP/out"
+          name: release
+          path: ${{ runner.temp }}/release
+      - run: |
+          mkdir "$RUNNER_TEMP/out"; tar -C "$RUNNER_TEMP/out" -xf "$RUNNER_TEMP/release/release.tar"
+          cd "$RUNNER_TEMP/out" && sha256sum -c SHA256SUMS
       - name: the Unity package
         run: |
           gh auth setup-git

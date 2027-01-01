@@ -207,6 +207,24 @@ namespace Tests
                 Sized(Join(Number(1), Text("memory"), new byte[] { 2, 0 }))
             );
             Is(Start(plugin) == null, "a plugin made by hand: " + Start(plugin)?.Message);
+            // Four times in each other a list that says it is as long as the rest of the file, and zeros.
+            byte[] says(byte[] inside) => Join(new byte[] { 0x41 }, Number(inside.Length), inside);
+            byte[] long_ = Join(
+                new byte[8],
+                new byte[] { 7, 0, 0 },
+                says(
+                    Join(
+                        new byte[] { 1 },
+                        says(Join(new byte[] { 1 }, says(Join(new byte[] { 1 }, says(new byte[1000000])))))
+                    )
+                )
+            );
+            byte[] large = Join(plugin, new byte[] { 0 }, Sized(Join(Text("component-type:x"), long_)));
+            Start(large);
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Is(Start(large) == null, "a plugin with a long list that is none");
+            before = GC.GetAllocatedBytesForCurrentThread() - before;
+            Is(before < 20L * large.Length, "a file of " + large.Length + " bytes makes C# ask for " + before);
             byte[] last(int type) =>
                 Join(
                     new byte[] { 1, 0x40, 0, 0 },

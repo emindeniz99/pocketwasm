@@ -12,8 +12,10 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
+import { PocketWasm } from '../../../samples/server/worker/pocketwasm.mjs'
+import { visitor } from '../../../samples/server/worker/visitor.mjs'
 import { ours, theirs } from '../../page/page/server.js'
-import { cases } from './cases.mjs'
+import { cases, clock } from './cases.mjs'
 import others, { until } from './worker.mjs'
 
 const { values, positionals: [out] } = parseArgs({ allowPositionals: true, options: { page: { type: 'string' }, worker: { type: 'string' }, pictures: { type: 'string' }, steps: { type: 'string', default: '20000000' } } })
@@ -24,6 +26,21 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms)), all = cases()
 
 // Where two texts begin to differ.
 const apart = (a, b) => { let i = 0; while (i < a.length && a[i] === b[i]) i++; return `\n  ${JSON.stringify(a.slice(Math.max(0, i - 60), i + 120))}\n  ${JSON.stringify(b.slice(Math.max(0, i - 60), i + 120))}` }
+
+// ---- what needs no Worker
+
+for (const [one, other, same] of [
+  ['192.0.2.7', '192.0.2.8', false], ['192.0.2.7', '::ffff:192.0.2.7', true], ['::ffff:192.0.2.7', '::ffff:192.0.2.8', false],
+  ['2001:db8:1:2:3:4:5:6', '2001:db8:1:2:ffff::', true], ['2001:db8:1:2::', '2001:DB8:0001:2::9', true], ['2001:db8:1:2::1', '2001:db8:1:3::1', false], ['2001:db8::1', '2001:db8:0:0:7::', true], ['2001:db8::1', '2001:db8:0:1::1', false], ['::1', '::2', true], ['::1', '1::', false],
+]) is(`${one} and ${other} are ${same ? 'one visitor' : 'two'}`, (visitor(one) === visitor(other)) === same, `${visitor(one)} ${visitor(other)}`)
+
+if (!values.worker) {
+  // The order of the tables of names depends on the secret, and no answer does.
+  const module = new WebAssembly.Module(fs.readFileSync(path.join(out, 'engine.wasm'))), question = { language: 'js', script: '[Math.random(), Object.keys({ b: 1, a: 2 }), game.bag()]', clock, seed: 5, steps: 5e6, megabytes: 16 }
+  const begun = (...secret) => { const e = new WebAssembly.Instance(module).exports; e.secret(...secret); e._initialize(); e.room(1); return Buffer.from(e.memory.buffer) }
+  is('the same secret makes the same engine', begun(1, 2).equals(begun(1, 2))); is('and another one another', !begun(1, 2).equals(begun(1, 3)) && !begun(1, 2).equals(begun(4, 2)))
+  const answers = [undefined, [1, 2], [0xffffffff, 0x80000000]].map(secret => new PocketWasm(module, secret).run(question)); is('no answer depends on the secret', new Set(answers).size === 1 && answers[0].includes('"result"'), answers.join())
+}
 
 // ---- the Worker
 
@@ -41,7 +58,7 @@ let worker
 async function start(together) {
   const settings = path.join(work, 'wrangler.jsonc'), text = fs.readFileSync(path.join(sample, 'wrangler.jsonc'), 'utf8').replace('"main": "', `"main": "${sample}/`)
   fs.writeFileSync(settings, text.replace(/("EVERYBODY", "namespace_id": )"\d+"(.*"limit": )\d+/, `$1"${1e5 + Math.floor(Math.random() * 1e9)}"$2${together}`))
-  worker = spawn(process.execPath, [path.join(sample, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--config', settings, '--ip', '127.0.0.1', '--port', port, '--var', `PAGE:${home}`, 'STEPS:' + values.steps, '--show-interactive-dev-session=false'], { cwd: sample, detached: true, stdio: ['ignore', fs.openSync(path.join(work, 'worker.txt'), 'w'), 'ignore'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' } })
+  worker = spawn(process.execPath, [path.join(sample, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--config', settings, '--ip', '127.0.0.1', '--port', port, '--var', `PAGE:${home}`, 'STEPS:' + values.steps, 'SECRET:0123456789abcdef', '--show-interactive-dev-session=false'], { cwd: sample, detached: true, stdio: ['ignore', fs.openSync(path.join(work, 'worker.txt'), 'w'), 'ignore'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' } })
   for (let i = 0; ; i++) { try { await fetch(address); break } catch { if (i > 240) throw new Error('the Worker does not start:\n' + fs.readFileSync(path.join(work, 'worker.txt'), 'utf8')); await wait(250) } }
 }
 async function stop() {

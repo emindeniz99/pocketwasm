@@ -42,8 +42,9 @@ It plays 110 cases of [cases.mjs](test/cases.mjs) in .NET and in the Worker, and
 
 ## The question and the answer
 
-For who writes another wrapper. The file exports `memory`, `_initialize`, `room` and `ask`:
+For who writes another wrapper. The file exports `memory`, `secret`, `_initialize`, `room` and `ask`:
 
+0. Where strangers may ask, call `secret(one, two)` with two random numbers of 32 bits, before all else. The tables of names then have an order that nobody can know. No answer depends on it.
 1. Call `_initialize` once.
 2. `room(length)` gives the place for a question of so many bytes. Write it there.
 3. `ask(length)` gives the place of the answer: its length in four bytes, the lowest first, and then the text in UTF-8.

@@ -5,6 +5,10 @@ here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-t
 "$root/plugins/wasi/build.sh" "$out/plain.wasm"
 for one in one two; do node "$root/tools/sign.mjs" new-key "$out/$one.pem" > /dev/null; node "$sign" public "$out/$one.pem" "$out/$one.public"; done
 node "$sign" "$out/one.pem" scores 3 "$out/plain.wasm" "$out/ours.wasm"; files=("$out/ours.wasm")
+# A module that says itself what it is called, and one that is signed for the second time.
+node "$here/shop.mjs" "$out/one.pem" "$out/plain.wasm" "$out"; node "$sign" "$out/one.pem" scores 3 "$out/shop.wasm" "$out/renamed.wasm"
+node "$sign" "$out/one.pem" shop 99 "$out/plain.wasm" "$out/first.wasm"; node "$sign" "$out/one.pem" scores 3 "$out/first.wasm" "$out/again.wasm"; files+=("$out/renamed.wasm" "$out/again.wasm")
+cmp "$out/ours.wasm" "$out/renamed.wasm" && cmp "$out/ours.wasm" "$out/again.wasm" || { echo "WRONG: an old name or signature stays in the file"; exit 1; }
 if [ -n "${WASMSIGN2:-}" ]; then
   "$WASMSIGN2" verify -i "$out/ours.wasm" -K "$out/one.public"
   # The secret key as that tool wants it: 129, the seed, the public half. Two more forms: with cutting points and another signer first, and with a second kind of signature.
@@ -16,4 +20,4 @@ if [ -n "${WASMSIGN2:-}" ]; then
   files+=("$out/theirs.wasm" "$out/split-signed.wasm" "$out/both.wasm")
 else echo "without wasmsign2: only files of sign.mjs"; fi
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
-dotnet "$out/program/signatures.dll" "$out/one.public" "$out/two.public" "${files[@]}"
+dotnet "$out/program/signatures.dll" "$out/one.public" "$out/two.public" "$out/two.wasm" "${files[@]}"

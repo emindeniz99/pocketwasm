@@ -53,6 +53,12 @@ export default async function ({ is, post, ask, all, home, most }) {
 
   { const r = JSON.parse(await ask({ language: 'lua', script: 'return ("x"):rep(1100000)' })); is('a value of more than 1 MB is an error that says so, or that the steps ended before it', r.error === 'script: the script was stopped: ' + (most.steps >= 1e7 ? 'the answer takes more than 1048576 bytes' : 'out of fuel: more steps than Limits.Fuel. An endless loop?'), JSON.stringify(r).slice(0, 300)) }
 
+  // More work than the steps of the script say.
+  const many = (one) => Array(Math.floor(280000 / (JSON.stringify(one).length + 1))).fill(one), deep = JSON.parse('['.repeat(50) + ']'.repeat(50))
+  { const r = JSON.parse(await ask({ language: 'lua', script: 'function f() end', function: 'f', arguments: many(deep), steps: 5e6 })); is('long arguments cost steps before they are read', r.error?.includes('reading such long arguments') , JSON.stringify(r).slice(0, 300)) }
+  { const r = JSON.parse(await ask({ language: 'lua', script: 'function f(a) return #a end', function: 'f', arguments: [many(7).slice(0, 2000)], steps: 5e6 })); is('and a list of 2,000 numbers goes', most.steps < 5e6 || r.result === 2000, JSON.stringify(r).slice(0, 300)) }
+  { const r = JSON.parse(await ask({ language: 'lua', script: 'local s = ("\\n"):rep(1000) for i = 1, 100 do print(s) end' })); is('lines that are dropped are counted', r.prints.length === 65536 && r.dropped === 100000 - 65536, `${r.prints.length} ${r.dropped}`) }
+
   // Nothing stays from one call to the next.
   const secret = 'a word that nobody else may see'
   await ask(js(`globalThis.word = ${JSON.stringify(secret)}; Array.prototype.word = word; Object.prototype.word = word; game.buy(word, 100); globalThis.f = () => word; Math.random = () => 7; for (let i = 0; i < 200; i++) globalThis["w" + i] = word + i; 1`))
@@ -70,15 +76,17 @@ export default async function ({ is, post, ask, all, home, most }) {
   is('hungry scripts after each other give the same each time', true)
   { const many = await Promise.all(Array.from({ length: 30 }, (_, i) => ask(js(`console.log(${i}); ${i} * 2`)))); is('thirty at the same time', many.every((got, i) => got.includes(`{"prints":["${i}"],"text":"${i * 2}"`)), many.join('\n')) }
 
-  { // One visitor who does not stop. Another one in each run, for wrangler remembers them.
-    const one = `192.0.2.${Math.random()}`
-    const got = await until(120, () => post(js('1'), { headers: { 'cf-connecting-ip': one } })); is('one visitor has 120 requests in a minute', !got, got)
-    const r = await post(js('1'), { headers: { 'cf-connecting-ip': one + 1 } }); is('and the next visitor is served', r.status === 200, await say(r))
+  // One visitor who does not stop. Another one in each run, for wrangler remembers them. With IPv6 he asks from another of his addresses each time.
+  const some = () => (1 + Math.floor(Math.random() * 65534)).toString(16), old = `192.0.2.${Math.random()}`, net = `2001:db8:${some()}:${some().slice(0, 3)}`
+  for (const [what, from, next] of [['one visitor', () => old, old + 1], ['one visitor with a net of addresses', () => `${net}:${some()}:${some()}:${some()}:${some()}`, `${net}1::1`]]) {
+    const got = await until(120, () => post(js('1'), { headers: { 'cf-connecting-ip': from() } })); is(`${what} has 120 requests in a minute`, !got, got)
+    const r = await post(js('1'), { headers: { 'cf-connecting-ip': next } }); is(`${what}: the next one is served`, r.status === 200, await say(r))
   }
 
   // What a player says that he did.
   for (const [what, body, want] of [
     ['the truth', { level: 12, kills: 30, seconds: 80, gold: 540 }, { right: true, gold: 540 }], ['a lie', { level: 12, kills: 30, seconds: 80, gold: 5400 }, { right: false, gold: 540 }],
     ['a round that cannot be', { level: 12, kills: 3000, seconds: 80, gold: 54000 }, { right: false, why: 'script: rules.lua:5: so many are not in this level' }], ['words in place of numbers', { level: 'x', gold: 5 }, { right: false, why: 'script: rules.lua:3: three numbers' }],
+    ['no gold', { level: 12, kills: 30, seconds: 80 }, { right: false, gold: 540 }], ['a level that the engine cannot read, and no gold', { level: JSON.parse('['.repeat(200) + ']'.repeat(200)) }, { wrong: 'the arguments or the tests are more than 60 deep in each other' }],
   ]) { const got = await (await post(body, { to: '/claim' })).text(); is(`a claim: ${what}`, got === JSON.stringify(want), got) }
 }

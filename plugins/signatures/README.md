@@ -6,7 +6,7 @@
 var loader = new Loader(folder, StandardSignature.Of(publicKey));
 ```
 
-`node sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs. The game needs `WASM_SIGNATURES`, because the check of Ed25519 is that of the core.
+`node sign.mjs key.pem quickjs 3 in.wasm out.wasm` signs. It takes out a name, a version and a signature that the file brings, and the game refuses a file with two names, which another tool may have signed. The game needs `WASM_SIGNATURES`, because the check of Ed25519 is that of the core.
 
 | | `Signature`, the core's | the standard's |
 |---|---|---|

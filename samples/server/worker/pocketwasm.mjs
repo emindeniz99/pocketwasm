@@ -3,17 +3,17 @@ const encoder = new TextEncoder(), decoder = new TextDecoder()
 
 /** Each answer is a text with JSON, the same bytes as from PocketWasm in .NET: README.md. */
 export class PocketWasm {
-  #module; #engine
+  #module; #engine; #secret
 
-  /** module: the WebAssembly.Module of engine.wasm. */
-  constructor(module) { this.#module = module }
+  /** module: the WebAssembly.Module of engine.wasm. secret: two random numbers of 32 bits that nobody outside knows, when strangers may ask. Who knows them can send names that all land in one place of a table, which takes long. No answer depends on them. */
+  constructor(module, secret) { this.#module = module; this.#secret = secret }
 
   /** The bytes that the engine has. They never get fewer. */
   get memory() { return this.#engine?.memory.buffer.byteLength ?? 0 }
 
   // One line of JSON, and behind it the bytes of the script or of the event.
   #ask(question, file) {
-    if (!this.#engine) { this.#engine = new WebAssembly.Instance(this.#module).exports; this.#engine._initialize() }
+    if (!this.#engine) { this.#engine = new WebAssembly.Instance(this.#module).exports; if (this.#secret) this.#engine.secret(...this.#secret); this.#engine._initialize() }
     const engine = this.#engine, line = encoder.encode(JSON.stringify(question) + '\n'), length = line.length + file.length
     // Until the answer is there: an engine that broke answers nobody any more.
     this.#engine = null
