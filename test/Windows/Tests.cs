@@ -350,6 +350,10 @@ windows.enable(w, 'button', false)
 windows.number(w, 'switch', 1)
 windows.number(w, 'slider', 0.5)
 windows.number(w, 'picture', 0.25)
+windows.color(w, 'text', '#ff8000')
+windows.color(w, 'tmp', '#00FF00')
+windows.color(w, 'picture', '#33669980')
+windows.color(w, 'button', '#0000ff')
 globalThis.typed = () => windows.typed(w, 'field')
 globalThis.away = () => windows.picture(w, 'picture', '')
 ",
@@ -375,6 +379,27 @@ globalThis.away = () => windows.picture(w, 'picture', '')
         );
         Is("a picture", At("w/picture").GetComponent<Image>().sprite == star, true);
         Is("how much of it", At("w/picture").GetComponent<Image>().fillAmount, 0.25);
+        // The shown colour of a text, of a picture that lets half through, and of a button, whose words keep theirs.
+        Is(
+            "colours",
+            string.Join(
+                " ",
+                new Graphic[]
+                {
+                    At("w/text").GetComponent<Text>(),
+                    At("w/tmp").GetComponent<TMP_Text>(),
+                    At("w/picture").GetComponent<Image>(),
+                    At("w/button").GetComponent<Image>(),
+                    At("w/button").GetComponentInChildren<Text>(true),
+                }.Select(g =>
+                    string.Join(
+                        ",",
+                        new[] { g.color.r, g.color.g, g.color.b, g.color.a }.Select(v => Math.Round(v * 255))
+                    )
+                )
+            ),
+            "255,128,0,255 0,255,0,255 51,102,153,128 0,0,255,255 255,255,255,255"
+        );
         Is("hidden", At("w/bar").activeSelf, false);
         Is("not to press", At("w/button").GetComponent<Button>().interactable, false);
         Is(
@@ -452,6 +477,11 @@ const tries = [
   () => windows.number(w, 'text', 1),
   () => windows.typed(w, 'text'),
   () => windows.picture(w, 'text', ''),
+  () => windows.color(w, 'bar', '#ffffff'),
+  () => windows.color(w, 'text', 'red'),
+  () => windows.color(w, 'text', '#ff88'),
+  () => windows.color(w, 'text', '#ff88zz'),
+  () => windows.color(w, 'text', ''),
   () => windows.fill(w, ['text'], []),
   () => windows.fill(w, ['bar'], ['x']),
   () => windows.rows(w, 'list', ['a'], ['x']),
@@ -481,6 +511,11 @@ for (const one of tries) try { await one(); console.log('no error') } catch (e) 
             "the part text is no switch, slider or picture",
             "the part text is no field to write into",
             "the part text has no Image",
+            "the part bar has nothing to colour",
+            "the colour red is not written as #ff8800 or #ff880080",
+            "the colour #ff88 is not written as",
+            "the colour #ff88zz is not written as",
+            "the colour  is not written as",
             "fill has 1 parts and 0 values",
             "the part bar has neither a text nor a picture",
             "the part list has no row with parts of its own",

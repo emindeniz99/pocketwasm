@@ -284,6 +284,41 @@ namespace PocketWasm.Samples
             graphic.enabled = sprite != null;
         }
 
+        /// <summary>Colours a part: its picture, or its text when it is none. White shows a picture as it was drawn.</summary>
+        /// <param name="color">As on a web page: #ff8800, or #ff880080 to let half of what lies behind through.</param>
+        public void Color(int window, string part, string color)
+        {
+            Part p = Find(window, part);
+            var graphic = p.Object.GetComponent<Graphic>();
+            if (graphic == null)
+                graphic = p.Words;
+#if WASM_SAMPLE_TMP
+            if (graphic == null)
+                graphic = p.Letters;
+#endif
+            if (graphic == null)
+                throw new InvalidOperationException("the part " + part + " has nothing to colour");
+            if (
+                (color.Length != 7 && color.Length != 9)
+                || color[0] != '#'
+                || !uint.TryParse(
+                    color.Substring(1),
+                    NumberStyles.AllowHexSpecifier,
+                    CultureInfo.InvariantCulture,
+                    out uint c
+                )
+            )
+                throw new InvalidOperationException("the colour " + color + " is not written as #ff8800 or #ff880080");
+            if (color.Length == 7)
+                c = c << 8 | 255;
+            graphic.color = new Color(
+                (c >> 24) / 255f,
+                (c >> 16 & 255) / 255f,
+                (c >> 8 & 255) / 255f,
+                (c & 255) / 255f
+            );
+        }
+
         /// <summary>Shows a part, or hides it.</summary>
         public void Show(int window, string part, bool on = true)
         {

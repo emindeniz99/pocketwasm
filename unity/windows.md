@@ -54,7 +54,7 @@ In Lua it is the same without `await`: `windows.load` and `windows.play` wait by
 |---|---|
 | `load(name)`, `forget(name)` | gets a window ready, and lets go of its file |
 | `open(name, now)`, `close(window)`, `isOpen(window)` | with `now` it comes over the others |
-| `text`, `picture`, `show`, `enable`, `number` | one part. `number` is for a switch, a slider or a bar |
+| `text`, `picture`, `color`, `show`, `enable`, `number` | one part. `number` is for a switch, a slider or a bar |
 | `fill(window, parts, values)` | many parts in one call |
 | `rows(window, list, parts, values)` | a whole list in one call: the values of the first row, then those of the second |
 | `typed(window, part)` | what the player wrote into a field |
@@ -67,6 +67,7 @@ In Lua it is the same without `await`: `windows.load` and `windows.play` wait by
 - **To wait,** play a step without a movement: `await windows.play(offer, [{ seconds: 1 }])`. There is no `setTimeout`.
 - **`onWindow` hears** `buy` and 0 for a button, `offers/buy` and 2 for the button in the third row, `sound` and 1 for a switch, and `opened` and `closed` for the window. In Lua write it above the first line that waits.
 - **Pictures** come from the window's file, then from `Resources`. For an atlas of your game set `Windows.Pictures`.
+- **A colour** is written as on a web page, `#ff8800`, or `#ff880080` to let half of what lies behind through. `#ffffff` shows a picture as it was drawn. On a button it is the button: its words need a name of their own.
 - **Prices, goods and gold belong into a class of your game,** beside `windows`: `new ScriptHost().Add(Windows).Add(shop)`. A player can change what a script keeps.
 
 A wrong name is an error in the script that lists the right ones, and the game goes on. When the script ends, breaks at a limit or is replaced, all its windows go.
