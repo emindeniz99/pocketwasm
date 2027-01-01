@@ -53,7 +53,7 @@ The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes R
 
 ```sh run
 cargo new --lib shop
-cargo add --manifest-path shop/Cargo.toml wit-bindgen@0.58.0
+cargo add --manifest-path shop/Cargo.toml wit-bindgen@0.64.1
 printf '\n[lib]\ncrate-type = ["cdylib"]\n' >> shop/Cargo.toml
 printf '\n[profile.release]\nopt-level = "s"\nlto = true\nstrip = true\npanic = "abort"\n' >> shop/Cargo.toml
 ```
@@ -178,7 +178,7 @@ The compiler is a preview and comes from a feed of Microsoft's for experiments. 
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BytecodeAlliance.Componentize.DotNet.Wasm.SDK" Version="0.8.0-preview00011" />
-    <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26306.1" />
+    <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26357.1" />
     <Wit Include="../wit/shop.wit" World="plugin" />
   </ItemGroup>
 </Project>

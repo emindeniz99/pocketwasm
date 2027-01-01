@@ -41,7 +41,7 @@ jobs:
       # No cache: what another run left there would be on the page.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: 2026.11.4
+          version: 2026.12.18
           install_args: node
           cache: false
       - run: tools/page/unity/make.sh out/games
@@ -53,6 +53,7 @@ jobs:
           sudo systemctl restart docker
           df -h /
       # Two starts: the first one sets the ticks, and Unity compiles anew at the next. The image is named by its sum, for it gets the licence: 6000.6.7f1-webgl-4.0.0.
+      # Version 5, though 6 is there: 6 only starts a program that it fetches each time by the name of a tag, without a sum of ours, and keeps in the cache. Here it would get the password of Unity.
       - name: Settings
         uses: game-ci/unity-builder@adaf7cd8f42fd48fbbf2d4f5f67ca30d87f819f1 # v5.0.1
         env:
@@ -80,7 +81,7 @@ jobs:
           versioning: None
           allowDirtyBuild: true
       - run: ls -l out/games/web out/games/web/Build && test -f out/games/web/pages.json
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: web
           path: out/games/web
@@ -96,7 +97,7 @@ jobs:
     permissions:
       contents: write # a file of the release demo-build
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: web
           path: web

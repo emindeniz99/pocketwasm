@@ -384,3 +384,8 @@
 ;; ---- MoonBit
 
 (func $"spectest print_char" TYPE (call $say (local.get 0)))
+
+;; ---- Go
+
+;; What wit-bindgen gives plugins in Go calls this around each piece of memory that the game asks for, since September 2026. It is no function of WASI 0.1: it stops a clock of the converter of components, and here is none.
+(func $"wasi_snapshot_preview1 adapter_monotonic_clock_set_paused" TYPE)

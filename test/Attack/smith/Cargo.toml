@@ -8,4 +8,4 @@ publish = false
 wasm-smith = "=0.264.0"
 wasmparser = "=0.264.0"
 arbitrary = "1"
-base64 = "0.22"
+base64 = "0.23"

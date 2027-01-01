@@ -16,6 +16,8 @@ export function read(script, game, { host, globals }) {
   const options = {
     target: ts.ScriptTarget.ES2023, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Bundler, moduleDetection: ts.ModuleDetectionKind.Force, lib: ['lib.es2023.d.ts'], types: [],
     strict: true, noEmit: true, allowJs: true, checkJs: false, allowImportingTsExtensions: true, erasableSyntaxOnly: true, verbatimModuleSyntax: true, skipLibCheck: true,
+    // bundle() says it in its own words.
+    noUncheckedSideEffectImports: false,
   }
   const files_ = host(options, script, game)
   const program = ts.createProgram([globals, ...(game ? [game] : []), script], options, files_), checker = program.getTypeChecker()

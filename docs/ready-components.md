@@ -72,7 +72,7 @@ The same small shop, made with eight tools: it takes a list of texts, asks the g
 | JavaScript | componentize-qjs 0.7, with QuickJS and WASI 0.3 | 1,499, 568 | 1,441, 554 | 16 | 29 | 4.2 |
 | Python | componentize-py 0.26 | 17,322, 5,826 | 15,315, 5,449 | 64 | 102 | 3.8 |
 | C# | componentize-dotnet 0.8, a preview | 2,274, 731 | 817, 301 | 9.5 | 17 | 3.4 |
-| Rust | wit-bindgen 0.58 for `wasm32-wasip2` | 50, 19 | 77, 30 | 1.4 | 6.9 | 0.5 |
+| Rust | wit-bindgen 0.64 for `wasm32-wasip2` | 50, 19 | 77, 30 | 1.4 | 6.9 | 0.5 |
 | Rust | cargo-component 0.21 | 53, 22 | 80, 32 | 2.2 | 7.6 | 0.5 |
 | C | wit-bindgen for C, with wasi-sdk | 54, 22 | 43, 17 | 0.8 | 6.0 | 0.5 |
 | Go | TinyGo | 46, 17 | 73, 27 | 2.5 | 8.1 | 0.4 |

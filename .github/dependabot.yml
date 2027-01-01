@@ -1,26 +1,41 @@
-# New versions of the actions that the workflow uses, which are pinned by commit. A week late, so that others find a bad one first.
+# New versions, each Monday and a week late, so that others find a bad one first. Small ones come in one request for each of the two kinds, and a new major version alone, for one that fails would hold up all others. A package waits a month with that one. For an action Dependabot cannot do so: look at its date.
+# By hand, for each of them stands in scripts too, with a sum: what mise.toml names (mise lock --bump), the crates in Cargo.lock, and what scripts download.
 version: 2
 updates:
+  # The actions that the workflows use, which are pinned by commit.
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: monthly
+      interval: weekly
     cooldown:
       default-days: 7
     groups:
       actions:
         patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      # games.yml says why.
+      - dependency-name: game-ci/unity-builder
+        update-types: ["version-update:semver-major"]
     commit-message:
       prefix: "chore(ci)"
-  # The packages of the page, the tools and the example for a server, all in one request.
+  # The packages of the page, the tools and the example for a server.
   - package-ecosystem: npm
-    directories: [/tools/page, /tools/scripts, /tools/scripts/panel, /samples/server/worker]
+    directories: [/site, /tools/page, /tools/scripts, /tools/scripts/panel, /tools/scripts/scriptc, /samples/server/worker]
     schedule:
-      interval: monthly
+      interval: weekly
     cooldown:
       default-days: 7
+      semver-major-days: 30
     groups:
       packages:
         patterns: ["*"]
+        # pnpm stops at each new jz until somebody compared it with its source: tools/scripts/pnpm-workspace.yaml.
+        exclude-patterns: [jz]
+        update-types: [minor, patch]
+    ignore:
+      # docs/decisions.md, "Not built, and why", says what TypeScript 7 lacks for the panel. Take this out when it has that.
+      - dependency-name: typescript
+        versions: [">=7"]
     commit-message:
       prefix: "chore(deps)"

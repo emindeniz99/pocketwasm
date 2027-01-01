@@ -77,7 +77,7 @@ impl Guest for Mix {
 
     async fn pass(mut s: wit_bindgen::StreamReader<u8>) -> wit_bindgen::StreamReader<u8> {
         let (mut tx, rx) = wit_stream::new();
-        wit_bindgen::spawn(async move {
+        wit_bindgen::spawn_local(async move {
             loop {
                 let (how, bytes) = s.read(Vec::with_capacity(97)).await;
                 let ends = !matches!(how, wit_bindgen::StreamResult::Complete(_));
@@ -90,7 +90,7 @@ impl Guest for Mix {
 
     async fn words(mut s: wit_bindgen::StreamReader<String>) -> wit_bindgen::StreamReader<String> {
         let (mut tx, rx) = wit_stream::new();
-        wit_bindgen::spawn(async move {
+        wit_bindgen::spawn_local(async move {
             while let Some(one) = s.next().await {
                 if tx.write_one(turned(&one)).await.is_some() { break; }
             }

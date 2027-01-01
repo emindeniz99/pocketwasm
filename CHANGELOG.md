@@ -62,6 +62,7 @@ There is no release yet. The first one will have:
 - A function that an app does not have answers with -52 for the modules `app` and `http`, for `guest`, which script engines ask, and for your own with `Imports.AddUnknown`. A plugin of a later day can try and take another way. [What stays for the life of an app](docs/doors.md).
 - `Module.Parts` says what an app can run, and `tools/lower -for` makes the file for it: what the app runs stays, and *Full* gets a program for threads as an ordinary module.
 - `plugins/languages/alone` puts WASI and what Java, Dart, MoonBit and OCaml want of their host into a plugin. The game needs no C# for the language.
+- A plugin in Go that wit-bindgen of September 2026 or later made runs with *Tiny* too. Its first text from the game ended in `Trap: unreachable` before: such a plugin calls a function that is none of WASI, and `plugins/languages/alone` did not know it. Go 1.27.1 or newer builds it.
 - A program that opens files needs the tick *Files for programs* in Unity. The component says in a development build when a program ended and wanted a file. [A script that gives it a folder](unity/settings.md#files-of-a-program).
 - The errors of the component say the address, the memory that a module wants, and in a development build which functions it has and that a kept version runs ([ten mistakes, played](docs/research/2026-12-27-why-did-it-not-start.md)).
 - [Your first script in Unity](unity/first-script.md): a class of your game in JavaScript, Lua or Python, without a compiler. It needs one tick in a new project.

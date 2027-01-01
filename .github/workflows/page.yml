@@ -46,7 +46,7 @@ jobs:
       # No cache: what another run left there would be on the page.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: 2026.11.4
+          version: 2026.12.18
           install_args: node dotnet pnpm
           cache: false
       - name: Tools
@@ -71,7 +71,7 @@ jobs:
         env:
           SERVER: ${{ vars.SERVER }}
       - run: node site/links.mjs "$RUNNER_TEMP/page"
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: ${{ runner.temp }}/page
 
@@ -97,13 +97,13 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: 2026.11.4
+          version: 2026.12.18
           install_args: node pnpm
           cache: false
       - run: .github/tools.sh browser
       # The games in TypeScript lose their types by a package of the panel.
       - run: pnpm --dir tools/scripts/panel install --frozen-lockfile
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: github-pages
           path: ${{ runner.temp }}/made
