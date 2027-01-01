@@ -39,6 +39,13 @@ public static class DemoBuild
         AssetDatabase.SaveAssets();
     }
 
+#if !WASM_GUESTS
+    // In a new project the samples are without their fields until Prepare has set the ticks.
+    public static void Build()
+    {
+        throw new InvalidOperationException("DemoBuild.Prepare comes first, in a start of Unity of its own");
+    }
+#else
     public static void Build()
     {
         const string scene = "Assets/Demo.unity";
@@ -88,4 +95,5 @@ public static class DemoBuild
         string path = "Packages/com.emindeniz99.pocketwasm/Engines/" + name + ".wasm";
         return AssetDatabase.LoadAssetAtPath<WasmFile>(path) ?? throw new FileNotFoundException(path);
     }
+#endif
 }

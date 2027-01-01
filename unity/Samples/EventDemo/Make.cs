@@ -76,6 +76,8 @@ namespace PocketWasm.Samples.Events
             t.alignment = TextAnchor.MiddleCenter;
             t.color = Paint(color);
             t.raycastTarget = false;
+            // Unity's own font has no thick letters, and Bold makes them thicker by one point: enough for small ones only.
+            at.gameObject.AddComponent<Thick>().By = Math.Max(0, size - 36) / 40f;
             if (!hasShadow)
                 return t;
             var shadow = at.gameObject.AddComponent<Shadow>();
