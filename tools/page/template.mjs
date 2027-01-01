@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { logoFile } from '../../site/src/art.mjs'
 import { band, foot } from '../../site/src/band.mjs'
 import { head } from '../../site/src/head.mjs'
+import { address } from '../../site/where.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), demo = path.join(here, '../../unity/Samples/EventDemo')
 export const sample = path.join(here, '../../unity/Samples/ScriptGames')
@@ -46,8 +47,8 @@ export function look(out) {
   fs.cpSync(path.join(site, 'public/look'), path.join(out, 'look'), { recursive: true })
   fs.writeFileSync(path.join(out, 'look/logo.svg'), logoFile)
 }
-/** For the head of a page. up: the way from it to the folder of all. */
-const styles = up => `<link rel="icon" href="${up}look/logo.svg">\n<link rel="apple-touch-icon" href="${up}look/logo-180.png">\n<meta name="theme-color" content="#bfe3ff">\n${['look', 'head', 'page'].map(name => `<link rel="stylesheet" href="${up}look/${name}.css">`).join('\n')}\n<script src="${up}look/light.js"></script>`
+/** For the head of a page. up: the way from it to the folder of all. own: its folder on the website, and nothing for a page that stands elsewhere. */
+const styles = (up, own) => `${own ? `<link rel="canonical" href="${address}${own}">\n` : ''}<link rel="icon" href="${up}look/logo.svg">\n<link rel="apple-touch-icon" href="${up}look/logo-180.png">\n<meta name="theme-color" content="#bfe3ff">\n${['look', 'head', 'page'].map(name => `<link rel="stylesheet" href="${up}look/${name}.css">`).join('\n')}\n<script src="${up}look/light.js"></script>`
 
 // What stands above and below the tool of each page. GUIDE(name) is the address of a guide.
 const WORDS = {
@@ -68,7 +69,7 @@ export function around({ up, here, page = '', games = true, events = true, size 
   return { top: head(to, here === 'panel' ? 'events' : here), before, after: `${after}\n${foot(to)}` }
 }
 /** page/index.html for its place. */
-export const write = ({ up, ...where }) => fill_(fs.readFileSync(path.join(here, 'page/index.html'), 'utf8'), { up, look: styles(up), ...around({ up, here: 'play', ...where }) })
+export const write = ({ up, ...where }) => fill_(fs.readFileSync(path.join(here, 'page/index.html'), 'utf8'), { up, look: styles(up, where.page), ...around({ up, here: 'play', ...where }) })
 const fill_ = (text, all) => text.replace(/\{\{(\w+)\}\}/g, (_, name) => all[name])
 
 /** The page with the folder editor of this page beside its own folder, and with a policy: this server only, no code out of a text but WebAssembly, and the one script that stands in the page. blob: is for Unity, which unpacks its own files that way. Its parts stand in the order of this site, and editor/game.css takes the place of its style.css. */
@@ -86,7 +87,7 @@ export function withEditor(page, games, where = {}) {
 ${after}`).replace('<html lang="en">', '<html lang="en" class="look-game">').replace('<link rel="icon" href="data:,">\n<link rel="stylesheet" href="style.css">\n', '').replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"').replace('<meta charset="utf-8">', () => `<meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-${own}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Small Unity games that are one script each. Change a number in the script, and the game changes while you play it.">`).replace('</head>', () => `${styles('../')}
+<meta name="description" content="Small Unity games that are one script each. Change a number in the script, and the game changes while you play it.">`).replace('</head>', () => `${styles('../', where.page && 'game/')}
 <link rel="stylesheet" href="../editor/editor.css">
 <link rel="stylesheet" href="../editor/game.css">
 <link rel="manifest" href="app/${Object.keys(games.texts)[0]}.webmanifest">
@@ -108,7 +109,7 @@ export function apps(out, { texts }, hasEvents) {
 /** The event panel of tools/scripts as a page of the site. By itself, on the server of a team, it has its own look. */
 export function panel(page, where) {
   const { top, before, after } = around({ up: '../', here: 'panel', ...where })
-  return page.replace('<link rel="icon" href="data:,">\n', '').replace('</head>', () => `${styles('../')}
+  return page.replace('<link rel="icon" href="data:,">\n', '').replace('</head>', () => `${styles('../', where.page && 'panel/')}
 <style>
   :root { font-family: var(--look-words); --line: var(--look-line); --soft: var(--look-soft); --main: var(--look-leaf); --bad: var(--look-bad); --good: var(--look-good); }
   body { max-width: none; padding: 0; } .tool header h2 { margin: 0; } .tool h2 { margin: 20px 0 8px; } .tool label { min-width: 0; } .tool input[type=file] { max-width: 100%; } .tool ul { list-style: none; } .columns { min-width: 0; } small { opacity: 1; color: var(--look-text); }
@@ -126,6 +127,6 @@ export function events(names, { page = '', alone } = {}) {
   const letters = /Letters = "(\w+)"/.exec(code)[1], hex = n => '#' + n.map(c => Math.floor(c).toString(16).padStart(2, '0')).join('')
   ;[...code.slice(code.indexOf('int[] colors')).matchAll(/0x([0-9a-f]{6})/g)].slice(0, letters.length).forEach(([, all], i) => { const c = all.match(/../g).map(two => parseInt(two, 16)); colours[letters[i]] = hex(c); colours[letters[i].toUpperCase()] = hex(c.map(one => one * 5 / 8)) })
   const build = { loader: names.LOADER_FILENAME, data: names.DATA_FILENAME, framework: names.FRAMEWORK_FILENAME, code: names.CODE_FILENAME, symbols: names.SYMBOLS_FILENAME, company: names.COMPANY_NAME, product: names.PRODUCT_NAME, version: names.PRODUCT_VERSION }
-  const all = { look: styles('../'), ...around({ up: '../', here: 'events', page }), kit: JSON.stringify({ script, values: JSON.parse(text(demo, 'Resources/events.json.txt')), pictures, colours, build }).replaceAll('<', '\\u003c') }
+  const all = { look: styles('../', page && 'events/'), ...around({ up: '../', here: 'events', page }), kit: JSON.stringify({ script, values: JSON.parse(text(demo, 'Resources/events.json.txt')), pictures, colours, build }).replaceAll('<', '\\u003c') }
   return fill_(text(here, alone ? 'page/frame.html' : 'page/events.html'), all)
 }
