@@ -129,3 +129,5 @@ jobs:
           done
       - run: python3 tools/links.py
       - run: python3 tools/research.py -check
+      # The website takes its words and numbers from the guides, and a sentence written anew would stop it only when it is published.
+      - run: node site/sync.mjs
