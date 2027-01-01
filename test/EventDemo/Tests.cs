@@ -413,6 +413,13 @@ static class Program
         Do("values", "wheel", With("\"price\": 50", "\"price\": 1"));
         Is("what it costs", Words("wheel/spin"), "Spin for 1");
         Is("its chances", Words("wheel/chance1") + ", " + Words("wheel/chance6"), "×20 · 35%, ×1 · 2%");
+        // In a thin piece a picture is some points wide, and nobody knows what it is. The list below has it.
+        Is(
+            "a picture in 8 %, and none in 2 %",
+            At("wheel/prize5").GetComponent<Image>().enabled + " " + At("wheel/prize6").GetComponent<Image>().enabled,
+            "True False"
+        );
+        Is("the list has both", At("wheel/sign6").GetComponent<Image>().enabled, true);
         var first = new List<string>();
         var prizes = new[] { "20 coins", "3 seeds", "2 sprouts", "200 coins", "1 pumpkin", "1 apple tree" };
         for (int i = 0; i < 8; i++)
