@@ -2,7 +2,7 @@
 # release.sh VERSION|try OUT: makes all files of a release in the new folder OUT, and uses them as somebody who installs them. It publishes nothing. try: the version of unity/package.json, whatever CHANGELOG.md says.
 #   com.emindeniz99.pocketwasm-VERSION.zip   the Unity package, for the folder Packages of a project
 #   PocketWasm.VERSION.nupkg, .snupkg        the package for .NET and its symbols
-#   quickjs.wasm, lua.wasm, files.wasm       what a .NET program with scripts or files takes beside it
+#   quickjs.wasm, quickjs-fast.wasm, lua.wasm, files.wasm   what a .NET program with scripts or files takes beside it
 #   SHA256SUMS, and notes.md, the part of CHANGELOG.md
 #   upm                                      the Unity package as a folder: the branch and tag that Unity and OpenUPM take
 # Needs node with npm and the SDK of .NET 10. ../../.github/workflows/release.yml runs it.
@@ -22,7 +22,7 @@ export DOTNET_CLI_TELEMETRY_OPTOUT=1 DOTNET_NOLOGO=1
 
 node "$project/unity/stage.mjs" "$out/upm" "$out/$name-$version.zip"
 dotnet pack "$here/nuget/PocketWasm.csproj" -c Release -v q -nologo -p:Version="$version" -o "$out"
-cp "$project"/plugins/guests/engines/{quickjs,lua}.wasm "$project/plugins/files/files.wasm" "$out/"
+cp "$project"/plugins/guests/engines/{quickjs,quickjs-fast,lua}.wasm "$project/plugins/files/files.wasm" "$out/"
 awk -v v="${try:+Unreleased}" -v w="$version" '/^## /{on = $2 == (v ? v : w); next} on' "$project/CHANGELOG.md" > "$out/notes.md"
 [ -s "$out/notes.md" ] || { echo "no notes for $version"; exit 1; }
 

@@ -858,7 +858,7 @@ static class Script
         tests.Check("steps of a start", start < int.Parse(Of("1010000", "299000", "776000")), start + "");
         tests.Check(
             "steps of 1,000 scripts",
-            thousand < int.Parse(Of("16000000", "9070000", "74400000")),
+            thousand < int.Parse(Of("27700000", "9070000", "74400000")),
             thousand + ""
         );
         tests.Note("1,000 scripts: " + most.ToString("0") + " ms");

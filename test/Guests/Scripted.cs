@@ -910,7 +910,7 @@ namespace Tests
 #endif
         }
 
-        // QuickJS chose the place of a key in a Map by the last bits of its double, which are 0 in whole numbers: all stood in one row. A script that keeps functions by number had a jerk after some windows.
+        // QuickJS-ng 0.18 chose the place of a key in a Map by the last bits of its double, which are 0 in whole numbers: all stood in one row. A script that keeps functions by number had a jerk after some windows.
         static void Keys(Language l)
         {
             if (l.Name != "JavaScript")
@@ -950,6 +950,32 @@ namespace Tests
                     "JavaScript, a Map with the keys " + key + ": " + few + " steps with 200, " + many + " with 6,400"
                 );
             }
+            // For a report of a fault: every app can ask, also one from before.
+            string name = play.Scripts.Run("console.engine") as string;
+            Is(
+                name != null
+                    && name.StartsWith("QuickJS-ng 0.")
+                    && (name.EndsWith(", the original") || name.EndsWith(", fast: changed by quickjs.patch")),
+                "JavaScript, which engine it is: " + name
+            );
+            // A text that a script put together is the same key as one that came whole. QuickJS-ng 0.18 did not find it above 8,192 letters.
+            Same(
+                play.Scripts.Run(
+                    "{ const made = 'x'.repeat(9000) + 'y', whole = JSON.parse(JSON.stringify(made)), m = new Map(); for (let i = 0; i < 1000; i++) m.set('k' + i, i); m.set(made, 'a'); const s = new Set(m.keys()), r = [m.get(whole), s.has(whole)]; m.set(whole, 'b'); [...r, m.get(made), m.size, s.add(whole).size].join() }"
+                ),
+                "a,true,b,1001,1001",
+                "JavaScript, a Map with a long text that was put together"
+            );
+            // Each new name must not cost what all names before it cost.
+            play.Scripts.Run(
+                "var fill = n => { const o = {}; for (let i = 0; i < n; i++) o['a' + i] = i; return Object.keys(o).length }, small = () => fill(500), large = () => fill(4000)"
+            );
+            long one = steps("small"),
+                eight = steps("large");
+            Is(
+                eight < one * 12,
+                "JavaScript, an object with many names: " + one + " steps for 500, " + eight + " for 4,000"
+            );
         }
 
         // 0/0 has a sign on x64 and none on ARM64, so this has both: a server and a phone write the same text.

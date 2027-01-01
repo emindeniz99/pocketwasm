@@ -38,7 +38,8 @@ while at < len(data):
                         place += length
                 at += size
     at = end
-lines = sorted(((int(steps), int(f)) for f, steps in map(str.split, Path(sys.argv[1] + ".profile").read_text().splitlines())), reverse=True)
+# The first line says of which module it is.
+lines = sorted(((int(steps), int(f)) for f, steps in map(str.split, Path(sys.argv[1] + ".profile").read_text().splitlines()) if f != "module"), reverse=True)
 total, sofar = sum(steps for steps, _ in lines), 0
 for steps, function in lines[:int(sys.argv[2]) if len(sys.argv) > 2 else 30]:
     sofar += steps

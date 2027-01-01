@@ -4,6 +4,7 @@
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   guests      classes with [Guest]: plugins, scripts, the types for editors, a sample in five languages, and attacks on all of it
+#   fast        guests once more with quickjs-fast.wasm, the engine with our patch
 #   pages       what the pages show, as somebody who copies it
 #   languages   programs of 14 languages, and programs and components that others published. The first time downloads them and the tools, 1.2 GB
 #   lower       modules that tools/lower made simple before: official tests, random, damaged and hostile ones, two languages
@@ -15,11 +16,11 @@
 # Not here: test/il2cpp.sh, test/mono.sh, most parts of test/AttackAround, test/Sanitizers/run.sh, test/Fuzz/run.sh TARGET, test/Faults/plant.py, test/Faults/guests.py, test/Faults/converter.py, test/Pages/faults.py, test/Lower/faults.py, proof/run.py and proof/test/run.sh, which take longer.
 set -uo pipefail
 case "${1:-}" in -*) sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2 ;; esac
-for one in "$@"; do case $one in core | spec | components | guests | pages | languages | lower | safety | coverage | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
+for one in "$@"; do case $one in core | spec | components | guests | fast | pages | languages | lower | safety | coverage | compiled | sizes) ;; *) echo "no part $one: test/check.sh -help" >&2; exit 2 ;; esac; done
 "$(dirname "$0")/needs.sh" || exit 2
 # Each run keeps its folder, such as wasi.x2Bq, so that you can look at what failed. After a day it goes: some 1,700 of them took 18 GB.
 find "${TESTS:-$HOME/.cache/pocketwasm-tests}" -mindepth 1 -maxdepth 2 -type d -mtime +0 2> /dev/null | grep -E '\.[A-Za-z0-9_]{4,8}$' | while read -r old; do rm -rf -- "$old"; done
-parts=" ${*:-core spec components guests pages languages lower safety coverage compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
+parts=" ${*:-core spec components guests fast pages languages lower safety coverage compiled} "; part() { [[ "$parts" = *" $1 "* ]]; }
 here="$(cd "$(dirname "$0")" && pwd)"; out="$(mktemp -d "${TMPDIR:-/tmp}/check.XXXX")"
 command -v wasm-tools > /dev/null || export PATH="$PATH:$HOME/.cache/tools/cargo/bin"
 . "$here/pool.sh"
@@ -106,6 +107,8 @@ if part guests; then
   start event-demo "$here/EventDemo/run.sh"
   start guests-attack "$here/AttackGuests/run.sh"; start guests-attack2 "$here/AttackGuests2/run.sh"
 fi
+# A check of its own in there, so not beside others.
+if part fast; then AFTER=all start fast "$here/fast.sh"; fi
 if part pages; then
   # What the pages show, as somebody who copies it.
   start pages python3 "$here/Pages/pages.py"

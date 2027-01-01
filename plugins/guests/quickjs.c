@@ -1,4 +1,4 @@
-// quickjs.c: the game's classes in QuickJS. build.sh compiles it with the source of QuickJS-ng and quickjs.patch.
+// quickjs.c: the game's classes in QuickJS. build.sh compiles it with the source of QuickJS-ng, as its makers publish it, or with quickjs.patch for speed.
 #include "quickjs.h"
 #include <malloc.h>
 #include <stdlib.h>
@@ -6,9 +6,6 @@
 #define GUEST_REALLOC realloc
 #include "guest.h"
 #include "heap.h"
-
-// The one function of WASI that QuickJS uses. With another one the linker takes that of the library too, and says that there are two.
-uint16_t __wasi_clock_time_get(uint32_t clock, uint64_t precision, uint64_t *time) { *time = guest_time(clock != 0); return 0; }
 
 static JSContext *ctx;
 static JSRuntime *rt;
@@ -360,10 +357,32 @@ static void of_free(void *o, void *p) { free(p); }
 static void *of_realloc(void *o, void *p, size_t size) { return realloc(p, size); }
 static size_t of_size(const void *p) { return malloc_usable_size((void *)p); }
 
+static int64_t of_clock(void *o) { return guest_time(0); }
+static int64_t of_watch(void *o) { return guest_time(1); }
+// The time zone of scripts is UTC, whatever the game gives as TZ.
+static int of_zone(void *o, int64_t time) { return 0; }
+
+// What hashes and Math.random begin with. ScriptHost promises that they begin with the time, so a game that gives the time gets the same each time.
+static int of_random(void *o, uint8_t *to, size_t length) {
+    static uint64_t state;
+    if (!state) state = guest_time(0);
+    while (length--) {
+        // splitmix64
+        uint64_t x = state += 0x9E3779B97F4A7C15;
+        x = (x ^ x >> 30) * 0xBF58476D1CE4E5B9; x = (x ^ x >> 27) * 0x94D049BB133111EB;
+        *to++ = x ^ x >> 31;
+    }
+    return 0;
+}
+
+#define TEXT(x) TEXT_(x)
+#define TEXT_(x) #x
+
 static int engine_begin(void) {
     static const JSMallocFunctions memory = { of_calloc, of_malloc, of_free, of_realloc, of_size };
+    static const JSRuntimeOptions options = { JS_RUNTIME_OPTIONS_VERSION, &memory, NULL, of_random, NULL, of_clock, of_watch, of_zone };
     static const JSClassDef def = { "GameObject", .finalizer = finalize };
-    if (!(rt = JS_NewRuntime2(&memory, NULL)) || !(ctx = JS_NewContext(rt))) return 0;
+    if (!(rt = JS_NewRuntime3(&options)) || !(ctx = JS_NewContext(rt))) return 0;
     JS_NewClassID(rt, &class);
     if (JS_NewClass(rt, class, &def) < 0) return 0;
     // A function that calls itself without end is a RangeError then, which a script can catch. The limits of the store would stop the whole engine.
@@ -372,6 +391,8 @@ static int engine_begin(void) {
     JSValue global = JS_GetGlobalObject(ctx), console = JS_NewObject(ctx);
     static const char names[][6] = { "log", "info", "warn", "error" };
     for (int i = 0; i < 4; i++) JS_SetPropertyStr(ctx, console, names[i], JS_NewCFunction(ctx, print, names[i], 1));
+    // Which engine this is, for a report of a fault. ENGINE comes from build.sh: the original, or the one with quickjs.patch.
+    JS_DefinePropertyValueStr(ctx, console, "engine", JS_NewString(ctx, "QuickJS-ng " TEXT(QJS_VERSION_MAJOR) "." TEXT(QJS_VERSION_MINOR) "." TEXT(QJS_VERSION_PATCH) ", " ENGINE), 0);
     JS_SetPropertyStr(ctx, global, "console", console);
     JS_FreeValue(ctx, global);
     return 1;
