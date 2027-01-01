@@ -9,8 +9,9 @@ using System.Text.RegularExpressions;
 using PocketWasm.Guests.Generator;
 
 /// <summary>
-/// Who looks at a script: the programs that know types, when they are there, and else ScriptLook.
+/// Who looks at a script: ScriptLook always, and beside it the programs that know types, when they are there.
 /// Each program sees the scripts twice for each app: with the types of this app, and with types in which nothing is missing. What it says only the first time is what the app lacks.
+/// It gets settings of ours and never those of the project, which can switch off what matters here. And it gets a file with mistakes: a program that does not find them has looked at nothing, and then its scripts fit no app.
 /// </summary>
 sealed class Checkers
 {
@@ -55,14 +56,14 @@ sealed class Checkers
         Dictionary<string, string> texts
     )
     {
-        var r = scripts.ToDictionary(s => s, s => new List<(string, Problem)>());
+        var r = scripts.ToDictionary(s => s, s => new List<(string App, Problem Problem)>());
         foreach (
-            (string program, string name, string[] languages, Func<string, string, List<Said>> run) in new (
-                string,
-                string,
-                string[],
-                Func<string, string, List<Said>>
-            )[]
+            (
+                string program,
+                string name,
+                string[] languages,
+                Func<string, string, List<string>, List<Said>> run
+            ) in new (string, string, string[], Func<string, string, List<string>, List<Said>>)[]
             {
                 (tsc, "tsc", new[] { "ts", "js" }, TypeScript),
                 (luals, "lua-language-server", new[] { "lua" }, Lua),
@@ -73,7 +74,7 @@ sealed class Checkers
             List<string> mine = scripts.Where(s => languages.Contains(ScriptLook.LanguageOf(s))).ToList();
             if (mine.Count == 0)
                 continue;
-            string why = "for " + name + " is not there";
+            string by = program == null ? "" : name + " and ";
             if (program != null)
                 try
                 {
@@ -85,25 +86,44 @@ sealed class Checkers
                         mine,
                         texts,
                         name != "tsc",
-                        folder => run(program, folder),
+                        (folder, all) => run(program, folder, all),
                         r
                     );
-                    // No program knows that a script asked before it says such a word, and that of Lua does not look at it.
-                    foreach (string script in mine)
-                    foreach (string app in versions)
-                        r[script]
-                            .AddRange(apps.Cases(script, texts[script], app, files, version).Select(p => (app, p)));
-                    who.Add(string.Join(", ", mine) + ": " + name);
-                    continue;
                 }
-                catch (InvalidOperationException e)
+                catch (Exception e) when (e is InvalidOperationException || e is JsonException)
                 {
-                    why = "for " + name + " did not end well: " + e.Message;
+                    by = "";
+                    foreach (string script in mine)
+                        r[script]
+                            .AddRange(
+                                versions.Select(v =>
+                                    (v, new Problem { Text = "could not be checked: " + name + ": " + e.Message })
+                                )
+                            );
                 }
             foreach (string script in mine)
             foreach (string app in versions)
-                r[script].AddRange(apps.Look(script, texts[script], app, files, version).Select(p => (app, p)));
-            who.Add(string.Join(", ", mine) + ": a simple search that knows no types, " + why);
+            {
+                List<Problem> known = r[script].Where(x => x.App == app).Select(x => x.Problem).ToList();
+                r[script]
+                    .AddRange(
+                        apps.Look(script, texts[script], app, files, version)
+                            // Both found it, and the program says more.
+                            .Where(p => p.Name == null || !known.Any(k => k.Line == p.Line && k.Name == p.Name))
+                            .Select(p => (app, p))
+                    );
+            }
+            who.Add(
+                string.Join(", ", mine)
+                    + ": "
+                    + by
+                    + "a simple search that knows no types"
+                    + (
+                        program == null ? ", for " + name + " is not there"
+                        : by == "" ? ", for " + name + " did not end well"
+                        : ""
+                    )
+            );
         }
         return r;
     }
@@ -115,6 +135,9 @@ sealed class Checkers
             Text;
         public int Line,
             Column;
+
+        // The script is none of its language, so the program did not see all of it.
+        public bool IsBroken;
     }
 
     // isAlone: this program cannot say that something may be missing, so it gets only what the app has, and a question in the script takes its word back.
@@ -126,7 +149,7 @@ sealed class Checkers
         List<string> scripts,
         Dictionary<string, string> texts,
         bool isAlone,
-        Func<string, List<Said>> run,
+        Func<string, List<string>, List<Said>> run,
         Dictionary<string, List<(string, Problem)>> to
     )
     {
@@ -136,27 +159,37 @@ sealed class Checkers
             Func<string, List<Said>> look = app =>
             {
                 string folder = Path.Combine(work, app == null ? "all" : "app-" + app);
-                Fill(apps.Folder, folder, scripts, texts, apps.TypesFor(app, files, version, isAlone));
-                return run(folder);
+                SortedDictionary<string, string> types = apps.TypesFor(app, files, version, isAlone);
+                Fill(apps.Folder, folder, scripts, texts, types);
+                string mistakes = Mistakes(folder, scripts[0], types);
+                List<Said> said = run(folder, scripts.Select(Plain).Append(mistakes).ToList());
+                int lines = File.ReadAllLines(Path.Combine(folder, mistakes)).Length,
+                    found = said.Where(x => x.File == mistakes).Select(x => x.Line).Distinct().Count();
+                if (found < lines && !said.Any(x => x.IsBroken && Script(scripts, x.File) != null))
+                    throw new InvalidOperationException(
+                        said.FirstOrDefault(x => x.File != mistakes && Script(scripts, x.File) == null) is Said other
+                            ? other.File + "(" + other.Line + "," + other.Column + "): " + other.Text
+                            : "it did not find the mistakes that this tool put there, so it does not look at the types of the game"
+                    );
+                return said;
             };
             List<Said> always = look(null);
+            // The others get a look without those that are broken: for tsc one of them ends all.
+            while (always.Where(x => x.IsBroken && Script(scripts, x.File) != null).ToList() is { Count: > 0 } broken)
+            {
+                foreach (Said one in broken)
+                    to[Script(scripts, one.File)]
+                        .AddRange(versions.Select(v => (v, Problem(one, "could not be checked: " + one.Text, null))));
+                scripts = scripts.Where(s => broken.All(x => Script(scripts, x.File) != s)).ToList();
+                if (scripts.Count == 0)
+                    return;
+                Directory.Delete(work, true);
+                always = look(null);
+            }
             foreach (Said one in always)
                 // What is wrong in each app. JavaScript has no types, so what a program thinks of them there says little.
                 if (Script(scripts, one.File) is string script && ScriptLook.LanguageOf(script) == "ts")
-                    to[script]
-                        .AddRange(
-                            versions.Select(v =>
-                                (
-                                    v,
-                                    new Problem
-                                    {
-                                        Line = one.Line,
-                                        Column = one.Column,
-                                        Text = one.Text,
-                                    }
-                                )
-                            )
-                        );
+                    to[script].AddRange(versions.Select(v => (v, Problem(one, one.Text, null))));
             var before = new HashSet<string>(always.Select(Key));
             foreach (string app in versions)
             {
@@ -166,7 +199,7 @@ sealed class Checkers
                 {
                     if (!(Script(scripts, one.File) is string script))
                         continue;
-                    string line = texts[script].Split('\n')[one.Line - 1].TrimEnd('\r'),
+                    string line = texts[script].Split('\n').ElementAtOrDefault(one.Line - 1)?.TrimEnd('\r') ?? "",
                         missing = Missing(one, line, lacks);
                     // A word that this app does not know is said below.
                     if (
@@ -185,18 +218,7 @@ sealed class Checkers
                         )
                             continue;
                     }
-                    to[script]
-                        .Add(
-                            (
-                                app,
-                                new Problem
-                                {
-                                    Line = one.Line,
-                                    Column = one.Column,
-                                    Text = Text(one, script, missing),
-                                }
-                            )
-                        );
+                    to[script].Add((app, Problem(one, Text(one, script, missing), missing?.Split('.').Last())));
                 }
             }
         }
@@ -207,9 +229,41 @@ sealed class Checkers
         }
     }
 
+    static Problem Problem(Said at, string text, string name)
+    {
+        return new Problem
+        {
+            Line = at.Line,
+            Column = at.Column,
+            Text = text,
+            Name = name,
+        };
+    }
+
     static string Key(Said s)
     {
         return s.File + ":" + s.Line + ":" + s.Column + ":" + s.Code + s.Text;
+    }
+
+    // A script with a name that nobody has, and with one on each class. Gives the name of its file.
+    static string Mistakes(string folder, string beside, SortedDictionary<string, string> types)
+    {
+        string language = ScriptLook.LanguageOf(beside),
+            file = "pocketwasm_mistakes." + (language == "js" ? "ts" : language);
+        IEnumerable<string> roots = types
+            .Keys.Where(n => n.EndsWith(".d.ts", StringComparison.Ordinal))
+            .Select(n => n.Substring(0, n.Length - 5));
+        File.WriteAllLines(
+            Path.Combine(folder, file),
+            roots
+                .Select(r =>
+                    language == "lua" ? "print(" + r + ".pocketwasm_mistake)"
+                    : language == "py" ? ScriptTypes.PythonName(r) + ".pocketwasm_mistake"
+                    : r + "!.pocketwasm_mistake"
+                )
+                .Append(language == "lua" ? "print(pocketwasm_mistake)" : "pocketwasm_mistake")
+        );
+        return file;
     }
 
     // The scripts and all other types that somebody put there, at their places, with these types in place of those of all apps.
@@ -222,7 +276,7 @@ sealed class Checkers
     )
     {
         Directory.CreateDirectory(to);
-        foreach (string file in Directory.GetFiles(from).Where(f => Regex.IsMatch(f, @"\.d\.(ts|lua)$|\.pyi$|\.json$")))
+        foreach (string file in Directory.GetFiles(from).Where(f => Regex.IsMatch(f, @"\.d\.(ts|lua)$|\.pyi$")))
             File.Copy(file, Path.Combine(to, Path.GetFileName(file)));
         foreach (string script in scripts)
         {
@@ -316,7 +370,8 @@ sealed class Checkers
 
     // ---- the programs
 
-    static string Run(string program, string folder, params string[] arguments)
+    // Each of them ends with 0 when it found nothing and with 1 or 2 when it did. All else is no answer.
+    static string Run(string program, string folder, int most, params string[] arguments)
     {
         var start = new ProcessStartInfo(program)
         {
@@ -325,6 +380,8 @@ sealed class Checkers
             WorkingDirectory = folder,
             UseShellExecute = false,
         };
+        // pyright speaks the language of the computer.
+        start.Environment["LC_ALL"] = "en";
         // A file of JavaScript, as the packages of npm have it.
         if (program.EndsWith(".js", StringComparison.Ordinal))
         {
@@ -339,7 +396,10 @@ sealed class Checkers
             System.Threading.Tasks.Task<string> wrong = p.StandardError.ReadToEndAsync();
             string said = p.StandardOutput.ReadToEnd();
             p.WaitForExit();
-            return said + wrong.Result;
+            said += wrong.Result;
+            if (p.ExitCode > most || p.ExitCode < 0)
+                throw NoAnswer("it ended with " + p.ExitCode, said);
+            return said;
         }
         catch (Win32Exception e)
         {
@@ -347,34 +407,54 @@ sealed class Checkers
         }
     }
 
-    static List<Said> TypeScript(string program, string folder)
+    static InvalidOperationException NoAnswer(string what, string said)
     {
-        if (!File.Exists(Path.Combine(folder, "tsconfig.json")))
-            File.WriteAllText(
-                Path.Combine(folder, "tsconfig.json"),
-                "{\"compilerOptions\":{\"strict\":true,\"target\":\"es2022\",\"module\":\"es2022\",\"lib\":[\"es2022\"],\"types\":[],\"moduleDetection\":\"force\"}}"
-            );
-        string said = Run(
-            program,
-            folder,
-            "-p",
-            folder,
-            "--noEmit",
-            "--pretty",
-            "false",
-            "--strictNullChecks",
-            "true",
-            "--allowJs",
-            "true",
-            "--checkJs",
-            "true"
+        string[] lines = said.Split('\n').Select(l => l.Trim()).Where(l => l != "").ToArray();
+        string why = lines.FirstOrDefault(l => Regex.IsMatch(l, "error", RegexOptions.IgnoreCase))
+            ?? lines.LastOrDefault();
+        return new InvalidOperationException(what + (why == null ? "" : ": " + why));
+    }
+
+    static List<Said> TypeScript(string program, string folder, List<string> scripts)
+    {
+        File.WriteAllText(
+            Path.Combine(folder, "tsconfig.json"),
+            JsonSerializer.Serialize(
+                new
+                {
+                    compilerOptions = new
+                    {
+                        // An older app may lack something: that is what matters here, and not how strict a team is with itself.
+                        strict = false,
+                        strictNullChecks = true,
+                        // Without it an empty list takes nothing. What it says itself is left out below.
+                        noImplicitAny = true,
+                        allowJs = true,
+                        checkJs = true,
+                        noEmit = true,
+                        target = "es2022",
+                        module = "es2022",
+                        lib = new[] { "es2022" },
+                        types = new string[0],
+                        moduleDetection = "force",
+                    },
+                    files = scripts,
+                    include = new[] { "*.d.ts" },
+                }
+            )
         );
+        // The engine has it, and es2022 does not.
+        File.WriteAllText(Path.Combine(folder, "pocketwasm_console.d.ts"), "declare var console: any;\n");
+        string said = Run(program, folder, 2, "-p", folder, "--pretty", "false");
         var r = new List<Said>();
         foreach (string line in said.Split('\n'))
         {
             Match m = Regex.Match(line.TrimEnd('\r'), @"^(.+?)\((\d+),(\d+)\): error (TS\d+): (.*)$");
             // It says that a question is not needed. In an older app it is.
             if (m.Success && m.Groups[4].Value == "TS2774")
+                continue;
+            // A script need not write types.
+            if (m.Success && Regex.IsMatch(m.Groups[4].Value, @"^TS7\d\d\d$"))
                 continue;
             if (m.Success)
                 r.Add(
@@ -387,67 +467,98 @@ sealed class Checkers
                         Text = m.Groups[5].Value,
                     }
                 );
-            // Its settings are wrong, so it looked at nothing.
-            else if (Regex.IsMatch(line, @"^error TS|^node:|^Error"))
+            else if (line.StartsWith("error TS", StringComparison.Ordinal))
                 throw new InvalidOperationException(line.Trim());
         }
+        if (r.Count == 0)
+            throw NoAnswer("it found none of the mistakes that this tool put there", said);
+        // After a mistake in the text of one file it says nothing of types in all others.
+        if (r.All(x => x.File != scripts[scripts.Count - 1]))
+            foreach (Said one in r)
+                one.IsBroken = true;
         return r;
     }
 
-    static List<Said> Lua(string program, string folder)
+    static List<Said> Lua(string program, string folder, List<string> scripts)
     {
+        // It leaves out large files, and says so nowhere.
+        File.WriteAllText(
+            Path.Combine(folder, ".luarc.json"),
+            "{\"runtime\":{\"version\":\"Lua 5.5\"},\"workspace\":{\"maxPreload\":1000000,\"preloadFileSize\":1000000,\"ignoreDir\":[],\"useGitIgnore\":false}}"
+        );
         string log = folder + ".log",
             said = Run(
                 program,
                 folder,
+                1,
                 "--check=" + folder,
                 "--checklevel=Warning",
                 "--check_format=json",
                 "--logpath=" + log
             );
         // Without the end of its work, nothing is known.
-        if (!said.Contains("Diagnosis complete"))
-            throw new InvalidOperationException(said.Split('\n').Last(l => l.Trim() != "" || l == said).Trim());
         string at = Path.Combine(log, "check.json");
+        if (!said.Contains("Diagnosis complete") || !File.Exists(at))
+            throw NoAnswer("it did not come to its end", said);
         var r = new List<Said>();
-        if (File.Exists(at))
-            using (JsonDocument all = JsonDocument.Parse(File.ReadAllText(at)))
-                if (all.RootElement.ValueKind == JsonValueKind.Object)
-                    foreach (JsonProperty file in all.RootElement.EnumerateObject())
-                    foreach (JsonElement one in file.Value.EnumerateArray())
-                        r.Add(
-                            Of(
-                                Relative(folder, new Uri(file.Name).LocalPath),
-                                one.GetProperty("range").GetProperty("start"),
-                                one.GetProperty("code").GetString(),
-                                one.GetProperty("message").GetString()
-                            )
-                        );
+        using JsonDocument all = JsonDocument.Parse(File.ReadAllText(at));
+        if (all.RootElement.ValueKind == JsonValueKind.Object)
+            foreach (JsonProperty file in all.RootElement.EnumerateObject())
+            foreach (JsonElement one in file.Value.EnumerateArray())
+            {
+                Said of = Of(
+                    Relative(folder, new Uri(file.Name).LocalPath),
+                    one.GetProperty("range").GetProperty("start"),
+                    one.GetProperty("code").GetString(),
+                    one.GetProperty("message").GetString()
+                );
+                // Only what is no Lua is an error for it, and all else a warning.
+                of.IsBroken = one.GetProperty("severity").GetInt32() == 1;
+                r.Add(of);
+            }
         return r;
     }
 
-    static List<Said> Python(string program, string folder)
+    static List<Said> Python(string program, string folder, List<string> scripts)
     {
-        string said = Run(program, folder, "-p", folder, "--outputjson");
+        File.WriteAllText(
+            Path.Combine(folder, "pyrightconfig.json"),
+            JsonSerializer.Serialize(
+                new
+                {
+                    include = scripts,
+                    exclude = new string[0],
+                    typeCheckingMode = "standard",
+                }
+            )
+        );
+        string said = Run(program, folder, 1, "-p", folder, "--outputjson");
         int begin = said.IndexOf('{');
         if (begin < 0)
-            throw new InvalidOperationException(said.Trim().Split('\n').Last());
+            throw NoAnswer("it gave no answer", said);
         using JsonDocument all = JsonDocument.Parse(said.Substring(begin, said.LastIndexOf('}') + 1 - begin));
-        if (all.RootElement.GetProperty("summary").GetProperty("filesAnalyzed").GetInt32() == 0)
-            throw new InvalidOperationException("it looked at nothing");
-        return all
-            .RootElement.GetProperty("generalDiagnostics")
-            .EnumerateArray()
-            .Where(one => one.GetProperty("severity").GetString() == "error")
-            .Select(one =>
-                Of(
-                    Relative(folder, one.GetProperty("file").GetString()),
-                    one.GetProperty("range").GetProperty("start"),
-                    one.TryGetProperty("rule", out JsonElement rule) ? rule.GetString() : "",
-                    one.GetProperty("message").GetString()
-                )
-            )
-            .ToList();
+        int looked = all.RootElement.GetProperty("summary").GetProperty("filesAnalyzed").GetInt32();
+        if (looked < scripts.Count)
+            throw new InvalidOperationException("it looked at " + looked + " of " + scripts.Count + " scripts");
+        var r = new List<Said>();
+        foreach (JsonElement one in all.RootElement.GetProperty("generalDiagnostics").EnumerateArray())
+        {
+            if (one.GetProperty("severity").GetString() != "error")
+                continue;
+            Said of = Of(
+                Relative(folder, one.GetProperty("file").GetString()),
+                one.GetProperty("range").GetProperty("start"),
+                one.TryGetProperty("rule", out JsonElement rule) ? rule.GetString() : "",
+                one.GetProperty("message").GetString()
+            );
+            // An engine runs a script as if it stood in such a function.
+            if (Regex.IsMatch(of.Text, "^(\"await\"|Use of \"async\") .*allowed"))
+                continue;
+            // What is no Python breaks no rule of its own.
+            of.IsBroken = of.Code == "" || of.Text.StartsWith("Code is too complex", StringComparison.Ordinal);
+            r.Add(of);
+        }
+        return r;
     }
 
     static string Relative(string folder, string file)

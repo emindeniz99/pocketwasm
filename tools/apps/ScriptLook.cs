@@ -13,6 +13,9 @@ namespace PocketWasm.Guests.Generator
 
         /// <summary>For a person. A @ at its begin is for the apps that have the problem: Apps.Say.</summary>
         public string Text;
+
+        /// <summary>The name that is missing, or null.</summary>
+        public string Name;
     }
 
     /// <summary>
@@ -60,12 +63,12 @@ namespace PocketWasm.Guests.Generator
             {
                 if (!AsksFor(all.Name))
                     foreach (Match m in Regex.Matches(code, Begin(all.Name) + @"(?![\w$]|\s*:)"))
-                        r.Add(At(m.Index, Lacks(null, all.Name)));
+                        r.Add(At(m.Index, Lacks(null, all.Name), all.Name));
                 return r;
             }
             foreach (ScriptMember m in all.Members.Where(m => own.Members.All(x => x.Name != m.Name)))
             foreach (int at in Uses(Begin(all.Name), m.Name))
-                r.Add(At(at, Lacks(all.Name, m.Name)));
+                r.Add(At(at, Lacks(all.Name, m.Name), m.Name));
             // A name that no app has is a wrong one. Lua and Python have none of their own there, and JavaScript has these.
             var names = new HashSet<string>(
                 all.Members.Select(m => m.Name).Concat(new[] { "constructor", "hasOwnProperty", "toString", "valueOf" })
@@ -101,7 +104,12 @@ namespace PocketWasm.Guests.Generator
                                     + " of "
                                     + t.Name
                                     + ". Ask first: "
-                                    + Question(language, char.ToLowerInvariant(t.Name[0]) + t.Name.Substring(1), m.Name)
+                                    + Question(
+                                        language,
+                                        char.ToLowerInvariant(t.Name[0]) + t.Name.Substring(1),
+                                        m.Name
+                                    ),
+                                m.Name
                             )
                         );
             r.AddRange(Cases(all, own));
@@ -135,13 +143,14 @@ namespace PocketWasm.Guests.Generator
             return r;
         }
 
-        Problem At(int at, string what)
+        Problem At(int at, string what, string name = null)
         {
             return new Problem
             {
                 Line = text.Take(at).Count(c => c == '\n') + 1,
                 Column = at - (at == 0 ? -1 : text.LastIndexOf('\n', at - 1)),
                 Text = what,
+                Name = name,
             };
         }
 

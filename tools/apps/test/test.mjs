@@ -102,7 +102,38 @@ has('the simple search says that it is one', says.search.said, 'a simple search 
 has('a script for all apps', says.programs.said, 'good.ts: fits apps 1.9, 2.0, 2.1 and 3.0')
 has('a script for the newest one', says.programs.said, 'new.js: is for app 3.0. Apps 1.9, 2.0 and 2.1 go on with what they have')
 has('how to ask', says.programs.said, 'app 2.0 does not have game.offers()[0].left. Ask first: if (game.offers()[0].left)')
-has('no program', apps('check', folder, path.join(folder, 'new.js'), '--tsc', '/no/such/tsc').said, 'a simple search that knows no types, for tsc did not end well')
+
+// ---- what a program did not look at does not fit
+
+// A folder with these files, and apps 2.0, 2.1 and 3.0. wanted: lines that it has to say. A script that is named there does not fit app 2.0, and one that is not fits all.
+const look = (name, files, wanted, options = programs) => {
+  const at = fresh('look'); fs.cpSync(path.join(folder, 'apps'), path.join(at, 'apps'), { recursive: true })
+  for (const [f, text] of Object.entries({ 'apps.json': '{ "oldest": "2.0" }', ...files })) fs.writeFileSync(path.join(at, f), text)
+  const { said, status } = apps('check', at, ...options)
+  for (const line of wanted) has(name, said, line)
+  for (const f of Object.keys(files).filter(f => /(?<!\.d)\.(js|ts|lua|py)$/.test(f))) is(`${name}: ${f} ${said}`, said.includes(`${f}: fits apps 2.0, 2.1 and 3.0`), !wanted.some(line => line.startsWith(f)))
+  return { said, status }
+}
+const left = 'if (game.offers) game.offers()[0].left.trim()\n', leftLua = 'if game.offers then print(game.offers()[1].left:upper()) end\n', leftPy = 'if hasattr(game, "offers"): print(game.offers()[0].left.upper())\n'
+const lacks = 'app 2.0 does not have game.offers()', settings = (o, more = {}) => JSON.stringify({ compilerOptions: o, ...more })
+for (const [name, text] of Object.entries({
+  'an old option': settings({ moduleResolution: 'node', target: 'es5', baseUrl: '.' }), 'noCheck': settings({ strict: true, noCheck: true }), 'a word that is none': settings({ strict: true, nonsense: 1 }),
+  'files left out': settings({ strict: true }, { include: ['other/**/*'] }), 'no script': settings({ strict: true }, { files: [] }), 'no JSON': '{',
+})) look(`tsconfig.json, ${name}`, { 'tsconfig.json': text, 'a.ts': left, 'b.js': left }, [`a.ts:1:18: ${lacks}`, `b.js:1:18: ${lacks}`])
+look('a mistake in the text of one script', { 'a.ts': left, 'b.js': 'if (game.gold {\n', 'c.js': 'game.pay(1)\n' }, [`a.ts:1:18: ${lacks}`, "b.js:1:15: could not be checked: ')' expected.", 'b.js: fits no app'])
+look('a mistake in types of somebody else', { 'more.d.ts': 'interface {', 'a.ts': 'game.pay(1)\n' }, ['a.ts: could not be checked: tsc: more.d.ts(1,11)', 'a.ts: fits no app'])
+look('types that take all', { 'more.d.ts': 'declare var game: any;', 'more.d.lua': '---@meta\n---@class gamelib\n---@field [string] any\n', 'a.ts': left, 'b.lua': 'game.pay(1)\n' }, [`a.ts:1:18: ${lacks}`, 'b.lua: could not be checked: lua-language-server: it did not find the mistakes', 'b.lua: fits no app'])
+look('what is no matter of an app', { 'a.ts': 'console.log(game.gold)\nconst all = []\nall.push(1)\nfunction twice(x) { return x * 2 }\ntwice(all[0])\n' }, [])
+for (const program of ['/no/such/program', '/bin/false', '/bin/true', '/no/such/program.js']) {
+  const { said, status } = look(`${program}`, { 'a.ts': 'game.pay(1)\n', 'b.lua': 'game.pay(1)\n', 'c.py': 'game.pay(1)\n' }, ['a.ts: could not be checked: tsc', 'b.lua: could not be checked: lua-language-server', 'c.py: could not be checked: pyright'], ['--tsc', program, '--luals', program, '--pyright', program])
+  is(`${program}, the end`, status, 1); is(`${program}: nothing fits`, / fits apps/.test(said), false)
+}
+look('.luarc.json', { '.luarc.json': '{ "diagnostics": { "disable": ["undefined-field", "undefined-global"] }, "workspace": { "ignoreDir": ["a.lua"] } }', 'a.lua': leftLua }, [`a.lua:1:44: ${lacks}`])
+look('a mistake in the text, Lua', { 'a.lua': leftLua, 'b.lua': 'if game.gold then\n', 'c.lua': 'game.pay(1)\n' }, [`a.lua:1:44: ${lacks}`, 'b.lua:1:1: could not be checked: ', 'b.lua: fits no app'])
+look('a large script, and one that says it has types only', { 'a.lua': leftLua + '-- as large as a library\n'.repeat(30000), 'b.lua': `---@meta\n${leftLua}`, 'c.lua': '#!/usr/bin/lua\ngame.pay(1)\nreturn 1\n' }, [`a.lua:1:44: ${lacks}`, `b.lua:2:44: ${lacks}`])
+for (const [name, text] of Object.entries({ off: '{ "typeCheckingMode": "off" }', warning: '{ "reportAttributeAccessIssue": "warning" }', ignore: '{ "ignore": ["**"] }', exclude: '{ "exclude": ["**"] }', 'no JSON': '{' }))
+  look(`pyrightconfig.json, ${name}`, { 'pyrightconfig.json': text, 'a.py': leftPy }, [`a.py:1:52: ${lacks}`])
+look('a mistake in the text, Python', { 'a.py': leftPy, 'b.py': 'if (:\n', 'c.py': 'import asyncio\nasync def later(): pass\nawait later()\ngame.pay(1)\n' }, [`a.py:1:52: ${lacks}`, 'b.py:1:4: could not be checked: ', 'b.py: fits no app'])
 
 // ---- what goes to the server
 

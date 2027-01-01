@@ -382,10 +382,8 @@ namespace PocketWasm.Guests.Generator
                 .OrderBy(g => g.Key)
                 .Select(g =>
                     script
-                    + ":"
-                    + g.Key.Line
-                    + ":"
-                    + g.Key.Column
+                    // One that nobody could look at has no place.
+                    + (g.Key.Line == 0 ? "" : ":" + g.Key.Line + ":" + g.Key.Column)
                     + ": "
                     + Say(g.Key.Text, g.Select(x => x.App).Distinct().ToList())
                 );
@@ -522,24 +520,6 @@ namespace PocketWasm.Guests.Generator
             foreach (string root in Roots(files))
                 r.AddRange(look.Look(Of(root, files, version), app));
             return r.OrderBy(p => p.Line).ThenBy(p => p.Column).ToList();
-        }
-
-        /// <summary>The words of enums that one app does not know, where a script uses them.</summary>
-        public List<Problem> Cases(
-            string script,
-            string text,
-            string app,
-            IDictionary<string, string> files,
-            string version
-        )
-        {
-            var look = new ScriptLook(ScriptLook.LanguageOf(script), text);
-            return Roots(files)
-                .Select(root => Of(root, files, version))
-                .Select(apps => (All: ScriptAges.Join(apps), Own: apps.First(a => a.Version == app).Api))
-                .Where(x => x.Own != null)
-                .SelectMany(x => look.Cases(x.All, x.Own))
-                .ToList();
         }
     }
 }
