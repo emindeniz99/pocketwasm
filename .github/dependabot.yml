@@ -24,3 +24,15 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "chore(deps)"
+  # Behind each change here, as samples/server/java/README.md says: mvn with trustedChecksums.record=true.
+  - package-ecosystem: maven
+    directory: /samples/server/java
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      java:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"

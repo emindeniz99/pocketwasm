@@ -2,9 +2,10 @@
 // java.mjs OUT DOOR [--java HOME]... [--quick]: each case of cases.mjs through samples/server/java, and each has to give the bytes of .NET. Then java/Hostile.java: what strangers and mistakes try.
 // OUT is that of build.sh. DOOR is that of GAME=tools/server/Door.cs build.sh: there the class of the demo page stands in Java, java/pocketwasm/Cases.java, and gives the same bytes as the one in C#.
 // HOME: a JDK to run with, one after the other. Without it, the one that Maven takes. The jar is made for Java 11, and with one of 21 or newer virtual threads ask too.
-// --quick: the cases with the door and on one JDK, and nothing else. Without it also the engine of OUT, four threads at once, and the classes that Maven makes ahead.
+// Then example/Server.java, at the port 8791.
+// --quick: the cases with the door and on one JDK, and nothing else. Without it, also the engine of OUT, four threads at once, and the classes that Maven makes ahead.
 // Needs Maven, a JDK, `pnpm install --frozen-lockfile` in tools/scripts, and the SDK of .NET 10.
-import { execFileSync, spawnSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -32,8 +33,10 @@ function build(name, file, ...more) {
 
 try {
   net(out, work, all, { steps: 20e6, megabytes: 32 })
+  // For test/Faults/java.py.
+  if (process.env.KEEP) for (const one of ['ask', 'net']) fs.cpSync(path.join(work, one), path.join(process.env.KEEP, one), { recursive: true })
   const jars = build('door', door), tests = path.join(work, 'tests')
-  execFileSync(tool(homes[0], 'javac'), ['--release', '11', '-cp', jars.join(path.delimiter), '-d', tests, ...fs.globSync(path.join(here, 'java/**/*.java'))], { stdio: 'inherit' })
+  execFileSync(tool(homes[0], 'javac'), ['--release', '11', '-encoding', 'UTF-8', '-cp', jars.join(path.delimiter), '-d', tests, ...fs.globSync(path.join(here, 'java/**/*.java'))], { stdio: 'inherit' })
   const java = (home, paths, ...a) => spawnSync(tool(home, 'java'), ['-Xmx900m', '-cp', [...paths, tests].join(path.delimiter), ...a], { encoding: 'utf8', timeout: 900e3, maxBuffer: 1e9 })
   function play(what, home, paths, threads, ...more) {
     const to = fs.mkdtempSync(path.join(work, 'to.')), r = java(home, paths, 'pocketwasm.Cases', path.join(work, 'ask'), to, threads, ...more)
@@ -45,6 +48,20 @@ try {
       }
     })
   }
+  // The example, asked as its README says.
+  async function example(home, jars) {
+    const server = spawn(tool(home, 'java'), ['-Dport=8791', '-cp', jars.join(path.delimiter), path.join(sample, 'example/Server.java'), path.join(sample, 'example')], { stdio: ['ignore', 'pipe', 'inherit'] })
+    try {
+      await new Promise((yes, no) => { server.stdout.once('data', yes); server.once('exit', code => no(new Error(`the example ended with ${code}`))) })
+      for (const [ask, want] of [
+        ['claim?level=12&kills=30&seconds=80&gold=540', '200 {"right":true,"gold":540}'], ['claim?level=12&kills=30&seconds=80&gold=5400', '200 {"right":false,"gold":540}'],
+        ['claim?level=12&kills=3000&seconds=80&gold=1', '422 rules.lua:5: so many are not in this level'], ['claim?level=x', '400 a number is missing'],
+        ['buy?thing=potion', '200 {"gold":90}'], ['buy?thing=potion', '200 {"gold":90}'], ['buy?thing=horse', '422 shop.js:4:26: Error: not enough gold for horse'],
+      ]) { const r = await fetch('http://127.0.0.1:8791/' + ask), got = `${r.status} ${await r.text()}`; is(`the example: ${ask}`, got === want, got) }
+    } finally { server.kill() }
+  }
+  is('the rules are those of the Worker', fs.readFileSync(path.join(sample, 'example/rules.lua'), 'utf8') === fs.readFileSync(path.join(sample, '../worker/rules.lua'), 'utf8'))
+
   for (const home of homes) {
     const before = [right, wrong], version = spawnSync(tool(home, 'java'), ['-version'], { encoding: 'utf8' }).stderr.match(/version "([^"]+)"/)?.[1]
     play('game in Java', home, jars, 1, 'door')
@@ -53,11 +70,13 @@ try {
       play('game in C#', home, [path.join(work, 'plain'), ...jars], 1)
       play('four at once', home, jars, 4, 'door')
       const made = path.join(work, 'ahead')
-      play('made ahead', home, fs.existsSync(made) ? [path.join(made, 'target/pocketwasm-server-0.jar'), path.join(made, 'target/lib/*')] : build('ahead', door, '-Pahead'), 1, 'door')
+      if (!fs.existsSync(made)) { const jar = build('ahead', door, '-Pahead'), r = java(home, jar, 'Methods', jar[0]); is('the JVM compiles each method that was made ahead', r.status === 0, r.stdout + r.stderr) }
+      play('made ahead', home, [path.join(made, 'target/pocketwasm-server-0.jar'), path.join(made, 'target/lib/*')], 1, 'door')
       const r = java(home, jars, 'Hostile'), said = r.stdout.trim().split('\n'), [, good, bad] = said.at(-1).match(/^hostile: (\d+) right, (\d+) wrong$/) ?? [0, 0, 1]
       right += +good; wrong += +bad
       if (r.status) console.log(r.stdout + r.stderr)
     }
+    if (!values.quick) await example(home, jars)
     console.log(`Java ${version}: ${right - before[0]} right, ${wrong - before[1]} wrong`)
   }
 } finally { fs.rmSync(work, { recursive: true }) }

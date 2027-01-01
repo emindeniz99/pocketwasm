@@ -4,7 +4,7 @@
 
 A server in .NET does not need it: take the engine as in a game.
 
-**An example to copy:** [a Worker of Cloudflare](../../samples/server/worker/README.md). Its `pocketwasm.mjs` works in Node too. Java comes later.
+**Examples to copy:** [Java](../../samples/server/java/README.md), and [a Worker of Cloudflare](../../samples/server/worker/README.md), whose `pocketwasm.mjs` works in Node too.
 
 ## Build it
 
@@ -22,6 +22,8 @@ It needs Linux x64 and the SDK of .NET 10, takes a minute, and brings the rest b
 
 **After another .NET in `mise.lock`** `build.sh` stops with *NU1004*: a package comes with the SDK, and `engine.lock.json` names the one of before. `dotnet restore tools/server/engine.csproj -p:For=wasi -p:Locked=false` writes the new one, with the .NET of `mise.lock` and no other. Then the three steps above. From 10.0.402 to 10.0.405 the file stayed the same.
 
+**The game can stand outside:** `GAME=tools/server/Door.cs tools/server/build.sh OUT` makes an engine that asks its server for each function of the game, with one import, `game.call`. [Door.cs](Door.cs) says what goes over. `samples/server/java` is made that way. No sum is kept for this one: its test builds it.
+
 NativeAOT-LLVM makes it, an experiment of the .NET team without a promise. Versions of the compiler and of wasi-sdk are fixed in `engine.csproj` and `build.sh`. Who gives the file to others adds the notices of its parts: [the script engines](../../plugins/guests/engines/LICENSES.md) and .NET.
 
 ## Test it
@@ -38,7 +40,16 @@ It plays 110 cases of [cases.mjs](test/cases.mjs) in .NET and in the Worker, and
 - `--worker https://ADDRESS`: a Worker that is published already, in some minutes.
 - `--steps 500000`: with the ceiling of the free plan.
 
-**Something differs?** Then a server would call an honest player a liar. Look at which of the three is alone.
+**In Java**, with Maven and a JDK:
+
+```sh
+GAME=tools/server/Door.cs tools/server/build.sh out/java
+node tools/server/test/java.mjs out/server out/java
+```
+
+The same cases, with the class of the demo page once in C# and once in Java, with four threads at once, and with the code that Maven makes ahead. Then [Hostile.java](test/java/Hostile.java): loops without an end, too much memory, scripts that look for Java, garbage, and 1,000 requests at once of which each has a game of its own. `--java HOME` says which JDK runs it, also more than one.
+
+**Something differs?** Then a server would call an honest player a liar. Look at which one is alone.
 
 ## The question and the answer
 

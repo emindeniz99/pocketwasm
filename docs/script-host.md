@@ -200,7 +200,7 @@ With the same script, the same calls in the same order and the same answers of y
 
 Both have to be in your app from its first version on, for no server can add them later.
 
-A server in .NET uses the engine as the game does. For another one there is [an example that checks what a player says](../samples/server/worker/README.md#did-the-player-earn-that), with PocketWasm in one file.
+A server in .NET uses the engine as the game does. For others there are examples that check what a player says, with PocketWasm in one file: [in Java](../samples/server/java/README.md), and [a Worker of Cloudflare](../samples/server/worker/README.md#did-the-player-earn-that).
 
 **A plugin without an engine for scripts** has a clock and random bytes from the component in Unity, `app.time` and `app.random`, and they are others each time. Give it yours before it starts, in `Prepare` of [the kit](live-game.md) or in an `Awake`. A function under the same name takes the place of ours:
 

@@ -23,6 +23,7 @@ There is no release yet. The first one will have:
 - `Save()` asks for the room of the state once. It took up to five times as much before: 83 MB for a state of 17.
 - `Seed` and `Clock` of `ScriptHost`, and `Seed` of the scripts of events: with the same two, the same calls and the same answers a script does the same again. [So a server can check what a player did](docs/script-host.md#run-it-again-on-a-server).
 - [A Worker of Cloudflare](samples/server/worker/README.md) to copy: it runs a script or an event as your game does, checks what a player says that he earned, and gives the bytes of .NET. PocketWasm as one file for it is built by [tools/server](tools/server/README.md), without a promise that the next version has the same functions.
+- [The same in Java](samples/server/java/README.md), two files to copy into a backend with Java 11 or newer. What scripts call in the game stands in an interface in Java.
 - `tools/run` takes `-clock` and `-seed`, so a script does the same again. Its `-steps` are those of the script alone: the start of JavaScript took 0.7 million of them before.
 - `script.Steps` of an event also counts what the script's module does around each call. It is some steps more, and a module cannot hide any.
 - `Clock` of `ScriptHost` reaches the script to the millisecond. A third of all times became the millisecond before, so `Date.now()` was another number than the one that the game gave.

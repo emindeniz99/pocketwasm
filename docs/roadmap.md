@@ -24,8 +24,8 @@ The game and its server shall give the same answer to the same plugin, event or 
 The steps:
 
 1. **The trial is done, and it runs in all three:** Java, Node and the program that Cloudflare runs Workers with. One file of 3.3 MB, 1.2 zipped, and 26 questions gave the same bytes as in .NET. An event with its tests takes about 15 ms in Node and below a second in Java. [The numbers, and what is risky](research/2026-12-31-the-engine-as-one-file.md).
-2. **One list of cases for all.** [It is there](../tools/server/test/cases.mjs), and .NET, the Worker and the page give the same bytes for its 110 cases. Java is next. Each platform plays it, and each answer has to be that of PocketWasm in a game. The engines that Java and Node have themselves play it too, as a second opinion.
-3. **An example to copy for each:** Java, Node, Cloudflare Workers and .NET, with plugins, events in TypeScript, JavaScript and Lua. [The one for Cloudflare](../samples/server/worker/README.md) is there, for scripts and events.
+2. **One list of cases for all.** [It is there](../tools/server/test/cases.mjs), and .NET, the Worker, the page and Java give the same bytes for its 110 cases. Each platform plays it, and each answer has to be that of PocketWasm in a game. The engines that Java and Node have themselves play it too, as a second opinion.
+3. **An example to copy for each:** Java, Node, Cloudflare Workers and .NET, with plugins, events in TypeScript, JavaScript and Lua. [Java](../samples/server/java/README.md) and [Cloudflare](../samples/server/worker/README.md) are there, for scripts and events.
 4. **Packages** on Maven and npm about a month later. Other languages when somebody asks.
 
 ## A page to try it

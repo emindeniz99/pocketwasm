@@ -77,6 +77,8 @@ class Hostile {
     Does works = () -> engine.run(js("[1, 2].map(x => x * 2).join()")).text;
     Runnable lives = () -> { for (int i = 0; i < 3; i++) { Object got = of(works); is("the engine lives on", "2,4".equals(got), got); } };
 
+    is("the JVM can compile what it made of the engine", "4000".equals(System.getProperty("endive.hugeMethodLimit")), "see PocketWasm.java, Now");
+
     // Without an end.
     for (Script one : List.of(js("console.log('begins'); for (;;);"), lua("print('begins') while true do end"))) {
       Object got = of(() -> engine.run(one.limits(3_000_000, 16)));
