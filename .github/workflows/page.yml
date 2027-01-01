@@ -88,6 +88,8 @@ jobs:
     permissions:
       contents: write # a file of the release demo-build
     uses: ./.github/workflows/games.yml # zizmor: ignore[self-repository]
+    # Without this line the secrets of the environment unity are empty there. It runs the games.yml of this commit, and that environment lets only main in.
+    secrets: inherit # zizmor: ignore[secrets-inherit]
 
   parts:
     name: ${{ matrix.part }}
