@@ -35,8 +35,9 @@ jobs:
             run: test/AttackAround/run.sh
           - name: events in TypeScript and the panel
             run: pnpm --dir tools/scripts install --frozen-lockfile && pnpm --dir tools/scripts/panel install --frozen-lockfile && tools/scripts/test/run.sh
-          - name: the engine as one file, and the Worker
-            run: pnpm --dir tools/scripts install --frozen-lockfile && pnpm --dir samples/server/worker install --frozen-lockfile && tools/server/build.sh "$RUNNER_TEMP/server" && node tools/server/test/test.mjs "$RUNNER_TEMP/server"
+          - name: the engine as one file, the Worker, and its button on the page
+            # And the website with its button for that server, without games.
+            run: for one in tools/scripts tools/scripts/panel tools/page site samples/server/worker; do pnpm --dir "$one" install --frozen-lockfile; done && tools/server/build.sh "$RUNNER_TEMP/server" && node site/build.mjs -o "$RUNNER_TEMP/page" --server http://127.0.0.1:8787 && node tools/server/test/test.mjs "$RUNNER_TEMP/server" --page "$RUNNER_TEMP/page"
           - name: the engine in Java
             # The runner has both, and Maven.
             run: pnpm --dir tools/scripts install --frozen-lockfile && tools/server/build.sh "$RUNNER_TEMP/server" && GAME=tools/server/Door.cs tools/server/build.sh "$RUNNER_TEMP/java" && node tools/server/test/java.mjs "$RUNNER_TEMP/server" "$RUNNER_TEMP/java" --java "$JAVA_HOME_11_X64" --java "$JAVA_HOME_25_X64"
