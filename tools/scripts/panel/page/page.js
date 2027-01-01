@@ -132,9 +132,12 @@ function says(r, what) {
 let viewClocks = [], drawnIds = [], given_since = new Map(), typedInto = new Map()
 const clockSince = (p, when) => { const key = p.id ?? 'x' + (p.in ?? ''), old = given_since.get(key); if (old && old.value === p.value) return old.when; given_since.set(key, { value: p.value, when }); return when }
 const usePart = async (id, text, isThing = false) => says(await engine.ask({ do: 'used', id, text, isThing, functions: now.functions }), t('the answer'))
-at('tell').onclick = async () => { if (now) says(await engine.ask({ do: 'happen', name: at('what').value, value: at('value').valueAsNumber || 0, functions: now.functions }), 'happened') }
+at('tell').onclick = async () => { await starting; if (now) says(await engine.ask({ do: 'happen', name: at('what').value, value: at('value').valueAsNumber || 0, functions: now.functions }), 'happened') }
 let made = null, now = null
-async function start() {
+// What somebody presses before the event has begun happens after that.
+let starting = null
+const start = () => starting = begin()
+async function begin() {
   const current = chosen ? { wasm: chosen.wasm, functions: chosen.functions } : made, with_ = settings()
   if (!current?.wasm || with_ === undefined) return
   // The days that passed stay passed, until a new player comes.
@@ -159,6 +162,7 @@ at('shop').onclick = at('badge').onclick = () => call('touched')
 at('start').onclick = start
 at('again').onclick = () => { fresh(); ahead = time = 0; sees.player(player); start() }
 for (const b of document.querySelectorAll('[data-time]')) b.onclick = async () => {
+  await starting
   if (!now) return
   const ms = +b.dataset.time, r = await engine.ask({ do: 'advance', milliseconds: ms })
   time += ms; tick(); says(r, t('the time'))
