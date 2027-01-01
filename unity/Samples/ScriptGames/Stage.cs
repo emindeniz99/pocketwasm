@@ -27,7 +27,7 @@ namespace PocketWasm.Samples.Games
             MostOfName = 40,
             MostKept = 100000, // letters that a game keeps on the device
             MostSounds = 8, // in a frame
-            MostPairs = 500000; // that Hits compares in a frame, for no step of the script counts them
+            MostLooks = 500000; // at things and pairs in a frame, by Hits and Near, for no step of the script counts them
 
         internal World World { get; private set; } = new World();
 
@@ -50,7 +50,7 @@ namespace PocketWasm.Samples.Games
             held = ring = knob = 0;
             StickX = StickY = 0;
             Arrived.Clear();
-            pairs = 0;
+            looks = 0;
         }
 
         /// <summary>The texts that one game keeps on the device.</summary>
@@ -68,7 +68,7 @@ namespace PocketWasm.Samples.Games
         /// <summary>Pitch, last pitch, seconds.</summary>
         internal Action<float, float, float, Tone> Plays;
         int sounds,
-            pairs;
+            looks;
 
         readonly List<int> found = new List<int>();
         readonly List<Thing> some = new List<Thing>(),
@@ -358,14 +358,7 @@ namespace PocketWasm.Samples.Games
         {
             All(first, some);
             All(second, others);
-            // To find the groups is work too.
-            int count =
-                World.Things.Count + (first == second ? some.Count * (some.Count - 1) / 2 : some.Count * others.Count);
-            if (count > MostPairs - pairs)
-                throw new InvalidOperationException(
-                    "stage.hits compares " + MostPairs + " pairs in a frame at most: make the groups smaller"
-                );
-            pairs += count;
+            Look(first == second ? some.Count * (some.Count - 1) / 2 : some.Count * others.Count);
             found.Clear();
             for (int i = 0; i < some.Count; i++)
             for (int k = first == second ? i + 1 : 0; k < others.Count; k++)
@@ -387,6 +380,7 @@ namespace PocketWasm.Samples.Games
         public int[] Near(double x, double y, double radius, string group)
         {
             All(group, some);
+            Look(0);
             var far = new double[some.Count];
             var ids = new int[some.Count];
             int count = 0;
@@ -520,6 +514,18 @@ namespace PocketWasm.Samples.Games
                         to.Add(t);
         }
 
+        // To find a group is work too, also one that nobody has.
+        void Look(int pairs)
+        {
+            if (World.Things.Count + pairs > MostLooks - looks)
+                throw new InvalidOperationException(
+                    "stage.hits and stage.near compare "
+                        + MostLooks
+                        + " things in a frame at most: make the groups smaller, or ask less often"
+                );
+            looks += World.Things.Count + pairs;
+        }
+
         void Counted(Thing t, float seconds)
         {
             t.Number = t.Counts == null ? t.Number : t.Counts.Step(seconds);
@@ -533,7 +539,7 @@ namespace PocketWasm.Samples.Games
         /// <summary>One frame: everything goes on by so many seconds.</summary>
         internal void Step(float seconds)
         {
-            sounds = pairs = 0;
+            sounds = looks = 0;
             float game = seconds * World.Pace;
             if (World.ShakeTime > 0)
                 World.ShakeTime -= seconds;

@@ -16,7 +16,7 @@ The numbers are from .NET 10 on a PC with x64, on [the stand-in for Unity](../..
 | | 190 calls that write long texts into a list | 182 MB | an error above 10,000 letters in a text |
 | Event demo | 20,000 `garden.give` in one call: objects of Unity a frame later | 160,000 | 8, and 24 at most for all kinds |
 | | names of pictures that are none, kept for the life of the app | 25 MB after 30 calls | none |
-| Script games | 3,300 `stage.hits` over 1,490 things: each frame | 10,800 ms | an error above 500,000 pairs in a frame; the five games need some 150 |
+| Script games | 3,300 `stage.hits` over 1,490 things: each frame | 10,800 ms | an error above 500,000 things or pairs that `hits` and `near` look at in a frame; the five games need some 900 at most |
 | | 1,490 things that arrive and are sent off again: each frame | 12,200 ms | 20 ms: all `arrived` of a frame share the steps of one call |
 | | `stage.save` with new names, for 100 frames: letters in `PlayerPrefs` | 40 million | 100,000 at most, in one key for each game |
 | | 201 pictures with names of 300,000 letters | 117 MB | an error above 40 letters |
@@ -60,5 +60,5 @@ The other example events were read for the same mistake. The templates, `offer.t
 
 - What Unity shows of 1,500 things in the script games, the five games themselves, and the tool that builds window files.
 - The patch of QuickJS, and that of `malloc`, against their whole sources.
-- The examples of the other methods in the samples for work that no step counts. `stage.near` for a group that nobody has looks through all things too: 3,000 calls take 50 ms for 3.8 million steps, where a loop takes some 15.
+- Each other method of the samples, for work that no step counts.
 - Nothing of this ran in a real Unity or on a phone. The struct in the large door ran as a program of Unity's il2cpp, with two levels of stripping.

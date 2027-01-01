@@ -760,7 +760,11 @@ static class Program
             true
         );
         Is("400 things against 400 others, three times", Run("many(3)"), "3");
-        Has("and once more", Run("stage.hits('a', 'b')"), "stage.hits compares 500000 pairs in a frame at most");
+        Has(
+            "and once more",
+            Run("stage.hits('a', 'b')"),
+            "stage.hits and stage.near compare 500000 things in a frame at most"
+        );
         Is("a pair less is fine in the next frame", Frame(1) + Run("many(1)"), "1");
         Run("every = 3000");
         Frames(1);
@@ -771,7 +775,13 @@ static class Program
         Has(
             "to look through all things for groups that nobody has is work too",
             Run("for (let i = 0; i < 1000; i++) stage.hits('x', 'y')"),
-            "stage.hits compares"
+            "stage.hits and stage.near compare"
+        );
+        Frames(1);
+        Has(
+            "near looks through them as well",
+            Run("for (let i = 0; i < 1000; i++) stage.near(0, 0, 1, 'x')"),
+            "stage.hits and stage.near compare"
         );
     }
 
