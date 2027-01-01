@@ -1,0 +1,38 @@
+#!/usr/bin/env node
+// build.mjs -o FOLDER [--game FOLDER] [--server ADDRESS] [--aot] [--page FOLDER]: the whole website, a folder of plain files for GitHub Pages: this site at the top, and below it what tools/page/build.mjs makes, with its page in play/. The options are those of tools/page/build.mjs.
+// BASE=/pocketwasm/next/ builds it for another place than /pocketwasm/, and asks search engines to leave it alone.
+// --page: a folder that tools/page/build.mjs made with --under play. It is copied and not built again, which saves minutes while somebody works on the site.
+// Without --game and without the engine, `node site/build.mjs -o FOLDER --only` makes the front page and the guides alone, in seconds: the live parts are then left out.
+import { execFileSync } from 'node:child_process'
+import fs from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { parseArgs } from 'node:util'
+import { gzipSync } from 'node:zlib'
+import { address } from './where.mjs'
+
+const here = path.dirname(fileURLToPath(import.meta.url)), stop = why => { console.error(why); process.exit(1) }, run = (file, args, env, says = 'inherit') => execFileSync('node', [file, ...args], { cwd: here, stdio: ['ignore', says, 'inherit'], env: { ...process.env, ...env } })
+const { values } = parseArgs({ options: { output: { type: 'string', short: 'o' }, game: { type: 'string' }, server: { type: 'string', default: '' }, aot: { type: 'boolean' }, page: { type: 'string' }, only: { type: 'boolean' } } })
+if (!values.output) stop('-o names a new folder')
+const out = path.resolve(values.output), files = folder => fs.readdirSync(folder, { recursive: true }).map(f => path.join(folder, f)).filter(f => fs.statSync(f).isFile())
+if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
+const astro = path.join(here, 'node_modules/astro/bin/astro.mjs')
+if (!fs.existsSync(astro)) stop('run pnpm --dir site install --frozen-lockfile first')
+
+// The page with its engine first: the site says how large the parts are.
+if (values.page) fs.cpSync(path.resolve(values.page), out, { recursive: true })
+else if (!values.only) run(path.join(here, '../tools/page/build.mjs'), ['-o', out, '--under', 'play', ...values.game ? ['--game', path.resolve(values.game)] : [], ...values.server ? ['--server', values.server] : [], ...values.aot ? ['--aot'] : []])
+const mb = list => (list.reduce((n, f) => n + (f.endsWith('.unityweb') ? fs.statSync(f).size : gzipSync(fs.readFileSync(f)).length), 0) / 1e6).toFixed(1) + '\u00a0MB', has = f => fs.existsSync(path.join(out, f))
+const made = path.join(here, 'dist')
+run('sync.mjs', [])
+// --force: Astro keeps pages, and does not see that the colours of code changed.
+run(astro, ['build', '--force'], { ASTRO_TELEMETRY_DISABLED: '1', OUT: made, SERVER: values.server, GAME_SIZE: has('events/game') ? mb(files(path.join(out, 'game/Build'))) : '', ENGINE_SIZE: has('_framework') ? mb([path.join(out, 'engine.js'), path.join(out, 'engines/quickjs.wasm'), ...files(path.join(out, '_framework'))]) : '' }, 'ignore')
+for (const f of files(made)) {
+  const to = path.join(out, path.relative(made, f))
+  if (fs.existsSync(to) && !fs.readFileSync(to).equals(fs.readFileSync(f))) stop(`both the site and the page have ${path.relative(made, f)}, and not the same`)
+}
+fs.cpSync(made, out, { recursive: true }); fs.rmSync(made, { recursive: true })
+// Pages of GitHub gives folders with a _ in front only when this file is there.
+fs.writeFileSync(path.join(out, '.nojekyll'), '')
+const all = files(out)
+console.log(`${out}: ${all.length} files, ${(all.reduce((n, f) => n + fs.statSync(f).size, 0) / 1e6).toFixed(1)} MB, for ${address}`)

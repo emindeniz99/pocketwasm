@@ -1,39 +1,24 @@
 // The page on which somebody changes the events of a small game: a form, what goes to the players, and the game itself, the sample Event demo built by Unity. The commands are those of EventDemo.cs, class Command.
+import { garden } from './garden.js'
+import { lines, size, told } from './wire.js'
+
 const at = id => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
 // What build.mjs put into the page: { script, values, pictures, colours, build }, all from the sample as it is in the repository now, and the names of the files that Unity made.
 const kit = JSON.parse(at('kit').textContent), values = structuredClone(kit.values)
 const NAMES = { coin: 'Coins', seed: 'Seeds', sprout: 'Sprouts', tulip: 'Tulips', sunflower: 'Sunflowers', grapes: 'Grapes', pumpkin: 'Pumpkins', tree: 'Apple trees' }, KINDS = Object.keys(NAMES)
 const SLICES = ['#e5484d', '#f7853b', '#e3ad0c', '#3fae5a', '#3b82f6', '#8b5cf6'] // of the wheel in the game
-const number = n => n.toLocaleString('en'), size = text => new TextEncoder().encode(text).length
+const number = n => n.toLocaleString('en')
 let player = 'new', tab = 'offer', script = kit.script
 
 // ---- the game
 
-let unity, next = 1
-const asked = new Map()
-
-/** Gives a command to the game, and its answer. While it loads all of them wait. */
-const ask = async command => {
-  try { await isReady } catch { return { ok: false, text: 'the game is not there' } }
-  return new Promise(then => { const id = next++; asked.set(id, then); unity.SendMessage('Event Demo', 'FromPage', JSON.stringify({ id, ...command })) })
-}
-
-// The game calls it through EventDemo.jslib.
-window.eventDemo = (kind, text) => {
-  if (kind === 'answer') { const answer = JSON.parse(text); asked.get(answer.id)?.(answer); asked.delete(answer.id) }
-  else if (kind === 'open') choose(text)
+const progress = document.querySelector('progress')
+const { ready: isReady, ask, timed } = garden(kit, at('unity-canvas'), '../game/', (kind, text) => {
+  if (kind === 'open') choose(text)
   else if (kind === 'print') report(text)
   else say(text, kind === 'error')
-}
-
-const isReady = new Promise((then, fail) => {
-  const { loader, data, framework, code, symbols, company, product, version } = kit.build, from = '../game/Build/'
-  const wrong = why => { document.querySelector('progress').remove(); at('loads').textContent = 'The game did not load.'; say(String(why), true); fail(why) }
-  document.head.append(make('script', { src: from + loader, onerror: () => wrong('A file is missing.'), onload: () => createUnityInstance(at('unity-canvas'), {
-    dataUrl: from + data, frameworkUrl: from + framework, ...code && { codeUrl: from + code }, ...symbols && { symbolsUrl: from + symbols }, streamingAssetsUrl: '../game/StreamingAssets', companyName: company, productName: product, productVersion: version,
-  }, part => { document.querySelector('progress').value = part }).then(instance => { unity = instance; document.querySelector('.loads').remove(); then() }, wrong) }))
-})
-isReady.catch(() => { })
+}, part => { progress.value = part })
+isReady.then(() => document.querySelector('.loads').remove(), why => { progress.remove(); at('loads').textContent = 'The game did not load.'; say(String(why), true) })
 
 function say(text, isError) {
   at('message').textContent = text; at('message').className = isError ? 'error' : ''
@@ -43,30 +28,9 @@ function say(text, isError) {
 
 let before = kit.values
 
-/** The values as the text that goes: a line for each part, the offer of this player in front of the other, and a mark on what is new. */
-function show() {
-  const find = (all, path) => path.reduce((one, key) => one?.[key], all)
-  const value = (...path) => { const now = find(values, path), text = JSON.stringify(now); return now === find(before, path) ? text : make('mark', { textContent: text }) }
-  // What does not break when the line does.
-  const unit = (...inside) => make('span', { className: 'unit' }, ...inside)
-  const fields = (end, ...path) => Object.keys(find(values, path)).filter(key => key !== 'prizes').map((key, i, all) => unit(`"${key}":`, value(...path, key), i < all.length - 1 ? ',' : end))
-  const list = (end, ...path) => find(values, path).map((one, i, all) => unit('[', ...one.flatMap((_, k) => [k ? ',' : '', value(...path, i, k)]), i < all.length - 1 ? '],' : ']' + end))
-  const line = (deep, isTheirs, ...inside) => make('div', { className: isTheirs ? 'theirs' : '', style: `--deep:${deep}` }, ...inside)
-  at('sent').replaceChildren(
-    line(0, true, '{"offers":{'), line(1, player === 'new', '"new":{', ...fields('},', 'offers', 'new')), line(1, player === 'big', '"big":{', ...fields('}},', 'offers', 'big')),
-    line(0, true, '"days":[', ...list('],', 'days')), line(0, true, '"missed":', value('missed'), ','),
-    line(0, true, '"wheel":{', ...fields(',', 'wheel')), line(1, true, '"prizes":[', ...list(']}}', 'wheel', 'prizes')))
-}
+const show = () => at('sent').replaceChildren(...lines(values, before, player))
 
 async function zipped(text) { return (await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()).byteLength }
-
-/** Until the player sees it: the game has done it, and the browser draws. */
-async function timed(command) {
-  const start = performance.now(), answer = await ask(command)
-  await new Promise(then => { requestAnimationFrame(then); setTimeout(then, 200) })
-  const took = performance.now() - start
-  return { ...answer, took }
-}
 
 let turn = 0
 /** Sends all values, and the game shows the window that belongs to this part of the form. */
@@ -76,8 +40,10 @@ async function send(name = tab) {
   at('bytes').textContent = number(size(code)); at('what').textContent = 'bytes'
   const answer = await timed({ do: 'values', name, code })
   if (mine !== turn) return
+  const what = told(sent, before)
+  if (what) at('told').textContent = `${what} ${number(size(code))} bytes went to the phone. The app is the same as before.`
   before = sent
-  at('took').replaceChildren('on the screen after ', make('b', { textContent: `${Math.max(1, Math.round(answer.took))} ms` }))
+  at('took').replaceChildren('on the screen after ', make('b', { textContent: `${answer.took} ms` }))
   if (answer.ok) say(''); else wrong(answer.text)
 }
 
@@ -156,7 +122,7 @@ at('players').addEventListener('input', async e => {
   player = e.target.value; at('over').hidden = true
   fill(); show(); report(player === 'new' ? 'The new player is there' : 'The big spender is there')
   const answer = await timed({ do: 'player', code: player, name: tab })
-  at('took').replaceChildren('the same bytes, another player'); if (!answer.ok) wrong(answer.text)
+  at('took').replaceChildren('the same bytes, another player'); at('told').textContent = 'Nothing new went to the phone. The script in the game chose another offer for this player out of the same bytes.'; if (!answer.ok) wrong(answer.text)
 })
 
 /** A part of the form. The game shows its window, or has done so already. */
@@ -180,7 +146,7 @@ at('many').onclick = async () => {
   const { ok, text, took } = await timed({ do: 'call', name: 'many', x: 1000 }), came = text.split(',').map(Number)
   if (!ok) return wrong(text)
   document.querySelectorAll('.came').forEach((one, i) => { one.textContent = `${came[i] / 10}%` })
-  at('proof').textContent = `1,000 spins in ${Math.round(took)} ms, in the script of the game. The same seed gives the same numbers each time.`
+  at('proof').textContent = `1,000 spins in ${took} ms, in the script of the game. The same seed gives the same numbers each time.`
 }
 
 // ---- the script. The editor of this page comes when somebody opens this part
@@ -204,7 +170,7 @@ async function change() {
   if (!answer.ok) return wrong(answer.text, ' The game goes on with the script from before.')
   editor?.mark([]); say('The game has your script.'); at('wrong').textContent = 'The game has it. A mistake or an endless loop does not stop the game: it goes on with the script from before.'; at('wrong').className = 'quiet'
   at('bytes').textContent = number(size(code)); at('what').textContent = `bytes, the script. ${number(await zipped(code))} of them zipped,`
-  at('took').replaceChildren('on the screen after ', make('b', { textContent: `${Math.round(answer.took)} ms` }))
+  at('took').replaceChildren('on the screen after ', make('b', { textContent: `${answer.took} ms` }))
 }
 
 at('made').addEventListener('toggle', async () => {

@@ -8,22 +8,21 @@
 <meta name="referrer" content="no-referrer">
 <title>Change a game that is already in the store</title>
 <meta name="description" content="A small game, and a form beside it. Change an offer, the daily rewards or a lucky wheel, and the game has it at once, without a new version of the app.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%23137a63'/%3E%3Cpath d='M6 4.5v7l5.5-3.5z' fill='%23fff'/%3E%3C/svg%3E">
+{{look}}
 <link rel="stylesheet" href="../editor/editor.css">
 <style>
+  /* The colours of the site, by the names that the editor of this page asks for. */
   :root {
-    color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; --code: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --page: light-dark(#f6f7f6, #131615); --card: light-dark(#fff, #1b1f1d); --soft: light-dark(#eef1ef, #252a28); --line: light-dark(#d9dedb, #343b38);
-    --text: light-dark(#1b211f, #e4e9e6); --quiet: light-dark(#59635f, #9ca8a3); --main: light-dark(#11705b, #62d3b4); --on: light-dark(#fff, #0c1714); --bad: light-dark(#b3261e, #ff9a8f);
-    --mark: light-dark(#ffe08a, #6b5510); --pick: light-dark(#fff, #414b47); --back: var(--card);
+    font: 16px/1.5 var(--look-words); --code: var(--look-code); --page: var(--look-page); --card: var(--look-card); --soft: var(--look-soft); --line: var(--look-line);
+    --text: var(--look-ink); --quiet: var(--look-text); --main: var(--look-leaf); --on: var(--look-on-leaf); --bad: var(--look-bad); --mark: light-dark(#ffe08a, #6b5510); --pick: light-dark(#fff, #414b47); --back: var(--card);
   }
   * { box-sizing: border-box; } [hidden] { display: none !important; }
   body { margin: 0 auto; padding: 1.1rem 1.5rem 3rem; max-width: 84rem; background: var(--page); color: var(--text); }
-  h1 { font-size: 1.7rem; line-height: 1.15; letter-spacing: -.015em; margin: .5rem 0 .35rem; text-wrap: balance; } h2 { font-size: 1rem; margin: 0; } p { margin: 0; }
+  h1 { font: var(--look-title-weight) 1.8rem/1.15 var(--look-title); letter-spacing: var(--look-title-gap); margin: .9rem 0 .35rem; text-wrap: balance; } h2 { font-size: 1rem; margin: 0; } p { margin: 0; }
   a { color: var(--main); text-underline-offset: .15em; } .quiet { color: var(--quiet); font-size: .9rem; }
-  header { margin-bottom: 1.1rem; } nav { display: flex; flex-wrap: wrap; gap: .2rem 1.1rem; font-size: .9rem; }
+  header { margin-bottom: 1.1rem; }
   main { display: grid; grid-template-columns: minmax(20rem, 25rem) minmax(15rem, 1fr) auto; grid-template-rows: auto 1fr; gap: 1.1rem; align-items: start; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+  .card { background: var(--card); border: 1px solid var(--line); border-top: 3px solid var(--main); border-radius: 12px; min-width: 0; }
   button, select, input { font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: .4rem .7rem; }
   button { cursor: pointer; } button:hover { border-color: var(--main); } button:disabled { opacity: .5; cursor: default; }
   :focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
@@ -52,6 +51,7 @@
   /* What goes to the players. */
   #wire { display: grid; gap: .8rem; padding: 1rem; } #sent { margin: 0; padding: .7rem .8rem; background: var(--soft); border-radius: 8px; font: 12.5px/1.65 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; color: var(--quiet); } #sent div { padding-left: calc(var(--deep) * 2ch + 2ch); text-indent: -2ch; } .unit { display: inline-block; text-indent: 0; max-width: 100%; }
   #sent .theirs { color: var(--text); } #sent mark { background: var(--mark); color: inherit; border-radius: 3px; padding: .05em .15em; margin: 0 -.15em; }
+  #told { font-size: 1.05rem; font-weight: 600; }
   #facts { display: flex; flex-wrap: wrap; gap: .1rem 1.4rem; } #facts b { font-size: 1.15rem; font-variant-numeric: tabular-nums; } .same { font-weight: 600; color: var(--main); }
   #said { list-style: none; margin: 0; padding: 0; font-size: .9rem; min-height: 1.4rem; } #said li { padding: .15rem 0; } #said li + li { color: var(--quiet); } #said:empty::before { content: 'Buy, take or spin in the game, and it says so here.'; color: var(--quiet); }
 
@@ -70,7 +70,7 @@
   @media (max-width: 48rem) {
     body { padding: .7rem .8rem 2rem; } h1 { font-size: 1.3rem; margin: .3rem 0 .2rem; } header { margin-bottom: .6rem; } header p { font-size: .93rem; line-height: 1.4; }
     main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: .8rem; } main > * { grid-column: 1 !important; grid-row: auto !important; }
-    header nav { display: none; } .below button { grid-column: 2; padding: .4rem .6rem; font-size: .85rem; } #message { grid-column: 1; font-size: .85rem; line-height: 1.35; } #message:not(:empty) + .quiet, #wrong.error { display: none; } #players { order: 2; }
+    .look-head nav { display: none; } .below button { grid-column: 2; padding: .4rem .6rem; font-size: .85rem; } #message { grid-column: 1; font-size: .85rem; line-height: 1.35; } #message:not(:empty) + .quiet, #wrong.error { display: none; } #players { order: 2; }
     #play { order: -1; top: 0; z-index: 5; width: auto; margin: 0 -.8rem; padding: 0 .8rem .45rem; background: var(--page); gap: .3rem; justify-items: stretch; transform: translateY(var(--down, 0)); --high: clamp(11rem, calc(var(--seen, 100svh) * .47), 26rem); }
     .screen { border-radius: 12px; box-shadow: none; } .writes #play { position: static; transform: none; }
     #form { padding: .8rem; gap: .8rem; } #form :is(input, select) { font-size: 16px; } #script { height: 24rem; } :is(#form, #made) :is(input, select, button, label) { scroll-margin-top: calc(var(--high) + 4rem); }
@@ -82,8 +82,8 @@
 <script type="module" src="../editor/events.js"></script>
 </head>
 <body>
+{{top}}
 <header>
-  <nav aria-label="PocketWasm"><a href="../index.html">Try PocketWasm</a><a href="../game/index.html">Games made of scripts</a><a href="https://github.com/emindeniz99/pocketwasm">The code on GitHub</a></nav>
   <h1>Change a game that is already in the store</h1>
   <p>Players have this one on their phones. Pull the price, and they see the new one at once, without a new version of the app.</p>
 </header>
@@ -114,6 +114,7 @@
   </section>
 
   <section id="wire" class="card" aria-label="What goes to the players">
+    <p id="told" role="status">Pull the price: then it says here what went to the phone.</p>
     <div><h2>What goes to the players</h2><p class="quiet">All players get the same. The script in the game chooses who sees what.</p></div>
     <pre id="sent"></pre>
     <div id="facts"><span><b id="bytes"></b> <span id="what">bytes</span></span><span id="took" role="status"></span></div>
@@ -137,6 +138,6 @@
     </div>
   </details>
 </main>
-<footer class="quiet"><a href="../index.html">Try PocketWasm</a> · <a href="../game/index.html">Games made of scripts</a> · <a href="https://github.com/emindeniz99/pocketwasm">The code on GitHub</a><br>All of it runs in your browser, and nothing that you write goes to a server. MIT licence. <a href="../licences.txt">Licences of all parts</a></footer>
+<footer class="quiet"><a href="{{page}}">Write a script</a> · <a href="../game/index.html">Games made of scripts</a> · <a href="https://github.com/emindeniz99/pocketwasm">The code on GitHub</a><br>All of it runs in your browser, and nothing that you write goes to a server. MIT licence. <a href="../licences.txt">Licences of all parts</a></footer>
 </body>
 </html>

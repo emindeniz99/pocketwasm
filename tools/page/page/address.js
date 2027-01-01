@@ -9,7 +9,7 @@ async function all(reader) {
   return new Uint8Array(await new Blob(parts).arrayBuffer())
 }
 
-async function toAddress(name, text) {
+export async function toAddress(name, text) {
   const bytes = await all(through(new CompressionStream('deflate-raw'), new TextEncoder().encode(text)))
   return `#${name}=` + btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }

@@ -1,1 +1,116 @@
-<html lang="en"><head><title>x</title></head><body>front</body></html>
+---
+// The front page. It only puts parts together: the words are in src/words.mjs, the drawings in src/art.mjs, the look in public/look/look.css and src/front.css, and what moves in src/parts. Another design changes this file and front.css, and keeps the data- names that the parts look for.
+import { createHash } from 'node:crypto'
+import '../front.css'
+import w from '../words.json'
+import { bed, cloud, colours, hills, logo, mascot, meadow, steps } from '../art.mjs'
+import { address, base, isTrial } from '../../where.mjs'
+
+// What site/build.mjs knows of the files beside this page: how large the game and the engine are, zipped, and the address of the server. Without the game the picture stays.
+const { GAME_SIZE: game, ENGINE_SIZE: engine, SERVER: server = '' } = process.env
+const code = 'https://github.com/emindeniz99/pocketwasm', issues = code + '/issues', to = (link: string) => /^(https:|#)/.test(link) ? link : base + link, offer = w.live.values.offers.new
+// The page with scripts was here once, and an address that somebody shared has the script behind its #.
+const old = `if (/^#[\\w.-]+=/.test(location.hash)) location.replace('${base}play/' + location.hash)`, hash = createHash('sha256').update(old).digest('base64')
+const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-${hash}'; connect-src 'self' ${server}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'`
+const title = 'PocketWasm: change your Unity game without an app update'
+---
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content={policy}>
+  <meta name="referrer" content="no-referrer">
+  <script is:inline set:html={old} />
+  <title>{title}</title>
+  <meta name="description" content={w.lead}>
+  <link rel="canonical" href={address}>
+  {isTrial && <meta name="robots" content="noindex">}
+  <meta property="og:title" content={title}><meta property="og:description" content={w.lead}><meta property="og:type" content="website"><meta property="og:url" content={address}><meta property="og:image" content={address + 'pictures/share.png'}><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content={w.title}><meta name="twitter:card" content="summary_large_image">
+  <link rel="alternate" type="text/markdown" href={address + 'llms.txt'} title="For AI agents">
+  <link rel="sitemap" href={base + 'sitemap-index.xml'}>
+  <link rel="icon" href={base + 'look/logo.svg'}>
+  <link rel="preload" as="font" type="font/woff2" crossorigin href={base + 'look/fonts/lilita-one.woff2'}><link rel="preload" as="font" type="font/woff2" crossorigin href={base + 'look/fonts/inter.woff2'}>
+  <link rel="stylesheet" href={base + 'look/look.css'}><link rel="stylesheet" href={base + 'look/head.css'}>
+</head>
+<body>
+<a class="skip" href="#main">To the content</a>
+<Fragment set:html={colours} />
+<div class="top">
+  <div class="sun"></div><Fragment set:html={cloud(190, 'left:47%;top:6rem') + cloud(140, 'right:-2rem;top:20rem') + hills} />
+  <div class="in">
+    <header class="look-head"><a class="look-name" href={base}><Fragment set:html={logo(40)} />PocketWasm</a><nav aria-label="PocketWasm"><a href="#events">Events</a><a href="#games">Games</a><a href="#code">Code</a><a href={base + 'docs/'}>Guides</a><a href={code}>GitHub</a></nav></header>
+    <main id="main" class="first">
+      <div class="say"><h1>{w.title}</h1><p>{w.lead}</p><div class="acts"><a class="button" href={base + 'events/index.html'}>See it work</a><a class="button plain" href="#install">Install in Unity</a><small>{w.note}</small></div></div>
+      <div class="card form"><h3>Pull the price</h3>
+        <div class="field"><span id="price">Price, in coins of the game</span><div class="pull"><input type="range" data-live="price" aria-labelledby="price" min="0" max="240" value={offer.price}><input type="number" data-live="price" aria-labelledby="price" min="0" max="100000" required value={offer.price}></div></div>
+        <label class="field"><span>Title</span><input type="text" data-live="title" maxlength="40" required value={offer.title}></label>
+      </div>
+      <div class="card sent"><h3>What your server sends</h3><div class="code" data-live="sent" set:html={w.live.sent} /><p><span data-live="bytes">{w.live.bytes}</span> bytes<span data-live="took"></span>. <b>The app did not change.</b></p></div>
+      <div class="stage" data-live="stage" data-game={game ? base + 'events/game/index.html' : undefined}>
+        <img src={base + 'pictures/offer.webp'} width="688" height="1223" alt={`The game shows the offer “${offer.title}”: three tulips for ${offer.price} coins`} fetchpriority="high">
+        <div class="over">{game && <button class="button" data-live="play" hidden>Play it here, {game}</button>}<span data-live="state" role="status"></span></div>
+      </div>
+      <script type="application/json" data-live="values" is:inline set:html={JSON.stringify(w.live.values).replaceAll('<', '\\u003c')} />
+    </main>
+    <div class="beds" set:html={['tulip', 'sprout', 'sunflower', 'tree', 'pumpkin', 'gold'].map(name => bed(name, 140)).join('')} />
+  </div>
+</div>
+
+<ul class="in facts">{w.facts.map(([head, text]) => <li><h3>{head}</h3><p>{text}</p></li>)}</ul>
+
+<section class="in"><h2>{w.how.title}</h2><ol class="three" style="margin-top:1.8rem">{w.how.steps.map(([head, text], i) => <li><Fragment set:html={steps[i]} /><h3>{i + 1}. {head}</h3><p>{text}</p></li>)}</ol></section>
+
+<section class="in" id="events">
+  <div class="head"><span class="who">{w.events.who}</span><h2>{w.events.title}</h2><p>{w.events.lead}</p></div>
+  <ul class="four">{w.events.list.map(([name, head, text, alt]) => <li><img src={`${base}pictures/${name}.webp`} width="748" height="817" loading="lazy" alt={alt}><h3>{head}</h3><p>{text}</p></li>)}</ul>
+  <ul class="notes">{w.events.notes.map(([head, text]) => <li><h3>{head}</h3><p>{text}</p></li>)}</ul>
+  <div class="acts"><a class="link" href={to(w.events.go[1])}>{w.events.go[0]}</a></div>
+</section>
+
+<section class="in"><h2>{w.today.title}</h2>
+  <table><thead><tr><td></td>{w.today.ways.map(([way]) => <th scope="col">{way}</th>)}</tr></thead><tbody>{w.today.rows.map((row, i) => <tr><th scope="row">{row}</th>{w.today.ways.map(way => <td data-way={way[0]}>{way[i + 1]}</td>)}</tr>)}</tbody></table><p>{w.today.note}</p>
+</section>
+
+<section class="in" id="games">
+  <div class="head"><span class="who">{w.games.who}</span><h2>{w.games.title}</h2><p>{w.games.lead}</p></div>
+  <div class="play" data-film="box" data-cues={JSON.stringify([[0, w.games.was], [2.2, '2.'], [2.31, '2'], [2.42, ' '], [2.53, '2'], [2.64, '25']])}>
+    <div class="card"><h3>{w.games.file}</h3><pre class="code" set:html={w.games.code.replace('<mark>', '<mark data-film="says">')} /><p data-film="note"><strong class="same">The game has your script.</strong> It was {w.games.was} a moment ago.</p></div>
+    <div class="film"><video src={base + 'pictures/arena.mp4'} poster={base + 'pictures/arena.webp'} width="404" height="652" muted loop playsinline controls preload="none" aria-label="The hero of the game shoots 2.5 times a second, then 25 times"></video><button data-film="button" hidden>Pause</button></div>
+  </div>
+  <ul class="four tiles">{w.games.list.map(([name, head, alt]) => <li><img src={`${base}pictures/${name}.webp`} width="524" height="479" loading="lazy" alt={alt}><h3>{head}</h3></li>)}</ul>
+  <div class="acts"><a class="button" href={base + w.games.go[1] + 'index.html'}>{w.games.go[0]}</a></div>
+</section>
+
+<div class="soft"><section class="in" id="code">
+  <div class="head"><span class="who">{w.code.who}</span><h2>{w.code.title}</h2><p>{w.code.lead}</p></div>
+  <div class="pair">
+    <div class="card"><h3>Your game, in C#</h3><pre class="code" set:html={w.code.shop} /><h3>Your script, in JavaScript</h3><pre class="code" set:html={w.code.buy} /></div>
+    <div class="card" id="install"><h3>Install it</h3><pre class="code">{w.code.install}</pre><p>{w.code.need}</p><div class="acts"><a class="link" href={to(w.code.go[1])}>{w.code.go[0]}</a></div></div>
+  </div>
+</section></div>
+
+<section class="in" id="write">
+  <div class="head"><span class="who">{w.write.who}</span><h2>{w.write.title}</h2><p>{w.write.lead} {server && w.write.compare}</p></div>
+  <div class="pair" data-try="box" data-files={base} data-play={base + 'play/index.html'} data-server={server} data-size={engine}>
+    <div><textarea class="code" data-try="script" readonly spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your script, in JavaScript" set:text={w.write.script} /><div class="acts">{engine && <button class="button" data-try="run" hidden>Run</button>}{engine && server && <button class="button plain" data-try="too" hidden>Run it on a server too</button>}<a class="link" data-try="larger" href={base + 'play/index.html'}>Open it in the large editor</a></div></div>
+    <div class="card"><h3>The engine says</h3><div class="out"><div><span>{server ? 'In your browser' : ''}</span><ul data-try="here" aria-live="polite"><li class="prints">{w.write.says[0]}</li><li class="result">{w.write.says[1]}</li></ul></div>{server && <div><span>On a server of Cloudflare</span><ul data-try="there" aria-live="polite"></ul></div>}</div><p data-try="state" role="status"></p><p>{server ? w.write.except : w.write.stays}</p></div>
+  </div>
+</section>
+
+<section class="in"><h2>{w.ask.title}</h2><ul class="rows">{w.ask.list.map(([head, text, but, [name, link]]) => <li><h3>{head}</h3><div><p>{text}</p><p>{but}</p></div><a class="link" href={to(link as string)}>{name}</a></li>)}</ul></section>
+
+<section class="in fit"><h2>{w.fit.title}</h2><div class="card"><h3>Yes</h3><ul>{w.fit.yes.map(one => <li>{one}</li>)}</ul></div><div class="card no"><h3>No</h3><ul>{w.fit.no.map(one => <li>{one}</li>)}</ul></div></section>
+
+<section class="in made"><Fragment set:html={mascot(120)} /><div><h2>{w.made.title}</h2><p>{w.made.text}</p></div></section>
+
+<section class="in more"><h2>{w.more.title}</h2><ul>{w.more.list.map(([name, link]) => <li><a class="link" href={to(link)}>{name}</a></li>)}</ul><p class="help">Need help? <a class="link" href={issues}>Ask on GitHub Issues</a></p></section>
+
+<footer><div class="in"><a class="look-name" href={base} translate="no" style="text-decoration:none"><Fragment set:html={logo(34)} />PocketWasm</a><a href={base + 'docs/'}>All guides</a><a href={base + 'docs/for-agents/'}>For AI agents</a><a href={code + '/blob/main/LICENSE'}>MIT licence</a><a href={base + 'licences.txt'}>Licences of all parts</a></div></footer>
+<script>
+  import '../parts/live.js'
+  import '../parts/film.js'
+</script>
+{engine && <script>import '../parts/try.js'</script>}
+</body>
+</html>

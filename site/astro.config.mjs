@@ -6,6 +6,8 @@ import { base, isTrial, origin } from './where.mjs'
 const meta = (name, content, attribute = 'property') => ({ tag: 'meta', attrs: { [attribute]: name, content } })
 export default defineConfig({
   site: origin, base, trailingSlash: 'always', outDir: process.env.OUT ?? 'dist',
+  // The policy of the front page allows no script in its text but one that it names.
+  vite: { build: { assetsInlineLimit: 0 }, server: { fs: { allow: ['..'] } } },
   // The pictures have their size already.
   image: { service: passthroughImageService() },
   integrations: [starlight({
