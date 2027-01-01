@@ -12,3 +12,15 @@ updates:
         patterns: ["*"]
     commit-message:
       prefix: "chore(ci)"
+  # The packages of the page, the tools and the example for a server, all in one request.
+  - package-ecosystem: npm
+    directories: [/tools/page, /tools/scripts, /tools/scripts/panel, /samples/server/worker]
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      packages:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(deps)"

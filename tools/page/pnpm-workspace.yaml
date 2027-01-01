@@ -2,3 +2,7 @@
 minimumReleaseAge: 10080
 minimumReleaseAgeIgnoreMissingTime: false
 trustPolicy: no-downgrade
+
+# monaco-editor names one with known faults. This is for the lock file alone: the editor carries a copy of its own, 3.4.17, and runs that. The faults are in the option SAFE_FOR_TEMPLATES, which it sets nowhere (looked up in 2027-01). A new monaco-editor: look again, and take this out.
+overrides:
+  dompurify: ^3.5.0
