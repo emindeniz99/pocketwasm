@@ -1,7 +1,7 @@
 # WebAssembly in Unity
 
 Runs `.wasm` modules in a Unity game, in C# only: with Mono and IL2CPP, on phones too. A plugin in C or Rust, a script engine, or rules of the shop can come as a file, also after the game is in the store: read [what the stores say to that](../docs/app-stores.md) first. A module reaches its
-own memory and the functions that you give it, nothing else. For Unity 2022.3 and 6000.0 and later.
+own memory and the functions that you give it, nothing else. For the latest version of each line: Unity 2021.3, 2022.3, 6000.0 and later.
 
 It interprets, so it is for events, rules and small work in a frame, not for heavy work in each frame.
 
@@ -115,4 +115,4 @@ A C# function may give its result later, such as after a download. It says so wi
 ## What was tried
 
 `unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with each part in and out, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
-own linker and il2cpp at all four stripping levels. In a real editor, 6000.3 and 2022.3, the first steps of these pages, the scripts and all five samples [ran in a new project](../docs/research/2026-12-28-a-new-project-in-the-real-editor.md), and an app of it on an Android phone. The [whole trial](../docs/research/2026-12-28-the-last-run-on-two-devices.md), with the five events of the panel, ran on an Android phone, an iPad and in part on an iPhone. **Not tried in a real editor:** what a hand does there with a mouse, such as pulling a file onto a field. [MAC.md](MAC.md) has the steps.
+own linker and il2cpp at all four stripping levels. In a real editor, 6000.3 and 2022.3, the first steps of these pages, the scripts and all five samples [ran in a new project](../docs/research/2026-12-28-a-new-project-in-the-real-editor.md), and an app of it on an Android phone. With 2021.3 they ran in the editor, and the whole trial on an Android phone ([what was run](../docs/decisions.md)). The [whole trial](../docs/research/2026-12-28-the-last-run-on-two-devices.md), with the five events of the panel, ran on an Android phone, an iPad and in part on an iPhone. **Not tried in a real editor:** what a hand does there with a mouse, such as pulling a file onto a field. [MAC.md](MAC.md) has the steps.

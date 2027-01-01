@@ -20,7 +20,7 @@
 
 ## Install it in Unity
 
-For Unity 2022.3, or 6000.0 and later. There is no release yet, so you need [Node](https://nodejs.org) 18 or later. Close Unity, and write the path of your project in place of `MyGame`:
+For the latest version of each line: Unity 2021.3, 2022.3, 6000.0 and later. There is no release yet, so you need [Node](https://nodejs.org) 18 or later. Close Unity, and write the path of your project in place of `MyGame`:
 
 ```sh
 git clone https://github.com/emindeniz99/pocketwasm

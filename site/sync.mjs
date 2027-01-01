@@ -103,7 +103,7 @@ const index = () => ['---', 'title: Guides', 'description: All guides of PocketW
 /** What agents read first: https://llmstxt.org. */
 function llms() {
   const agents = guides.find(g => g.slug === 'for-agents'), line = g => `- [${g.title}](${address}docs/${g.slug}.md): ${g.about}`
-  return ['# PocketWasm', '', `> ${words.top.lead}`, '', `An engine for WebAssembly in safe C#, for Unity 2022.3, or 6000.0 and later, and for .NET. MIT licence. There is no release yet: one installs it from ${github.slice(0, -1)}.`, '',
+  return ['# PocketWasm', '', `> ${words.top.lead}`, '', `An engine for WebAssembly in safe C#, for Unity in the latest version of each line, 2021.3, 2022.3, 6000.0 and later, and for .NET. MIT licence. There is no release yet: one installs it from ${github.slice(0, -1)}.`, '',
     '## Read this first', '', line(agents), '', ...groups.flatMap(g => [`## ${g.label}`, '', ...g.guides.filter(one => one !== agents).map(line), '']),
     '## Optional', '', `- [All guides in one file](${address}llms-full.txt)`, `- [Decisions](${github}blob/main/docs/decisions.md): what is settled in the engine, and why`, `- [How the core works](${github}blob/main/docs/how-it-works.md)`, `- [Issues](${github}issues): the only place for questions`, ''].join('\n')
 }

@@ -25,7 +25,7 @@ SERIAL=... unity/Trial/run.sh android ~/wasm-trial/engines ~/wasm-trial/moto-eng
 
 Without those tools, make the project on another computer and copy the folder. Nothing of Unity is in it.
 
-**2. Start.** With Unity 2022.3 or 6000.0 and later. The first time it also builds the app.
+**2. Start.** With the latest version of each line: Unity 2021.3, 2022.3, 6000.0 and later. The first time it also builds the app.
 
 ```sh
 export UNITY=/Applications/Unity/Hub/Editor/6000.3.27f2/Unity.app/Contents/MacOS/Unity
