@@ -48,6 +48,8 @@ Ideas to talk over first, and nothing is decided:
 - **The texts:** shorter, so that somebody knows after ten seconds what it is for.
 - **The page of the events:** clearer what one changes, and what then happens in the game.
 - **The guides** find their place in the menu by themselves, and the reports of research get a part of their own.
+- **Two lists on a server with a switch,** `all.json` for events and `live.json` for plugins, could be one. Scripts as text come into `live.json` first, for they have no switch today.
+- **The page of the events in Safari:** after *Full screen* and *Close* the strip behind the clock is a little darker until one scrolls.
 
 The page itself is plain files, on GitHub Pages at first.
 
