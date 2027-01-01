@@ -1,0 +1,148 @@
+// node test.mjs FOLDER [PICTURES]: the whole website that build.mjs made, in Chromium by Playwright, or BROWSER=firefox or webkit where they are installed. PICTURES: a folder for pictures of it.
+// links.mjs looks through the files without a browser; ../tools/page/test.mjs and test-events.mjs play the pages play/, game/ and events/ in full. This one visits all pages, and plays what the front page has.
+import fs from 'node:fs'
+import http from 'node:http'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { gzipSync } from 'node:zlib'
+import { toAddress } from '../tools/page/page/address.js'
+import { guides } from './guides.mjs'
+import { base } from './where.mjs'
+
+const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], words = JSON.parse(fs.readFileSync(new URL('src/words.json', import.meta.url), 'utf8'))
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.gif': 'image/gif', '.mp4': 'video/mp4', '.woff2': 'font/woff2', '.md': 'text/markdown', '.txt': 'text/plain', '.xml': 'text/xml' }
+const server = http.createServer((q, r) => {
+  const name = decodeURIComponent(q.url.split('?')[0]); let file = name.startsWith(base) ? path.join(root, path.normalize('/' + name.slice(base.length))) : ''
+  if (file && fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html')
+  if (!file || !fs.existsSync(file)) return r.writeHead(404).end()
+  const all = fs.readFileSync(file), [, from, to] = /bytes=(\d+)-(\d*)/.exec(q.headers.range) ?? []
+  if (from === undefined) return r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream', 'content-length': all.length, 'accept-ranges': 'bytes' }).end(all)
+  const part = all.subarray(+from, to ? +to + 1 : undefined); r.writeHead(206, { 'content-type': types[path.extname(file)], 'content-length': part.length, 'content-range': `bytes ${from}-${+from + part.length - 1}/${all.length}` }).end(part)
+})
+await new Promise(yes => server.listen(0, '127.0.0.1', yes))
+const site = `http://127.0.0.1:${server.address().port}`, home = site + base, outside = [], errors = []
+const browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {})
+const worker = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/data-server="([^"]*)"/)?.[1], hasGame = fs.existsSync(path.join(root, 'events/game/index.html')), hasEngine = fs.existsSync(path.join(root, 'engine.js'))
+const open = async (address, options = {}, before) => {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
+  context.on('request', r => { if (!r.url().startsWith(home) && !/^(blob|data):/.test(r.url()) && !(worker && r.url().startsWith(worker))) outside.push(r.url()) })
+  page.on('pageerror', e => errors.push(`${address}: ${e}`)); page.on('console', m => { if (m.type() === 'error') errors.push(`${address}: ${m.text()}`) })
+  page.setDefaultTimeout(30000); await before?.(page); await page.goto(home + address); return page
+}
+let right = 0, wrong = 0
+const is = (what, good, got) => { if (good) right++; else { wrong++; console.log(`WRONG ${what}: ${String(got).slice(0, 600)}`) } }
+const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, ...kind === 'firefox' ? {} : { isMobile: true } }, live = name => `[data-live="${name}"]`, plays = page => page.waitForSelector(`${live('stage')}[data-state=plays]`, { timeout: 120000 })
+const wide = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+
+/** Words that are too weak on what is behind them, below 4.5 to 1, or 3 for large ones. A picture or a fade behind them is left out, for nobody can say one colour of it. */
+const weak = page => page.evaluate(() => {
+  const pen = document.createElement('canvas').getContext('2d', { willReadFrequently: true })
+  const colour = css => { pen.clearRect(0, 0, 1, 1); pen.fillStyle = css; pen.fillRect(0, 0, 1, 1); const [r, g, b, a] = pen.getImageData(0, 0, 1, 1).data; return [r, g, b, a / 255] }
+  const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] + b[i] * (1 - a[3])).concat(1), light = c => [0.2126, 0.7152, 0.0722].reduce((n, w, i) => { const v = c[i] / 255; return n + w * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) }, 0)
+  const found = new Set(), walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let t; (t = walk.nextNode());) {
+    const e = t.parentElement
+    if (!t.data.trim() || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || e.closest('svg, script, style, [aria-disabled], [disabled], .sr-only, .skip')) continue
+    const style = getComputedStyle(e); let back = null, isPicture = false
+    for (let up = e, layers = []; up; up = up.parentElement) { const s = getComputedStyle(up); if (s.backgroundImage !== 'none') { isPicture = true; break } const c = colour(s.backgroundColor); if (c[3]) layers.push(c); if (c[3] === 1 || !up.parentElement) { back = layers.reduceRight((below, one) => over(one, below), [255, 255, 255, 1]); break } }
+    if (isPicture) continue
+    const [a, b] = [light(over(colour(style.color), back)), light(back)].sort((x, y) => y - x), is = (a + .05) / (b + .05), large = parseFloat(style.fontSize) >= 24 || parseFloat(style.fontSize) >= 18.6 && style.fontWeight >= 700
+    if (is < (large ? 3 : 4.5) - .02) found.add(`${is.toFixed(1)} “${t.data.trim().slice(0, 30)}”`)
+  }
+  return [...found].slice(0, 8)
+})
+
+{ // Each page once, on a phone of 360 points and on a computer, light and dark.
+  const all = ['', 'docs/', ...guides.map(g => `docs/${g.slug}/`), '404.html'], small = await open('', { ...phone, viewport: { width: 360, height: 740 } }), large = await open('', { reducedMotion: 'reduce' })
+  for (const [i, one] of all.entries()) {
+    await small.goto(home + one); await large.goto(home + one)
+    is(`${one || 'the front page'} is no wider than a phone of 360`, await wide(small) <= 0, await wide(small)); is(`${one || 'the front page'} is no wider than the screen`, await wide(large) <= 0, await wide(large))
+    is(`${one || 'the front page'} has one title`, await large.locator('h1').count() === 1, await large.locator('h1').count())
+    // All are made in the same way, so some are enough for the colours.
+    if (i % 8 && i > 2) continue
+    for (const colorScheme of ['light', 'dark']) { await large.emulateMedia({ colorScheme, reducedMotion: 'reduce' }); await large.reload(); const all = await weak(large); is(`${one || 'the front page'}, ${colorScheme}: letters are strong enough`, !all.length, all.join(', ')) }
+  }
+  for (const one of ['play/index.html', 'events/index.html', 'game/index.html'].filter(f => fs.existsSync(path.join(root, f)))) for (const colorScheme of ['light', 'dark']) { const page = await open(one, { colorScheme }); await page.waitForTimeout(800); const all = await weak(page); is(`${one}, ${colorScheme}: letters are strong enough`, !all.length, all.join(', ')); is(`${one} has the way home`, await page.locator(`.look-head a.look-name`).evaluate(a => a.pathname) === base, await page.locator('.look-head a').first().getAttribute('href')); await page.context().close() }
+  await small.context().close(); await large.context().close()
+}
+
+{ // The front page on a computer. What a first visit loads, as a server sends it that zips; the game and what comes with it is not in it.
+  const got = new Map(), count = page => page.on('response', async r => { const url = r.url(); if (url.startsWith(home) && r.ok()) got.set(url.slice(home.length) || 'index.html', r.request().resourceType()) })
+  const size = names => names.reduce((n, f) => { const all = fs.readFileSync(path.join(root, f)); return n + (/\.(woff2|webp|mp4)$/.test(f) ? all.length : gzipSync(all).length) }, 0) / 1000, isGame = f => /^(events\/game|game|editor)\//.test(f)
+  const still = await open('', { reducedMotion: 'reduce' }, count); await still.waitForLoadState('networkidle'); const first = [...got.keys()].filter(f => !isGame(f)), at = size(first)
+  is('the game waits when somebody wants things to stand still', ![...got.keys()].some(isGame) && await still.isVisible(live('play')) === hasGame, [...got.keys()].filter(isGame)); is('and so does the film', await still.evaluate(() => document.querySelector('video').paused) && !got.has('pictures/arena.mp4'), 'it plays')
+  for (let y = 0; y < 9000; y += 500) { await still.mouse.wheel(0, 500); await still.waitForTimeout(40) } await still.waitForLoadState('networkidle')
+  const whole = size([...got.keys()].filter(f => !isGame(f))); console.log(`a first visit of the front page: ${Math.round(at)} KB in ${first.length} files, and ${Math.round(whole)} KB when somebody has seen all of it, without the game and the film of ${Math.round(size(['pictures/arena.mp4']))} KB`)
+  is('it is below 400 KB', whole + size(['pictures/arena.mp4']) < 400, whole); await still.context().close()
+}
+
+{ // Its words are there without a script, and so is the way to all of it.
+  const bare = await open('', { javaScriptEnabled: false }), text = await bare.innerText('body')
+  for (const one of [words.title, words.lead, words.events.title, words.games.title, words.code.title, words.numbers.core, words.numbers.tests, words.ask.list[0][1], 'Ask on GitHub Issues', 'For AI agents', words.write.says[0]]) is(`without JavaScript: “${one.slice(0, 40)}”`, text.includes(one), 'not there')
+  is('without JavaScript no button that does nothing', await bare.evaluate(() => [...document.querySelectorAll('button')].every(b => !b.checkVisibility())), await bare.locator('button:visible').allInnerTexts()); await bare.context().close()
+}
+
+{ // An address that somebody shared when the page with scripts was the first one.
+  const script = 'console.log("from an old address")', page = await open(await toAddress('js', script)); await page.waitForURL('**/play/**')
+  await page.waitForFunction(() => document.getElementById('shared')?.textContent); is('an old address with a script goes to play/, and has it', (await page.innerText('#shared')).startsWith('Somebody') && (await page.innerText('#script .cm-content')).trim() === script, await page.innerText('#script')); await page.context().close()
+  const near = await open('#games'); is('a place in the page is no script', near.url() === home + '#games', near.url()); await near.context().close()
+}
+
+const page = await open(''), look = async () => page.locator(live('stage')).screenshot()
+{ // By the keyboard.
+  await page.keyboard.press('Tab'); is('the first key leads past the head', await page.evaluate(() => document.activeElement.className) === 'skip', await page.evaluate(() => document.activeElement.outerHTML.slice(0, 200))); is('and one sees where one is', await page.evaluate(() => getComputedStyle(document.activeElement).outlineStyle) === 'solid', 'no line')
+  const seen = []; for (let i = 0; i < 60; i++) { await page.keyboard.press('Tab'); seen.push(await page.evaluate(() => document.activeElement.dataset?.live ?? document.activeElement.dataset?.try ?? '')) }
+  for (const one of ['price', 'title', ...hasEngine ? ['script', 'run'] : []]) is(`a key comes to ${one}`, seen.includes(one), seen.filter(Boolean).join()); await page.evaluate(() => scrollTo(0, 0))
+}
+if (hasGame) { // The game and the form.
+  await plays(page); await page.waitForTimeout(600); const before = await look()
+  await page.focus(`input[type=range]${live('price')}`); for (let i = 0; i < 20; i++) await page.keyboard.press('ArrowRight')
+  is('both fields have the new price', await page.inputValue(`input[type=number]${live('price')}`) === '80', await page.inputValue(`input[type=number]${live('price')}`)); is('the message has it with a mark', (await page.locator(`${live('sent')} mark`).allTextContents()).join() === '80', await page.locator(`${live('sent')} mark`).allTextContents())
+  await page.waitForFunction(() => / ms$/.test(document.querySelector('[data-live=took]').textContent)); await page.waitForTimeout(400); const after = await look(); is('and the game shows something else', !before.equals(after), 'the same picture')
+  const asked = await page.evaluate(() => new Promise(then => { const g = document.querySelector('iframe').contentWindow.game, real = g.timed; g.timed = c => { then(c); return real(c) }; const t = document.querySelector('[data-live=title]'); t.value = 'Snow "melts" <b>'; t.dispatchEvent(new Event('input')) }))
+  is('a title goes as it is', JSON.parse(asked.code).offers.new.title === 'Snow "melts" <b>' && JSON.parse(asked.code).offers.new.price === 80, asked.code); is('the size is that of the message', await page.innerText(live('bytes')) === String(Buffer.byteLength(asked.code)), await page.innerText(live('bytes'))); await page.waitForTimeout(500); is('the game shows it', !after.equals(await look()), 'the same picture')
+  await page.fill(`input[type=number]${live('price')}`, ''); is('no price is no change', JSON.parse(asked.code).offers.new.price === 80 && (await page.innerText(live('sent'))).includes('"price":80'), await page.innerText(live('sent')))
+  const { x, y, width, height } = await page.locator(live('stage')).boundingBox(); await page.mouse.move(x + width / 2, y + height / 2); await page.mouse.wheel(0, 300); await page.waitForTimeout(500); is('the wheel moves the page also above the game', await page.evaluate(() => scrollY) > 100, await page.evaluate(() => scrollY))
+}
+{ // The film.
+  const film = page.locator('video'), paused = () => film.evaluate(v => v.paused); await film.scrollIntoViewIfNeeded(); await page.waitForFunction(() => !document.querySelector('video').paused && document.querySelector('video').currentTime > 3.2); is('the script beside the film has the number of that moment', await page.innerText('[data-film=says]') === '25', await page.innerText('[data-film=says]'))
+  await page.click('[data-film=button]'); is('a button stops it', await paused() && await page.innerText('[data-film=button]') === 'Play', await page.innerText('[data-film=button]')); await page.click('[data-film=button]'); await page.waitForTimeout(200); is('and lets it go on', !await paused(), 'it stands'); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); is('out of sight it stands', await paused(), 'it plays')
+}
+if (hasEngine) { // The field for a script.
+  const run = async text => { if (text !== undefined) await page.fill('[data-try=script]', text); await page.evaluate(() => { delete document.querySelector('[data-try=here]').dataset.ended }); await page.click('[data-try=run]'); await page.waitForSelector('[data-try=here][data-ended]', { timeout: 60000 }); return page.innerText('[data-try=here]') }
+  is('the engine was not there before', await page.evaluate(() => performance.getEntriesByType('resource').every(r => !/_framework|quickjs/.test(r.name))), 'it was'); const first = await run(); is('the engine says what the page says before', first.startsWith(words.write.says.join('\n') + '\n') && /\d+ steps/.test(first), first)
+  is('a mistake', (await run('let a = ;')).includes('script.js:1'), await page.innerText('[data-try=here]')); is('an endless loop ends', (await run('while (true) {}')).includes('out of fuel'), await page.innerText('[data-try=here]')); is('and the next one runs', (await run('6 * 7')).startsWith('42'), await page.innerText('[data-try=here]'))
+  const larger = await page.getAttribute('[data-try=larger]', 'href'); await page.goto(new URL(larger, home).href); await page.waitForFunction(() => document.getElementById('shared')?.textContent); is('the large editor gets the script', (await page.innerText('#script .cm-content')).trim() === '6 * 7', await page.innerText('#script'))
+  if (worker) { // A stand-in for the Worker, which ../tools/server/test plays for real.
+    const two = await open('', { reducedMotion: 'reduce' }, page => page.route(worker + '/**', r => { const q = JSON.parse(r.request().postData()); return r.fulfill({ json: { prints: ['Ada has level 7'], text: '50', steps: 1, kilobytes: 1, clock: q.clock, seed: q.seed, limit: q.steps, megabytes: q.megabytes }, headers: { 'access-control-allow-origin': '*' } }) }))
+    await two.click('[data-try=too]'); await two.waitForSelector('[data-try=there][data-ended]', { timeout: 60000 }); is('the same script on a server, beside the one here', (await two.innerText('[data-try=there]')).startsWith('Ada has level 7\n50') && (await two.innerText('[data-try=here]')).startsWith('Ada has level 7\n50') && /^(Equal|Not equal)/.test(await two.innerText('[data-try=state]')), await two.innerText('#write')); await two.context().close()
+  } else is('no button for a server that is not there', await page.goto(home).then(() => page.locator('[data-try=too]').count()) === 0, 'a button')
+}
+await page.context().close()
+
+{ // On a phone.
+  const small = await open('', phone); await small.waitForLoadState('networkidle'); is('a phone: nothing beside the screen', await wide(small) <= 0, await wide(small)); const high = await small.evaluate(() => document.documentElement.scrollHeight / innerHeight); console.log(`the front page is ${high.toFixed(1)} screens of a phone`)
+  if (hasGame) { is('a phone: the game waits for the button', await small.locator('iframe').count() === 0 && await small.isVisible(live('play')), 'it loads'); await small.tap(live('play')); await plays(small); await small.fill(live('title'), 'On a phone'); await small.waitForFunction(() => / ms$/.test(document.querySelector('[data-live=took]').textContent)); is('a phone: and then it plays', await small.isVisible('iframe'), 'no') }
+  is('a phone: Safari does not zoom in', await small.evaluate(() => [...document.querySelectorAll('input, textarea')].every(e => parseFloat(getComputedStyle(e).fontSize) >= 16)), 'small letters'); await small.context().close()
+}
+
+{ // The guides: search, the menu, light and dark.
+  const docs = await open('docs/scripts/'); is('the menu says where one is', await docs.innerText('nav [aria-current=page]') === 'Scripts as text', await docs.innerText('nav [aria-current=page]'))
+  await docs.keyboard.press('Control+k'); await docs.fill('dialog input', 'endless loop'); await docs.waitForSelector('dialog .pagefind-ui__result-link'); const to = await docs.locator('dialog .pagefind-ui__result-link').first().getAttribute('href'); is('the search finds something', to.startsWith(base + 'docs/'), to); await docs.keyboard.press('Escape')
+  await docs.click('.sidebar-content a >> text="Your first script"'); await docs.waitForURL('**/docs/first-script/'); is('a name in the menu leads there', (await docs.innerText('h1')) === 'Your first script in Unity', await docs.innerText('h1')); await docs.click('.site-title, .name'); await docs.waitForURL(home); is('and the name of the site leads home', await docs.innerText('h1') === words.title, await docs.innerText('h1')); await docs.context().close()
+  const small = await open('docs/scripts/', phone); await small.tap('.sl-menu-button'); await small.waitForSelector('.sidebar-content >> text="If you plan events"'); is('a phone: the menu opens', await small.isVisible('.sidebar-content >> text="If you plan events"'), 'no'); await small.context().close()
+  const text = await (await fetch(home + 'docs/scripts.md')).text(); is('a guide as plain Markdown', text.startsWith('# Scripts as text') && text.includes('```csharp'), text.slice(0, 200))
+}
+is('nothing asks another address', !outside.length, outside.join(' ')); is('no errors', !errors.length, errors.join('\n'))
+
+if (pictures) { // Of the front page, a guide and the three pages beside it.
+  fs.mkdirSync(pictures, { recursive: true })
+  for (const [name, options] of [['1280', {}], ['390', phone]]) for (const [what, address, schemes] of [['front', '', ['light']], ['guide', 'docs/scripts/', ['light', 'dark']], ['play', 'play/index.html', ['light', 'dark']], ['events', 'events/index.html', ['light', 'dark']], ['game', 'game/index.html', ['light']]]) for (const colorScheme of schemes) {
+    if (!fs.existsSync(path.join(root, address.replace(/\/$|^$/, '/index.html')))) continue
+    const p = await open(address, { ...options, colorScheme, deviceScaleFactor: name === '390' ? 2 : 1 }); if (what === 'front' && hasGame && name !== '390') await plays(p)
+    if (what === 'front') { for (let y = 0; y < 12000; y += 700) { await p.evaluate(y => scrollTo(0, y), y); await p.waitForTimeout(60) } await p.evaluate(() => scrollTo(0, 0)) }
+    await p.waitForTimeout(2500); await p.screenshot({ path: path.join(pictures, `${what}-${name}${schemes.length > 1 ? '-' + colorScheme : ''}.png`), fullPage: what === 'front' }); await p.context().close()
+  }
+}
+await browser.close(); server.close()
+console.log(`site: ${right} right, ${wrong} wrong`); process.exit(wrong ? 1 : 0)

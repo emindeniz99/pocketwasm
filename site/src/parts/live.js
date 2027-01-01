@@ -35,6 +35,8 @@ async function begin() {
     inside.heard = (kind, text) => { if (kind === 'part') say('state', `The game loads: ${Math.round(text * 100)} %`); else if (kind === 'print') say('told', `${text}.`); else if (kind === 'error') say('state', text) }
     await inside.game.ready
     game = inside.game; await send()
+    // The scene begins with its own first frame, which closes what was open before it. So the window comes a second time, flies in, and only then the game takes the place of the picture, where the same window is open.
+    for (const wait of [400, 700]) { await new Promise(then => setTimeout(then, wait)); await game.ask({ do: 'open', name: 'offer' }) }
     stage.dataset.state = 'plays'; say('state', '')
   } catch { frame.remove(); stage.dataset.state = 'failed'; say('state', 'The game does not run in this browser.') }
 }

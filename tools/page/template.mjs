@@ -59,7 +59,8 @@ export function withEditor(page, games, where = {}) {
   const line = '<p><span class="wide">Change a number on the left. The game on the right changes while it runs.</span><span class="narrow">Change a number in the script below the game. The game changes while it runs.</span></p>'
   return page.replace('<html lang="en">', '<html lang="en" class="look-game">').replace('<link rel="icon" href="data:,">\n', '').replace('<body>', () => `<body>\n<div class="look-top">${top({ up: '../', here: 'game', ...where })}${line}</div>`).replace('<meta charset="utf-8">', () => `<meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-${own}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'">
-<meta name="referrer" content="no-referrer">`).replace('</head>', () => `${styles('../')}
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Five small Unity games that are one script each. Change a number in the script, and the game changes while you play it.">`).replace('</head>', () => `${styles('../')}
 <link rel="stylesheet" href="../editor/editor.css">
 <script type="application/json" id="texts">${JSON.stringify(games).replaceAll('<', '\\u003c')}</script>
 <script type="module" src="../editor/games.js"></script>

@@ -59,7 +59,7 @@ if (values.game) {
     if (hasEvents) { fs.mkdirSync(path.join(out, 'events/game'), { recursive: true }); fs.writeFileSync(path.join(out, 'events/index.html'), events(given, { page })); fs.writeFileSync(path.join(out, 'events/game/index.html'), events(given, { alone: true })) }
   } else console.error(`${values.game} is no build with the page of the sample Script games, so its page stays as it is`)
 }
-try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', { inputs }, engine(path.join(here, 'engine'), out, values.aot), [['the script engines', text(engines, 'LICENSES.md')], ['codicon.ttf, the icons in Monaco', 'By Microsoft, https://github.com/microsoft/vscode-codicons. Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode']])) }
+try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', { inputs }, engine(path.join(here, 'engine'), out, values.aot), [['the script engines', text(engines, 'LICENSES.md')], ['the letters, in look/fonts', text(root, 'site/public/look/fonts/LICENSES.txt')], ['codicon.ttf, the icons in Monaco', 'By Microsoft, https://github.com/microsoft/vscode-codicons. Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode']])) }
 catch (e) { stop(e.message) }
 
 const examples = fs.readdirSync(path.join(here, 'examples')).sort().map(f => { const all = text(here, 'examples', f).trimEnd(); return { language: path.extname(f).slice(1), title: all.split('\n')[0].replace(/^(\/\/|--) /, ''), text: all } })

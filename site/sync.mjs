@@ -13,13 +13,15 @@ let words
 const problems = [], bySource = new Map(guides.map(g => [g.source, g])), pictures = new Map()
 const read = file => fs.readFileSync(path.join(root, file), 'utf8').replace(/\r\n/g, '\n')
 
-/** A part outside of code goes through change, line by line with its number. */
+/** What is no code goes through change, line by line with its number. Code inside of a line is a sign there, and comes back behind it: a link can have code in its name. */
 function outsideCode(text, change) {
   let fence = ''
   return text.split('\n').map((line, i) => {
     const [, mark] = /^\s*(`{3,}|~{3,})/.exec(line) ?? []
     if (mark && (!fence || line.trim() === fence)) { fence = fence ? '' : mark; return line }
-    return fence ? line : line.split(/(`+[^`]*`+)/).map((part, k) => k % 2 ? part : change(part, i + 1)).join('')
+    if (fence) return line
+    const code = [], text = line.replace(/(`+)(?!`).*?[^`]\1(?!`)/g, all => `\0${code.push(all) - 1}\0`)
+    return change(text, i + 1).replace(/\0(\d+)\0/g, (_, n) => code[n])
   }).join('\n')
 }
 

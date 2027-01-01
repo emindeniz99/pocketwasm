@@ -2,6 +2,9 @@
 import { garden } from './garden.js'
 
 const kit = JSON.parse(document.getElementById('kit').textContent)
-window.game = garden(kit, document.getElementById('unity-canvas'), '../../game/', (kind, text) => window.heard?.(kind, text), part => window.heard?.('part', part))
+const game = garden(kit, document.getElementById('unity-canvas'), '../../game/', (kind, text) => window.heard?.(kind, text), part => window.heard?.('part', part))
 // The build has a script of its own, and it can be an older one.
-window.game.ready.then(() => window.game.ask({ do: 'script', code: kit.script }), () => { })
+window.game = { ...game, ready: game.ready.then(() => game.ask({ do: 'script', code: kit.script })) }
+window.game.ready.catch(() => { })
+// Unity keeps the wheel of the mouse for itself. This game needs none, so it moves the page around the frame.
+addEventListener('wheel', e => e.stopImmediatePropagation(), { capture: true, passive: true })

@@ -68,9 +68,9 @@
   @media (max-width: 72rem) { main { grid-template-columns: minmax(0, 1fr) auto; } #wire { grid-column: 1; } #made { grid-column: 1; } #play { grid-column: 2; grid-row: 1 / 4; } main { grid-template-rows: auto auto 1fr; } }
   /* A phone: the game above, and it stays there while somebody changes the form below it. --seen is what the keyboard leaves of the screen, --down how far Safari has moved the page under it. */
   @media (max-width: 48rem) {
-    body { padding: .7rem .8rem 2rem; } h1 { font-size: 1.3rem; margin: .3rem 0 .2rem; } header { margin-bottom: .6rem; } header p { font-size: .93rem; line-height: 1.4; }
+    body { padding: .5rem .8rem 2rem; } h1 { font-size: 1.3rem; margin: .3rem 0 .15rem; } header { margin-bottom: .45rem; } header p { font-size: .93rem; line-height: 1.4; }
     main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: .8rem; } main > * { grid-column: 1 !important; grid-row: auto !important; }
-    .look-head nav { display: none; } .below button { grid-column: 2; padding: .4rem .6rem; font-size: .85rem; } #message { grid-column: 1; font-size: .85rem; line-height: 1.35; } #message:not(:empty) + .quiet, #wrong.error { display: none; } #players { order: 2; }
+    .look-head nav { display: none; } .look-head .look-name { font-size: 1.1rem; gap: .45rem; } .look-head .look-name img { width: 1.5rem; height: 1.5rem; } .below button { grid-column: 2; padding: .4rem .6rem; font-size: .85rem; } #message { grid-column: 1; font-size: .85rem; line-height: 1.35; } #message:not(:empty) + .quiet, #wrong.error { display: none; } #players { order: 2; }
     #play { order: -1; top: 0; z-index: 5; width: auto; margin: 0 -.8rem; padding: 0 .8rem .45rem; background: var(--page); gap: .3rem; justify-items: stretch; transform: translateY(var(--down, 0)); --high: clamp(11rem, calc(var(--seen, 100svh) * .47), 26rem); }
     .screen { border-radius: 12px; box-shadow: none; } .writes #play { position: static; transform: none; }
     #form { padding: .8rem; gap: .8rem; } #form :is(input, select) { font-size: 16px; } #script { height: 24rem; } :is(#form, #made) :is(input, select, button, label) { scroll-margin-top: calc(var(--high) + 4rem); }

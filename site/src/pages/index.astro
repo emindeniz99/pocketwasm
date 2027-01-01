@@ -63,7 +63,7 @@ const title = 'PocketWasm: change your Unity game without an app update'
 
 <section class="in" id="events">
   <div class="head"><span class="who">{w.events.who}</span><h2>{w.events.title}</h2><p>{w.events.lead}</p></div>
-  <ul class="four">{w.events.list.map(([name, head, text, alt]) => <li><img src={`${base}pictures/${name}.webp`} width="748" height="817" loading="lazy" alt={alt}><h3>{head}</h3><p>{text}</p></li>)}</ul>
+  <ul class="four">{w.events.list.map(([name, head, text, alt]) => <li><img src={`${base}pictures/${name}.webp`} width="560" height={/offer|orchard/.test(name) ? 636 : 611} loading="lazy" alt={alt}><h3>{head}</h3><p>{text}</p></li>)}</ul>
   <ul class="notes">{w.events.notes.map(([head, text]) => <li><h3>{head}</h3><p>{text}</p></li>)}</ul>
   <div class="acts"><a class="link" href={to(w.events.go[1])}>{w.events.go[0]}</a></div>
 </section>

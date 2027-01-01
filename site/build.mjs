@@ -32,6 +32,10 @@ for (const f of files(made)) {
   if (fs.existsSync(to) && !fs.readFileSync(to).equals(fs.readFileSync(f))) stop(`both the site and the page have ${path.relative(made, f)}, and not the same`)
 }
 fs.cpSync(made, out, { recursive: true }); fs.rmSync(made, { recursive: true })
+// What the guides carry of others.
+const packs = path.join(here, 'node_modules/.pnpm'), licence = ([name, file]) => { const folder = fs.readdirSync(packs).find(f => f.startsWith(name.replace('/', '+') + '@')); if (!folder) stop(`${name} is not there, and the site passes on its licence`); return `\n${'='.repeat(80)}\n${name}, in the guides\n\n${fs.readFileSync(path.join(packs, folder, 'node_modules', name, file), 'utf8').trim()}\n` }
+const letters = values.only ? '\n' + fs.readFileSync(path.join(here, 'public/look/fonts/LICENSES.txt'), 'utf8') : ''
+fs.appendFileSync(path.join(out, 'licences.txt'), (has('licences.txt') ? '' : 'This website holds code of others, and each part keeps its licence.\n') + [['astro', 'LICENSE'], ['@astrojs/starlight', 'LICENSE'], ['astro-expressive-code', 'LICENSE'], ['pagefind', 'LICENSE/LICENSE']].map(licence).join('') + letters)
 // Pages of GitHub gives folders with a _ in front only when this file is there.
 fs.writeFileSync(path.join(out, '.nojekyll'), '')
 const all = files(out)

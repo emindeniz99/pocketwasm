@@ -1,1 +1,56 @@
 # The website
+
+[emindeniz99.github.io/pocketwasm](https://emindeniz99.github.io/pocketwasm/): a front page, the guides with a menu and a search, and below them the page to write a script, the games made of scripts and the event demo, which [tools/page](../tools/page/README.md) makes. It is a folder of plain files. Nothing in it comes from another server, and nobody counts visitors.
+
+You need Node 22 or newer and pnpm 12, in the root of the repository:
+
+```sh
+pnpm --dir site install --frozen-lockfile    # once
+node site/build.mjs -o out/site --only       # the front page and the guides, in seconds
+python3 -m http.server 8080 --bind 127.0.0.1 --directory out
+```
+
+The links begin with `/pocketwasm/`, so for a look at home build it with `BASE=/site/` in front, and open `http://127.0.0.1:8080/site/`. Without `--only` the whole site is there, with the running game and the engine: the options are those of [tools/page/build.mjs](../tools/page/README.md), and so is what it needs.
+
+| Address | What | Where it comes from |
+|---|---|---|
+| `/` | the front page | `src/pages/index.astro`, its words in `src/words.mjs` |
+| `/docs/NAME/` | the guides | the Markdown of this repository, `guides.mjs` says which |
+| `/docs/NAME.md`, `/llms.txt`, `/llms-full.txt` | the same for AI agents, as plain Markdown | `sync.mjs` |
+| `/play/` | the page with scripts and plugins | `tools/page` |
+| `/events/`, `/game/`, `/panel/` | the event demo, the games, the panel for events | the same |
+
+An address of before, `/#js=...`, goes to `/play/` with its script.
+
+## A guide
+
+**Each guide is written once, as Markdown in this repository.** `sync.mjs` makes the pages out of it at each build: links between guides lead to pages, and all others to GitHub. A new `.md` file needs a line in `guides.mjs`, in the menu with a short title and one sentence, or in the list of what is left out, with a reason. Otherwise `test/check.sh pages` fails. It also fails for a link or a heading that is not there.
+
+## The look
+
+| | |
+|---|---|
+| `public/look/look.css` | all colours, typefaces, corners and shadows, as variables. All pages have this file, also those of `tools/page` |
+| `public/look/head.css` | the head of the pages beside the guides |
+| `src/art.mjs` | all drawings, and the logo. Nothing else draws one |
+| `src/front.css` | where things stand on the front page |
+| `src/docs` | Starlight in these colours |
+| `public/pictures` | pictures of the running demos, and a film of six seconds |
+
+**The front page only puts parts together.** What moves is in `src/parts`, and finds its place by names such as `data-live="price"`, so another page can hold the same parts:
+
+- `live.js`: the running game of the event demo in a frame, a form, and what the server sends. On a computer the game loads when all else is there. On a phone, on a slow or saving connection, and for somebody who wants no motion it waits for a button.
+- `film.js`: the film plays while somebody sees it, and has a button that stops it.
+- `try.js`: a script in the real engine, which loads when somebody presses *Run*, and on a server when the site was built with `--server`.
+
+**Numbers and code on the front page come from the repository.** `src/words.mjs` looks for them in the README, in the guides and in the samples. When a sentence there is gone, the build stops and says which.
+
+## Test
+
+- `site/check.sh`: the list of guides, all links and anchors, the numbers. Ten seconds and no browser. It is a part of `test/check.sh pages`.
+- `node site/links.mjs out/site`: the same for a whole folder.
+- `node site/test.mjs out/site`: the folder in Chromium with [Playwright](https://playwright.dev): each page on a phone and a computer, light and dark, how strong the letters are, the game and its form, the script, old addresses, the search, the page without JavaScript, and how much a first visit loads. A second folder behind it gets pictures.
+
+## Another place
+
+`BASE=/pocketwasm/next/` in front of `node site/build.mjs` builds the site for that address. Each address but the last one, `/pocketwasm/`, is a trial, and its pages ask search engines to leave them alone. [How to publish](../docs/publish-page.md).
