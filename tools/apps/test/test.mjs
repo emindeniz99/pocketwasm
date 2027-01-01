@@ -207,7 +207,8 @@ const forms = {
   const root = path.join(here, '../../..'), at = fresh('ordinary'), names = []
   for (const from of ['samples/one-game', 'samples/two-engines', 'samples/try', 'tools/page/examples', 'tools/page/games', 'unity/Samples', 'docs']) for (const f of all(path.join(root, from))) {
     const text = read(root, from, f), name = `${from}/${f}`.replaceAll('/', '-')
-    if (f.startsWith('research')) continue
+    // And no script of a web page, which runs in the browser and knows no game.
+    if (f.startsWith('research') || f.includes('WebPage~/')) continue
     if (f.endsWith('.md')) [...text.matchAll(/^```(js|ts|lua|python)\n([^]*?)^```/gm)].forEach((m, i) => names.push([`${name}-${i}.${m[1].replace('python', 'py')}`, m[2]]))
     else if (/(?<!\.d)\.(js|ts|lua|py)(\.txt)?$/.test(f)) names.push([name, text])
   }
