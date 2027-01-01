@@ -141,6 +141,12 @@ sealed class Falls : IPhysics
                 b.In.AngularVelocity = To(unity.angularVelocity);
                 b.In.SetActivationState(true);
             }
+            if (unity.IsWoken)
+            {
+                // Also one that is awake: it would go on counting, and sleep with the next step.
+                unity.IsWoken = false;
+                b.In.SetActivationState(true);
+            }
             if (unity.IsAsleep == b.In.IsActive)
                 b.In.SetActivationState(!unity.IsAsleep);
         }
