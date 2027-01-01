@@ -16,7 +16,7 @@ A module, a component or a saved file that does one of these has found a hole, w
 - it leaves the engine or another module in a state that harms what runs later
 - a program asks a server that is not on the list of `HttpRules`
 
-A C# function that you gave to the module and that does something dangerous is no hole of the engine. Neither is a wrong result of a module that you run without the validator.
+A C# function that you gave to the module and that does something dangerous is no hole of the engine. Neither is a window file of the sample *Windows* that does more than a script could: [it is as trusted as the code of the app](unity/windows.md#send-a-window-later). Neither is a wrong result of a module that you run without the validator.
 
 ## How to report
 

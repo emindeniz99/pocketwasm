@@ -92,10 +92,60 @@ namespace Tests
             Wrong(l);
             NextFrame(l);
 #endif
+            StoppedAtOnce(l);
             Kept(l);
 #if !WASM_NO_SNAPSHOTS
             Started(l);
 #endif
+        }
+
+        // Three steps are too few for the first call into the engine, guest_room. Nothing of the engine has started then, so no script may go into it, and the host is free.
+        static void StoppedAtOnce(Language l)
+        {
+            foreach (bool many in new[] { false, true })
+            {
+#if WASM_NO_PAUSE
+                if (many)
+                    continue;
+#endif
+                var limits = new Limits { Fuel = 2000000000, Bytes = 64 << 20 };
+                var scripts = new ScriptHost().Add(new Kinds());
+                Func<Instance> made = () =>
+                {
+                    limits.Fuel = 2000000000;
+                    var engine = new Instance(l.Module, Play.Imports(l, scripts), new Store(limits));
+                    Play.Begin(engine);
+                    return engine;
+                };
+                Instance first = made();
+                limits.Fuel = 3;
+                Traps(
+                    TrapKind.Limit,
+                    "out of fuel",
+                    () =>
+                    {
+#if !WASM_NO_PAUSE
+                        if (many)
+                            scripts.StartFor(first, 1);
+                        else
+#endif
+                        scripts.Start(first);
+                    },
+                    l.Name + ", a start with 3 steps, over many frames: " + many
+                );
+                limits.Fuel = 2000000000;
+                Same(
+                    Fails(() => scripts.Run(""))?.Message,
+                    "the engine has not started: call Start or StartRestored",
+                    l.Name + ", a script behind a start that was stopped at once"
+                );
+                scripts.Start(made());
+                Same(
+                    scripts.Run(l.Of("6 * 7", "return 6 * 7", "6 * 7")) + "",
+                    "42",
+                    l.Name + ", another engine behind it"
+                );
+            }
         }
 
 #if !WASM_NO_SNAPSHOTS

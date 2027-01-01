@@ -17,6 +17,10 @@ namespace PocketWasm.Samples.Games
         /// <summary>"print" for a line of the script, "error", or "note" for what the host did.</summary>
         public Action<string, string> Said;
 
+        /// <summary>The device, which has the texts that a game keeps, by the name of the game.</summary>
+        public Func<string, Stage.KeptTexts> Loads = name => new Stage.KeptTexts { Game = name };
+        public Action<Stage.KeptTexts> Saves = kept => { };
+
         /// <summary>The time that scripts took in a frame, in milliseconds, over the last frames.</summary>
         public double Milliseconds { get; private set; }
 
@@ -171,6 +175,10 @@ namespace PocketWasm.Samples.Games
             isWorthMore = false;
             message = "";
             string place = null;
+            // It has its own texts from its first line on. One that fails has written nothing, for only Write does, and the script of before goes on with those that it had.
+            Write();
+            Stage.KeptTexts before = stage.Kept;
+            stage.Kept = Loads(name);
             try
             {
                 // The old world stays as it is, for the script of before.
@@ -203,7 +211,25 @@ namespace PocketWasm.Samples.Games
                 isWorthMore = false;
             }
             End(p);
+            stage.Kept = before;
             return null;
+        }
+
+        // At the end of a frame, and not in each call of the script: all texts of a game are one on the device.
+        void Write()
+        {
+            if (!stage.Kept.HasChanged)
+                return;
+            stage.Kept.HasChanged = false;
+            try
+            {
+                Saves(stage.Kept);
+            }
+            catch (Exception e)
+            {
+                // A browser has room for a megabyte.
+                Wrong(stage.Kept.Game + ": its texts are not kept: " + e.Message);
+            }
         }
 
         void Load(Player p)
@@ -254,10 +280,14 @@ namespace PocketWasm.Samples.Games
                 : "stopped: " + trap.Message;
         }
 
-        // An error that comes in each frame is said once in a while.
         void Failed(string where, ScriptError e)
         {
-            string message = where + ": " + Words(e, MillionSteps);
+            Wrong(where + ": " + Words(e, MillionSteps));
+        }
+
+        // An error that comes in each frame is said once in a while.
+        void Wrong(string message)
+        {
             if (message == error && clock - errorAt < 10)
                 return;
             error = message;
@@ -293,14 +323,23 @@ namespace PocketWasm.Samples.Games
                 return;
             long begin = Stopwatch.GetTimestamp();
             Player p = now;
-            // A script that hears of one thing can begin another world.
-            foreach (int thing in stage.Arrived.ToArray())
+            if (!Has(p, Arrive))
+                stage.Arrived.Clear();
+            // All that arrives shares the steps of one call, for a script can send off as much as it likes. The rest comes in the next frame. One that is stopped begins another world, in which nothing has arrived.
+            long spent = 0;
+            while (now == p && stage.Arrived.Count > 0 && spent < p.Limits.Fuel)
+            {
+                int thing = stage.Arrived[0];
+                stage.Arrived.RemoveAt(0);
                 Call(Arrive, thing);
+                spent += p.Limits.Fuel - p.Engine.Store.Fuel;
+            }
             Call(Frames, (double)(seconds * stage.World.Pace));
             if (now == p)
                 now.Scripts.Update();
             if (now != null && clock - remembered >= 1)
                 Remember();
+            Write();
             double took = (Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency;
             LastMilliseconds = took;
             Milliseconds += (took - Milliseconds) * 0.05;

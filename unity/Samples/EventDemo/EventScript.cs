@@ -13,6 +13,7 @@ namespace PocketWasm.Samples.Events
         public readonly string Code;
         readonly Windows windows;
         readonly ScriptHost scripts;
+        readonly Store store;
         readonly Garden game;
         readonly Action<ScriptError> failed;
         long second;
@@ -43,9 +44,10 @@ namespace PocketWasm.Samples.Events
             scripts.Failed += Failed;
             // The engine needs more for its own start.
             var limits = new Limits { Fuel = 200000000, Bytes = 32 << 20 };
+            store = new Store(limits);
             try
             {
-                var instance = new Instance(engine, scripts.AddTo(new Imports()), new Store(limits));
+                var instance = new Instance(engine, scripts.AddTo(new Imports()), store);
                 if (instance.Export("_initialize") != null)
                     instance.Call("_initialize");
                 scripts.Start(instance);
@@ -82,7 +84,7 @@ namespace PocketWasm.Samples.Events
         /// <summary>One frame. Errors go to failed.</summary>
         public void Frame(float seconds)
         {
-            Try(() => windows.Frame(scripts, seconds));
+            Try(() => windows.Frame(scripts, store, seconds));
             // With the clock of the game, and not by adding up frames: a countdown would leave a second out now and then.
             if (second != (long)game.Now)
             {

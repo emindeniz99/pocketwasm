@@ -24,7 +24,10 @@ namespace PocketWasm.Samples.Games
     {
         const int MostThings = 1500,
             MostLetters = 500,
-            MostSounds = 8; // in a frame
+            MostOfName = 40,
+            MostKept = 100000, // letters that a game keeps on the device
+            MostSounds = 8, // in a frame
+            MostLooks = 500000; // at things and pairs in a frame, by Hits and Near, for no step of the script counts them
 
         internal World World { get; private set; } = new World();
 
@@ -47,15 +50,25 @@ namespace PocketWasm.Samples.Games
             held = ring = knob = 0;
             StickX = StickY = 0;
             Arrived.Clear();
+            looks = 0;
         }
 
-        // The texts of the game that are saved on the device.
-        internal Func<string, string> Loads;
-        internal Action<string, string> Saves;
+        /// <summary>The texts that one game keeps on the device.</summary>
+        internal sealed class KeptTexts
+        {
+            public string Game = "";
+            public readonly Dictionary<string, string> Texts = new Dictionary<string, string>();
+            public int Letters; // in all of them, and in their names
+            public bool HasChanged;
+        }
+
+        /// <summary>Those of the script that runs. ScriptGame brings them, and writes them to the device when they have changed.</summary>
+        internal KeptTexts Kept = new KeptTexts();
 
         /// <summary>Pitch, last pitch, seconds.</summary>
         internal Action<float, float, float, Tone> Plays;
-        int sounds;
+        int sounds,
+            looks;
 
         readonly List<int> found = new List<int>();
         readonly List<Thing> some = new List<Thing>(),
@@ -76,6 +89,10 @@ namespace PocketWasm.Samples.Games
         {
             if (rows.Length == 0 || rows.Length > 64 || World.Pictures.Count > 200)
                 throw new ArgumentException("a picture has 1 to 64 rows, and a game 200 pictures");
+            if (name.Length > MostOfName)
+                throw new ArgumentException(
+                    "the name of a picture has " + MostOfName + " letters at most: " + name.Length
+                );
             foreach (string row in rows)
             {
                 if (row.Length != rows[0].Length || row.Length == 0 || row.Length > 64)
@@ -341,6 +358,7 @@ namespace PocketWasm.Samples.Games
         {
             All(first, some);
             All(second, others);
+            Look(first == second ? some.Count * (some.Count - 1) / 2 : some.Count * others.Count);
             found.Clear();
             for (int i = 0; i < some.Count; i++)
             for (int k = first == second ? i + 1 : 0; k < others.Count; k++)
@@ -362,6 +380,7 @@ namespace PocketWasm.Samples.Games
         public int[] Near(double x, double y, double radius, string group)
         {
             All(group, some);
+            Look(0);
             var far = new double[some.Count];
             var ids = new int[some.Count];
             int count = 0;
@@ -394,18 +413,26 @@ namespace PocketWasm.Samples.Games
             World.Pace = Math.Max(0, Math.Min(4, Number(factor)));
         }
 
-        /// <summary>Keeps a text on the device, for this game only.</summary>
+        /// <summary>Keeps a text on the device, for this game only. All of them together have room for 100,000 letters.</summary>
         public void Save(string name, string text)
         {
-            if (name.Length > 40 || text.Length > 10000)
+            if (name.Length > MostOfName || text.Length > 10000)
                 throw new ArgumentException("a name of 40 letters and a text of 10000 are the most");
-            Saves?.Invoke(name, text);
+            int letters =
+                Kept.Letters + text.Length + (Kept.Texts.TryGetValue(name, out string old) ? -old.Length : name.Length);
+            if (letters > MostKept)
+                throw new InvalidOperationException(
+                    "the texts that a game keeps have " + MostKept + " letters together at most: " + letters
+                );
+            Kept.Letters = letters;
+            Kept.Texts[name] = text;
+            Kept.HasChanged = true;
         }
 
         /// <summary>The text that was kept, or an empty one.</summary>
         public string Load(string name)
         {
-            return Loads?.Invoke(name) ?? "";
+            return Kept.Texts.TryGetValue(name, out string text) ? text : "";
         }
 
         // ---- the host's side
@@ -487,6 +514,18 @@ namespace PocketWasm.Samples.Games
                         to.Add(t);
         }
 
+        // To find a group is work too, also one that nobody has.
+        void Look(int pairs)
+        {
+            if (World.Things.Count + pairs > MostLooks - looks)
+                throw new InvalidOperationException(
+                    "stage.hits and stage.near compare "
+                        + MostLooks
+                        + " things in a frame at most: make the groups smaller, or ask less often"
+                );
+            looks += World.Things.Count + pairs;
+        }
+
         void Counted(Thing t, float seconds)
         {
             t.Number = t.Counts == null ? t.Number : t.Counts.Step(seconds);
@@ -494,14 +533,13 @@ namespace PocketWasm.Samples.Games
             t.HasChanged = true;
         }
 
-        /// <summary>Things whose way ended in the last Step.</summary>
+        /// <summary>Things whose way ended, and the script has not heard of it yet.</summary>
         internal readonly List<int> Arrived = new List<int>();
 
         /// <summary>One frame: everything goes on by so many seconds.</summary>
         internal void Step(float seconds)
         {
-            sounds = 0;
-            Arrived.Clear();
+            sounds = looks = 0;
             float game = seconds * World.Pace;
             if (World.ShakeTime > 0)
                 World.ShakeTime -= seconds;
@@ -608,7 +646,7 @@ namespace PocketWasm.Samples.Games
         {
             t.MoveX = t.MoveY = null;
             t.Path = null;
-            if (!t.IsLeaving)
+            if (!t.IsLeaving && Arrived.Count < MostThings)
                 Arrived.Add(t.Id);
         }
 

@@ -367,6 +367,23 @@ static partial class Program
         No("a static class", Of(files, "New", "Inventory"), "generic");
         No("a method that is not generic", Of(player, "Rise", "int"), "no Rise");
         No("two types", Of(files, "Both", "int", 1, 2), "generic");
+        // Neither .NET nor il2cpp looks at "unmanaged", and the method would have the address of a text. il2cpp does not even show that a method asks for it, so "struct" means the same here.
+        Thing points = files.CallOf("New", "Score", new Value[0]).Object,
+            named = files.CallOf("New", "Named", new Value[0]).Object;
+        t.Same(
+            "numbers without a reference",
+            Call(files, "Raw", points) + Of(files, "Raw", "Score", points),
+            "'raw Score''raw Score'"
+        );
+        t.Same("a number", Of(files, "Raw", "int", 1), "'raw Int32'");
+        t.Same("one of an enum", Of(files, "Raw", "Curve", "OutBack"), "'raw Curve'");
+        No("a struct with a text in it", Call(files, "Raw", named), "generic");
+        No("the same, named", Of(files, "Raw", "Named", named), "generic");
+        No(
+            "the same where a struct is wanted",
+            Call(files, "Sizes", named, door.MakeArray("Named", All(new object[] { named, named }))),
+            "generic"
+        );
         No("a type that asks for another", Of(files, "Least", "int", 1, 2), "generic");
 
         // Of structs and numbers that no code uses so.

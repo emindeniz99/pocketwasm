@@ -50,6 +50,12 @@ namespace PocketWasm.Samples.Games
         {
             game = GetComponent<ScriptGames>();
 #if UNITY_EDITOR
+            // Here, and not in the build of the app: this package does not touch how Unity builds a game.
+            if (Code.Length > 0)
+                Debug.LogWarning(
+                    "The Code of Live Link stands in the scene, so each build has it, a release too: empty it, or take Live Link out, before the release. For a development build on a phone this is no mistake.",
+                    this
+                );
             // Where tools/live keeps it.
             string file = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),

@@ -210,6 +210,7 @@ static class Program
                 Mistakes,
                 Rows,
                 Events,
+                ManyEvents,
                 Order,
                 Destroyed,
                 Ends,
@@ -217,6 +218,7 @@ static class Program
                 ServerFails,
                 Moves,
                 MovesEnd,
+                ManyMoves,
                 Clips,
                 Files,
             }
@@ -622,6 +624,28 @@ windows.show(w, 'list/0', false)
         {
             Has("too many rows", e.Message, "201 rows, and 200 are the most");
         }
+        // No limit of the script counts what Unity holds: 190 texts of half a million letters were 182 MB beside the 2 MB of the script.
+        foreach (
+            string call in new[]
+            {
+                "windows.text(1, 'text', x)",
+                "windows.fill(1, ['text'], [x])",
+                "windows.rows(1, 'list', ['text'], [x])",
+            }
+        )
+        {
+            Host().Run("{ const x = 'x'.repeat(10000); " + call + " }", "long");
+            try
+            {
+                Host().Run("{ const x = 'y'.repeat(10001); " + call + " }", "long");
+                Is("a text that is too long, " + call, "no error", "an error");
+            }
+            catch (ScriptError e)
+            {
+                Has("a text that is too long, " + call, e.Message, "a text of 10001 letters, and 10000 are the most");
+            }
+        }
+        Is("the texts of before stay", Words("w/text").Length + Words("w/text").Substring(0, 1), "10000x");
     }
 
     static void Events()
@@ -673,6 +697,41 @@ windows.show(w, 'list/0', false)
             Frames(1);
             Is("and it closes", Open() + "; " + Lines(), "; ");
         }
+    }
+
+    // A script makes events itself: each window that it opens is one. A hundred calls of onWindow, each just below the limit of a call, held a frame for four seconds here.
+    static void ManyEvents()
+    {
+        New(
+            "let heard = ''\nfunction onWindow(w, part) { heard += w + part[0] + ' '; for (let i = 0; i < 100000; i++); }\nfor (let i = 0; i < 12; i++) windows.open('w', true)",
+            "quickjs.wasm",
+            Prefab("w", "button")
+        );
+        Press("w/button");
+        Store store = sample.gameObject.GetComponent<WasmBehaviour>().Instance.Store;
+        string heard() => Host().Run("heard") + "";
+        string before = heard();
+        int frames = 0,
+            most = 0;
+        for (; frames < 40 && !heard().Contains('b'); frames++)
+        {
+            int count = heard().Split(' ').Length;
+            Frames(1);
+            most = Math.Max(most, heard().Split(' ').Length - count);
+        }
+        Host().Call("onWindow", 0, "x");
+        long one = store.MaxSteps - store.Fuel;
+        Is(
+            "the events of a frame share the steps of one call, " + one + " for each",
+            most <= store.MaxSteps / one + 1 && frames > 1,
+            true
+        );
+        Is(
+            "the others come later, in their order",
+            heard(),
+            string.Concat(Enumerable.Range(1, 12).Select(i => i + "o ")) + "1b 0x "
+        );
+        Is("and no error", Lines(), "");
     }
 
     // Windows wait for their turn, or lie over each other.
@@ -1075,6 +1134,73 @@ windows.show(w, 'list/0', false)
         {
             Has("an ease that is none", e.Message, "ease");
         }
+    }
+
+    // Each round of a movement begins all of its steps anew, while the script does nothing and no limit of it counts. 200 movements of 200 steps held such a frame for 13 seconds.
+    static void ManyMoves()
+    {
+        New(
+            Hear
+                + @"
+const w = windows.open('w')
+windows.rows(w, 'list', ['text'], Array(20).fill('a'))
+globalThis.add = (row, count, times) => windows.move(w, Array.from({ length: count }, (_, i) => ({ part: 'list/' + row + '/text', x: i, size: 1, turn: 1, alpha: 1, seconds: 0.05, together: true })), times)",
+            "quickjs.wasm",
+            WithRows()
+        );
+        ScriptHost host = Host();
+        // What Unity is asked in a second of frames.
+        long work()
+        {
+            long before = UnityEngine.Object.Compared;
+            Frames(20);
+            return UnityEngine.Object.Compared - before;
+        }
+        long none = work();
+        for (int row = 0; row < 5; row++)
+            host.Call("add", row, 100, 0);
+        long half = work() - none;
+        for (int row = 5; row < 9; row++)
+            host.Call("add", row, 100, 0);
+        host.Call("add", 9, 99, 0);
+        long all = work() - none;
+        Is("twice the steps are twice the work, by " + (double)all / half, all < half * 2.1, true);
+        Is("and a step is little work in a frame, by " + all / 20 / 1000, all / 20 / 1000 < 20, true);
+        Lines();
+        string tried(int row, int count)
+        {
+            try
+            {
+                host.Call("add", row, count, 1);
+                return "taken";
+            }
+            catch (ScriptError e)
+            {
+                return e.Message;
+            }
+        }
+        Is("the last step that there is room for", tried(10, 1), "taken");
+        Has("one more", tried(11, 1), "1001 steps move at the same time, and 1000 are the most");
+        Frames(2);
+        Is("a step that is over makes room, and the others go on", tried(11, 1) + Lines(), "taken");
+        // At once, and so there is room for the next ones in the same frame.
+        host.Run(
+            "windows.close(1); const v = windows.open('w'); for (let i = 0; i < 20; i++) windows.move(v, Array(200).fill({ x: i }))",
+            "at once"
+        );
+        Is("what takes no time needs no room", Lines(), "");
+
+        GameObject two = Prefab("two", "text", "box");
+        List<WindowParts.Part> parts = two.GetComponent<WindowParts>().Parts;
+        parts[1].Object = parts[0].Object;
+        New(
+            Hear
+                + "const w = windows.open('two')\nwindows.move(w, [{ part: 'text', x: 50, seconds: 9 }])\nwindows.move(w, [{ part: 'box', x: 7 }])",
+            "quickjs.wasm",
+            two
+        );
+        Frames(3);
+        Is("an object with two names is moved by one of them", Place("two/text") + Lines(), "7 01 opened 0");
     }
 
     static void MovesEnd()

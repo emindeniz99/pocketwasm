@@ -599,10 +599,11 @@ static class Program
         Run("stage.remove(a); stage.move(a, 1, 1, 1); stage.flash(a); stage.label(a, 'x')");
         Is("one that is gone", Run("stage.place(a).length"), 0);
         Run("stage.save('best', '12')");
+        Frames(1);
         Is(
             "what is kept",
-            Run("stage.load('best') + stage.load('other')") + PlayerPrefs.All["script-games/a.js/best"],
-            "\"12\"12"
+            Run("stage.load('best') + stage.load('other')") + PlayerPrefs.All["script-games/a.js"],
+            "\"12\"{\"names\":[\"best\"],\"texts\":[\"12\"]}"
         );
         int before = Scene.Made.Count;
         for (int i = 0; i < 20; i++)
@@ -616,6 +617,13 @@ static class Program
         Transform flag = Scene.All.OfType<SpriteRenderer>().Last(s => s.sprite?.texture.width == 4).transform;
         // The sprite is 1 wide and half as high.
         Is("a picture that is not square", flag.localScale.x + " " + flag.localScale.y, "40 40");
+        // 201 pictures with names of 300,000 letters were 117 MB that no limit of the script counts.
+        Is("a name of 40 letters", Run("stage.picture('x'.repeat(40), ['w'])"), "null");
+        Has(
+            "and not more",
+            Run("stage.picture('x'.repeat(41), ['w'])"),
+            "the name of a picture has 40 letters at most: 41"
+        );
         ScriptGames.Answer look = Do("look");
         Has("the screen as text", look.text, "\"words\":\"Go\"");
         Is(
@@ -630,6 +638,157 @@ static class Program
             "text: argument 1 should be a text and is null"
         );
         Is("no such command", Do("jump").text, "no command jump");
+    }
+
+    // Each game has its own texts on the device, from its first line on, and a script that the game refuses has written nothing.
+    static void Keeps()
+    {
+        New(null);
+        const string first =
+            "function start() { n = Number(stage.load('best')) + 1; stage.save('best', String(n)) } let n; function read() { return stage.load('best') }";
+        bool play(string name, string code) => Do("script", name, code, true).ok;
+        Is("a game that keeps something in its start", play("first.js", first), true);
+        Is("has it then", Run("read()"), "\"1\"");
+        Is("and in its next start", play("first.js", first) + Run("read()"), "True\"2\"");
+        Is(
+            "another game does not see it",
+            play("second.js", first.Replace("String(n)", "'second ' + n")) + Run("read()"),
+            "True\"second 1\""
+        );
+        Frames(1);
+        Is("nor the first one that of the other", play("first.js", first) + Run("read()"), "True\"3\"");
+        // Refused: another game, and another version of the one that plays.
+        string wrong = "const was = stage.load('best'); stage.save('best', 'wrong'); function start() { null.x }";
+        foreach (string name in new[] { "second.js", "first.js" })
+        {
+            Is("a script with a mistake, " + name, play(name, wrong), false);
+            Frames(2);
+            Is("the one that plays has its text", Run("read()"), "\"3\"");
+        }
+        Is(
+            "the refused one left nothing",
+            play("second.js", first.Replace("Number(stage.load('best')) + 1", "stage.load('best')")) + Run("read()"),
+            "True\"second 1\""
+        );
+        Run("stage.save('best', '9')");
+        Frames(1);
+        // A game has room for 100,000 letters in all, names too, however many names its script thinks of.
+        Has(
+            "too much",
+            Run("for (let i = 10; i < 22; i++) stage.save('k' + i, 'x'.repeat(10000))"),
+            "the texts that a game keeps have 100000 letters together at most"
+        );
+        Is("what fits is there", Run("stage.load('k18').length + stage.load('k19').length"), "10000");
+        Is(
+            "a new text takes the room of the old one",
+            Run("stage.save('k18', 'y'.repeat(10000)); stage.load('k18')[0]"),
+            "\"y\""
+        );
+        Run("for (let i = 10; i < 19; i++) stage.save('k' + i, ''); stage.save('k20', 'x'.repeat(10000))");
+        Is("shorter ones make room", Run("stage.load('k20').length"), "10000");
+        Frames(1);
+        Is(
+            "one key for each game",
+            string.Join(" ", PlayerPrefs.All.Keys.OrderBy(k => k)),
+            "script-games/first.js script-games/second.js"
+        );
+        PlayerPrefs.IsFull = true;
+        Said();
+        Run("stage.save('best', '8')");
+        Frames(1);
+        PlayerPrefs.IsFull = false;
+        Has("a device without room", Said(), "error: second.js: its texts are not kept: Could not store");
+        game = new GameObject().AddComponent<ScriptGames>(g =>
+        {
+            g.JavaScript = Engine("quickjs.wasm");
+            g.Games = new string[0];
+        });
+        Is(
+            "the app starts again",
+            play("second.js", first.Replace("String(n)", "'second ' + n")) + Run("read()"),
+            "True\"second 10\""
+        );
+        // It counts what it reads back.
+        Has(
+            "with the room that is left",
+            Run("for (let i = 30; i < 40; i++) stage.save('k' + i, 'x'.repeat(10000))"),
+            "100000 letters"
+        );
+        Is("and not more", Run("stage.load('k37').length + stage.load('k38').length"), "10000");
+    }
+
+    // A script sends off as many things as there may be, and each that arrives is a call. 1,490 calls below the limit of one held a frame for 12 seconds.
+    static void Arrivals()
+    {
+        New(null);
+        Do(
+            "script",
+            "a.js",
+            "let heard = [], ids = []; function start() { for (let i = 0; i < 60; i++) ids.push(stage.add('circle', i, 0, 1)) } function send() { for (const id of ids) stage.move(id, 0, 0, 0.001) } function arrived(x) { heard.push(x); for (let i = 0; i < 20000; i++); }",
+            true
+        );
+        Run("send()");
+        int most = 0,
+            frames = 0;
+        for (int before = 0; frames < 200 && before < 60; frames++)
+        {
+            Frames(1);
+            int now = int.Parse(Run("heard.length"));
+            most = Math.Max(most, now - before);
+            before = now;
+        }
+        Is("some in each frame, " + most + " at most, in " + frames + " frames", most < 20 && frames > 3, true);
+        Is(
+            "all of them, once, in their order",
+            Run("String(heard) === String(ids)") + Said().Contains("error"),
+            "trueFalse"
+        );
+        // One that is stopped goes on from a second ago, and what had arrived since is over.
+        Run("heard = []; send(); arrived = () => { while (true); }");
+        Frames(3);
+        Has("an endless loop in arrived", Said(), "in arrived: stopped after");
+    }
+
+    // To look for pairs costs a script the same for two things and for a million pairs. 3,300 such calls, within the steps of a frame, took 11 seconds.
+    static void Hits()
+    {
+        New(null);
+        Do(
+            "script",
+            "a.js",
+            "function start() { for (const name of ['a', 'b']) for (let i = 0; i < 400; i++) stage.group(stage.add('circle', i * 2, name === 'a' ? 0 : 50, 1), name) } let most = 0; function many(n) { for (most = 0; most < n; most++) stage.hits('a', 'b'); return most } function frame() { if (every) many(every) } let every = 0",
+            true
+        );
+        Is("400 things against 400 others, three times", Run("many(3)"), "3");
+        Has(
+            "and once more",
+            Run("stage.hits('a', 'b')"),
+            "stage.hits and stage.near compare 500000 things in a frame at most"
+        );
+        Is("a pair less is fine in the next frame", Frame(1) + Run("many(1)"), "1");
+        Run("every = 3000");
+        Frames(1);
+        Has("in frame the script hears it too", Said(), "in frame: a.js:1:");
+        Is("and it stopped there", Run("most"), "3");
+        Run("every = 0");
+        Frames(1);
+        Has(
+            "to look through all things for groups that nobody has is work too",
+            Run("for (let i = 0; i < 1000; i++) stage.hits('x', 'y')"),
+            "stage.hits and stage.near compare"
+        );
+        Frames(1);
+        Has(
+            "near looks through them as well",
+            Run("for (let i = 0; i < 1000; i++) stage.near(0, 0, 1, 'x')"),
+            "stage.hits and stage.near compare"
+        );
+    }
+
+    static string Frame(int count)
+    {
+        Frames(count);
+        return "";
     }
 
     // The towers of docs and more: towers.js has to be winnable by a player who builds.
@@ -931,8 +1090,8 @@ static class Program
         Has("the end", Seen(), "8 of 8 are right");
         Is(
             "the points are kept as the best",
-            Seen().Contains("Your best round") + PlayerPrefs.All["script-games/quiz.js/best"],
-            "True" + score
+            Seen().Contains("Your best round") + PlayerPrefs.All["script-games/quiz.js"],
+            "True{\"names\":[\"best\"],\"texts\":[\"" + score + "\"]}"
         );
         Tap(0, -51);
         Is("the next round goes on in the list", Run("[state.at, state.score, state.results.length]"), "[8,0,0]");
@@ -1208,6 +1367,9 @@ static class Program
                     Action test in new Action[]
                     {
                         Stages,
+                        Keeps,
+                        Arrivals,
+                        Hits,
                         Arena,
                         Steering,
                         Rates,

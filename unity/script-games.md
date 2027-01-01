@@ -34,7 +34,7 @@ Take the texts from the sample's `Resources`, or begin with your own file. It pr
 
 1. Start the server with `--lan`. Phone and computer have to be in the same network.
 2. Write the address and the code that it prints into *Address* and *Code* of *Live Link*.
-3. Make a *Development Build*. In a release *Live Link* does nothing. Take it out before one all the same, for its code would be in the app.
+3. Make a *Development Build*. In a release *Live Link* does nothing. **Take it out before one all the same:** the address and the code are fields of the scene, so they would be in the app for everybody to read. Whoever has the code and is in your network while `tools/live` runs gets your scripts. The Console warns in the editor, each time you press Play, as long as *Code* is filled in. Nothing looks at it when you build.
 
 An Android phone on a cable needs no `--lan`: `adb reverse tcp:8123 tcp:8123`, and leave the address as it is.
 
@@ -119,7 +119,9 @@ An editor of your own can come in the same way: `scriptPage` in `index.html` say
 
 ## Limits
 
-- A script may take 5 million steps in a frame, *Million Steps* of the component, and five times as many while it is read. An endless loop holds the game up for that long: 10 to 25 ms on a PC, and more than 0.1 s on a cheap phone.
+- A script may take 5 million steps in a frame, *Million Steps* of the component, and five times as many while it is read. All calls of `arrived` in a frame share the steps of one: what is left over comes in the next frame, in its order, and 1,500 can wait. An endless loop holds the game up for that long: 10 to 25 ms on a PC, and more than 0.1 s on a cheap phone.
+- `stage.hits` and `stage.near` compare 500,000 things in a frame at most, all calls together: each call looks at all things on the screen, and `hits` at each pair of its groups. That is 700 shots against 700 monsters; the five games need some 900 at most. More is an error in the script.
+- `stage.save` keeps 100,000 letters for each game, all its names and texts together, and 10,000 in one text. They are one key of `PlayerPrefs`, `script-games/arena.js`, which is written at the end of a frame.
 - When a loop begins in the middle of a game, the game goes on from a second ago at most.
 - An endless loop has no line in its message, only the function of yours in which it ran.
 - One finger, no camera that follows, no physics.

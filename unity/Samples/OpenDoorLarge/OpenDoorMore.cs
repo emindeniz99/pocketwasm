@@ -274,13 +274,17 @@ namespace PocketWasm.Samples
         }
 
         // Whether a type is what "where" asks for. il2cpp does not look, and would take the fields of one class for those of another.
+        // For reflection "unmanaged" is "struct" with a mark, which il2cpp does not show. Such a method may take the address of its argument, so both refuse a struct that holds a reference.
         static bool Allows(Type wanted, Type t)
         {
             GenericParameterAttributes asks = wanted.GenericParameterAttributes;
             bool isStruct = t.IsValueType && Nullable.GetUnderlyingType(t) == null;
             return !IsAddress(t)
                 && !(t.IsAbstract && t.IsSealed)
-                && ((asks & GenericParameterAttributes.NotNullableValueTypeConstraint) == 0 || isStruct)
+                && (
+                    (asks & GenericParameterAttributes.NotNullableValueTypeConstraint) == 0
+                    || isStruct && HasNoReference(t)
+                )
                 && ((asks & GenericParameterAttributes.ReferenceTypeConstraint) == 0 || !t.IsValueType)
                 && (
                     (asks & GenericParameterAttributes.DefaultConstructorConstraint) == 0
@@ -290,6 +294,18 @@ namespace PocketWasm.Samples
                 && Array.TrueForAll(wanted.GetGenericParameterConstraints(), c =>
                     !c.ContainsGenericParameters && c.IsAssignableFrom(t)
                 );
+        }
+
+        static bool HasNoReference(Type t)
+        {
+            return t.IsPrimitive
+                || t.IsEnum
+                || t.IsPointer
+                || t.IsValueType
+                    && Array.TrueForAll(
+                        t.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic),
+                        f => HasNoReference(f.FieldType)
+                    );
         }
 
         // The one that fits the arguments best, of the nearest class. Null when there is none at all. The order of reflection decides nothing.

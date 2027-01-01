@@ -19,7 +19,8 @@ namespace PocketWasm.Samples
     {
         const int MostWindows = 20,
             MostRows = 200,
-            MostEvents = 100; // in a frame
+            MostLetters = 10000, // in one text, for Unity makes some hundred bytes of each
+            MostEvents = 100; // that wait for the script
 
         // One object of a prefab, with what Unity has on it.
         sealed class Part
@@ -38,6 +39,7 @@ namespace PocketWasm.Samples
             public float HomeTurn;
             public bool HasHome;
             public CanvasGroup? Group;
+            public readonly Act?[] Movers = new Act?[5]; // the step that has each value now
 
             // Of a list.
             public WindowParts? Row;
@@ -70,9 +72,15 @@ namespace PocketWasm.Samples
             {
                 Root = from.gameObject;
                 Whole = new Part(Root);
+                // An object with two names is one part, for two movements shall not pull at it.
+                var all = new Dictionary<GameObject, Part> { { Root, Whole } };
                 foreach (WindowParts.Part p in from.Parts)
                     if (p.Object != null && !Known.ContainsKey(p.Name))
-                        Known.Add(p.Name, new Part(p.Object));
+                    {
+                        if (!all.TryGetValue(p.Object, out Part? part))
+                            all.Add(p.Object, part = new Part(p.Object));
+                        Known.Add(p.Name, part);
+                    }
             }
         }
 
@@ -248,6 +256,10 @@ namespace PocketWasm.Samples
 
         static bool Write(Part p, string words)
         {
+            if (words.Length > MostLetters)
+                throw new ArgumentException(
+                    "a text of " + words.Length + " letters, and " + MostLetters + " are the most"
+                );
             if (p.Words != null)
                 p.Words.text = words;
 #if WASM_SAMPLE_TMP
@@ -530,9 +542,10 @@ namespace PocketWasm.Samples
                 );
         }
 
-        /// <summary>In each frame, before scripts.Update: things move, downloads go on, and the script hears what the player did. An error of its onWindow comes out of here as a ScriptError, and the next call has the rest.</summary>
+        /// <summary>In each frame, before scripts.Update: things move, downloads go on, and the script hears what the player did. All that it hears in a frame shares the steps of one call, for a script can make events itself. The rest comes in the next frame, and so does what stands behind an error of its onWindow, which comes out of here as a ScriptError.</summary>
+        /// <param name="store">That of the engine in which the scripts run.</param>
         [GuestHidden]
-        public void Frame(ScriptHost scripts, float seconds)
+        public void Frame(ScriptHost scripts, Store store, float seconds)
         {
             Watch(seconds);
             Move(seconds);
@@ -540,7 +553,8 @@ namespace PocketWasm.Samples
             for (int i = shown.Count - 1; i >= 0; i--)
                 if (shown[i].Parts.Root == null)
                     CloseByPlayer(shown[i].Id);
-            for (int count = told.Count; count > 0 && told.Count > 0; count--)
+            long spent = 0;
+            for (int count = told.Count; count > 0 && told.Count > 0 && spent < store.MaxSteps; count--)
             {
                 Told one = told[0];
                 told.RemoveAt(0);
@@ -554,6 +568,8 @@ namespace PocketWasm.Samples
                     if (one.Part != "opened" && one.Part != "closed" || !e.Message.Contains("no function onWindow"))
                         throw;
                 }
+                // Each call begins with all of its steps.
+                spent += store.MaxSteps - store.Fuel;
             }
         }
 

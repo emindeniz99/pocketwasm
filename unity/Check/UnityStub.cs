@@ -56,8 +56,12 @@ namespace UnityEngine
         // What was destroyed is null, as in Unity.
         bool isGone;
 
+        // How often two were compared, for tests that count the work of a frame.
+        public static long Compared;
+
         public static bool operator ==(Object a, Object b)
         {
+            Compared++;
             return ReferenceEquals(a, b)
                 || (ReferenceEquals(a, null) || a.isGone) && (ReferenceEquals(b, null) || b.isGone);
         }
@@ -1192,7 +1196,15 @@ namespace UnityEngine
             All[key] = text;
         }
 
-        public static void Save() { }
+        // What an app that is ended finds at its next start: the others are in memory alone until Save, or until Unity says goodbye to the app.
+        public static Dictionary<string, string> OnDisk = new Dictionary<string, string>();
+        public static int Saves;
+
+        public static void Save()
+        {
+            OnDisk = new Dictionary<string, string>(All);
+            Saves++;
+        }
     }
 
     public static class Random
@@ -1985,7 +1997,9 @@ namespace UnityEngine.UI
             Left,
         }
 
+#if !TRIAL
         public Sprite sprite { get; set; }
+#endif
         public Type type { get; set; }
         public float pixelsPerUnitMultiplier { get; set; } = 1;
         public FillMethod fillMethod { get; set; } = FillMethod.Radial360;

@@ -68,6 +68,7 @@ In Lua it is the same without `await`: `windows.load` and `windows.play` wait by
 - **`onWindow` hears** `buy` and 0 for a button, `offers/buy` and 2 for the button in the third row, `sound` and 1 for a switch, and `opened` and `closed` for the window. In Lua write it above the first line that waits.
 - **Pictures** come from the window's file, then from `Resources`. For an atlas of your game set `Windows.Pictures`.
 - **A colour** is written as on a web page, `#ff8800`, or `#ff880080` to let half of what lies behind through. `#ffffff` shows a picture as it was drawn. On a button it is the button: its words need a name of their own.
+- **The app can end in any `await`,** and then nothing behind it runs. So take the price and keep what the player gets for it in one step, before the animation, and give it behind: `owe` and `give` in [`events.js`](#a-small-game-that-does-it). What was not given comes with the next start.
 - **Prices, goods and gold belong into a class of your game,** beside `windows`: `new ScriptHost().Add(Windows).Add(shop)`. A player can change what a script keeps.
 
 A wrong name is an error in the script that lists the right ones, and the game goes on. When the script ends, breaks at a limit or is replaced, all its windows go.
@@ -125,7 +126,11 @@ BuildPipeline.BuildAssetBundles("out/windows/web", new[] { file }, BuildAssetBun
 
 **In a browser** Unity keeps no such files, and a file lies in the memory as long as its script runs. Let your server send it with gzip, and with a header that lets the browser keep it.
 
-**The file is not signed.** It holds no code, and it comes over https from your address. Who gets into your server can show other pictures and words.
+**Trust a window file as you trust the code of your app.** It brings no code, but it can use all that the app has: Unity wakes every component in a prefab, with the values that the file gives it, and a button in it can call a public method of any component beside it. None of that goes through the script, its limits or a signature. So:
+
+- *Address* is a server of yours, with `https`. Never take a window file, or its address, from players, partners or a folder that others write to.
+- Who can put files there, or make them, can do in your app what its own components can do. That is everybody with a key to the server, to its storage and to the computer that builds the files. Give these keys to those who may also release the app.
+- The file has no signature, and the app does not check who made it. `https` shows only that it comes from your address.
 
 ## What it costs
 
@@ -159,7 +164,7 @@ The sample *Event demo* is a home screen with three events. [The page to try Poc
 
 | File | What you take from it |
 |---|---|
-| `events.js` | all three events, 223 lines: who gets which offer, when it runs out, which day comes next, where the wheel stops |
+| `events.js` | all three events, 234 lines: who gets which offer, when it runs out, which day comes next, where the wheel stops |
 | `events.json` | what changes from week to week: texts, prices, rewards, chances. Your server sends it alone, some 400 bytes |
 | `Garden.cs` | what scripts may do in the game: ask for coins, pay, give, keep a text, put a button on the home screen. **The coins stay in C#** |
 | `EventScript.cs` | runs one script with its windows, and ends it when it never stops |
@@ -170,7 +175,9 @@ The sample *Event demo* is a home screen with three events. [The page to try Poc
 
 ## Limits
 
-- **20 windows** that are open or wait, **200 rows** in a list, 200 steps in one call.
+- **20 windows** that are open or wait, **200 rows** in a list, **10,000 letters** in one text.
+- **1,000 steps** in all movements that go on at the same time, 200 in one call, and 200 movements. One more is an error in the script, and what moves already goes on. A step that is done makes room when its whole movement is over. That is a list of 200 rows with five steps each: each step costs time in each frame, also while the script does nothing.
+- **The steps of one call** for all that `onWindow` hears in a frame. The rest comes in the next one, in its order, and 100 events can wait.
 - **A download** has 5 minutes, 30 seconds for its first byte, and 64 MB. It goes to your address only and follows no redirect. Each number is a field of `Windows`.
 - **One script for each `Windows` object.** Two that run at the same time cannot both have the same file open: Unity allows it once.
 - **Not here:** a camera, physics, lists of thousands of rows, a language for layouts. Put them into C# of your game with a method for scripts, such as `game.showMap()`, before the release. A long list is better in pages: 50 rows and a button for more.

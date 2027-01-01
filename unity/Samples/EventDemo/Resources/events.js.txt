@@ -8,8 +8,18 @@ let hasCome = false, isSpinning = false
 const begin = garden.now
 
 // What stays when the player closes the game. For a real offer keep first and isOver too.
-const kept = { taken: 0, day: 0, spins: 0, ...JSON.parse(garden.load() || '{}') }
-const keep = changes => garden.save(JSON.stringify(Object.assign(kept, changes)))
+const kept = () => ({ taken: 0, day: 0, spins: 0, owed: [], ...JSON.parse(garden.load() || '{}') })
+const keep = changes => garden.save(JSON.stringify({ ...kept(), ...changes }))
+
+// The game can end in any await, such as by a call that comes in, and then nothing behind it runs. So whoever pays is owed the thing
+// in the same step, and gets it after the animation, or when the script starts the next time.
+const owe = (picture, count, changes) => keep({ ...changes, owed: [...kept().owed, [picture, count]] })
+function give() {
+  const { owed } = kept()
+  keep({ owed: [] })
+  for (const [picture, count] of owed) garden.give(picture, count)
+}
+give()
 
 // ---- what the game calls
 
@@ -104,11 +114,12 @@ async function buy() {
   const { title, picture, count, price } = mine()
   if (isOver) return                      // a second touch
   if (!garden.pay(price)) return poor(offer, 'buy')
+  owe(picture, count)
   isOver = true
   console.log(`Bought: ${title}, ${some(price, 'coin')}`)
   windows.enable(offer, 'buy', false)
   if (await windows.play(offer, [{ part: 'picture', size: 1.5, seconds: 0.2 }, { size: 0.3, alpha: 0, seconds: 0.25 }])) windows.close(offer)
-  garden.give(picture, count)
+  give()
 }
 
 async function tooLate() {
@@ -124,8 +135,8 @@ async function tooLate() {
 
 // How many are taken, and whether the next one is there. Who misses a day begins again, or goes on: as the values say.
 function week() {
-  const passed = garden.day - kept.day, isLate = passed > 1 && event.missed === 'again'
-  return { isReady: passed > 0, done: isLate || passed > 0 && kept.taken === 7 ? 0 : kept.taken }
+  const { taken, day } = kept(), passed = garden.day - day, isLate = passed > 1 && event.missed === 'again'
+  return { isReady: passed > 0, done: isLate || passed > 0 && taken === 7 ? 0 : taken }
 }
 
 function showDays() {
@@ -152,11 +163,11 @@ async function take() {
   const { done, isReady } = week(), part = `days/${done}/picture`
   if (!isReady) return                    // a second touch
   const [picture, count] = event.days[done]
-  keep({ taken: done + 1, day: garden.day })
+  owe(picture, count, { taken: done + 1, day: garden.day })
   console.log(`Day ${done + 1} taken: ${some(count, picture)}`)
   windows.enable(days, 'take', false)
   await windows.play(days, [{ part, size: 1.5, seconds: 0.15 }, { part, size: 1, seconds: 0.25 }])
-  garden.give(picture, count)
+  give()
   if (windows.isOpen(days)) fillDays()
 }
 
@@ -196,17 +207,17 @@ function fillWheel() {
 }
 
 async function spin() {
-  const { price, seed } = event.wheel, spins = kept.seed === seed ? kept.spins : 0
+  const { price, seed } = event.wheel, last = kept(), spins = last.seed === seed ? last.spins : 0
   if (isSpinning) return
-  if (!garden.pay(price)) return poor(wheel, 'spin')
   const at = place(seed, spins), list = pieces(), won = hit(list, at), { picture, count } = list[won]
-  keep({ seed, spins: spins + 1 })
+  if (!garden.pay(price)) return poor(wheel, 'spin')
+  owe(picture, count, { seed, spins: spins + 1 })
   isSpinning = true
   windows.enable(wheel, 'spin', false)
   const isThere = await windows.play(wheel, [{ part: 'disc', turn: 360 * at - 5 * 360, seconds: 3 }])
   isSpinning = false
   console.log(`Seed ${seed}, spin ${spins + 1}: ${some(count, picture)}`)
-  garden.give(picture, count)
+  give()
   if (!isThere) return
   windows.enable(wheel, 'spin')
   windows.move(wheel, [1.2, 1, 1.2, 1].map(size => ({ part: `won${won + 1}`, size, seconds: 0.15 })))

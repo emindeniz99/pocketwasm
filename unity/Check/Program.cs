@@ -3919,6 +3919,20 @@ static class Program
             );
 #endif
         }
+#if UNITY_EDITOR && WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+        // A code in the scene goes to players with the next release.
+        foreach (string code in new[] { "", "123456789012" })
+        {
+            Scene.Clear();
+            new GameObject().AddComponent<LiveLink>().Code = code;
+            Frames(1);
+            Is(
+                "Live Link warns of a code in the scene",
+                Lines().Contains("The Code of Live Link stands in the scene"),
+                code.Length > 0
+            );
+        }
+#endif
     }
 
     // That it starts. test/Windows plays it.

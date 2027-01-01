@@ -210,6 +210,9 @@ static class Program
                 Looks,
                 Plants,
                 Ends,
+                NothingIsLost,
+                ManyGifts,
+                Names,
                 TwoPages,
             }
         )
@@ -768,6 +771,144 @@ static class Program
         Is("nothing of it stays", Scene.Made.Count(o => o.name != "EventSystem"), 0);
         Frames(3);
         demo = null;
+    }
+
+    // What the player has, and how many rewards and spins are used.
+    static string Mine()
+    {
+        string kept = PlayerPrefs.GetString("event-demo/new/events", "");
+        string used(string name) =>
+            System.Text.RegularExpressions.Regex.Match(kept, "\"" + name + "\":(\\d+)") is { Success: true } m
+                ? m.Groups[1].Value
+                : "0";
+        return Garden().Coins + ", " + string.Join(" ", Garden().Has) + ", " + used("taken") + "-" + used("spins");
+    }
+
+    // The player pays or takes, and the app ends in some frame behind it. With the next start he has paid once and has the thing once, whatever the frame.
+    static void NothingIsLost()
+    {
+        foreach (
+            (string name, string button, double seconds, string wanted) in new[]
+            {
+                ("offer", "buy", 0.4, "380, 3 1 3 0 0 0 0, 0-0"),
+                ("days", "take", 0.35, "550, 3 1 0 0 0 0 0, 1-0"),
+                ("wheel", "spin", 2.9, "450, 6 1 0 0 0 0 0, 0-1"),
+            }
+        )
+        {
+            New();
+            // The same prize each time, and no coins, for those the price would hide.
+            Do("values", name, With("35]", "0]").Replace("25]", "1000000]"));
+            Seconds(1);
+            Touch(At(name + "/" + button));
+            var moments = new List<Dictionary<string, string>>();
+            int early = 0,
+                saves = PlayerPrefs.Saves;
+            for (int i = 0; i * Time.Step < seconds + 0.5; i++)
+            {
+                if (i * Time.Step < seconds && Mine().Split(", ")[1] != "3 1 0 0 0 0 0")
+                    early++;
+                // Of the disk, where the price and what is owed have to come together.
+                moments.Add(PlayerPrefs.OnDisk);
+                Frames(1);
+            }
+            Is(button + ", and the app goes on", Mine(), wanted);
+            Is(button + ": no news before the movement is over", early, 0);
+            Is(button + ": to the disk with the price, and with the thing", PlayerPrefs.Saves - saves, 2);
+            string lost = "";
+            // The touch is heard in the frame behind it. An app that ended before has taken nothing.
+            for (int i = 1; i < moments.Count; i++)
+            {
+                PlayerPrefs.All.Clear();
+                foreach (KeyValuePair<string, string> one in moments[i])
+                    PlayerPrefs.All.Add(one.Key, one.Value);
+                for (int start = 1; start <= 2; start++)
+                {
+                    Open(false);
+                    Frames(2);
+                    if (Mine() != wanted && !lost.EndsWith(" " + i))
+                        lost += " " + i;
+                }
+            }
+            Is(button + ": wrong when the app ended in frame, of " + (moments.Count - 1), lost, "");
+        }
+
+        // Somebody sends another script while the wheel turns. One with a mistake does not stay, and the one from before gives nothing again.
+        foreach ((string text, string what) in new[] { (script, "another script"), (script + "\noops()", "a mistake") })
+        {
+            New();
+            Do("values", "wheel", With("35]", "0]").Replace("25]", "1000000]"));
+            Seconds(1);
+            Touch(At("wheel/spin"));
+            Seconds(1);
+            Do("script", "wheel", text);
+            Seconds(3);
+            Is(what + " while the wheel turns", Mine(), "450, 6 1 0 0 0 0 0, 0-1");
+        }
+    }
+
+    // No limit of the script counts the objects of Unity. A script had room for 20,000 gifts in one call, and a frame later they were 160,000 of them.
+    static void ManyGifts()
+    {
+        int before = Scene.Made.Count,
+            most = 0;
+        string text =
+            "function onEvent() {}\nlet all = 0\nfunction onSecond() { for (let i = 0; i < 1000; i++) { garden.give('coin', 8); garden.give('seed') } }\nfunction few() { garden.give('tree', 3); garden.give('tree', 2) }";
+        Do("script", "", text);
+        int coins = Garden().Coins,
+            seeds = Garden().Has[0];
+        for (int i = 0; i < 40; i++)
+        {
+            Frames(1);
+            most = Math.Max(most, Scene.Made.Count - before);
+        }
+        int calls = (Garden().Has[0] - seeds) / 1000;
+        Is("each gift counts, in " + calls + " calls", (Garden().Coins - coins) / calls, 8000);
+        Is("a few pictures fly, " + most, most > 8 && most <= 24, true);
+        Do("script", "", text.Replace("1000", "0"));
+        Seconds(2);
+        int flying() => Scene.Made.Count(o => o.name == "Gift");
+        Is("and all of them arrive", flying(), 0);
+        Do("call", "few");
+        Frames(1);
+        Is("two gifts of a kind in a frame are one of five", flying() + " " + Garden().Has[6], "5 5");
+    }
+
+    // A name that a script wrote stays nowhere when it is no picture: such names had 13 million letters after 30 calls, for the life of the app.
+    static void Names()
+    {
+        var made = (System.Collections.IDictionary)
+            typeof(PocketWasm.Samples.Events.Pictures)
+                .GetField("made", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                .GetValue(null);
+        Do(
+            "script",
+            "",
+            "function onEvent() {}\nfunction onSecond() {}\nlet n = 0\nconst name = () => garden.button('b', n++ + 'x'.repeat(1000), '')"
+        );
+        int before = made.Count;
+        for (int i = 0; i < 20; i++)
+        {
+            Is("a button with a picture that is none", Do("call", "name"), "");
+            Frames(1);
+        }
+        Is("its names are forgotten", made.Count, before);
+        // Each name of a button made six objects of Unity, which stayed when the button went.
+        Do(
+            "script",
+            "",
+            "function onEvent() {}\nfunction onSecond() {}\nlet n = 0\nfunction next() { garden.removeButton('b' + n++); garden.button('b' + n, 'gift', 'b' + n) }"
+        );
+        Do("call", "next");
+        Frames(1);
+        before = Scene.Made.Count;
+        for (int i = 0; i < 20; i++)
+        {
+            Do("call", "next");
+            Frames(1);
+        }
+        Is("a button that is gone leaves nothing", Scene.Made.Count, before);
+        Is("and the one that is there", OnHome("b21") != null && Touch(OnHome("b21")), true);
     }
 
     // One build for the page of the games and for this one.

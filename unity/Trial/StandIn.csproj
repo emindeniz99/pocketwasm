@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Whether the app of this folder still fits its two stand-ins for Unity, StandIn.cs and ../Check/UnityStub.cs. check.sh runs it, and needs Unity's compiler and ten minutes; this needs neither, and is in test/check.sh core. With the one part of the app that no script has to make: that of TINY=1. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <StartupObject>StandIn</StartupObject>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>$(DefineConstants);UNITY_5_3_OR_NEWER;UNITY_2022_3_OR_NEWER;WASM_TRIAL;TRIAL</DefineConstants>
+    <NoWarn>$(NoWarn);0649;0067;0414;0618</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="StandIn.cs;Trial.cs;Later.cs;../Check/UnityStub.cs;../../src/PocketWasm/*.cs;../Components/*.cs;../../test/Later/*.cs;../../tools/scripts/csharp/Script.cs;../../tools/scripts/csharp/JzScript.cs;../../tools/scripts/csharp/Utf8.cs" Exclude="../Components/Tooltip.cs" />
+  </ItemGroup>
+</Project>
