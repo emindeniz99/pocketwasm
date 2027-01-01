@@ -55,6 +55,7 @@ A plugin in C fills a chest, a script in JavaScript asks the player and sells a 
 |---|---|
 | **your code in the game** | |
 | scripts as text, also from players | [Scripts as text](scripts.md), [scripts in full](script-host.md) |
+| scripts that send messages to other players | [A game with several players](several-players.md) |
 | the right language for plugins | [Which language](languages.md) |
 | to write a plugin in Rust for a game that others make | [A plugin without the game](rust-plugin.md) |
 | to run a whole program with a `main` | [In .NET](net.md#a-program-with-a-main), [in Unity](../unity/README.md#use), [with files](../unity/settings.md#files-of-a-program) |

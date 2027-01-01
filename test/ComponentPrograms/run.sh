@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run.sh [START...]: programs for WASI 0.2 and 0.3 with the plugins of plugins/components. FILL=1: only makes the files, and prints the arguments of the program.
+# run.sh [START...]: programs for WASI 0.2 and 0.3 with the plugins of plugins/components. At its end it names the official tests of 0.3 that it leaves out. FILL=1: only makes the files, and prints the arguments of the program.
 set -euo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"
 tests="$(python3 "$here/prepare.py")"; out="$(mktemp -d "$cache/programs.XXXX")"; mkdir "$out/files"
@@ -12,3 +12,5 @@ arguments=("$tests" "$out/wasi2.wasm" "$out/wasi3.wasm" "$out/tests.wasm" "$out/
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/program/programs.dll" "${arguments[@]}"
 [ $# -gt 0 ] || dotnet "$out/program/programs.dll" "${arguments[@]:0:5}" damage 1000 1
+# Last, for test/check.sh shows the last line.
+[ $# -gt 0 ] || { sed 's/^/left out: /' "$tests/left-out.txt"; echo "left out of the official tests of WASI 0.3: $(grep -c . "$tests/left-out.txt" || true), named above. $(grep -c ' runs nowhere' "$tests/left-out.txt" || true) of them run nowhere"; }

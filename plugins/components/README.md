@@ -1,6 +1,6 @@
 # WASI 0.2 and 0.3 as plugins
 
-Each of the two is a component that stands between a program and the class `Services` of the game. The program gets the interfaces of `wasi:cli`, `wasi:clocks`, `wasi:random` and `wasi:filesystem`, and with 0.2 `wasi:io`. A game can download them with the first program that needs them. [docs/components.md](../../docs/components.md) shows the C#.
+Each of the two is a component that stands between a program and the class `Services` of the game. The program gets the interfaces of `wasi:cli`, `wasi:clocks`, `wasi:random` and `wasi:filesystem`, and with 0.2 `wasi:io`. A game can download them with the first program that needs them. There are no sockets and no links between files. [docs/components.md](../../docs/components.md) shows the C#.
 
 `wasi2http.wasm` is `wasi2.wasm` with `wasi:http`, because a body there is a stream of the same `wasi:io`. `http3.wasm` stands beside `wasi3.wasm` and is for `wasi:http` 0.3. Both need the class `WasiHttp` of the package, and get `HTTP-request-denied` from an app without it.
 
@@ -41,4 +41,4 @@ For `wasi:http`:
 
 ## Tests
 
-`test/ComponentPrograms/run.sh` runs 104 programs, whole and in small steps. 84 pass: 61 of the 72 official tests of preview 1 behind the official adapter, 15 of the 24 official tests of 0.3 that need no network, 6 of those that failed once more without their lines about links, and a Rust program for both versions. [known.txt](../../test/ComponentPrograms/known.txt) has a reason for each of the other 20: 16 want links, and 4 stop in the adapter, in wasmtime 52 too.
+`test/ComponentPrograms/run.sh` runs 106 programs, whole and in small steps. 86 pass: 61 of the 72 official tests of preview 1 behind the official adapter, 15 of the 24 official tests of 0.3 that need no network, 6 of those that failed once more without their lines about links, and two Rust programs for both versions. [known.txt](../../test/ComponentPrograms/known.txt) has a reason for each of the other 20: 16 want links, and 4 stop in the adapter, in wasmtime 52 too. 13 official tests of 0.3 run nowhere, and the run ends with their names: 12 for sockets, and `http-service`, which is a server. The other three for HTTP are in `test/WasiHttp/run.sh`.

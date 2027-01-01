@@ -67,6 +67,27 @@ namespace Happens
     //@ docs/script-host.md: [Guest("buttons")]
 }
 
+namespace Online
+{
+    // Two of them in place of a network.
+    public sealed class Connection
+    {
+        public int Me;
+        public Connection Other;
+        public string Sent = "";
+        public event Action<int, string> Received;
+
+        public void SendToOthers(string text)
+        {
+            Sent += text;
+            Other.Received?.Invoke(Me, text);
+        }
+    }
+
+    //@ docs/several-players.md: [Guest("players")]
+    //@ docs/several-players.md: public class BoardScripts
+}
+
 namespace Aged
 {
     [Guest("aged")]
@@ -427,6 +448,7 @@ static class Pages
             Is("a script that waits for the next frame", Waits(module), "10 10000");
             Is("a press reaches a function in JavaScript", Presses("quickjs.wasm", "fire.js"), "buy was pressed");
             Is("a press reaches a function in Lua", Presses("lua.wasm", "fire.lua"), "buy was pressed");
+            Messages();
             var events = new OneClass.Events(new OneClass.Screens());
             string code =
                 "return tostring(events:has('openScreen')) .. tostring(events:has('language')) .. tostring(events:openScreen('shop', '')) .. tostring(pcall(events.language, events))";
@@ -477,6 +499,56 @@ static class Pages
         buttons.Pressed("sell");
         buttons.Pressed("buy");
         return said;
+    }
+
+    // What a bad script, and a bad player, can do with the class of docs/several-players.md.
+    static void Messages()
+    {
+        var scripts = new ScriptHost();
+        var sent = new List<string>();
+        var players = new Online.Players(scripts, 0, sent.Add);
+        var store = new Store(new Limits { Fuel = 50000000 });
+        var engine = new Instance(new Module(Bytes("quickjs.wasm")), scripts.Add(players).AddTo(new Imports()), store);
+        engine.Call("_initialize");
+        scripts.Start(engine);
+        scripts.Run("var heard = []; function received(from, text) { heard.push(from + text) }");
+        scripts.Checkpoint();
+        string flood = "var sent = 0; for (let i = 0; i < 10000; i++) if (players.send('m' + i)) sent++; sent",
+            heard = "heard.join()";
+        players.Frame();
+        Is(
+            "a script sends five messages in a frame",
+            scripts.Run(flood) + " " + string.Join(",", sent),
+            "5 m0,m1,m2,m3,m4"
+        );
+        players.Frame();
+        Is("and five in the next one", scripts.Run(flood) + " " + sent.Count, "5 10");
+        players.Frame();
+        string lengths = "[200, 201].map(n => players.send('x'.repeat(n))).join()";
+        Is("a message has 200 letters", scripts.Run(lengths), "true,false");
+        players.Came(1, new string('x', 201));
+        for (int i = 0; i < 10000; i++)
+            players.Came(1, ":" + i);
+        Is("a message waits for the frame", scripts.Run(heard), "");
+        players.Frame();
+        Is("five messages in a frame reach the script, in order", scripts.Run(heard), "1:0,1:1,1:2,1:3,1:4");
+        for (int i = 0; i < 1000; i++)
+            players.Frame();
+        Is("a hundred messages wait", scripts.Run("heard.length + ' ' + heard[99]"), "100 1:99");
+        int before = sent.Count;
+        string error = "";
+        try
+        {
+            scripts.Run("for (;;) players.send('again')");
+        }
+        catch (ScriptError e)
+        {
+            error = e.InnerException?.GetType().Name;
+        }
+        Is("a script that sends for ever is stopped", error + " " + (sent.Count - before), "WasmTrap 5");
+        players.Came(1, ":later");
+        players.Frame();
+        Is("the next message arrives behind that", scripts.Run(heard), "1:later");
     }
 
     static string Waits(Module module)
@@ -694,6 +766,40 @@ static class Pages
                 "the shop is open, you have 100 gold|one sword, 70 gold left|no castle: not enough gold"
             );
             Is("the same without a stutter, " + language, Smooth(engine.Asset, name, walk), "True");
+        }
+        // A game with several players: two objects with the class of the page, and the connection between them.
+        {
+            Scene.Clear();
+            Debug.Lines.Clear();
+            Online.Connection one = new Online.Connection { Me = 0 },
+                two = new Online.Connection { Me = 1, Other = one };
+            one.Other = two;
+            var boards = new List<Online.BoardScripts>();
+            foreach (Online.Connection connection in new[] { one, two })
+            {
+                var made = new GameObject();
+                made.AddComponent<WasmBehaviour>().Asset = Asset(Path.Combine(cases, "quickjs.wasm"));
+                boards.Add(
+                    made.AddComponent<Online.BoardScripts>(board =>
+                    {
+                        board.Connection = connection;
+                        board.Script = new TextAsset
+                        {
+                            name = "board.js",
+                            text = File.ReadAllText(Path.Combine(cases, "board.js")),
+                        };
+                    })
+                );
+            }
+            Scene.Frame();
+            boards[0].Press(4);
+            Scene.Frame();
+            boards[1].Press(0);
+            Scene.Frame();
+            boards[1].Press(8);
+            boards[0].Press(8);
+            // Each of the three needs the one before it: else it is not their turn.
+            Is("a game with several players", one.Sent + " " + two.Sent, "48 0");
         }
         // The program with files of the page of settings, twice: the second player finds what the first one left.
         for (int i = 0; i < 2; i++)
