@@ -81,9 +81,19 @@ static class Drawing
             Draw(b, image, r);
         if (t.gameObject.GetComponent<Text>() is Text text && !string.IsNullOrEmpty(text.text))
             Draw(b, text, r);
+        bool isMask = t.gameObject.GetComponent<RectMask2D>() != null;
+        if (isMask)
+        {
+            string id = "mask" + b.Length;
+            b.Append(
+                Inv(
+                    $"<clipPath id=\"{id}\"><rect x=\"{r.x:0.##}\" y=\"{r.y:0.##}\" width=\"{r.width:0.##}\" height=\"{r.height:0.##}\"/></clipPath><g clip-path=\"url(#{id})\">"
+                )
+            );
+        }
         for (int i = 0; i < t.childCount; i++)
             Draw(b, t.GetChild(i));
-        b.Append("</g>");
+        b.Append(isMask ? "</g></g>" : "</g>");
     }
 
     static string Fill(Color c)

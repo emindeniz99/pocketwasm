@@ -2013,6 +2013,27 @@ namespace UnityEngine.UI
         public TextAnchor alignment { get; set; }
     }
 
+    public struct UIVertex
+    {
+        public Vector3 position;
+    }
+
+    public class VertexHelper
+    {
+        public void GetUIVertexStream(List<UIVertex> stream) { }
+
+        public void AddUIVertexTriangleStream(List<UIVertex> stream) { }
+
+        public void Clear() { }
+    }
+
+    public abstract class BaseMeshEffect : MonoBehaviour
+    {
+        public abstract void ModifyMesh(VertexHelper mesh);
+    }
+
+    public class RectMask2D : MonoBehaviour { }
+
     public class Shadow : MonoBehaviour
     {
         public Color effectColor { get; set; }

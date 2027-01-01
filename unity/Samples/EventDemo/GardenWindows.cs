@@ -19,8 +19,11 @@ namespace PocketWasm.Samples.Events
         public static GameObject Offer()
         {
             RectTransform at = Window("offer", 940);
-            Make.Box(Make.Place(at, "Light", 0, 165, 800, 540), 0xffc44d, 44);
-            Make.Picture(Make.Place(at, "rays", 0, 165, 760, 760), "rays", 0xffffff, 0.85f);
+            RectTransform light = Make.Place(at, "Light", 0, 165, 800, 540);
+            Make.Box(light, 0xffc44d, 44);
+            // The rays are higher than the field, and end at its edge.
+            light.gameObject.AddComponent<RectMask2D>();
+            Make.Picture(Make.Place(light, "rays", 0, 0, 760, 760), "rays", 0xffffff, 0.85f);
             Make.Picture(Make.Place(at, "picture", 0, 175, 340, 340), "gift");
             Make.Picture(Make.Place(at, "Badge", 250, 10, 170, 170), "disc", Red);
             Make.Words(Make.Place(at, "count", 250, 10, 140, 80), 64, 0xffffff, true);
