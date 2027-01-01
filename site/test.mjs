@@ -23,7 +23,7 @@ const server = http.createServer((q, r) => {
 await new Promise(yes => server.listen(0, '127.0.0.1', yes))
 const site = `http://127.0.0.1:${server.address().port}`, home = site + base, outside = [], errors = []
 const browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {})
-const worker = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/data-server="([^"]*)"/)?.[1], hasGame = fs.existsSync(path.join(root, 'events/game/index.html')), hasEngine = fs.existsSync(path.join(root, now('engine.js')))
+const worker = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/data-server="([^"]*)"/)?.[1], hasGame = fs.existsSync(path.join(root, 'game/Build')), hasEngine = fs.existsSync(path.join(root, now('engine.js')))
 const open = async (address, options = {}, before) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
   context.on('request', r => { if (!r.url().startsWith(home) && !/^(blob|data):/.test(r.url()) && !(worker && r.url().startsWith(worker))) outside.push(r.url()) })

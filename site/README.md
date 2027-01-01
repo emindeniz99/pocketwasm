@@ -17,8 +17,8 @@ The links begin with `/pocketwasm/`, so for a look at home build it with `BASE=/
 | `/` | the front page | `src/pages/index.astro`, its words in `src/words.mjs` |
 | `/docs/NAME/` | the guides | the Markdown of this repository, `guides.mjs` says which |
 | `/docs/NAME.md`, `/llms.txt`, `/llms-full.txt` | the same for AI agents, as plain Markdown | `sync.mjs` |
-| `/play/` | the page with scripts and plugins | `src/pages/play.astro`, and what runs on it from `tools/page` |
-| `/events/`, `/game/`, `/panel/` | the event demo, the games, the panel for events | `tools/page` |
+| `/play/`, `/events/` | the page with scripts and plugins, and the event demo | `src/pages`, and what runs on them from `tools/page` |
+| `/game/`, `/panel/` | the games, the panel for events | `tools/page` |
 
 An address of before, `/#js=...`, goes to `/play/` with its script.
 

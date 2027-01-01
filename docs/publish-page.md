@@ -33,7 +33,7 @@ A visitor who was there before can see the old page for ten minutes, for Pages l
 
 ## The games made of scripts
 
-The page links to [games](../unity/script-games.md) and to [an event demo](../tools/page/README.md#change-a-game-that-is-in-the-store) that Unity built, both as one build. **The build is not in git:** it is a file in the release `demo-build`, a preview that is no version of the engine. **Each build stays there,** and its name has its key, `games-KEY.zip`. So an older commit finds its own build again when it is published once more. Files with a day in their name are from before 2027-01-02. The pages around the games, the scripts and the editor come from the repository at each run, and need no new build. **A build from before the event demo has no `pages.json`,** and the page then says nothing of the demo.
+The page links to [games](../unity/script-games.md) and to [an event demo](../tools/page/README.md#change-a-game-that-is-in-the-store) that Unity built, both as one build. **The build is not in git:** it is a file in the release `demo-build`, a preview that is no version of the engine. **Each build stays there,** and its name has its key, `games-KEY.zip`. So an older commit finds its own build again when it is published once more. Files with a day in their name are from before 2027-01-02. The pages around the games, the scripts and the editor come from the repository at each run, and need no new build.
 
 **GitHub builds it** when the C# of the games or of the engine changed, or Unity itself: the workflow [games.yml](../.github/workflows/games.yml), which *page* calls.
 
