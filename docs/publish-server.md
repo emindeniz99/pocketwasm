@@ -30,7 +30,7 @@ For the maintainer. [The demo page](publish-page.md) can run a script a second t
 
 ## Publish
 
-1. *Actions > server > Run workflow*, on `main`, when `check` is green there. It builds the engine, plays all cases, and publishes. It never runs by itself.
+1. Push to `main`. When the push changes the engine or a file of the Worker, the workflow *server* builds the engine, plays all cases, and publishes. By hand: *Actions > server > Run workflow*, on `main`.
 2. It stops with *engine.sum has another one*? Then the engine changed since somebody tested it: [three steps](../tools/server/README.md#build-it).
 3. The address stands at the end of the job *publish*, `https://pocketwasm.NAME.workers.dev`. **Play the cases there,** some minutes: `node tools/server/test/test.mjs out/server --worker https://pocketwasm.NAME.workers.dev`.
 4. **The button:** *Settings > Secrets and variables > Actions > Variables*, a variable `SERVER` with this address and nothing behind it. Then publish [the page](publish-page.md#publish) again.

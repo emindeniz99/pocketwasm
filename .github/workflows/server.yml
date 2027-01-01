@@ -1,4 +1,5 @@
-# The Worker that runs scripts of the demo page a second time, by hand: Actions > server > Run workflow. It takes main when check is green there, builds the engine, plays all cases, and puts the Worker of samples/server/worker on Cloudflare in the place of the one before. docs/publish-server.md says what to make first, and how to switch it off again.
+# The Worker that runs scripts of the demo page a second time. A push to main that changes its engine or its files builds the engine, plays all cases, and puts the Worker of samples/server/worker on Cloudflare in the place of the one before. When the engine is another one than tools/server/engine.sum says, the run is red until somebody looked at the change and wrote the new sum there: tools/server/README.md. So nothing that a tool of others put into it gets online. It does not wait for check.yml: the cases here play that engine.
+# By hand too: Actions > server > Run workflow. docs/publish-server.md says what to make first, and how to go back.
 name: server
 
 on:
@@ -8,6 +9,19 @@ on:
         description: Publish it. Without it the engine is only built and tried, for who publishes from a computer where wrangler is logged in
         type: boolean
         default: true
+  push:
+    branches: [main]
+    paths:
+      - src/**
+      - plugins/guests/engines/**
+      - tools/run/**
+      - tools/typescript/**
+      - tools/scripts/csharp/**
+      - tools/scripts/check/**
+      - tools/server/**
+      - samples/server/worker/**
+      - '!**.md'
+      - .github/workflows/server.yml
 
 permissions: {}
 
@@ -21,19 +35,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     permissions:
-      actions: read # whether check is green
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Only a run of main: a pull request can carry the same commit, and it runs with the check.yml that it brings.
-      - name: check is green for this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
-          [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
       # No cache: what another run left there would be in the Worker.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
@@ -55,7 +61,7 @@ jobs:
   publish:
     name: publish
     needs: build
-    if: inputs.publish
+    if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
