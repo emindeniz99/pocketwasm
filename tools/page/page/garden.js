@@ -13,6 +13,8 @@ export function garden(kit, canvas, from, heard, part) {
   const ready = new Promise((then, fail) => {
     document.head.append(Object.assign(document.createElement('script'), { src: from + 'Build/' + loader, onerror: () => fail('A file is missing.'), onload: () => createUnityInstance(canvas, {
       dataUrl: from + 'Build/' + data, frameworkUrl: from + 'Build/' + framework, ...code && { codeUrl: from + 'Build/' + code }, ...symbols && { symbolsUrl: from + 'Build/' + symbols }, streamingAssetsUrl: from + 'StreamingAssets', companyName: company, productName: product, productVersion: version,
+      // Unity opens a window for each error that the page hears of. One without a file is of somebody else's script, such as the one that Safari runs for Share.
+      errorHandler: (text, file) => !file && text.startsWith('Script error'),
     }, part).then(instance => { unity = instance; then() }, fail) }))
   })
   ready.catch(() => { })

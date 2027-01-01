@@ -14,9 +14,12 @@ export async function toAddress(name, text) {
   return `#${name}=` + btoa(Array.from(bytes, b => String.fromCharCode(b)).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
 }
 
+/** What Safari shares, and what a search engine takes for the address of this page. It begins as the page alone. */
+const own = () => { const link = document.querySelector('link[rel=canonical]'); if (link) link.href = location.href }
+
 /** Puts the script into the address of this page and copies that. Gives what to say of it. */
 export async function share(name, text) {
-  const address = toAddress(name, text).then(hash => { history.replaceState(null, '', hash); return location.href })
+  const address = toAddress(name, text).then(hash => { history.replaceState(null, '', hash); own(); return location.href })
   // Safari lets a page copy only in the moment in which somebody presses a button, so it gets what is still to come.
   try { await navigator.clipboard.write([new ClipboardItem({ 'text/plain': address.then(a => new Blob([a], { type: 'text/plain' })) })]); return 'The address is copied. The script is in it.' }
   catch { await address; return 'The script is in the address above: copy it.' }
@@ -25,6 +28,7 @@ export async function share(name, text) {
 /** { name, text }, null when the address has no script, and an exception when it is broken. */
 export async function fromAddress(hash) {
   const [, name, packed] = /^#([\w.-]+)=(.*)$/s.exec(hash) ?? []
+  if (name || /[?&]game=/.test(location.search)) own()
   if (!name) return null
   const bytes = Uint8Array.from(atob(packed.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
   return { name, text: new TextDecoder().decode(await all(through(new DecompressionStream('deflate-raw'), bytes))) }

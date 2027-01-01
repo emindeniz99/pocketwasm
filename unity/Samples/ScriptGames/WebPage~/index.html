@@ -140,6 +140,8 @@ loader.onload = () => createUnityInstance(at("unity-canvas"), {
   companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
   productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
   productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+  // Unity opens a window for each error that the page hears of. One without a file is of somebody else's script, such as the one that Safari runs for Share.
+  errorHandler: (text, file) => !file && text.startsWith("Script error"),
 }, part => say(`The game loads: ${Math.round(part * 100)} %`)).then(async instance => {
   unity = instance;
   await isReady;

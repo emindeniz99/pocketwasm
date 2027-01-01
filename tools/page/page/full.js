@@ -25,7 +25,9 @@ export function fills(box, place, message) {
     for (const what of ['pointerdown', 'touchstart', 'wheel', 'keydown']) addEventListener(what, () => done.abort(), { signal, passive: true })
   }
   const whole = () => { keep(); box.popover = 'manual'; box.showPopover(); isWindow = true; shown(true) }
-  const leave = () => { if (document.fullscreenElement === box) return document.exitFullscreen(); if (isWindow) { box.removeAttribute('popover'); isWindow = false; shown(false) } }
+  const leave = () => { if (document.fullscreenElement === box) return document.exitFullscreen(); if (!isWindow) return
+    // Safari keeps the colour of what lay over the window for its bars, for as long as that is drawn at all: the menu of the guides goes away, and its colour too. So the game is not drawn for two pictures.
+    box.style.display = 'none'; box.removeAttribute('popover'); isWindow = false; requestAnimationFrame(() => requestAnimationFrame(() => { box.style.display = ''; shown(false) })) }
   button.addEventListener('click', async () => {
     isByKey = button.matches(':focus-visible'); keep()
     if (box.requestFullscreen && document.fullscreenEnabled) try { return await box.requestFullscreen({ navigationUI: 'hide' }) } catch { /* then the window */ }

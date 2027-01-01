@@ -41,7 +41,7 @@ for (const [f, html] of pages) {
   const [title, about] = [/<title>([^<]+)</, /<meta name="description" content="([^"]+)"/].map(what => what.exec(html)?.[1])
   if (!title || !about) bad.push(`${f}: no ${title ? 'description' : 'title'}`)
   for (const one of [title, about]) { if (seen.has(one)) bad.push(`${f} says the same as ${seen.get(one)}: ${one}`); seen.set(one, f) }
-  if (/^(play|game|events)\//.test(f)) continue
+  if (/^(play|game|events)\//.test(f)) { if (!html.includes(`<link rel="canonical" href="${address}${f.replace('index.html', '')}">`)) bad.push(`${f}: it lacks a canonical address`); continue }
   for (const [what, is] of [['a canonical address', `rel="canonical" href="${address}${f.replace(/index\.html$/, '')}"`], ['a picture for who shares it', `property="og:image" content="${address}pictures/share.png"`], ['the look', `href="${base}${at('look/look.css')}"`]]) if (!html.includes(is)) bad.push(`${f}: it lacks ${what}`)
   if (isTrial !== /<meta name="robots" content="noindex"/.test(html)) bad.push(`${f}: ${isTrial ? 'a trial that search engines may take' : 'search engines are sent away'}`)
 }
