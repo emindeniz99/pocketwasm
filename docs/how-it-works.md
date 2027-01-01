@@ -138,6 +138,7 @@ Numbers of functions, globals, tables, memories, types and labels are not in thi
 
 - The array of a module does not change after `new Module`. The compiler reads the code in it at the first call of each function, long after the validator.
 - `Loader` skips the validator for a file that carries its mark. The sum in `KeptFile` finds damage, not an attack: only the check that the game gives to the `Loader` tells who made a file. The same is true for a state in `Instance.Restore`; it cannot leave the limits or give the module something of others, but it is the memory of the module.
+- A state knows its module by a number that the module's file gives with a key, `Instance.Tie`. The key is random, and it lies in the state beside the number. So no module can be made to be taken for another one, **as long as its author does not see the states**: whoever reads a state can make such a module for it, and whoever can write one needs none.
 - A store belongs to one thread at a time.
 
 ## Where the limits are counted

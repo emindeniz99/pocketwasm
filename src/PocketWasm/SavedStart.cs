@@ -29,7 +29,7 @@ namespace PocketWasm
             this.version = version;
         }
 
-        /// <summary>A version for what the start uses, such as the text of a library: another text is another number, and nobody has to raise one.</summary>
+        /// <summary>A version for what the start uses, such as the text of a library: another text is another number, and nobody has to raise one. For a text of your own: a stranger can write one with the number of another, so give what strangers wrote a path of its own.</summary>
         public static int VersionOf(string text)
         {
             byte[] bytes = System.Text.Encoding.UTF8.GetBytes(text);

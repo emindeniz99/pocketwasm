@@ -362,7 +362,7 @@ namespace Tests
 
             // Near the last number that there is, which stands behind the sum of the module, against a table that does not think.
             for (int i = 0; i < 4; i++)
-                state[8 + i] = (byte)(int.MaxValue - 2000 >> i * 8);
+                state[20 + i] = (byte)(int.MaxValue - 2000 >> i * 8);
             scene = new Scene();
             guest = Start(module, scene, state);
             var held = new Dictionary<long, int>();

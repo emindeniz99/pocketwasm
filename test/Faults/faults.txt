@@ -447,8 +447,8 @@ Snapshot.cs
 
 the state of another module
 Snapshot.cs
-< || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
-> || (int)r.Fixed(4) == 7)
+< || Tie(Module.Bytes, (ulong)r.Fixed(8)) != r.Fixed(8))
+> || r.Fixed(16) == 7)
 
 a new instance from a state starts again
 Instance.cs
@@ -3006,3 +3006,13 @@ a part of the names has more than its length
 Trace.cs
 < r.End = next += r.P;
 > next += r.P;
+
+a state knows its module by a key that is 0
+Reader.cs
+< public static readonly ulong Key = Random();
+> public static readonly ulong Key = 0;
+
+a state of a module of the same length
+Snapshot.cs
+< r * key + next;
+> r * key;

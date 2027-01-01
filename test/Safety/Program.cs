@@ -3672,19 +3672,19 @@ static class Program
         Check(one.Memory.Pages == 1, "a state from before");
         one.Restore(large);
         Check(one.Memory.Pages == 2, "and the later one");
-        // At 8 the last number that a guest got for an object, at 12 the length of the table, its places behind it, then the size of the memory in 8 bytes.
+        // At 20 the last number that a guest got for an object, at 24 the length of the table, its places behind it, then the size of the memory in 8 bytes.
         byte[] less = new byte[small.Length - 4];
-        Array.Copy(small, 0, less, 0, 12);
-        less[12] = 2;
-        Array.Copy(small, 20, less, 16, small.Length - 20);
+        Array.Copy(small, 0, less, 0, 24);
+        less[24] = 2;
+        Array.Copy(small, 32, less, 28, small.Length - 32);
         Check(
             End(() => one.Restore(less)) == "Malformed" && ((Table)one.Export("t")).Length == 3,
             "a table that is smaller than at the start"
         );
         less = (byte[])small.Clone();
-        Check(BitConverter.ToInt32(less, 28) == 65536, "where the size of the memory stands");
-        BitConverter.GetBytes(0).CopyTo(less, 28);
-        BitConverter.GetBytes(0).CopyTo(less, 36);
+        Check(BitConverter.ToInt32(less, 40) == 65536, "where the size of the memory stands");
+        BitConverter.GetBytes(0).CopyTo(less, 40);
+        BitConverter.GetBytes(0).CopyTo(less, 48);
         Check(
             End(() => one.Restore(less)) == "Malformed" && one.Memory.Pages == 2,
             "a memory that is smaller than at the start"

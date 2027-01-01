@@ -80,6 +80,7 @@ saved.Restored = scripts.StartRestored;
 - **Without a long frame:** set *Start Milliseconds Per Frame* to 2 and give the component `StartStep` in place of `First`, as in [your first script](first-script.md#without-a-stutter). Another thread reads the state, and the first start is saved when all of it is done. That one frame writes the file.
 - What belongs to every start goes into `Started`. The state has the seed of random numbers too, so a script engine draws the same ones at each start: the sample JavaScript gives it `Random.value` of Unity.
 - Unity does not copy a function, so a copy of a template or prefab has no `First` and no `Restored`. Set them in an `Awake` of the same object. A start without `First` has a file of its own.
+- Without a *File Name* it has the name of the module, which for one from a server is the last part of its address. `alice/plugin.wasm` and `bob/plugin.wasm` are never taken for each other, but each writes over the file of the other, and each start is a first one. Give them two names.
 - The file is in `Application.temporaryCachePath`: the device may delete it, and then the next start is a first one.
 - A player who changes the file changes what the scripts do, as with every file on a device. Let a server decide what is worth money, and keep secrets out of the engine.
 

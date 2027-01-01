@@ -14,7 +14,7 @@ namespace PocketWasm
     public sealed class WasmSavedStart : MonoBehaviour
     {
         [Tooltip(
-            "The name of the file. Empty: the name of the module. Two components that do something else at the first start need two names"
+            "The name of the file. Empty: the name of the module. Two components that do something else at the first start need two names, and so do two modules with the same last part of their address"
         )]
         public string FileName = "";
 

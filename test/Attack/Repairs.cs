@@ -24,6 +24,9 @@ static class Repairs
 #if !WASM_NO_TRACES
         Names(t);
 #endif
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        Starts(t);
+#endif
 #if !WASM_NO_LOADER && WASM_SIGNATURES
         Versions(t);
         Files(t);
@@ -576,6 +579,121 @@ static class Repairs
             return at < 0 ? s : s.Substring(at + 7).Split(' ', '\n')[0].Replace("wasm:", "").Split(':')[0];
         }
         return "no trap";
+    }
+#endif
+
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+    // ---- the state of a module whose author wants it to be taken for that of another one
+
+    // The sum that once was all that a state knew of its module.
+    static int Step(int h, int b)
+    {
+        return unchecked((h ^ b) * 0x01000193);
+    }
+
+    // The module with a section behind it whose last six bytes give it this sum: three forwards from its start and three backwards from the sum meet in the middle.
+    static byte[] Twin(byte[] module, byte[] of)
+    {
+        byte[] r = Join(module, 0, 7, 0, 0, 0, 0, 0, 0, 0);
+        int start = r.Length,
+            end = of.Length,
+            back = 1;
+        for (int i = 0; i < r.Length - 6; i++)
+            start = Step(start, r[i]);
+        foreach (byte b in of)
+            end = Step(end, b);
+        for (int i = 0; i < 5; i++)
+            back = unchecked(back * (2 - back * 0x01000193));
+        var middle = new Dictionary<int, int>();
+        for (int i = 0; i < 1 << 18; i++)
+            middle[Step(Step(Step(start, i & 255), i >> 8 & 255), i >> 16)] = i;
+        for (int i = 0; ; i++)
+        {
+            int h = end;
+            for (int k = 0; k < 3; k++)
+                h = unchecked(h * back) ^ i >> 8 * k & 255;
+            if (!middle.TryGetValue(h, out int first))
+                continue;
+            for (int k = 0; k < 3; k++)
+            {
+                r[r.Length - 6 + k] = (byte)(first >> 8 * k);
+                r[r.Length - 1 - k] = (byte)(i >> 8 * k);
+            }
+            return r;
+        }
+    }
+
+    static void Starts(Tests t)
+    {
+        // The honest one pays what stands at 0, a 1. The other one has another number there, no import, and the same sum.
+        byte[] honest = new Build()
+                .Type("i")
+                .Type()
+                .Add(2, "game", "pay", 0, 0)
+                .Function(1, none, 0x41, 0, 0x28, 2, 0, 0x10, 0)
+                .Add(5, 0, 1)
+                .Export("pay", 0, 1)
+                .Add(11, 0, 0x41, 0, 0x0B, 1, 1)
+                .Bytes(),
+            other = Twin(new Build().Add(5, 0, 1).Add(11, 0, 0x41, 0, 0x0B, 1, 99).Bytes(), honest);
+        int[] sums = { honest.Length, other.Length };
+        foreach (byte b in honest)
+            sums[0] = Step(sums[0], b);
+        foreach (byte b in other)
+            sums[1] = Step(sums[1], b);
+        t.Same("two modules with one sum", sums[0] + "", sums[1] + "");
+        long paid = 0;
+        var imports = new Imports().Add("game", "pay", "i:", c => paid = c.Int(0));
+        Module first = new Module(other),
+            second = new Module(honest);
+        string folder = Path.Combine(Path.GetTempPath(), "attack-start-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        try
+        {
+            string bad = "";
+            foreach (Module module in new[] { first, second, second, first, first })
+            {
+                var start = new SavedStart(folder + "/start", 1);
+                Instance one = start.Start(module, imports, () => new Store(), x => { });
+                if (module == second)
+                    one.Call("pay");
+                bad += (module == second ? "honest " + paid : "other") + " " + start.WasRestored + ", ";
+            }
+            t.Same(
+                "a saved start of a module with the same sum",
+                bad,
+                "other False, honest 1 False, honest 1 True, other False, other True, "
+            );
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+        byte[] state = new Instance(first).Save();
+        t.Same(
+            "a state of a module with the same sum",
+            Misbehave.End(() => Instance.FromState(state, second, imports)),
+            "Malformed"
+        );
+        // What says of which module a state is differs from one run of the program to the next, and within one it is the same.
+        t.Same("a state twice", Convert.ToBase64String(new Instance(first).Save()), Convert.ToBase64String(state));
+        // Each byte of the module counts, also the last ones, which fill no whole part.
+        string missed = "";
+        for (int length = 1; length < 30; length++)
+        {
+            byte[] file = Join(new Build().Add(5, 0, 1).Bytes(), 0, length, new byte[length]);
+            byte[] its = new Instance(new Module(file)).Save();
+            for (int at = file.Length - length + 1; at < file.Length; at++)
+            {
+                file[at] ^= 0x80;
+                if (Misbehave.End(() => Instance.FromState(its, new Module(file))) != "Malformed")
+                    missed += length + "/" + at + " ";
+                file[at] ^= 0x80;
+            }
+            if (Misbehave.End(() => Instance.FromState(its, new Module(file))) != "returned")
+                missed += length + " itself ";
+        }
+        t.Same("a state of a module with one byte changed", missed, "");
     }
 #endif
 
