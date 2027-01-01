@@ -122,3 +122,15 @@ A list of the questions, made once for each start, was some 100 bytes of machine
 [test/Ages](../../test/Ages/run.sh) has one game at two ages and one plugin in five languages. Each file plays in both apps, on .NET and as il2cpp code for x64, with all parts and with those of *Tiny*. `test/Branches` has the rule itself, `test/Guests/shapes.sh` the structs, `samples/live-game/run.sh` the kit with an old and a new app, and `test/AttackGuests2` a class whose names get in the way, for all compilers. 20 planted faults stand in `test/Faults`, and the tests notice each one.
 
 **Not tried:** on a phone, in a browser, and in Unity itself.
+
+## A second look
+
+2027-01-01. An agent that had no part in the work, another model than the one that wrote it, tried to break the rule with small programs, in an hour. The name, the type and the rule stay as they are. What it found:
+
+- **Long names cost steps that nobody counted. Repaired.** For each missing function the engine reads the names of all imports. It counted 16 steps for each, however long the name was. A file of 10 MB with ten questions of a million letters took 6.4 s to start, and most of its 20 million steps were left. An engine in an app stays for years, so this was the one thing that could not wait. Now each letter counts.
+- **`Instance.Link` refuses a module with a question,** unless the other module exports a function with its name. It stays so: that module can come from a server, and a silent "no" for a function that is there would be worse.
+- **Without `-Os` a linker leaves all questions in the file,** 15 in place of 6 for the plugin of `test/Ages`. Then nearly every function counts as one that may be missing. The guide says so now.
+- **A member `HasGift` that comes later takes the place of the question** in the source of a plugin, and it still compiles. The guide says so. A warning of the generator could follow.
+- **Tools on the way:** `wasm-opt` 134, AssemblyScript and Zig keep a question that is used. wit-bindgen 0.58 writes it for C# too, which was not compiled. TinyGo, componentize-js and componentize-py were not tried.
+
+**What can no question carry?** A parameter with another type, a new case of an enum and a new field of a record. They need a function with a new name.
