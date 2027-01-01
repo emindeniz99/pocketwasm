@@ -162,7 +162,7 @@ namespace LaterTests
                 one.Done(42);
             }
             // The end of a sleep has no result.
-            catch (ArgumentException)
+            catch (WasmTrap)
             {
                 one.Done();
             }
