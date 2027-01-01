@@ -817,6 +817,16 @@ static class Tests
             New(3, "best", "--percent 1"),
             "shop 3: 1 percent, shop 2: 10 percent, shop 1: 100 percent"
         );
+        // What it refuses leaves nothing behind, so the next try has the same number.
+        string plan = Path.Combine(folder, "live.json"),
+            before = File.ReadAllText(plan);
+        File.WriteAllText(
+            plan,
+            before.Replace("\"plugins\": [", "\"note\": \"" + new string('x', 100000) + "\", \"plugins\": [")
+        );
+        Is("a plan that is too long", New(4, "best").Contains("a phone takes 100,000"), true);
+        Is("leaves no file", File.Exists(Path.Combine(folder, "shop.4.wasm")), false);
+        File.WriteAllText(plan, before);
         Publish("shop --back");
         Publish("shop --percent 100");
         Is("older ones go", New(4, "best", "--percent 1"), "shop 4: 1 percent, shop 2: 100 percent");
