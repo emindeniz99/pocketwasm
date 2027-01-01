@@ -1,4 +1,4 @@
-;; Each instruction with a number behind it. The number is 2, 3 or 4 where it can be, which is a block, a loop or an if when somebody reads one byte too little. A loop follows, whose first byte goes when somebody reads one too much. Then the ends do not fit any more, and the counter refuses the module, which is wrong here.
+;; Each instruction with a number behind it. The number is 2, 3 or 4 where it can be, which is a block, a loop or an if when somebody reads one byte too little. A loop follows, whose first byte goes when somebody reads one too much. Then the ends do not fit any more, and the counter refuses the module, which is wrong here. array.fill, copy and init are not here: refused-array-fill.wat.
 (module
   (type (func))
   (type (func (result i32)))
@@ -38,8 +38,6 @@
       (drop (struct.get 3 3 (local.get $s))) (loop) (drop (struct.get_s 3 2 (local.get $s))) (loop) (drop (struct.get_u 3 2 (local.get $s))) (loop) (struct.set 3 3 (local.get $s) (i32.const 0)) (loop)
       (drop (array.get 6 (local.get $n) (i32.const 0))) (loop) (drop (array.get_s 2 (local.get $a) (i32.const 0))) (loop) (drop (array.get_u 2 (local.get $a) (i32.const 0))) (loop)
       (array.set 2 (local.get $a) (i32.const 0) (i32.const 0)) (loop) (drop (array.len (local.get $a))) (loop)
-      (array.fill 2 (local.get $a) (i32.const 0) (i32.const 0) (i32.const 0)) (loop) (array.copy 2 2 (local.get $a) (i32.const 0) (local.get $a) (i32.const 0) (i32.const 0)) (loop)
-      (array.init_data 2 3 (local.get $a) (i32.const 0) (i32.const 0) (i32.const 0)) (loop) (array.init_elem $refs 3 (local.get $f) (i32.const 0) (i32.const 0) (i32.const 0)) (loop)
       (drop (ref.test (ref 3) (local.get $any))) (loop) (drop (ref.test (ref null 3) (local.get $any))) (loop)
       (drop (ref.cast (ref 3) (local.get $any))) (loop) (drop (ref.cast (ref null 3) (local.get $any))) (loop)
       (drop (any.convert_extern (local.get $e))) (loop) (drop (extern.convert_any (local.get $any))) (loop)
