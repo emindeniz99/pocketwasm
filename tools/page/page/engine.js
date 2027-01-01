@@ -8,7 +8,7 @@ const { Exports } = await getAssemblyExports(getConfig().mainAssemblyName), ther
 const load = async (engine) => {
   if (!engine || there.has(engine)) return
   const file = engine + '.wasm', r = await fetch(new URL('./engines/' + file, import.meta.url))
-  if (!r.ok) throw new Error(`${file} did not load`)
+  if (!r.ok) throw new Error('A part of this page did not load. Load the page again.')
   // Where tools/run looks for it. The address is another one: site/names.mjs.
   Exports.Keep(['engines', file].join('/'), new Uint8Array(await r.arrayBuffer()))
   there.add(engine)
