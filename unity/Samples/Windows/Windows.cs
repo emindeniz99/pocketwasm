@@ -19,6 +19,7 @@ namespace PocketWasm.Samples
     {
         const int MostWindows = 20,
             MostRows = 200,
+            MostLetters = 10000, // in one text, for Unity makes some hundred bytes of each
             MostEvents = 100; // that wait for the script
 
         // One object of a prefab, with what Unity has on it.
@@ -255,6 +256,10 @@ namespace PocketWasm.Samples
 
         static bool Write(Part p, string words)
         {
+            if (words.Length > MostLetters)
+                throw new ArgumentException(
+                    "a text of " + words.Length + " letters, and " + MostLetters + " are the most"
+                );
             if (p.Words != null)
                 p.Words.text = words;
 #if WASM_SAMPLE_TMP

@@ -624,6 +624,28 @@ windows.show(w, 'list/0', false)
         {
             Has("too many rows", e.Message, "201 rows, and 200 are the most");
         }
+        // No limit of the script counts what Unity holds: 190 texts of half a million letters were 182 MB beside the 2 MB of the script.
+        foreach (
+            string call in new[]
+            {
+                "windows.text(1, 'text', x)",
+                "windows.fill(1, ['text'], [x])",
+                "windows.rows(1, 'list', ['text'], [x])",
+            }
+        )
+        {
+            Host().Run("{ const x = 'x'.repeat(10000); " + call + " }", "long");
+            try
+            {
+                Host().Run("{ const x = 'y'.repeat(10001); " + call + " }", "long");
+                Is("a text that is too long, " + call, "no error", "an error");
+            }
+            catch (ScriptError e)
+            {
+                Has("a text that is too long, " + call, e.Message, "a text of 10001 letters, and 10000 are the most");
+            }
+        }
+        Is("the texts of before stay", Words("w/text").Length + Words("w/text").Substring(0, 1), "10000x");
     }
 
     static void Events()
