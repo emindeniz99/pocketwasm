@@ -103,23 +103,28 @@ namespace PocketWasm
         public int Lends;
     }
 
-    // What a call has on loan, one after the other. It cannot go away before the call ends.
+    // What a call has on loan, one after the other. It cannot go away before the call ends. A list can name one handle a million times, and a call can wait for ever.
     sealed class Loan
     {
+        const long Bytes = 40;
         readonly Handle what;
         readonly Loan next;
 
-        public Loan(Handle what, Loan next)
+        public Loan(Handle what, Loan next, Store store)
         {
+            store.Charge(Bytes, "handles on loan");
             this.what = what;
             this.next = next;
             what.Lends++;
         }
 
-        public static void End(ref Loan all)
+        public static void End(ref Loan all, Store store)
         {
             for (; all != null; all = all.next)
+            {
                 all.what.Lends--;
+                store.Charge(-Bytes);
+            }
         }
     }
 
@@ -605,7 +610,7 @@ namespace PocketWasm
                 inst.Handles.Remove(k);
             }
             else
-                Subtask.Lent = new Loan(one, Subtask.Lent);
+                Subtask.Lent = new Loan(one, Subtask.Lent, store);
             return !IsForHost || one.Type.Dropped != null
                 ? one.Rep
                 : new ComponentResource(one, type.Kind == Kind.Own ? null : Subtask);
@@ -930,7 +935,7 @@ namespace PocketWasm
                 if (type.Kind == Kind.Own)
                     one.IsGone = true;
                 else
-                    Task.Lent = new Loan(one.Handle, Task.Lent);
+                    Task.Lent = new Loan(one.Handle, Task.Lent, store);
                 v = one.Handle.Rep;
             }
             // The component that defines it sees its own number, not a handle.

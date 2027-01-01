@@ -168,6 +168,23 @@ namespace PocketWasm
 #if !WASM_NO_ASYNC
         // How many ends of streams and futures the game has. A component may wait for one of them.
         public int Open;
+
+        // The calls that a component gave up. The game has their arguments until it answers, or knows that nobody wants the result.
+        public readonly List<HostCall> GivenUp = new List<HostCall>();
+
+        // What counted for those that the game is through with.
+        void GiveBack()
+        {
+            for (int i = GivenUp.Count - 1; i >= 0; i--)
+            {
+                HostCall one = GivenUp[i];
+                if (!one.IsDone && !one.IsHeard)
+                    continue;
+                Store.Charge(-one.Held);
+                GivenUp[i] = GivenUp[GivenUp.Count - 1];
+                GivenUp.RemoveAt(GivenUp.Count - 1);
+            }
+        }
 #endif
 
         // After an error of a component nothing in the store runs any more: nobody knows in which state it stopped.
@@ -469,6 +486,9 @@ namespace PocketWasm
         // Goes on until done says so. False when the steps are used up, or when everything waits for something outside.
         public bool Loop(Func<bool> done, ref long steps, bool sliced)
         {
+#if !WASM_NO_ASYNC
+            GiveBack();
+#endif
             long reserve = sliced ? Store.MaxSteps : 0;
             isSliced = sliced;
             steps = Math.Min(steps, Store.MaxSteps);
@@ -840,7 +860,7 @@ namespace PocketWasm
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
-            Loan.End(ref Lent);
+            Loan.End(ref Lent, Tasks.Store);
             takes(result);
         }
 
@@ -852,7 +872,7 @@ namespace PocketWasm
             if (Borrows > 0)
                 Fail.Trap("borrow handles still remain at the end of the call");
             State = TaskState.Resolved;
-            Loan.End(ref Lent);
+            Loan.End(ref Lent, Tasks.Store);
             takes(Fixed.Cancelled);
         }
 #endif

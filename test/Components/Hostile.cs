@@ -113,14 +113,21 @@ static class Hostile
     }
 
     // Runs to its end with a store of this size, and looks what C# holds then.
-    static string Fills(string name, string function, object argument, ComponentImports imports = null)
+    static string Fills(
+        string name,
+        string function,
+        object argument,
+        ComponentImports imports = null,
+        Action between = null
+    )
     {
         var store = new Store(Small());
         var one = new ComponentInstance(Read(name), imports, store);
         try
         {
-            ComponentCall call = argument == null ? one.Begin(function) : one.Begin(function, argument);
-            for (int k = 0; k < 2000 && !call.Run(50000); k++) { }
+            ComponentCall call = one.Begin(function, argument);
+            for (int k = 0; k < 2000 && !call.Run(50000); k++)
+                between?.Invoke();
             return call.IsDone ? "done" : "runs on";
         }
         finally
@@ -180,24 +187,49 @@ static class Hostile
         one("borrowed", () =>
             Try("handles that waiting calls have on loan", "Limit", 4, 60, () => Fills("borrowed", "run", 200u))
         );
-        foreach (string how in new[] { "cancel", "keep" })
-        {
-            one("given-up-" + how, () =>
+        // The game forgets the calls, answers them after each slice, or asks whether somebody still wants them.
+        foreach (string game in new[] { "forgets", "answers", "asks" })
+            one("given-up", () =>
                 Try(
-                    "arguments of calls that a component " + (how == "cancel" ? "gave up" : "keeps when they are over"),
-                    how == "cancel" ? "Limit" : "done",
+                    "calls that a component gives up, and the game " + game,
+                    game == "forgets" ? "Limit" : "done",
                     4,
-                    40,
-                    () => Fills("given-up", how, 2000u, new ComponentImports().Add("load", c =>
+                    30,
+                    () =>
+                    {
+                        var open = new List<HostCall>();
+                        return Fills(
+                            "given-up",
+                            "cancel",
+                            2000u,
+                            new ComponentImports().Add("load", c =>
                             {
-                                c.Later();
-                                if (how == "keep")
-                                    c.Done(1u);
-                                return null;
-                            }))
+                                if (game != "forgets")
+                                    open.Add(c);
+                                return c.Later();
+                            }),
+                            () =>
+                            {
+                                foreach (HostCall c in open)
+                                    if (game == "answers")
+                                        c.Done(1u);
+                                    else if (!c.IsCancelled)
+                                        throw new InvalidOperationException("the game does not hear of it");
+                                open.Clear();
+                            }
+                        );
+                    }
                 )
             );
-        }
+        one("given-up", () =>
+            Try("calls that are over, and whose handles a component keeps", "done", 4, 20, () =>
+                Fills("given-up", "keep", 2000u, new ComponentImports().Add("load", c =>
+                    {
+                        c.Later().Done(1u);
+                        return null;
+                    }))
+            )
+        );
 #endif
         foreach (string thief in new[] { "thief", "thief-alone" })
             one(thief, () =>

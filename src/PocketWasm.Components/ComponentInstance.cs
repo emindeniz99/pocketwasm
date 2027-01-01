@@ -11,6 +11,9 @@ namespace PocketWasm
         readonly Tasks tasks;
         readonly CType type;
 
+        // What counts for the arguments while the result has not come.
+        internal long Held;
+
         // Whether the result comes later, and has come.
         internal bool IsLater;
         volatile bool isDone;
@@ -32,8 +35,16 @@ namespace PocketWasm
         }
 
 #if !WASM_NO_ASYNC
-        /// <summary>Whether the component does not want the result any more.</summary>
-        public bool IsCancelled { get; internal set; }
+        internal bool WasGivenUp;
+
+        // Whether the game knows that.
+        internal volatile bool IsHeard;
+
+        /// <summary>Whether the component does not want the result any more. Until the game asks this, or gives a result all the same, the arguments count for <see cref="Limits.Bytes"/>: nobody else knows how long the game keeps them.</summary>
+        public bool IsCancelled
+        {
+            get { return WasGivenUp && (IsHeard = true); }
+        }
 #endif
 
         internal HostCall(Tasks tasks, CType type, object[] arguments)

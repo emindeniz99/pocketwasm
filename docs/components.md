@@ -125,6 +125,8 @@ An `async func` of an interface can wait for a download, and the plugin goes on 
 imports.Add("game:shop/downloads@1.0.0", "load", c => { StartDownload((string)c[0], page => c.Done(Case.Ok(page))); return c.Later(); });
 ```
 
+A component can give a call up, and then `c.IsCancelled` says so. Answer it all the same, or stop the download when you see it: what the component gave you counts for `Limits.Bytes` until you do one of the two. A game that drops such a call without a word ends at that limit some day.
+
 `Done` may come from another thread. Call a function that can take long, or that waits, with `Begin`, and go on in each frame:
 
 ```csharp

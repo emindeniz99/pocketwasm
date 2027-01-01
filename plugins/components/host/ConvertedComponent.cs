@@ -125,6 +125,9 @@ namespace PocketWasm.Converted
         // Whether a function of the game gave its result. Another thread may say so.
         internal volatile bool HasCome;
 
+        // The calls that a component gave up. The game has their arguments until it answers, or knows that nobody wants the result.
+        internal readonly List<HostCall> GivenUp = new List<HostCall>();
+
         // The function of the module that C# calls: with 1 it is the scheduler, and with 2 it only asks what C# wants.
         Function task;
 
@@ -346,6 +349,16 @@ namespace PocketWasm.Converted
             MustNotRun();
             MustLive();
             isOver = IsRunning = true;
+            if (HasCome)
+                for (int i = GivenUp.Count - 1; i >= 0; i--)
+                {
+                    HostCall one = GivenUp[i];
+                    if (!one.IsThrough)
+                        continue;
+                    one.GiveBack();
+                    GivenUp[i] = GivenUp[GivenUp.Count - 1];
+                    GivenUp.RemoveAt(GivenUp.Count - 1);
+                }
             HasCome = false;
             try
             {
@@ -407,13 +420,32 @@ namespace PocketWasm.Converted
         Pending pending;
         volatile bool isDone;
 
-        /// <summary>Whether the component does not want the result any more.</summary>
+        /// <summary>Whether the component does not want the result any more. Until the game asks this, or gives a result all the same, the arguments count for <see cref="Limits.Bytes"/>: nobody else knows how long the game keeps them.</summary>
         public bool IsCancelled
         {
-            get { return isCancelled; }
+            get
+            {
+                if (isCancelled)
+                    One.Tasks.HasCome = isHeard = true;
+                return isCancelled;
+            }
         }
 
         bool isCancelled;
+        volatile bool isHeard;
+
+        // Whether the game answered a call that was given up, or knows of it.
+        internal bool IsThrough
+        {
+            get { return isDone || isHeard; }
+        }
+
+        // What counted for the arguments.
+        internal void GiveBack()
+        {
+            One.Store.Charge(-Held, null);
+            Held = 0;
+        }
 
         public object this[int i]
         {
@@ -472,8 +504,6 @@ namespace PocketWasm.Converted
         // The function is over, and with it what was only lent to it.
         internal void End()
         {
-            One.Store.Charge(-Held, null);
-            Held = 0;
             for (; Lent != null; Lent = Lent.Next)
                 if (Lent.Of is Held it)
                     it.Lends--;
@@ -494,11 +524,14 @@ namespace PocketWasm.Converted
                 throw One.Wrong();
             End();
             One.Tasks.Free(Id);
-            if (what == 0)
-                return;
             // The component gave it up. The answer may be there already, and it does not know that yet.
-            isCancelled = !isDone;
-            GoOn();
+            isCancelled = what != 0 && !isDone;
+            if (isCancelled)
+                One.Tasks.GivenUp.Add(this);
+            else
+                GiveBack();
+            if (what != 0)
+                GoOn();
         }
     }
 
@@ -769,7 +802,10 @@ namespace PocketWasm.Converted
             {
                 turns--;
                 if (!isRight)
+                {
                     call.End();
+                    call.GiveBack();
+                }
             }
             // The function may have called the component and taken its error for itself.
             Tasks.MustLive();
