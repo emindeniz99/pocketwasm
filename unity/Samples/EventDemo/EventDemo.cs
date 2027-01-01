@@ -154,7 +154,7 @@ namespace PocketWasm.Samples.Events
                 next.Ask("onEvent", values);
                 // Whoever changed a window sees it now, and its mistakes too.
                 if (open.Length > 0)
-                    next.Ask("onButton", open);
+                    next.Tell("onButton", open);
             }
             catch (Exception e) when (e is ScriptError || e is WasmTrap)
             {
@@ -207,7 +207,7 @@ namespace PocketWasm.Samples.Events
                 return;
             try
             {
-                now.Ask("onButton", name);
+                now.Tell("onButton", name);
             }
             catch (ScriptError e)
             {
@@ -251,7 +251,7 @@ namespace PocketWasm.Samples.Events
                     case "later":
                         game.Skipped += (long)c.x;
                         game.Saves("skipped", game.Skipped.ToString());
-                        now?.Ask("onSecond");
+                        now?.Tell("onSecond");
                         Open(c.name);
                         break;
                     case "again":
