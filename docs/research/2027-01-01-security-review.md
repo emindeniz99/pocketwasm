@@ -34,7 +34,15 @@ Whoever repaired looked for the same mistake in other places. Some twenty more c
 
 ## What it cost
 
-In a game for ARM64, zipped: some 0.5 KB in the tiny build, 1.1 KB with everything, and 2.7 KB more with components. Components of others that behave well count up to 3 % more memory.
+Measured by `tools/sizes.py` before the first repair and after the last one, in a game for ARM64, zipped, at Unity's stripping levels Minimal and High. Some other changes lie between the two as well.
+
+| | Minimal | High |
+|---|---:|---:|
+| Tiny, which a new project has | 0.5 KB less | 0.4 KB more |
+| Full | 0.4 KB more | 1.4 KB more |
+| Component Model | 2.5 KB more | 0.7 KB more |
+
+Components of others that behave well count up to 3 % more memory.
 
 ## A second look
 
