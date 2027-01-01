@@ -20,9 +20,9 @@ static class Hostile
 #endif
     }
 
-    static ComponentFile Read(string name)
+    static ComponentFile Read(string name, bool check = true)
     {
-        return new ComponentFile(File.ReadAllBytes(Path.Combine(folder, name + ".wasm")), true, 16 << 20);
+        return new ComponentFile(File.ReadAllBytes(Path.Combine(folder, name + ".wasm")), check, 16 << 20);
     }
 
     static string End(Func<string> run)
@@ -45,6 +45,10 @@ static class Hostile
     static void Try(string name, string want, double seconds, int megabytes, Func<string> run)
     {
         long before = GC.GetTotalMemory(true);
+#if !NET
+        // Mono takes three times as long, and there is only the clock.
+        seconds *= 6;
+#endif
         double start = Seconds();
         string got = End(run);
         double took = Seconds() - start;
@@ -137,9 +141,9 @@ static class Hostile
         }
     }
 
-    static string Starts(string name, ComponentImports imports = null)
+    static string Starts(string name, ComponentImports imports = null, bool check = true)
     {
-        ComponentFile file = Read(name);
+        ComponentFile file = Read(name, check);
         var store = new Store(Small());
         ComponentInstance one = null;
         try
@@ -264,6 +268,9 @@ static class Hostile
         one("long-import", () =>
             Try("a long name that modules import often", "Limit", 2, 20, () => Starts("long-import"))
         );
+        one("long-import", () =>
+            Try("the same when nobody checks the file", "Limit", 2, 20, () => Starts("long-import", null, false))
+        );
         one("long-import-of-a-type", () =>
             Try("the same of a module that is imported", "Limit", 2, 20, () => Starts("long-import-of-a-type"))
         );
@@ -295,6 +302,11 @@ static class Hostile
         );
         one("long-interface", () =>
             Try("many resources of an interface with a long name", "Limit", 2, 60, () => Starts("long-interface"))
+        );
+        one("long-functions", () =>
+            Try("many functions of an interface with a long name", "Limit", 2, 60, () =>
+                Starts("long-functions", Nothing())
+            )
         );
     }
 

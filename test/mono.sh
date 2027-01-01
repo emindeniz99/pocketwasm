@@ -18,7 +18,7 @@ safety() { local code=0 app part; app="$(program Safety)"; for part in callbacks
 # with FOLDER BEFORE...: the program on the folder that its run.sh fills.
 with() { local app arguments; app="$(program "$1")"; read -ra arguments <<< "$(FILL=1 TICKS="$ticks" "$here/$1/run.sh" | tail -1)"; "${@:2}" mono "$app" "${arguments[@]}" $([ "$1" != Stacks ] || echo 100000); }
 components() { local code=0 app tests; app="$(program Components)"; tests="$(python3 "$here/Components/prepare.py")"
-  mono "$app" bombs | grep -E "WRONG|did harm" || code=1; mono "$app" host "$tests-own/host.wasm" || code=1; mono "$app" "$tests" -known "$here/Components/known.txt" || code=1; return $code; }
+  mono "$app" bombs | grep -E "WRONG|did harm" || code=1; mono "$app" host "$tests-own/host.wasm" || code=1; mono "$app" hostile "$tests-own/hostile" > "$out/hostile.txt" || { code=1; grep WRONG "$out/hostile.txt"; }; mono "$app" "$tests" -known "$here/Components/known.txt" || code=1; return $code; }
 http() { APP="mono $(program WasiHttp)" "$here/WasiHttp/each.sh" "$(FILL=1 "$here/WasiHttp/run.sh" | tail -1)"; }
 random() { local code=0 app parts i; app="$(program Random)"
   for i in 0 1 2; do parts=("simd tail exceptions" "" "simd operations")

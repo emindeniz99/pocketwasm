@@ -177,6 +177,8 @@ files["many-types"] = """(component (type $i (instance (type $t (func)) %s))
 %s %s)""" % (lines(600, '(export "t%(i)d" (type (eq $t)))'), lines(600, '(export "x%(i)d" (type $i))'), LARGE)
 # An interface with a long name and many resources: the name is joined with that of each.
 files["long-interface"] = """(component (import "a:b/%s" (instance %s)))""" % (LONG, lines(20000, '(export "r%(i)d" (type (sub resource)))'))
+# The same with functions, which a game can leave out.
+files["long-functions"] = """(component (import "a:b/%s" (instance %s)))""" % (LONG, lines(20000, '(export "f%(i)d" (func))'))
 # What a function of the game gives, and the types that a stranger says it has.
 files["lies"] = """(component (import "log" (func $log (param "x" u32) (result u32)))
 (core func $l (canon lower (func $log)))

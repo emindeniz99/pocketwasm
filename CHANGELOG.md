@@ -82,6 +82,9 @@ There is no release yet. The first one will have:
 - Stacks: many calls of one module that go on by turns, for plugins that bring tasks, `async` or generators. One that waits for the game does not hold up the others.
 - Programs with files over WASI 0.1, 0.2 and 0.3, and requests over `wasi:http` to servers that you allow.
 - Components, behind a define, or as ordinary modules: one command converts and signs a component on the machine that publishes it, with Node alone. Any of them needs 20 KB in the app, async and streams with it, and nothing when the game knows its functions while it is built, or runs a program: also for async functions and WASI 0.3.
+- With components nothing but a `WasmTrap` comes out when a value does not fit an interface. It was an `ArgumentException` before: change your `catch`. A cast such as `(string)c[0]` in your own function becomes one too, for a component says itself what it gives.
+- What a component gave to your function counts for `Limits.Bytes` until you answer, also when the component gave the call up. Call `c.Done` all the same, or ask `c.IsCancelled`: once it said yes, the call counts no more.
+- A component of a stranger pays for all it does with types, names and lists, also while the file is read: files of some hundred bytes could end the process, hold up the game for hours or fill its memory.
 - Stores that call each other through the game share the limits of one call: the depth on the thread, and the steps. A frame takes no longer than its first call may, however many plugins ask each other.
 - An order for paused calls: no call comes in while another one of the store stands in the middle of its work, for a module of C has one heap. `Store.AnyOrder` takes it away.
 - A Unity package with a component, an importer, a page of settings that says what each part weighs, and nine samples.

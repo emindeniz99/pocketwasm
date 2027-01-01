@@ -3,6 +3,7 @@
 using System;
 using System.Collections;
 using System.IO;
+using System.Linq;
 using System.Text;
 using PocketWasm;
 #if WASM_CONVERTED
@@ -302,8 +303,8 @@ static class Host
         one = Make(component);
         add = c => (string)c[0];
         Same(
-            Error(() => one.Call("add", 1u, 1u)).Split('.')[0],
-            "Trap: a C# function wants other values than the component gives: Unable to cast object of type 'System",
+            string.Join(":", Error(() => one.Call("add", 1u, 1u)).Split(':').Take(2)),
+            "Trap: a C# function wants other values than the component gives",
             "a C# function that wants other values"
         );
         one = Make(component);
@@ -446,6 +447,24 @@ static class Host
     }
 #endif
 
+#if !WASM_CONVERTED
+    // The same as with values: what such a function gives after the component gave it up changes nothing.
+    static void GivesUp(ComponentFile component)
+    {
+        Pending late = null;
+        Imports functions = new Imports { MissingFunctionsTrap = true }.Add("game", "slow", "i:i", c =>
+        {
+            late = c.Later();
+            return 0;
+        });
+        ComponentInstance one = New(component, new ComponentImports().Add("test:host/all@1.0.0", functions, "game"));
+        Same(Show(one.Call("give-up")), "UInt32 4", "a C# function for modules that the component gives up");
+        late.Done(99);
+        one.Run(2000);
+        Same(Show(one.Call("found")), "UInt32 0", "what it gives later");
+    }
+#endif
+
     public static int Run(string path)
     {
         byte[] file = File.ReadAllBytes(path);
@@ -461,6 +480,7 @@ static class Host
             "True False False",
             "what is a component"
         );
+        GivesUp(component);
 #endif
         ComponentInstance one = Make(component);
         Values(one);
