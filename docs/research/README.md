@@ -6,6 +6,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 
 - [Scripts of a whole game, on a phone](2027-01-01-a-whole-game-on-a-phone.md)
 - [The editor of the demo page in Safari](2027-01-01-the-editor-in-safari.md)
+- [The event demo in a real Unity](2027-01-01-the-event-demo-in-unity.md)
 
 ## 2026-12-31
 
