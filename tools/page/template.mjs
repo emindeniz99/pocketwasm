@@ -13,13 +13,17 @@ export const sample = path.join(here, '../../unity/Samples/ScriptGames')
 /** What the page of a build says of it: the names of Unity's files, and of the game. Null for a page that is not of this sample. */
 export const build = page => JSON.parse(/<script type="application\/json" id="build">([^]*?)<\/script>/.exec(page)?.[1] ?? 'null')
 
+/** What a game is called on the home screen of a phone, as a manifest has it. The page says the same. */
+const home = name => ({ name: `${name}, a game of PocketWasm`, short_name: name })
 /** The games that come first on the page, in this order: the first one opens, for it shows the most. The others follow by their names. */
 const FIRST = ['topple.js', 'arena.js', 'arena.ts']
-/** The texts of the games, those of the sample and those in the folder games in TypeScript, and what an engine runs of the latter. */
+/** The texts of the games, those of the sample and those in the folder games in TypeScript, what an engine runs of the latter, and the names of all. */
 export async function games() {
   const { default: blank } = await import('../scripts/panel/node_modules/ts-blank-space/out/index.js')
   const those = (folder) => fs.readdirSync(folder).filter(f => f.endsWith('.txt')).map(f => [f.slice(0, -4), fs.readFileSync(path.join(folder, f), 'utf8')]), typed = those(path.join(here, 'games')), place = name => (FIRST.indexOf(name) + FIRST.length + 1) % (FIRST.length + 1)
-  return { texts: Object.fromEntries([...those(path.join(sample, 'Resources')), ...typed].sort(([a], [b]) => place(a) - place(b) || (a < b ? -1 : 1))), made: Object.fromEntries(typed.map(([name, text]) => [name, blank(text)])) }
+  const texts = Object.fromEntries([...those(path.join(sample, 'Resources')), ...typed].sort(([a], [b]) => place(a) - place(b) || (a < b ? -1 : 1)))
+  const named = (name, kind) => name[0].toUpperCase() + name.slice(1) + (kind === 'ts' ? ' in TypeScript' : '')
+  return { texts, made: Object.fromEntries(typed.map(([name, text]) => [name, blank(text)])), names: Object.fromEntries(Object.keys(texts).map(file => [file, home(named(...file.split('.')))])) }
 }
 
 const site = path.join(here, '../../site')
@@ -61,5 +65,5 @@ export function demo() {
   for (const [, heads, rows] of code.matchAll(/^((?:[a-z]+ +)+[a-z]+)\n((?:[.a-zA-Z]{12}(?: |\n)){12,})/gm)) heads.split(/ +/).forEach((name, i) => { pictures[name] = rows.trim().split('\n').map(row => row.split(' ')[i]) })
   const letters = /Letters = "(\w+)"/.exec(code)[1], hex = n => '#' + n.map(c => Math.floor(c).toString(16).padStart(2, '0')).join('')
   ;[...code.slice(code.indexOf('int[] colors')).matchAll(/0x([0-9a-f]{6})/g)].slice(0, letters.length).forEach(([, all], i) => { const c = all.match(/../g).map(two => parseInt(two, 16)); colours[letters[i]] = hex(c); colours[letters[i].toUpperCase()] = hex(c.map(one => one * 5 / 8)) })
-  return { script, values: JSON.parse(text(sampleOfEvents, 'Resources/events.json.txt')), pictures, colours }
+  return { script, name: home('Garden'), values: JSON.parse(text(sampleOfEvents, 'Resources/events.json.txt')), pictures, colours }
 }

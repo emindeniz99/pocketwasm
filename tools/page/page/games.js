@@ -1,5 +1,5 @@
 // Beside the games of the sample Script Games: the editor of this page in the place of the plain field, the current texts of the games with one in TypeScript, and a script that somebody shares by its address. It changes scriptPage of WebPage~/page.js, and runs before the games are there.
-import { fromAddress, share } from './address.js'
+import { fromAddress, own, share } from './address.js'
 import { fills, home, isApp } from './full.js'
 import { writer } from './writer.js'
 
@@ -10,7 +10,7 @@ const kit = JSON.parse(document.getElementById('texts')?.textContent ?? '{"texts
 
 const inside = make('div', { className: 'writer' }), said = make('span', { className: 'quiet', role: 'status' }), share_ = make('button', { type: 'button', className: 'btn line slim', textContent: 'Share' }), start = make('button', { type: 'button', className: 'btn slim', textContent: 'Play it' }), shared = make('div', { className: 'shared', hidden: true }, make('span', { textContent: 'Somebody shared this script. Read it, then' }), start)
 const script = writer(inside, { label: 'The script of the game', types: { ts: [beside('stage.d.ts'), beside('world.d.ts'), beside('state.d.ts')], lua: [beside('stage.d.lua'), beside('world.d.lua'), beside('state.d.lua')] }, changed: () => { said.textContent = ''; page.changed() } })
-const paper = document.getElementById('paper'), tool = document.querySelector('.gm')?.parentElement, manifest = document.querySelector('link[rel=manifest]'), wanted = new URLSearchParams(location.search).get('game')
+const paper = document.getElementById('paper'), tool = document.querySelector('.gm')?.parentElement, wanted = new URLSearchParams(location.search).get('game')
 // A script that somebody shared is told above the game, for on a phone the script stands below it.
 if (tool) {
   document.querySelector('.who').before(shared)
@@ -36,10 +36,22 @@ async function made(text, name) {
   return null
 }
 
+// What a phone takes when somebody puts the page on the home screen: the game that is open. Safari asks for the first manifest that it sees and for no other one after that, so it gets none, and takes the title, the icon of the site and the address. navigator.standalone is there alone. All others get the manifest of the game.
+const manifest = tool && !('standalone' in navigator) && document.head.appendChild(make('link', { rel: 'manifest' }))
+function says(name) {
+  const address = new URL(location), { name: title, short_name } = kit.names[name]
+  if (manifest) manifest.href = `app/${name}.webmanifest`
+  else { document.title = title; document.querySelector('meta[name=apple-mobile-web-app-title]').content = short_name }
+  // The page alone begins with the first game. A script in the address is that of one game.
+  if (name === Object.keys(kit.names)[0]) address.searchParams.delete('game'); else address.searchParams.set('game', name)
+  if (!address.hash.startsWith(`#${name}=`)) address.hash = ''
+  history.replaceState(null, '', address); own()
+}
+
 Object.assign(page, {
   read: () => script.text,
   write(text) { script.text = text },
-  begin(text, name) { game = name; if (manifest) manifest.href = `app/${name}.webmanifest`; hold(held); script.open(text, language(name)) },
+  begin(text, name) { game = name; if (tool) says(name); hold(held); script.open(text, language(name)) },
   mark(line, column, text) { script.mark(line ? [{ line, column: column || script.first(line), level: 'error', text }] : []) },
   show(line, length) { script.at = { line, column: 1, length }; if (matchMedia('(pointer: fine)').matches) script.focus() },
   async games(built) {

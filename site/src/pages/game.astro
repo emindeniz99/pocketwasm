@@ -11,7 +11,7 @@ const { games = { texts: {} }, build } = samples, json = (what: unknown) => JSON
   notes={[['Each file is a whole game', 'In JavaScript, TypeScript or Lua, on the engine that a Unity game has on a phone.'], ['A mistake stays small', 'Write an endless loop: it is stopped, and the game goes on.'], ['Do it in your game', `<a href="${base}docs/script-games/">Games made of scripts</a>, step by step.`]]}>
 <Fragment slot="head">
   <link rel="stylesheet" href={base + 'editor/editor.css'}><link rel="stylesheet" href={base + 'editor/game.css'}>
-  <link rel="manifest" href={`app/${Object.keys(games.texts)[0]}.webmanifest`}>
+  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Games">
   <script is:inline type="application/json" id="texts" set:html={json(games)} />
   <script is:inline type="module" src={base + 'editor/games.js'}></script>
 </Fragment>

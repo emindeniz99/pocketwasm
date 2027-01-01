@@ -239,6 +239,18 @@ await play('the games', site + 'game-page/game/index.html', false)
 await play('the games on a phone', site + 'game-page/game/index.html', false, phone)
 if (fs.existsSync(path.join(root, 'game/Build'))) await play('the games from Unity', home + 'game/index.html', true)
 
+for (const [who, isSafari] of [['Safari on a phone', true], ['another browser', false]]) { // The home screen: what the page says of the game that is open, at the start, by its address and after a tap. Safari takes the first manifest that it sees and no other, so it gets none.
+  const all = Object.keys(texts.names), title = /<title>(.*?)</.exec(fs.readFileSync(path.join(root, 'game/index.html'), 'utf8'))[1], context = await browser.newContext(phone), page = await context.newPage(), start = site + 'game-page/game/', address = name => start + (name === all[0] ? '' : '?game=' + name); page.setDefaultTimeout(30000); page.on('pageerror', e => errors.push(String(e)))
+  if (isSafari) await page.addInitScript(() => { navigator.standalone = false })
+  const says = async (name, when) => {
+    await page.waitForFunction(name => document.querySelector('#tabs [aria-selected=true]')?.textContent === name, name)
+    const { manifest, ...got } = await page.evaluate(async () => { const at = what => document.querySelector(what), links = [...document.querySelectorAll('link[rel=manifest]')]; return { name: document.title, short_name: at('meta[name=apple-mobile-web-app-title]').content, isApp: at('meta[name=apple-mobile-web-app-capable]').content, icon: (await fetch(at('link[rel=apple-touch-icon]').href)).status, manifest: links.length > 1 ? 'more than one' : links[0] ? await (await fetch(links[0].href)).json() : null } }), { name: own, short_name } = texts.names[name]
+    is(`${who}, ${name} ${when}: the page says this game`, JSON.stringify(got) === JSON.stringify({ ...isSafari ? { name: own, short_name } : { name: title, short_name: 'Games' }, isApp: 'yes', icon: 200 }) && page.url() === address(name), JSON.stringify([got, page.url()])); is(`${who}, ${name} ${when}: ${isSafari ? 'no manifest' : 'its manifest'}`, isSafari ? manifest === null : manifest?.name === own && manifest.short_name === short_name && manifest.start_url === '../index.html?game=' + name, JSON.stringify(manifest))
+  }
+  await page.goto(start); await says(all[0], 'at the start'); for (const name of [...all.slice(1), all[0]]) { await page.locator(`#tabs >> text="${name}"`).tap(); await says(name, 'after a tap') }
+  for (const name of all) { await page.goto('about:blank'); await page.goto(start + '?game=' + name); await says(name, 'by its address') }
+  await context.close()
+}
 { // The folder editor beside the build of somebody else.
   const page = await visit(site + 'own/'); await page.waitForSelector('#tabs [role=tab]'); await page.click('.cm-line >> nth=1'); await type(page, 'stage.'); await page.waitForSelector('.cm-tooltip-autocomplete li')
   is('a build of somebody else keeps its scripts, and has the editor', await page.locator('#tabs').innerText() === 'shop.lua' && (await page.evaluate(() => scriptPage.read())) === 'local gold = 1\nstage.', await page.evaluate(() => scriptPage.read())); await page.context().close()
