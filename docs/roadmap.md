@@ -61,6 +61,16 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.
 
+## Trust in the team that writes the plugin
+
+An idea to talk over, and nothing is decided. Whoever writes a plugin mostly makes the game too, so a limit that only holds back their own code could go:
+
+- **Any server.** Today each name stands in `Servers`, which the game sets in C#. An app that never changes the list cannot ask a new server later, and no download repairs that. So this one belongs before 0.1.0: one entry that means all, or a list that the server sends as it sends the other limits.
+- **Sockets,** as a part that is off at first. An app without it gets them only with an update. They do not work in a browser.
+- **No count of steps** for code that one trusts, if it brings speed. That is not measured.
+
+What stays in any case: a mistake in a plugin does not end the game or write into its memory. That protects the team from itself, and costs little.
+
 ## Later, or when somebody asks
 
 - **More events that are ready,** beside [those of today](../tools/scripts/docs/five-events.md): a season pass, a goal that a team reaches together.
