@@ -779,10 +779,14 @@ namespace Tests
                 l.Name + ", stopped"
             );
             Is(Error(() => play.Scripts.Run("")) != null, l.Name + ", no script after that");
-            // Calls from C# to scripts and back without end.
+            // Calls from C# to scripts and back without end. A mistake that is made easily, so it ends one call and not all scripts, long before the engine has to be stopped: there is no state to go back to here.
             play = new Play(l);
-            play.Scripts.Checkpoint();
-            play.Kinds.Back = n => (string)play.Scripts.Call("down", n);
+            int turns = 0;
+            play.Kinds.Back = n =>
+            {
+                turns++;
+                return (string)play.Scripts.Call("down", n);
+            };
             play.Scripts.Run(
                 l.Of(
                     "function down(n) { return kinds.back2(n, []) }",
@@ -790,7 +794,46 @@ namespace Tests
                     "def down(n): return kinds.back2(n, [])"
                 )
             );
-            Is(Error(() => play.Kinds.Back(1)) != null, l.Name + ", C# and scripts by turns without end");
+            const string nested =
+                "a script and the game call each other more than 30 times inside of each other: MaxNested";
+            ScriptError ended = Error(() => play.Kinds.Back(1));
+            Is(
+                ended != null && ended.Message.Contains(nested),
+                l.Name + ", C# and scripts by turns without end: " + ended
+            );
+            Same(turns, 31, l.Name + ", as often as it may");
+            Same(
+                Show(
+                    play.Scripts.Run(
+                        l.Of(
+                            "try { down(1) } catch (e) { 'caught ' + String(e).includes('MaxNested') }",
+                            "local ok, e = pcall(down, 1) return 'caught ' .. tostring(not ok and tostring(e):find('MaxNested') ~= nil)",
+                            "try:\n  down(1)\nexcept Exception as e:\n  r = 'caught ' + str('MaxNested' in str(e)).lower()\nr"
+                        )
+                    )
+                ),
+                "'caught true'",
+                l.Name + ", and the script can catch it"
+            );
+            turns = 0;
+            play.Scripts.MaxNested = 7;
+            Is(
+                Error(() => play.Kinds.Back(1)) != null && turns == 8,
+                l.Name + ", as often as the game wants: " + turns
+            );
+            Same(
+                Show(play.Scripts.Run(l.Of("6 * 7", "return 6 * 7", "6 * 7"))),
+                "42",
+                l.Name + ", and the engine goes on"
+            );
+            // Without this limit, that of the store ends the engine. Lua has one of its own before it, 200, and that is an error like others.
+            play.Scripts.Checkpoint();
+            play.Scripts.MaxNested = int.MaxValue;
+            Is(
+                Error(() => play.Kinds.Back(1)) is ScriptError last
+                    && last.InnerException is WasmTrap == (l.Name != "Lua"),
+                l.Name + ", C# and scripts by turns, and the store ends it"
+            );
         }
 
         // The kinds of a later version of the game, with a member more or with the last one under another name.

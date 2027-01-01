@@ -34,6 +34,9 @@ namespace PocketWasm
         /// <summary>The most answers that scripts may wait for at a time. One question more is an error for the script, and the game does not hear of it.</summary>
         public int MaxQuestions = 10000;
 
+        /// <summary>How often a script and the game may call each other inside of each other: a script calls a method, which calls a function of the script, and so on. One time more is an error that the script can catch, and the engine goes on. <see cref="Limits.Nesting"/> comes later and ends the engine, and on a cheap Android phone that took 5.7 seconds.</summary>
+        public int MaxNested = 30;
+
         /// <summary>What random numbers of Lua and Python begin with. Set it before <see cref="Start"/>, and a script with the same Seed, <see cref="Clock"/>, calls and answers does the same again, on a server too. Without it, others each time.</summary>
         public int? Seed;
 
@@ -759,6 +762,12 @@ namespace PocketWasm
             Ready();
             if (packed.Length != 1)
                 Fail.State("a script cannot run while a value for another one is written");
+            if (depth >= MaxNested)
+                throw new ScriptError(
+                    "a script and the game call each other more than "
+                        + MaxNested
+                        + " times inside of each other: MaxNested"
+                );
             Begin();
             last = null;
             try

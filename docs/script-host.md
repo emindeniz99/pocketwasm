@@ -63,7 +63,7 @@ What your class did stays done. A script that keeps "has the reward" in a variab
 
 What scripts or their engine do wrong is never another exception than these two:
 
-- **`ScriptError`** out of `Run`, `Call` and `Update`: an error of a script, a stop, scripts that hold more than `MaxObjects` objects of your game, also when it is your call that gives one more, and each script after a stop without `Checkpoint()`.
+- **`ScriptError`** out of `Run`, `Call` and `Update`: an error of a script, a stop, scripts that hold more than `MaxObjects` objects of your game, also when it is your call that gives one more, and each script after a stop without `Checkpoint()`. **A script and your game that call each other inside of each other,** without an end, are an error after 30 times, `MaxNested`. The script can catch it, and the engine goes on.
 - **`WasmTrap`** out of `Start`, `StartFor` and `StartRestored`: a file that is no script engine, or an engine that was started for another version of your game. `Start` with another instance works after that one.
 
 An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#, such as a script before `Start`.
@@ -254,7 +254,7 @@ An engine reads scripts anew at each start of the game, and it cannot do that in
 
 | Five scripts in JavaScript, 455 KB | As text | In a file that has started |
 |---|---:|---:|
-| the start and the scripts, a cheap phone, calculated | 0.8 to 0.9 s | not tried there |
+| the start and the scripts, a Moto G Play 2024 | 0.88 s | 43 ms |
 | the same on a PC, .NET | 262 ms | 1 ms |
 | to read and check the file there | 6 ms | 7 ms |
 | the download, with Brotli | 251 KB for the engine once, 123 KB for the scripts | 673 KB, and again for each new version |
@@ -327,18 +327,18 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 
 ### The faster QuickJS
 
-**`quickjs.wasm` is the engine that its makers test,** and what you get when you choose nothing. `quickjs-fast.wasm` has [two changes of ours](../plugins/guests/quickjs.patch) in its source: small objects keep their list of fields for the next one, and `f(...list)` needs no iterator. **Take it when your scripts work in most frames and make thousands of small objects there.** For events, windows and rules the original is enough: a frame at 120 a second has 8.3 ms, and the scripts of our sample game *Arena* need 0.2 of them with either.
+**`quickjs.wasm` is the engine that its makers test,** and what you get when you choose nothing. `quickjs-fast.wasm` has [two changes of ours](../plugins/guests/quickjs.patch) in its source: small objects keep their list of fields for the next one, and `f(...list)` needs no iterator. **Take it when your scripts work in most frames and make thousands of small objects there.** For events, windows and rules the original is enough: a frame at 120 a second has 8.3 ms, and the scripts of our sample game *Arena* need 0.4 of them with either.
 
-| On a Moto G Play, calculated | Original | Fast |
+| On a Moto G Play 2024 | Original | Fast |
 |---|---:|---:|
-| a frame of *Arena*; its longest one | 0.2; 0.9 ms | 0.2; 0.9 ms |
-| `hero.heal(1)` | 8 µs | 8 µs |
-| a record with three fields into C# | 70 µs | 50 µs |
-| nine small games, the mean of a whole run | 250 ms | 205 ms |
-| the one of them that makes many small objects | 330 ms | 235 ms |
-| the one that calls with `...` | 710 ms | 360 ms |
+| a frame of *Arena*; its longest one | 0.4; 2.3 ms | 0.4; 2.3 ms |
+| `hero.heal(1)` | 6.3 µs | 6.3 µs |
+| a record with three fields into C# | 47 µs | 41 µs |
+| nine small games, the mean of a whole run | 222 ms | 196 ms |
+| one of them, an inventory of small objects | 255 ms | 202 ms |
+| the one that calls with `...` | 501 ms | 325 ms |
 
-Both files have the same functions, so your app takes either, also one that is out already, and your server can send the other one later. A saved start is made anew then. **Which one runs?** `scripts.Run("console.engine")` gives `QuickJS-ng 0.19.0, the original` or `QuickJS-ng 0.19.0, fast: changed by quickjs.patch`. Put it into the report of a fault. [What was measured, and what the fast one no longer has](research/2026-12-31-the-original-quickjs.md)
+Both files have the same functions, so your app takes either, also one that is out already, and your server can send the other one later. A saved start is made anew then. **Which one runs?** `scripts.Run("console.engine")` gives `QuickJS-ng 0.19.0, the original` or `QuickJS-ng 0.19.0, fast: changed by quickjs.patch`. Put it into the report of a fault. [What the phone said](research/2027-01-01-quickjs-0.19-on-a-phone.md), and [what the fast one no longer has](research/2026-12-31-the-original-quickjs.md)
 
 ## How fast scripts are
 

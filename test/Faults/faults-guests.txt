@@ -1320,3 +1320,13 @@ asks: a question has the name of a type
 src/PocketWasm.Guests/Generator/Members.cs
 - return !Members.Any(o => o.Kebab == name) && types?.Contains(name) != true;
 + return !Members.Any(o => o.Kebab == name);
+
+scripts: a script and the game call each other until the store ends the engine
+src/PocketWasm.Guests/ScriptHost.cs
+- if (depth >= MaxNested)
++ if (false)
+
+scripts: one call less inside of each other than the game wants
+src/PocketWasm.Guests/ScriptHost.cs
+- if (depth >= MaxNested)
++ if (depth >= MaxNested - 1)
