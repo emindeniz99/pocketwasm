@@ -86,8 +86,10 @@ yyyyyYyyYyYY .ooooRRoooo. ggggggyyyyyy ..wwww...... ...wwwwww... ....RrrR....
                 sprite = Shape(32, 0, (u, v) => (1 - v) / 2);
             else
                 sprite = Drawn(Plants, name) ?? Drawn(Signs, name);
-            if (sprite != null)
-                sprite.name = name;
+            // A script can ask for any name, and this stays as long as the app.
+            if (sprite == null)
+                return null;
+            sprite.name = name;
             return made[name] = sprite;
         }
 

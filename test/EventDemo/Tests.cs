@@ -211,6 +211,8 @@ static class Program
                 Plants,
                 Ends,
                 NothingIsLost,
+                ManyGifts,
+                Names,
                 TwoPages,
             }
         )
@@ -840,6 +842,54 @@ static class Program
             Seconds(3);
             Is(what + " while the wheel turns", Mine(), "450, 6 1 0 0 0 0 0, 0-1");
         }
+    }
+
+    // No limit of the script counts the objects of Unity. A script had room for 20,000 gifts in one call, and a frame later they were 160,000 of them.
+    static void ManyGifts()
+    {
+        int before = Scene.Made.Count,
+            most = 0;
+        string text =
+            "function onEvent() {}\nlet all = 0\nfunction onSecond() { for (let i = 0; i < 1000; i++) { garden.give('coin', 8); garden.give('seed') } }\nfunction few() { garden.give('tree', 3); garden.give('tree', 2) }";
+        Do("script", "", text);
+        int coins = Garden().Coins,
+            seeds = Garden().Has[0];
+        for (int i = 0; i < 40; i++)
+        {
+            Frames(1);
+            most = Math.Max(most, Scene.Made.Count - before);
+        }
+        int calls = (Garden().Has[0] - seeds) / 1000;
+        Is("each gift counts, in " + calls + " calls", (Garden().Coins - coins) / calls, 8000);
+        Is("a few pictures fly, " + most, most > 8 && most <= 24, true);
+        Do("script", "", text.Replace("1000", "0"));
+        Seconds(2);
+        int flying() => Scene.Made.Count(o => o.name == "Gift");
+        Is("and all of them arrive", flying(), 0);
+        Do("call", "few");
+        Frames(1);
+        Is("two gifts of a kind in a frame are one of five", flying() + " " + Garden().Has[6], "5 5");
+    }
+
+    // A name that a script wrote stays nowhere when it is no picture: such names had 13 million letters after 30 calls, for the life of the app.
+    static void Names()
+    {
+        var made = (System.Collections.IDictionary)
+            typeof(PocketWasm.Samples.Events.Pictures)
+                .GetField("made", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)
+                .GetValue(null);
+        Do(
+            "script",
+            "",
+            "function onEvent() {}\nfunction onSecond() {}\nlet n = 0\nconst name = () => garden.button('b', n++ + 'x'.repeat(1000), '')"
+        );
+        int before = made.Count;
+        for (int i = 0; i < 20; i++)
+        {
+            Is("a button with a picture that is none", Do("call", "name"), "");
+            Frames(1);
+        }
+        Is("its names are forgotten", made.Count, before);
     }
 
     // One build for the page of the games and for this one.
