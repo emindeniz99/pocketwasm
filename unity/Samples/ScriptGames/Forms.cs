@@ -14,7 +14,7 @@ namespace PocketWasm.Samples.Games
 
         int around = 12;
 
-        public static Form Of(string name, float wide, float high, float deep)
+        public static Form Of(SolidForm name, float wide, float high, float deep)
         {
             // A table has more sides than a barrel.
             var f = new Form { around = wide > 2 ? 36 : 12 };
@@ -23,15 +23,15 @@ namespace PocketWasm.Samples.Games
                 d = deep / 2,
                 // An edge that is cut off takes the light, and is as broad on a large thing as on a small one.
                 edge = Math.Min(0.04f, Math.Min(w, Math.Min(h, d)) * 0.35f);
-            if (name == "box")
+            if (name == SolidForm.Box)
                 f.Box(w, h, d, edge);
-            else if (name == "ball")
+            else if (name == SolidForm.Ball)
                 f.Ball(w, h, d, 2);
-            else if (name == "rock")
+            else if (name == SolidForm.Rock)
                 f.Ball(w, h, d, 1);
-            else if (name == "cone")
+            else if (name == SolidForm.Cone)
                 f.Rings(w, d, new[] { -h, 1, -h + edge, 1, h, 0.02f }, null);
-            else if (name == "barrel")
+            else if (name == SolidForm.Barrel)
                 f.Rings(
                     w,
                     d,

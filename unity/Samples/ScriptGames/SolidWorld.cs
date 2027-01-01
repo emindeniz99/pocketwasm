@@ -19,8 +19,6 @@ namespace PocketWasm.Samples.Games
         /// <summary>Half of what the smaller side of the screen sees, one metre away.</summary>
         internal const float Lens = 0.3f;
 
-        static readonly string[] forms = { "box", "ball", "post", "barrel", "cone", "rock" };
-
         readonly Stage stage;
 
         internal SolidWorld(Stage stage)
@@ -166,19 +164,16 @@ namespace PocketWasm.Samples.Games
             Space.Bottom = Colors.Of(bottom);
         }
 
-        /// <summary>Something that things are made of. kind: plain, wood, stone, glass or metal. weight: of a cubic metre, and wood has 1. bounce: 0 to 1. grip: 0 is ice. The same name again changes all things that are made of it.</summary>
+        /// <summary>Something that things are made of. kind: how it looks. weight: of a cubic metre, and wood has 1. bounce: 0 to 1. grip: 0 is ice. The same name again changes all things that are made of it.</summary>
         public void Material(
             string name,
             string color,
-            string kind = "plain",
+            StuffKind kind = StuffKind.Plain,
             double weight = 1,
             double bounce = 0,
             double grip = 0.6
         )
         {
-            int at = Array.IndexOf(Stuff.Kinds, kind);
-            if (at < 0)
-                throw new ArgumentException("no kind \"" + kind + "\": one of " + string.Join(", ", Stuff.Kinds));
             if (!(weight >= 0.01 && weight <= 100 && bounce >= 0 && bounce <= 1 && grip >= 0 && grip <= 1))
                 throw new ArgumentException("weight is 0.01 to 100, bounce 0 to 1 and grip 0 to 1");
             if (name.Length > 40 || Space.Stuffs.Count >= MostStuffs && !Space.Stuffs.ContainsKey(name))
@@ -186,16 +181,16 @@ namespace PocketWasm.Samples.Games
             Space.Stuffs[name] = new Stuff
             {
                 Color = Colors.Of(color),
-                Kind = at,
+                Kind = kind,
                 Weight = (float)weight,
                 Bounce = (float)bounce,
                 Grip = (float)grip,
             };
         }
 
-        /// <summary>Adds a solid thing and gives its number. form: box, ball, post, barrel, cone or rock. x, y, z is its middle. turn: in degrees around the axis that goes up. isFixed: it stays where it is, whatever hits it.</summary>
+        /// <summary>Adds a solid thing and gives its number. x, y, z is its middle. turn: in degrees around the axis that goes up. isFixed: it stays where it is, whatever hits it.</summary>
         public int Add(
-            string form,
+            SolidForm form,
             double x,
             double y,
             double z,
@@ -211,8 +206,6 @@ namespace PocketWasm.Samples.Games
                 throw new InvalidOperationException(
                     "this project has no physics: add Physics in the Package Manager, under Unity's own packages"
                 );
-            if (Array.IndexOf(forms, form) < 0)
-                throw new ArgumentException("no form \"" + form + "\": one of " + string.Join(", ", forms));
             if (!Space.Stuffs.ContainsKey(material))
                 throw new ArgumentException("no material \"" + material + "\": call world.material first");
             // What a script took away in this frame is still in the list.
@@ -503,14 +496,14 @@ namespace PocketWasm.Samples.Games
                 if (one.IsGone)
                     continue;
                 Stuff stuff = s.Stuffs[one.Made];
-                b.Append(comma).Append("{\"id\":").Append(one.Id).Append(",\"form\":").Append(Json.Of(one.Form));
+                b.Append(comma).Append("{\"id\":").Append(one.Id).Append(",\"form\":").Append(Json.Of(Stuff.Forms[(int)one.Form]));
                 b.Append(",\"at\":").Append(Json.Of(new[] { one.X, one.Y, one.Z }));
                 b.Append(",\"size\":").Append(Json.Of(new[] { one.Wide, one.High, one.Deep }));
                 // Four digits: with two a long board would stand beside its place.
                 b.Append(",\"turn\":[").Append(Four(one.Turn.X)).Append(',').Append(Four(one.Turn.Y)).Append(',');
                 b.Append(Four(one.Turn.Z)).Append(',').Append(Four(one.Turn.W)).Append(']');
                 b.Append(",\"material\":").Append(Json.Of(one.Made)).Append(",\"kind\":\"");
-                b.Append(Stuff.Kinds[stuff.Kind]).Append("\",\"color\":\"");
+                b.Append(Stuff.Kinds[(int)stuff.Kind]).Append("\",\"color\":\"");
                 b.Append(Colors.Text(one.FlashTime > 0 ? one.FlashColor : stuff.Color)).Append('"');
                 if (one.Group.Length > 0)
                     b.Append(",\"group\":").Append(Json.Of(one.Group));

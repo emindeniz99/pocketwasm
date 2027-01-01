@@ -129,13 +129,13 @@ namespace PocketWasm.Samples.Games
             var b = new Body { At = new GameObject("Solid " + s.Id), Picture = new GameObject("Picture " + s.Id) };
             b.At.transform.SetParent(root.transform, false);
             b.Picture.transform.SetParent(root.transform, false);
-            if (s.Form == "box")
+            if (s.Form == SolidForm.Box)
             {
                 var box = b.At.AddComponent<BoxCollider>();
                 box.size = new Vector3(s.Wide, s.High, s.Deep);
                 b.Form = box;
             }
-            else if (s.Form == "ball")
+            else if (s.Form == SolidForm.Ball)
             {
                 var ball = b.At.AddComponent<SphereCollider>();
                 ball.radius = s.Wide / 2;
@@ -173,7 +173,7 @@ namespace PocketWasm.Samples.Games
                 Kind kind = KindOf(stuff);
                 b.Form.sharedMaterial = kind.Touch;
                 b.Look.sharedMaterial = kind.Look;
-                b.Look.sortingOrder = stuff.Kind == 3 ? -31500 : 0;
+                b.Look.sortingOrder = stuff.Kind == StuffKind.Glass ? -31500 : 0;
             }
             if (s.Whole != 0)
             {
@@ -200,7 +200,7 @@ namespace PocketWasm.Samples.Games
                 // More than Unity's own number: a tower of ten floors stands.
                 b.Falls.solverIterations = 12;
                 b.Falls.maxAngularVelocity = 30;
-                if (s.Form == "ball" && !s.IsFixed)
+                if (s.Form == SolidForm.Ball && !s.IsFixed)
                     b.Falls.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
                 isNew = true;
             }
@@ -249,9 +249,9 @@ namespace PocketWasm.Samples.Games
                 * s.High
                 * s.Deep
                 * (
-                    s.Form == "box" ? 1
-                    : s.Form == "ball" || s.Form == "rock" ? 0.52f
-                    : s.Form == "cone" ? 0.26f
+                    s.Form == SolidForm.Box ? 1
+                    : s.Form == SolidForm.Ball || s.Form == SolidForm.Rock ? 0.52f
+                    : s.Form == SolidForm.Cone ? 0.26f
                     : 0.78f
                 );
         }
@@ -443,7 +443,7 @@ namespace PocketWasm.Samples.Games
             }
             to.localScale = new Vector3(s.Scale, s.Scale, s.Scale);
             // Glass and the table throw no shadow.
-            b.Shade.enabled = b.Stuff != null && b.Stuff.Kind != 3 && !(s.IsFixed && s.Wide > 2);
+            b.Shade.enabled = b.Stuff != null && b.Stuff.Kind != StuffKind.Glass && !(s.IsFixed && s.Wide > 2);
             if (s.FlashTime > 0 == b.IsFlash)
                 return;
             b.IsFlash = s.FlashTime > 0;
@@ -464,7 +464,7 @@ namespace PocketWasm.Samples.Games
                 return;
             shade.SetVector("_Table", new Vector4(table.X, table.Z, table.Wide / 2, table.Deep / 2));
             shade.SetFloat("_High", table.Y + table.High / 2);
-            shade.SetFloat("_Round", table.Form == "box" ? 0 : 1);
+            shade.SetFloat("_Round", table.Form == SolidForm.Box ? 0 : 1);
         }
 
         static Color Paint(int color)
@@ -481,8 +481,8 @@ namespace PocketWasm.Samples.Games
                 Forget();
             kind = new Kind { Look = new Material(solid), Touch = new PhysicsMaterial() };
             kind.Look.SetColor("_Color", Paint(stuff.Color));
-            kind.Look.SetFloat("_Kind", stuff.Kind);
-            if (stuff.Kind == 3)
+            kind.Look.SetFloat("_Kind", (int)stuff.Kind);
+            if (stuff.Kind == StuffKind.Glass)
             {
                 kind.Look.SetFloat("_From", 5); // BlendMode.SrcAlpha
                 kind.Look.SetFloat("_To", 10); // OneMinusSrcAlpha
@@ -515,7 +515,7 @@ namespace PocketWasm.Samples.Games
             if (forms.TryGetValue(name, out Mesh mesh))
                 return mesh;
             Form f = Form.Of(s.Form, s.Wide, s.High, s.Deep);
-            if (s.Form == "ball")
+            if (s.Form == SolidForm.Ball)
                 f.Smooth();
             int n = f.Places.Count / 3;
             Vector3[] places = new Vector3[n],

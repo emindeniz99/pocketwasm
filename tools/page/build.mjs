@@ -37,7 +37,7 @@ for (const name of Object.keys(JSON.parse(text(monaco, 'package.json')).dependen
 const made = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'page-'))
 try { execFileSync('dotnet', ['run', '--project', path.join(here, 'types'), '-c', 'Release', '--artifacts-path', path.join(made, 'work'), '--', made], { encoding: 'utf8', stdio: 'pipe' }) }
 catch (e) { stop('what scripts see cannot be written:\n' + (e.stdout ?? e.message)) }
-for (const f of ['stage.d.ts', 'stage.d.lua', 'game.d.ts', 'game.d.lua', 'windows.d.ts', 'garden.d.ts']) fs.copyFileSync(path.join(made, f), path.join(out, 'editor', f))
+for (const f of ['stage.d.ts', 'stage.d.lua', 'world.d.ts', 'world.d.lua', 'game.d.ts', 'game.d.lua', 'windows.d.ts', 'garden.d.ts']) fs.copyFileSync(path.join(made, f), path.join(out, 'editor', f))
 fs.rmSync(made, { recursive: true })
 for (const f of ['state.d.ts', 'state.d.lua']) fs.copyFileSync(at(f), path.join(out, 'editor', f))
 

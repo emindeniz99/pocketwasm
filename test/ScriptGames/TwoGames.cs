@@ -169,7 +169,7 @@ static partial class Program
         Is("both are gone", Run("world.place(c)"), "[]");
 
         // What a script does wrong.
-        Has("no such form", Run("world.add('egg', 0, 0, 0, 1, 1, 1, 'wood')"), "no form \"egg\": one of box, ball");
+        Has("no such form", Run("world.add('egg', 0, 0, 0, 1, 1, 1, 'wood')"), "should be one of: box, ball, post, barrel, cone, rock");
         Has("no such material", Run("world.add('box', 0, 0, 0, 1, 1, 1, 'tin')"), "no material \"tin\"");
         Has(
             "not a number",

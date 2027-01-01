@@ -8,7 +8,7 @@ const language = (name) => /\.(js|ts|lua)$/.exec(name)?.[1] ?? 'js'
 const kit = JSON.parse(document.getElementById('texts')?.textContent ?? '{"texts":{},"made":{}}')
 
 const inside = make('div', { className: 'writer' }), said = make('span', { className: 'quiet', role: 'status' }), share_ = make('button', { type: 'button', textContent: 'Share' }), start = make('button', { type: 'button', textContent: 'Play it' }), shared = make('div', { className: 'shared', hidden: true }, make('span', { textContent: 'Somebody shared this script. Read it, then' }), start)
-const script = writer(inside, { label: 'The script of the game', types: { ts: [beside('stage.d.ts'), beside('state.d.ts')], lua: [beside('stage.d.lua'), beside('state.d.lua')] }, changed: () => { said.textContent = ''; page.changed() } })
+const script = writer(inside, { label: 'The script of the game', types: { ts: [beside('stage.d.ts'), beside('world.d.ts'), beside('state.d.ts')], lua: [beside('stage.d.lua'), beside('world.d.lua'), beside('state.d.lua')] }, changed: () => { said.textContent = ''; page.changed() } })
 const paper = document.getElementById('paper')
 paper.classList.add('better')
 // Above the game too, for on a phone the script stands below it.

@@ -4,13 +4,36 @@ using System.Collections.Generic;
 
 namespace PocketWasm.Samples.Games
 {
+    /// <summary>The form of a solid thing.</summary>
+    public enum SolidForm
+    {
+        Box,
+        Ball,
+        Post,
+        Barrel,
+        Cone,
+        Rock,
+    }
+
+    /// <summary>How something looks that things are made of.</summary>
+    public enum StuffKind
+    {
+        Plain,
+        Wood,
+        Stone,
+        Glass,
+        Metal,
+    }
+
     // What a solid thing is made of.
     sealed class Stuff
     {
-        public static readonly string[] Kinds = { "plain", "wood", "stone", "glass", "metal" };
+        // As a script writes them, for the screen as text.
+        public static readonly string[] Kinds = { "plain", "wood", "stone", "glass", "metal" },
+            Forms = { "box", "ball", "post", "barrel", "cone", "rock" };
 
-        public int Color,
-            Kind; // its place in Kinds
+        public int Color;
+        public StuffKind Kind;
         public float Weight,
             Bounce,
             Grip;
@@ -22,8 +45,8 @@ namespace PocketWasm.Samples.Games
         public int Id,
             Whole, // the thing that it is a part of, or 0
             FlashColor;
-        public string Form = "",
-            Made = "", // the name of what it is made of
+        public SolidForm Form;
+        public string Made = "", // the name of what it is made of
             Group = "";
         public float X,
             Y,
