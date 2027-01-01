@@ -235,7 +235,7 @@ function onWindow(window, part, number) { console.log(`${window} ${part} ${numbe
 
 ## The build for the demo page
 
-One build has the games made of scripts and the sample *Event demo*, for two pages: `game/` and `events/`. **Nobody has seen the event demo in Unity yet.** [Its pictures](../docs/research/2026-12-31-a-demo-of-events.md) come from the stand-in, which knows boxes, texts and turns, and not how Unity draws them.
+One build has the games made of scripts and the sample *Event demo*, for two pages: `game/` and `events/`. [What came out the first time](../docs/research/2027-01-01-the-event-demo-in-unity.md), with pictures.
 
 **1. Build,** with the version of Unity that made the last one. In 2022.3 write `UGUI=1.0.0` in front of the first line.
 
@@ -248,7 +248,7 @@ node tools/page/test-events.mjs out/page
 node tools/page/test.mjs out/page
 ```
 
-[`DemoBuild.cs`](../tools/page/unity/Editor/DemoBuild.cs) has all settings. It was compiled against the DLLs of 6000.0 and never ran. When a line of it is wrong, set by hand what stands there. Two guesses to look at first: whether the editor takes `com.unity.ugui` in the version of `Packages/manifest.json`, and whether the seven modules there are enough. `test-events.mjs` plays the build too: its lines with *Unity* have to be right.
+[`DemoBuild.cs`](../tools/page/unity/Editor/DemoBuild.cs) has all settings. It ran in 6000.6; for another version write `UNITY_VERSION=` in front of `make.sh` too. `test-events.mjs` plays the build too: its lines with *Unity* have to be right.
 
 **2. In the editor.** Open the project, make a new scene, put *Event Demo* on an empty object and press Play. Beside it the pictures of the report:
 

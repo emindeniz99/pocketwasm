@@ -45,6 +45,7 @@ namespace PocketWasm.Samples.Events
         readonly RectTransform[] plants = new RectTransform[Garden.Kinds.Length];
         readonly Dictionary<string, Shown> buttons = new Dictionary<string, Shown>();
         readonly List<Flying> flying = new List<Flying>();
+        float scale; // for which the texts were drawn
         double counted = -1; // the coins as they are shown, on their way to those that are there
 
         /// <summary>Where windows stand: over the garden, and below the coins.</summary>
@@ -121,6 +122,13 @@ namespace PocketWasm.Samples.Events
 
         public void Frame(float seconds)
         {
+            // When the game gets larger Unity only stretches the letters that it has: after the keyboard of a phone they stay coarse.
+            float now = home.GetComponent<Canvas>().scaleFactor;
+            if (now != scale)
+                foreach (GameObject root in new[] { home, windows, above })
+                foreach (Text text in root.GetComponentsInChildren<Text>(true))
+                    text.SetAllDirty();
+            scale = now;
             if (counted < 0 || Math.Abs(game.Coins - counted) < 1)
                 counted = game.Coins;
             else

@@ -28,6 +28,10 @@ public static class DemoBuild
         PlayerSettings.productName = "Games made of scripts";
         PlayerSettings.WebGL.template = "PROJECT:ScriptGames";
         PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
+        // A browser keeps files for some minutes, and the code of one build with the data of another one does not start.
+        PlayerSettings.WebGL.nameFilesAsHashes = true;
+        // Its logo stands there for more than two seconds. Unity 6 lets everybody leave it out, and 2022.3 only who pays.
+        PlayerSettings.SplashScreen.show = false;
         // A server that says nothing of gzip, as Pages of GitHub.
         PlayerSettings.WebGL.decompressionFallback = true;
         if (Enum.TryParse(Environment.GetEnvironmentVariable("STRIPPING"), out ManagedStrippingLevel level))

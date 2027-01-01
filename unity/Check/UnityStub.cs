@@ -538,6 +538,7 @@ namespace UnityEngine
     {
         public RenderMode renderMode { get; set; }
         public int sortingOrder { get; set; }
+        public float scaleFactor { get; set; } = 1;
     }
 
     public class Coroutine { }
@@ -1952,6 +1953,9 @@ namespace UnityEngine.UI
     {
         public Color color { get; set; } = new Color(1, 1, 1);
         public bool raycastTarget { get; set; } = true;
+        public Canvas canvas { get; }
+
+        public void SetAllDirty() { }
     }
 
     public class Image : Graphic
@@ -2036,6 +2040,8 @@ namespace UnityEngine.UI
 
     public abstract class BaseMeshEffect : MonoBehaviour
     {
+        protected Graphic graphic { get; }
+
         public abstract void ModifyMesh(VertexHelper mesh);
     }
 
