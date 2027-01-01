@@ -263,6 +263,18 @@ if (kind !== 'firefox') { // Safari counts the scroll of the page in offsetTop t
   is('the line is above it', at && at.y >= 0 && at.y + at.height <= left, JSON.stringify(at))
   is('and so are the words', list && list.y >= 0 && list.y + list.height <= left + 1, JSON.stringify(list)); await page.context().close()
 }
+if (kind !== 'firefox') { // The page goes on a little when the list of Monaco is there already. An iPad showed it over the line that was written.
+  const page = await visit(home, { ...phone, viewport: { width: 390, height: 664 } }), { words } = inside.monaco
+  // As Safari does: offsetTop has the scroll in it, and has it a moment late.
+  await page.context().addInitScript(() => { let late = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight }, get pageTop() { return scrollY }, pageLeft: 0, get offsetTop() { return window.isSafari ? late : 0 }, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); addEventListener('scroll', () => setTimeout(() => { late = scrollY }, 50)) })
+  await page.goto(home); await page.waitForSelector('.writer .cm-line'); await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line')
+  await page.click('.view-line >> nth=2'); await page.keyboard.press('End'); await page.keyboard.type('\ngame.', { delay: 30 }); await page.waitForSelector(words); await page.waitForTimeout(400)
+  const line = page.locator('.view-line', { hasText: /^\s*game\.$/ }).first(), apart = async () => { const at = await line.boundingBox(), list = await page.locator('.suggest-widget.visible').boundingBox(); return Math.round(list.y > at.y ? list.y - at.y - at.height : at.y - list.y - list.height) }
+  const before = await apart(); await page.evaluate(() => scrollBy(0, 11)); await page.waitForTimeout(400); const after = await apart()
+  is('the list of Monaco stays at its line when the page goes on', after === before && await page.evaluate(() => scrollY) >= 11, [before, after])
+  await page.evaluate(() => { isSafari = true; scrollBy(0, 9) }); await page.waitForTimeout(400)
+  const [margin, scrolled] = await page.evaluate(() => [document.documentElement.style.getPropertyValue('--behind'), scrollY]); is('and what Safari says late counts', margin === scrolled + 'px', [margin, scrolled]); await page.context().close()
+}
 { // The policy of the page with the games: no script but those of this server, no code out of a text, and no other server.
   const page = await (await browser.newContext()).newPage(); await page.goto(site + 'game-page/game/index.html'); await page.waitForSelector('#tabs [role=tab]')
   const stopped = await page.evaluate(async () => {

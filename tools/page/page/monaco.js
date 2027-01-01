@@ -18,7 +18,10 @@ chosen.store('expandSuggestionDocs', !isPhone, 0, 0)
 if (isPhone) chosen.store('suggestWidget.size/vs.editor.ICodeEditor/false', '{"width":340,"height":144}', 0, 0)
 
 // The lists of Monaco are fixed to the window, and Safari fixes them to the beginning of the page while its keyboard is open. In other browsers this is 0.
-const follow = () => { const v = visualViewport; document.documentElement.style.setProperty('--behind', v.offsetTop - (v.pageTop - scrollY) + 'px') }
+// While the page moves, Safari is still on its way, and its numbers are right a tenth of a second later. Monaco puts a list to its line only when it draws, and a page that moves is no reason for it.
+let later
+const measure = () => { const v = visualViewport; document.documentElement.style.setProperty('--behind', v.offsetTop - (v.pageTop - scrollY) + 'px') }
+const follow = () => { measure(); clearTimeout(later); later = setTimeout(() => { measure(); for (const one of editor.getEditors()) one.render(true) }, 100) }
 for (const what of ['resize', 'scroll']) visualViewport?.addEventListener(what, follow)
 addEventListener('scroll', follow)
 
