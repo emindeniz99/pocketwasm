@@ -1,6 +1,6 @@
 # The original QuickJS, and what our changes were worth
 
-2026-12-31. Scripts in JavaScript ran on QuickJS-ng 0.18.0 with 14 changes of ours. We asked ourselves whether that is not a risk. It was: 0.18.0 has a fault that we shipped, 0.19.0 had repaired it eight days before, and 11 of our 48 places did not fit the new version. Now **everybody gets 0.19.0 as its makers publish it**, and an engine with two changes lies beside it for who wants it.
+2026-12-31. Scripts in JavaScript ran on QuickJS-ng 0.18.0 with 14 changes of ours. We asked ourselves whether that is not a risk. It was: 0.18.0 has a fault that we shipped, 0.19.0 had repaired it eight days before, and 11 of our 48 places did not fit the new version as they stood. Now **everybody gets 0.19.0 as its makers publish it**, and an engine with two changes lies beside it for who wants it.
 
 | IL2CPP for x64, `-O3` | Before | Original | Fast |
 |---|---:|---:|---:|
@@ -37,6 +37,8 @@ No line of it is changed. [quickjs-settings.h](../../plugins/guests/quickjs-sett
 
 - **The time and random bytes** come from the bridge, by the new door of 0.19.0. They begin with `Clock`, as `ScriptHost` promises.
 - **Depth.** WebAssembly keeps most of a frame where QuickJS cannot measure it. So 28 of [91 ways to go deep](scripts/quickjs/deep.mjs) ended all calls that the core allows, and with them the engine, among them `JSON.parse` of 100,000 brackets. Eight places of our patch took care of it. Now the settings give the compiler another way to ask for the stack, which takes 64 bytes of it, and tell it by a declaration that six functions keep their variables there. **None of the 28 ends the engine any more**, and a function calls itself as deep as before, 836 times. It costs 2.5 % of the steps that reading a script takes.
+
+**Below the 8,192 calls of `Limits.Depth` this does not hold.** With 5,000, 14 more of the 91 end the engine, where the one of before had none. Who sets it lower gets a stopped engine for a script with thousands of brackets, and not an error that it can catch.
 
 Three of the 91 end as they did before: `s = 'a' + s + 'b'` takes too long, and a function bound 100,000 times has a name of 600 KB each time.
 
@@ -80,7 +82,7 @@ By itself on the original, one on top of nothing. Steps are exact. **Times are g
 | Stack for what goes deep | 0 | 0 | a setting |
 | Whole numbers as keys of a `Map` | | | 0.19.0 does it |
 
-All twelve that were dropped are worth 15 % together: 37.8 ms with everything, 44.6 with the two.
+All that were dropped are worth 15 % together: 37.8 ms with everything, 44.6 with the two.
 
 **Steps are not time.** We chose by steps at first and saw 1.25 times as many for the original. On the clock it was 1.53 times, and the `switch` alone, which steps called worse, brought a seventh of that back.
 
@@ -96,12 +98,14 @@ All twelve that were dropped are worth 15 % together: 37.8 ms with everything, 4
 
 | Steps | Before | Original | Fast |
 |---|---:|---:|---:|
-| a frame of the sample *Arena*; its longest | 17,478; 73,167 | 17,606; 66,502 | 16,491; 63,478 |
+| a frame of the sample *Towers*; its longest | 10,805; 44,338 | 13,930; 52,000 | 13,690; 51,300 |
 | a window with 100 parts, two calls | 48,834 | 49,232 | 49,247 |
 | the same, each part fetched, a function each | 767,077 | 853,087 | 825,282 |
 | a script of one line, `Run` | 12,520 | 21,211 | 19,748 |
 | to read 455 KB of scripts, for each byte | 144 | 157 | 157 |
 | `JSON.parse` of 578 KB | 71 million | 86 million | 78 million |
+
+*Towers* is the mean of four plays. *Arena* throws dice, and takes 15,700 to 18,200 steps with any of the three, so it does not tell them apart. **A game like these gains 2 % from the fast one:** it is for scripts that make many objects.
 
 No sample gets too slow. *Arena* needs 0.2 ms of the 8.3 that a frame has at 120 a second, calculated for the Moto G Play with 13.2 ns for a step. **Nobody ran these files on a phone.**
 
@@ -111,6 +115,7 @@ No sample gets too slow. *Arena* needs 0.2 ms of the 8.3 that a frame has at 120
 - **With AddressSanitizer and UBSan** the fast one ends the same way: `language` and `Map`, `Set`, `Array`, `String`, `Object`, `WeakRef` and `FinalizationRegistry` of the built-ins, 31,600 tests, no wrong access. The lists, objects, calls, classes and loops once more with a garbage collection at each allocation, 2,500 tests.
 - **Our own tests** run with both files: `test/check.sh guests fast`.
 - **New tests:** a `Map` with a long text that was put together, `console.engine`, an object with 4,000 names, an object of the game in a prototype that goes, lists put together with holes. The one for the text fails with the engine of before. Whole numbers as keys had one.
+- **The package for Unity:** `unity/check.sh` fails at the commit that this work began with, for a warning of TextMeshPro in the sample with windows. With the newer main below this work it passes.
 - **An app of before with the new files:** the C# of 2026-12-28 and that of the morning of 2026-12-31, each built from history, ran their own tests for JavaScript with both files: 6,341 and 23,800 checks, none wrong. **The app of today with the file of before:** all right but the text in the `Map` and the name of the engine.
 
 ## Lua
@@ -121,7 +126,6 @@ No sample gets too slow. *Arena* needs 0.2 ms of the 8.3 that a frame has at 120
 
 - A phone, and Unity's editor.
 - test262 on the `.wasm` files themselves. It ran on the same source for x64, compiled by gcc; the tests of ours are what runs on the files.
-- The settings for depth when a game sets `Limits.Depth` below 8,192: at 5,000, 14 of the 91 end the engine, where the one of before had none.
 
 ## Do it again
 

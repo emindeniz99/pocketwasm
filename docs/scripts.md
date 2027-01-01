@@ -17,7 +17,7 @@ Python has [some things to know](script-host.md#python). It also runs [as a prog
 
 ## Classes of the game, in JavaScript and Lua
 
-The two engines lie ready in the repository: QuickJS-ng and Lua, both from their source with a small half of ours. They run on each system. QuickJS itself is as its makers publish it; [a faster one](script-host.md#the-faster-quickjs) with two changes of ours lies beside it. In an empty folder:
+The two engines lie ready in the repository: QuickJS-ng and Lua, both from their source with a small half of ours. They run on each system. QuickJS itself is as its makers publish it. [A faster one](script-host.md#the-faster-quickjs) with two changes of ours lies beside it, for games whose scripts work hard in most frames: nine small games take 205 ms with it on a cheap phone, calculated, and 250 with the original. In an empty folder:
 
 ```sh run
 cp $WASM/plugins/guests/engines/quickjs.wasm $WASM/plugins/guests/engines/lua.wasm .

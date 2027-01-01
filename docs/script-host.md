@@ -321,7 +321,7 @@ QuickJS and Lua lie ready in `plugins/guests/engines`, with [the notices](../plu
 
 | On a Moto G Play, calculated | Original | Fast |
 |---|---:|---:|
-| a frame of *Arena*; its longest one | 0.2; 0.9 ms | 0.2; 0.8 ms |
+| a frame of *Arena*; its longest one | 0.2; 0.9 ms | 0.2; 0.9 ms |
 | `hero.heal(1)` | 8 µs | 8 µs |
 | a record with three fields into C# | 70 µs | 50 µs |
 | nine small games, the mean of a whole run | 250 ms | 205 ms |
