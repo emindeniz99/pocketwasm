@@ -105,6 +105,21 @@ PocketWasm/WasiHttp.cs
 < if (s.StartsWith("http://", StringComparison.Ordinal)) how = "http://";
 > if (s.StartsWith("http://", StringComparison.Ordinal)) s = s.Substring(7);
 
+http: a program asks no server when the game says nothing
+PocketWasm/WasiHttp.cs
+< public string[] Hosts = { "*" };
+> public string[] Hosts = new string[0];
+
+http: any server is also any without TLS
+PocketWasm/WasiHttp.cs
+< return line == "*" || line == "https://*" ? "https://"
+> return line == "*" || line == "https://*" ? "http"
+
+http: a line for a part of a name allows any
+PocketWasm/WasiHttp.cs
+< return line == "*" || line == "https://*" ? "https://"
+> return line != null && line.StartsWith("*") || line == "https://*" ? "https://"
+
 http: a header of the connection goes through
 PocketWasm/WasiHttp.cs
 < !IsToken(name) || !IsValue(value) || IsOfConnection(name)
@@ -307,8 +322,18 @@ unity/Components/WasmBehaviour.cs
 
 unity: refused requests write without an end
 unity/Components/WasmBehaviour.cs
-< if (HasLine(why.Length)) Warn("the module may not send this: " + why);
-> Warn("the module may not send this: " + why);
+< if (HasLine(why.Length)) Warn("the module may not send this: " + why + Listed(why));
+> Warn("the module may not send this: " + why + Listed(why));
+
+unity: a component that nobody touched asks no server
+unity/Components/WasmBehaviour.cs
+< public string[] Servers = { "*" };
+> public string[] Servers = new string[0];
+
+unity: a game cannot give a key before the first request
+unity/Components/WasmBehaviour.cs
+< if (one == "http")
+> if (one == "no")
 
 unity: UnityHttp writes refused requests without an end
 unity/Components/UnityHttp.cs

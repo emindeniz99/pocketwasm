@@ -74,6 +74,7 @@ node samples/live-game/publish.mjs LIVE shop --megabytes 8                 # it 
 node samples/live-game/publish.mjs LIVE shop --million-steps 2             # and 2 million steps for a call
 node samples/live-game/publish.mjs LIVE shop --download-megabytes 100      # its file may have 100 MB
 node samples/live-game/publish.mjs LIVE shop --timeout-seconds 900         # and take 15 minutes on a slow network
+node samples/live-game/publish.mjs LIVE shop --servers "a.example b.example"  # whom it may ask: these two alone
 node samples/live-game/publish.mjs LIVE shop --back                        # everybody goes back to version 4
 node samples/live-game/publish.mjs LIVE shop --off                         # nobody has the plugin
 node samples/live-game/publish.mjs LIVE --off                              # no plugin at all
@@ -88,8 +89,9 @@ node samples/live-game/publish.mjs LIVE --on                               # all
 - **At night, from a phone:** make `{"off":true}` the whole text of `live.json` on your server. It needs no key and no computer. Put the file of before back when all is well.
 - **A new version comes at the second start.** The first one hears of it and plays on. *Off* and *back* come at once, for who plays too, when the game looks again: five minutes at most, and what your CDN keeps.
 - **A later plugin may need more than your app allows,** and one that holds phones up less. These four limits stand in the plan and count in place of *Memory Megabytes*, *Million Steps*, *Max Download Megabytes* and *Timeout Seconds* of your `Prepare`, from the next start on; 0 takes them out again. Give them together with the new file: a version that failed twice on a phone is left alone there, also when it gets more later. Who holds your server can raise them, and there is no ceiling in the app: it is your server.
+- **The servers that a plugin may ask** stand in the plan too, with `--servers`, in place of *Servers* of your `Prepare`. `"*"` is any over https, which an app that says nothing has already, `none` is nobody, and 0 takes the list out again. So an app that was released with a list does not need an update for a new server.
 - **Take a bad version back before you publish the next one.** The tool keeps the versions down to the first one that all players have. When that one is bad, there is no good one below.
-- **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
+- **`live.json` has no signature.** Who can write on your server can switch plugins off, set their limits, say which servers they may ask, and choose among the versions that you signed. They cannot bring one of their own when you have a key.
 
 ## All your scripts as one plugin
 

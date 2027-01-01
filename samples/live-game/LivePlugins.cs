@@ -217,6 +217,10 @@ namespace LiveGame
                 plugin.MaxDownloadMegabytes = one.Line.downloadMegabytes;
             if (one.Line.timeoutSeconds > 0)
                 plugin.TimeoutSeconds = one.Line.timeoutSeconds;
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE
+            if (one.Line.servers != null && one.Line.servers.Length > 0)
+                plugin.Servers = Array.FindAll(one.Line.servers, x => x != "");
+#endif
             if (Reports.Length > 0)
             {
                 LastCalls calls = one.Calls = new LastCalls(Hidden);

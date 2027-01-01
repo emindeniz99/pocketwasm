@@ -112,7 +112,13 @@ static partial class Program
         {
             string host = hosts[random.Next(hosts.Length)],
                 line = Mess(host, random.Next(3) == 0 ? random.Next(3) : 0);
-            var raw = new Raw(module, new HttpRules { Hosts = new[] { line }, RequestsInMinute = 1000 });
+            // Or any server, and then the module alone chooses what goes out.
+            bool isAny = random.Next(3) == 0;
+            string list =
+                !isAny ? line
+                : line.StartsWith("http://", StringComparison.Ordinal) ? "http://*"
+                : "*";
+            var raw = new Raw(module, new HttpRules { Hosts = new[] { list }, RequestsInMinute = 1000 });
             string server = HttpRules.IsServer(line) ? Written(line) : null;
             for (int i = 0; i < 20; i++)
             {
@@ -135,10 +141,12 @@ static partial class Program
                 raw.Answers.Clear();
                 raw.Http.Update();
                 tests++;
+                if (isAny)
+                    server = HttpRules.IsServer(named) ? Written((isPlain ? "http://" : "") + named) : null;
                 if (server == null)
                 {
                     wrong++;
-                    Console.WriteLine("WRONG the list has only " + line + ", and this goes out: " + url);
+                    Console.WriteLine("WRONG the list has only " + list + ", and this goes out: " + url);
                     continue;
                 }
                 Read(url, server, ".NET");

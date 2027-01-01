@@ -130,6 +130,16 @@ samples/live-game/LivePlugins.cs
 < plugin.TimeoutSeconds = one.Line.timeoutSeconds;
 > ;
 
+servers: the list of the plan does not count
+samples/live-game/LivePlugins.cs
+< one.Line.servers.Length > 0
+> one.Line.servers.Length > 99
+
+servers: nobody in the plan is a line that is no server
+samples/live-game/LivePlugins.cs
+< Array.FindAll(one.Line.servers, x => x != "")
+> one.Line.servers
+
 limits: the plan can only give more
 samples/live-game/LivePlugins.cs
 < plugin.MemoryMegabytes = one.Line.megabytes;

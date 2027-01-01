@@ -7,16 +7,30 @@ using System.Text;
 
 namespace PocketWasm
 {
-    /// <summary>What a program may ask of the network. Without a host in <see cref="Hosts"/> it is nothing.</summary>
+    /// <summary>What a program may ask of the network. At first it asks any server over https. For programs of strangers write a list into <see cref="Hosts"/>.</summary>
     public sealed class HttpRules
     {
-        /// <summary>The servers, each written out: "api.example.com", "api.example.com:8443". One without TLS begins with "http://". Nothing else goes out, whatever a program tries. A line that is no server, see <see cref="IsServer"/>, allows nothing.</summary>
-        public string[] Hosts = new string[0];
+        /// <summary>The servers: "*" is any, over https and with any port, and "http://*" any without TLS. Or each written out: "api.example.com", "api.example.com:8443", and one without TLS begins with "http://". Nothing else goes out, whatever a program tries, and with an empty list nothing at all. A line that is no server, see <see cref="IsServer"/>, allows nothing.</summary>
+        public string[] Hosts = { "*" };
 
-        /// <summary>Whether this line of <see cref="Hosts"/> names a server: a name of ASCII letters, digits, hyphens and points, or an address such as 127.0.0.1 or [::1], perhaps with a port, and nothing behind it.</summary>
+        /// <summary>Whether this line of <see cref="Hosts"/> names a server, or any: a name of ASCII letters, digits, hyphens and points, or an address such as 127.0.0.1 or [::1], perhaps with a port, and nothing behind it.</summary>
         public static bool IsServer(string line)
         {
-            return Server(line) != null;
+            return line == "*" || line == "https://*" || line == "http://*" || Server(line) != null;
+        }
+
+        // Whether the list has this server, which comes from Server().
+        internal bool Has(string server)
+        {
+            bool isSafe = server[4] == 's';
+            for (int i = 0; Hosts != null && i < Hosts.Length; i++)
+                if (
+                    isSafe && Hosts[i] == "*"
+                    || Hosts[i] == (isSafe ? "https://*" : "http://*")
+                    || Server(Hosts[i]) == server
+                )
+                    return true;
+            return false;
         }
 
         // The begin of the URL for a server: how, name and port, without the port that is the usual one. Null for all that a parser of URLs could take for another server than the next parser: UnityWebRequest, curl and browsers have one each.
@@ -571,10 +585,7 @@ namespace PocketWasm
             if (scheme != "http" && scheme != "https")
                 return (HttpError)(-Refuse("the scheme " + scheme, HttpError.Denied));
             string server = HttpRules.Server(scheme + "://" + lines[2]);
-            bool known = false;
-            for (int i = 0; server != null && rules.Hosts != null && i < rules.Hosts.Length; i++)
-                known |= HttpRules.Server(rules.Hosts[i]) == server;
-            if (!known)
+            if (server == null || !rules.Has(server))
                 return (HttpError)(-Refuse("the server " + scheme + "://" + lines[2], HttpError.Denied));
             // Of the module's own text only the path goes out, and that begins with a slash.
             var url = new StringBuilder(server);

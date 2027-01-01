@@ -1540,16 +1540,52 @@ static class Program
                 + string.Join(" ", UnityWebRequest.Cookies),
             "200 asks: 12 gold | x-a: b | 0 | api.example.com api.example.com"
         );
+        // A component that nobody touched asks any server, and one from a scene of before keeps its empty list.
+        WasmBehaviour fresh = Make("asks");
+        string answered = "";
+        Frames(1);
+        fresh.Begin("gold", (call, error) => answered = call.Result + "");
+        Frames(9);
+        Is(
+            "a component that nobody touched",
+            string.Join(",", fresh.Servers) + " " + answered + " " + Lines(),
+            "* 200 asks: 12 gold"
+        );
+        WasmBehaviour other = Make("test");
+        Frames(1);
+        Is(
+            "the network is beside a module that can ask, and beside no other",
+            Scene.All.Count(c => c is UnityHttp && c.gameObject == fresh.gameObject)
+                + " "
+                + Scene.All.Count(c => c is UnityHttp && c.gameObject == other.gameObject),
+            "1 0"
+        );
         UnityWebRequest.Asked = 0;
+        string where = "";
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        where = ". Servers of the component does not have it: write its name there, or * for any";
+#endif
         string no =
-            "-16 Warning: WebAssembly: asks: the module may not send this: the server https://api.example.com 0";
+            "-16 Warning: WebAssembly: asks: the module may not send this: the server https://api.example.com"
+            + where
+            + " 0";
         Is("without a list", gold(new string[0]) + " " + UnityWebRequest.Asked, no);
         Is("one that is not on it", gold(new[] { "example.com" }) + " " + UnityWebRequest.Asked, no);
+        Is("any without TLS", gold(new[] { "http://*" }) + " " + UnityWebRequest.Asked, no);
+        WasmBehaviour plain = Make("asks");
+        Frames(1);
+        plain.Http.Refused("the server http://a.example");
+        Is(
+            "one without TLS says what would let it out",
+            Lines(),
+            "Warning: WebAssembly: asks: the module may not send this: the server http://a.example"
+                + where.Replace("or * for any", "or http://* for any without TLS")
+        );
         // A new line in the Inspector is empty.
         string line = "";
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         line =
-            "Warning: WebAssembly: asks: a line of Servers is no server and allows nothing: \"\". Write api.example.com, or api.example.com:8443";
+            "Warning: WebAssembly: asks: a line of Servers is no server and allows nothing: \"\". Write api.example.com, or api.example.com:8443, or * for any";
 #endif
         Is(
             "an empty line",

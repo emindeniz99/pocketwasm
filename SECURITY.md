@@ -14,7 +14,7 @@ A module, a component or a saved file that does one of these has found a hole, w
 - it ends the process, or an exception that is no `WasmTrap` and not your own comes out
 - it runs on after its fuel, or holds much more memory than `Limits` allows and [what comes on top](docs/security-check.md#what-limitsbytes-does-not-count)
 - it leaves the engine or another module in a state that harms what runs later
-- a program asks a server that is not on the list of `HttpRules`
+- a program asks a server that the list of `HttpRules` does not allow. At first the list is `"*"`, any server over https. **You run plugins of strangers? Write a list,** in *Servers* of the Unity component or in `HttpRules.Hosts`
 
 A C# function that you gave to the module and that does something dangerous is no hole of the engine. Neither is a window file of the sample *Windows* that does more than a script could: [it is as trusted as the code of the app](unity/windows.md#send-a-window-later). Neither is a wrong result of a module that you run without the validator.
 

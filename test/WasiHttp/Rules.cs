@@ -255,7 +255,8 @@ static partial class Program
                 " api.example.com > none",
                 "api.example.com  > none",
                 "*.example.com > none",
-                "* > none",
+                "*:443 > none",
+                "http:// * > none",
                 "api..example.com > none",
                 ".example.com > none",
                 "example.com. > none",
@@ -315,6 +316,47 @@ static partial class Program
             foreach (string empty in new[] { "", ":80", ":443", "/", "[]" })
                 Same(raw.Try("GET\n" + how + "\n" + empty + "\n/evil.com/x\n"), "Denied", "no server, with " + one);
         }
+        // What each list lets out of the same questions: a server of no list, with a port, without TLS, one of the list, and names that are none.
+        const string asked =
+            "https new.example|https new.example:8443|http new.example|http new.example:8080|https a.example|http a.example|https |https *|http *|https a_b.example|https new.example/a|https me@new.example|http https://new.example";
+        foreach (
+            string line in new[]
+            {
+                // Nobody touched it.
+                "- > https://new.example https://new.example:8443 - - https://a.example -",
+                "* > https://new.example https://new.example:8443 - - https://a.example -",
+                "https://* > https://new.example https://new.example:8443 - - https://a.example -",
+                "http://* > - - http://new.example http://new.example:8080 - http://a.example",
+                "*,http://* > https://new.example https://new.example:8443 http://new.example http://new.example:8080 https://a.example http://a.example",
+                "*,http://a.example > https://new.example https://new.example:8443 - - https://a.example http://a.example",
+                "a.example > - - - - https://a.example -",
+                "*.example > - - - - - -",
+                "HTTP://* > - - - - - -",
+                " > - - - - - -",
+            }
+        )
+        {
+            string list = line.Split(" > ")[0];
+            var rules = new HttpRules { RequestsInMinute = 1000 };
+            if (list != "-")
+                rules.Hosts = list.Split(',', StringSplitOptions.RemoveEmptyEntries);
+            var raw = new Raw(module, rules);
+            var got = new List<string>();
+            foreach (string one in asked.Split('|'))
+                got.Add(raw.Try("GET\n" + one.Replace(" ", "\n") + "\n/\n").Replace("Denied", "-").TrimEnd('/'));
+            Same(string.Join(" ", got), line.Split(" > ")[1] + " - - - - - - -", "what goes out with the list " + list);
+        }
+        Same(
+            string.Join(
+                " ",
+                Array.ConvertAll(
+                    new[] { "*", "https://*", "http://*", "*.example", "**", "ftp://*", "*:8443" },
+                    HttpRules.IsServer
+                )
+            ),
+            "True True True False False False False",
+            "a line for any server"
+        );
         var none = new Raw(module, new HttpRules { Hosts = null });
         Same(none.Try("GET\nhttps\napi.example.com\n/\n") + HttpRules.IsServer(null), "DeniedFalse", "no list");
     }

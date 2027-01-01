@@ -234,7 +234,7 @@ namespace PocketWasm.Editor
                 InTiny = true,
                 IsAsked = true,
                 Text =
-                    "a module asks a server by itself, over wasi:http, and only the servers in the field Servers of the component or in your C#. Without a list nothing goes out",
+                    "a module asks a server by itself, over wasi:http: any server, or only those that the field Servers of the component or your C# lists",
                 Without = "each request of a module ends in HTTP-request-denied, for good: no download brings it later",
             },
             new Part

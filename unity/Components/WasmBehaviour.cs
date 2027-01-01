@@ -67,9 +67,9 @@ namespace PocketWasm
 
 #if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
         [Tooltip(
-            "The servers that the module may ask by itself, over wasi:http, each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
+            "The servers that the module may ask by itself, over wasi:http. *: any, over https. http://*: any without TLS. Or each written out: api.example.com. Empty: none. Only from a call with Begin or the function for each frame, which can wait"
         )]
-        public string[] Servers = new string[0];
+        public string[] Servers = { "*" };
 #endif
 
         [Tooltip("A function to call when the module is there. Empty: none. _initialize is called by itself")]
@@ -128,7 +128,7 @@ namespace PocketWasm
         /// <summary>How much the module may ask of <see cref="Servers"/>: requests in a minute, bytes and seconds. Its Hosts are taken from there.</summary>
         public readonly HttpRules HttpRules = new HttpRules();
 
-        /// <summary>The requests of the module. To add a key that it must not see, set <c>Before</c> of the component UnityHttp, which is beside this one when the module starts and has Servers.</summary>
+        /// <summary>The requests of the module. To add a key that it must not see, set <c>Before</c> of the component UnityHttp, which is beside this one when a module has started that can ask.</summary>
         public readonly WasiHttp Http;
         UnityHttp net;
 #endif
@@ -142,11 +142,20 @@ namespace PocketWasm
             services = new Services { Write = Print };
             services.AddTo(imports);
 #if !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
-            Http = new WasiHttp(HttpRules, (q, answer) => net.Send(q, answer));
+            Http = new WasiHttp(HttpRules, (q, answer) => Net().Send(q, answer));
             Http.AddTo(imports);
 #endif
 #endif
         }
+
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
+        UnityHttp Net()
+        {
+            if (net == null)
+                net = gameObject.AddComponent<UnityHttp>();
+            return net;
+        }
+#endif
 
         /// <summary>Makes the instance, in place of <c>new Instance(module, imports, store)</c>: for one that goes on from a saved state, with <c>Instance.FromState</c>. Then _initialize is not called.</summary>
         public Func<Module, Imports, Store, Instance> Make;
@@ -1132,7 +1141,7 @@ namespace PocketWasm
                     Warn(
                         "a line of Servers is no server and allows nothing: \""
                             + one
-                            + "\". Write api.example.com, or api.example.com:8443"
+                            + "\". Write api.example.com, or api.example.com:8443, or * for any"
                     );
                     break;
                 }
@@ -1140,10 +1149,12 @@ namespace PocketWasm
             Http.Refused = why =>
             {
                 if (HasLine(why.Length))
-                    Warn("the module may not send this: " + why);
+                    Warn("the module may not send this: " + why + Listed(why));
             };
-            if (Servers.Length > 0 && net == null)
-                net = gameObject.AddComponent<UnityHttp>();
+            // Before Started, where a game gives it a key. A module that comes another way, with Make, gets it at its first request.
+            foreach (string one in next.Module.ImportNames)
+                if (one == "http")
+                    Net();
 #endif
 #endif
 #if !WASM_NO_STACKS
@@ -1423,6 +1434,20 @@ namespace PocketWasm
         {
             Debug.LogWarning("WebAssembly: " + ModuleName + ": " + text, this);
         }
+
+#if !WASM_NO_SERVICES && !WASM_NO_HTTP && !WASM_NO_PAUSE && !WASM_NO_URL
+        // Where the list stands that a server is not on.
+        static string Listed(string why)
+        {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (why.StartsWith("the server http://", StringComparison.Ordinal))
+                return ". Servers of the component does not have it: write its name there, or http://* for any without TLS";
+            if (why.StartsWith("the server ", StringComparison.Ordinal))
+                return ". Servers of the component does not have it: write its name there, or * for any";
+#endif
+            return "";
+        }
+#endif
 
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         /// <summary>What the message cannot know: the tick of the page Project Settings > WebAssembly, or the field of the component.</summary>

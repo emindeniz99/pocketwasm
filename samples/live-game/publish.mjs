@@ -4,6 +4,7 @@
 //   node publish.mjs LIVE shop --percent 100                                the newest version, for more players. LIVE shop 5 --percent 100: that one
 //   node publish.mjs LIVE shop 6 old.wasm --only "app-2.1 ios" --percent 100    a version for these phones alone, and the others keep theirs. Words: app-VERSION, ios, android, web, other, and Words of LivePlugins
 //   node publish.mjs LIVE shop --megabytes 8 --million-steps 20                the limits of the newest version, in place of those in the app. 0: those of the app. Also --download-megabytes and --timeout-seconds
+//   node publish.mjs LIVE shop --servers "api.example.com cdn.example.com"     whom the newest version may ask, in place of the list in the app. "*": any server over https. none: nobody. 0: as the app says
 //   node publish.mjs LIVE shop --back                                       takes the newest version away: all have the one before
 //   node publish.mjs LIVE shop --off | --on                                 this plugin, for everybody
 //   node publish.mjs LIVE --off | --on                                      all plugins
@@ -17,8 +18,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 
 const stop = (why) => { console.error(why); process.exit(1) }
-const { values, positionals: [live, name, version, module] } = parseArgs({ allowPositionals: true, options: { percent: { type: 'string' }, key: { type: 'string' }, only: { type: 'string' }, megabytes: { type: 'string' }, 'million-steps': { type: 'string' }, 'download-megabytes': { type: 'string' }, 'timeout-seconds': { type: 'string' }, back: { type: 'boolean' }, off: { type: 'boolean' }, on: { type: 'boolean' } } })
-if (!live) stop('publish.mjs LIVE [NAME [VERSION FILE.wasm]] [--percent N] [--only WORDS] [--megabytes N] [--million-steps N] [--download-megabytes N] [--timeout-seconds N] [--key KEY.pem] [--back] [--off] [--on]')
+const { values, positionals: [live, name, version, module] } = parseArgs({ allowPositionals: true, options: { percent: { type: 'string' }, key: { type: 'string' }, only: { type: 'string' }, megabytes: { type: 'string' }, 'million-steps': { type: 'string' }, 'download-megabytes': { type: 'string' }, 'timeout-seconds': { type: 'string' }, servers: { type: 'string' }, back: { type: 'boolean' }, off: { type: 'boolean' }, on: { type: 'boolean' } } })
+if (!live) stop('publish.mjs LIVE [NAME [VERSION FILE.wasm]] [--percent N] [--only WORDS] [--megabytes N] [--million-steps N] [--download-megabytes N] [--timeout-seconds N] [--servers NAMES] [--key KEY.pem] [--back] [--off] [--on]')
 const file = path.join(live, 'live.json'), plan = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : { live: 1, off: false, plugins: [] }
 if (plan.live !== 1) stop(`${file} is not from here. Somebody wrote {"off":true} at night? Put the file of before back, and go on from there`)
 const percent = Number(values.percent ?? 1)
@@ -32,6 +33,12 @@ for (const [option, field, , whole] of kinds) {
   const number = Number(values[option])
   if (!(number >= 0 && number < Infinity) || whole && !Number.isInteger(number)) stop(`--${option} is a ${whole}number`)
   limits[field] = number || undefined
+}
+// A line that is no server allows nothing on the phone, and nobody would see why. One empty line: nobody.
+if (values.servers !== undefined) {
+  const all = values.servers.split(/[ ,]+/).filter(Boolean), odd = all.find(one => !/^(https?:\/\/)?(\*|([a-z0-9-]+(\.[a-z0-9-]+)*|\[[0-9a-f:.]+\])(:\d+)?)$/i.test(one))
+  if (!all.length || odd) stop(`--servers has names with blanks between them, such as "api.example.com http://localhost:8080", or "*" for any, none for nobody, 0 for what the app says${odd ? `. This is no server: ${odd}` : ''}`)
+  limits.servers = values.servers === '0' ? undefined : values.servers === 'none' ? [''] : all
 }
 // What x wants and y does not.
 const lacks = (x, y) => (x.needs ?? []).filter(one => !y?.needs?.includes(one))
@@ -80,6 +87,7 @@ plan.plugins.forEach((x, i, all) => {
   // A word is about the phone, and what has a blank is a function. An app that does not know the class of a method takes the file all the same: nobody can have such an object there.
   const below = all[i + 1]?.name === x.name ? all[i + 1] : null, more = lacks(x, below), words = more.filter(one => !one.includes(' ')), methods = more.filter(one => one.includes(' [method]')), functions = more.filter(one => !one.includes(' [method]') && !one.includes(' [resource-drop]'))
   const own = kinds.filter(([, field]) => x[field]).map(([, field, unit]) => `${x[field]} ${unit}`)
+  if (x.servers) own.push(x.servers[0] === '' ? 'no server to ask' : x.servers[0] === '*' ? 'any server to ask' : `${x.servers.join(', ')} to ask`)
   console.log(`${x.name} ${x.version}: ${x.off ? 'OFF' : `${x.percent} percent`}${own.length ? `, with ${own.join(' and ')}` : ''}${words.length ? `, only for phones with ${words.join(' and ')}. The others have ${below ? 'version ' + below.version : 'no ' + x.name}`
     : functions.length && below ? `. An app without ${functions.concat(methods).join(', ')} has version ${below.version}`
     : methods.length && below ? `. An app that has the class without ${methods.join(', ')} has version ${below.version}` : ''}`)

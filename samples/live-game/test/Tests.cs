@@ -328,6 +328,31 @@ static class Tests
             }
         )
             Is(no, Publish("shop " + no).Contains(" is a "), true);
+        // The app says nothing about servers, so a plugin asks any. A list in the plan counts in place of that.
+        foreach (
+            var (more, hosts, said) in new[]
+            {
+                ("", "*", ""),
+                ("--servers api.example.com", "api.example.com", ", with api.example.com to ask"),
+                (
+                    "--megabytes 3 --servers a.example:8443,http://b.example",
+                    "a.example:8443 http://b.example",
+                    ", with 3 MB and a.example:8443, http://b.example to ask"
+                ),
+                ("--servers none", "", ", with no server to ask"),
+                ("--servers *", "*", ", with any server to ask"),
+                ("--servers 0", "*", ""),
+            }
+        )
+        {
+            Fresh();
+            Is("publish says " + more, New(1, "good", "--percent 100 " + more), "shop 1: 100 percent" + said);
+            Start();
+            WasmBehaviour plugin = Scene.All.OfType<WasmBehaviour>().Last();
+            Is("who may be asked with " + more, string.Join(" ", plugin.HttpRules.Hosts), hosts);
+        }
+        foreach (string no in new[] { "api.example.com/a", "*.example.com", "ftp://a.example", "," })
+            Is(no, Publish("shop --servers " + no).Contains("has names with blanks"), true);
         // Of the last download: that of the plan has 10.
         foreach (string more in new[] { "", "--timeout-seconds 900" })
         {
