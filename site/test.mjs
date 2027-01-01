@@ -26,7 +26,7 @@ const worker = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/dat
 const open = async (address, options = {}, before) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
   context.on('request', r => { if (!r.url().startsWith(home) && !/^(blob|data):/.test(r.url()) && !(worker && r.url().startsWith(worker))) outside.push(r.url()) })
-  page.on('pageerror', e => errors.push(`${address}: ${e}`)); page.on('console', m => { if (m.type() === 'error') errors.push(`${address}: ${m.text()}`) })
+  page.on('pageerror', e => errors.push(`${address}: ${e}`)); page.on('console', m => { if (m.type() === 'error') errors.push(`${address}: ${m.text()} ${m.location().url}`) })
   page.setDefaultTimeout(30000); await before?.(page); await page.goto(home + address); return page
 }
 let right = 0, wrong = 0

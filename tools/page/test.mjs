@@ -7,14 +7,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fakeBuild } from '../../test/ScriptGames/fake.mjs'
-import { games, withEditor } from './template.mjs'
+import { apps, games, withEditor } from './template.mjs'
 
 const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3]
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' }
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json' }
 // In the place of the games from Unity one that only answers. Its build has one game, and the page brings the others. And a build of somebody else, with the folder editor beside it and the lines of unity/script-games.md.
 const texts = await games(), stand = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'games-')), page_ = (folder, games, change) => fs.writeFileSync(path.join(stand, folder, 'index.html'), change(fakeBuild(path.join(stand, folder), games)))
 process.on('exit', () => fs.rmSync(stand, { recursive: true }))
 page_('game', { 'arena.js': '// older' }, page => withEditor(page, texts))
+apps(stand, texts, false)
 page_('own', { 'shop.lua': 'local gold = 1\n' }, page => page.replace('</head>', () => /```html\n(<link[^]*?)```/.exec(fs.readFileSync(new URL('../../unity/script-games.md', import.meta.url), 'utf8'))[1] + '</head>'))
 // The page is the first one of the folder, or lies in play/ below another: build.mjs --under.
 const kit = JSON.parse(fs.readFileSync(path.join(root, 'kit.json'), 'utf8')), under = fs.existsSync(path.join(root, 'play/index.html')) ? 'play/' : ''
@@ -30,7 +31,7 @@ const site = `http://127.0.0.1:${server.address().port}/`, home = site + 'page/'
 const visit = async (address, options = {}) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
   context.on('request', r => { if (!r.url().startsWith(site) && !/^(blob|data):/.test(r.url())) outside.push(r.url()) })
-  page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`) })
   page.setDefaultTimeout(30000); await page.goto(address); return page
 }
 let right = 0, wrong = 0
@@ -170,7 +171,8 @@ async function play(name, address, isReal, options = {}) {
     // Suggestions, with what they do. JavaScript, TypeScript, Lua.
     for (const [file, line, call] of [['arena.js', 'const HERO', 'move(thing: number, x: number'], ['arena.ts', 'const HERO', 'move(thing: number, x: number'], ['board.lua', 'local START_SEEDS', 'stage.move(thing: integer, x: number']]) {
       await tab(file); await behind(page, line); await type(page, 'stage.')
-      await page.waitForSelector(e.words, { timeout: 60000 })
+      // The list of the word before the point can still be there.
+      await page.waitForSelector(e.words, { timeout: 60000 }); await until(page, 'the words of stage', `s => /add/.test(document.querySelector(s)?.textContent)`, e.words).catch(() => { })
       // Monaco draws only the words that are to be seen, all in their order.
       const words = (await seen(page, 'words')).map(w => w.replace(/^ƒ|\(method\).*/g, '').trim())
       ok(its_ + `${file}: stage. shows what a stage can do, and nothing else`, words.slice(0, 6).join() === 'add,burst,button,chase,corners,count', words)
