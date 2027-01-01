@@ -10,7 +10,7 @@ parts() {
       "") ;;
       # Texts that no test reads. The links and the index of research are looked at in each run.
       docs/research/*.md | docs/research/*.png | docs/research/*.jpg | docs/research/*.svg | docs/roadmap.md | docs/decisions.md | CHANGELOG.md | AGENTS.md | LICENSE) ;;
-      .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/workflows/page.yml | .github/workflows/long.yml | .github/workflows/release.yml | .github/workflows/server.yml) ;;
+      .github/ISSUE_TEMPLATE/* | .github/pull_request_template.md | .github/workflows/page.yml | .github/workflows/long.yml | .github/workflows/release.yml | .github/workflows/server.yml | .github/workflows/games.yml) ;;
       # Pages that tests outside of the part pages play.
       docs/browser.md | docs/languages.md | docs/lua.md | docs/repairs.md | docs/sql.md) all=1 ;;
       docs/*/*) all=1 ;;

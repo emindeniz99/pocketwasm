@@ -1,7 +1,7 @@
 // Builds the games of the demo page and the event demo for WebGL, as one build for two pages. ../make.sh writes the project, and unity/MAC.md has the two lines that start this.
 //   Unity -batchmode -quit -buildTarget WebGL -projectPath PROJECT -executeMethod DemoBuild.Prepare     the settings. Unity compiles anew at its next start
 //   Unity -batchmode -quit -buildTarget WebGL -projectPath PROJECT -executeMethod DemoBuild.Build       the scene and the build, into PROJECT/web
-// STRIPPING=High: with this level of Managed Stripping, in place of that of the project.
+// .github/workflows/games.yml does both on GitHub. STRIPPING=Minimal: with this level of Managed Stripping, in place of High, with which the build has 7.7 MB and not 8.2.
 using System;
 using System.IO;
 using System.Linq;
@@ -34,8 +34,9 @@ public static class DemoBuild
         PlayerSettings.SplashScreen.show = false;
         // A server that says nothing of gzip, as Pages of GitHub.
         PlayerSettings.WebGL.decompressionFallback = true;
-        if (Enum.TryParse(Environment.GetEnvironmentVariable("STRIPPING"), out ManagedStrippingLevel level))
-            PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, level);
+        if (!Enum.TryParse(Environment.GetEnvironmentVariable("STRIPPING"), out ManagedStrippingLevel level))
+            level = ManagedStrippingLevel.High;
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.WebGL, level);
         // Otherwise the path of this Unity stands in the build, in messages of its C++.
         PlayerSettings.SetAdditionalIl2CppArgs(
             "--compiler-flags=-fmacro-prefix-map=" + EditorApplication.applicationContentsPath + "=Unity"

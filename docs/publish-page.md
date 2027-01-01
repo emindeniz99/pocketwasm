@@ -9,7 +9,7 @@ For the maintainer. [tools/page](../tools/page/README.md) makes the page, and th
 3. *Settings > Environments > github-pages > Deployment branches and tags*: only `main` may be there. When the environment is not there yet, make one with this name.
 4. If you want a second look before each change of the page: in the same place, tick *Required reviewers* and add yourself.
 
-The workflow needs no secret and no other setting.
+The workflow *page* needs no secret and no other setting.
 
 ## Publish
 
@@ -24,12 +24,20 @@ A visitor who was there before can see the old page for some minutes, for Pages 
 
 The page links to [games](../unity/script-games.md) and to [an event demo](../tools/page/README.md#change-a-game-that-is-in-the-store) that Unity built, both as one build. **The build is not in git:** it is a file in the release `demo-build`, a preview that is no version of the engine. **Each build stays there under a name of its own,** with its day and the beginning of its sum, and `tools/page/games.sum` says which one a commit takes. So an older commit can be published again. It is needed anew only when the C# of the games or of the engine changed. The pages around them, the scripts and the editor come from the repository at each run. **A build from before the event demo has no `pages.json`,** and the page then says nothing of the demo.
 
-1. Build it on a computer with Unity and its WebGL module: [this list](../unity/MAC.md#the-build-for-the-demo-page). **Unity writes the path of its own folder into the build,** 16 times in messages of its C++, and `DemoBuild.cs` takes it out. `strings` and `grep` over the unpacked files find no `/Applications/Unity`.
-2. Zip what is inside of the folder, with `index.html` and `pages.json` at the top: `cd ~/demo-page/web && zip -qr -X ../games.zip .`
+**GitHub builds it,** with the workflow [games.yml](../.github/workflows/games.yml):
+
+1. Once: *Settings > Environments*, make one with the name `unity`, and let only `main` use it. It needs three secrets of one Unity account, all of the same: `UNITY_LICENSE`, the text of the file `Unity_lic.ulf`, which is in `/Library/Application Support/Unity` on a Mac, `UNITY_EMAIL` and `UNITY_PASSWORD`. A free Personal licence will do. An account that logs in with Google or Apple needs a password of its own first.
+2. *Actions > games > Run workflow*, on `main`, when `check` is green there. At its end the new file lies in the release, and the page of the run has the line for `tools/page/games.sum`.
+3. Commit that line. The workflow *page* takes no other file, and it plays the build before it publishes.
+4. Publish as above.
+
+**Or on a computer with Unity** and its WebGL module: [this list](../unity/MAC.md#the-build-for-the-demo-page), which also says what to look at in the editor and on phones. Then:
+
+1. Zip what is inside of the folder, with `index.html` and `pages.json` at the top: `cd ~/demo-page/web && zip -qr -X ../games.zip .`
+2. **Look that no folder of yours is in it.** Unity writes the path of its own into the build, 16 times in messages of its C++, and `DemoBuild.cs` takes it out. `strings` and `grep` over the unpacked files find no `/Applications/Unity`.
 3. Give it its name: `name="games-$(date +%F)-$(sha256sum games.zip | cut -c1-8).zip" && mv games.zip "$name"`, on a Mac with `shasum -a 256`.
 4. `gh release upload demo-build "$name"`. Never overwrite a file that is there. A release that is gone: `gh release create demo-build --prerelease --latest=false --title "Build of the demo page" --notes "The games of the demo page, built by Unity. No version of PocketWasm." "$name"`.
-5. `sha256sum "$name" > tools/page/games.sum`, and commit it. The workflow takes no other file.
-6. Publish as above.
+5. `sha256sum "$name" > tools/page/games.sum`, commit it, and publish as above.
 
 ## The button for a server
 

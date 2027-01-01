@@ -237,6 +237,8 @@ function onWindow(window, part, number) { console.log(`${window} ${part} ${numbe
 
 One build has the games made of scripts and the sample *Event demo*, for two pages: `game/` and `events/`. [What came out the first time](../docs/research/2027-01-01-the-event-demo-in-unity.md), with pictures.
 
+**GitHub builds it too,** [without a Mac](../docs/publish-page.md#the-games-made-of-scripts). Build it here when you want to look at it in the editor or try another version of Unity.
+
 **1. Build,** with the version of Unity that made the last one. In 2022.3 write `UGUI=1.0.0` in front of the first line.
 
 ```sh
@@ -272,6 +274,6 @@ node tools/page/test.mjs out/page
 6. *How it is made*, *Write an endless loop*: how long does the game stand still, on a phone too? Five times, for [the first one is slow in Safari](../docs/research/2026-12-31-the-games-in-a-real-unity.md#in-the-browser-point-by-point).
 7. Leave the page open for ten minutes on a phone. Does it get warm? Then the game should draw less often while nothing moves.
 
-**4. The size.** The four files in `web/Build`, beside the 6.51 MB of the games alone. Once more with `STRIPPING=High` in front of both lines of Unity, in a new project: is it smaller, and does all of the above still work? Then take that one.
+**4. The size.** The four files in `web/Build`, beside the 6.51 MB of the games alone. The build is made with *Managed Stripping Level* High. When something does not work, try `STRIPPING=Minimal` in front of both lines of Unity, in a new project.
 
 **5. Real pictures** of the four windows for the report, then [upload it](../docs/publish-page.md#the-games-made-of-scripts).

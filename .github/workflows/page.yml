@@ -41,7 +41,7 @@ jobs:
           pnpm --dir tools/scripts install --frozen-lockfile
           pnpm --dir tools/scripts/panel install --frozen-lockfile
           pnpm --dir tools/page install --frozen-lockfile
-      # The games made of scripts, which Unity built on a Mac. Each build is a file of its own in the release demo-build and not in git; games.sum says which one this commit takes.
+      # The games made of scripts, which Unity built with the workflow games. Each build is a file of its own in the release demo-build and not in git; games.sum says which one this commit takes.
       - name: Games
         env:
           GH_TOKEN: ${{ github.token }}
