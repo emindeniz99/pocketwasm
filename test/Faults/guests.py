@@ -19,6 +19,7 @@ project = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(project / "tools"))
 from find_code import find  # noqa: E402
 cache = Path(os.environ.get("TESTS", Path.home() / ".cache/pocketwasm-tests"))
+cache.mkdir(parents=True, exist_ok=True)
 said = subprocess.run(["bash", "-c", '. "$0"; echo "$WASM_TOOLS"; echo "$WIT_BINDGEN"', project / "plugins/guests/tools.sh"], capture_output=True, text=True, check=True).stdout.split("\n")
 TOOLS = {"WASM_TOOLS": said[0], "WIT_BINDGEN": said[1]}
 TINY = subprocess.run([sys.executable, project / "unity/parts.py", "tiny"], capture_output=True, text=True, check=True).stdout.strip()

@@ -29,7 +29,8 @@ jobs:
           - name: the tables of sizes are of this core
             run: test/check.sh sizes
           - name: planted faults
-            run: python3 test/Faults/plant.py && python3 test/Faults/hosts.py && python3 test/Faults/components.py
+            # The faults are tried with what these tests bring and build.
+            run: test/check.sh core spec components languages && test/Extism/run.sh && python3 test/Faults/plant.py && python3 test/Faults/hosts.py && python3 test/Faults/components.py
           - name: attacks
             run: test/AttackAround/run.sh
           - name: events in TypeScript and the panel
