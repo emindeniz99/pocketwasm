@@ -113,7 +113,7 @@ declare module "game" {
 
 In `"game"` at the top or in one test, a function has a value, `{ "each": [1, 2] }` for one after the other, or `{ "error": "text" }`.
 
-The tests run on four engines: JZ's module on PocketWasm as players get it, the text in Node, the text on our JavaScript engine in C#, and JZ's module on V8. That engine is not public yet: without it the check says so and compares the other three. When PocketWasm and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only PocketWasm is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
+The tests run on three engines: JZ's module on PocketWasm as players get it, the text in Node, and JZ's module on V8. A fourth is our JavaScript engine in C#, which is not public yet: who has it names the folder of its sources in `JS_ENGINE`. When PocketWasm and V8 agree against Node, JZ compiles that line otherwise than JavaScript is. When only PocketWasm is alone, the fault is ours. The check ends with 1 for any difference, and for a test that does not give what it says.
 
 Before that, `build.mjs` and `check.mjs` name what JZ does otherwise, with file, line and what to do. [test/rules/differences.ts](test/rules/differences.ts) has a line for each of these messages. The most likely ones in an event:
 

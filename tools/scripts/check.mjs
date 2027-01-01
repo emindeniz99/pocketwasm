@@ -15,25 +15,25 @@ import { hostText } from './glue.mjs'
 const here = path.dirname(fileURLToPath(import.meta.url)), cache = path.join(process.env.TESTS ?? path.join(os.homedir(), '.cache/pocketwasm-tests'), 'scripts')
 const run = promisify(execFile)
 
-/** The C# program that plays tests, built when a source is newer. missing says why the JavaScript engine is not in it. */
+/** The C# program that plays tests, built when a source is newer. engine: whether our JavaScript engine in C# is in it, which is not public yet: JS_ENGINE names the folder of its sources. missing says why it is not when somebody named it. */
 export function player() {
   const project = path.join(here, 'check'), out = path.join(cache, 'player'), dll = path.join(out, 'check.dll'), mark = path.join(out, 'engine.json')
   const own = path.resolve(process.env.JS_ENGINE ?? path.join(cache, 'no-engine'))
   const newest = (folder) => Math.max(0, ...fs.readdirSync(folder).filter(f => /\.cs(proj)?$/.test(f)).map(f => fs.statSync(path.join(folder, f)).mtimeMs))
   const was = fs.existsSync(mark) && fs.existsSync(dll) ? JSON.parse(fs.readFileSync(mark, 'utf8')) : {}
-  if (was.own === own && was.there === fs.existsSync(own) && fs.statSync(mark).mtimeMs >= Math.max(...[project, path.join(here, 'csharp'), path.join(here, '../../src/PocketWasm')].map(newest))) return { dll, missing: was.missing }
+  if (was.own === own && was.engine !== undefined && was.there === fs.existsSync(own) && fs.statSync(mark).mtimeMs >= Math.max(...[project, path.join(here, 'csharp'), path.join(here, '../../src/PocketWasm')].map(newest))) return { dll, engine: was.engine, missing: was.missing }
   const build = (engine) => {
     try { execFileSync('dotnet', ['build', project, '-c', 'Release', '-v', 'q', '-nologo', '-clp:NoSummary', `-p:JsEngine=${engine}`, '-o', out], { encoding: 'utf8', stdio: 'pipe' }) }
     catch (e) { return e.code === 'ENOENT' ? 'there is no dotnet in the PATH: the SDK of .NET 10' : [...new Set((e.stdout ?? e.message).split('\n').filter(l => /error/.test(l)))].slice(0, 5).join('\n') || 'dotnet build failed' }
   }
   fs.mkdirSync(out, { recursive: true })
   const there = fs.existsSync(own)
-  let missing = there ? null : 'our JavaScript engine in C#, which is not public yet; JS_ENGINE names the folder of its sources', wrong = build(own)
+  let engine = there, missing = there || !process.env.JS_ENGINE ? null : `our JavaScript engine: there is no folder ${own}, which JS_ENGINE names`, wrong = build(own)
   // The copy of the engine can be older than this check. The other engines still say much.
-  if (wrong && there) { missing = `our JavaScript engine: ${own} does not fit this check, a newer copy may: ${wrong.split('\n')[0].replace(/^.*?error/, 'error')}`; wrong = build(path.join(out, 'none')) }
+  if (wrong && there) { engine = false; missing = `our JavaScript engine: ${own} does not fit this check, a newer copy may: ${wrong.split('\n')[0].replace(/^.*?error/, 'error')}`; wrong = build(path.join(out, 'none')) }
   if (wrong) throw new Error('the C# program does not build:\n' + wrong)
-  fs.writeFileSync(mark, JSON.stringify({ own, there, missing }))
-  return { dll, missing }
+  fs.writeFileSync(mark, JSON.stringify({ own, there, engine, missing }))
+  return { dll, engine, missing }
 }
 
 /** Plays the tests everywhere. { differences, digits, wrong, times, missing, first }
@@ -44,7 +44,7 @@ export async function check(got, wasm, tests, { node = true, limits, own: ofJz =
   const p = { ...plan(tests, got.functions), limits }
   if (p.wrong.length) return { differences: [], digits: [], wrong: p.wrong, times: {}, missing: [] }
   fs.mkdirSync(cache, { recursive: true })
-  const folder = fs.mkdtempSync(path.join(cache, 'run.')), file = (n) => path.join(folder, n), { dll, missing } = player(), times = {}
+  const folder = fs.mkdtempSync(path.join(cache, 'run.')), file = (n) => path.join(folder, n), { dll, engine, missing } = player(), times = {}
   fs.writeFileSync(file('plan.json'), JSON.stringify(p)); fs.writeFileSync(file('modules.json'), JSON.stringify({ ...got.modules, host: hostText(got.functions) })); fs.writeFileSync(file('script.wasm'), wasm); fs.writeFileSync(file('own.wasm'), ofJz)
   const play = async (name, program, ...a) => {
     const t = performance.now()
@@ -64,11 +64,11 @@ export async function check(got, wasm, tests, { node = true, limits, own: ofJz =
     ...(node ? [play('Node', process.execPath, '--experimental-vm-modules', js, 'text', file('plan.json'), file('modules.json'))] : []),
     own ?? play(core, 'dotnet', dll, 'core', file('plan.json'), file('script.wasm')),
     ...(forV8 ? [play('JZ on V8', process.execPath, js, 'jz', file('plan.json'), file('own.wasm'))] : []),
-    ...(missing ? [] : [play('our JavaScript engine', 'dotnet', dll, 'engine', file('plan.json'), file('modules.json'))]),
+    ...(!engine ? [] : [play('our JavaScript engine', 'dotnet', dll, 'engine', file('plan.json'), file('modules.json'))]),
   ]))
   fs.rmSync(folder, { recursive: true })
   // What the others are compared with: the text, not the module.
-  const first = node ? 'Node' : missing ? null : 'our JavaScript engine'
+  const first = node ? 'Node' : engine ? 'our JavaScript engine' : null
   return { ...(first ? compare(p, all, first) : { differences: [], digits: [] }), first, wrong: expectations(tests, all[core]), times, missing: [...(missing ? [missing] : []), ...(jz && !forV8 ? ['V8: this module is for a game and has no notes for JZ on V8. Without --module it is compared too'] : [])], all }
 }
 
