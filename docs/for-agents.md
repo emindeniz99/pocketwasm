@@ -19,6 +19,7 @@ You write a plugin, a script or C# for a game that uses this engine. You change 
 | a plugin in Rust or C | [rust-plugin.md](rust-plugin.md), [first-plugin.md](../unity/first-plugin.md) | `tools/run` with the `.wasm` file |
 | an event for players, in TypeScript | [programmer.md](../tools/scripts/docs/programmer.md) | `node tools/scripts/check.mjs event.ts`, which plays its tests, after `pnpm install --frozen-lockfile` in `tools/scripts` |
 | C# around the engine | [module-store-instance.md](module-store-instance.md), [use.md](use.md) | `dotnet run`, as in [net.md](net.md) |
+| a script for an app that is in the store | [a new version of the app](new-version.md#a-new-version-of-the-app): ask for what is new | `dotnet run -c Release --project tools/apps -- check FOLDER`, which says what each app lacks |
 | a plugin for an app that is in the store | [doors.md](doors.md), and [one plugin for apps of different ages](compiled-plugins.md#one-plugin-for-apps-of-different-ages) | [tools/lower](../tools/lower/README.md) with `-for "$PARTS"`, which says what the app lacks |
 
 ## Where agents went wrong

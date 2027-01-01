@@ -1,6 +1,6 @@
 # A plan: one script for apps of different ages
 
-**Not built yet, but for number 6:** [a plugin asks what the app has](2026-12-31-plugins-that-ask.md). The owner of the project decided on 2026-12-31 what this page says. The question came from iOS: there, code asks `if #available(iOS 17, *)`, and the compiler complains when somebody forgets it. Players update an app for months, and a script on a server meets all of its versions.
+**Built on 2026-12-31 and 2027-01-01,** and [this is how to use it](../new-version.md#a-new-version-of-the-app). Two sentences below turned out wrong: [what was found](2026-12-31-types-that-know-old-apps.md#what-was-found-for-old-apps). Number 6 has [a page of its own](2026-12-31-plugins-that-ask.md). The owner of the project decided on 2026-12-31 what this page says. The question came from iOS: there, code asks `if #available(iOS 17, *)`, and the compiler complains when somebody forgets it. Players update an app for months, and a script on a server meets all of its versions.
 
 ## What works today
 

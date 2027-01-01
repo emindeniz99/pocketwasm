@@ -27,7 +27,7 @@ plugin.Call("sword");
 
 ## In the plugin
 
-**The files for who writes the plugin.** *Tools > WebAssembly > Write Files For Guests* in Unity writes `game.wit`, `game.kt`, `guest.kt`, `game.d.ts`, `game.d.lua` and `game.pyi`. Elsewhere set the define `GUEST_FILES` and call `PocketWasm.Generated.GuestFiles.Write(folder)`. No finished game has them.
+**The files for who writes the plugin.** Choose a folder once with *Tools > WebAssembly > Write Files For Guests*, and Unity writes `game.wit`, `game.kt`, `guest.kt`, `game.d.ts`, `game.d.lua` and `game.pyi` after each compile that changes them. Below `Assets` it leaves out the two for Kotlin, which Unity would build into an Android app. Elsewhere set the define `GUEST_FILES` and call `PocketWasm.Generated.GuestFiles.Write(folder)`. No finished game has them.
 
 [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.58 makes the guest's side of `game.wit`:
 
@@ -109,6 +109,8 @@ fun main() { market = Shop }
 Let the game run `main` before the first call, with `Wasi.Run(plugin)`. Without it the trap says that `market` has not been initialized.
 
 ## One plugin for apps of different ages
+
+This is the question for plugins in full. [The same for scripts, and what else helps with old apps](new-version.md#a-new-version-of-the-app) stands on one page for both.
 
 Version 2 of your app has a new function, `Gift`. Half of the players still have version 1. The plugin asks before it calls, and one file is right for both:
 

@@ -2318,7 +2318,7 @@ namespace UnityEditor
         /// <summary>As Unity says it after an import, to each class that extends this one.</summary>
         public static void Changed(params string[] imported)
         {
-            foreach (Type one in typeof(PocketWasm.Editor.WasmSettings).Assembly.GetTypes())
+            foreach (Type one in typeof(AssetPostprocessor).Assembly.GetTypes())
                 if (one.IsSubclassOf(typeof(AssetPostprocessor)))
                     one.GetMethod(
                             "OnPostprocessAllAssets",

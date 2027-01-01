@@ -5,7 +5,7 @@ For the programmer of the game.
 | What is new | |
 |---|---|
 | a plugin or script, while players still have the one before | the next lines, and [change while the game runs](#change-while-the-game-runs) |
-| your app, with other functions for plugins and scripts | [A new version of the app](#a-new-version-of-the-app) |
+| your app, with other functions for plugins and scripts, while players still have old apps | [A new version of the app](#a-new-version-of-the-app) |
 | this package, which you update in your project | [You update this package](#you-update-this-package) |
 | an event of the panel, or one that has to stop | [When your game is with players](../tools/scripts/docs/after-release.md) |
 
@@ -176,9 +176,17 @@ The loader leaves the version before on the device. When version 2 does not star
 
 ## A new version of the app
 
-Version 2 of your app has a class with one more method. Players update for months, so your server has files for both apps all that time.
+Version 2 of your app has a class with one more method. Players update for months, so the scripts and plugins on your server meet old apps all that time. This is for both, and it takes three things:
 
-**Add, and never change.** A new method, property or class breaks no plugin and no script that players have. These changes do:
+| | |
+|---|---|
+| in your C# | [add, and never change](#add-and-never-change) |
+| in a script or a plugin | [ask first](#ask-first), and one file is right for all apps |
+| with each version | [Unity writes down what it has](#unity-writes-down-what-each-app-has), so your editor knows old apps, and [somebody looks before an upload](#look-before-you-upload) |
+
+### Add, and never change
+
+A new method, property or class breaks no plugin and no script that players have. These changes do:
 
 | You change | A script in JavaScript or Lua | A compiled plugin |
 |---|---|---|
@@ -195,9 +203,84 @@ Version 2 of your app has a class with one more method. Players update for month
 
 So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the old one until no player has the old app.
 
-**A plugin that asks is right for both apps:** `if game::has_gift() { game::gift(5) }`, in [each language](compiled-plugins.md#one-plugin-for-apps-of-different-ages). There is one file on the server, and you repair a mistake once.
+**Unity tells you** in the Console, when your classes change so that scripts that are out break: `game.pay needs why now`, and what to do. For plugins [`grown.sh`](guests.md#leave-room-for-later) compares two versions of `game.wit`.
 
-**What cannot do without the new method may not reach the old app.** With [the kit for a live game](live-game.md#apps-of-different-ages) you do nothing: its plan says what each plugin wants, and an old app keeps the version before. Without the kit, or when the old app needs plugins of its own, give each app its own folder on the server:
+### Ask first
+
+App 2.1 has `gift`, and app 2.0 does not. Whoever asks is right for both. There is one file on the server, and you repair a mistake once.
+
+| | A member | A method of an object | A whole class |
+|---|---|---|---|
+| JavaScript, TypeScript | `if (game.gift) game.gift(5)` | `if (hero.fly) hero.fly(3)` | `if (typeof shop !== 'undefined') shop.buy('hat')` |
+| Lua | `if game.gift then game.gift(5) end` | `if hero.fly then hero:fly(3) end` | `if shop then shop.buy("hat") end` |
+| Python | `if hasattr(game, "gift"): game.gift(5)` | `if hasattr(hero, "fly"): hero.fly(3)` | `if "shop" in globals(): shop.buy("hat")` |
+| Rust | `if game::has_gift() { game::gift(5) }` | `if Hero::has_fly() { hero.fly(3.0) }` | ask for a function of it: `shop::has_buy()` |
+| C, C++, Go, Kotlin | [the same question](compiled-plugins.md#one-plugin-for-apps-of-different-ages) | | |
+
+It is one question about one member: `gift` in a script and `gift` in `game.wit` are the method `Gift` of your class, and an old app says no to both. `openChest` in a script is `open-chest` in `game.wit`, `has_open_chest()` in Rust.
+
+Three things differ:
+
+| | In a script | In a compiled plugin |
+|---|---|---|
+| Nobody asked | that line is an error in the old app, and the other scripts go on | the old app does not start the plugin, and names the function |
+| Who reminds you | your editor or Unity, and the look before an upload | no compiler does. `publish.mjs` of [the kit](live-game.md#apps-of-different-ages) says what a file asks for and what it needs |
+| A new field of a struct | may be missing: `if (offer.left)` | makes another struct of it. Give the new thing a function and a struct of its own |
+
+**A new word of an enum** cannot be asked for. Ask for something that came with it, before a script says `game.best = 'legendary'`: an old app takes the word for an error.
+
+### Unity writes down what each app has
+
+Choose the folder of your scripts once, with *Tools > WebAssembly > Write Files For Guests*. From then on Unity writes after each compile what your classes offer into `apps/2.1` there, with the number from *Project Settings > Player > Version*. Put it into git with the scripts. Nothing of it goes into the game, and no part of it runs in a build.
+
+**Your editor then knows all apps that count.** `game.d.ts`, `game.d.lua` and `game.pyi` have what any of them has, and each member that one of them lacks says so: *Not every app has it. Ask first: if (game.gift)*.
+
+| You write | Who tells you that you did not ask |
+|---|---|
+| TypeScript, JavaScript | the editor, with a red line. It needs `"strict": true` in `tsconfig.json`; Unity writes such a file beside your scripts when there is none |
+| Lua | Unity, in the Console when the script changes. An editor says it only of a local name, `local gift = game.gift` |
+| Python | Unity, in the same way |
+
+**When is an app out?** From then on its folder stays as it is. Unity knows it in three ways, and one is enough:
+
+- **The number of the project is a new one.** Then players have the version before. Nobody has to do anything, and the Console says what it did.
+- **On the day of the release:** *Tools > WebAssembly > This Version Is Out*. The same button stands in *Project Settings > WebAssembly*.
+- **In a build with a command:** `Unity -batchmode -quit -projectPath . -executeMethod PocketWasm.Editor.WasmApps.ThisVersionIsOut`, behind the build.
+
+**You went on with the old number after the release?** Then `apps/2.1` also has what came later, and the looks below find nothing wrong in a script that fails in app 2.1. Give the project a new number first, and then take the folder back as it was on that day: `git checkout v2.1 -- Assets/Scripts/apps/2.1`. To be safe, raise the number on the day of each release.
+
+**Your build server writes the number, and the project keeps an old one?** Then Unity cannot know which app is which. Let the number of the next release stand in the project, and change it there.
+
+**In *Project Settings > WebAssembly*** you choose the oldest app that counts. Older ones are no longer looked at, and nobody has to ask for what all others have.
+
+**Apps from before the first folder** left nothing. Say in C# what they lack, and write the oldest one that players have into `apps.json` beside your scripts, `"oldest": "1.2"`. What has no such line counts as there from the start:
+
+```csharp
+[Since("1.3")]
+public void Gift(int count) => Gold += count;
+```
+
+Later ones need no such line, and it does no harm: the files for scripts say *Since app 1.3* then, and `game.wit` and `game.kt` too. Where the line and a folder disagree, Unity says so, and the folder counts.
+
+### Look before you upload
+
+*Tools > WebAssembly > Write Scripts For Upload* asks for a folder, looks at each script for each app, and writes the scripts that fit: `2.0/shop.js`, `2.1/shop.js`. TypeScript is JavaScript there. Put the folder on your server, and let the game ask for `https://example.com/` + `Application.version` + `/shop.js`.
+
+**A script does not fit an app?** *Project Settings > WebAssembly* has three ways:
+
+| | |
+|---|---|
+| It keeps the script that it has | the first choice. The old app goes on with the last script that fits it |
+| Nobody gets a script until each one fits | for a team that wants one script for all |
+| It gets the new script all the same | the Console says what will fail |
+
+[tools/apps](../tools/apps/README.md) is the same for a terminal or a build server. It also takes the compiler of TypeScript, the language server of Lua and pyright where they are there, and those see more than the simple search in Unity: a wrong argument, and a field of a struct.
+
+Keep the upload folder, in git or on the server: an app that keeps its script has it there.
+
+### A folder for each app
+
+**What cannot do without the new method may not reach the old app.** For a compiled plugin, with [the kit for a live game](live-game.md#apps-of-different-ages) you do nothing: its plan says what each plugin wants, and an old app keeps the version before. Without the kit, or when the old app needs plugins of its own, give each app its own folder on the server:
 
 1. Write a number beside your class, and raise it with each app that adds something for guests: `const int Api = 2;`
 2. Put it into the address **and** into the name: *Place* `https://example.com/2/coins.wasm`, *Signed Name* `coins-2`. The first app goes on asking for `https://example.com/1/coins.wasm` and `coins-1`.
@@ -211,7 +294,7 @@ So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the ol
 | updates to app 2 | those of folder 2 at the next start, and needs a network for it |
 | installs app 2 | those of folder 2 |
 
-A script as text goes the same way: the number belongs into its address. One script for both apps asks first too: `if (game.gift) game.gift(5)`, and in Lua `if game.gift then game.gift(5) end`.
+A script as text has such a folder from [the look before an upload](#look-before-you-upload).
 
 **Events of `tools/scripts` need none of this.** An event names the functions that it needs, and a game without one of them does not begin it. [New building blocks, and older games](../tools/scripts/docs/building-blocks.md)
 

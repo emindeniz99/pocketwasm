@@ -111,7 +111,7 @@ namespace PocketWasm.Guests.Generator
         void Comment(string before, ISymbol s, params string[] more)
         {
             string[] said = Files
-                .Said(s)
+                .SaidToPlugins(s)
                 .Concat(more)
                 .Select(l => l.Replace("*/", "* /").Replace("/*", "/ *"))
                 .ToArray();

@@ -134,6 +134,12 @@ namespace PocketWasm.Guests.Generator
             return new string[0];
         }
 
+        /// <summary>The same for who writes a plugin, with what [Since] says. The files for scripts have that in words of their own.</summary>
+        public static IEnumerable<string> SaidToPlugins(ISymbol s)
+        {
+            return Shapes.SinceOf(s) is string since ? Said(s).Append("Since app " + since + ".") : Said(s);
+        }
+
         // ---- the interface file
 
         // Whose file this is.
@@ -248,7 +254,7 @@ namespace PocketWasm.Guests.Generator
 
         void Documented(string before, ISymbol s, string sign)
         {
-            foreach (string one in Said(s))
+            foreach (string one in SaidToPlugins(s))
                 Line(before + sign + " " + one);
         }
 
