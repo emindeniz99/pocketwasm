@@ -8,7 +8,7 @@ kept="${TESTS:-$HOME/.cache/pocketwasm-tests}/guests-kotlin"; mkdir -p "$kept"; 
 if [ ! -f "$one.wasm" ]; then
   kotlin="$tools/tools/kotlin/node_modules/kotlin-compiler/bin/kotlinc-wasm"; work="$(mktemp -d "$kept/work.XXXX")"
   # One at a time: tests that run side by side want it at the same moment.
-  (flock 9; [ -x "$kotlin" ] && [ -f "$tools/tools/kotlin-library/kotlin-library" ] || "$here/../../test/Languages/run.sh" kotlin > "$work/said.txt" 2>&1 || { tail -5 "$work/said.txt" >&2; exit 1; }) 9> "$tools/dl/kotlin.sh.lock"
+  (flock 9; [ -x "$kotlin" ] && [ -f "$tools/tools/kotlin-library/kotlin-library" ] || "$here/../../test/Languages/run.sh" kotlin > "$work/said.txt" 2>&1 9>&- || { tail -5 "$work/said.txt" >&2; exit 1; }) 9> "$tools/dl/kotlin.sh.lock"
   # The compiler knows a library by the end of its name.
   cp "$tools/tools/kotlin-library/kotlin-library" "$work/stdlib.klib"
   compile() { "$kotlin" -Xwasm-target=wasm-wasi -libraries "$work/stdlib.klib" -ir-output-name plugin -nowarn "$@" > "$work/said.txt" 2>&1 || { grep -v "^Picked up" "$work/said.txt" >&2; exit 1; }; }
