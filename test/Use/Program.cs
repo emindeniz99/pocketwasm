@@ -1451,7 +1451,7 @@ static class Program
         int gone = 0;
         for (int round = 0; round < 80; round++)
         {
-            int number = 10 + round;
+            int number = 10 + 2 * round; // both are new, for who keeps the same file once more writes nothing and meets nobody
             string failed = "";
             var threads = new System.Threading.Thread[2];
             for (int i = 0; i < 2; i++)
