@@ -447,8 +447,8 @@ Snapshot.cs
 
 the state of another module
 Snapshot.cs
-< || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
-> || (int)r.Fixed(4) == 7)
+< || Tie(Module.Bytes, (ulong)r.Fixed(8)) != r.Fixed(8))
+> || r.Fixed(16) == 7)
 
 a new instance from a state starts again
 Instance.cs
@@ -1172,8 +1172,8 @@ Trace.cs
 
 a place is one instruction late
 Trace.cs
-< offsets[places[k] - 1]
-> offsets[places[k]]
+< all[places[k] - 1]
+> all[places[k]]
 
 the places of a function begin behind the operation
 Cells.cs
@@ -2996,3 +2996,58 @@ asks: a module whose missing functions give -52 gets that for a question
 Imports.cs
 < its != null ? (items
 > its != null && !items.ContainsKey("?" + wanted.Module) ? (items
+
+the name of a section goes on behind it, before the signature
+Loader.cs
+< r.End = end;
+> 
+
+a part of the names has more than its length
+Trace.cs
+< r.End = next += r.P;
+> next += r.P;
+
+a state knows its module by a key that is 0
+Reader.cs
+< public static readonly ulong Key = Random();
+> public static readonly ulong Key = 0;
+
+a state of a module of the same length
+Snapshot.cs
+< r * key + next;
+> r * key;
+
+a stack out of a table that has no functions
+Stacks.cs
+< Function f = ((Table)c.Caller.Items[1][0])[c.Int(0)];
+> Function f = store.Functions[((Table)c.Caller.Items[1][0]).Items[c.Int(0)]];
+
+a signature with a byte less than it has to have
+Signature.cs
+< || r.P + 64 != file.Length
+> 
+
+a call behind a block that catches becomes the last of it
+Exceptions.cs
+< last = -1;\n            // A call behind the block would join the copy that is the last of it, and what it throws would be caught here.\n            copyAt = -3;
+> last = -1;
+
+exceptions that only a call or a stack that stands still has
+Exceptions.cs
+< (from = RegistersOf(i, used, null, out int size)) != null; i++)
+> (from = RegistersOf(i, used, null, out int size)) != null && i < 1; i++)
+
+a type with many parameters counts as one with none
+Module.cs
+< Takes((Types[i] = ReadType(r)).Key.Length * 8L);
+> Types[i] = ReadType(r);
+
+a module that gives more results than the game has room for
+Store.cs
+< if (n > results.Length)
+> if (n < 0)
+
+a place that a table does not have
+Externs.cs
+< Fail.Trap("undefined element");
+> ;

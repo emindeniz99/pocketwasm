@@ -521,7 +521,7 @@ static class Program
             b.Call("grow", 1, 2);
             Is("for Call the caller gets the error", "no exception", "");
         }
-        catch (ArgumentException e)
+        catch (WasmTrap e)
         {
             Is("for Call the caller gets the error", e.Message + Lines(), "the function takes 1 arguments and got 2");
         }

@@ -79,6 +79,9 @@ static class Program
                     bad += Official.Run(a[1], slice, a.Length > 2 && a[2] == "why", native);
                 bad += Official.Damage(a[1], a.Length > 2 && a[2] != "why" ? int.Parse(a[2]) : 200, native);
             }
+#if WASM_SWITCHING && !WASM_NO_JOIN
+            bad += Official.Left(a[1]);
+#endif
 #if TRANSLATED
             Owned(new Module(File.ReadAllBytes(Path.Combine(a[1], "owned.wasm"))), true);
             Console.WriteLine("stacks that belong to objects of a translated module: " + wrong + " wrong");
@@ -157,6 +160,9 @@ static class Program
         held = roots.Call("in a stack");
         Check(held == 5 * 10000 + 18, "and those of stacks that run: " + held);
 #endif
+#if !WASM_NO_EXCEPTIONS
+        Thrown(new Module(File.ReadAllBytes(Path.Combine(folder, "thrown.wasm"))));
+#endif
 #if !WASM_NO_GC
         Owned(new Module(File.ReadAllBytes(Path.Combine(folder, "owned.wasm"))));
 #endif
@@ -174,6 +180,28 @@ static class Program
             });
         }
     }
+
+#if !WASM_NO_EXCEPTIONS
+    // An exception that only a call or a stack that stands still has in a register is there when it goes on, however many came and went meanwhile.
+    static void Thrown(Module module)
+    {
+        var store = new Store(new Limits { Bytes = 4 << 20 }) { AnyOrder = true };
+        var one = new Instance(module, new Stacks(store).AddTo(new Imports()), store);
+        string got = End(() => one.Call("stack", 7, 50000));
+        Check(got == "7", "an exception that a stack has: " + got);
+        // The second call moves the first one away, and the third the second.
+        Execution first = one.Begin("waits", 8, 1000),
+            second = one.Begin("waits", 9, 1000);
+        bool stands = !first.Run(500) && !second.Run(500);
+        got = End(() => one.Call("waste", 50000));
+        while (!first.Run(500)) { }
+        while (!second.Run(500)) { }
+        Check(
+            stands && got == "1" && first.Result == 8 && second.Result == 9,
+            "exceptions of paused calls: " + got + " " + first.Result + " " + second.Result
+        );
+    }
+#endif
 
     static Instance Make(Module module, out Stacks stacks, Limits limits)
     {

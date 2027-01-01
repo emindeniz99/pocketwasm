@@ -516,7 +516,7 @@ static class Program
             var bad = (byte[])state.Clone();
             for (int k = random.Next(1, 4); k > 0; k--)
                 if (random.Next(2) == 0)
-                    bad[random.Next(8, bad.Length)] = (byte)random.Next(256);
+                    bad[random.Next(20, bad.Length)] = (byte)random.Next(256);
                 else
                     BitConverter
                         .GetBytes(
@@ -524,7 +524,7 @@ static class Program
                                 random.Next(8)
                             ]
                         )
-                        .CopyTo(bad, random.Next(2, bad.Length / 4) * 4);
+                        .CopyTo(bad, random.Next(5, bad.Length / 4) * 4);
             string end = End(() =>
             {
                 var x = Instance.FromState(
@@ -546,7 +546,7 @@ static class Program
         }
         Check(ends.ContainsKey("") && ends.ContainsKey("Malformed"), "damaged states end in both ways");
 
-        // One that is refused changes nothing, wherever it is wrong. The third number, the last one for an object of the game, only ever goes up.
+        // One that is refused changes nothing, wherever it is wrong. The number behind what says of which module it is, the last one for an object of the game, only ever goes up.
         one.Call("put", 8, 77);
         one.Call("drop");
         one.Call("count");
@@ -560,7 +560,7 @@ static class Program
             else
                 BitConverter
                     .GetBytes(random.Next(2) == 0 ? -1 : random.Next(200000))
-                    .CopyTo(bad, random.Next(3, bad.Length / 4) * 4);
+                    .CopyTo(bad, random.Next(6, bad.Length / 4) * 4);
             string end = End(() => one.Restore(bad));
             if (end == "")
                 one.Restore(now);

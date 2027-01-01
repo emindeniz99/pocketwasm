@@ -14,7 +14,8 @@ There is no release yet. The first one will have:
 - `plugins/files/RealFolder.cs` gives your own programs a real folder.
 - Folders from before 2026-12-26 are not read.
 - A state comes back whole or changes nothing. A module that shares a memory, a table or a changing global with another module has none, and a saved start that does not fit today begins from the front.
-- States that `Save` made before 2026-12-27 are not read: `Restore` and `FromState` say that the state is not one of this module. A saved start is made anew by itself.
+- `Call` and `Begin` with the wrong number of arguments or one that is too large, `Done` with other results than the function gives, too little room for results, a place outside of a `Table` and a `Global` that cannot be changed end in a `WasmTrap`: the module chooses all of these types. They were an `ArgumentException`, an `InvalidOperationException` or an `IndexOutOfRangeException` before: change your `catch`.
+- States that `Save` made before 2027-01-01 are not read: `Restore` and `FromState` say that the state is not one of this module. A saved start is made anew by itself.
 - The script engines are in the package, `Engines/quickjs.wasm`, `Engines/quickjs-fast.wasm` and `Engines/lua.wasm`, and the sample JavaScript has none of its own any more: pull that one onto *Engine* in a scene from before. The ticks *Fast JavaScript* and *Fast Lua* of some days in December are gone: [why](docs/research/2026-12-27-fast-scripts-with-one-tick.md). A project that has their symbols can delete them.
 - C# that `tools/to-csharp` writes counts two instructions as one step, as the interpreter does. In Unity's editor and on Mono its `Attach` gives false: an endless recursion ended the editor there.
 - *Million Steps Per Frame* of the Unity component is gone. *Milliseconds Per Frame*, 2 at first, limits the function of each frame too, so that a cheap phone draws its frames as well. 0 runs each call to its end in one frame.

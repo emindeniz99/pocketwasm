@@ -272,6 +272,49 @@ static class Game
             );
             return three.Call("turn", 1) + " " + End(() => three.Call("turn", 1 << 30));
         });
+        // An interpreted module of the same store calls itself so often that the store takes another array for the registers. The browser knew the address of the first one: between two calls, while a call waits in C#, and at that depth.
+        Same("a store that needs more registers", far =>
+        {
+            var s = new Store();
+            var near = new Instance(Read("game.wasm", false), new Imports { MissingFunctionsTrap = true }, s);
+            int depth = 300;
+            string said = "";
+            Instance one = null;
+            var imports = new Imports { MissingFunctionsTrap = true }
+                .Add("e", "again", "i:i", c =>
+                {
+                    int x = c.Int(0);
+                    near.Call("deep", depth *= 2);
+                    // Another call of the same instance, which begins with the new array, above the one that waits.
+                    said += one.Call("add", x, 1) + " ";
+                    return x * 2;
+                })
+                .Add("e", "add", "ilfd:d", c =>
+                {
+                    near.Call("deep", depth *= 2);
+                    return Bits.Of(c.Int(0) + c.Long(1) + c.Float(2) + c.Double(3));
+                });
+            one = new Instance(Read("game.wasm", far), imports, s);
+            said += one.Call("add", 20, 1) + " " + one.Call("turn", 21) + " ";
+            said += Bits.Double(one.Call("mixed")) + " ";
+            var results = new long[4];
+            one.Function("two").Call(new long[] { 5 }, results);
+            said += string.Join(" ", results) + " ";
+            int calls = 0;
+            var deep = new Instance(
+                Read("game.wasm", false),
+                new Imports { MissingFunctionsTrap = true }.Add("e", "say", "ii:", c =>
+                {
+                    if (++calls % 4000 == 0)
+                        said += one.Call("sixteen", calls, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16) + " ";
+                    if (calls == 8000)
+                        throw new WasmTrap(TrapKind.Trap, "deep enough");
+                    return 0;
+                }),
+                s
+            );
+            return said + End(() => deep.Call("deepsay", 1)) + " " + said + one.Call("add", 2, 3);
+        });
         Same("a frame's steps", far =>
         {
             var i = new Instance(

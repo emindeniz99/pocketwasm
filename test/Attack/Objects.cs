@@ -136,7 +136,7 @@ static class Objects
         string end = Misbehave.End(() =>
         {
             var thief = new Instance(
-                new Module(file),
+                new Module(file, true, 1 << 30), // a million types count some 400 MB
                 new Imports().Add("v", "holder", victim.Export("holder")),
                 store
             );
@@ -169,7 +169,7 @@ static class Objects
         var one = new Instance(m);
         byte[] state = one.Save();
         string bad = "";
-        for (int at = 8; at < state.Length; at++)
+        for (int at = 20; at < state.Length; at++)
         for (int x = 0; x < 5; x++)
         {
             var changed = (byte[])state.Clone();

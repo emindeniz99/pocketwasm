@@ -53,10 +53,35 @@ namespace PocketWasm
                 );
         }
 
-        // "WCS3"
-        const int Magic = 0x33534357;
+        // "WCS4"
+        const int Magic = 0x34534357;
 
-        /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="FromState"/>. Not while the module runs.</summary>
+        // Says of which module a state is, 8 bytes in it behind the 8 of the key: the file as a polynomial modulo 2^61 - 1 at the place key, and each 7 bytes are a number of it.
+        // Two files of 1 MB have the same one for less than one key in 10^12, whatever is in them. Who writes a module would have to know the key that a later run of a game draws, so nobody can make one that is taken for another.
+        // It takes less time than Reader.Sum, 0.8 ms for 1 MB with il2cpp. With a key that everybody knows it would have to be a SHA-512, which takes four times as long at each start and 2.5 KB more.
+        static long Tie(byte[] file, ulong key)
+        {
+            const ulong prime = (1UL << 61) - 1,
+                low = (1UL << 31) - 1;
+            ulong high = key >> 33 & low >> 1,
+                r = (ulong)file.Length;
+            key &= low;
+            for (int i = 0; i < file.Length; )
+            {
+                ulong next = 0;
+                for (int to = Ints.Min(i + 7, file.Length); i < to; i++)
+                    next = next << 8 | file[i];
+                // r * key in halves of 31 bits: 2^61 is 1 here, so 2^62 is 2.
+                ulong above = r >> 31;
+                r &= low;
+                ulong middle = r * high + above * key;
+                r = above * high * 2 + (middle >> 30) + ((middle & low >> 1) << 31) + r * key + next;
+                r = (r & prime) + (r >> 61);
+            }
+            return (long)r;
+        }
+
+        /// <summary>Saves the state, for <see cref="Restore"/> or <see cref="FromState"/>. Not while the module runs. Equal states are equal bytes from the 21st on; the 16 before them, which know the module, are others in each run of the program.</summary>
         /// <exception cref="InvalidOperationException">A table or global refers to a function of another module, to an object of C#, to an exception or, with garbage collection, to an object. Or the module imports a memory, a table or a global that changes, and another module has it too.</exception>
         public byte[] Save()
         {
@@ -64,17 +89,18 @@ namespace PocketWasm
             Here("saved");
             // Twice: how long the state is, and then into an array of that length. One that grows took up to five times the room.
             var w = new Writer();
-            int sum = Reader.Sum(Module.Bytes, Module.Bytes.Length);
-            Write(w, sum);
+            long tie = Tie(Module.Bytes, NameHash.Key);
+            Write(w, tie);
             w.Begin();
-            Write(w, sum);
+            Write(w, tie);
             return w.Bytes;
         }
 
-        void Write(Writer w, int sum)
+        void Write(Writer w, long tie)
         {
             w.Int(Magic);
-            w.Int(sum);
+            w.Long((long)NameHash.Key);
+            w.Long(tie);
             w.Int(Given);
             foreach (Extern one in Items[3])
             {
@@ -85,10 +111,7 @@ namespace PocketWasm
                 w.Int((int)(x >> 32));
 #if !WASM_NO_SIMD
                 if (g.Type == Type.V128)
-                {
-                    w.Int((int)Store.GlobalsHigh[g.Address]);
-                    w.Int((int)(Store.GlobalsHigh[g.Address] >> 32));
-                }
+                    w.Long(Store.GlobalsHigh[g.Address]);
 #endif
             }
             foreach (Extern one in Items[1])
@@ -108,8 +131,7 @@ namespace PocketWasm
             {
                 var memory = (Memory)item;
                 Alone(memory);
-                w.Int((int)memory.Size);
-                w.Int((int)(memory.Size >> 32));
+                w.Long(memory.Size);
                 var m = memory.Words;
                 long words = memory.Size + 3 >> 2;
                 for (long i = 0; i < words; )
@@ -162,7 +184,7 @@ namespace PocketWasm
                 Store.Tidy();
 #endif
                 var r = new Reader(state, 0, state.Length);
-                if ((int)r.Fixed(4) != Magic || (int)r.Fixed(4) != Reader.Sum(Module.Bytes, Module.Bytes.Length))
+                if ((int)r.Fixed(4) != Magic || Tie(Module.Bytes, (ulong)r.Fixed(8)) != r.Fixed(8))
                     Fail.Malformed("the state is not one of this module");
                 Extern[] tables = Items[1],
                     globals = Items[3],
@@ -481,6 +503,12 @@ namespace PocketWasm
                     b[at + 3] = (byte)(x >> 24);
                 }
                 n += 4;
+            }
+
+            public void Long(long x)
+            {
+                Int((int)x);
+                Int((int)(x >> 32));
             }
         }
     }

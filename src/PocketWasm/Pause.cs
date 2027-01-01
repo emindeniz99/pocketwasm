@@ -166,13 +166,14 @@ namespace PocketWasm
         }
 
         /// <summary>Gives the results, one for each that the signature names. The module goes on in the next <see cref="Execution.Run"/>, not here. May come from another thread.</summary>
+        /// <exception cref="WasmTrap">There are more or fewer than that, or one is too large. The call still waits.</exception>
         public void Done(params long[] results)
         {
             if (results.Length != Type.Results.Length)
-                Fail.Argument("the function gives " + Type.Results.Length + " results and got " + results.Length);
+                Fail.Trap("the function gives " + Type.Results.Length + " results and got " + results.Length);
             for (int i = 0; i < results.Length; i++)
                 if (!Bits.Fits(results[i], Type.Results[i]))
-                    Fail.Argument("result " + i + " is more than 32 bits: " + results[i]);
+                    Fail.Trap("result " + i + " is more than 32 bits: " + results[i]);
             // Two threads may come at once, and one of them has to hear that it was late.
             lock (this)
             {

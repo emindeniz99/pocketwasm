@@ -18,7 +18,17 @@ namespace PocketWasm
         // Refuses what is no text. Not in Reader: with a static field there, IL2CPP asks in each of its methods whether the class is ready.
         public static readonly UTF8Encoding Strict = new UTF8Encoding(false, true);
 
-        readonly ulong secret = (ulong)Guid.NewGuid().GetHashCode() << 32 | (uint)Guid.NewGuid().GetHashCode() | 1;
+#if !WASM_NO_SNAPSHOTS
+        // For Instance.Tie, another number for each run of the program. Here, and not in Instance, for the same reason.
+        public static readonly ulong Key = Random();
+#endif
+
+        readonly ulong secret = Random() | 1;
+
+        static ulong Random()
+        {
+            return (ulong)Guid.NewGuid().GetHashCode() << 32 | (uint)Guid.NewGuid().GetHashCode();
+        }
 
         public bool Equals(string x, string y)
         {
@@ -78,7 +88,7 @@ namespace PocketWasm
 #endif
 
         // 32 bits without sign; an int above 2^31 is negative.
-        // Two files with the same number are the same, as far as mistakes go. It says nothing against somebody who wants to make another file with it: that needs a signature.
+        // Two files with the same number are the same, as far as mistakes go. It says nothing against somebody who wants to make another file with it: that needs a signature, or Instance.Tie.
         public static int Sum(byte[] bytes, int length)
         {
             int h = length;

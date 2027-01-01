@@ -536,10 +536,8 @@ namespace PocketWasm
                         // In two steps: from five pieces on C# makes an array for them, which is 150 bytes of a game.
                         string why = "argument " + n + " is " + arguments[n];
                         why += ", and the function takes 32 bits there";
-                        // In a C# function that a module called, the number can be one of the module.
-                        if (nesting > 0)
-                            Fail.Trap(why);
-                        Fail.Argument(why);
+                        // And no mistake of the game: the module says what its exports take, and the number can come from one too.
+                        Fail.Trap(why);
                     }
                     Stack[at + i] = arguments[n];
                 }
@@ -554,7 +552,7 @@ namespace PocketWasm
 #endif
             }
             if (n != arguments.Length)
-                Fail.Argument("the function takes " + n + " arguments and got " + arguments.Length);
+                Fail.Trap("the function takes " + n + " arguments and got " + arguments.Length);
 #if !WASM_NO_GC
             // C# may have given out many references since the last call. Only now those that it passes on have a place where the collector sees them.
             if (crowded && nesting == 0)
@@ -571,7 +569,16 @@ namespace PocketWasm
             ValType[] gives = f.Type.Results;
             if (results != null)
             {
-                int n = 0;
+                int n = gives.Length;
+#if !WASM_NO_SIMD
+                // A vector takes two places.
+                foreach (var one in gives)
+                    if (one == Type.V128)
+                        n++;
+#endif
+                if (n > results.Length)
+                    Fail.Trap("the function gives " + n + " results, and there is room for " + results.Length);
+                n = 0;
                 for (int i = 0; i < gives.Length; i++)
                 {
                     results[n++] = Bits.Clean(Stack[at + i], gives[i]);

@@ -104,6 +104,8 @@ namespace PocketWasm
                 regions[regionCount++] = one;
             }
             last = -1;
+            // A call behind the block would join the copy that is the last of it, and what it throws would be caught here.
+            copyAt = -3;
         }
     }
 
@@ -285,9 +287,15 @@ namespace PocketWasm
             Thrown[] old = caught;
             var order = new int[old.Length];
             int found = 0;
-            long all = used + globalCount + old.Length + thrown.Values.Length;
+            long all = globalCount + old.Length + thrown.Values.Length;
             caught = new Thrown[old.Length];
-            Keep(old, order, ref found, Stack, used);
+            // Also those of calls and stacks that stand still.
+            long[] from;
+            for (int i = 0; (from = RegistersOf(i, used, null, out int size)) != null; i++)
+            {
+                all += size + 1;
+                Keep(old, order, ref found, from, size);
+            }
             Keep(old, order, ref found, Globals, globalCount);
             Keep(old, order, ref found, thrown.Values, thrown.Values.Length);
             for (int i = 0; i < tableCount; i++)
@@ -333,6 +341,61 @@ namespace PocketWasm
                 return;
             caught[i] = old[i];
             order[found++] = i;
+        }
+#endif
+    }
+}
+#endif
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES || WASM_NO_GC && !WASM_NO_EXCEPTIONS
+
+namespace PocketWasm
+{
+    partial class Store
+    {
+        // For the collectors: the arrays with registers of all calls and with the results that they did not take yet, one after the other, and how many of them are in use. Null after the last. Of the stacks that belong to objects of a heap none are.
+        long[] RegistersOf(int i, int used, Memory heap, out int size)
+        {
+            size = used;
+            if (i-- == 0)
+                return Stack;
+#if !WASM_NO_PAUSE
+            if (i < apartCount)
+            {
+                size = apart[i].Size;
+                return apart[i].Registers;
+            }
+            i -= apartCount;
+#endif
+#if !WASM_NO_STACKS
+            if (i < stackCount)
+            {
+                long[] registers = RegistersOf(stacks[i], out size);
+#if !WASM_NO_LOWERED && !WASM_NO_PIECES
+                if (heap != null && stacks[i].Heap == heap)
+                    size = 0;
+#endif
+                return registers;
+            }
+            i -= stackCount;
+#endif
+#if !WASM_NO_PAUSE
+            long[] results = ResultsOf(i);
+            size = results?.Length ?? 0;
+            return results;
+#else
+            return null;
+#endif
+        }
+#if !WASM_NO_STACKS
+
+        long[] RegistersOf(Stacks.One one, out int size)
+        {
+            // The registers of an open one are among those of the store. One that did not begin has its argument.
+            size =
+                one.First != null ? 1
+                : one.IsOpen ? 0
+                : one.Size;
+            return one.First != null ? new long[] { one.Argument } : one.Registers ?? new long[0];
         }
 #endif
     }

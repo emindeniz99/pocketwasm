@@ -1,4 +1,5 @@
 # Each copy with the array code of .NET. Somebody looked at every line here: guarded.py says what for.
+src/PocketWasm/Browser.cs | Array.Copy(stack, at, s.Stack, at, f.Type.Results.Length);
 src/PocketWasm/Compiler.cs | Array.Copy(code, made.Code, cn);
 src/PocketWasm/Compiler.cs | Array.Copy(kept, made.Constants = new long[keptCount], keptCount);
 src/PocketWasm/Compiler.cs | Array.Copy(regions, made.Regions, regionCount);

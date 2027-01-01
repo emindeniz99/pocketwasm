@@ -14,7 +14,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 
 | What | Who has it | What says the form | Who raises it |
 |---|---|---|---|
-| a state of `Save`, and in it a saved start | phones, servers | `WCS3` at the front, and a sum of the module | **you,** in `Snapshot.cs`. Forget it, and `test/Versions` fails |
+| a state of `Save`, and in it a saved start | phones, servers | `WCS4` at the front, and a key and a number that the file of the module gives with it | **you,** in `Snapshot.cs`. Forget it, and `test/Versions` fails |
 | what a saved start used: classes with `[Guest]` | phones | the sum in the engine, which `scripts.StartRestored` compares | nobody |
 | what a saved start used: a library | phones | `SavedStart.VersionOf(text)` | nobody. Somebody, when the game gives a number of its own |
 | a kept file: a module, a saved start, or what events note (`UnityGame`) | phones | `WCK1`, its length and a sum | **you,** in `KeptFile.cs`. The test fails |
@@ -48,7 +48,7 @@ Operations and their numbers, cells, the layout of registers, `Limits`, a tick o
 
 1. Change the form and its name together, in one commit.
 2. `tools/forms.py -agreed NAME`.
-3. `test/Versions/remake.sh` with the next number, now 3, makes the next folder of files. **The folder before it stays:** players have those files, and the test goes on to look that they are read or known as foreign.
+3. `test/Versions/remake.sh` with the next number, now 4, makes the next folder of files. **The folder before it stays:** players have those files, and the test goes on to look that they are read or known as foreign.
 4. Say in `CHANGELOG.md` what players lose. A saved start or a kept module is made anew, and nobody notices. **Files of `Services` and the kept files with the notes of events are what a player made:** the new version has to read the form before. Else each player begins anew, and gets all rewards again.
 
 ## A release, step by step

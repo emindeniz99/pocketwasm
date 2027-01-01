@@ -557,7 +557,7 @@ static class Program
         // Somebody who changes a state cannot have the values that the game gave to others. The first number of an object is 0x60000000, and it stands in the state where the module had null.
         byte[] state = x.Save();
         int had = 0;
-        for (int at = 12; at + 4 <= state.Length; at += 4)
+        for (int at = 24; at + 4 <= state.Length; at += 4)
         {
             if (BitConverter.ToInt32(state, at) != 0)
                 continue;

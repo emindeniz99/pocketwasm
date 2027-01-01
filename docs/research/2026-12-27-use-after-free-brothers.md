@@ -69,6 +69,8 @@ fault that fails when the guard goes.
 
 ## What the round found
 
+> **2027-01-01: two were missed,** both only with `WASM_SWITCHING`. A continuation that stands still is in none of the lists that `Runs` looked through, so a joined module could go under it, and the call went on in the code of the next one. And `Instance.Link`, which throws code away too, asked for stacks and paused calls and not for continuations. `Store.Stands` answers both now, and `faults-switching.txt` has them. The table above looked for who frees a number, and `Link` frees code under a number that stays.
+
 **No new fault.** Every brother of the archetype is already guarded, and each
 guard counts the running frame the way the fix taught `Joiner.Runs` to: the
 callback guards all turn on `nesting > 0` (Stop, Go, Idle, Dispose), the stack

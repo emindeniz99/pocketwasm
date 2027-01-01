@@ -12,7 +12,7 @@ namespace PocketWasm
         readonly string folder;
         readonly FileCheck check;
 
-        /// <summary>Whether the validator checks a module that the game took. It does so once: a file that <see cref="Keep"/> checked is only compared with its sum by <see cref="Find"/>. False: not at all, for modules that the machine that built them has checked.</summary>
+        /// <summary>Whether the validator checks a module that the game took. It does so once: a file that <see cref="Keep"/> checked is only compared with its sum by <see cref="Find"/>, and whoever can write into the folder can say so of another file, which a check with a signature finds. False: not at all, for modules that the machine that built them has checked.</summary>
         public bool Validate = true;
 
         /// <param name="folder">Where the files are, such as Application.persistentDataPath. It has to be there.</param>
@@ -44,7 +44,7 @@ namespace PocketWasm
         }
 
         // A sum of the validator's code. tools/forms.py writes it, and nobody has to remember a number.
-        const int Validator = 0x8431EE;
+        const int Validator = 0xBB0B96;
 
         // The parts that this app has or lacks.
         const int Parts = 0
@@ -92,11 +92,13 @@ namespace PocketWasm
                 var r = new Reader(file, Ints.Min(8, file.Length), file.Length);
                 while (r.P < file.Length)
                 {
+                    r.End = file.Length;
                     int id = r.Byte(),
                         end = r.Count() + r.P;
+                    // Nobody has looked at the signature yet. A name that goes on behind its section would cost the rest of the file, once for each section.
+                    r.End = end;
                     if (id == 0 && r.Name() == "about")
                     {
-                        r.End = end;
                         string says = r.Name();
                         int version = r.U();
                         name = says;

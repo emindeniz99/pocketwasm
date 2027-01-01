@@ -1268,7 +1268,7 @@ static class Program
         var store = new Store();
         Same(new Table(store, 'e', 2)[1] == null, true, "a table of the game's own things gives no function");
         var fixed_ = new Global(store, 'i', 7);
-        Same(End(() => fixed_.Value = 8), "InvalidOperationException: the global cannot be changed", "a constant");
+        Same(End(() => fixed_.Value = 8), "Trap: the global cannot be changed", "a constant");
         Same(fixed_.Value, 7, "and it stays");
         Same(
             new Global(store, 'v', 1L << 40).Value,
@@ -1867,7 +1867,7 @@ static class Program
         Same(one.Call("f", one.Function("nine").Address), 9, "a function that C# passes on");
         foreach (long bad in new[] { 99999, -1 })
             Same(End(() => one.Call("f", bad)), "Trap: not a reference to a function", "a number that is none: " + bad);
-        Begins(End(() => one.Call("f")), "ArgumentException: the function takes 1 arguments and got 0", "no reference");
+        Begins(End(() => one.Call("f")), "Trap: the function takes 1 arguments and got 0", "no reference");
         one.Call("asks");
         Same(given, 9, "a call from the middle of one that gave out many things");
         // Those in a table stay, and the others go when the next function begins.

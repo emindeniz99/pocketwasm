@@ -75,12 +75,12 @@ namespace Fuzz
                 return;
             byte[] state;
             if ((b[0] & 1) == 0)
-                state = first.Take(8).Concat(b.Skip(1)).ToArray();
+                state = first.Take(20).Concat(b.Skip(1)).ToArray();
             else
             {
                 state = (byte[])first.Clone();
                 for (int i = 1; i + 2 < b.Length; i += 3)
-                    state[8 + (b[i] | b[i + 1] << 8) % (state.Length - 8)] = b[i + 2];
+                    state[20 + (b[i] | b[i + 1] << 8) % (state.Length - 20)] = b[i + 2];
             }
             Instance one = Fresh();
             byte[] copy = (byte[])state.Clone();

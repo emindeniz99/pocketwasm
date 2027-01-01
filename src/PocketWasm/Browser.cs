@@ -240,9 +240,31 @@ namespace PocketWasm
 
         // Glue says what stands where. Pinned, because the glue knows the address.
         readonly long[] slots;
-        GCHandle pin,
-            registers;
+        GCHandle pin;
         bool isClosed;
+
+        // The registers of the store, whose address the glue has too. The store takes a larger array when a call needs more, each twice as large as the one before. That one stays pinned until the instance goes: a call of it that waits below still writes its results there.
+        sealed class Pinned
+        {
+            public long[] Array;
+            public GCHandle Handle;
+            public Pinned Before;
+        }
+
+        Pinned registers;
+
+        // The address of a register in the array that the store has now.
+        IntPtr Register(int i)
+        {
+            if (registers == null || registers.Array != store.Stack)
+                registers = new Pinned
+                {
+                    Array = store.Stack,
+                    Handle = GCHandle.Alloc(store.Stack, GCHandleType.Pinned),
+                    Before = registers,
+                };
+            return registers.Handle.AddrOfPinnedObject() + i * 8;
+        }
 
         // The bytes that the module was given and may still take, and the exception of a C# function that it called.
         long given;
@@ -255,7 +277,6 @@ namespace PocketWasm
             made = home.Module.Made;
             slots = new long[Glue.Variables + made.Globals.Length];
             pin = GCHandle.Alloc(slots, GCHandleType.Pinned);
-            registers = GCHandle.Alloc(store.Stack, GCHandleType.Pinned);
             hasMemory = home.Memory != null;
             handle = WasmBrowserOpen(made.Id, pin.AddrOfPinnedObject(), Back);
             if (handle <= 0)
@@ -323,7 +344,8 @@ namespace PocketWasm
         void Free()
         {
             pin.Free();
-            registers.Free();
+            for (; registers != null; registers = registers.Before)
+                registers.Handle.Free();
         }
 
         // ---- calls
@@ -340,10 +362,14 @@ namespace PocketWasm
                 wasSeen = slots[Glue.Seen];
             // Below C# there is room. Below a module nobody knows, so a number far away asks for a look.
             slots[Glue.Seen] = first ? s.Fuel : long.MaxValue;
-            slots[Glue.Top] = (int)registers.AddrOfPinnedObject() + s.FreeFrom * 8;
+            slots[Glue.Top] = (int)Register(s.FreeFrom);
+            long[] stack = s.Stack;
             In();
-            int code = WasmBrowserCall(handle, k, registers.AddrOfPinnedObject() + at * 8);
+            int code = WasmBrowserCall(handle, k, Register(at));
             Out();
+            // A function of C# that it called may have brought a larger array.
+            if (stack != s.Stack)
+                Array.Copy(stack, at, s.Stack, at, f.Type.Results.Length);
             slots[Glue.Top] = wasTop;
             slots[Glue.Seen] = wasSeen;
             s.Ends(slice, all);
@@ -399,6 +425,7 @@ namespace PocketWasm
                 g.store.Fuel -= CallOfHost;
                 g.store.Spend(0);
                 g.store.FromBrowser((Function)g.home.Items[0][k], g.home);
+                g.slots[Glue.Top] = (int)g.Register(g.store.FreeFrom);
                 return 0;
             }
             catch (Exception e)

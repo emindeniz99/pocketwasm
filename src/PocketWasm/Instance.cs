@@ -378,6 +378,13 @@ namespace PocketWasm
             Store.Idle();
             if (other.Store != Store)
                 Fail.Unlinkable("the import is of another store: " + module);
+#if WASM_SWITCHING
+            // As for stacks. The code would go and come back with other cells, and the place where a continuation goes on says nothing in those.
+            Store.Collect();
+            Store.Refuel();
+            if (Store.Stands(this))
+                Fail.State("a continuation stands in the module");
+#endif
             bool again = false;
             for (int pass = 0; pass < 2; pass++)
             {
