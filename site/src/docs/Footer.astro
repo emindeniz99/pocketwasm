@@ -1,0 +1,7 @@
+---
+import Default from '@astrojs/starlight/components/Footer.astro'
+import { base } from '../../where.mjs'
+---
+<Default />
+<p class="below">Need help? <a href="https://github.com/emindeniz99/pocketwasm/issues">Ask on GitHub Issues</a>. <a href={base + 'docs/for-agents/'}>For AI agents</a> · <a href={base + 'llms.txt'}>llms.txt</a></p>
+<style>.below { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--look-line); font-size: var(--sl-text-sm); color: var(--look-text); }</style>

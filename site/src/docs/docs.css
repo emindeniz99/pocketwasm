@@ -1,0 +1,22 @@
+/* Starlight in the look of public/look/look.css. */
+:root, :root[data-theme='light'] {
+  --sl-font: var(--look-words); --sl-font-mono: var(--look-code);
+  --sl-color-white: var(--look-ink); --sl-color-gray-1: var(--look-ink); --sl-color-gray-2: var(--look-text); --sl-color-gray-3: var(--look-text); --sl-color-gray-4: var(--look-edge); --sl-color-gray-5: var(--look-line); --sl-color-gray-6: var(--look-soft); --sl-color-gray-7: var(--look-soft); --sl-color-black: var(--look-page);
+  --sl-color-text: var(--look-text); --sl-color-bg: var(--look-page); --sl-color-bg-nav: var(--look-page); --sl-color-bg-sidebar: var(--look-page); --sl-color-bg-inline-code: var(--look-paper);
+  --sl-color-accent-low: var(--look-chosen); --sl-color-accent: var(--look-leaf); --sl-color-accent-high: var(--look-on-chosen); --sl-color-text-accent: var(--look-leaf); --sl-color-text-invert: var(--look-on-leaf); --sl-color-bg-accent: var(--look-leaf);
+  --sl-color-hairline: var(--look-line); --sl-color-hairline-light: var(--look-line); --sl-color-hairline-shade: var(--look-line);
+  --sl-text-h1: 2.4rem; --sl-text-h2: 1.65rem; --sl-text-h3: 1.3rem; --sl-text-h4: 1.1rem; --sl-text-body: 1.0625rem; --sl-line-height: 1.65; --sl-content-width: 47rem; --sl-sidebar-width: 17.5rem;
+}
+@media (max-width: 50rem) { :root, :root[data-theme='light'] { --sl-text-h1: 2rem; --sl-text-h2: 1.45rem; } }
+:root { color-scheme: dark; } :root[data-theme='light'] { color-scheme: light; }
+h1, h2, h3, h4, h5 { font-family: var(--look-title); letter-spacing: var(--look-title-gap); } h1, .sl-markdown-content :is(h2, h3, h4) { font-weight: var(--look-title-weight); text-wrap: balance; }
+.sl-markdown-content a:not(:where(.not-content *)) { text-underline-offset: .18em; } .sl-markdown-content strong { color: var(--look-ink); }
+.sl-markdown-content code:not(:where(.not-content *)) { border-radius: 5px; overflow-wrap: anywhere; }
+/* The menu: the page that is open is a quiet green, as what is chosen everywhere. */
+.sidebar-content a[aria-current='page'], .sidebar-content a[aria-current='page']:hover { background: var(--look-chosen); color: var(--look-on-chosen); font-weight: 600; } .sidebar-content a { border-radius: 10px; }
+.sidebar-content .large { font-size: var(--sl-text-base); font-weight: 700; }
+button[data-open-modal] { border-radius: var(--look-round-small); } button[data-open-modal]:not(:hover) { border-color: var(--look-edge); }
+:focus-visible { outline: 3px solid var(--look-leaf); outline-offset: 2px; }
+/* A wide table moves inside of itself, and the page stays. */
+.sl-markdown-content table:not(:where(.not-content *)) { display: block; overflow-x: auto; }
+.expressive-code { --ec-brdRad: 14px; } .pagination-links a { border-radius: var(--look-round); }
