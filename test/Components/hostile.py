@@ -153,14 +153,17 @@ files["module-types"] = """(component (core type $a (module %s)) (core type $b (
 files["long-start"] = """(component
 (component $c (type $t (enum "%s")))
 %s)""" % (LONG, lines(20000, "(instance (instantiate $c))"))
-# An interface of 900 types as the import of 900 names, which the instance keeps for each. The check allows more work for a large file, so a module makes it one.
+# An interface of 600 types as the import of 600 names, which the instance keeps for each. The check allows more work for a large file, so a module makes it one.
 LARGE = '(core module (memory 5) (data (i32.const 0) "%s"))' % ("x" * 320000)
 files["many-imports"] = """(component (type $i (instance (type $t (func)) %s))
-%s %s)""" % (lines(900, '(export "t%(i)d" (type (eq $t)))'), lines(900, '(import "i%(i)d" (instance (type $i)))'), LARGE)
+%s %s)""" % (lines(600, '(export "t%(i)d" (type (eq $t)))'), lines(600, '(import "i%(i)d" (instance (type $i)))'), LARGE)
 # The same for what it exports: each has a type of its own that leaves nothing out.
 files["many-exports"] = """(component (type $i (instance (type $t (func)) %s))
 (import "i" (instance $x (type $i)))
-%s %s)""" % (lines(900, '(export "t%(i)d" (type (eq $t)))'), lines(900, '(export "x%(i)d" (instance $x) (instance (type $i)))'), LARGE)
+%s %s)""" % (lines(600, '(export "t%(i)d" (type (eq $t)))'), lines(600, '(export "x%(i)d" (instance $x) (instance (type $i)))'), LARGE)
+# The same type given to others again and again, which the check keeps.
+files["many-types"] = """(component (type $i (instance (type $t (func)) %s))
+%s %s)""" % (lines(600, '(export "t%(i)d" (type (eq $t)))'), lines(600, '(export "x%(i)d" (type $i))'), LARGE)
 # An interface with a long name and many resources: the name is joined with that of each.
 files["long-interface"] = """(component (import "a:b/%s" (instance %s)))""" % (LONG, lines(20000, '(export "r%(i)d" (type (sub resource)))'))
 # What a function of the game gives, and the types that a stranger says it has.
@@ -171,6 +174,32 @@ files["lies"] = """(component (import "log" (func $log (param "x" u32) (result u
 (func (export "run") (result u32) (canon lift (core func $x "f")))
 (func (export "takes") (param "x" u32) (canon lift (core func $x "g"))))"""
 
+def parsed(text):
+    return subprocess.run([sys.argv[2] if len(sys.argv) > 2 else "wasm-tools", "parse", "-"], input=text.encode(), check=True, capture_output=True).stdout
+
+
+def leb(n):
+    return bytes([n]) if n < 128 else bytes([n & 127 | 128]) + leb(n >> 7)
+
+
+def text_(s):
+    return leb(len(s)) + s.encode()
+
+
+def section(id, body):
+    return bytes([id]) + leb(len(body)) + body
+
+
+def many_parameters():
+    """20,000 functions of one type with 60,000 parameters, which wasm-tools does not write."""
+    module = parsed('(module (memory (export "m") 1) (func (export "f") (param i32)) (func (export "r") (param i32 i32 i32 i32) (result i32) unreachable))')
+    exports = b"".join(bytes([0, sort, 1, 0]) + text_(name) for sort, name in ((0, "f"), (0, "r"), (2, "m")))
+    type_ = b"\x40" + leb(60000) + b"".join(text_("p%d" % i) + b"\x7d" for i in range(60000)) + b"\1\0"
+    lifts = b"\0\0\0\2\3\0\4\1\0" * 20000
+    return b"\0asm\x0d\0\1\0" + section(1, module) + section(2, b"\1\0\0\0") + section(6, b"\3" + exports) + section(7, b"\1" + type_) + section(8, leb(20000) + lifts)
+
+
 if __name__ == "__main__":
     for name, text in files.items():
-        subprocess.run([sys.argv[2] if len(sys.argv) > 2 else "wasm-tools", "parse", "-", "-o", "%s/%s.wasm" % (sys.argv[1], name)], input=text.encode(), check=True)
+        open("%s/%s.wasm" % (sys.argv[1], name), "wb").write(parsed(text))
+    open("%s/many-parameters.wasm" % sys.argv[1], "wb").write(many_parameters())

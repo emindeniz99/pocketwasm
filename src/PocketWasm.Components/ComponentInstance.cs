@@ -174,13 +174,15 @@ namespace PocketWasm
             return this;
         }
 
-        internal Thing Find(string name, Thing wanted, Tasks tasks)
+        internal Thing Find(string name, Thing wanted, Tasks tasks, Budget budget)
         {
+            budget.Pay(wanted.Type?.Weight ?? 0);
             items.TryGetValue(Track(name), out object found);
             if (found is ComponentInstance other)
             {
                 if (other.Store != tasks.Store)
                     Fail.Unlinkable("a component of another store gives " + name);
+                budget.Pay(other.Exports.Weight);
                 Thing its = other.Export(Track(name));
 #if !WASM_NO_VALIDATOR
                 if (!CType.Fits(its, wanted, CType.Unknown(wanted.Own, null)))
@@ -194,7 +196,7 @@ namespace PocketWasm
             {
                 if (wanted.Own == null)
                     return wanted;
-                return new Thing(Sort.Type, CType.For(Its(name, found, tasks)));
+                return new Thing(Sort.Type, CType.For(Its(name, found, tasks, budget)));
             }
             if (wanted.Sort != Sort.Instance)
             {
@@ -206,6 +208,8 @@ namespace PocketWasm
             for (int i = 0; i < wanted.Type.Exports.Count; i++)
             {
                 string one = wanted.Type.Exports.Name(i);
+                // Here and below each of them is looked for with the name of the interface before its own.
+                budget.Pay(name.Length + one.Length >> 2);
                 CType type = wanted.Type.Exports[i].Type;
                 if (
                     type == null
@@ -216,7 +220,7 @@ namespace PocketWasm
                     continue;
                 string key = Key(name, one);
                 items.TryGetValue(key, out object its);
-                known[type.Resource] = Its(key, its, tasks);
+                known[type.Resource] = Its(key, its, tasks, budget);
             }
             var all = new Bag();
             Bag types = new Copy(known, null).Of(wanted.Type.Exports);
@@ -237,7 +241,7 @@ namespace PocketWasm
         }
 
         // The resource that the game gave by this name. One of which it said nothing is the same for all components of a store, and nothing of it gets into this list: other stores have it too.
-        static Resource Its(string key, object found, Tasks tasks)
+        static Resource Its(string key, object found, Tasks tasks, Budget budget)
         {
             if (found != null)
             {
@@ -247,7 +251,10 @@ namespace PocketWasm
             }
             Thing one = tasks.Resources.Find(key);
             if (one == null)
+            {
+                budget.Take(200 + key.Length * 2L);
                 tasks.Resources.Add(key, one = new Thing(Sort.Type, null, new Resource { Dropped = Fixed.Nothing }));
+            }
             return (Resource)one.Real;
         }
 
@@ -308,13 +315,10 @@ namespace PocketWasm
                 tasks.Deep = 0;
                 Store.Refuel();
                 Inst inst = tasks.Enter(new Inst(tasks));
+                var budget = new Budget(component.Root.Bytes.Length, 0, Store);
                 imports = imports ?? new ComponentImports();
-                var scope = new Scope(
-                    component.Root,
-                    null,
-                    new Budget(component.Root.Bytes.Length, 0, Store),
-                    inst,
-                    (name, wanted) => imports.Find(name, wanted, tasks)
+                var scope = new Scope(component.Root, null, budget, inst, (name, wanted) =>
+                    imports.Find(name, wanted, tasks, budget)
                 );
                 scope.Run();
                 Exports = scope.Exports;

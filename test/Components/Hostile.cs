@@ -22,7 +22,7 @@ static class Hostile
 
     static ComponentFile Read(string name)
     {
-        return new ComponentFile(File.ReadAllBytes(Path.Combine(folder, name + ".wasm")));
+        return new ComponentFile(File.ReadAllBytes(Path.Combine(folder, name + ".wasm")), true, 16 << 20);
     }
 
     static string End(Func<string> run)
@@ -278,6 +278,12 @@ static class Hostile
         );
         one("many-exports", () =>
             Try("a large interface, exported often", "Limit", 3, 60, () => Starts("many-exports", Nothing()))
+        );
+        one("many-types", () =>
+            Try("a large interface, given to others often", "Limit", 3, 60, () => Starts("many-types"))
+        );
+        one("many-parameters", () =>
+            Try("functions with many parameters", "Limit", 2, 60, () => Starts("many-parameters"))
         );
         one("long-interface", () =>
             Try("many resources of an interface with a long name", "Limit", 2, 60, () => Starts("long-interface"))

@@ -125,6 +125,9 @@ namespace PocketWasm
 
         public int Count { get; private set; }
 
+        // What it costs to go through those with a name.
+        public long Weight { get; private set; }
+
         public void Add(Thing one)
         {
             if (Count == all.Length)
@@ -144,6 +147,7 @@ namespace PocketWasm
             if (Count == names.Length)
                 Array.Resize(ref names, Count * 2);
             names[Count] = name;
+            Weight += Steps(name);
             Add(one);
             return true;
         }
@@ -334,6 +338,15 @@ namespace PocketWasm
         public static CType Giving(Bag exports, Kind kind = Kind.Instance)
         {
             return new CType(kind) { Exports = exports };
+        }
+
+        // Adds what it needs or gives, if anything: the names, and the types in it.
+        public void Count(Bag all)
+        {
+            Weight += all.Weight;
+            for (int i = 0; i < all.Count; i++)
+                if (all[i].Type != null)
+                    Count(all[i].Type);
         }
 
         // Adds what stands in this type.

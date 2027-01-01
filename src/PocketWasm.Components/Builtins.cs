@@ -308,6 +308,7 @@ namespace PocketWasm
 
         Thing Lifted(Thing callee, Options o, CType type)
         {
+            budget.Pay(type.Of.Length);
             if (Rules && o.IsAsync && !type.IsAsync)
                 Fail.Invalid("the `async` canonical option requires an async function type");
             bool async = o.IsAsync;
@@ -353,6 +354,7 @@ namespace PocketWasm
         Thing Lowered(Thing callee, Options o)
         {
             CType type = callee.Type;
+            budget.Pay(type.Of.Length);
             bool async = o.IsAsync;
             if (Rules && async && !type.IsAsync)
                 Fail.Invalid("the `async` canonical option requires an async function type");

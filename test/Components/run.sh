@@ -7,7 +7,7 @@ mkdir -p "$out"; dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p
 [ $# -eq 0 ] || { dotnet "$out/components.dll" "$tests" -known "$here/known.txt" "$@"; exit; }
 dotnet "$out/components.dll" bombs | tail -1
 # Each in a process of its own: one of them once ended it, and others ran for hours or filled the memory.
-for one in itself chain tuples records results borrowed given-up thief thief-alone giver; do DOTNET_GCHeapHardLimit=0x40000000 timeout 60 dotnet "$out/components.dll" hostile "$tests-own/hostile" $one || { echo "FAILED hostile $one"; exit 1; }; done
+for one in itself chain tuples records results borrowed given-up thief thief-alone giver long-import long-import-of-a-type long-label module-types long-start many-imports many-exports many-types many-parameters long-interface; do DOTNET_GCHeapHardLimit=0x40000000 timeout 60 dotnet "$out/components.dll" hostile "$tests-own/hostile" $one || { echo "FAILED hostile $one"; exit 1; }; done
 [[ "$ticks" = *WASM_NO_ASYNC* ]] || dotnet "$out/components.dll" host "$tests-own/host.wasm"
 dotnet "$out/components.dll" "$tests-own" -words
 SLICES=7 dotnet "$out/components.dll" "$tests" -known "$here/known.txt"
