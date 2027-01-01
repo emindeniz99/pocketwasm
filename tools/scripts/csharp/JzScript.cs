@@ -55,6 +55,7 @@ namespace PocketWasm.Scripts
         {
             var imports = new Imports();
             string[] names = module.ImportNames;
+            long letters = 0;
             for (int i = 0; i < names.Length; i += 2)
             {
                 string from = names[i],
@@ -62,6 +63,7 @@ namespace PocketWasm.Scripts
                 if (from == "host")
                 {
                     string function = Check(name, '$', out int count);
+                    letters += count;
                     // For none, JZ gives one that means nothing.
                     imports.Add(from, name, new string('l', Math.Max(count, 1)) + ":l", c =>
                         Called(function, count, c)
@@ -70,7 +72,13 @@ namespace PocketWasm.Scripts
                 else
                     imports.Add(from, name, null, Runtime(name));
             }
-            wasm = new Inside(this, module, imports, limits ?? new Limits { Fuel = 100000000, Bytes = 32 << 20 });
+            wasm = new Inside(
+                this,
+                module,
+                imports,
+                limits ?? new Limits { Fuel = 100000000, Bytes = 32 << 20 },
+                letters
+            );
             allocate = Own("__jz_alloc", 1);
             drain = Own("__jz_mt_drain", 0);
             compact = Own("__jz_compact", 1);

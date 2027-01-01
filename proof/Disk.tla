@@ -37,10 +37,11 @@ PowerLost ==
            IN seen' = after /\ disk' = after
 
 \* TwoPlaces.Find: the place of the newest whole file that the caller takes, of those that can be read now, or -1.
-\* When both have the same version it is place 1.
-Good(f, readable, Takes(_)) ==
-    LET good == {p \in readable : seen[f][p].is = "whole" /\ Takes(seen[f][p])}
+\* When both have the same version it is place 1. file: what was read of each place, for one who reads them one after the other.
+Best(file, readable, Takes(_)) ==
+    LET good == {p \in readable : file[p].is = "whole" /\ Takes(file[p])}
     IN IF good = {} THEN -1
-       ELSE IF good = {0} \/ (good = {0, 1} /\ seen[f][0].version > seen[f][1].version) THEN 0
+       ELSE IF good = {0} \/ (good = {0, 1} /\ file[0].version > file[1].version) THEN 0
        ELSE 1
+Good(f, readable, Takes(_)) == Best(seen[f], readable, Takes)
 ===========================================================================

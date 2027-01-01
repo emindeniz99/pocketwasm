@@ -11,7 +11,7 @@ For somebody who has to say yes or no. It lists what tests show, what the pages 
 | a module reaches its own memory and your functions, nothing else | all official tests of 3.0 about the binary format. [702,000 random modules](../test/Attack/2026-12-26-endurance.md), 14 hours of computing on four processors, with the same results as V8 and wasmtime in a build with all parts, and 12 million damaged ones | that no hole is left. On its second day a reader found that a valid module [could treat an object as one of another type](research/2026-12-26-repairs-after-the-attack.md#the-worst-first). |
 | no `unsafe`, no native code, no packages | `git grep -nw unsafe src` finds nothing, and what runs in the game refers to no package. The generator for `[Guest]` uses Microsoft's compiler, while you build. With `WASM_BROWSER`, off at first, a WebGL game also has a file of JavaScript, which `src/PocketWasm/Browser.cs` calls by `DllImport` | that il2cpp keeps the checks of arrays: in WebGL it does so only for files with [the lines of `Checks.cs`](../unity/settings.md#webgl). `Memory.cs` and `Frame.cs` use `MemoryMarshal`, to see an array of `int` as bytes and to measure the stack |
 | time has a limit | `test/Safety` and `test/Attack` look for work that costs no steps | a limit in milliseconds: a step takes longer on a cheap phone |
-| memory has a limit | the same tests | that `Limits.Bytes` is all of it. [Three things come on top](#what-limitsbytes-does-not-count) |
+| memory has a limit | the same tests | that `Limits.Bytes` is all of it. [Some things come on top](#what-limitsbytes-does-not-count) |
 | a wrong module ends in a `WasmTrap` | 12 million damaged files, and 94,000 more [for this page](research/2026-12-26-a-stranger-follows-the-guides.md#the-third-walk). None ended in another exception | the same for as long with components: 60,000 damaged ones, and thousands of async ones |
 | the tests notice a fault | [`test/Faults`](../test/Faults) plants more than 600 faults, one by one, and its run fails when no test notices one | faults of a kind that nobody thought of |
 | signatures | 2,705 tests, with the vectors of others and against OpenSSL | that an expert in cryptography agrees. None has read it |
@@ -40,6 +40,7 @@ This is the list of 2026-12-27. Each folder of attacks has a `known.txt` with th
 - **Reading a file** comes before there is a store. It took up to 44 times the size of the file in what we tried, and a review of 2027-01-01 found one of 12 MB, all of it types, that took 1.1 GB for a moment, most of it garbage. What stays are its lists, 256 MB at most, with each parameter of a type counted: `new Module(file, true, 16 << 20)` allows less.
 - **One store for each stranger.** In a shared one, a plugin can take the memory and the turn of the others. [One store or many](stores.md).
 - **The first registers of a store,** 40 KB, and places for 256 calls. What a plugin needs more counts, up to `Limits.Registers` and `Limits.Depth`.
+- **Exceptions in a browser,** only for a module that [the browser runs](browser.md). Those that the variables of functions keep are 21 MB at most in V8, for as long as the call goes on: 120,000 with four numbers each, measured in Node. Firefox and Safari were not measured.
 - **What your own functions keep.**
 
 ## Your day

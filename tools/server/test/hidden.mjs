@@ -20,6 +20,9 @@ const box = (type, details, at) => '0x' + (0x7FF8n << 48n | BigInt(type) << 47n 
 // A text and bytes, of a million each, and the place where a text of six bytes begins.
 const long = `(memory (export "memory") 40) (data (i32.const 1020) "\\40\\42\\0f\\00") (data (i32.const 1016) "\\40\\42\\0f\\00")`, text = `(i64.const ${box(4, 0, 1024)})`, bytes = `(i64.const ${box(3, 1, 1024)})`
 
+// C# makes a text of 999 letters for each of 10,000 imports, ten million letters. So one test takes half of all steps of a large server, and no third one begins.
+const few = /^\{"lines":"(\[\\u0022test\\u0022,\\u0022x\\u0022\]\\n\[\\u0022gives\\u0022,null\]\\n)?\[\\u0022test\\u0022,\\u0022x\\u0022\]\\n\[\\u0022breaks\\u0022,\\u0022Limit/
+
 /** [name, event in base64, tests, how it has to end]. */
 export const hidden = [
   ['a place for an argument', wasm(`(memory (export "memory") 2) (func (export "__jz_alloc") (param i32) (result i32) ${loop(9800)} (i32.const 1024)) (func (export "visit") ${'(param i64) '.repeat(500)}(result f64) (f64.const 1))`), [test(times(20, call(...times(500, 'é'))))]],
@@ -44,6 +47,7 @@ export const hidden = [
   ['a game that is asked again and again', wasm(`(import "host" "coins$9" (func $coins (param i64 i64 i64 i64 i64 i64 i64 i64 i64) (result i64))) (func (export "visit") (loop (drop (call $coins ${'(i64.const 0) '.repeat(9)})) (br 0)))`), times(5, test([call()], { coins: [1] }))],
   ['a question that is none', wasm(`(import "host" "coins$1" (func $coins (param i64) (result i64))) (memory (export "memory") 1) (func (export "visit") (result i64) (loop (drop (call $coins (i64.const 0))) (br 0)) (unreachable))`), times(5, test([call()], { coins: [1] })), null, { coins: 7 }],
   ['many imports', wasm(`${times(10000, `(import "env" "__ext_get" (func (param i64 i64) (result i64)))`).join('')} ${visit}`), times(1500, test([]))],
+  ['many imports of 999 numbers', wasm(`(type $t (func (param ${'i64 '.repeat(999)}) (result i64))) ${times(10000, '(import "host" "coins$999" (func (type $t)))').join('')} ${visit}`), times(1500, test([], { coins: [1] })), few],
   ['many functions', wasm(`${'(func)'.repeat(40000)} ${visit}`), times(1500, test([]))],
   ['much memory', wasm(`(memory (export "memory") 500) ${visit}`), times(1500, test([]))],
   ['a long start of the memory', wasm(`(memory (export "memory") 500) ${times(4000, `(data (i32.const 0) "${'x'.repeat(40)}")`).join('')} ${visit}`), times(1500, test([]))],

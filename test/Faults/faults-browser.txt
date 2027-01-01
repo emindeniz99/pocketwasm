@@ -78,8 +78,13 @@ Counter.cs
 
 objects are taken, though no browser limits them
 Counter.cs
-< if (op <= 1 || op >= 6 && op <= 10)
-> if (op <= 1 || op >= 7 && op <= 10)
+< if (op <= 1 || op >= 6 && op <= 10 || op >= 16 && op <= 19)
+> if (op <= 1 || op >= 7 && op <= 10 || op >= 16 && op <= 19)
+
+instructions for whole arrays are taken
+Counter.cs
+< if (op <= 1 || op >= 6 && op <= 10 || op >= 16 && op <= 19)
+> if (op <= 1 || op >= 6 && op <= 10)
 
 a table may keep exceptions
 Counter.cs
@@ -160,3 +165,13 @@ a start function that is not there is looked up without a check
 Counter.cs
 < No("its start function is not there");
 > ;
+
+an exception may have five numbers
+Counter.cs
+< if (one.Function.Params.Length > 4)
+> if (one.Function.Params.Length > 16)
+
+an exception may have a vector
+Counter.cs
+< if (IsException(t) || t == Type.V128)
+> if (IsException(t))

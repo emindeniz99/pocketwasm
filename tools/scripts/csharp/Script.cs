@@ -227,7 +227,8 @@ namespace PocketWasm.Scripts
             // Steps when the call of the game began that runs now.
             long begun;
 
-            public Inside(Script script, Module module, Imports imports, Limits limits)
+            // letters: how many C# made for the types of the imports. The module says it in the name of each, and ten thousand with 999 arguments are ten million.
+            public Inside(Script script, Module module, Imports imports, Limits limits, long letters)
             {
                 this.script = script;
                 given = limits;
@@ -245,7 +246,7 @@ namespace PocketWasm.Scripts
                 wasm = new Instance(module, imports, store);
                 // No compiler of tools/scripts makes a start function. One of somebody else counts here too.
                 long memory = wasm.Memory == null ? 0 : wasm.Memory.Size;
-                script.StepsToMake = limits.Fuel - store.Fuel + (store.BytesUsed - memory) / 2 + memory / 64;
+                script.StepsToMake = limits.Fuel - store.Fuel + (store.BytesUsed - memory) / 2 + memory / 64 + letters;
             }
 
             public long MaxSteps

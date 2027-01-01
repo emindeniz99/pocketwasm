@@ -39,6 +39,7 @@ namespace PocketWasm.Scripts
                 Write = (stream, bytes) => Log?.Invoke(stream == 1 ? "log" : "error", Encoding.UTF8.GetString(bytes)),
             }.AddTo(imports, module);
             string[] names = module.ImportNames;
+            long letters = 0;
             for (int i = 0; i < names.Length; i += 2)
             {
                 string name = names[i + 1];
@@ -56,12 +57,19 @@ namespace PocketWasm.Scripts
                 {
                     // Each argument is a place and a length.
                     string function = Check(name, '_', out int count);
+                    letters += count * 2;
                     imports.Add("scriptc", name, new string('i', count * 2) + ":d", c =>
                         Bits.Of((double)Called(function, count, c))
                     );
                 }
             }
-            wasm = new Inside(this, module, imports, limits ?? new Limits { Fuel = 100000000, Bytes = 64 << 20 });
+            wasm = new Inside(
+                this,
+                module,
+                imports,
+                limits ?? new Limits { Fuel = 100000000, Bytes = 64 << 20 },
+                letters
+            );
             allocate = Own("scriptc_alloc", 1);
             free = Own("scriptc_free", 1);
             initialize = Own("_initialize", 0);

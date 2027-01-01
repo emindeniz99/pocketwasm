@@ -40,12 +40,18 @@ namespace PocketWasm
                 versionB,
                 markB,
                 looks = 0;
-            // Another process can write the first place after this one looked there, and delete the second before it looks there. So it looks again when both are empty. With five looks, a process that writes without a pause hid the file 1 or 2 times in 100,000.
+            // Others can write while this looks at one place and then at the other. So it looks again when both are empty: with five looks, a process that writes without a pause hid the file 1 or 2 times in 100,000.
+            // And when only the one that it read first is there, and is another one by now: then the other place had the newest file, until somebody kept a newer one in the first and the next began to write. proof/Loader.tla has each order.
+            // The second place comes first, because most files have only the first, and are read once so.
             do
             {
-                a = Read(path, 0, writes, out versionA, out markA);
                 b = Read(path, 1, writes, out versionB, out markB);
-            } while (a == null && b == null && ++looks < 10);
+                a = Read(path, 0, writes, out versionA, out markA);
+            } while (
+                a == null
+                && (b == null || Read(path, 1, writes, out int now, out int mark) == null || now != versionB)
+                && ++looks < 10
+            );
             for (int i = 0; i < 2; i++)
             {
                 place = b == null || a != null && versionA > versionB ? 0 : 1;

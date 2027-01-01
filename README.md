@@ -7,7 +7,7 @@
 ![You change the price or the rule, your server sends a small script, and the game shows it](docs/pictures/first-screen.avif)
 
 - **A mistake stays small.** A script sees the functions that you give it, and nothing else. An endless loop stops, after 12 ms in our sample, and the game goes on.
-- **It is small.** The core adds 67 to 73 KB to the download of your game. [What each part adds](docs/README.md#what-it-runs-and-what-each-part-adds)
+- **It is small.** The core adds 68 to 74 KB to the download of your game. [What each part adds](docs/README.md#what-it-runs-and-what-each-part-adds)
 - **You write in the language you know.** Scripts in JavaScript, TypeScript, Lua or Python, and plugins in Rust, C, C++, Go or Kotlin. A designer makes events [in a page with forms](tools/scripts/docs/idea-to-phone.md), without code.
 - **The stores have rules for downloaded code.** As we read them, new events for the same game are allowed, and another game is not: [read this first](docs/app-stores.md).
 
