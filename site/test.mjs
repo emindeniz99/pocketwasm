@@ -179,6 +179,12 @@ if (hasEngine) { // The field for a script.
 }
 await page.context().close()
 
+if (hasEngine) { // The letters of the editor come late, and the ones before them are narrow: the lines of Monaco end inside of the field all the same.
+  const late = await open('play/', {}, async page => { await page.addInitScript(() => { localStorage.setItem('pocketwasm.editor', 'monaco'); new MutationObserver((_, all) => { if (document.head) { all.disconnect(); document.head.append(Object.assign(document.createElement('style'), { textContent: ":root { --look-code: 'JetBrains Mono', 'Liberation Serif', serif !important; }" })) } }).observe(document, { childList: true, subtree: true }) }); await page.route('**/jetbrains-mono.woff2', async r => { await new Promise(then => setTimeout(then, 4000)); await r.continue() }) })
+  await late.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); await late.evaluate(() => document.fonts.load('14px "JetBrains Mono"')); await late.click('.view-line >> nth=2'); await late.keyboard.press('End'); await late.keyboard.type(' // ' + 'word '.repeat(60)); await late.waitForTimeout(600)
+  const [wide, field] = await late.evaluate(() => [Math.max(...[...document.querySelectorAll('.view-line')].map(l => l.firstElementChild.getBoundingClientRect().right)), document.querySelector('.monaco-editor').getBoundingClientRect().right]); is('the editor of VS Code measures the letters that it has in the end', wide < field, [wide, field]); await late.context().close()
+}
+
 { // On a phone.
   const small = await open('', phone); await small.waitForLoadState('networkidle'); is('a phone: nothing beside the screen', await wide(small) <= 0, await wide(small)); const high = await small.evaluate(() => document.documentElement.scrollHeight / innerHeight); console.log(`the front page is ${high.toFixed(1)} screens of a phone`)
   if (hasGame) { is('a phone: the game waits for the button', await small.locator('iframe').count() === 0 && await small.isVisible(live('play')), 'it loads'); await small.tap(live('play')); await plays(small); await set(small, 40); await small.waitForFunction(() => / ms$/.test(document.querySelector('[data-live=took]').textContent)); is('a phone: and then it plays', await small.isVisible('iframe'), 'no') }
