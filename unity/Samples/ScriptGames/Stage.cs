@@ -24,6 +24,7 @@ namespace PocketWasm.Samples.Games
     {
         const int MostThings = 1500,
             MostLetters = 500,
+            MostOfName = 40,
             MostKept = 100000, // letters that a game keeps on the device
             MostSounds = 8, // in a frame
             MostPairs = 500000; // that Hits compares in a frame, for no step of the script counts them
@@ -88,6 +89,10 @@ namespace PocketWasm.Samples.Games
         {
             if (rows.Length == 0 || rows.Length > 64 || World.Pictures.Count > 200)
                 throw new ArgumentException("a picture has 1 to 64 rows, and a game 200 pictures");
+            if (name.Length > MostOfName)
+                throw new ArgumentException(
+                    "the name of a picture has " + MostOfName + " letters at most: " + name.Length
+                );
             foreach (string row in rows)
             {
                 if (row.Length != rows[0].Length || row.Length == 0 || row.Length > 64)
@@ -417,7 +422,7 @@ namespace PocketWasm.Samples.Games
         /// <summary>Keeps a text on the device, for this game only. All of them together have room for 100,000 letters.</summary>
         public void Save(string name, string text)
         {
-            if (name.Length > 40 || text.Length > 10000)
+            if (name.Length > MostOfName || text.Length > 10000)
                 throw new ArgumentException("a name of 40 letters and a text of 10000 are the most");
             int letters =
                 Kept.Letters + text.Length + (Kept.Texts.TryGetValue(name, out string old) ? -old.Length : name.Length);

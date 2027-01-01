@@ -617,6 +617,13 @@ static class Program
         Transform flag = Scene.All.OfType<SpriteRenderer>().Last(s => s.sprite?.texture.width == 4).transform;
         // The sprite is 1 wide and half as high.
         Is("a picture that is not square", flag.localScale.x + " " + flag.localScale.y, "40 40");
+        // 201 pictures with names of 300,000 letters were 117 MB that no limit of the script counts.
+        Is("a name of 40 letters", Run("stage.picture('x'.repeat(40), ['w'])"), "null");
+        Has(
+            "and not more",
+            Run("stage.picture('x'.repeat(41), ['w'])"),
+            "the name of a picture has 40 letters at most: 41"
+        );
         ScriptGames.Answer look = Do("look");
         Has("the screen as text", look.text, "\"words\":\"Go\"");
         Is(
