@@ -13,6 +13,8 @@ panel=("${both[@]}" samples/scripts ':!samples/scripts/*.md' tools/scripts ':!to
 engine=("${both[@]}" tools/page/engine tools/page/engine.mjs tools/run ':!tools/run/*.md' tools/typescript ':!tools/typescript/*.md' tools/scripts/panel/parts.mjs)
 
 files() { local -n of="$1"; git ls-files -s -- "${of[@]}"; }
+# How page.yml builds them, such as with --aot, belongs to the key too.
+how() { grep -E 'tools/page/engine\.mjs -o|tools/scripts/panel/build\.mjs -o|workload install' .github/workflows/page.yml; }
 short() { sha256sum | cut -c1-16; }
 # The project that Unity opens is all that Unity sees, so its files are the key, with the lines that say which Unity builds it. Left out is what the page brings itself: the scripts of the games, and texts.
 games() {
@@ -24,7 +26,7 @@ games() {
 
 case "${1:-} ${2:-}" in
   "key games") games ;;
-  "key panel" | "key engine") files "$2" | short ;;
+  "key panel" | "key engine") { files "$2"; how; } | short ;;
   "only panel" | "only engine") LC_ALL=C comm -23 <(git ls-files | LC_ALL=C sort) <(files "$2" | cut -f2 | LC_ALL=C sort) | tr '\n' '\0' | xargs -0 rm -f -- ;;
   "find games") gh api "repos/$GITHUB_REPOSITORY/releases/tags/demo-build" --jq ".assets[] | select(.name == \"games-$3.zip\") | .name" ;;
   "find panel" | "find engine")
