@@ -21,6 +21,8 @@ Push to `main`. The rest goes by itself:
 4. **Test:** browsers play it at the same time. One of them was there before this version.
 5. **Publish,** when all tests are right.
 
+When Unity fails, the page takes the newest build of the games that there is, and the run stays red. So a new sentence in a guide does not wait for Unity. The tests play that build, and nothing goes online when it does not fit.
+
 It does not wait for `check`, which tries the engine: the tests here play the engine in a browser. A push that changes only tests, research or other workflows starts nothing. When one run is still going, the next one waits, and of several only the newest runs. The page of a run says under *plan* what it took and what it built.
 
 By hand: *Actions > page > Run workflow*, on `main`. When one test failed for a reason that is not ours, *Re-run failed jobs* plays only that one again, with the folder that is there.

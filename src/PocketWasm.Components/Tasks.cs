@@ -184,6 +184,8 @@ namespace PocketWasm
         // What counted for those that the game is through with.
         void GiveBack()
         {
+            // A component chose how many there are, and each loop looks at all of them.
+            looked += givenUp.Count;
             for (int i = givenUp.Count - 1; i >= 0; i--)
             {
                 HostCall one = givenUp[i];
@@ -511,6 +513,11 @@ namespace PocketWasm
             var turn = level == 0 ? Store.TakeTurn(Turn) : default;
             try
             {
+                // Before the first round, which there may not be: what was looked at since the last loop costs steps as well.
+                steps -= looked;
+                looked = 0;
+                if (steps < 0 && !sliced)
+                    Fail.Limit(Fail.NoFuel);
                 while (!done())
                 {
                     if (Current == null)

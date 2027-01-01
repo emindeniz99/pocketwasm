@@ -132,7 +132,8 @@ jobs:
   website:
     name: website
     needs: [plan, games, parts]
-    if: ${{ !failure() && !cancelled() && needs.plan.result == 'success' }}
+    # Also when Unity failed: a guide with a new sentence does not wait for it. The run stays red, so somebody sees it.
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.parts.result != 'failure' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -163,7 +164,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FILE: games-${{ needs.plan.outputs.games }}.zip
+          BUILT: ${{ needs.games.result }}
         run: |
+          if [ "$BUILT" = failure ]; then
+            # The newest one that was built. The tests play it, and nothing goes online when it does not fit.
+            FILE="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/demo-build" --jq '[.assets[] | select(.name | test("^games-[0-9a-f]{16}[.]zip$"))] | sort_by(.created_at) | last | .name')"
+            echo "::warning::Unity did not build the games, so the page has those of before: $FILE"
+          fi
           gh release download demo-build --repo "$GITHUB_REPOSITORY" --pattern "$FILE" --dir "$RUNNER_TEMP"
           unzip -q "$RUNNER_TEMP/$FILE" -d "$RUNNER_TEMP/games"
       - name: Packages
@@ -182,7 +189,7 @@ jobs:
     name: ${{ matrix.name }}
     needs: website
     # A part that was there already is a job that did not run, and without this line nothing behind it would run.
-    if: ${{ !failure() && !cancelled() }}
+    if: ${{ !cancelled() && needs.website.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -223,7 +230,7 @@ jobs:
   publish:
     name: publish
     needs: test
-    if: ${{ !failure() && !cancelled() && needs.test.result == 'success' }}
+    if: ${{ !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
