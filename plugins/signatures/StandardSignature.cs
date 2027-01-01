@@ -38,6 +38,7 @@ namespace PocketWasm
                 );
                 byte[] whole = Sha256.Of(file, end, file.Length - end);
                 bool good = false;
+                int tried = 0;
                 at += 3;
                 for (int sets = Number(file, ref at, end); sets > 0 && !good; sets--)
                 {
@@ -65,6 +66,8 @@ namespace PocketWasm
                             length = Number(file, ref at, oneEnd);
                         if (all && !good && kind == 1 && length == 64 && oneEnd - at == 64)
                         {
+                            // Each costs as much as the right one, and a file that nobody signed can bring thousands.
+                            Check(++tried <= 64, "the module has too many signatures");
                             var signature = new byte[64];
                             Array.Copy(file, at, signature, 0, 64);
                             good = Ed25519.Check(publicKey, signature, signed, signed.Length);

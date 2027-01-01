@@ -1,4 +1,4 @@
-// Files with signatures of the standard format: signatures PUBLIC OTHER TWO.wasm SIGNED.wasm...: TWO is signed right and has two names, shop in version 99 and scores in version 3; each SIGNED is a module "scores" of version 3 that is signed for the key PUBLIC, OTHER is another key; both as wasmsign2 writes them. Ends with 1 when something is wrong.
+// Files with signatures of the standard format: signatures PUBLIC OTHER TWO.wasm MANY.wasm SIGNED.wasm...: TWO is signed right and has two names, shop in version 99 and scores in version 3; MANY has 5,000 wrong signatures; each SIGNED is a module "scores" of version 3 that is signed for the key PUBLIC, OTHER is another key; both as wasmsign2 writes them. Ends with 1 when something is wrong.
 using System;
 using System.IO;
 using System.Security.Cryptography;
@@ -54,7 +54,12 @@ static class Program
         byte[] two = File.ReadAllBytes(a[2]);
         Same(Ask(key, "shop", 99, two), "the module has two names", "two names, asked for the first");
         Same(Ask(key, "scores", 3, two), "the module has two names", "two names, asked for the second");
-        for (int i = 3; i < a.Length; i++)
+        Same(
+            Ask(key, "scores", 3, File.ReadAllBytes(a[3])),
+            "the module has too many signatures",
+            "5,000 wrong signatures"
+        );
+        for (int i = 4; i < a.Length; i++)
         {
             string of = Path.GetFileName(a[i]) + " ";
             byte[] file = File.ReadAllBytes(a[i]);

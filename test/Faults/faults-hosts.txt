@@ -90,6 +90,11 @@ signatures/StandardSignature.cs
 < Check(signedName == null, "the module has two names");
 > if (signedName != null) break;
 
+signatures: a file can bring as many as it likes
+signatures/StandardSignature.cs
+< Check(++tried <= 64, "the module has too many signatures");
+> ;
+
 http: a server of the list with something behind it
 PocketWasm/WasiHttp.cs
 < port = s[i] >= '0' && s[i] <= '9' ? port * 10 + s[i] - '0' : 65536;

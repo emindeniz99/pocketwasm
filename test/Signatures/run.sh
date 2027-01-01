@@ -20,4 +20,4 @@ if [ -n "${WASMSIGN2:-}" ]; then
   files+=("$out/theirs.wasm" "$out/split-signed.wasm" "$out/both.wasm")
 else echo "without wasmsign2: only files of sign.mjs"; fi
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary -o "$out/program" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
-dotnet "$out/program/signatures.dll" "$out/one.public" "$out/two.public" "$out/two.wasm" "${files[@]}"
+dotnet "$out/program/signatures.dll" "$out/one.public" "$out/two.public" "$out/two.wasm" "$out/many.wasm" "${files[@]}"
