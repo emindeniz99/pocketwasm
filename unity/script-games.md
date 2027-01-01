@@ -34,7 +34,7 @@ Take the texts from the sample's `Resources`, or begin with your own file. It pr
 
 1. Start the server with `--lan`. Phone and computer have to be in the same network.
 2. Write the address and the code that it prints into *Address* and *Code* of *Live Link*.
-3. Make a *Development Build*. In a release *Live Link* does nothing. Take it out before one all the same, for its code would be in the app.
+3. Make a *Development Build*. In a release *Live Link* does nothing. Take it out before one: as long as it stands in a scene, each such build warns, and leaves the address and the code out of the app. In a prefab that no scene has, nobody looks.
 
 An Android phone on a cable needs no `--lan`: `adb reverse tcp:8123 tcp:8123`, and leave the address as it is.
 

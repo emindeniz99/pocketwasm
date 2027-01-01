@@ -2183,6 +2183,13 @@ namespace UnityEditor
 
     public class AssetBundleManifest : UnityEngine.Object { }
 
+    [Flags]
+    public enum BuildOptions
+    {
+        None = 0,
+        Development = 1,
+    }
+
     public static class BuildPipeline
     {
         public static readonly List<string> Built = new List<string>();
@@ -2577,8 +2584,27 @@ namespace UnityEditor
     }
 }
 
+namespace UnityEditor.Build.Reporting
+{
+    public struct BuildSummary
+    {
+        public BuildOptions options;
+    }
+
+    public class BuildReport : UnityEngine.Object
+    {
+        public BuildSummary summary;
+    }
+}
+
 namespace UnityEditor.Build
 {
+    public interface IProcessSceneWithReport
+    {
+        int callbackOrder { get; }
+        void OnProcessScene(UnityEngine.SceneManagement.Scene scene, Reporting.BuildReport report);
+    }
+
     public struct NamedBuildTarget
     {
         public static readonly NamedBuildTarget Standalone = new NamedBuildTarget { TargetName = "Standalone" },
@@ -2662,9 +2688,11 @@ namespace UnityEngine.SceneManagement
 {
     public struct Scene
     {
+        public GameObject[] Roots;
+
         public GameObject[] GetRootGameObjects()
         {
-            return new GameObject[0];
+            return Roots ?? new GameObject[0];
         }
     }
 
