@@ -2,6 +2,7 @@
 // The side of C#: values of every type there and back, results that come later, streams, resources, calls inside of calls, and what happens after a mistake. The component is own/host.wat.
 using System;
 using System.Collections;
+using System.IO;
 using System.Text;
 using PocketWasm;
 #if WASM_CONVERTED
@@ -394,10 +395,39 @@ static class Host
         return end;
     }
 
-    public static int Run(byte[] file)
+#if !WASM_CONVERTED
+    // The functions of C# as modules see them, in an app with gift and in one without. The question gets its answer in both, and a component needs what it asks for all the same.
+    static void Asks(byte[] file)
     {
+        string said = "";
+        foreach (bool has in new[] { true, false })
+        {
+            string end = Error(() =>
+            {
+                int got = 0;
+                var game = new Imports();
+                if (has)
+                    game.Add("game", "gift", "i:", c => got += c.Int(0));
+                var imports = new ComponentImports().Add("test:old/game@1.0.0", game, "game");
+                object play = new ComponentInstance(new ComponentFile(file), imports).Call("play");
+                said += Show(play) + " " + got + ", ";
+            });
+            said += end + ". ";
+        }
+        Same(
+            said,
+            "Boolean True 5, none. Unlinkable: unknown import: game.gift. Imports.Add has to give it as \"i:\". ",
+            "a component that asks"
+        );
+    }
+#endif
+
+    public static int Run(string path)
+    {
+        byte[] file = File.ReadAllBytes(path);
         var component = new ComponentFile(file);
 #if !WASM_CONVERTED
+        Asks(File.ReadAllBytes(Path.Combine(Path.GetDirectoryName(path), "asks.wasm")));
         Same(
             ComponentFile.Is(file)
                 + " "

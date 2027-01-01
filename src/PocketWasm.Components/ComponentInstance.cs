@@ -254,7 +254,8 @@ namespace PocketWasm
                 Name = name,
                 Function = Letters.Parse(type.Flatten(true, false, false, false)),
             };
-            var f = (Function)plain.Functions.Find(tasks.Store, wanted, out _);
+            // Alone, so a component needs what it asks for too.
+            var f = (Function)plain.Functions.Find(tasks.Store, wanted, new[] { wanted }, out _);
             return new Thing(Sort.Func, type, new ComponentFunction { Type = type, Raw = f });
         }
     }

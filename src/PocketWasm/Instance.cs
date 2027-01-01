@@ -89,21 +89,22 @@ namespace PocketWasm
                 Items[kind] = new Extern[module.Items[kind].Length];
             var here = new int[5];
             mine = new int[module.Imported[0]];
+            imports = imports ?? new Imports();
             foreach (Item one in module.Imports)
             {
                 int kind = (int)one.Kind,
                     i = here[kind]++;
 #if !WASM_NO_FUNCTION_REFERENCES
-                Extern found = (imports ?? new Imports()).Find(store, Here(one), out bool made);
+                Extern found = imports.Find(store, Here(one), module.Imports, out bool made);
 #else
-                Extern found = (imports ?? new Imports()).Find(store, one, out bool made);
+                Extern found = imports.Find(store, one, module.Imports, out bool made);
 #endif
                 Items[kind][i] = found;
                 if (made)
                     mine[i] = found.Address;
             }
 #if WASM_GUESTS && (!WASM_NO_GUEST_PLUGINS || WASM_COMPILED)
-            imports?.Looks?.Invoke(module);
+            imports.Looks?.Invoke(module);
 #endif
             var r = new Reader(module.Bytes, 0, module.Bytes.Length);
 #if !WASM_NO_FUNCTION_REFERENCES

@@ -7,6 +7,12 @@ interface scene {
         set-hp: func(value: s32);
         hit: func(by: s32) -> s32;
         bite: func() -> result<s32, string>;
+
+        // Whether this app has it. A plugin that asks starts in an older app too.
+        HAS-hp: static func() -> bool;
+        HAS-set-hp: static func() -> bool;
+        HAS-hit: static func() -> bool;
+        HAS-bite: static func() -> bool;
     }
 
     record blow {
@@ -22,6 +28,15 @@ interface scene {
     /// The answer can take a while, and the caller waits.
     wait: func() -> foe;
     take: func(foe: borrow<foe>);
+
+    // Whether this app has it. A plugin that asks starts in an older app too.
+    HAS-nearest: func() -> bool;
+    HAS-find: func() -> bool;
+    HAS-seek: func() -> bool;
+    HAS-all: func() -> bool;
+    HAS-last: func() -> bool;
+    HAS-wait: func() -> bool;
+    HAS-take: func() -> bool;
 }
 
 world guest {

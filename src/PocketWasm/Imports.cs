@@ -130,7 +130,7 @@ namespace PocketWasm
 
         readonly Dictionary<string, object> items = new Dictionary<string, object>(NameHash.Compare);
 
-        /// <summary>With this a function that nobody gives is no error until the module calls it.</summary>
+        /// <summary>With this a function that nobody gives is no error until the module calls it. Without it that holds for the functions that a module asks for: docs/doors.md.</summary>
         public bool MissingFunctionsTrap;
 
         public Imports() { }
@@ -199,7 +199,7 @@ namespace PocketWasm
             return this;
         }
 
-#if !WASM_NO_WASI
+#if !WASM_NO_WASI || WASM_GUESTS && !WASM_NO_GUEST_PLUGINS
         internal bool Has(string module, string name)
         {
             return items.ContainsKey(Key(module, name));
@@ -254,11 +254,27 @@ namespace PocketWasm
         }
 #endif
 
-        // made: whether it is a new function for this instance alone.
-        internal Extern Find(Store store, Item wanted, out bool made)
+        // ---- what a module asks: docs/doors.md. Apps have this for years, so the form stays
+
+        // What an import asks for, or null when it is no question. "HAS-gift" asks for "gift": HAS- before the name, whatever it is. A .wit file has no such name for a method, so "[static]hero.HAS-fly" asks for "[method]hero.fly" too.
+        // So each language can ask that makes its functions of a .wit file, and no class with [Guest] makes a name with large letters. With another type it is a question of a later day, and like any function that is not here.
+        static string Asked(Item one)
+        {
+            string name = one.Name;
+            bool isMethod = name.StartsWith("[static]", StringComparison.Ordinal);
+            int at = isMethod ? name.IndexOf('.') + 1 : 0;
+            if (name.IndexOf("HAS-", StringComparison.Ordinal) != at || one.Function?.Key != ":\x7F")
+                return null;
+            name = name.Remove(at, 4);
+            return Key(one.Module, isMethod ? "[method]" + name.Substring(8) : name);
+        }
+
+        // made: whether it is a new function for this instance alone. all: what else the module imports, with its questions.
+        internal Extern Find(Store store, Item wanted, Item[] all, out bool made)
         {
             made = true;
-            items.TryGetValue(Key(wanted.Module, wanted.Name), out object found);
+            string key = Key(wanted.Module, wanted.Name);
+            items.TryGetValue(key, out object found);
             if (
                 found is Host host
                 && wanted.Kind == ExternKind.Function
@@ -291,14 +307,42 @@ namespace PocketWasm
                         Store.Told
                 );
 #endif
-            else if (found == null && wanted.Kind == ExternKind.Function && items.ContainsKey("?" + wanted.Module))
-                return new Function(store, store.Intern(wanted.Function), null, call => NotThere);
-            else if (found == null && MissingFunctionsTrap && wanted.Kind == ExternKind.Function)
-                return new Function(store, store.Intern(wanted.Function), null, call =>
+            else if (found == null && wanted.Kind == ExternKind.Function)
+            {
+                string its = Asked(wanted);
+                // The answer of what stands in its place, or 2: a trap, and 3: the module needs it. One function for all, for each costs IL2CPP some 200 bytes.
+                int says =
+                    its != null ? (items.ContainsKey(its) ? 1 : 0)
+                    : items.ContainsKey("?" + wanted.Module) ? NotThere
+                    : MissingFunctionsTrap ? 2
+                    : 3;
+                if (says == 3)
                 {
-                    Fail.Trap("nothing gives the function " + name);
-                    return 0;
-                });
+                    // What a module asks for may be missing. What it calls and never asks for, it needs.
+                    // But a method of a class that is not here nobody can call, for nobody can have such an object: who asks for what gives it has asked enough.
+                    const string drop = "[resource-drop]";
+                    string of = wanted.Name.Split('.')[0];
+                    if (of.StartsWith("[method]", StringComparison.Ordinal))
+                        of = drop + of.Substring(8);
+                    bool isOfNobody =
+                        of.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(wanted.Module, of));
+                    // For each function that is missing. A list of the questions, made once, was no smaller.
+                    store.Spend(all.Length * 16L);
+                    foreach (Item one in all)
+                    {
+                        its = Asked(one);
+                        if (its != null && (isOfNobody || its == key))
+                            says = 2;
+                    }
+                }
+                if (says < 3)
+                    return new Function(store, store.Intern(wanted.Function), null, call =>
+                    {
+                        if (says == 2)
+                            Fail.Trap("nothing gives the function " + name + ". A plugin can ask for it first");
+                        return says;
+                    });
+            }
             Fail.Unlinkable(
                 (found == null ? "unknown import: " : "incompatible import type: ")
                     + name

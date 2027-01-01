@@ -3,7 +3,7 @@
 #   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, and with each two parts together or not, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, arrays that find no memory, what fuzzers kept, and what goes into modules for a browser
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
-#   guests      classes with [Guest]: plugins, scripts, the types for editors, a sample in five languages, and attacks on all of it
+#   guests      classes with [Guest]: plugins, one of them for apps of two ages, scripts, the types for editors, a sample in five languages, and attacks on all of it
 #   fast        guests once more with quickjs-fast.wasm, the engine with our patch
 #   pages       what the pages show, as somebody who copies it
 #   languages   programs of 14 languages, and programs and components that others published. The first time downloads them and the tools, 1.2 GB
@@ -95,7 +95,7 @@ if part components; then
 fi
 if part guests; then
   # One class for every guest: compiled plugins, scripts, and what editors say of the generated types.
-  start guests "$here/Guests/run.sh"; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; start sql "$here/Sql/run.sh"; start repairs "$here/Repairs/run.sh"
+  start guests "$here/Guests/run.sh"; start ages "$here/Ages/run.sh"; start guest-types "$here/Guests/types/run.sh"; start one-game "$here/../samples/one-game/run.sh"; start sql "$here/Sql/run.sh"; start repairs "$here/Repairs/run.sh"
   # The same guests as components that plugins/components/join makes plain again.
   start guests-converted "$here/ComponentConverter/guests.sh"
   start open-door "$here/OpenDoor/run.sh"

@@ -847,8 +847,8 @@ src/PocketWasm.Guests/Generator/Writer.cs
 
 a struct that a plugin offers can be another one
 src/PocketWasm.Guests/GuestCalls.cs
-- if (types != null) GuestShapes.Check(guest.Module, at, types, true);
-+ if (types == "") GuestShapes.Check(guest.Module, at, types, true);
+- if (types != null) GuestShapes.Check(guest.Module, at, types, null);
++ if (types == "") GuestShapes.Check(guest.Module, at, types, null);
 
 a struct counts that the plugin does not use
 src/PocketWasm.Guests/GuestShapes.cs
@@ -1305,3 +1305,18 @@ the patch, a list goes over the holes before it
 plugins/guests/quickjs.patch
 - to->u.array.count == pos && 
 + 
+
+asks: a struct of a function that the app does not have holds a plugin back
+src/PocketWasm.Guests/GuestShapes.cs
+- if (gives == null || gives.Has(f.Module, f.Name))
++ if (true)
+
+asks: a question has the name of another member
+src/PocketWasm.Guests/Generator/Members.cs
+- return !Members.Any(o => o.Kebab == name) && types?.Contains(name) != true;
++ return types?.Contains(name) != true;
+
+asks: a question has the name of a type
+src/PocketWasm.Guests/Generator/Members.cs
+- return !Members.Any(o => o.Kebab == name) && types?.Contains(name) != true;
++ return !Members.Any(o => o.Kebab == name);

@@ -2594,7 +2594,7 @@ Imports.cs
 
 one function around another changes a copy of the imports too
 Imports.cs
-< items[one.Key] = new Host(host.Type, next);
+< items[key] = new Host(host.Type, next);
 > typeof(Host).GetField("Function").SetValue(host, next);
 
 what is ready goes to another module
@@ -2926,3 +2926,63 @@ a start takes the exception of the game for its own
 SavedStart.cs
 < catch (OutOfMemoryException) when (instance == null) { }
 > catch (OutOfMemoryException) { }
+
+asks: a question is a function like others
+Imports.cs
+< name.IndexOf("HAS-", StringComparison.Ordinal) != at
+> name.Length >= 0
+
+asks: HAS- in the middle of a name is a question
+Imports.cs
+< name.IndexOf("HAS-", StringComparison.Ordinal) != at
+> name.IndexOf("HAS-", StringComparison.Ordinal) < 0
+
+asks: a global with the name of a question is an error of C#
+Imports.cs
+< one.Function?.Key != ":\x7F"
+> one.Function.Key != ":\x7F"
+
+asks: a question of a later day gets an answer
+Imports.cs
+< one.Function?.Key != ":\x7F"
+> false
+
+asks: each function is there for who asks
+Imports.cs
+< (items.ContainsKey(its) ? 1 : 0)
+> (items.ContainsKey(its) ? 1 : 1)
+
+asks: to ask for one function lets each other one be missing
+Imports.cs
+< its != null && (isOfNobody || its == key)
+> its != null
+
+asks: to ask for what gives an object is not enough
+Imports.cs
+< its != null && (isOfNobody || its == key)
+> its == key
+
+asks: a method may be missing in a class that the app has
+Imports.cs
+< of.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(wanted.Module, of));
+> of.StartsWith(drop, StringComparison.Ordinal);
+
+asks: what makes an object of a class that is not here may be missing
+Imports.cs
+< if (of.StartsWith("[method]", StringComparison.Ordinal)) of = drop + of.Substring(8);
+> of = drop + of.Substring(of.IndexOf(']') + 1);
+
+asks: a search for a question costs nothing
+Imports.cs
+< store.Spend(all.Length * 16L);
+> ;
+
+asks: a call of what is not here goes on
+Imports.cs
+< if (says == 2)
+> if (says == 9)
+
+asks: a module whose missing functions give -52 gets that for a question
+Imports.cs
+< its != null ? (items
+> its != null && !items.ContainsKey("?" + wanted.Module) ? (items

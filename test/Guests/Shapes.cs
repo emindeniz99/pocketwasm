@@ -27,7 +27,7 @@ namespace Tests
         public static void All(string folder)
         {
             string[] files = Directory.GetFiles(folder, "*.wasm");
-            Is(files.Length >= 19, "plugins with other structs: " + files.Length);
+            Is(files.Length >= 20, "plugins with other structs: " + files.Length);
             foreach (string file in files)
             {
                 string name = Path.GetFileNameWithoutExtension(file);

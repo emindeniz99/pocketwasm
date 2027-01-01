@@ -217,17 +217,33 @@ namespace PocketWasm.Guests.Generator
                     Line("    resource " + type + " {");
                     foreach (Member m in reach.ClassOf(s).Members)
                         Function(m, "        ");
+                    Questions(reach.ClassOf(s), null, "        ", "static ");
                 }
                 Line("    }");
                 Line("");
             }
             foreach (Member m in c.Members)
                 Function(m, "    ");
+            if (c.Interface == null)
+                Questions(c, reach.NamesOf(c).Values.Select(n => n.Wit), "    ", "");
             Line("}");
             Line("");
             Line("world guest {");
             Line("    " + (c.Interface != null ? "export " : "import ") + Word(name) + ";");
             Line("}");
+        }
+
+        // wit-bindgen takes a comment for one of the function behind it. So the first one says what they all are, and what cannot be asked for stands at the end.
+        void Questions(Class c, IEnumerable<string> types, string before, string kind)
+        {
+            if (c.Members.Count == 0)
+                return;
+            Line("");
+            Line(before + "// Whether this app has it. A plugin that asks starts in an older app too.");
+            foreach (Member m in c.Members.Where(m => c.CanAsk(m, types)))
+                Line(before + m.Question + ": " + kind + "func() -> bool;");
+            foreach (Member m in c.Members.Where(m => !c.CanAsk(m, types)))
+                Line(before + "// has-" + m.Kebab + " is something else: import " + m.Question + " by hand.");
         }
 
         void Function(Member m, string before)
