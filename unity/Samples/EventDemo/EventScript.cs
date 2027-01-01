@@ -6,7 +6,7 @@ namespace PocketWasm.Samples.Events
 {
     /// <summary>
     /// One script of events in an engine of its own, with the windows that it opened. Another script gets another one of these, and Dispose takes the windows of this one away.
-    /// The game calls these functions of the script: onEvent(values), onButton(name), onSecond() and onWindow(window, part, number).
+    /// The game calls these functions of the script: onEvent(values), onButton(name), onSecond() and onWindow(window, part, number). A script has to have the first one, and onWindow when its windows have buttons.
     /// </summary>
     sealed class EventScript : IDisposable
     {
@@ -75,6 +75,16 @@ namespace PocketWasm.Samples.Events
             }
         }
 
+        /// <summary>The same for a function that a script may leave out: onButton and onSecond.</summary>
+        public void Tell(string function, params object[] arguments)
+        {
+            try
+            {
+                Ask(function, arguments);
+            }
+            catch (ScriptError e) when (e.Message.Contains("scripts have no function " + function)) { }
+        }
+
         void Failed(ScriptError e)
         {
             IsBroken |= e.InnerException is WasmTrap;
@@ -89,7 +99,7 @@ namespace PocketWasm.Samples.Events
             if (second != (long)game.Now)
             {
                 second = (long)game.Now;
-                Try(() => Ask("onSecond"));
+                Try(() => Tell("onSecond"));
             }
             Try(() => scripts.Update());
         }

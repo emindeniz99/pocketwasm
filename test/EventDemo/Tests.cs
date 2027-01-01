@@ -206,6 +206,7 @@ static class Program
                 Players,
                 Values,
                 Scripts,
+                Small,
                 Stopped,
                 Looks,
                 Plants,
@@ -607,6 +608,29 @@ static class Program
         Is("a finger finds its button", Touch(OnHome("For you")), true);
         Frames(1);
         Is("and it does something", Garden().Has[4] + " " + (OnHome("For you") == null), "6 True");
+    }
+
+    // A script with one window and one rule, as on the front page of the website: it has neither onButton nor onSecond.
+    static void Small()
+    {
+        const string small =
+            "let price\nfunction onEvent() {\n  price = garden.coins < 1000 ? 60 : 120\n  const offer = windows.open('offer')\n  windows.fill(offer, ['title', 'buy'], ['Spring flowers', String(price)])\n}\nfunction onWindow(window, part) {\n  if (part === 'buy' && garden.pay(price)) garden.give('tulip', 3)\n}";
+        Is("a script without onButton and onSecond", Do("script", "", small), "");
+        Seconds(2);
+        Is("its window, and no mistake", Shown() + Words("offer/buy") + Said(), "offer60");
+        Is("it can hear of a button all the same", Do("script", "offer", small) + Do("open", "offer"), "");
+        Is("and of the clock", Do("later", "", "", 60) + Said(), "");
+        Seconds(1);
+        Touch(At("offer/buy"));
+        Seconds(1);
+        Is("the player buys", Garden().Coins + " " + Garden().Has[2] + Said(), "440 3");
+
+        string wrong = small + "\nfunction onSecond() { oops() }\nfunction onButton() { gone() }";
+        Is("a mistake in onButton", Do("script", "offer", wrong).Contains("gone is not defined"), true);
+        Is("and in onSecond", Do("script", "", wrong), "");
+        Seconds(1.5);
+        Is("is said as before", Said().Contains("oops is not defined"), true);
+        Is("onEvent has to be there", Do("script", "", "let a = 1").Contains("no function onEvent"), true);
     }
 
     // An endless loop ends, and so does what takes all memory. The game goes on.
