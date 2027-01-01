@@ -112,7 +112,14 @@ Calls of one component wait for each other, because a frame can end in the middl
 
 A C# function may give its result later, such as after a download. It says so with `Pending later = c.Later();`, and `later.Done(result)` lets the module go on in the next frame. The module sees a plain call.
 
+## iOS 27 and older lines of Unity
+
+An app for iOS that you build with the SDK of iOS 27 ends at its start when it has no scene, Apple's `UIScene`. Unity 2021.3 and 2022.3 do not write one. Apple stops the app before the first line of PocketWasm runs, and the log says "UIScene life cycle is required for apps built with this SDK".
+
+- Unity 6000.3 writes the scene, and its apps start. 6000.0 was not tried.
+- With an older line, add it to the Xcode project that Unity wrote: `UIApplicationSceneManifest` in `Info.plist`, and a scene delegate in `UnityAppController.mm` that starts Unity. [Apple's guide](https://developer.apple.com/documentation/uikit/transitioning-to-the-uikit-scene-based-life-cycle) has the steps. The whole trial of this package ran that way with 2021.3 on an iPad.
+
 ## What was tried
 
 `unity/check.sh` compiles the package with the compilers of Unity 2022.3 and 6000.0, with each part in and out, and plays the component, the importer, the page and the samples on a stand-in for Unity. `unity/il2cpp.sh` does it with Unity's
-own linker and il2cpp at all four stripping levels. In a real editor, 6000.3 and 2022.3, the first steps of these pages, the scripts and all five samples [ran in a new project](../docs/research/2026-12-28-a-new-project-in-the-real-editor.md), and an app of it on an Android phone. With 2021.3 they ran in the editor, and the whole trial on an Android phone ([what was run](../docs/decisions.md)). The [whole trial](../docs/research/2026-12-28-the-last-run-on-two-devices.md), with the five events of the panel, ran on an Android phone, an iPad and in part on an iPhone. **Not tried in a real editor:** what a hand does there with a mouse, such as pulling a file onto a field. [MAC.md](MAC.md) has the steps.
+own linker and il2cpp at all four stripping levels. In a real editor, 6000.3 and 2022.3, the first steps of these pages, the scripts and all five samples [ran in a new project](../docs/research/2026-12-28-a-new-project-in-the-real-editor.md), and an app of it on an Android phone. With 2021.3 they ran in the editor, and the whole trial on an Android phone and an iPad ([what was run](../docs/decisions.md)). The [whole trial](../docs/research/2026-12-28-the-last-run-on-two-devices.md), with the five events of the panel, ran on an Android phone, an iPad and in part on an iPhone. **Not tried in a real editor:** what a hand does there with a mouse, such as pulling a file onto a field. [MAC.md](MAC.md) has the steps.
