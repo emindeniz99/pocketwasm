@@ -59,7 +59,7 @@ jobs:
       # mise.toml and mise.lock say which tools.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: 2026.11.4
+          version: 2026.12.18
       - name: Tools
         run: .github/tools.sh
       # The tests of others. The files in the key say by commit and by hash what they are.
@@ -89,7 +89,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
         with:
-          version: 2026.11.4
+          version: 2026.12.18
           install_args: node
       - run: node unity/stage.mjs package
       - run: node unity/Check/stage.mjs package copies
@@ -104,6 +104,6 @@ jobs:
         with:
           persist-credentials: false
       - name: zizmor
-        run: pipx run zizmor==1.32.0 --offline .github/workflows
+        run: pipx run zizmor==1.33.1 --offline .github/workflows
       - run: python3 tools/links.py
       - run: python3 tools/research.py -check
