@@ -175,11 +175,12 @@ def sentences(r):
     lowered = sum(usual(s) for s in ("WASM_NO_FUNCTION_REFERENCES", "WASM_NO_EXCEPTIONS", "WASM_NO_SIMD", "WASM_NO_RELAXED_SIMD"))  # objects go with the typed references
     largest = sorted(((usual(p["Symbol"]), p["Name"]) for p in parts() if p["Symbol"].startswith("WASM_NO_") and not p["IsExtra"]), reverse=True)[:6]
     return [
-        ("README.md", "adds ", both("CHECKED"), " KB to a game's download with its validator, "),
-        ("README.md", " KB to a game's download with its validator, ", both("FULL"), " KB with every part"),
-        ("README.md", "The define `WASM_GUESTS` adds ", "%s KB for plugins, %s for scripts or %s for both" % (kb(plugins(usual)), kb(scripts(usual)), kb(usual("WASM_GUESTS"))), ", and nothing"),
-        ("README.md", "The define `WASM_COMPONENTS` adds ", span(least, components), " KB to a game that has the define"),
-        ("README.md", "The largest parts that a game can leave out: ", ", ".join("%s (%s KB)" % (name, kb(b)) for b, name in largest), "."),
+        ("README.md", "The core adds ", both("CHECKED"), " KB to the download of your game"),
+        ("docs/README.md", "adds ", both("CHECKED"), " KB to a game's download with its validator, "),
+        ("docs/README.md", " KB to a game's download with its validator, ", both("FULL"), " KB with every part"),
+        ("docs/README.md", "The define `WASM_GUESTS` adds ", "%s KB for plugins, %s for scripts or %s for both" % (kb(plugins(usual)), kb(scripts(usual)), kb(usual("WASM_GUESTS"))), ", and nothing"),
+        ("docs/README.md", "The define `WASM_COMPONENTS` adds ", span(least, components), " KB to a game that has the define"),
+        ("docs/README.md", "The largest parts that a game can leave out: ", ", ".join("%s (%s KB)" % (name, kb(b)) for b, name in largest), "."),
         ("docs/components.md", "With it a phone downloads up to ", kb(components), " KB more, zipped"),
         ("docs/components.md", "| none | ", kb(components), " KB |"),
         ("docs/components.md", "| `WASM_NO_ASYNC` | ", kb(no_async), " KB |"),
@@ -287,7 +288,7 @@ def words():
     put(texts, "unity/Editor/WasmSizes.cs", r'(^ +case "\w+": return .*\n)+', cases)
     put(texts, "unity/Size/README.md", r"(?<=\|---\|---:\|---:\|\n)(\|.*\n)+",
         "".join("| %s | %s |\n" % (name, kb(s)) for name, s in names + [("`UnityWebRequest`, for a game that does not use it yet", "WEB")]))
-    put(texts, "README.md", r"(?<=\|---\|---:\|---:\|\n)(\| (The core alone|The same with|Tiny|Full).*\n)+", "".join("| %s | %d | %d |\n" % (name, *(round(r[s, level] / 1000) for level in LEVELS)) for name, s in (
+    put(texts, "docs/README.md", r"(?<=\|---\|---:\|---:\|\n)(\| (The core alone|The same with|Tiny|Full).*\n)+", "".join("| %s | %d | %d |\n" % (name, *(round(r[s, level] / 1000) for level in LEVELS)) for name, s in (
         ("The core alone, as sources", "CORE"), ("The same with the validator", "CHECKED"), ("Tiny: the package for modules from a server", "TINY"), ("Full: the package with all of WebAssembly 3.0", "FULL"))))
     for where, before, numbers, after in sentences(r):
         put(texts, where, re.escape(before) + NUMBERS + re.escape(after), before + numbers + after)

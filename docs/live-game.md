@@ -296,7 +296,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] A server shall check later what a player did? Then your game has to send what it needs: the version of the script, the seed, each call with its time, and each answer. [Run it again on a server](script-host.md#run-it-again-on-a-server).
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
 - [ ] Look through the ticks: [what your app does not have on this day, no download brings later](../unity/settings.md#the-smallest-app).
-- [ ] Read [the rules of the stores](../README.md#the-rules-of-the-stores) and [the day for security](security-check.md).
+- [ ] Read [the rules of the stores](app-stores.md) and [the day for security](security-check.md).
 - [ ] *Tools > WebAssembly > This Version Is Out*, on the day. Then look in git: the folder `apps/` beside your scripts has one with the number of this app, and [what it offers](new-version.md#unity-writes-down-what-each-app-has) stands in it. Each later check of a script or a plugin for old apps rests on it. Raise the number of the project right after.
 - [ ] Nothing to build, only to know: a plugin of a later year [asks what this app has](compiled-plugins.md#one-plugin-for-apps-of-different-ages), and the engine answers by the names of your functions. So from this day on a function keeps its name, its types and its meaning, and something new gets a new name.
 - [ ] Read [what can never be changed](#what-you-cannot-change-later), with the address and the names in front of you.

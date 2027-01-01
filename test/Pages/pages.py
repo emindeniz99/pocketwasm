@@ -129,11 +129,11 @@ if not os.path.isdir("tools/scripts/node_modules/jz"):
 if only in "readme":
     folder = place("readme")
     # The clone that the page asks for is this project.
-    os.symlink(root, os.path.join(folder, re.search(r"git clone \S+/(\S+)", sample("README.md", "git clone"))[1]))
+    os.symlink(root, os.path.join(folder, re.search(r"git clone \S+/(\S+)", sample("docs/README.md", "git clone"))[1]))
     # MSBuild takes the files of a build by the real path for old ones when it builds through the link, and deletes them.
     for one in ("bin", "obj"):
         shutil.rmtree(f"samples/try/{one}", ignore_errors=True)
-    walk("README.md", folder)
+    walk("docs/README.md", folder)
 if only in "net":
     walk("docs/net.md", place("net"))
 if only in "text":
@@ -158,6 +158,11 @@ if only == "own":
 if only in "lower":
     walk("tools/lower/README.md", place("lower"))
 if only in "unity":
+    # The first page has the beginning of this one.
+    lesson = open("unity/first-script.md", encoding="utf-8").read()
+    for start in ('[Guest("shop")]', "shop.log("):
+        others = [line for line in sample("README.md", start).split("\n") if line not in lesson]
+        tell(f"README.md: {start}", f"unity/first-script.md has other lines: {others}" if others else None)
     folder = place("unity/MyGame")
     package = os.path.join(folder, "Packages/com.emindeniz99.pocketwasm")
     r = run(["node", "unity/stage.mjs", package])
