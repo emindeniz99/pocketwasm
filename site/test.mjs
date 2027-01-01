@@ -52,7 +52,10 @@ const weak = page => page.evaluate(() => {
   return [...found].slice(0, 8)
 })
 
-{ // Each page once, on a phone of 360 points and on a computer, light and dark.
+// HALF=1: all pages, and the way from each to each. HALF=2: what one can do on them. Without it both, one after the other.
+const half = process.env.HALF, end = async () => { is('nothing asks another address', !outside.length, outside.join(' ')); is('no errors', !errors.length, errors.join('\n')); await browser.close(); server.close(); console.log(`site${half ? ', half ' + half : ''}: ${right} right, ${wrong} wrong`); process.exit(wrong ? 1 : 0) }
+
+if (half !== '2') { // Each page once, on a phone of 360 points and on a computer, light and dark.
   const all = ['', 'docs/', ...guides.map(g => `docs/${g.slug}/`), '404.html'], small = await open('', { ...phone, viewport: { width: 360, height: 740 } }), large = await open('', { reducedMotion: 'reduce' })
   for (const [i, one] of all.entries()) {
     await small.goto(home + one); await large.goto(home + one)
@@ -66,7 +69,7 @@ const weak = page => page.evaluate(() => {
   await small.context().close(); await large.context().close()
 }
 
-{ // Somebody goes through all tabs, from each page to each other one. The head is the same everywhere: as high, the logo and the words at the same places, and only the mark of the page moves on.
+if (half !== '2') { // Somebody goes through all tabs, from each page to each other one. The head is the same everywhere: as high, the logo and the words at the same places, and only the mark of the page moves on.
   const tabs = { Events: 'events/', Games: 'game/', Code: 'play/', Docs: 'docs/' }, from = ['', ...Object.values(tabs).filter(one => fs.existsSync(path.join(root, one, 'index.html'))), 'docs/scripts/', 'panel/', '404.html'].filter(one => fs.existsSync(path.join(root, one.replace(/\/$|^$/, '/index.html'))))
   const head = page => page.evaluate(() => { const at = e => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(n => Math.round(n * 10) / 10) }, one = s => document.querySelector(s); return { head: at(one('.look-head')), logo: at(one('.look-head .look-name svg')), name: at(one('.look-head .look-name')), tabs: [...document.querySelectorAll('.look-tabs a')].map(a => [a.textContent, a.pathname, ...at(a)]), wide: document.documentElement.clientWidth, light: at(one('.look-light')), back: [one('html'), document.body, one('.look-head'), one('.foot')].map(e => getComputedStyle(e).backgroundColor), edge: document.querySelector('meta[name=theme-color]').content, letters: getComputedStyle(one('.look-tabs')).font, scheme: getComputedStyle(document.documentElement).colorScheme, sky: getComputedStyle(one('.hero, .lost')).backgroundImage } }), here = page => page.evaluate(() => [...document.querySelectorAll('.look-tabs [aria-current]')].map(a => a.textContent).join())
   for (const [what, options] of [['a computer', {}], ['a tablet', { viewport: { width: 768, height: 1024 } }], ['a phone', phone], ['a small phone', { ...phone, viewport: { width: 360, height: 640 } }]]) for (const colorScheme of ['light', 'dark']) {
@@ -94,7 +97,7 @@ const weak = page => page.evaluate(() => {
   const wheel = await open('docs/scripts/'); await wheel.mouse.wheel(0, 900); await wheel.waitForTimeout(300); is('the head stays at the upper edge', await wheel.evaluate(() => scrollY > 500 && document.querySelector('.look-head').getBoundingClientRect().y === 0), 'it went'); await wheel.context().close()
 }
 
-{ // The button for light and dark: one click is light, the next dark, the next as the system has it. Each page after it has the same, from its first picture on, and so has a new visit.
+if (half !== '2') { // The button for light and dark: one click is light, the next dark, the next as the system has it. Each page after it has the same, from its first picture on, and so has a new visit.
   const dark = [11, 23, 48], sky = [191, 227, 255], pages = ['', 'events/', 'game/', 'play/', 'panel/', 'docs/', 'docs/scripts/', '404.html'].filter(one => fs.existsSync(path.join(root, one.replace(/\/$|^$/, '/index.html'))))
   const page = await open('', { colorScheme: 'light', reducedMotion: 'reduce' }), seen = page => page.evaluate(() => { const style = getComputedStyle(document.documentElement); return { ground: style.backgroundColor.match(/\d+/g).map(Number).join(), scheme: style.colorScheme, edge: document.querySelector('meta[name=theme-color]').content, says: document.querySelector('.look-light').getAttribute('aria-label') } }), good = ({ ground, scheme, edge, says }, to, name) => ground === to.join() && edge === `rgb(${to.join(', ')})` && says === 'Light or dark: ' + name && scheme === { 'light': 'light', 'dark': 'dark' }[name]
   const button = page.locator('.look-light'); is('it begins as the system has it', (await seen(page)).says === 'Light or dark: as your system has it', JSON.stringify(await seen(page))); await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(300); is('and follows it', (await seen(page)).ground === dark.join(), JSON.stringify(await seen(page)))
@@ -112,6 +115,8 @@ const weak = page => page.evaluate(() => {
   const again = await page.context().newPage(); await again.goto(home); is('a new visit has what was chosen', (await seen(again)).says === (hasEngine ? 'Light or dark: light' : 'Light or dark: as your system has it'), JSON.stringify(await seen(again))); await page.context().close()
   const bare = await open('', { javaScriptEnabled: false, colorScheme: 'dark' }); is('without JavaScript there is no button, and the system says it', !await bare.isVisible('.look-light') && await bare.evaluate(() => getComputedStyle(document.documentElement).backgroundColor) === `rgb(${dark.join(', ')})`, 'a button'); await bare.context().close()
 }
+
+if (half === '1') await end()
 
 { // The front page on a computer. What a first visit loads, as a server sends it that zips; the game and what comes with it is not in it.
   const got = new Map(), count = page => page.on('response', async r => { const url = r.url(); if (url.startsWith(home) && r.ok()) got.set(url.slice(home.length) || 'index.html', r.request().resourceType()) })
@@ -229,7 +234,6 @@ if (hasGame) { // The home screen of a phone: one quiet line says how, and each 
   const small = await open('docs/scripts/', phone); await small.tap('.ways > button'); await small.waitForSelector('.side >> text="If you plan events"'); is('a phone: the menu opens', await small.isVisible('.side >> text="If you plan events"'), 'no'); await small.tap('.shut button'); is('and closes', !await small.isVisible('.side'), 'it is there'); await small.tap('.ways summary'); is('what is on the page', await small.isVisible('.ways .dropdown a >> nth=1'), 'no'); await small.context().close()
   const text = await (await fetch(home + 'docs/scripts.md')).text(); is('a guide as plain Markdown', text.startsWith('# Scripts as text') && text.includes('```csharp'), text.slice(0, 200))
 }
-is('nothing asks another address', !outside.length, outside.join(' ')); is('no errors', !errors.length, errors.join('\n'))
 
 if (pictures) { // Of the front page, a guide and the three pages beside it.
   fs.mkdirSync(pictures, { recursive: true })
@@ -240,5 +244,4 @@ if (pictures) { // Of the front page, a guide and the three pages beside it.
     await p.waitForTimeout(2500); await p.screenshot({ path: path.join(pictures, `${what}-${name}${schemes.length > 1 ? '-' + colorScheme : ''}.png`), fullPage: what === 'front' }); await p.context().close()
   }
 }
-await browser.close(); server.close()
-console.log(`site: ${right} right, ${wrong} wrong`); process.exit(wrong ? 1 : 0)
+await end()
