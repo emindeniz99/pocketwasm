@@ -2,17 +2,19 @@
 using System;
 using System.IO;
 using System.Linq;
+using UnityEditor;
 using UnityEditor.AssetImporters;
-using UnityEditor.PackageManager;
 using UnityEngine;
+using PackageInfo = UnityEditor.PackageManager.PackageInfo;
 
 namespace PocketWasm.Editor
 {
     /// <summary>
     /// A script in TypeScript, shop.ts, is a text in Unity as shop.js.txt is, and the text is JavaScript: pull it onto a field for a TextAsset. Its types are gone, and each line stays where it is.
+    /// Another package can import .ts as well. Unity rejects both when two of them want the same end, so this one only offers itself, and <see cref="WasmTypeScriptFiles"/> chooses it where nobody else does.
     /// Nobody checks the types here. An editor for code does, with the files that <see cref="WasmGuests"/> writes. Those, game.d.ts, stay as they are.
     /// </summary>
-    [ScriptedImporter(1, "ts")]
+    [ScriptedImporter(1, new string[0], new[] { "ts" })]
     public sealed class WasmTypeScript : ScriptedImporter
     {
         static TypeScript types;
@@ -64,6 +66,63 @@ namespace PocketWasm.Editor
                     )
                 )
                 + "\"";
+        }
+    }
+
+    /// <summary>Chooses <see cref="WasmTypeScript"/> for a .ts file of the project that no importer takes. The choice stands in the .meta of the file. What somebody chose in the Inspector stays, and so does the importer of another package.</summary>
+    sealed class WasmTypeScriptFiles : AssetPostprocessor
+    {
+        // Files that were there before this package or its tick: Unity says nothing of them. Once in each start of the editor.
+        [InitializeOnLoadMethod]
+        static void Started()
+        {
+            const string key = "WebAssembly: looked for .ts";
+            if (AssetDatabase.IsAssetImportWorkerProcess() || SessionState.GetBool(key, false))
+                return;
+            SessionState.SetBool(key, true);
+            EditorApplication.delayCall += () => Choose(AssetDatabase.GetAllAssetPaths());
+        }
+
+        static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
+        {
+            Choose(imported.Concat(moved).Distinct().ToArray());
+            // It was shop.ts and is shop.js.txt now.
+            foreach (string one in moved)
+                if (!IsTypeScript(one) && AssetDatabase.GetImporterOverride(one) == typeof(WasmTypeScript))
+                    AssetDatabase.ClearImporterOverride(one);
+        }
+
+        static void Choose(string[] all)
+        {
+            string[] mine = all.Where(Wants).ToArray();
+            if (mine.Length == 0)
+                return;
+            // All of a folder in one import.
+            AssetDatabase.StartAssetEditing();
+            try
+            {
+                foreach (string one in mine)
+                    AssetDatabase.SetImporterOverride<WasmTypeScript>(one);
+            }
+            finally
+            {
+                AssetDatabase.StopAssetEditing();
+            }
+        }
+
+        static bool IsTypeScript(string path)
+        {
+            return path.EndsWith(".ts", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>Whether it is a file for this importer that does not know it yet: Unity imports it once more then.</summary>
+        internal static bool Wants(string path)
+        {
+            return IsTypeScript(path)
+                && path.StartsWith("Assets/", StringComparison.Ordinal)
+                && !AssetDatabase.IsValidFolder(path)
+                && AssetDatabase.GetImporterOverride(path) == null
+                && AssetDatabase.GetDefaultImporter(path) == null;
         }
     }
 }

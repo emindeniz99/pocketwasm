@@ -3335,6 +3335,30 @@ static class Program
         // Types alone stay as they are, and are no mistake.
         File.WriteAllText("Assets/game.d.ts", "declare enum Kind { sword }\ndeclare const game: { gold: number }");
         Is("types alone", ((TextAsset)Import("Assets/game.d.ts")).text + Lines(), File.ReadAllText("Assets/game.d.ts"));
+        // Who imports it: this package only where nobody else does.
+        string chosen(string path)
+        {
+            System.Type one = AssetDatabase.GetImporterOverride(path);
+            return (one == null ? "nobody" : one.Name) + " " + AssetDatabase.Chosen;
+        }
+        AssetDatabase.Chosen = 0;
+        AssetPostprocessor.Changed("Assets/shop.ts", "Assets/kinds.ts", "Assets/shop.js.txt", "Packages/other/a.ts");
+        Is("a new file", chosen("Assets/shop.ts"), "WasmTypeScript 2");
+        Is("one of a package", chosen("Packages/other/a.ts"), "nobody 2");
+        AssetPostprocessor.Changed("Assets/shop.ts");
+        Is("once", chosen("Assets/shop.ts"), "WasmTypeScript 2");
+        AssetDatabase.Overrides["Assets/shop.js.txt"] = typeof(WasmTypeScript);
+        AssetPostprocessor.Moved("Assets/shop.js.txt");
+        Is("no longer one", chosen("Assets/shop.js.txt"), "nobody 2");
+        AssetDatabase.Overrides.Clear();
+        AssetDatabase.Defaults[".ts"] = typeof(string);
+        AssetPostprocessor.Changed("Assets/shop.ts");
+        Is("another package has them", chosen("Assets/shop.ts"), "nobody 2");
+        AssetDatabase.Defaults.Clear();
+        Directory.CreateDirectory("Assets/folder.ts");
+        AssetPostprocessor.Changed("Assets/folder.ts");
+        Is("a folder", chosen("Assets/folder.ts"), "nobody 2");
+        Directory.Delete("Assets/folder.ts");
     }
 
     static string Failure(Action run)

@@ -2319,6 +2319,53 @@ namespace UnityEditor
         }
 #endif
 
+        // Who imports a file: what its .meta says, and by its end.
+        public static readonly Dictionary<string, Type> Overrides = new Dictionary<string, Type>(),
+            Defaults = new Dictionary<string, Type>();
+        public static int Chosen;
+
+        public static Type GetImporterOverride(string path)
+        {
+            return Overrides.TryGetValue(path, out Type one) ? one : null;
+        }
+
+        public static Type GetDefaultImporter(string path)
+        {
+            return Defaults.TryGetValue(Path.GetExtension(path), out Type one) ? one : null;
+        }
+
+        // Unity imports the file again, and says so.
+        public static void SetImporterOverride<T>(string path)
+            where T : AssetImporters.ScriptedImporter
+        {
+            Chosen++;
+            Overrides[path] = typeof(T);
+            AssetPostprocessor.Changed(path);
+        }
+
+        public static void ClearImporterOverride(string path)
+        {
+            Overrides.Remove(path);
+            AssetPostprocessor.Changed(path);
+        }
+
+        public static void StartAssetEditing() { }
+
+        public static void StopAssetEditing() { }
+
+        public static bool IsValidFolder(string path)
+        {
+            return Directory.Exists(path);
+        }
+
+        public static string[] GetAllAssetPaths()
+        {
+            return Directory
+                .GetFiles("Assets", "*", SearchOption.AllDirectories)
+                .Select(f => f.Replace('\\', '/'))
+                .ToArray();
+        }
+
         // One of the processes that only import.
         public static bool IsWorker;
 
@@ -2345,13 +2392,23 @@ namespace UnityEditor
         /// <summary>As Unity says it after an import, to each class that extends this one.</summary>
         public static void Changed(params string[] imported)
         {
+            Say(imported, new string[0]);
+        }
+
+        public static void Moved(string to)
+        {
+            Say(new[] { to }, new[] { to });
+        }
+
+        static void Say(string[] imported, string[] moved)
+        {
             foreach (Type one in typeof(AssetPostprocessor).Assembly.GetTypes())
                 if (one.IsSubclassOf(typeof(AssetPostprocessor)))
                     one.GetMethod(
                             "OnPostprocessAllAssets",
                             System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic
                         )
-                        .Invoke(null, new object[] { imported, new string[0], new string[0], new string[0] });
+                        .Invoke(null, new object[] { imported, new string[0], moved, moved });
         }
     }
 
@@ -2557,6 +2614,8 @@ namespace UnityEditor.AssetImporters
     public class ScriptedImporterAttribute : Attribute
     {
         public ScriptedImporterAttribute(int version, string ext) { }
+
+        public ScriptedImporterAttribute(int version, string[] exts, string[] overrideExts) { }
     }
 
     public abstract class ScriptedImporter
