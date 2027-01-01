@@ -19,7 +19,7 @@ namespace PocketWasm.Samples
     {
         const int MostWindows = 20,
             MostRows = 200,
-            MostEvents = 100; // in a frame
+            MostEvents = 100; // that wait for the script
 
         // One object of a prefab, with what Unity has on it.
         sealed class Part
@@ -537,9 +537,10 @@ namespace PocketWasm.Samples
                 );
         }
 
-        /// <summary>In each frame, before scripts.Update: things move, downloads go on, and the script hears what the player did. An error of its onWindow comes out of here as a ScriptError, and the next call has the rest.</summary>
+        /// <summary>In each frame, before scripts.Update: things move, downloads go on, and the script hears what the player did. All that it hears in a frame shares the steps of one call, for a script can make events itself. The rest comes in the next frame, and so does what stands behind an error of its onWindow, which comes out of here as a ScriptError.</summary>
+        /// <param name="store">That of the engine in which the scripts run.</param>
         [GuestHidden]
-        public void Frame(ScriptHost scripts, float seconds)
+        public void Frame(ScriptHost scripts, Store store, float seconds)
         {
             Watch(seconds);
             Move(seconds);
@@ -547,7 +548,8 @@ namespace PocketWasm.Samples
             for (int i = shown.Count - 1; i >= 0; i--)
                 if (shown[i].Parts.Root == null)
                     CloseByPlayer(shown[i].Id);
-            for (int count = told.Count; count > 0 && told.Count > 0; count--)
+            long spent = 0;
+            for (int count = told.Count; count > 0 && told.Count > 0 && spent < store.MaxSteps; count--)
             {
                 Told one = told[0];
                 told.RemoveAt(0);
@@ -561,6 +563,8 @@ namespace PocketWasm.Samples
                     if (one.Part != "opened" && one.Part != "closed" || !e.Message.Contains("no function onWindow"))
                         throw;
                 }
+                // Each call begins with all of its steps.
+                spent += store.MaxSteps - store.Fuel;
             }
         }
 

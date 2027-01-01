@@ -87,7 +87,7 @@ namespace PocketWasm.Samples
                 return;
             if (IsBack())
                 Windows.Back();
-            Try(() => Windows.Frame(scripts, Time.unscaledDeltaTime));
+            Try(() => Windows.Frame(scripts, engine.Instance.Store, Time.unscaledDeltaTime));
             Try(() => scripts?.Update());
         }
 

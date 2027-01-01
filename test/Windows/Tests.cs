@@ -210,6 +210,7 @@ static class Program
                 Mistakes,
                 Rows,
                 Events,
+                ManyEvents,
                 Order,
                 Destroyed,
                 Ends,
@@ -674,6 +675,41 @@ windows.show(w, 'list/0', false)
             Frames(1);
             Is("and it closes", Open() + "; " + Lines(), "; ");
         }
+    }
+
+    // A script makes events itself: each window that it opens is one. A hundred calls of onWindow, each just below the limit of a call, held a frame for four seconds here.
+    static void ManyEvents()
+    {
+        New(
+            "let heard = ''\nfunction onWindow(w, part) { heard += w + part[0] + ' '; for (let i = 0; i < 100000; i++); }\nfor (let i = 0; i < 12; i++) windows.open('w', true)",
+            "quickjs.wasm",
+            Prefab("w", "button")
+        );
+        Press("w/button");
+        Store store = sample.gameObject.GetComponent<WasmBehaviour>().Instance.Store;
+        string heard() => Host().Run("heard") + "";
+        string before = heard();
+        int frames = 0,
+            most = 0;
+        for (; frames < 40 && !heard().Contains('b'); frames++)
+        {
+            int count = heard().Split(' ').Length;
+            Frames(1);
+            most = Math.Max(most, heard().Split(' ').Length - count);
+        }
+        Host().Call("onWindow", 0, "x");
+        long one = store.MaxSteps - store.Fuel;
+        Is(
+            "the events of a frame share the steps of one call, " + one + " for each",
+            most <= store.MaxSteps / one + 1 && frames > 1,
+            true
+        );
+        Is(
+            "the others come later, in their order",
+            heard(),
+            string.Concat(Enumerable.Range(1, 12).Select(i => i + "o ")) + "1b 0x "
+        );
+        Is("and no error", Lines(), "");
     }
 
     // Windows wait for their turn, or lie over each other.
