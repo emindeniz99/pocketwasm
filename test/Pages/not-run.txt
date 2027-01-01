@@ -8,6 +8,7 @@ docs/atomics.md | var store = new Store(); | test/Threads/run.sh runs a program 
 docs/browser.md | public sealed class Enemies | needs a browser: test/Page/run.sh takes it from the page and plays it with both engines
 docs/components.md | UnityHttp net = | unity/Trial/check.sh plays UnityHttp, and test/il2cpp.sh compiles it
 docs/doors.md | __attribute__((import_module("app"), import_name("tomorrow"))) | test/Later/files/tomorrow.wat asks an app of today the same
+docs/doors.md | __attribute__((import_module("game"), import_name("HAS-gift"))) | test/Later/files/asks.wat asks an app of today the same. Compiled and run by hand on 2027-01-01
 docs/doors.md | __attribute__((export_name("app_event"))) | unity/Check/make.sh has a module with this function, and Program.cs says each number to it
 docs/doors.md | #[no_mangle] pub extern "C" fn app_event | the same in Rust
 docs/doors.md | behaviour.Place += | one line of a script: test/Later/run.sh sends the same text to tools/lower
@@ -104,6 +105,7 @@ docs/live-game.md | node samples/live-game/publish.mjs LIVE shop 6 LIVE/shop.4.w
 docs/live-game.md | node tools/scripts/reports.mjs | the same test reads its reports with it
 docs/live-game.md | 41 times: shop | an example of what it says; tools/scripts/mcp/test.mjs looks at the form
 docs/live-game.md | shop 6: 1 percent. An app without | what publish.mjs prints; samples/live-game/test/Tests.cs compares such lines
+docs/live-game.md | shop 6 asks before it uses | the same. Printed by hand on 2027-01-01
 docs/live-game.md | shop 6: 100 percent, only for phones | the same
 docs/sql.md | using System; | test/Sql/run.sh takes the class from the page and plays it
 docs/sql.md | const heroes = JSON.parse( | the same
