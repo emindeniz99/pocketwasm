@@ -14,6 +14,10 @@ if [ -z "${FILL:-}" ]; then
   mkdir "$out/again"; echo "from other import *" > "$out/again/__builtins__.pyi"; for _ in 1 2; do dotnet "$out/program/guests.dll" files "$out/again"; done
   [ "$(grep -c '^from' "$out/again/__builtins__.pyi")" = 3 ] || { echo "WRONG the names that all files of Python know"; cat "$out/again/__builtins__.pyi"; exit 1; }
   diff -r "$here/expected" "$out/files" || { echo "WRONG the files for guests are others than in $here/expected"; exit 1; }
+  # Comments that look like C# stay texts, also in a game for players, where GUEST_FILES is not there.
+  for one in "" GUEST_FILES; do dotnet build "$here/texts" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=$one" -o "$out/texts/bin$one" > "$out/build.txt" || { echo "WRONG a comment gets out of its text ${one:-in a game for players}"; grep -m 10 error "$out/build.txt" | sort -u; exit 1; }; done
+  mkdir "$out/texts/files"; dotnet "$out/texts/binGUEST_FILES/texts.dll" "$out/texts/files"
+  for one in d.ts d.lua pyi wit kt scripts.txt; do grep -q '#error it got out' "$out/texts/files/game.$one" && [ "$(grep -c '#endif' "$out/texts/files/game.$one")" = 2 ] || { echo "WRONG the comments in game.$one"; cat "$out/texts/files/game.$one"; exit 1; }; done
   # What it says of types and members that no guest can have.
   dotnet build "$here/wrong" -c Release -v q -nologo -clp:NoSummary -o "$out/wrong" | sed -nE 's/.*(error|warning) (GUEST[0-9]+: .*) \[.*/\2/p' | LC_ALL=C sort -u > "$out/wrong.txt" || true
   [ -z "${UPDATE:-}" ] || cp "$out/wrong.txt" "$here/wrong/expected.txt"

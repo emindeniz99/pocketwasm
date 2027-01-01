@@ -51,13 +51,13 @@ namespace PocketWasm.Guests.Generator
                 )
                 {
                     r.Append("            \"" + name + "\",\n");
-                    r.Append("            @\"" + what.Replace("\"", "\"\"") + "\",\n");
+                    r.Append("            " + Writer.Quote(what) + ",\n");
                 }
             }
             if (roots.Any())
             {
                 r.Append("            \"__builtins__.pyi\",\n");
-                r.Append("            @\"" + ScriptTypes.Builtins(roots.Select(c => c.Root)) + "\",\n");
+                r.Append("            " + Writer.Quote(ScriptTypes.Builtins(roots.Select(c => c.Root))) + ",\n");
             }
             // A whole name says that somebody else has the file.
             foreach (Class c in offered.Where(c => c.Root != null))
@@ -65,12 +65,12 @@ namespace PocketWasm.Guests.Generator
                 text = new StringBuilder();
                 Wit(c);
                 r.Append("            \"" + c.Root + ".wit\",\n");
-                r.Append("            @\"" + text.ToString().Replace("\"", "\"\"") + "\",\n");
+                r.Append("            " + Writer.Quote(text.ToString()) + ",\n");
                 r.Append("            \"" + c.Root + ".kt\",\n");
-                r.Append("            @\"" + new Kotlin(reach).Write(c).Replace("\"", "\"\"") + "\",\n");
+                r.Append("            " + Writer.Quote(new Kotlin(reach).Write(c)) + ",\n");
             }
             r.Append("            \"guest.kt\",\n");
-            r.Append("            @\"" + Kotlin.Shared.Replace("\"", "\"\"") + "\",\n");
+            r.Append("            " + Writer.Quote(Kotlin.Shared) + ",\n");
             r.Append("        };\n\n        public static void Write(string folder)\n        {\n");
             r.Append("            for (int i = 0; i < All.Length; i += 2)\n            {\n");
             r.Append(
