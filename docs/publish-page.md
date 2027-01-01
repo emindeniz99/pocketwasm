@@ -27,7 +27,7 @@ The page links to [games](../unity/script-games.md) and to [an event demo](../to
 **GitHub builds it,** with the workflow [games.yml](../.github/workflows/games.yml):
 
 1. Once: *Settings > Environments*, make one with the name `unity`, and let only `main` use it. It needs three secrets of one Unity account, all of the same: `UNITY_LICENSE`, the text of the file `Unity_lic.ulf`, which is in `/Library/Application Support/Unity` on a Mac, `UNITY_EMAIL` and `UNITY_PASSWORD`. A free Personal licence will do. An account that logs in with Google or Apple needs a password of its own first.
-2. *Actions > games > Run workflow*, on `main`, when `check` is green there. At its end the new file lies in the release, and the page of the run has the line for `tools/page/games.sum`.
+2. *Actions > games > Run workflow*, on `main`, when `check` is green there. It takes some 12 minutes. At its end the new file lies in the release, and the page of the run has the line for `tools/page/games.sum`.
 3. Commit that line. The workflow *page* takes no other file, and it plays the build before it publishes.
 4. Publish as above.
 
