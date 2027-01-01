@@ -4,7 +4,7 @@
 
 **[Change the rule yourself](https://emindeniz99.github.io/pocketwasm/)** · [Write a script in your browser](https://emindeniz99.github.io/pocketwasm/play/) · [Your first script in Unity](unity/first-script.md)
 
-![You change the price or the rule, your server sends a small script, and the game shows it](docs/pictures/first-screen.webp)
+![You change the price or the rule, your server sends a small script, and the game shows it](docs/pictures/first-screen.avif)
 
 - **A mistake stays small.** A script sees the functions that you give it, and nothing else. An endless loop stops, after 12 ms in our sample, and the game goes on.
 - **It is small.** The core adds 67 to 73 KB to the download of your game. [What each part adds](docs/README.md#what-it-runs-and-what-each-part-adds)
