@@ -40,7 +40,7 @@ The other example events were read for the same mistake. The templates, `offer.t
 - **The large door let a struct with a text into `where T : unmanaged`,** whose method may take its address. The mark that tells `unmanaged` from `struct` is there on .NET. A program of Unity's il2cpp does not show it, so the first repair did nothing there. The door now refuses a struct that holds a reference for both.
 - **A window file from a server** can carry each component that the app has, with values of its own, and Unity wakes them all. Files stay without a signature, and [the page](../../unity/windows.md#send-a-window-later) says now that such a file is as trusted as the code of the app.
 - **A state of an engine that a limit has stopped** is taken as a good one later. Of 28 such states 6 failed every script at each start. [The page](../script-host.md#save-the-start) says not to save it without `Checkpoint()`. The engine could say it by itself, which would need new engine files.
-- **The code of *Live Link* lay in a build for players** when somebody forgot the component in a scene. Such a build warns now, and leaves address and code out. This is compiled with the assemblies of Unity's editor and played on the stand-in; no real build was made.
+- **The code of *Live Link* lay in a build for players** when somebody forgot the component in a scene. The editor warns at each Play now while a code is filled in, and [the page](../../unity/script-games.md#change-a-game-while-it-plays) says what the code opens. A check in the build itself was written and taken out again: the package does not touch [how a game is built](../decisions.md).
 
 ## What he found right
 

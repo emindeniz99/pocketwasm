@@ -3919,31 +3919,19 @@ static class Program
             );
 #endif
         }
-#if UNITY_EDITOR
-        // The address and the code of a developer do not go to players.
-        Scene.Clear();
-        var root = new GameObject();
-        var below = new GameObject();
-        below.transform.SetParent(root.transform, false);
-        below.SetActive(false);
-        var scene = new UnityEngine.SceneManagement.Scene { Roots = new[] { root } };
-        string built(UnityEditor.Build.Reporting.BuildReport report)
+#if UNITY_EDITOR && WASM_GUESTS && !WASM_NO_GUEST_SCRIPTS
+        // A code in the scene goes to players with the next release.
+        foreach (string code in new[] { "", "123456789012" })
         {
-            LiveLink link = below.GetComponent<LiveLink>() ?? below.AddComponent<LiveLink>();
-            link.Address = "http://192.168.1.20:8123";
-            link.Code = "123456789012";
-            new LiveLinkInRelease().OnProcessScene(scene, report);
-            return link.Address + " " + link.Code + Lines();
+            Scene.Clear();
+            new GameObject().AddComponent<LiveLink>().Code = code;
+            Frames(1);
+            Is(
+                "Live Link warns of a code in the scene",
+                Lines().Contains("The Code of Live Link stands in the scene"),
+                code.Length > 0
+            );
         }
-        var made = new UnityEditor.Build.Reporting.BuildReport();
-        Is(
-            "a build for players",
-            built(made),
-            " Warning: Live Link does nothing in a build for players, so this one has no Address and no Code of it: take the component out of the scene"
-        );
-        made.summary.options = UnityEditor.BuildOptions.Development;
-        Is("a build for developers has both", built(made), "http://192.168.1.20:8123 123456789012");
-        Is("and so has Play in the editor", built(null), "http://192.168.1.20:8123 123456789012");
 #endif
     }
 

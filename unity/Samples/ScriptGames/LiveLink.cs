@@ -19,7 +19,7 @@ namespace PocketWasm.Samples.Games
         public string Address = "http://127.0.0.1:8123";
 
         [Tooltip(
-            "The code that tools/live prints. Empty in the editor: that of this computer. A build for players does not get it"
+            "The code that tools/live prints. Empty in the editor: that of this computer. Take it out before a release"
         )]
         public string Code = "";
 
@@ -50,6 +50,12 @@ namespace PocketWasm.Samples.Games
         {
             game = GetComponent<ScriptGames>();
 #if UNITY_EDITOR
+            // Here, and not in the build of the app: this package does not touch how Unity builds a game.
+            if (Code.Length > 0)
+                Debug.LogWarning(
+                    "The Code of Live Link stands in the scene, so each build has it, a release too: empty it, or take Live Link out, before the release. For a development build on a phone this is no mistake.",
+                    this
+                );
             // Where tools/live keeps it.
             string file = System.IO.Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -180,33 +186,4 @@ namespace PocketWasm.Samples.Games
         }
 #endif
     }
-
-#if UNITY_EDITOR
-    // Live Link does nothing in a build for players, and its code would lie there for everybody to read. Unity gives the scenes of the build, and those of the project stay as they are.
-    sealed class LiveLinkInRelease : UnityEditor.Build.IProcessSceneWithReport
-    {
-        public int callbackOrder
-        {
-            get { return 0; }
-        }
-
-        public void OnProcessScene(
-            UnityEngine.SceneManagement.Scene scene,
-            UnityEditor.Build.Reporting.BuildReport report
-        )
-        {
-            // Without a report somebody pressed Play.
-            if (report == null || (report.summary.options & UnityEditor.BuildOptions.Development) != 0)
-                return;
-            foreach (GameObject root in scene.GetRootGameObjects())
-            foreach (LiveLink one in root.GetComponentsInChildren<LiveLink>(true))
-            {
-                one.Address = one.Code = "";
-                Debug.LogWarning(
-                    "Live Link does nothing in a build for players, so this one has no Address and no Code of it: take the component out of the scene"
-                );
-            }
-        }
-    }
-#endif
 }
