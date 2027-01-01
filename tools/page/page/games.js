@@ -1,5 +1,6 @@
 // Beside the games of the sample Script Games: the editor of this page in the place of the plain field, the current texts of the games with one in TypeScript, and a script that somebody shares by its address. It changes scriptPage of WebPage~/index.html, and runs before the games are there.
 import { fromAddress, share } from './address.js'
+import { fills, home, isApp } from './full.js'
 import { writer } from './writer.js'
 
 const page = window.scriptPage, beside = (file) => new URL(file, import.meta.url).href, make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
@@ -7,13 +8,17 @@ const language = (name) => /\.(js|ts|lua)$/.exec(name)?.[1] ?? 'js'
 // What build.mjs put into the page: { texts, made }, the texts of the games by their names, and for each one in TypeScript what an engine runs, so that the first look at it needs no compiler. A page without it has the texts of its build.
 const kit = JSON.parse(document.getElementById('texts')?.textContent ?? '{"texts":{},"made":{}}')
 
-const inside = make('div', { className: 'writer' }), said = make('span', { className: 'quiet', role: 'status' }), share_ = make('button', { type: 'button', textContent: 'Share' }), start = make('button', { type: 'button', textContent: 'Play it' }), shared = make('div', { className: 'shared', hidden: true }, make('span', { textContent: 'Somebody shared this script. Read it, then' }), start)
+const inside = make('div', { className: 'writer' }), said = make('span', { className: 'quiet', role: 'status' }), share_ = make('button', { type: 'button', className: 'btn line slim', textContent: 'Share' }), start = make('button', { type: 'button', className: 'btn slim', textContent: 'Play it' }), shared = make('div', { className: 'shared', hidden: true }, make('span', { textContent: 'Somebody shared this script. Read it, then' }), start)
 const script = writer(inside, { label: 'The script of the game', types: { ts: [beside('stage.d.ts'), beside('world.d.ts'), beside('state.d.ts')], lua: [beside('stage.d.lua'), beside('world.d.lua'), beside('state.d.lua')] }, changed: () => { said.textContent = ''; page.changed() } })
 const paper = document.getElementById('paper')
-paper.classList.add('better')
-// Above the game too, for on a phone the script stands below it.
-document.querySelector('header').append(shared)
-paper.replaceChildren(inside, make('div', { className: 'foot' }, share_, said, script.choice))
+// Above all else, for on a phone the script stands below the game.
+document.querySelector('.who').before(shared)
+paper.replaceChildren(inside, make('div', { className: 'bar' }, script.choice)); document.querySelector('.under').append(share_, said)
+
+// The whole screen, and the home screen of a phone: each game has a manifest of its own, for it begins with the game that was open then, ?game=NAME.
+const view = fills(document.getElementById('screen'), document.querySelector('.says'), document.getElementById('message')), manifest = document.querySelector('link[rel=manifest]'), wanted = new URLSearchParams(location.search).get('game')
+home(document.querySelector('.tool'))
+if (isApp) view.whole()
 
 // The game whose script came from somebody else and waits for the button. The game's own one plays until then.
 let game, held = null
@@ -31,12 +36,13 @@ async function made(text, name) {
 Object.assign(page, {
   read: () => script.text,
   write(text) { script.text = text },
-  begin(text, name) { game = name; hold(held); script.open(text, language(name)) },
+  begin(text, name) { game = name; if (manifest) manifest.href = `app/${name}.webmanifest`; hold(held); script.open(text, language(name)) },
   mark(line, column, text) { script.mark(line ? [{ line, column: column || script.first(line), level: 'error', text }] : []) },
   show(line, length) { script.at = { line, column: 1, length }; if (matchMedia('(pointer: fine)').matches) script.focus() },
   async games(built) {
     const all = { ...kit.texts, ...built, ...kit.texts }
     Object.assign(page.own, all)
+    if (Object.hasOwn(all, wanted)) page.first = wanted
     if (await take()) page.first = held
     return all
   },

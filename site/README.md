@@ -31,18 +31,21 @@ An address of before, `/#js=...`, goes to `/play/` with its script.
 | | |
 |---|---|
 | `public/look/look.css` | all colours, typefaces, corners and shadows, as variables. All pages have this file, also those of `tools/page` |
-| `public/look/head.css` | the head of the pages beside the guides |
+| `public/look/head.css` | what all pages have: the head, the sky and the hill, the foot, the slider, a game on the whole screen |
+| `public/look/page.css` | buttons, fields, code, the white card and the phone, for the front page and the pages of `tools/page` |
+| `public/look/light.js` | light or dark, before the first picture of a page, and the button for it. The browser remembers it |
+| `src/head.mjs`, `src/band.mjs` | write the head, the sky, the hill and the foot for all pages, the guides and those of `tools/page` too. A new tab is one word there |
 | `src/art.mjs` | all drawings, the logo and the mascot. Nothing else draws one |
 | `src/front.css` | where things stand on the front page, and on the page for a wrong address |
 | `src/docs` | Starlight in these colours |
-| `public/pictures`, `logo`, `../docs/pictures` | pictures of the running demos, the logo as files, the two pictures of the README. `pictures.mjs` makes all that show the script of the front page |
+| `public/pictures`, `logo`, `../docs/pictures` | pictures of the running demos, the logo as files, the two pictures of the README. `pictures.mjs` makes all that show the script of the front page, and `film.mjs` the film of the arena |
 
 [DESIGN.md](DESIGN.md) says what each colour means, when the cube moves, and what not to do.
 
 **The front page only puts parts together.** What moves is in `src/parts`, and finds its place by names such as `data-live="pull"`, so another page can hold the same parts:
 
 - `live.js`: a form that changes a script, and the running game of the event demo, in a frame, that gets this script letter for letter. Before the game is there, pictures of it follow the form. On a computer the game loads when all else is there. On a phone, on a slow or saving connection, and for somebody who wants no motion it waits for a button.
-- `film.js`: a picture that moves while somebody sees it, and has a button that stops it.
+- `film.js`: a film without sound that runs while somebody sees it, and has a button that stops it. It is H.264, and VP9 for a browser without that. No animated AVIF: it stood still and black on an iPhone.
 - `try.js`: a script in the real engine, which loads when somebody presses *Run*, and on a server when the site was built with `--server`.
 
 **Numbers and code on the front page come from the repository.** `src/words.mjs` looks for them in the README, in the guides and in the samples. When a sentence there is gone, the build stops and says which.
@@ -51,7 +54,7 @@ An address of before, `/#js=...`, goes to `/play/` with its script.
 
 - `site/check.sh`: the list of guides, all links and anchors, the numbers. Ten seconds and no browser. It is a part of `test/check.sh pages`.
 - `node site/links.mjs out/site`: the same for a whole folder.
-- `node site/test.mjs out/site`: the folder in Chromium with [Playwright](https://playwright.dev): each page on a phone and a computer, light and dark, how strong the letters are, the game and its form, the script, old addresses, the search, the page without JavaScript, and how much a first visit loads. A second folder behind it gets pictures.
+- `node site/test.mjs out/site`: the folder in Chromium with [Playwright](https://playwright.dev): each page on a phone and a computer, light and dark, how strong the letters are, the way from each page through all tabs, with the same head at the same place everywhere, the button for light and dark, the game and its form, the game on the whole screen and on its side, what a phone needs for its home screen, the script, old addresses, the search, the page without JavaScript, and how much a first visit loads. A second folder behind it gets pictures.
 
 ## Another place
 

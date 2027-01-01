@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Games · PocketWasm</title>
+<link rel="stylesheet" href="../7-the-mix/tokens.css"><link rel="stylesheet" href="../7-the-mix/site.css"><link rel="stylesheet" href="inner.css"></head><body><svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <!-- The logo: the square of WebAssembly with its round notch is a pocket, and one gold cube drops in. -->
+  <symbol id="logo" viewBox="0 0 64 64">
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+    <rect fill="var(--square,#ffc42e)" x="21.5" y="5.5" width="21" height="21" rx="4.2" transform="rotate(-12 32 16)"/>
+  </symbol>
+  <!-- The pocket alone: a stop on the way of a change. The cube is put in by the page. -->
+  <symbol id="pocket" viewBox="0 0 64 64">
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+  </symbol>
+  <!-- The mascot: the same pocket, and a larger cube sits in it and looks out. Only in a few places, never as the sign. -->
+  <symbol id="mascot" viewBox="0 0 64 64">
+    <g transform="translate(0 5) rotate(-10 32 18)">
+      <rect fill="var(--square,#ffc42e)" x="18" y="2" width="28" height="29" rx="6"/>
+      <rect fill="#12261e" x="23.4" y="10" width="6.8" height="10.6" rx="3.4"/><rect fill="#12261e" x="33.8" y="10" width="6.8" height="10.6" rx="3.4"/><circle fill="#fff" cx="28.1" cy="13.1" r="1.5"/><circle fill="#fff" cx="38.5" cy="13.1" r="1.5"/>
+    </g>
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+  </symbol>
+  <!-- The scene: two hills, a cloud, the sun. Flat, round, in the hand of the logo. They stretch with the page. -->
+  <symbol id="hills" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <path fill="var(--hill-far)" d="M0 120C240 40 470 30 720 86s520 40 720-46v280H0z"/>
+    <path fill="var(--hill)" d="M0 196c260-84 520-66 760-22s470 34 680-40v186H0z"/>
+  </symbol>
+  <symbol id="cloud" viewBox="0 0 120 48"><path fill="var(--cloud)" d="M20 48a20 20 0 0 1 4-39.6A26 26 0 0 1 72 12a18 18 0 0 1 28 36z"/></symbol>
+  <symbol id="square" viewBox="0 0 24 24"><rect fill="currentColor" x="2" y="2" width="20" height="20" rx="4.5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="yes" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="no" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="m7 7 10 10M17 7 7 17"/></symbol>
+</svg>
+
+<header class="head"><div class="wrap">
+  <a class="brand" href="index.html" aria-label="PocketWasm, home"><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</a>
+  <nav class="tabs" aria-label="Pages"><a href="events.html">Events</a><a href="games.html" aria-current="page">Games</a><a href="write.html">Write</a><a href="guide.html">Docs</a><a href="https://github.com/emindeniz99/pocketwasm">GitHub</a></nav>
+</div></header>
+<main id="main"><section class="hero inner" style="--sun-x:70%">
+  <span class="sun" aria-hidden="true"></span><svg class="cloud a" aria-hidden="true"><use href="#cloud"/></svg><svg class="cloud b" aria-hidden="true"><use href="#cloud"/></svg>
+  <div class="wrap"><p class="kicker"><svg class="i" aria-hidden="true"><use href="#square"/></svg>If you make games</p><h1>Change a number, and the game changes while you play.</h1><p class="lead">Each of these five games is one script. Your gold, the monsters and the hero stay when you change a line.</p>
+    <div class="tool"><div class="top"><div class="chips"><b class="mono">arena.js</b><span class="mono">arena.ts</span><span class="mono">board.lua</span><span class="mono">quiz.js</span><span class="mono">towers.js</span><span class="mono">weather.lua</span></div><span class="small">5 fps of script, 1.91 ms of a frame</span></div>
+<div class="cols gm">
+  <div class="c1"><div class="edit"><div class="bar"><span>arena.js, as the game has it now</span><span>It was 2.5 a moment ago</span></div><pre><span class="no">1</span><span><span class="c">// Arena: monsters come, the hero shoots by himself,</span></span><span class="no">2</span><span><span class="c">// and you move him. Change a number while you play.</span></span><span class="no">3</span><span> </span><span class="no">4</span><span><span class="k">const</span> HERO_SPEED = <span class="n">38</span></span><span class="no">5</span><span><span class="k">const</span> MONSTER_SPEED = <span class="n">11</span></span><span class="no">6</span><span><span class="k">const</span> RANGE = <span class="n">45</span>              <span class="c">// how far the hero shoots</span></span><span class="no">7</span><span><span class="k">const</span> SHOTS_PER_SECOND = <mark>25</mark></span><span class="no">8</span><span><span class="k">const</span> PRICE = <span class="n">12</span>              <span class="c">// of the first thing in the shop</span></span><span class="no">9</span><span> </span><span class="no">10</span><span>stage.view(<span class="n">90</span>, <span class="n">140</span>, <span class="s">'#20283c'</span>)</span></pre></div>
+    <div class="under"><a class="btn small line">Change back</a><a class="btn small line">From the front</a><a class="btn small line">Write an endless loop</a><a class="btn small line">Share</a></div></div>
+  <div class="c2"><span class="shot"><img src="../7-the-mix/pictures/arena.webp" alt="The arena: the hero shoots at the monsters"></span></div>
+</div></div></div>
+  <div class="ground"><svg class="hills" aria-hidden="true"><use href="#hills"/></svg><div class="wrap"><div class="notes3"><div><h3>Five games, three languages</h3><p>JavaScript, TypeScript and Lua. Each file is the whole game.</p></div><div><h3>A mistake stays small</h3><p>Write an endless loop: it is stopped, and the game goes on.</p></div><div><h3>Do it in your game</h3><p><a href="#">Games made of scripts</a>, step by step.</p></div></div></div></div>
+</section></main>
+<footer class="foot"><div class="wrap"><a class="brand" href="index.html"><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</a><p class="small">MIT licence. Nobody counts visitors here.</p></div></footer>
+</body></html>

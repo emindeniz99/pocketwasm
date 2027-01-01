@@ -1,6 +1,6 @@
 /* The look of all pages: every colour, typeface, corner and shadow stands here, and nowhere else. Another look is another list like this one, and other drawings in src/art.mjs.
    The pages stand in the world of the demo game: its sky, its green hill, white below. Gold says "this changed", green is what somebody presses, and the pocket is indigo.
-   light-dark(): the first for a light page, the second for a dark one. */
+   light-dark(): the first for a light page, the second for a dark one. light.js says which, by data-theme, and without it the system of the reader does. So nothing asks prefers-color-scheme. */
 @font-face { font-family: 'Rubik'; src: url(fonts/rubik.woff2) format('woff2'); font-weight: 300 900; font-display: swap; }
 @font-face { font-family: 'JetBrains Mono'; src: url(fonts/jetbrains-mono.woff2) format('woff2'); font-weight: 100 800; font-display: swap; }
 /* A letter of this is as wide as one of the real ones, so nothing jumps when the real ones are there. */
@@ -19,6 +19,7 @@
   --look-page: light-dark(#ffffff, #0d1914);
   --look-card: light-dark(#ffffff, #15261f);
   --look-soft: light-dark(#eef5f0, #1b2e26);       /* a quiet part of a page */
+  --look-pick: light-dark(#ffffff, #33493f);       /* on it, what is chosen */
   --look-ink: light-dark(#12261e, #eef6ef);        /* titles */
   --look-text: light-dark(#44564c, #a8bdb0);
   --look-line: light-dark(#d8e5dd, #24382f);
@@ -66,4 +67,6 @@
   --look-round: 16px;
   --look-round-large: 28px;
   --look-shadow: 0 2px 0 light-dark(rgb(18 38 30 / .05), transparent), 0 18px 40px -16px light-dark(rgb(18 38 30 / .28), rgb(0 0 0 / .7));
+  --look-rim: 0 0 0 1px light-dark(transparent, #355345);   /* of a card, where the hill is as dark as it */
 }
+:root[data-theme='light'] { color-scheme: light; } :root[data-theme='dark'] { color-scheme: dark; }

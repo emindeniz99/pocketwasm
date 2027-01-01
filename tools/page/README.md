@@ -27,7 +27,7 @@ Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet
 - **Limits:** 20 million steps at first, which the visitor can change, and 64 MB. *Stop* ends a long run and starts the engine anew.
 - **Licences** of all parts are in `licences.txt`. Leave it in the folder.
 
-**Under a front page:** `--under play` puts the page into the folder `play`, and all else stays where it is. [The website](../../site/README.md) is built that way. The head of each page, its colours and letters come from `site/public/look`.
+**Under a front page:** `--under play` puts the page into the folder `play`, and all else stays where it is. [The website](../../site/README.md) is built that way. The head, the sky, the hill and the foot of each page come from `site/src/head.mjs` and `site/src/band.mjs`, and colours and letters from `site/public/look`. `template.mjs` has the words around each tool.
 
 ## The editor
 
@@ -56,9 +56,15 @@ The page with scripts and the games have the same one, `page/writer.js`. The bui
 
 *Share* works as on the page with scripts. A script that somebody shared is shown, and the game plays its own until the visitor presses *Play it*.
 
+**The whole screen.** A button beside each game gives it all of the screen, `page/full.js`. Safari on an iPhone has that for videos alone, so there the game fills the window. A bar with *Close* stands beside the game and never over it.
+
+**The home screen of a phone.** Each game has a file `game/app/NAME.webmanifest`, so the one that is open comes to the home screen and begins from there without the bar of the browser. One line below the game says how. Nothing asks for it. `game/?game=board.lua` begins with that game.
+
 ## Change a game that is in the store
 
-The page `events/`: a form, what goes to the players, and a small game in which the windows appear, the sample [Event demo](../../unity/windows.md#a-small-game-that-does-it). A visitor pulls a price, and the window follows. [Who it is for, and what they see when](../../docs/research/2026-12-31-a-demo-of-events.md).
+The page `events/`: a form, what goes to the players, and a small game in which the windows appear, the sample [Event demo](../../unity/windows.md#a-small-game-that-does-it). A visitor pulls a price, and the window follows.
+
+**What goes to the game is a script,** the text that the page shows, letter for letter. The form writes its first lines, plain constants for the offers, the rewards and the wheel, and below them stands the script of the sample: `page/wire.js`. The sample itself sends the values as data beside its script, and the page has these under *Change the script yourself*. [Who it is for, and what they see when](../../docs/research/2026-12-31-a-demo-of-events.md).
 
 - **One build of Unity has the games and this.** `unity/make.sh` writes the project for it, and `unity/DemoPage.cs` looks at the address of the page to see which of the two begins. A visitor of both loads it once.
 - **The build puts `pages.json` beside its `index.html`.** Without that file there is no page `events/` and no link to it.

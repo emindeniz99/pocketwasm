@@ -1,6 +1,7 @@
 // The page on which somebody changes the events of a small game: a form, what goes to the players, and the game itself, the sample Event demo built by Unity. The commands are those of EventDemo.cs, class Command.
+import { fills, home, isApp } from './full.js'
 import { garden } from './garden.js'
-import { lines, size, told } from './wire.js'
+import { below, compose, restOf, shown, size, told } from './wire.js'
 
 const at = id => document.getElementById(id), make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
 // What build.mjs put into the page: { script, values, pictures, colours, build }, all from the sample as it is in the repository now, and the names of the files that Unity made.
@@ -8,7 +9,9 @@ const kit = JSON.parse(at('kit').textContent), values = structuredClone(kit.valu
 const NAMES = { coin: 'Coins', seed: 'Seeds', sprout: 'Sprouts', tulip: 'Tulips', sunflower: 'Sunflowers', grapes: 'Grapes', pumpkin: 'Pumpkins', tree: 'Apple trees' }, KINDS = Object.keys(NAMES)
 const SLICES = ['#e5484d', '#f7853b', '#e3ad0c', '#3fae5a', '#3b82f6', '#8b5cf6'] // of the wheel in the game
 const number = n => n.toLocaleString('en')
-let player = 'new', tab = 'offer', script = kit.script
+// The script below the lines that the form writes, and all of it.
+const own = below(kit.script)
+let player = 'new', tab = 'offer', rest = own, script = compose(values, rest)
 
 // ---- the game
 
@@ -24,27 +27,50 @@ function say(text, isError) {
   at('message').textContent = text; at('message').className = isError ? 'error' : ''
 }
 
+const screen_ = fills(document.querySelector('.screen'), document.querySelector('.below'), at('message'))
+home(document.querySelector('.tool'))
+if (isApp) screen_.whole()
+
 // ---- what goes to the players
 
-let before = kit.values
+let before = kit.values, busy = false, wanted = tab, drawn = {}, drawnFor
+const open = new Set()
 
-const show = () => at('sent').replaceChildren(...lines(values, before, player))
+/** The text that goes, letter for letter. A part that the open tab does not have is folded. */
+function show() {
+  const all = shown(script, values, kit.values, tab, player), old = drawn, isSame = drawnFor === tab + player && Object.keys(old).join() === all.map(one => one.name).join()
+  drawn = Object.fromEntries(all.map(({ name, html }) => [name, html])); drawnFor = tab + player
+  // Only what changed is drawn again, and a value that is new jumps.
+  if (isSame) for (const { name, html } of all.filter(one => one.html !== old[one.name])) {
+    const part = at('sent').querySelector(`[data-part=${name}]`), marks = () => [...part.querySelectorAll('mark')], was = new Set(marks().map(m => m.textContent))
+    part.innerHTML = html; for (const m of marks()) if (!was.has(m.textContent)) m.classList.add('new')
+  } else at('sent').replaceChildren(...all.flatMap(({ name, html, says }) => {
+    const part = make('span', { className: says ? 'folded' : '', innerHTML: html }); part.dataset.part = name
+    if (!says) return [part]
+    const fold = make('button', { type: 'button', className: 'fold', textContent: says, onclick() { open[open.has(name) ? 'delete' : 'add'](name); mark() } }), mark = () => { part.classList.toggle('open', open.has(name)); fold.setAttribute('aria-expanded', open.has(name)) }
+    mark(); return [fold, part]
+  }))
+  const data = JSON.stringify(values), text = script; at('values').textContent = data; at('values-size').textContent = number(size(data)); at('bytes').textContent = number(size(text))
+  zipped(text).then(n => { if (text === script) at('what').textContent = `${number(n)} of them zipped,` })
+}
 
 async function zipped(text) { return (await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()).byteLength }
+const took = answer => at('took').replaceChildren('on the screen after ', make('b', { textContent: `${answer.took} ms` }))
 
-let turn = 0
-/** Sends all values, and the game shows the window that belongs to this part of the form. */
+/** Sends the script with what the form says now, and the game shows the window that belongs to this part of the form. While the game works the last one counts. */
 async function send(name = tab) {
-  const mine = ++turn, code = JSON.stringify(values), sent = structuredClone(values)
-  show()
-  at('bytes').textContent = number(size(code)); at('what').textContent = 'bytes'
-  const answer = await timed({ do: 'values', name, code })
-  if (mine !== turn) return
-  const what = told(sent, before)
-  if (what) at('told').textContent = `${what} ${number(size(code))} bytes went to the phone. The app is the same as before.`
-  before = sent
-  at('took').replaceChildren('on the screen after ', make('b', { textContent: `${answer.took} ms` }))
-  if (answer.ok) say(''); else wrong(answer.text)
+  wanted = name; script = compose(values, rest); show()
+  if (editor) editor.text = script
+  if (busy) return
+  busy = true
+  for (let sent; sent !== script;) {
+    sent = script; const its = structuredClone(values), answer = await timed({ do: 'script', name: wanted, code: sent })
+    took(answer)
+    if (!answer.ok) { wrong(answer.text); continue }
+    const what = told(its, before); before = its; say('')
+    if (what) at('told').textContent = `${what} ${number(size(sent))} bytes went to the phone. The app is the same as before.`
+  }
+  busy = false
 }
 
 const spins = {}
@@ -64,8 +90,8 @@ const picture = name => {
   rows.forEach((row, y) => [...row].forEach((letter, x) => { if (letter !== '.') { g.fillStyle = kit.colours[letter]; g.fillRect(x, y, 1, 1) } }))
   return c
 }
-const kinds = (now, label) => { const s = make('select', { ariaLabel: label }, ...KINDS.map(k => make('option', { value: k, textContent: NAMES[k] }))); s.value = now; return s }
-const count = (now, max, label) => make('input', { type: 'number', min: 1, max, step: 1, required: true, value: now, ariaLabel: label })
+const kinds = (now, label) => { const s = make('select', { className: 'box', ariaLabel: label }, ...KINDS.map(k => make('option', { value: k, textContent: NAMES[k] }))); s.value = now; return s }
+const count = (now, max, label) => make('input', { type: 'number', className: 'box', min: 1, max, step: 1, required: true, value: now, ariaLabel: label })
 const checked = (name, value) => { for (const one of document.getElementsByName(name)) one.checked = one.value === String(value) }
 
 /** The line of the slider is green up to its handle. */
@@ -80,7 +106,6 @@ function fill() {
 }
 
 for (const kind of KINDS) at('picture').append(make('label', { title: NAMES[kind] }, make('input', { type: 'radio', name: 'picture', value: kind, ariaLabel: NAMES[kind] }), picture(kind)))
-at('picture').append(Object.assign(count(1, 1000, 'How many'), { id: 'many-of-it', className: 'count' }))
 at('offer').addEventListener('input', e => {
   const it = values.offers[player], { id, name, value } = e.target
   if (!e.target.validity.valid) return
@@ -106,7 +131,7 @@ function rows(list, name) {               // a picture, how many, and for the wh
   return list.map((one, i) => {
     const label = name(i), plant = make('span', {}, picture(one[0])), chance = one.length > 2 && count(one[2], 1000, `${label}, chance`)
     const came = chance && make('output', { className: 'came' })
-    const row = make('div', { className: 'row' }, one.length > 2 ? make('span', { className: 'dot', style: `background:${SLICES[i]}` }) : make('span', { textContent: label }), plant, kinds(one[0], `${label}, what`), count(one[1], 10000, `${label}, how many`), ...chance ? [chance, came] : [])
+    const row = make('div', { className: 'row' }, one.length > 2 ? make('span', { className: 'colour', style: `background:${SLICES[i]}` }) : make('span', { textContent: label }), plant, kinds(one[0], `${label}, what`), count(one[1], 10000, `${label}, how many`), ...chance ? [chance, came] : [])
     if (chance) chance.min = 0
     row.addEventListener('input', () => {
       const [what, ...numbers] = row.querySelectorAll('select, input')
@@ -125,13 +150,14 @@ at('players').addEventListener('input', async e => {
   player = e.target.value; at('over').hidden = true
   fill(); show(); report(player === 'new' ? 'The new player is there' : 'The big spender is there')
   const answer = await timed({ do: 'player', code: player, name: tab })
-  at('took').replaceChildren('the same bytes, another player'); at('told').textContent = 'Nothing new went to the phone. The script in the game chose another offer for this player out of the same bytes.'; if (!answer.ok) wrong(answer.text)
+  at('took').replaceChildren('the same script, another player'); at('told').textContent = 'Nothing new went to the phone. The script in the game chose another offer for this player.'; if (!answer.ok) wrong(answer.text)
 })
 
 /** A part of the form. The game shows its window, or has done so already. */
 function choose(name) {
   tab = name
   for (const one of ['offer', 'days', 'wheel']) { const t = at('to-' + one), isIt = one === name; t.setAttribute('aria-selected', isIt); t.tabIndex = isIt ? 0 : -1; at(one).hidden = !isIt }
+  show()
 }
 for (const [i, t] of [...document.querySelectorAll('[role=tab]')].entries()) {
   t.onclick = () => { choose(t.id.slice(3)); ask({ do: 'open', name: tab }) }
@@ -156,7 +182,7 @@ at('many').onclick = async () => {
 
 const writes = { offer: 'function fillOffer() {', days: 'function fillDays() {', wheel: 'function fillWheel() {' }, loop = '  while (true) {}  // without an end'
 let editor, timer
-const read = () => editor?.text ?? script
+const read = () => editor.text
 
 /** An error of the script, and what the game does now. The place in front of it is marked. */
 function wrong(text, now = '') {
@@ -167,20 +193,19 @@ function wrong(text, now = '') {
 }
 
 async function change() {
-  clearTimeout(timer); script = read()
+  clearTimeout(timer); script = read(); rest = restOf(script) ?? rest; show()
   const code = script, answer = await timed({ do: 'script', name: tab, code })
   if (code !== script) return
   if (!answer.ok) return wrong(answer.text, ' The game goes on with the script from before.')
   editor?.mark([]); say('The game has your script.'); at('wrong').textContent = 'The game has it. A mistake or an endless loop does not stop the game: it goes on with the script from before.'; at('wrong').className = 'quiet'
-  at('bytes').textContent = number(size(code)); at('what').textContent = `bytes, the script. ${number(await zipped(code))} of them zipped,`
-  at('took').replaceChildren('on the screen after ', make('b', { textContent: `${answer.took} ms` }))
+  took(answer)
 }
 
 at('made').addEventListener('toggle', async () => {
   if (!at('made').open || editor) return
   const beside = file => new URL(file, import.meta.url).href, { writer } = await import('./writer.js')
   if (editor) return
-  editor = writer(at('script'), { label: 'The script of the events', types: { ts: [beside('windows.d.ts'), beside('garden.d.ts')], lua: [] }, changed: () => { clearTimeout(timer); timer = setTimeout(change, 350) } })
+  editor = writer(at('script'), { label: 'The script of the events', types: { ts: [beside('windows.d.ts'), beside('garden.d.ts')], lua: [] }, changed: () => { clearTimeout(timer); if (editor.text !== script) timer = setTimeout(change, 350) } })
   editor.open(script, 'js'); at('foot').append(editor.choice)
 }, { passive: true })
 at('loop').onclick = () => {
@@ -190,11 +215,11 @@ at('loop').onclick = () => {
   editor.show(editor.at)
   change()
 }
-at('undo').onclick = () => { editor.text = kit.script; change() }
+at('undo').onclick = () => { rest = own; editor.text = compose(values, rest); change() }
 
-// ---- the keyboard of a phone, which lies over the page. The game gets smaller, and stays above the field that somebody writes in
+// ---- the keyboard of a phone, which lies over the page. The game stays beside the field that somebody writes in
 
-const isPhone = matchMedia('(max-width: 48rem)'), view = window.visualViewport, root = document.documentElement
+const isPhone = matchMedia('(max-width: 40rem)'), view = window.visualViewport, root = document.documentElement
 let full = view?.height, settled, isOver = false, down = 0
 
 /** Keeps the game at the upper edge of what is seen. Safari moves the page under the keyboard without telling "sticky" all of it, and it counts its own scroll in offsetTop too, so this measures. */
@@ -205,15 +230,14 @@ function stay() {
 
 function keyboard() {
   full = Math.max(full, view.height); isOver = isPhone.matches && view.scale < 1.01 && full - view.height > 120
-  root.style.setProperty('--seen', isOver ? `${view.height}px` : ''); stay()
+  stay()
   // The script wants all of the room.
   const writes = isOver && at('script').contains(document.activeElement)
   root.classList.toggle('writes', writes); clearTimeout(settled)
   if (!isOver || writes) return
   // In the event itself Safari still scrolls by itself.
   settled = setTimeout(() => {
-    // The game is right below the upper edge as soon as the page has gone down a little.
-    const field = document.activeElement.getBoundingClientRect(), from = view.pageTop - scrollY, above = from + at('play').offsetHeight, below = from + view.height
+    const field = document.activeElement.getBoundingClientRect(), above = view.pageTop - scrollY, below = above + view.height
     if (field.top < above || field.bottom > below) scrollBy(0, field.top - above - Math.max(8, (below - above - field.height) / 2))
     stay()
   }, 120)
@@ -221,6 +245,6 @@ function keyboard() {
 view?.addEventListener('resize', keyboard); view?.addEventListener('scroll', stay); addEventListener('scroll', stay, { passive: true })
 isPhone.addEventListener('change', () => { full = view?.height })
 
-fill(); forget(); show(); at('bytes').textContent = number(size(JSON.stringify(values)))
-// The build has a script of its own, and it can be an older one.
-isReady.then(async () => { await ask({ do: 'script', code: script }); send('') }, () => { })
+fill(); forget(); show()
+// The build has a script of its own, without what the form says.
+isReady.then(() => send(''), () => { })

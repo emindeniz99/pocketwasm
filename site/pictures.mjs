@@ -1,5 +1,5 @@
 // node pictures.mjs ADDRESS: makes the pictures that show the script of the front page, out of the real game on a finished website at that address: the offer for each price of the slider; share.png, which others show beside a link to the site; the logo as files in logo; and the two at the top of the README, in ../docs/pictures. Two minutes. Needs Playwright, avifenc and ffmpeg. After a change of that script, of the demo game or of the look; look at them, and commit them.
-// The other pictures are of the demo that is online, and arena-moves came out of its frames, as H.264 for all and VP9 for a browser without it: an animated AVIF stood still and black on an iPhone. All are AVIF with losses, and 4:4:4 for the edges of pixels and letters.
+// The other pictures are of the demo that is online, and film.mjs makes the film of the arena. All are AVIF with losses, and 4:4:4 for the edges of pixels and letters.
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
@@ -22,7 +22,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 { // The logo as files. GitHub and Apple take no SVG.
   const to = path.join(out, '../../logo'), page = await browser.newPage(); fs.mkdirSync(to, { recursive: true }); for (const [name, svg] of Object.entries(files)) fs.writeFileSync(path.join(to, name + '.svg'), svg + '\n')
   const png = async (name, size, file, style = '') => { await page.setViewportSize({ width: size, height: size }); await page.setContent(`<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px;${style}}</style>${files[name]}`); await page.screenshot({ path: file, omitBackground: true }) }
-  await png('avatar', 512, path.join(to, 'avatar.png')); await png('package-icon', 512, path.join(to, 'package-icon.png')); await png('avatar', 180, path.join(out, '../look/logo-180.png')); await page.close()
+  await png('avatar', 512, path.join(to, 'avatar.png')); await png('package-icon', 512, path.join(to, 'package-icon.png')); for (const size of [180, 192, 512]) await png('avatar', size, path.join(out, `../look/logo-${size}.png`)); await page.close()
 }
 // A picture of the look itself: the sky, the hills and what stands before them.
 const draw = async (width, height, scale, style, inside, name) => {
