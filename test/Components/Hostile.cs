@@ -271,15 +271,6 @@ static class Hostile
         one("long-import", () =>
             Try("the same when nobody checks the file", "Limit", 2, 20, () => Starts("long-import", null, false))
         );
-        one("long-import-of-a-type", () =>
-            Try("the same of a module that is imported", "Limit", 2, 20, () => Starts("long-import-of-a-type"))
-        );
-        one("long-label", () =>
-            Try("types with a long name, compared often", "Limit", 2, 20, () => Starts("long-label"))
-        );
-        one("module-types", () =>
-            Try("types of modules, compared often", "Limit", 2, 20, () => Starts("module-types"))
-        );
         one("long-start", () =>
             Try("a component with a long name, started often", "Limit", 2, 40, () => Starts("long-start"))
         );
@@ -294,9 +285,6 @@ static class Hostile
         one("many-exports", () =>
             Try("a large interface, exported often", "Limit", 3, 60, () => Starts("many-exports", Nothing()))
         );
-        one("many-types", () =>
-            Try("a large interface, given to others often", "Limit", 3, 60, () => Starts("many-types"))
-        );
         one("many-parameters", () =>
             Try("functions with many parameters", "Limit", 2, 60, () => Starts("many-parameters"))
         );
@@ -308,6 +296,21 @@ static class Hostile
                 Starts("long-functions", Nothing())
             )
         );
+#if !WASM_NO_VALIDATOR
+        // Only the check compares these.
+        one("long-import-of-a-type", () =>
+            Try("the same of a module that is imported", "Limit", 2, 20, () => Starts("long-import-of-a-type"))
+        );
+        one("long-label", () =>
+            Try("types with a long name, compared often", "Limit", 2, 20, () => Starts("long-label"))
+        );
+        one("module-types", () =>
+            Try("types of modules, compared often", "Limit", 2, 20, () => Starts("module-types"))
+        );
+        one("many-types", () =>
+            Try("a large interface, given to others often", "Limit", 3, 60, () => Starts("many-types"))
+        );
+#endif
     }
 
     static ComponentImports Nothing()
