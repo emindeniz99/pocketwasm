@@ -218,6 +218,17 @@ if (hasGame) { // The whole screen, in both ways: as the browser gives it, and t
     is(`${its}: Close brings the page back as it was`, Math.abs(after.width - small.width) < 2 && Math.abs(after.height - small.height) < 2 && Math.abs(after.y - small.y) < 2 && !await page.evaluate(() => !!document.fullscreenElement || document.documentElement.classList.contains('look-still')) && await button.isVisible(), JSON.stringify([small, after, await page.evaluate(() => [!!document.fullscreenElement, document.documentElement.className])])); await page.context().close()
   }
 }
+if (hasGame) { // The picture of a game on the front page leads to this game.
+  const page = await open('', { ...phone, reducedMotion: 'reduce' }), tiles = page.locator('.tiles a'), list = words.games.list; is('each game has its picture on the front page', await tiles.count() === list.length, await tiles.count())
+  for (const [i, [, name, , file]] of list.entries()) {
+    const tile = tiles.nth(i); await tile.scrollIntoViewIfNeeded(); await page.waitForTimeout(200); const at = await page.evaluate(() => scrollY), box = await tile.boundingBox(), picture = await tile.locator('img').boundingBox()
+    is(`${name}: the whole tile is the link`, await tile.getAttribute('aria-label') === name && (await tile.innerText()).trim() === name && box.height >= picture.height + 15 && box.width === picture.width, JSON.stringify([box, picture]))
+    await page.touchscreen.tap(...i % 2 ? [picture.x + picture.width / 2, picture.y + picture.height / 2] : [box.x + 20, box.y + box.height - 8]); await page.waitForURL(home + 'game/?game=' + file); await page.waitForFunction(() => /\d/.test(document.getElementById('time').textContent), null, { timeout: 120000 })
+    const tab = page.locator('#tabs [aria-selected=true]'), { x, y, width } = await tab.boundingBox(); is(`${name}: this game has begun, and one sees its tab`, await tab.innerText() === file && await page.locator('#message.error').count() === 0 && x >= 0 && x + width <= 390 && y > 0 && y < 844, JSON.stringify([await tab.innerText(), x, y, await page.innerText('#message')]))
+    await page.goBack(); await page.waitForSelector('.tiles a'); await page.waitForTimeout(500); const now = await page.evaluate(() => scrollY); is(`${name}: and back is the same place`, Math.abs(now - at) < 3 && at > 1000, `${at} ${now}`)
+  }
+  await tiles.first().focus(); await page.keyboard.press('Tab'); is('the keyboard sees where it is', await page.evaluate(() => { const e = document.activeElement, { outlineStyle, outlineWidth } = getComputedStyle(e); return e.matches('.tiles a') && outlineStyle === 'solid' && parseFloat(outlineWidth) >= 2 }), 'no mark'); await page.context().close()
+}
 if (hasGame) { // The home screen of a phone: one quiet line says how, and each game begins with itself.
   const small = await open('game/?game=board.lua', phone), chosen = () => small.innerText('#tabs [aria-selected=true]'); await small.waitForSelector('#tabs [aria-selected=true]', { timeout: 120000 }); is('the address says which game begins', await chosen() === 'board.lua', await chosen()); is('a phone: one line says how the game comes to the home screen', await small.locator('.look-home').count() === 1 && (await small.innerText('.look-home')).endsWith('Add to Home screen.'), await small.locator('.look-home').allInnerTexts())
   for (const name of await small.locator('#tabs [role=tab]').allInnerTexts()) {
