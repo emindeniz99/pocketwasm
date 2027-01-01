@@ -1,0 +1,3 @@
+# 7 days: others find a bad release first. Cargo takes an older one when it writes a Cargo.lock, and never changes what stands in one already.
+[registry]
+global-min-publish-age = "7 days"
