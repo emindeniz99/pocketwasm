@@ -229,6 +229,9 @@ namespace PocketWasm.Guests.Generator
                     {
                         int colon = rest.IndexOf(": ", StringComparison.Ordinal);
                         api.Name = rest.Substring(0, colon);
+                        // It becomes the name of a file.
+                        if (api.Name == "" || !api.Name.All(c => char.IsLetterOrDigit(c) || c == '_'))
+                            throw new ArgumentException();
                         api.Class = rest.Substring(colon + 2);
                         api.Said = said.ToArray();
                         api.Since = since;

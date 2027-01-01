@@ -157,6 +157,11 @@ namespace PocketWasm.Editor
                 );
                 return;
             }
+            if (Apps.Mix(scripts) is string mix)
+            {
+                Debug.LogError("WebAssembly: " + mix);
+                return;
+            }
             string to = EditorUtility.SaveFolderPanel(
                 "The folder for your server: each app gets a folder of its own in it, such as 2.1/shop.js",
                 "",

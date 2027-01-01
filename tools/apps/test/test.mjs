@@ -256,6 +256,30 @@ fresh('upload/2.1'); fs.writeFileSync(path.join(out, 'upload/2.1/new.js'), 'the 
 }
 { const { status, files } = upload('warn'); is('warn: each app gets all', `${status} ${files} ${read(out, 'upload/2.0/new.js') === read(folder, 'new.js')}`, '0 2.0/good.js 2.0/good.lua 2.0/new.js 2.1/good.js 2.1/good.lua 2.1/new.js 3.0/good.js 3.0/good.lua 3.0/new.js true') }
 { const { said, status } = upload('kep'); is('a word that is none', status, 2); has('it names those that are', said, 'it can be keep, stop or warn') }
+// Two that the game asks for by one name, one from another folder, and an upload that breaks in the middle.
+{
+  const files = { 'a.js': 'game.pay(1)\n', 'a.ts': 'game.pay(2)\n', 'b.js.txt': 'game.pay(1)\n', 'B.js': 'game.pay(2)\n' }, at = fresh('two'), to = fresh('two-up'); fs.cpSync(path.join(folder, 'apps'), path.join(at, 'apps'), { recursive: true }); fs.writeFileSync(path.join(at, 'apps.json'), '{ "oldest": "2.0" }')
+  const write = (...names) => { for (const f of Object.keys(files)) fs.rmSync(path.join(at, f), { force: true }); for (const f of names) fs.writeFileSync(path.join(at, f), files[f]) }
+  for (const [one, other] of [['a.js', 'a.ts'], ['B.js', 'b.js.txt']]) {
+    write(one, other); const { said, status } = apps('check', at, '--to', to, ...none)
+    is(`${one} and ${other}`, `${status} ${all(to)}`, '2 '); has('it names both', said, `${one} and ${other} would be one file for the game`)
+  }
+  write('a.js'); fs.writeFileSync(path.join(out, 'outside.js'), 'game.pay(1)\n')
+  { const { said, status } = apps('check', at, path.join(out, 'outside.js'), '--to', path.join(to, 'deep'), ...none); is('a script from another folder', `${status} ${all(to)}`, '2 '); has('it says what to do', said, 'outside.js is not in') }
+  fresh('two-up'); write('a.js', 'b.js.txt'); fs.mkdirSync(path.join(to, '2.0')); fs.writeFileSync(path.join(to, '2.0/a.js'), 'old'); fs.writeFileSync(path.join(to, '3.0'), 'a file where a folder has to be')
+  { const { said, status } = apps('check', at, '--to', to, ...none); is('an upload that breaks', `${status} ${all(to)} ${read(to, '2.0/a.js')}`, '2 2.0/a.js,3.0 old'); has('it says why', said, '3.0') }
+  fs.rmSync(path.join(to, '3.0')); is('and then', `${apps('check', at, '--to', to, ...none).status} ${all(to)} ${read(to, '2.0/a.js')}`, '0 2.0/a.js,2.0/b.js,2.1/a.js,2.1/b.js,3.0/a.js,3.0/b.js game.pay(1)\n')
+}
+// A name from a file that somebody changed is no way to another folder.
+{
+  const at = fresh('names/in/here'), write = (text, oldest = null) => { fs.rmSync(at, { recursive: true, force: true }); fs.mkdirSync(path.join(at, 'apps/1.0'), { recursive: true }); fs.writeFileSync(path.join(at, 'apps.json'), JSON.stringify({ oldest })); fs.writeFileSync(path.join(at, 'a.js'), 'game.gold\n'); fs.writeFileSync(path.join(at, 'game.scripts.txt'), 'game game: Game\n    get gold: s32\n'); fs.writeFileSync(path.join(at, 'apps/1.0/game.scripts.txt'), text) }, offer = 'game game: Game\n    get gold: s32\n', outside = () => all(path.join(out, 'names')).filter(f => !f.startsWith('in/here')).join(' ')
+  for (const name of ['../../escaped', '/escaped', 'a b', '']) {
+    write(offer.replace('game:', `${name}:`)); const { said, status } = apps('keep', at, '2.0')
+    is(`a class ${name}`, `${status} ${outside()}`, '2 '); has('it says where', said, 'apps/1.0/game.scripts.txt: line 1 ')
+  }
+  write(offer, '../../0.9'); { const { said, status } = apps('check', at, '--to', path.join(at, 'up'), ...none); is('the oldest app', `${status} ${outside()}`, '2 '); has('it says what', said, 'apps.json says "oldest": "../../0.9"') }
+  write(offer); is('a version', `${apps('keep', at, '..').status} ${fs.existsSync(path.join(at, 'apps/game.scripts.txt'))}`, '2 false')
+}
 is('a wrong question', apps('check', folder, path.join(folder, 'apps.json')).status, 2)
 is('no folder', apps('check', path.join(out, 'nowhere')).status, 2)
 { const { said, status } = apps('check', fresh('empty')); is('no app is written down', status, 2); has('it says how', said, 'apps keep FOLDER VERSION') }

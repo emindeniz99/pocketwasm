@@ -36,7 +36,7 @@ static class Program
                 ? Keep(apps, words[2], isOut)
                 : Check(apps, words.Skip(2).ToList(), to, new Checkers(words[1], tsc, luals, pyright));
         }
-        catch (FormatException e)
+        catch (Exception e) when (e is FormatException || e is IOException || e is UnauthorizedAccessException)
         {
             return Wrong(e.Message);
         }
@@ -62,6 +62,8 @@ static class Program
 
     static int Keep(Apps apps, string version, bool isOut)
     {
+        if (Apps.Name(version) == "")
+            return Wrong(version + " is no version");
         Dictionary<string, string> files = Directory
             .GetFiles(apps.Folder)
             .Where(f => f.EndsWith(ScriptApi.End) || f.EndsWith(".wit"))
@@ -140,6 +142,8 @@ static class Program
             return Wrong(
                 none + (ScriptLook.LanguageOf(none) == null ? " is no script: .ts, .js, .lua or .py" : " is not there")
             );
+        if (Apps.Mix(scripts) is string mix)
+            return Wrong(mix);
         List<string> versions = apps.Of(apps.Roots(files)[0], files, version).Select(x => x.Version).ToList();
         Dictionary<string, string> texts = scripts.ToDictionary(
             s => s,

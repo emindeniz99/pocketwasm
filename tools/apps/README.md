@@ -12,14 +12,14 @@ looked at prices.lua: a simple search that knows no types, for lua-language-serv
 written: upload/2.0, 2.1
 ```
 
-Each app has a folder of its own in `upload`, and your game downloads from `upload/` + `Application.version`. TypeScript is JavaScript there.
+Each app has a folder of its own in `upload`, and your game downloads from `upload/` + `Application.version`. TypeScript is JavaScript there. The new files take their places when all of them are written, so an upload that breaks in the middle changes nothing. `shop.js` beside `shop.ts` is an error, for the game asks for both by one name, and so is a script from outside of `FOLDER`.
 
 | | |
 |---|---|
 | `check FOLDER` | looks at all scripts in the folder and below: `.ts`, `.js`, `.lua`, `.py`, or one of them with `.txt` behind it. Name some to look only at those. `FOLDER` is the one that you chose in Unity |
 | `--to UPLOAD` | writes them for your server. Without it the tool only says what it found |
 | `--tsc`, `--luals`, `--pyright FILE` | the compiler of TypeScript, the language server of Lua, pyright. Without these the tool takes those of `node_modules` beside your scripts and of the `PATH` |
-| `keep FOLDER VERSION` | for a game without Unity: writes down what this version offers. Call it in your build, behind `GuestFiles.Write(FOLDER)`. `--out` says that players have it now; a new `VERSION` says that of the one before |
+| `keep FOLDER VERSION` | for a game without Unity: writes down what this version offers. Call it in your build, behind `GuestFiles.Write(FOLDER)`. It writes over no file of your own, such as a `game.d.ts` without *Made from* at its top. `--out` says that players have it now; a new `VERSION` says that of the one before |
 | the end | 0: all is well. 1: a script fits no app, or "stop" stopped it; for `keep`, this version breaks scripts that are out. 2: the question was wrong |
 
 **What stands in the folder.** `apps/2.1/` has what app 2.1 offers: `game.wit` for plugins, and `game.scripts.txt` with the names as scripts write them. `apps.json` beside it has three words, and events read the first one in the same place:

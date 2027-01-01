@@ -3673,6 +3673,14 @@ static class Program
             "2.1/good.lua 2.1/typed.js 2.2/good.lua 2.2/shop.js 2.2/typed.js 2.3/good.lua 2.3/shop.js 2.3/typed.js"
         );
         Is("TypeScript is JavaScript", File.ReadAllText("upload/2.1/typed.js"), "const n         = 5\nshop.gift(n)\n");
+        File.WriteAllText(folder + "/typed.js", "shop.gift(5)\n");
+        WasmApps.WriteScripts();
+        Is(
+            "two that would be one file",
+            Lines(),
+            "Error: WebAssembly: typed.js and typed.ts would be one file for the game, typed.js. Give one of them another name"
+        );
+        File.Delete(folder + "/typed.js");
         // The page of settings.
         Func<string, string, int, string> page = (press, list, choice) =>
         {
