@@ -12,10 +12,12 @@ There is no day for it and no hurry: it comes when it feels right.
 
 Then, without hurry:
 
-4. **A last round on real phones,** Android and iOS, and all checks green on GitHub, [the long ones](../.github/workflows/long.yml) too.
-5. **Somebody installs it from the public address as a stranger would,** in Unity and in .NET.
-6. **Somebody who knows nothing of it makes a small event** with the website and the guides alone. Where they get stuck, the guide is wrong and not they.
-7. **0.1.0, for games:** the Unity package, the package for .NET as a file, the script engines. [The steps](versions.md#a-release-step-by-step).
+4. **The repairs of the security review of 2027-01-01,** each with its test. Then the whole review is published here with a page on what became of each finding.
+5. **Two more looks at the repaired code:** by a reviewer that wrote none of it, and by the same outside review once more.
+6. **A last round on real phones,** Android and iOS, and all checks green on GitHub, [the long ones](../.github/workflows/long.yml) too.
+7. **Somebody installs it from the public address as a stranger would,** in Unity and in .NET.
+8. **Somebody who knows nothing of it makes a small event** with the website and the guides alone. Where they get stuck, the guide is wrong and not they.
+9. **0.1.0, for games:** the Unity package, the package for .NET as a file, the script engines. [The steps](versions.md#a-release-step-by-step).
 
 ## 0.2: the same plugins on a server
 
