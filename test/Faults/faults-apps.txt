@@ -1,0 +1,111 @@
+Faults for apps.py: a name, the file, what stands there, what stands there instead.
+
+a version with a word is newer than the one without
+tools/apps/ScriptAges.cs
+-                     return wordA == "" ? 1 : -1;
++                     return wordA == "" ? -1 : 1;
+
+a member that the newest app lacks is not marked
+tools/apps/ScriptAges.cs
+- apps.Any(a => (only == null || a.Version == only) && could(a) && !has(a)),
++ apps.TakeWhile(a => !has(a)).Any(a => (only == null || a.Version == only) && could(a)),
+
+a class that is new is there for each app
+src/PocketWasm.Guests/Generator/ScriptTypes.cs
+- Line(api.Age.MayMiss ? "} | undefined;" : "};");
++ Line("};");
+
+a class that is new cannot be asked for as globalThis.shop
+src/PocketWasm.Guests/Generator/ScriptTypes.cs
+- (api.Age.IsOfAll ? "const " : "var ")
++ (!api.Age.MayMiss ? "const " : "var ")
+
+a method that is new is there for each app, TypeScript
+src/PocketWasm.Guests/Generator/ScriptTypes.cs
+- string maybe = m.Age.MayMiss ? "?" : "";
++ string maybe = "";
+
+a new argument that scripts of before do not give breaks nothing
+tools/apps/ScriptAges.cs
+- FirstOrDefault(x => !x.CanLeaveOut);
++ FirstOrDefault(x => false);
+
+two numbers that change places break nothing
+tools/apps/ScriptAges.cs
+- if (a[i].Name != b[i].Name && a.Any(x => x.Name == b[i].Name))
++ if (a[i].Name != b[i].Name && a.Any(x => false))
+
+an argument with another name breaks scripts
+tools/apps/ScriptAges.cs
+- if (a[i].Name != b[i].Name && a.Any(x => x.Name == b[i].Name))
++ if (a[i].Name != b[i].Name)
+
+an answer that comes later now breaks nothing
+tools/apps/ScriptAges.cs
+- else if (was.IsLater != m.IsLater)
++ else if (was.IsLater && !m.IsLater)
+
+a new field in a struct that scripts only read breaks them
+tools/apps/ScriptAges.cs
+- if (given.Contains(t.Name) && !f.Type.IsOption
++ if (!f.Type.IsOption
+
+an app that is out changes what it left
+tools/apps/Apps.cs
+- if (Directory.Exists(at) && (IsOut(version) || IsKept(files, version)))
++ if (Directory.Exists(at) && IsKept(files, version))
+
+the oldest app that counts is not looked at
+tools/apps/Apps.cs
+- foreach (string v in Versions().Where(v => Counts(v) && v != today))
++ foreach (string v in Versions().Where(v => v != today))
+
+[Since] says nothing of apps before the first folder
+tools/apps/Apps.cs
+- Api = ScriptAges.Before(now, Oldest)
++ Api = now
+
+the search takes what stands in a comment
+tools/apps/ScriptLook.cs
+- to = to < 0 ? text.Length : to + (end == "\n" ? 0 : end.Length);
++ to = i + 2;
+
+the search sees no text that calculates
+tools/apps/ScriptLook.cs
+- if (calculates && (isPlain ? at(i, "${") : text[i] == '{'))
++ if (calculates && i < 0)
+
+the search wants a question for objects that an app never has
+tools/apps/ScriptLook.cs
+- t.Kind == ScriptKind.Object && own.Types.Any(x => x.Name == t.Name)
++ t.Kind == ScriptKind.Object
+
+the search takes a use for a question
+tools/apps/ScriptLook.cs
+- uses.Add(found.Index);
++ asks = true;
+
+the compiler says that a question is not needed
+tools/apps/Checkers.cs
+- if (m.Success && m.Groups[4].Value == "TS2774")
++ if (m.Success && m.Groups[4].Value == "TS0")
+
+a question in Lua and Python does not count
+tools/apps/Checkers.cs
+- if (missing != null && isAlone)
++ if (missing != null && !isAlone)
+
+what is wrong in each app is not said
+tools/apps/Checkers.cs
+- if (Script(scripts, one.File) is string script && ScriptLook.LanguageOf(script) == "ts")
++ if (Script(scripts, one.File) is string script && ScriptLook.LanguageOf(script) == "")
+
+an app gets a script that does not fit it
+tools/apps/Program.cs
+- foreach (string v in isWarned ? versions : yes)
++ foreach (string v in versions)
+
+"stop" writes something
+tools/apps/Program.cs
+- if (to != null && !isStopped && !isNobodys)
++ if (to != null && !isNobodys)

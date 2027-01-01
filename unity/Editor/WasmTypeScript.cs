@@ -18,7 +18,7 @@ namespace PocketWasm.Editor
         static TypeScript types;
 
         // The module that takes them away. No game has it: Unity does not see a folder with this end.
-        static TypeScript Types
+        internal static TypeScript Types
         {
             get
             {

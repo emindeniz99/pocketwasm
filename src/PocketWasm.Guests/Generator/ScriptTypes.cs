@@ -105,6 +105,11 @@ namespace PocketWasm.Guests.Generator
         }
 
         public static readonly Age OfAll = new Age(false, null, null);
+
+        public bool IsOfAll
+        {
+            get { return !MayMiss && From == null && Until == null; }
+        }
     }
 
     /// <summary>A struct, a class or an enum of the game, as scripts know it.</summary>
@@ -427,7 +432,8 @@ namespace PocketWasm.Guests.Generator
             }
             Comment("", Said(api.Said, api.Age, api.Since, "if (typeof " + api.Name + " !== \"undefined\")", true));
             // Only a var can be missing for TypeScript.
-            Line("declare " + (api.Age.MayMiss ? "var " : "const ") + api.Name + ": {");
+            // Only what stands there as var can a script ask for with globalThis.shop.
+            Line("declare " + (api.Age.IsOfAll ? "const " : "var ") + api.Name + ": {");
             Members(api.Members, api.Name);
             Line(api.Age.MayMiss ? "} | undefined;" : "};");
         }

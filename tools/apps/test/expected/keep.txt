@@ -1,0 +1,9 @@
+1.9 (0)
+app 1.9: what it offers is in scripts/apps/1.9, and stays
+2.0 (0)
+app 2.0: what it offers is in scripts/apps/2.0, and stays
+2.1 (0)
+app 2.1: what it offers is in scripts/apps/2.1, and stays
+3.0 (1)
+breaks: game.old is gone. Scripts that are out use it: keep it, also when it does nothing any more (scripts for app 2.0, 2.1)
+app 3.0: what it offers is in scripts/apps/3.0, and stays

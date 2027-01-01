@@ -1,0 +1,16 @@
+-- Fits each app: it asks before it uses what not every app has.
+if game.gift then game.gift(5) end
+if game.hero then
+  local hero = game.hero()
+  hero:hit(1)
+  if hero.fly then hero:fly(3) end
+end
+if shop then shop.buy('a "game.old(1)"') end
+print(game.bonus or "none", [[game.gift(1)]], [==[ game.gift(2) ]==]) -- game.gift(1)
+--[[ game.gift(5)
+game.old(1) ]]
+local old = game.old
+if old then old(1) end
+game.pay(3) game.best = "rare"
+if game.ask then print(game.ask("x")) end
+if game.offers then for _, offer in ipairs(game.offers()) do print(offer.name, offer.left) end end
