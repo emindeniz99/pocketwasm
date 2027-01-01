@@ -285,6 +285,23 @@ namespace PocketWasm
             return c;
         }
 
+        // Whether a continuation stands in a function of this instance or begins with one: its code has to stay. Also one that nobody has any more, until a collection.
+        internal bool Stands(Instance one)
+        {
+            Spend(outside.Length);
+            foreach (object x in outside)
+                if (x is Suspended c)
+                {
+                    if (c.First != null && c.First.Home == one)
+                        return true;
+                    Spend(c.Calls);
+                    for (int i = 0; i < c.Calls; i += 3)
+                        if (Functions[c.Frames[i]].Home == one)
+                            return true;
+                }
+            return false;
+        }
+
         void Consume(Suspended c)
         {
             Charge(-c.Bytes);

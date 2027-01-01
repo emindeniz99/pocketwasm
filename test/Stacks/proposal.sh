@@ -68,6 +68,7 @@ open(f"{out}/list.txt", "w").write("\n".join(names) + "\n")
 print(f"{left} tests of the validator left out", file=sys.stderr)
 END
 [ -z "${LOWER:-}" ] || { wasm-tools parse "$here/owned.wat" -o "$out/owned.wasm"; "$cache/proposal/release/proposal" -lower "$out/owned.wasm" "$out/owned.wasm"; }
+[ -n "${LOWER:-}" ] || for f in left left-first left-second left-late; do wasm-tools parse "$here/$f.wat" -o "$out/$f.joined"; done
 [ -z "${FILL:-}" ] || { echo "$out"; exit; }
 dotnet build "$here" -c Release -v q -nologo -clp:NoSummary "-p:Ticks=\"${TICKS:-}\"" -o "$out/bin" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u; exit 1; }
 dotnet "$out/bin/stacks.dll" official "$out" "$@"

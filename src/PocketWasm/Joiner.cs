@@ -233,6 +233,10 @@ namespace PocketWasm
                 )
                     return true;
 #endif
+#if WASM_SWITCHING
+            if (Stands(one.Made))
+                return true;
+#endif
             return false;
         }
 

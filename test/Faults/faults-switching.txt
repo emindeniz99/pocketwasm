@@ -114,3 +114,18 @@ registers of a continuation that goes on show what stood there
 Stacks.cs
 < Array.Clear(Stack, end, most - end);
 > ;
+
+a joined module goes while a continuation stands in it
+Switching.cs
+< if (Functions[c.Frames[i]].Home == one)
+> if (false)
+
+a joined module goes while a continuation begins with its function
+Switching.cs
+< if (c.First != null && c.First.Home == one)
+> if (false)
+
+an instance gets other functions while a continuation stands in it
+Instance.cs
+< if (Store.Stands(this))
+> if (false)

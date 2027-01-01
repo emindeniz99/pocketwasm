@@ -1,0 +1,30 @@
+;; A module that joins others and keeps a call of theirs as a continuation: proposal.sh, with the instructions of the proposal. Program.cs writes left-first.wat and left-second.wat into its memory.
+(module
+  (type $f (func)) (type $k (cont $f))
+  (import "wasm" "join" (func $join (param i32 i32) (result i32)))
+  (import "wasm" "leave" (func $leave (param i32)))
+  (import "game" "say" (func $say (param i32)))
+  (import "game" "late" (func $late (param i32)))
+  (export "say" (func $say))
+  (tag $stop (export "stop"))
+  (memory (export "memory") 1)
+  (table (export "table") 2 funcref)
+  (elem (i32.const 1) func $own)
+  (global $kept (mut (ref null $k)) (ref.null $k))
+  (func $own (suspend $stop) (call $late (i32.const 5)))
+  (func (export "join") (param i32) (result i32) (call $join (i32.const 0) (local.get 0)))
+  (func (export "leave") (param i32) (call $leave (local.get 0)))
+  ;; The function at this place of the table, up to its first suspend.
+  (func (export "begin") (param i32)
+    (block $h (result (ref $k))
+      (resume $k (on $stop $h) (cont.new $k (ref.cast (ref $f) (table.get 0 (local.get 0))))) (return))
+    (global.set $kept))
+  ;; The same, and nobody keeps it.
+  (func (export "try") (param i32)
+    (block $h (result (ref $k))
+      (resume $k (on $stop $h) (cont.new $k (ref.cast (ref $f) (table.get 0 (local.get 0))))) (return))
+    (drop))
+  ;; One that has not begun.
+  (func (export "make") (param i32) (global.set $kept (cont.new $k (ref.cast (ref $f) (table.get 0 (local.get 0))))))
+  (func (export "more") (block $h (result (ref $k)) (resume $k (on $stop $h) (global.get $kept)) (return)) (global.set $kept))
+  (func (export "forget") (global.set $kept (ref.null $k))))

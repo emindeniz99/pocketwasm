@@ -79,6 +79,9 @@ static class Program
                     bad += Official.Run(a[1], slice, a.Length > 2 && a[2] == "why", native);
                 bad += Official.Damage(a[1], a.Length > 2 && a[2] != "why" ? int.Parse(a[2]) : 200, native);
             }
+#if WASM_SWITCHING && !WASM_NO_JOIN
+            bad += Official.Left(a[1]);
+#endif
 #if TRANSLATED
             Owned(new Module(File.ReadAllBytes(Path.Combine(a[1], "owned.wasm"))), true);
             Console.WriteLine("stacks that belong to objects of a translated module: " + wrong + " wrong");

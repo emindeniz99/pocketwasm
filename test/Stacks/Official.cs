@@ -135,6 +135,100 @@ static class Official
         return wrong;
     }
 
+#if WASM_SWITCHING && !WASM_NO_JOIN
+    // A joined module goes while a continuation stands in it, and another one comes. Gives how many went wrong.
+    public static int Left(string folder)
+    {
+        int wrong = 0;
+        void same(string what, string got, string want)
+        {
+            if (got == want)
+                return;
+            wrong++;
+            Console.WriteLine("WRONG " + what + ": got " + got + ", want " + want);
+        }
+        string end(Action a)
+        {
+            try
+            {
+                a();
+                return "";
+            }
+            catch (WasmTrap e)
+            {
+                return e.Kind + ": " + e.Message;
+            }
+            catch (Exception e)
+            {
+                return e.GetType().Name + ": " + e.Message;
+            }
+        }
+        byte[] file(string name) => File.ReadAllBytes(Path.Combine(folder, name + ".joined"));
+        var module = new Module(file("left"));
+        foreach (string how in new[] { "begin", "make" })
+        foreach (bool leaves in new[] { false, true })
+        {
+            string said = "";
+            Imports imports = new Joiner()
+                .AddTo(new Imports())
+                .Add("game", "say", "i:", c =>
+                {
+                    said += c.Int(0) + " ";
+                    return 0;
+                })
+                .Add("game", "late", "i:", c => 0);
+            var one = new Instance(module, imports);
+            int join(string name)
+            {
+                byte[] b = file(name);
+                one.Memory.Write(0, b);
+                return (int)one.Call("join", b.Length);
+            }
+            string name = "a continuation of a joined module, " + how + " " + leaves;
+            int id = join("left-first");
+            one.Call(how, 0);
+            if (leaves)
+                one.Call("leave", id);
+            int second = join("left-second");
+            // The new one has its place in the table, and code. Nobody keeps this call.
+            one.Call("try", 0);
+            if (how == "make")
+                one.Call("more");
+            same(name, end(() => one.Call("more")) + said, "7 ");
+            // Nothing stands in the first one any more, and its code goes when the joiner looks again.
+            one.Call("forget");
+            one.Store.Collect();
+            long used = one.Store.BytesUsed;
+            one.Call("leave", second);
+            same(name + ": what goes at the end", (used - one.Store.BytesUsed > (leaves ? 2500 : 1000)) + "", "True");
+        }
+        // C# gives the module another function while a continuation stands in code that calls the old one.
+        {
+            string said = "";
+            Imports imports = new Joiner().AddTo(new Imports()).Add("game", "say", "i:", c => 0);
+            imports.MissingFunctionsTrap = true;
+            var one = new Instance(module, imports);
+            var other = new Instance(new Module(file("left-late")), new Imports().Add("game", "say", "i:", c =>
+                {
+                    said += c.Int(0) + " ";
+                    return 0;
+                }), one.Store);
+            one.Call("begin", 1);
+            same(
+                "a link while a continuation stands in the module",
+                end(() => one.Link("game", other)),
+                "InvalidOperationException: a continuation stands in the module"
+            );
+            one.Call("forget");
+            same("a link when nobody has the continuation any more", end(() => one.Link("game", other)), "");
+            one.Call("begin", 1);
+            one.Call("more");
+            same("after the link", said, "5 ");
+        }
+        return wrong;
+    }
+#endif
+
     // Gives how many went wrong.
     public static int Run(string folder, long steps, bool reasons = false, bool native = false)
     {
