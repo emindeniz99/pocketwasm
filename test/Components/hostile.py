@@ -115,6 +115,18 @@ files = {
 (core instance $x (instantiate $m (with "h" (instance (export "l" (func $l)) (export "c" (func $c)) (export "d" (func $d)) (export "y" (func $y)) (export "m" (memory $mem "m"))))))
 (func (export "cancel") async (param "n" u32) (canon lift (core func $x "cancel")))
 (func (export "keep") async (param "n" u32) (canon lift (core func $x "keep"))))""",
+    # In its start function, which nobody can slice: 60,000 calls of a function of the game that answers later, each given up at once. Then it lets others run, again and again.
+    "given-up-start": """(component
+(import "later" (func $later async))
+(core func $l (canon lower (func $later) async))
+(core func $c (canon subtask.cancel)) (core func $d (canon subtask.drop)) (core func $y (canon thread.yield))
+(core module $m (import "h" "l" (func $l (result i32))) (import "h" "c" (func $c (param i32) (result i32))) (import "h" "d" (func $d (param i32))) (import "h" "y" (func $y (result i32)))
+  (func $start (local i32 i32) (local.set 0 (i32.const 60000))
+    (loop (local.set 1 (i32.shr_u (call $l) (i32.const 4))) (drop (call $c (local.get 1))) (call $d (local.get 1))
+      (br_if 0 (local.tee 0 (i32.sub (local.get 0) (i32.const 1)))))
+    (loop (drop (call $y)) (br 0)))
+  (start $start))
+(core instance $x (instantiate $m (with "h" (instance (export "l" (func $l)) (export "c" (func $c)) (export "d" (func $d)) (export "y" (func $y)))))))""",
     # An honest plugin that says 5, and two that want the same function as another thing.
     "honest": """(component (import "game:host/log@1.0.0" (instance $h (export "say" (func (param "x" u32)))))
 (core func $s (canon lower (func $h "say")))

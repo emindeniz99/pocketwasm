@@ -237,6 +237,16 @@ static class Hostile
                     }))
             )
         );
+        // Each of these calls lets the others run, and that looks at all the calls that were given up: steps, as for those that wait.
+        one("given-up-start", () =>
+            Try("calls that a component gives up while it starts", "Limit", 2, 20, () =>
+            {
+                ComponentImports game = new ComponentImports().Add("later", c => c.Later());
+                return new ComponentInstance(Read("given-up-start"), game, new Store(Small(10000000))) == null
+                    ? ""
+                    : "starts";
+            })
+        );
 #endif
         foreach (string thief in new[] { "thief", "thief-alone" })
             one(thief, () =>
