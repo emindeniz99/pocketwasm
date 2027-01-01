@@ -160,6 +160,12 @@ namespace PocketWasm
             return names[i];
         }
 
+        // What it costs to compare a name or to look for it. A file writes it down once, and can use it a thousand times.
+        public static int Steps(string name)
+        {
+            return 1 + (name.Length >> 4);
+        }
+
         public Thing this[int i]
         {
             get { return all[i]; }
@@ -271,7 +277,7 @@ namespace PocketWasm
         // Whether a string or a list crosses with it, so that memory is needed for each value.
         public bool HasPlace;
 
-        // How many types are in it when each is counted where it stands. Who goes through all of them pays for them.
+        // How many types and names are in it when each is counted where it stands, a long name as several. Who goes through all of them pays for them.
         public long Weight = 1;
 
         // How deep types stand in each other here. Many functions go down one call for each, and so does a value, on the stack of the thread. wasmtime has the same limit.
@@ -298,7 +304,8 @@ namespace PocketWasm
             Of = of ?? Fixed.NoTypes;
             Names = names ?? Fixed.NoNames;
             Length = length;
-            Weight += Names.Length;
+            foreach (string one in Names)
+                Weight += Bag.Steps(one);
             foreach (CType one in Of)
                 if (one != null)
                     Count(one);

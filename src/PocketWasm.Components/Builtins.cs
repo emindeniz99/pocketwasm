@@ -641,7 +641,7 @@ namespace PocketWasm
             Task task = Mine();
             // The text wants the same memory always. The official tests leave it out when the result needs none.
             if (
-                !CType.Same(Type, task.F.Type.Result, null)
+                !Tasks.Same(Type, task.F.Type.Result)
                 || Options.Encoding != task.F.Options.Encoding
                 || Options.Memory != null && Options.Memory != task.F.Options.Memory
             )
@@ -822,7 +822,7 @@ namespace PocketWasm
         End Ended(int k, bool isReader)
         {
             var one = Inst.Handles.Get(k) as End;
-            if (one == null || !one.Is(Type, isReader))
+            if (one == null || !one.Is(Type, isReader, Tasks))
                 Slots.Wrong(k);
             return one;
         }

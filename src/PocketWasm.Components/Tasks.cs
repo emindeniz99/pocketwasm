@@ -395,6 +395,14 @@ namespace PocketWasm
             return null;
         }
 
+        // Whether two types look the same. A component can write one down twice and ask often, so it pays for the way through both.
+        public bool Same(CType a, CType b)
+        {
+            if (a != null && a != b)
+                Store.Spend(a.Weight);
+            return CType.Same(a, b, null);
+        }
+
         // Lets go of a resource: its component hears of it, or C#.
         public void Drop(Resource type, object rep, Action then)
         {

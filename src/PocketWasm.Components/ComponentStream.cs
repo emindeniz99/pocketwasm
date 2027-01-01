@@ -170,7 +170,7 @@ namespace PocketWasm
         {
             if (to != tasks)
                 throw new ArgumentException("a stream or future of another store");
-            if (end == null || !end.Is(type, true) || end.State != EndState.Idle)
+            if (end == null || !end.Is(type, true, tasks) || end.State != EndState.Idle)
                 throw new ArgumentException("not a stream or future of the type that the component wants, or not free");
             End r = end;
             end = null;
