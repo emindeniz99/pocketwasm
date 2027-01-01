@@ -9,7 +9,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Names.cs;../../AttackAround/Tests.cs" />
-    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.14.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.13.0" />
     <ProjectReference Include="../../../src/PocketWasm.Guests/PocketWasm.Guests.csproj" />
     <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" />
   </ItemGroup>
