@@ -106,11 +106,18 @@ if not (out / "complete").exists():
     out.mkdir(exist_ok=True, parents=True)
     convert_all(spec / "test", out)
     (out / "complete").touch()
-own = home / "components-own"
-own.mkdir(exist_ok=True)
-convert_all(Path(__file__).resolve().parent / "own", own)
+# Another test can be reading these at this moment, for it got them before. So they are made beside them, and each takes its place at once.
+own, made = home / "components-own", home / "components-own.new"
+shutil.rmtree(made, ignore_errors=True)
+(made / "hostile").mkdir(parents=True)
+convert_all(Path(__file__).resolve().parent / "own", made)
 for name in ("host", "asks"):
-    run(tools, "parse", Path(__file__).resolve().parent / f"own/{name}.wat", "-o", own / f"{name}.wasm")
-(own / "hostile").mkdir(exist_ok=True)
-run(sys.executable, Path(__file__).resolve().parent / "hostile.py", own / "hostile", tools)
+    run(tools, "parse", Path(__file__).resolve().parent / f"own/{name}.wat", "-o", made / f"{name}.wasm")
+run(sys.executable, Path(__file__).resolve().parent / "hostile.py", made / "hostile", tools)
+for one in sorted(made.rglob("*")):
+    if one.is_file():
+        to = own / one.relative_to(made)
+        to.parent.mkdir(exist_ok=True, parents=True)
+        os.replace(one, to)
+shutil.rmtree(made)
 print(out)
