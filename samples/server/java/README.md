@@ -117,18 +117,18 @@ The other way is the class in C# that your game has: `GAME=path/to/Game.cs` in p
 
 ## How fast
 
-Java 25 on a cloud machine with 4 cores and other work on it, with a heap of 1 GB. Each can be half as much again. [How it was measured](../../../docs/research/2027-01-01-pocketwasm-in-java.md).
+Java 25 on a cloud machine with 4 cores and a little other work on it, with a heap of 1 GB. On a busy one they can be twice as long. [How it was measured](../../../docs/research/2027-01-01-pocketwasm-in-java.md).
 
 | | the first one after `load()` | later | in a second, 1 thread | 4 threads |
 |---|---:|---:|---:|---:|
-| the claim, in Lua | 110 to 270 ms | 10 to 14 ms | 60 to 100 | 130 |
-| a small script in JavaScript | 60 to 130 ms | 23 to 26 ms | 30 to 37 | 50 |
-| an event with its 3 tests | 0.5 to 1.1 s | 140 to 300 ms | 4 to 7 | 8 |
-| a loop until 20 million steps are over | 0.5 to 1.2 s | 0.5 to 0.9 s | 1 to 2 | 3 |
+| the claim, in Lua | 70 to 220 ms | 7 to 13 ms | 100 to 130 | 150 to 270 |
+| a small script in JavaScript | 70 to 90 ms | 23 to 28 ms | 33 to 41 | 100 |
+| an event with its 3 tests | 0.3 to 0.4 s | 140 to 220 ms | 5 to 6 | 14 to 17 |
+| a loop until 20 million steps are over | 0.5 to 0.9 s | 0.5 to 0.8 s | 1 | 4 to 5 |
 
-- **From the start of the process until the first script can run:** 4 to 6 seconds, and 2 to 4 with [the code made ahead](#a-faster-start).
+- **From the start of the process until the first script can run:** 4 to 6 seconds, and 2 with [the code made ahead](#a-faster-start).
 - **Memory:** 110 to 165 MB of heap with one engine and 52 MB for each more, which a hungry script can make 100. With `load(2)` there are two. What an engine once took it keeps.
-- A server in .NET and [the Worker](../worker/README.md#how-fast) need 2 to 20 ms for the same. Java is some 5 to 15 times slower, and quick enough to check what a player did. For thousands of checks an hour look at [the other engines](../../../docs/research/2027-01-01-pocketwasm-in-java.md#which-engine-for-webassembly-in-java).
+- A server in .NET and [the Worker](../worker/README.md#how-fast) need 2 to 20 ms for the same. Java is some 4 to 10 times slower, and quick enough to check what a player did. For thousands of checks an hour look at [the other engines](../../../docs/research/2027-01-01-pocketwasm-in-java.md#which-engine-for-webassembly-in-java).
 
 **Java starts slowly and gets quick with what it does often.** So run your own rules some hundred times before the first request, as the example does.
 

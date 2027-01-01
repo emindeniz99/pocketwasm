@@ -3,9 +3,11 @@
 2027-01-01. A backend in Java shall run the scripts of a game and give the same answers. [The trial of yesterday](2026-12-31-the-engine-as-one-file.md) said that it goes. Now there is [a class to copy](../../samples/server/java/README.md).
 
 - **It gives the same bytes:** all 110 cases, on Java 11 and 25, with the class of the demo page in C# and with the same class in Java.
-- **A claim of a player takes 10 to 14 ms,** a small script in JavaScript 25, an event with its tests 150 to 300. That is 5 to 15 times as long as in .NET and in a Worker.
-- **The start takes 4 to 6 seconds,** and 2 to 4 when Maven makes the code of the engine ahead.
+- **A claim of a player takes 7 to 13 ms,** a small script in JavaScript 25, an event with its tests 140 to 220. That is 4 to 10 times as long as in .NET and in a Worker.
+- **The start takes 4 to 6 seconds,** and 2 when Maven makes the code of the engine ahead.
 - **Endive** runs it: plain Java, and the same answers as wasmtime, which is faster and native.
+
+[All numbers](../../samples/server/java/README.md#how-fast) are of Temurin 25.0.5.1 with `-Xmx1g`, 15 seconds for each line, at a load of 2 to 5 on 4 cores, once with the code made at the start and once ahead. Java 11 was as fast, as far as a load of 12 to 18 lets one say.
 
 ## Which engine for WebAssembly in Java
 
