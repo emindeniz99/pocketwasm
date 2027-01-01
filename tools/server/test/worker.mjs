@@ -1,4 +1,10 @@
 // What a public address needs, tried on the Worker of samples/server/worker.
+// Asks until the Worker says no: '' when that comes after as many as it allows. wrangler counts by the minutes of the clock, and when one of them ends in between it allows up to twice as many.
+export async function until(most, ask) {
+  for (let i = 0; i <= 2 * most; i++) { const { status } = await ask(); if (status !== 200) return status === 429 && i >= most ? '' : `${status} after ${i}` }
+  return `no end after ${2 * most + 1}`
+}
+
 export default async function ({ is, post, ask, all, home, most }) {
   const js = (script, more) => ({ language: 'js', script, clock: 1, seed: 1, ...more }), say = async (r) => `${r.status} ${await r.text()}`
 
@@ -64,8 +70,7 @@ export default async function ({ is, post, ask, all, home, most }) {
 
   { // One visitor who does not stop. Another one in each run, for wrangler remembers them.
     const one = `192.0.2.${Math.random()}`
-    const got = []; for (let i = 0; i < 40; i++) got.push((await post(js('1'), { headers: { 'cf-connecting-ip': one } })).status)
-    is('one visitor has 30 requests in a minute', got.slice(0, 25).every(s => s === 200) && got.at(-1) === 429, got)
+    const got = await until(30, () => post(js('1'), { headers: { 'cf-connecting-ip': one } })); is('one visitor has 30 requests in a minute', !got, got)
     const r = await post(js('1'), { headers: { 'cf-connecting-ip': one + 1 } }); is('and the next visitor is served', r.status === 200, await say(r))
   }
 

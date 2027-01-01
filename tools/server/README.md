@@ -20,6 +20,8 @@ It needs Linux x64 and the SDK of .NET 10, takes a minute, and brings the rest b
 2. `node tools/server/test/test.mjs out/server`, as below.
 3. Commit `engine.sum`. The workflow that publishes takes no other file.
 
+**After another .NET in `mise.lock`** `build.sh` stops with *NU1004*: a package comes with the SDK, and `engine.lock.json` names the one of before. `dotnet restore tools/server/engine.csproj -p:For=wasi -p:Locked=false` writes the new one, with the .NET of `mise.lock` and no other. Then the three steps above. From 10.0.402 to 10.0.405 the file stayed the same.
+
 NativeAOT-LLVM makes it, an experiment of the .NET team without a promise. Versions of the compiler and of wasi-sdk are fixed in `engine.csproj` and `build.sh`. Who gives the file to others adds the notices of its parts: [the script engines](../../plugins/guests/engines/LICENSES.md) and .NET.
 
 ## Test it

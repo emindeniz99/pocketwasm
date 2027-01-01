@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { ours, theirs } from '../../page/page/server.js'
 import { cases } from './cases.mjs'
+import others, { until } from './worker.mjs'
 
 const { values, positionals: [out] } = parseArgs({ allowPositionals: true, options: { page: { type: 'string' }, worker: { type: 'string' }, pictures: { type: 'string' }, steps: { type: 'string', default: '20000000' } } })
 const here = path.dirname(fileURLToPath(import.meta.url)), sample = path.join(here, '../../../samples/server/worker'), work = fs.mkdtempSync(path.join(os.tmpdir(), 'server-test.'))
@@ -83,12 +84,11 @@ try {
 
   for (const c of all) { const got = await ask(c); is(`${c.name}: the Worker gives the bytes of .NET`, got === c.net, apart(c.net, got)) }
   console.log(`${all.length} cases in .NET and in ${values.worker ?? 'workerd'}: ${right} right, ${wrong} wrong`)
-  if (!values.worker) await import('./worker.mjs').then(m => m.default({ is, post, ask, all, home, most }))
+  if (!values.worker) await others({ is, post, ask, all, home, most })
   if (values.page) browser = await import('./page.mjs').then(m => m.default({ is, all, address, home, apart, ours, theirs, most, pictures: values.pictures, playwright: createRequire(import.meta.url)('playwright') }))
   if (worker) { // Many visitors at once, each with an address of its own.
     await stop(); await start(5)
-    const got = []; for (let i = 0; i < 8; i++) got.push((await post({ language: 'js', script: '1' })).status)
-    is('all visitors together have an end too', got.slice(0, 4).every(s => s === 200) && got.at(-1) === 429, got)
+    const got = await until(5, () => post({ language: 'js', script: '1' })); is('all visitors together have an end too', !got, got)
   }
 } finally {
   await browser?.close(); site.close()
