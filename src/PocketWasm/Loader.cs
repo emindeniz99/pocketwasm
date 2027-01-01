@@ -92,11 +92,13 @@ namespace PocketWasm
                 var r = new Reader(file, Ints.Min(8, file.Length), file.Length);
                 while (r.P < file.Length)
                 {
+                    r.End = file.Length;
                     int id = r.Byte(),
                         end = r.Count() + r.P;
+                    // Nobody has looked at the signature yet. A name that goes on behind its section would cost the rest of the file, once for each section.
+                    r.End = end;
                     if (id == 0 && r.Name() == "about")
                     {
-                        r.End = end;
                         string says = r.Name();
                         int version = r.U();
                         name = says;

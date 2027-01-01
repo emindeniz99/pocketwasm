@@ -2996,3 +2996,13 @@ asks: a module whose missing functions give -52 gets that for a question
 Imports.cs
 < its != null ? (items
 > its != null && !items.ContainsKey("?" + wanted.Module) ? (items
+
+the name of a section goes on behind it, before the signature
+Loader.cs
+< r.End = end;
+> 
+
+a part of the names has more than its length
+Trace.cs
+< r.End = next += r.P;
+> next += r.P;

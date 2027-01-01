@@ -21,7 +21,11 @@ static class Repairs
 #if !WASM_NO_EXCEPTIONS
         Exceptions(t);
 #endif
+#if !WASM_NO_TRACES
+        Names(t);
+#endif
 #if !WASM_NO_LOADER && WASM_SIGNATURES
+        Versions(t);
         Files(t);
 #endif
     }
@@ -535,7 +539,85 @@ static class Repairs
     }
 #endif
 
+#if !WASM_NO_TRACES
+    // ---- the names in the text of a trap
+
+    static void Names(Tests t)
+    {
+        // Parts of 5 bytes in the section "name", each with the names of more functions than it has room for: the rest of the file once went by for each of them.
+        byte[] module = new Build().Type().Function(0, none, 0).Export("f", 0, 0).Bytes(),
+            parts = Repeat(50000, 1, 3, 0xFF, 0xFF, 1);
+        byte[] names = Join("name", parts, Repeat(40000, 0, 0));
+        var one = new Instance(new Module(Join(module, 0, U(names.Length), names)));
+        string text = "";
+        long ms = Misbehave.Milliseconds(() => text = Text(one));
+        t.Check(
+            "names that go on behind their part",
+            text == "wasm-function[0]" && ms < 500,
+            text + " after " + ms + " ms"
+        );
+        // The second part that has names, behind one of another kind, and a section behind it.
+        names = Join("name", 0, 2, "m", 1, 7, 2, 1, "a", 0, "b", 1, 4, 1, 0, "c");
+        one = new Instance(new Module(Join(module, 0, U(names.Length), names, 0, 2, "x")));
+        t.Same("the name of a function", Text(one), "b");
+    }
+
+    // The function that the text of its trap names.
+    static string Text(Instance one)
+    {
+        try
+        {
+            one.Call("f");
+        }
+        catch (WasmTrap e)
+        {
+            string s = e.ToString();
+            int at = s.IndexOf("    at ");
+            return at < 0 ? s : s.Substring(at + 7).Split(' ', '\n')[0].Replace("wasm:", "").Split(':')[0];
+        }
+        return "no trap";
+    }
+#endif
+
 #if !WASM_NO_LOADER && WASM_SIGNATURES
+    // ---- what somebody can do with a file whose signature nobody has looked at yet
+
+    static void Versions(Tests t)
+    {
+        // Sections of 3 bytes, each with a name that says it is as long as the rest of the file. Each name once cost as much as the file.
+        var file = new byte[256 << 10];
+        new Build().Bytes().CopyTo(file, 0);
+        for (int i = 8; i < file.Length - 20000; i += 5)
+        {
+            // A name ends in the zeros at the end. Its length is good text too, so each name is: C2, 80 to BF, and a byte below 80.
+            int length = file.Length - i - 5 - 200;
+            if ((length >> 13 & 1) != 0)
+                length = length >> 14 << 14 | 0x1FFF;
+            file[i + 1] = 3;
+            file[i + 2] = 0xC2;
+            file[i + 3] = (byte)(0x80 | length >> 7 & 0x3F);
+            file[i + 4] = (byte)(length >> 14);
+        }
+        string end = "";
+        long ms = Misbehave.Milliseconds(() => end = Loader.VersionOf(file, out string name) + " " + name);
+        t.Check("the version of a file of many sections", end == "-1 " && ms < 500, end + " after " + ms + " ms");
+
+        // The name and the version stand in their own section, and not in what comes behind it.
+        byte[] with(int size, params object[] about)
+        {
+            return Join(new Build().Bytes(), 0, size, "about", Join(about));
+        }
+        Func<byte[], string> says = b => Loader.VersionOf(b, out string of) + " " + of;
+        t.Same("a file with its version", says(with(12, "shop", 3)), "3 shop");
+        t.Same("a version behind its section", says(with(11, "shop", 3)), "-1 ");
+        t.Same("a name that is longer than its section", says(Join(new Build().Bytes(), 0, 3, 5, "about", 3)), "-1 ");
+        t.Same(
+            "a version behind other sections",
+            says(Join(new Build().Bytes(), 0, 2, "x", 0, 13, "about", "shop", 200, 1)),
+            "200 shop"
+        );
+    }
+
     // ---- the game ends while the loader writes
 
     static void Files(Tests t)

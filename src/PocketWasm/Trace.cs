@@ -241,15 +241,18 @@ namespace PocketWasm
                 var r = new Reader(Bytes, 8, Bytes.Length);
                 while (r.P < Bytes.Length)
                 {
+                    r.End = Bytes.Length;
                     int id = r.Byte(),
                         size = r.Count(),
                         end = r.P + size;
                     if (id == 0 && r.Name() == "name")
                         while (r.P < end)
                         {
+                            r.End = end;
                             int part = r.Byte(),
                                 next = r.Count();
-                            next += r.P;
+                            // Each part says how many names it has. One that said more than it has would be read to the end of the file, and the next one again.
+                            r.End = next += r.P;
                             if (part == 1)
                                 for (int i = r.U(); i != 0; i--)
                                 {
