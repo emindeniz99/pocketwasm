@@ -3,6 +3,7 @@
 .look-head a { color: var(--look-ink); text-decoration: none; } .look-head nav { display: flex; gap: clamp(.9rem, 2.4vw, 1.9rem); margin: 0; padding: 0; border: 0; } .look-head nav a { padding: .6rem 0; }
 .look-head nav a:is(:hover, [aria-current]) { text-decoration: underline; text-decoration-color: var(--look-gold); text-decoration-thickness: 3px; text-underline-offset: 6px; }
 .look-name { display: flex; align-items: center; gap: .6rem; font: 750 1.3rem/1 var(--look-words); letter-spacing: -.02em; } .look-name :is(img, svg) { width: 2rem; height: 2rem; }
+@media (max-width: 40rem) { .look-head { flex-wrap: wrap; } }
 @media (max-width: 30rem) { .look-head { font-size: .9rem; } .look-head .look-name { font-size: 1.15rem; gap: .5rem; } .look-head .look-name :is(img, svg) { width: 1.7rem; height: 1.7rem; } }
 
 /* The page with the games made of scripts is dark, as the sample of the package is. */

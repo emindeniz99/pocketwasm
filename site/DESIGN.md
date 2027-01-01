@@ -1,6 +1,6 @@
 # The look: sky, hill and one gold cube
 
-The pages stand in the world of the demo game: its sky at the top, its green hill below, white under it. At night it is the same hill after dark. All values are in [look.css](public/look/look.css), and nothing else sets a colour or a typeface.
+The pages stand in the world of the demo game ([how the look was chosen](../docs/design/drafts/README.md)): its sky at the top, its green hill below, white under it. At night it is the same hill after dark. All values are in [look.css](public/look/look.css), and nothing else sets a colour or a typeface.
 
 **Logo.** The square of WebAssembly with its round notch is a pocket, and one gold cube drops in. It is the sign everywhere: the head, the tab, the avatar, the package. It has no face, no shadow and no fade. Around it stays room of half a cube. The files are in [logo](logo).
 

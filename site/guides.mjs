@@ -17,7 +17,7 @@ export const groups = [
     { slug: 'run', source: 'tools/run/README.md', title: 'Try a file in the terminal', about: 'One command says what is in a plugin or a script, calls a function and tells what happened.' },
   ] },
   { label: 'Change a game', guides: [
-    { slug: 'script-games', source: 'unity/script-games.md', title: 'Games made of scripts', about: 'Five small games that are one script each. Change a line while you play, in the editor, on a phone or on a web page.' },
+    { slug: 'script-games', source: 'unity/script-games.md', title: 'Games made of scripts', about: 'Small games that are one script each. Change a line while you play, in the editor, on a phone or on a web page.' },
     { slug: 'windows', source: 'unity/windows.md', title: 'Windows from a server', about: 'Design a new window in Unity after the release, put it on your server, and let a script fill and move it.' },
     { slug: 'programmer', source: 'tools/scripts/docs/programmer.md', title: 'Events in TypeScript', about: 'Write an event in TypeScript with its tests, and bring it to players without a new version of the game.' },
     { slug: 'building-blocks', source: 'tools/scripts/docs/building-blocks.md', title: 'What events need of a game', about: 'What a game has to offer on the day it goes to the store, so that later events can use it.' },
@@ -116,6 +116,7 @@ export const out = {
   'plugins/signatures/README.md': 'a second format of signatures, for who has files in it already',
   'proof/': 'the proofs about the core',
   'samples/ready/README.md': 'a list of files; ready-programs.md says what they are for',
+  'docs/design/': 'the designs that the website was chosen from, to look back at',
   'site/DESIGN.md': 'the look of the website',
   'site/README.md': 'how this site is made',
   'test/': 'the tests',

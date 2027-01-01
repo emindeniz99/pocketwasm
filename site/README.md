@@ -55,4 +55,4 @@ An address of before, `/#js=...`, goes to `/play/` with its script.
 
 ## Another place
 
-`BASE=/pocketwasm/next/` in front of `node site/build.mjs` builds the site for that address. Each address but the last one, `/pocketwasm/`, is a trial, and its pages ask search engines to leave them alone. [How to publish](../docs/publish-page.md).
+`BASE=/some/folder/` in front of `node site/build.mjs` builds the site for that address. Each one but `/pocketwasm/` is for a look, and its pages ask search engines to leave them alone. [How to publish](../docs/publish-page.md).

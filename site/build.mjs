@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // build.mjs -o FOLDER [--game FOLDER] [--server ADDRESS] [--aot] [--page FOLDER]: the whole website, a folder of plain files for GitHub Pages: this site at the top, and below it what tools/page/build.mjs makes, with its page in play/. The options are those of tools/page/build.mjs.
-// BASE=/pocketwasm/next/ builds it for another place than /pocketwasm/, and asks search engines to leave it alone.
+// BASE=/some/folder/ builds it for another place than /pocketwasm/, and asks search engines to leave it alone.
 // --page: a folder that tools/page/build.mjs made with --under play. It is copied and not built again, which saves minutes while somebody works on the site.
 // Without --game and without the engine, `node site/build.mjs -o FOLDER --only` makes the front page and the guides alone, in seconds: the live parts are then left out.
 import { execFileSync } from 'node:child_process'

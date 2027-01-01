@@ -66,7 +66,7 @@ const title = 'PocketWasm: change your Unity game without an app update'
     <div class="code"><span class="tab">{w.games.file}</span><pre set:html={w.games.code} /><p class="says"><b>The game has your script.</b> It was {w.games.was} a moment ago.</p></div>
     <div class="film"><img src={picture('arena')} data-film="moves" data-src={picture('arena-moves')} width="640" height="320" alt="The hero of the game shoots 2.5 times a second, then 25 times"><button data-film="button" hidden>Pause</button></div>
   </div>
-  <ul class="tiles">{w.games.list.map(([name, head, alt]) => <li><img src={picture(name)} width="420" height="420" loading="lazy" decoding="async" alt={alt}><p>{head}</p></li>)}</ul>
+  <ul class="tiles" style={`--across: ${w.games.list.length % 3 ? 4 : 3}`}>{w.games.list.map(([name, head, alt]) => <li><img src={picture(name)} width="420" height="420" loading="lazy" decoding="async" alt={alt}><p>{head}</p></li>)}</ul>
   <p class="after"><a class="btn" href={base + w.games.go[1] + 'index.html'}>{w.games.go[0]}<Fragment set:html={signs.arrow} /></a></p>
 </div></section>
 

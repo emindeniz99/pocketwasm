@@ -33,6 +33,12 @@ export const coloured = code => code.split('\n').map(line => {
   return out + plain(line.slice(from))
 }).join('\n')
 
+// The games of the sample, each with its picture public/pictures/NAME.avif. A new one in the folder wants a line here.
+const GAMES = { arena: [], board: ['A garden', 'Plants on a board'], towers: ['Towers', 'Beetles on a way between towers'], weather: ['Three in a row', 'Suns, drops and leaves in rows'], quiz: ['Questions', 'An owl asks who has three hearts'] }
+const made = fs.readdirSync(path.join(root, 'unity/Samples/ScriptGames/Resources')).map(f => /^(\w+)\.(js|lua)\.txt$/.exec(f)).filter(Boolean).map(([, name, kind]) => ({ name, kind }))
+for (const { name } of made) if (!GAMES[name] || !fs.existsSync(path.join(root, `site/public/pictures/${name}.avif`))) throw new Error(`the game ${name} has no words in site/src/words.mjs, or no picture site/public/pictures/${name}.avif of 540 by 540`)
+const tiles = made.filter(({ name }) => GAMES[name].length).sort((a, b) => Object.keys(GAMES).indexOf(a.name) - Object.keys(GAMES).indexOf(b.name)).map(({ name, kind }) => [name, `${GAMES[name][0]}, in ${kind === 'js' ? 'JavaScript' : 'Lua'}`, GAMES[name][1]])
+const many = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][made.length] ?? made.length
 const arena = ['RANGE', 'SHOTS_PER_SECOND'].map(name => find('unity/Samples/ScriptGames/Resources/arena.js.txt', new RegExp(`^(const ${name} = [\\d.]+)`, 'm')))
 const shop = block('unity/first-script.md', 'Assets/ShopGame.cs').replace(/^using.*\n|\n\tpublic void Pay[^]*?\n\t\}\n/gm, '').trim().replace(/\n\n/g, '\n').replace(/\t/g, '  ')
 const greets = find('unity/first-script.md', /```js Assets\/shop\.js\.txt\n(shop\.log.*)/)
@@ -92,9 +98,9 @@ export const words = {
     note: 'They go together. What the app cannot do on its first day, no script can add later.',
   },
   games: {
-    who: 'If you make games', title: 'Change a number, and the game changes while you play.', lead: 'Each of these five games is one script. Your gold, the monsters and the hero stay when you change a line.',
+    who: 'If you make games', title: 'Change a number, and the game changes while you play.', lead: `Each of these ${many} games is one script. Your gold, the monsters and the hero stay when you change a line.`,
     file: 'arena.js', code: coloured(arena.join('\n').replace(/SECOND = ([\d.]+)/, 'SECOND = [[25]]')), was: /SECOND = ([\d.]+)/.exec(arena.join())[1],
-    list: [['board', 'A garden, in Lua', 'Plants on a board'], ['towers', 'Towers, in JavaScript', 'Beetles on a way between towers'], ['weather', 'Three in a row, in Lua', 'Suns, drops and leaves in rows'], ['quiz', 'Questions, in JavaScript', 'An owl asks who has three hearts']], go: ['Play all five', 'game/'],
+    list: tiles, go: [`Play all ${many}`, 'game/'],
   },
   code: {
     who: 'If you write the C#', title: 'Scripts get one class of your game, and nothing else.', lead: 'You mark it with [Guest]. Scripts see its public members, and not the rest of your game.',
