@@ -3925,7 +3925,18 @@ static class Program
     // That they start. test/ScriptGames plays them.
     static void Games()
     {
-        foreach (string name in new[] { "arena.js", "board.lua", "towers.js", "weather.lua", "quiz.js", "topple.js", "sand.lua" })
+        foreach (
+            string name in new[]
+            {
+                "arena.js",
+                "board.lua",
+                "towers.js",
+                "weather.lua",
+                "quiz.js",
+                "topple.js",
+                "sand.lua",
+            }
+        )
         {
             Scene.Clear();
             var sample = new GameObject().AddComponent<ScriptGames>();

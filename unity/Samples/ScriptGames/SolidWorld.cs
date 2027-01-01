@@ -496,7 +496,11 @@ namespace PocketWasm.Samples.Games
                 if (one.IsGone)
                     continue;
                 Stuff stuff = s.Stuffs[one.Made];
-                b.Append(comma).Append("{\"id\":").Append(one.Id).Append(",\"form\":").Append(Json.Of(Stuff.Forms[(int)one.Form]));
+                b.Append(comma)
+                    .Append("{\"id\":")
+                    .Append(one.Id)
+                    .Append(",\"form\":")
+                    .Append(Json.Of(Stuff.Forms[(int)one.Form]));
                 b.Append(",\"at\":").Append(Json.Of(new[] { one.X, one.Y, one.Z }));
                 b.Append(",\"size\":").Append(Json.Of(new[] { one.Wide, one.High, one.Deep }));
                 // Four digits: with two a long board would stand beside its place.

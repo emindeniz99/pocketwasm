@@ -29,8 +29,8 @@ namespace PocketWasm.Samples.Games
     sealed class Stuff
     {
         // As a script writes them, for the screen as text.
-        public static readonly string[] Kinds = { "plain", "wood", "stone", "glass", "metal" },
-            Forms = { "box", "ball", "post", "barrel", "cone", "rock" };
+        public static readonly string[] Kinds =  { "plain", "wood", "stone", "glass", "metal" },
+            Forms =  { "box", "ball", "post", "barrel", "cone", "rock" };
 
         public int Color;
         public StuffKind Kind;

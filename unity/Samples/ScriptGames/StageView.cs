@@ -606,8 +606,11 @@ namespace PocketWasm.Samples.Games
             ForgetSounds();
             foreach (Mesh one in forms)
                 UnityEngine.Object.Destroy(one);
-            UnityEngine.Object.Destroy(ofSand);
-            UnityEngine.Object.Destroy(grains);
+            if (ofSand != null)
+            {
+                UnityEngine.Object.Destroy(ofSand);
+                UnityEngine.Object.Destroy(grains);
+            }
 #if WASM_SAMPLE_PHYSICS
             solids.Destroy();
 #endif

@@ -14,7 +14,7 @@ stage.view(90, 128, "#eadbc2")
 local WIDE, HIGH, LOW = 10.6, 31, -16.5
 local LAYER, ROOM = HIGH / LAYERS, WIDE * HIGH / LAYERS
 local LIP, GLASS = LOW + HIGH + 2.5, 0.9
-local rise, sink, back = 0.25, 0.3, 0.28        -- seconds: to the other jar, for the heap to lie flat, and home
+local rise, sink, back = 0.2, 0.3, 0.24         -- seconds: to the other jar, for the heap to lie flat, and home
 
 jars, chosen = {}, nil       -- the things of each jar: whole, sand, all. And the jar that somebody has taken
 local others, streams = {}, {}
@@ -225,9 +225,15 @@ end
 
 -- ---- pouring
 
+-- Seconds in which the sand runs.
+function running(pour)
+  return (0.14 + 0.16 * pour.count) / SPEED
+end
+
+-- A jar that got its sand can pour again, while its heap still sinks.
 function isBusy(jar)
   for _, pour in ipairs(state.pours) do
-    if pour.from == jar or pour.to == jar then return true end
+    if pour.from == jar or pour.to == jar and pour.time < rise + running(pour) + 0.08 then return true end
   end
   return false
 end
@@ -249,7 +255,7 @@ end
 -- One frame of it, from its time alone. False: it is over.
 function flow(pour)
   local from, to = jars[pour.from], jars[pour.to]
-  local long = (0.16 + 0.17 * pour.count) / SPEED
+  local long = running(pour)
   local part = math.max(0, math.min(1, (pour.time - rise) / long))
   local side = to.x > 0 and 1 or -1                  -- it leans to the right above a jar on the right, so that it stays on the screen
   local high, _, count = top(state.jars[pour.from])
@@ -292,7 +298,8 @@ function flow(pour)
   local arrives = math.max(0, math.min(1, (pour.time - rise - 0.07) / long))
   local toHigh = top(state.jars[pour.to])
   local flat = 1 - ease((pour.time - rise - long) / sink)
-  fill(pour.to, 0, 1, (1 - arrives) * pour.count * ROOM, HEAP * flat * math.min(1, arrives * 4))
+  for _, other in ipairs(state.pours) do pour.left = pour.left or other.from == pour.to end
+  if not pour.left then fill(pour.to, 0, 1, (1 - arrives) * pour.count * ROOM, HEAP * flat * math.min(1, arrives * 4)) end
   if isRunning or arrives > 0 and arrives < 1 then
     local floorY = to.y + LOW + (toHigh - (1 - arrives) * pour.count) * LAYER + 1
     local fromY = part < 1 and overY or overY + (floorY - overY) * (pour.time - rise - long) / 0.07
@@ -337,7 +344,7 @@ function frame(seconds)
       stage.remove(streams[pour.from])
       for _, id in ipairs(jars[pour.from].all) do stage.layer(id, 0) end
       fill(pour.from)
-      fill(pour.to)
+      if not pour.left then fill(pour.to) end
       stage.sound(240, 200, 0.06, "square")
       if isFull(state.jars[pour.to]) then
         cork(pour.to)

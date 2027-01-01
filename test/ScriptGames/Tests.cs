@@ -1371,6 +1371,7 @@ static partial class Program
         engines = Path.GetFullPath(engines);
         foreach (string file in Directory.GetFiles(a[1]))
             File.Copy(file, Path.Combine(folder, "Assets", Path.GetFileName(file)));
+        File.Copy(Path.Combine(a[1], "../../../script-games.md"), Path.Combine(folder, "Assets", "guide.txt"));
         Directory.SetCurrentDirectory(folder);
         try
         {
@@ -1399,6 +1400,7 @@ static partial class Program
                         Corners,
                         Solids,
                         SolidsStay,
+                        Guide,
                         Topple,
                         ToppleLevels,
                         Sand,

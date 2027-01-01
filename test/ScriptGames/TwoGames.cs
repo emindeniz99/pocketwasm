@@ -66,7 +66,11 @@ static partial class Program
         Run("stage.join(b, 0); stage.move(a, 0, 0)");
         Frames(1);
         Is("let loose it stays", Near(Place("b"), 0.001, 20, 7), "near");
-        Run("stage.join(b, a); stage.remove(a, 0.1)");
+        // One that joins a whole that is turned already.
+        Run("stage.scale(a, 1); stage.turn(a, 90); stage.move(b, 0, 6); stage.join(b, a); stage.turn(a, 180)");
+        Frames(1);
+        Is("a part of one that is turned", Near(Place("b"), 0.001, -6, 0), "near");
+        Run("stage.remove(a, 0.1)");
         Frames(1);
         Is("a part leaves with its whole", Run("stage.place(b).length"), 0);
         Frames(10);
@@ -87,6 +91,14 @@ static partial class Program
         Is("a finger on its way", Near(Numbers(Run("stage.finger()")), 2, 0, 10), "near");
         Frames(40);
         Is("and gone again", Run("stage.finger()"), "[]");
+
+        // A moment that is kept has its own corners, for a script changes them in place.
+        Run("state = { c }; stage.group(c, 'c'); stage.corners(c, [0, 0, 1, 0, 1, 1])");
+        Frames(70);
+        Run("stage.corners(c, [0, 0, 7, 0, 7, 7])");
+        Frames(2);
+        Run("while (true) {}");
+        Has("after a loop the corners are those of before", Do("look").text, "\"corners\":[0,0,1,0,1,1]");
     }
 
     // ---- the world in 3D
@@ -113,7 +125,15 @@ static partial class Program
         Is("and is still", Run("world.still()"), "true");
         double[] knock = Numbers(Run("world.knocks(3)"));
         Is("the floor was hit with the speed of five metres", knock.Length >= 3 && Math.Abs(knock[2] - 10) < 1.5, true);
-        Is("heard once", Run("world.knocks(0)"), "[]");
+        Is("heard once, and by one of both", knock.Length + Run("world.knocks(0)"), "3[]");
+        Run("world.gravity(-5)");
+        Frames(60);
+        // Half of g t² again, upwards, and who slept woke up.
+        Is("gravity the other way", Math.Abs(Place("a", "world")[1] - 3) < 0.3, true);
+        Run("world.gravity(10)");
+        Frames(150);
+        Is("and back", Near(Place("a", "world"), 0.1, 0, 0.5, 0) + Run("world.still()"), "neartrue");
+        Run("world.knocks()");
 
         // What is under the finger.
         double[] at = Numbers(Run("world.seen(...world.place(a))"));
@@ -169,7 +189,11 @@ static partial class Program
         Is("both are gone", Run("world.place(c)"), "[]");
 
         // What a script does wrong.
-        Has("no such form", Run("world.add('egg', 0, 0, 0, 1, 1, 1, 'wood')"), "should be one of: box, ball, post, barrel, cone, rock");
+        Has(
+            "no such form",
+            Run("world.add('egg', 0, 0, 0, 1, 1, 1, 'wood')"),
+            "should be one of: box, ball, post, barrel, cone, rock"
+        );
         Has("no such material", Run("world.add('box', 0, 0, 0, 1, 1, 1, 'tin')"), "no material \"tin\"");
         Has(
             "not a number",
@@ -181,6 +205,15 @@ static partial class Program
             "too many",
             Run("for (let i = 0; i < 300; i++) world.add('box', i, 50, 0, 1, 1, 1, 'wood')"),
             "there are 200 solid things already"
+        );
+
+        Is(
+            "room for as many in the place of those that go",
+            Run(
+                    "for (const id of world.below(999)) world.remove(id); for (let i = 0; i < 150; i++) world.add('box', i, 50, 0, 1, 1, 1, 'wood')"
+                )
+                .Contains("error"),
+            false
         );
 
         // Another game: nothing of the world is left.
@@ -248,6 +281,21 @@ static partial class Program
         }
         Is("nothing is left of 400 things", Scene.Made.Count <= objects && most < objects + 12, true);
         Is("no word of an error", Said().Contains("error: w.js"), false);
+    }
+
+    // What the guide shows for the world.
+    static void Guide()
+    {
+        New(null);
+        string code = Text("guide").Split("```js\n").Single(part => part.StartsWith("world.material"));
+        Is("the lines of the guide", Do("script", "guide.js", code.Substring(0, code.IndexOf("```"))).ok, true);
+        Frames(60);
+        Is("six boxes", Run("world.below(9).length") + Run("world.still()"), "6true");
+        Tap(0, 3);
+        for (int i = 0; i < 20; i++)
+            Frames(10);
+        Is("a tap throws some of them from the table", int.Parse(Run("world.below(9).length")) < 5, true);
+        Is("no word of an error", Said().Contains("error"), false);
     }
 
     // ---- topple.js
@@ -606,6 +654,29 @@ static partial class Program
         );
         TapJar(other);
         Is("a second tap puts it back", Run("chosen"), "null");
+
+        // Who is fast: the next jar pours while the heap in it still sinks.
+        Run(
+            "begin(1) state.jars = { { 1, 1, 1, 0 }, { 2, 2, 2, 1 }, { 2, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } build()"
+        );
+        Run("pour(1, 5, 3, 1)");
+        Frames(54);
+        Is("the sand is there, and the heap is not flat yet", Run("isBusy(5)") + Run("#state.pours"), "false1");
+        Run("pour(5, 4, 3, 1)");
+        Frames(6);
+        Is("two at once", Run("#state.pours"), 2);
+        Frames(120);
+        Is(
+            "and all is where it belongs",
+            Run("state.jars[4]") + Run("state.jars[5]") + Run("#state.pours"),
+            "[1,1,1,0][0,0,0,0]0"
+        );
+        // Nothing of a picture that somebody forgot: as high as the sand is.
+        Is(
+            "with the sand as high as it is",
+            Do("look").text.Contains("\"corners\":[-3.8,-16.5,3.8,-16.5,5.3,-15,5.3,6.75"),
+            true
+        );
 
         // Each pair of places, so that no jar leaves the screen while it pours.
         Run("begin(20)");
