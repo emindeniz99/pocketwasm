@@ -63,7 +63,7 @@ export function alsoOnServer({ at, make, show, run, ready, script }, address) {
       const asked = at('steps').value * 1e6 || 2e7, { answer, time } = await ask(address, question({ language, text }, asked))
       await ready()
       button.disabled = false; equal.textContent = 'Now your browser'; steps.value = answer.limit / 1e6
-      const from = performance.now(), facts = await run(button, 'server-steps', here.list, { name: 'script.' + language, file: text, words: words(answer), megabytes: String(answer.megabytes), engine: `engines/${language === 'js' ? 'quickjs' : 'lua'}.wasm` })
+      const from = performance.now(), facts = await run(button, 'server-steps', here.list, { name: 'script.' + language, file: text, words: words(answer), megabytes: String(answer.megabytes), engine: language === 'js' ? 'quickjs' : 'lua' })
       if (!facts) return
       const { mine, its, wrong, same, text: says } = compare(facts, answer)
       here.time.textContent = ms(performance.now() - from); there.time.textContent = ms(time) + ', with the way there and back'

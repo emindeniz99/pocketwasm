@@ -18,7 +18,7 @@ Push to `main`. The rest goes by itself:
 1. **Plan:** each slow part gets a key, made of the files that go into it: the games that Unity builds, the engine for the browser, and the event panel. [made.sh](../.github/made.sh) has the lists.
 2. **Build:** a part whose key an earlier run built already is taken from there. The others are built at the same time. Unity takes some 12 minutes, each other part two, and a new text or script on the page needs none of them.
 3. **Website:** one job puts all of it together.
-4. **Test:** four browsers play it at the same time.
+4. **Test:** browsers play it at the same time. One of them was there before this version.
 5. **Publish,** when all tests are right.
 
 When Unity fails, the page takes the newest build of the games that there is, and the run stays red. So a new sentence in a guide does not wait for Unity. The tests play that build, and nothing goes online when it does not fit.
@@ -29,7 +29,7 @@ By hand: *Actions > page > Run workflow*, on `main`. When one test failed for a 
 
 Afterwards open the address on a phone. Press *Play it*, pull the price, and run the script.
 
-A visitor who was there before can see the old page for some minutes, for Pages lets browsers keep files for a while. Reload when a new page does not start.
+A visitor who was there before can see the old page for ten minutes, for Pages lets browsers keep each file so long, and that cannot be changed. It is the whole old page and never half of each: [site/README.md](../site/README.md#names-of-files) says how. The workflow takes the files of the last three versions from the website itself, and when it cannot, *NOT KEPT* stands under the job *website*, and it goes on.
 
 ## The games made of scripts
 

@@ -7,9 +7,10 @@ import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { toAddress } from '../tools/page/page/address.js'
 import { guides } from './guides.mjs'
+import { named } from './names.mjs'
 import { base } from './where.mjs'
 
-const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], words = JSON.parse(fs.readFileSync(new URL('src/words.json', import.meta.url), 'utf8'))
+const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], words = JSON.parse(fs.readFileSync(new URL('src/words.json', import.meta.url), 'utf8')), { at: now } = named(root)
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.avif': 'image/avif', '.mp4': 'video/mp4', '.webm': 'video/webm', '.png': 'image/png', '.gif': 'image/gif', '.woff2': 'font/woff2', '.md': 'text/markdown', '.txt': 'text/plain', '.xml': 'text/xml' }
 const server = http.createServer((q, r) => {
   const name = decodeURIComponent(q.url.split('?')[0]); let file = name.startsWith(base) ? path.join(root, path.normalize('/' + name.slice(base.length))) : ''
@@ -22,7 +23,7 @@ const server = http.createServer((q, r) => {
 await new Promise(yes => server.listen(0, '127.0.0.1', yes))
 const site = `http://127.0.0.1:${server.address().port}`, home = site + base, outside = [], errors = []
 const browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {})
-const worker = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/data-server="([^"]*)"/)?.[1], hasGame = fs.existsSync(path.join(root, 'events/game/index.html')), hasEngine = fs.existsSync(path.join(root, 'engine.js'))
+const worker = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/data-server="([^"]*)"/)?.[1], hasGame = fs.existsSync(path.join(root, 'events/game/index.html')), hasEngine = fs.existsSync(path.join(root, now('engine.js')))
 const open = async (address, options = {}, before) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
   context.on('request', r => { if (!r.url().startsWith(home) && !/^(blob|data):/.test(r.url()) && !(worker && r.url().startsWith(worker))) outside.push(r.url()) })
@@ -120,11 +121,11 @@ if (half === '1') await end()
 
 { // The front page on a computer. What a first visit loads, as a server sends it that zips; the game and what comes with it is not in it.
   const got = new Map(), count = page => page.on('response', async r => { const url = r.url(); if (url.startsWith(home) && r.ok()) got.set(url.slice(home.length) || 'index.html', r.request().resourceType()) })
-  const size = names => names.reduce((n, f) => { const all = fs.readFileSync(path.join(root, f)); return n + (/\.(woff2|avif|mp4|webm)$/.test(f) ? all.length : gzipSync(all).length) }, 0) / 1000, isFilm = f => /arena-moves/.test(f), isGame = f => /^(events\/game|game|editor)\//.test(f)
+  const size = names => names.reduce((n, f) => { const all = fs.readFileSync(path.join(root, f)); return n + (/\.(woff2|avif|mp4|webm)$/.test(f) ? all.length : gzipSync(all).length) }, 0) / 1000, isFilm = f => /arena-moves/.test(f), isGame = f => /^(events\/game|game|editor[.\w]*)\//.test(f)
   const still = await open('', { reducedMotion: 'reduce' }, count); await still.waitForLoadState('networkidle'); const first = [...got.keys()].filter(f => !isGame(f)), at = size(first)
   is('the game waits when somebody wants things to stand still', ![...got.keys()].some(isGame) && await still.isVisible(live('play')) === hasGame, [...got.keys()].filter(isGame)); is('and so does the moving picture', ![...got.keys()].some(isFilm), 'it moves')
   for (let y = 0; y < 9000; y += 500) { await still.mouse.wheel(0, 500); await still.waitForTimeout(40) } await still.waitForLoadState('networkidle')
-  const whole = size([...got.keys()].filter(f => !isGame(f))), film = ['pictures/arena-moves.mp4']; console.log(`a first visit of the front page: ${Math.round(at)} KB in ${first.length} files, and ${Math.round(whole)} KB when somebody has seen all of it, without the game and the moving picture of ${Math.round(size(film))} KB`)
+  const whole = size([...got.keys()].filter(f => !isGame(f))), film = [now('pictures/arena-moves.mp4')]; console.log(`a first visit of the front page: ${Math.round(at)} KB in ${first.length} files, and ${Math.round(whole)} KB when somebody has seen all of it, without the game and the moving picture of ${Math.round(size(film))} KB`)
   is('it is below 400 KB', whole + size(film) < 400, whole); await still.context().close()
 }
 
@@ -152,7 +153,7 @@ const shown = page => page.locator('pre [data-live=part]').allTextContents().the
   is('a player with 500 coins gets the low price', await button(still) === 'price-60' && await still.innerText(live('pays')) === 'the low price.', await button(still)); await set(still, 90); is('the slider changes the script, its size and the picture', (await shown(still)) === first.replace('? 60', '? 90') && await button(still) === 'price-90' && await still.innerText(live('price')) === '90', await shown(still))
   await set(still, 110); await still.check('.rules input[value="100"]'); is('with the other rule he pays all', (await shown(still)) === first.replace('1000 ? 60', '100 ? 110') && await button(still) === 'price-120' && await still.innerText(live('pays')) === 'the full price.', await button(still)); is('the size is that of the script', Number(await still.innerText(live('bytes'))) === Buffer.byteLength(await shown(still)), await still.innerText(live('bytes')))
   const fold = still.locator('[data-fold=wide]'), line = still.locator('.folded.wide'); is('lines are folded', !await line.isVisible(), 'they are there'); await fold.click(); is('and a button shows them', await line.isVisible() && await fold.getAttribute('aria-expanded') === 'true', 'no'); await still.context().close()
-  for (let price = 30; price <= 120; price += 10) is(`there is a picture of ${price}`, fs.existsSync(path.join(root, `pictures/price-${price}.avif`)), 'no'); is('and one for who shares a link', fs.existsSync(path.join(root, 'pictures/share.png')), 'no')
+  for (let price = 30; price <= 120; price += 10) is(`there is a picture of ${price}`, fs.existsSync(path.join(root, now(`pictures/price-${price}.avif`))), 'no'); is('and one for who shares a link', fs.existsSync(path.join(root, 'pictures/share.png')), 'no')
 }
 if (hasGame) { // The game and the form, and nobody has touched it.
   await page.reload()
@@ -170,7 +171,7 @@ if (hasGame) { // The game and the form, and nobody has touched it.
   await page.click(button); is('a button stops it', !await runs() && await page.innerText(button) === 'Play', await page.innerText(button)); await page.click(button); is('and lets it go on', await runs() && await page.innerText(button) === 'Pause', 'it stands')
   await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(400); is('out of sight it stands', !await runs(), 'it moves')
   await film.evaluate(v => { v.play = () => Promise.reject(new DOMException('', 'NotAllowedError')) }); await film.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); is('a phone that lets no film begin by itself has a button that says Play', await page.innerText(button) === 'Play', await page.innerText(button))
-  const head = fs.readFileSync(path.join(root, 'pictures/arena-moves.mp4')).subarray(0, 9000).toString('latin1'); is('the film for an iPhone is H.264, with its table at the front', head.includes('avc1') && !head.slice(0, head.indexOf('avc1')).includes('mdat'), head.slice(0, 60))
+  const head = fs.readFileSync(path.join(root, now('pictures/arena-moves.mp4'))).subarray(0, 9000).toString('latin1'); is('the film for an iPhone is H.264, with its table at the front', head.includes('avc1') && !head.slice(0, head.indexOf('avc1')).includes('mdat'), head.slice(0, 60))
 }
 if (hasEngine) { // The field for a script.
   const run = async text => { if (text !== undefined) await page.fill('[data-try=script]', text); await page.evaluate(() => { delete document.querySelector('[data-try=here]').dataset.ended }); await page.click('[data-try=run]'); await page.waitForSelector('[data-try=here][data-ended]', { timeout: 60000 }); return page.innerText('[data-try=here]') }

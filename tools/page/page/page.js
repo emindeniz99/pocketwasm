@@ -58,7 +58,7 @@ async function runScript() {
   delete at('said').dataset.ended
   const isLua = script.language === 'lua', { script: file, mistakes = [] } = await script.check().catch(e => ({ script: null, mistakes: [{ text: e.message }] }))
   if (file === null) return show(at('said'), mistakes.map(({ line, column, text }) => ({ name: 'error', text: line ? `script.ts:${line}:${column}: ${text}` : text })))
-  const all = await run(at('run'), 'steps', at('said'), { name: isLua ? 'script.lua' : 'script.js', file, words: [], engine: `engines/${isLua ? 'lua' : 'quickjs'}.wasm` })
+  const all = await run(at('run'), 'steps', at('said'), { name: isLua ? 'script.lua' : 'script.js', file, words: [], engine: isLua ? 'lua' : 'quickjs' })
   const wrong = all?.find(f => f.name === 'error'), [, line, column] = wrong?.text.match(/script\.(?:js|lua):(\d+)(?::(\d+))?/) ?? []
   script.mark([])
   if (line) {

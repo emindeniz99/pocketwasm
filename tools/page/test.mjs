@@ -7,24 +7,25 @@ import os from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fakeBuild } from '../../test/ScriptGames/fake.mjs'
+import { named } from '../../site/names.mjs'
 import { apps, games, withEditor } from './template.mjs'
 
-const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3]
+const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], { at, point } = named(root)
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json' }
 // In the place of the games from Unity one that only answers. Its build has one game, and the page brings the others. And a build of somebody else, with the folder editor beside it and the lines of unity/script-games.md.
 const texts = await games(), stand = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'games-')), page_ = (folder, games, change) => fs.writeFileSync(path.join(stand, folder, 'index.html'), change(fakeBuild(path.join(stand, folder), games)))
 process.on('exit', () => fs.rmSync(stand, { recursive: true }))
-page_('game', { 'arena.js': '// older' }, page => withEditor(page, texts))
+page_('game', { 'arena.js': '// older' }, page => point(withEditor(page, texts), 'game/index.html'))
 apps(stand, texts, false)
 page_('own', { 'shop.lua': 'local gold = 1\n' }, page => page.replace('</head>', () => /```html\n(<link[^]*?)```/.exec(fs.readFileSync(new URL('../../unity/script-games.md', import.meta.url), 'utf8'))[1] + '</head>'))
 // The page is the first one of the folder, or lies in play/ below another: build.mjs --under.
-const kit = JSON.parse(fs.readFileSync(path.join(root, 'kit.json'), 'utf8')), under = fs.existsSync(path.join(root, 'play/index.html')) ? 'play/' : ''
+const kit = JSON.parse(fs.readFileSync(path.join(root, at('kit.json')), 'utf8')), under = fs.existsSync(path.join(root, 'play/index.html')) ? 'play/' : ''
 // Under a folder, as on a page of a project on GitHub: page is FOLDER, and game-page the same with those games.
 const server = http.createServer((q, r) => {
   const [, first, rest] = /^\/(page|game-page|own)\/([^?]*)/.exec(decodeURIComponent(q.url)) ?? [], name = path.normalize('/' + (!rest || rest.endsWith('/') ? (rest ?? '') + 'index.html' : rest))
-  const file = first === 'own' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : path.join(first === 'game-page' && name.startsWith('/game/') ? stand : root, name)
+  const file = first === 'own' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : first === 'game-page' && name.startsWith('/game/') ? path.join(stand, name) : path.join(root, first === 'own' ? at(name.slice(1)) : name)
   if (!first || !fs.existsSync(file)) return r.writeHead(404).end()
-  r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(first === 'game-page' && name === '/kit.json' ? JSON.stringify({ ...kit, games: true, events: true }) : fs.readFileSync(file))
+  r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(first === 'game-page' && name === '/' + at('kit.json') ? JSON.stringify({ ...kit, games: true, events: true }) : fs.readFileSync(file))
 })
 await new Promise(yes => server.listen(0, '127.0.0.1', yes))
 const site = `http://127.0.0.1:${server.address().port}/`, home = site + 'page/', start = home + under, browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {}), outside = [], errors = []
@@ -107,14 +108,14 @@ await page.click('#examples >> text="A mistake"'); await run(page); await page.w
 
 // A plugin.
 const drop = (on, name, bytes) => page.evaluate(([on, name, bytes]) => { const files = new DataTransfer(); files.items.add(new File([new Uint8Array(bytes)], name)); document.querySelector(on).dispatchEvent(new DragEvent('drop', { dataTransfer: files, bubbles: true, cancelable: true })) }, [on, name, [...bytes]])
-const loot = fs.readFileSync(path.join(root, 'loot.wasm')), call = async (name, ...values) => { await page.selectOption('#function', name); for (const [i, v] of values.entries()) await page.locator('#arguments input').nth(i).fill(v); await page.click('#call'); return ended(page, '#answered') }
+const loot = fs.readFileSync(path.join(root, at('loot.wasm'))), call = async (name, ...values) => { await page.selectOption('#function', name); for (const [i, v] of values.entries()) await page.locator('#arguments input').nth(i).fill(v); await page.click('#call'); return ended(page, '#answered') }
 await page.click('#to-plugin'); await drop('#drop', 'mine.wasm', loot); await page.waitForSelector('#inside:not([hidden])')
 is('what a plugin wants and has', await page.innerText('#wants') === 'game.give(i32, i32, i32)' && await page.innerText('#has') === 'memory, a memory\nopen(i32)\nforever()' && (await page.innerText('#file')).startsWith('mine.wasm, '), await page.innerText('#inside'))
 { const got = await call('open', '7'); is('a call', got.includes('which is the text "sword"') && /result\s+none/.test(got) && /cost\s+\d+ steps/.test(got), got) }
 is('a wrong argument', (await call('open', 'x')).includes('argument 1 is no i32: x'), await page.innerText('#answered'))
 is('a plugin without an end', (await call('forever')).includes('out of fuel'), await page.innerText('#answered')); is('and the next call', (await call('open', '1')).includes('gold'), await page.innerText('#answered'))
 await drop('#drop', 'picture.wasm', Buffer.from('no plugin')); await page.waitForSelector('#answered[data-ended=error]'); is('a file that is no plugin', !await page.isVisible('#inside'), await page.innerText('#answered'))
-await page.setInputFiles('#choose', path.join(root, 'loot.wasm')); await page.waitForSelector('#inside:not([hidden])'); is('a chosen file', (await call('open', '2')).includes('gold'), await page.innerText('#answered'))
+await page.setInputFiles('#choose', path.join(root, at('loot.wasm'))); await page.waitForSelector('#inside:not([hidden])'); is('a chosen file', (await call('open', '2')).includes('gold'), await page.innerText('#answered'))
 await page.click('#to-write'); await drop('#script .cm-content', 'mine.lua', Buffer.from('return 6 * 7')); await page.waitForFunction(() => document.querySelector('#script .cm-content').textContent === 'return 6 * 7'); is('a script that somebody drops', /result\s+42/.test(await run(page)), await page.innerText('#said'))
 
 // The panel in the same folder, and back.
@@ -161,7 +162,7 @@ async function play(name, address, isReal, options = {}) {
 
   await says('topple.js begins from the front.'); ok('the tower comes first', (await page.locator('#tabs [role=tab]').first().innerText()) === 'topple.js' && await read() === texts.texts['topple.js'], await page.locator('#tabs').innerText()); await press('#tabs >> text=arena.js'); await says('arena.js begins from the front.')
   ok('the page has the games of the repository, and one in TypeScript', (await page.locator('#tabs [role=tab]').allTextContents()).join() === Object.keys(texts.texts).join() && texts.made['arena.ts'] && await read() === texts.texts['arena.js'], await page.locator('#tabs').innerText())
-  const early = asked.filter(f => /editor\//.test(f)).map(f => path.basename(f)).sort().join()
+  const early = asked.filter(f => /editor[.\w]*\//.test(f)).map(f => path.basename(f)).sort().join()
   ok('a first visit loads neither TypeScript nor Monaco', early === 'editor.css,game.css,games.js,writer.js', early)
 
   for (const kind of ['plain', 'monaco']) {
@@ -212,7 +213,7 @@ async function play(name, address, isReal, options = {}) {
     if (!isPhone) { await behind(page, 'const HERO'); await page.keyboard.press('Backspace'); for (let i = 0; i < 5; i++) await page.keyboard.press('Control+z'); ok(its_ + 'Ctrl+Z ends at the text of this game', await read() === texts.texts['arena.js'], (await read()).slice(0, 200)) }
     await tab('towers.js'); ok(its_ + 'a text stays with its game', (await read()).includes('\n// ' + kind + '\n'), (await read()).slice(0, 400))
   }
-  const late = [...new Set(asked.filter(f => /editor\//.test(f)).map(f => path.basename(f).replace(/-\w{8}\.ttf/, '.ttf')))].sort().join()
+  const late = [...new Set(asked.filter(f => /editor[.\w]*\//.test(f)).map(f => path.basename(f).replace(/-\w{8}\.ttf/, '.ttf')))].sort().join()
   ok('all is from the folder', late === 'codicon.ttf,editor.css,game.css,games.js,knows.js,monaco-worker.js,monaco.css,monaco.js,stage.d.lua,stage.d.ts,state.d.lua,state.d.ts,world.d.lua,world.d.ts,writer.js', late)
 
   // The choice stays, and the way back is there.
@@ -235,7 +236,7 @@ async function play(name, address, isReal, options = {}) {
   await other.context().close()
 }
 { // What the editor says of its size is true, and the page of the games did not get much larger.
-  const size = (...files) => files.reduce((n, f) => n + gzipSync(fs.readFileSync(path.join(root, 'editor', f))).length, 0), all = fs.readdirSync(path.join(root, 'editor')), text = fs.readFileSync(path.join(root, 'editor/writer.js'), 'utf8')
+  const size = (...files) => files.reduce((n, f) => n + gzipSync(fs.readFileSync(path.join(root, at('editor/' + f)))).length, 0), all = fs.readdirSync(path.dirname(path.join(root, at('editor/writer.js')))), text = fs.readFileSync(path.join(root, at('editor/writer.js')), 'utf8')
   const first = size('writer.js', 'games.js', 'editor.css'), typing = size('knows.js') / 1e6, monaco = size(...all.filter(f => /^(monaco|codicon)/.test(f))) / 1e6
   console.log(`the editor, zipped: ${Math.round(first / 1000)} KB at first, ${typing.toFixed(2)} MB with the first letter, ${monaco.toFixed(2)} MB with Monaco`)
   is('a first visit gets at most 200 KB more', first < 200_000, first); is('the page says how large the rest is', text.includes(`The suggestions load, ${typing.toFixed(1)} MB`) && text.includes(`it loads, ${monaco.toFixed(1)} MB`), [typing, monaco])

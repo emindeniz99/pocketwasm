@@ -7,12 +7,13 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { loader, standIn, theirs } from '../../test/EventDemo/stand-in.mjs'
+import { named } from '../../site/names.mjs'
 import { events } from './template.mjs'
 
 const root = path.resolve(process.argv[2]), pictures = process.argv[3], work = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'events-'))
 process.on('exit', () => fs.rmSync(work, { recursive: true, force: true })); process.on('SIGINT', () => process.exit()); process.on('SIGTERM', () => process.exit())
 const game = standIn(work), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.txt': 'text/plain' }
-const page_ = events(theirs), own = { '/page/events/index.html': page_, '/page/game/Build/g.loader.js': loader, '/page/broken/index.html': events({ ...theirs, LOADER_FILENAME: 'none.js' }) }
+const { point } = named(root), page_ = point(events(theirs), 'events/index.html'), own = { '/page/events/index.html': page_, '/page/game/Build/g.loader.js': loader, '/page/broken/index.html': point(events({ ...theirs, LOADER_FILENAME: 'none.js' }), 'events/index.html') }
 // Under a folder, as on a page of a project on GitHub: page with the stand-in, and real with what is in FOLDER alone.
 const server = http.createServer((q, r) => {
   if (q.url.startsWith('/stand-in/')) return void game.answer(q, r)
