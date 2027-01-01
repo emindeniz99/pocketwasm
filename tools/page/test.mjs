@@ -7,14 +7,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fakeBuild } from '../../test/ScriptGames/fake.mjs'
-import { games, withEditor } from './template.mjs'
+import { apps, games, withEditor } from './template.mjs'
 
 const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3]
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json' }
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json' }
 // In the place of the games from Unity one that only answers. Its build has one game, and the page brings the others. And a build of somebody else, with the folder editor beside it and the lines of unity/script-games.md.
 const texts = await games(), stand = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'games-')), page_ = (folder, games, change) => fs.writeFileSync(path.join(stand, folder, 'index.html'), change(fakeBuild(path.join(stand, folder), games)))
 process.on('exit', () => fs.rmSync(stand, { recursive: true }))
 page_('game', { 'arena.js': '// older' }, page => withEditor(page, texts))
+apps(stand, texts, false)
 page_('own', { 'shop.lua': 'local gold = 1\n' }, page => page.replace('</head>', () => /```html\n(<link[^]*?)```/.exec(fs.readFileSync(new URL('../../unity/script-games.md', import.meta.url), 'utf8'))[1] + '</head>'))
 // The page is the first one of the folder, or lies in play/ below another: build.mjs --under.
 const kit = JSON.parse(fs.readFileSync(path.join(root, 'kit.json'), 'utf8')), under = fs.existsSync(path.join(root, 'play/index.html')) ? 'play/' : ''
@@ -30,7 +31,7 @@ const site = `http://127.0.0.1:${server.address().port}/`, home = site + 'page/'
 const visit = async (address, options = {}) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
   context.on('request', r => { if (!r.url().startsWith(site) && !/^(blob|data):/.test(r.url())) outside.push(r.url()) })
-  page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(`${m.text()} ${m.location().url}`) })
   page.setDefaultTimeout(30000); await page.goto(address); return page
 }
 let right = 0, wrong = 0
@@ -117,7 +118,7 @@ await page.setInputFiles('#choose', path.join(root, 'loot.wasm')); await page.wa
 await page.click('#to-write'); await drop('#script .cm-content', 'mine.lua', Buffer.from('return 6 * 7')); await page.waitForFunction(() => document.querySelector('#script .cm-content').textContent === 'return 6 * 7'); is('a script that somebody drops', /result\s+42/.test(await run(page)), await page.innerText('#said'))
 
 // The panel in the same folder, and back.
-await page.goto(home + 'panel/index.html'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel, with the head of all pages', (await page.innerText('h1')).startsWith('Write an event') && await page.locator('#start').isEnabled(), await page.innerText('h1')); await page.click('.look-name'); is('and back', new URL(page.url()).pathname === (under ? '/page/' : '/page/index.html'), page.url())
+await page.goto(home + 'panel/index.html'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel, with the head of all pages', (await page.innerText('h1')).startsWith('Write an event') && await page.locator('#start').isEnabled(), await page.innerText('h1')); { const back = await page.locator('.look-name').first().evaluate(a => a.pathname); is('and the way back', back === (under ? '/page/' : '/page/index.html'), back) } /* The front page itself stands at another address, and site/test.mjs goes there. */
 
 { // With games beside it.
   const with_ = await visit(site + 'game-page/' + under); is('the way to the event demo', (await tabs(with_)).Events === (under && '../') + 'events/', 'no link'); await with_.click('.look-tabs >> text=Games'); await with_.waitForURL('**/game/'); await with_.waitForSelector('#tabs [role=tab]'); is('the games', await with_.title() === 'Games', with_.url()); await with_.context().close()
@@ -138,8 +139,10 @@ const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, ...kind =
 const inside = { plain: { text: '.cm-content', words: '.cm-tooltip-autocomplete li', chosen: '.cm-tooltip-autocomplete li[aria-selected]', says: '.cm-completionInfo', call: '.cm-tooltip.say b', marks: '.cm-lintRange-error', line: '.cm-line' }, monaco: { text: '.monaco-editor .view-lines', words: '.suggest-widget.visible .monaco-list-row', chosen: '.suggest-widget.visible .monaco-list-row.focused', says: '.suggest-details .docs', call: '.parameter-hints-widget .parameter.active', marks: '.squiggly-error', line: '.view-line' } }
 const which = (page) => page.evaluate(() => document.querySelector('.monaco-editor') ? 'monaco' : 'plain'), its = async (page) => inside[await which(page)]
 const seen = async (page, what) => (await page.locator((await its(page))[what]).allInnerTexts()).map(t => t.replaceAll('\u00a0', ' ').replace(/^[^\w-]+\n?|\n[^]*/g, '').trim())
-// Begins a line below this one, which has to be short: on a phone a long one stands on two. First into sight, for an editor has only those lines in the page.
-const behind = async (page, line) => { await page.evaluate(t => scriptPage.show(scriptPage.read().split('\n').findIndex(l => l.startsWith(t)) + 1, 0), line); const one = page.locator((await its(page)).line, { hasText: line }).first(); await one.click({ position: { x: 3, y: 8 } }); await page.keyboard.press('End'); await page.keyboard.press('Enter') }
+// To the end of the line. On a phone it can stand on two rows, by a font that another computer has not, and the first End goes to the end of the row.
+const end = async (page) => { await page.keyboard.press('End'); await page.keyboard.press('End') }
+// Begins a line below this one. First into sight, for an editor has only those lines in the page.
+const behind = async (page, line) => { await page.evaluate(t => scriptPage.show(scriptPage.read().split('\n').findIndex(l => l.startsWith(t)) + 1, 0), line); const one = page.locator((await its(page)).line, { hasText: line }).first(); await one.click({ position: { x: 3, y: 8 } }); await end(page); await page.keyboard.press('Enter') }
 const until = (page, what, is, value, timeout = 20000) => page.waitForFunction(new Function('v', `return (${is})(v)`), value, { timeout }).then(() => true, () => { throw new Error('never: ' + what) })
 const type = (page, text) => page.keyboard.type(text, { delay: 25 })
 
@@ -168,7 +171,8 @@ async function play(name, address, isReal, options = {}) {
     // Suggestions, with what they do. JavaScript, TypeScript, Lua.
     for (const [file, line, call] of [['arena.js', 'const HERO', 'move(thing: number, x: number'], ['arena.ts', 'const HERO', 'move(thing: number, x: number'], ['board.lua', 'local START_SEEDS', 'stage.move(thing: integer, x: number']]) {
       await tab(file); await behind(page, line); await type(page, 'stage.')
-      await page.waitForSelector(e.words, { timeout: 60000 })
+      // The list of the word before the point can still be there.
+      await page.waitForSelector(e.words, { timeout: 60000 }); await until(page, 'the words of stage', `s => /add/.test(document.querySelector(s)?.textContent)`, e.words).catch(() => { })
       // Monaco draws only the words that are to be seen, all in their order.
       const words = (await seen(page, 'words')).map(w => w.replace(/^ƒ|\(method\).*/g, '').trim())
       ok(its_ + `${file}: stage. shows what a stage can do, and nothing else`, words.slice(0, 6).join() === 'add,burst,button,chase,corners,count', words)
@@ -223,7 +227,7 @@ async function play(name, address, isReal, options = {}) {
   const theirs = () => other.evaluate(() => got.filter(c => c.do === 'script' && /MONSTER_SPEED\s*= 33/.test(c.code)).length)
   ok('it says so where the visitor looks first', await other.evaluate(() => { scrollTo(0, 0); const { top, bottom } = document.querySelector('.shared').getBoundingClientRect(); return bottom > top && bottom < innerHeight / 2 }), 'below the screen')
   ok('a shared script is shown, and the game plays its own', (await other.evaluate(() => scriptPage.read())).includes('= 33') && await theirs() === 0 && await other.isVisible('.shared'), await text('#message'))
-  await other.locator('.cm-line', { hasText: 'const HERO' }).click({ position: { x: 3, y: 8 } }); await other.keyboard.press('End'); await other.keyboard.type(' // read'); await other.waitForTimeout(1500); await other.click('#again'); await other.waitForTimeout(500); ok('nor when somebody writes in it', await theirs() === 0, await theirs())
+  await other.locator('.cm-line', { hasText: 'const HERO' }).click({ position: { x: 3, y: 8 } }); await end(other); await other.keyboard.type(' // read'); await other.waitForTimeout(1500); await other.click('#again'); await other.waitForTimeout(500); ok('nor when somebody writes in it', await theirs() === 0, await theirs())
   await other.click('#back'); await other.waitForTimeout(100); ok('their text goes with Change back', !await other.isVisible('.shared') && await other.evaluate(() => scriptPage.read()) === texts.texts['arena.ts'], await text('#message')); await other.evaluate(h => { location.hash = '#'; location.hash = h }, new URL(shared).hash); await other.waitForSelector('.shared:visible')
   await other.click('.shared button'); await until(other, 'their script', "() => got.some(c => c.do === 'script' && /MONSTER_SPEED\\s*= 33/.test(c.code) && c.on)"); ok('until the button', !await other.isVisible('.shared') && (await other.evaluate(() => scriptPage.read())).includes('= 33'), await text('#message'))
   await other.evaluate(() => { location.hash = '#nothing.js=AAAA' }); await until(other, 'broken', "() => /broken/.test(document.querySelector('.under .quiet').textContent)"); ok('a broken address says so', (await other.evaluate(() => scriptPage.read())).includes('= 33'), await text('.under .quiet'))
@@ -259,7 +263,7 @@ if (kind !== 'firefox') { // Safari counts the scroll of the page in offsetTop t
   const page = await visit(start, { ...phone, viewport: { width: 390, height: 664 } }), left = 374
   await page.context().addInitScript(() => { let hidden = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight - hidden }, get pageTop() { return scrollY }, pageLeft: 0, get offsetTop() { return hidden ? scrollY : 0 }, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (height) => { hidden = height; v.dispatchEvent(new Event('resize')) } })
   await page.goto(start); await page.waitForSelector('.writer .cm-line'); await page.click('.cm-line >> nth=2'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(400)
-  const scrolled = await page.evaluate(() => scrollY); await page.keyboard.press('End'); await page.keyboard.type('\ngame.', { delay: 30 }); await page.waitForSelector('.cm-tooltip-autocomplete li'); await page.waitForTimeout(400)
+  const scrolled = await page.evaluate(() => scrollY); await end(page); await page.keyboard.type('\ngame.', { delay: 30 }); await page.waitForSelector('.cm-tooltip-autocomplete li'); await page.waitForTimeout(400)
   const at = await page.locator('.cm-line', { hasText: /^\s*game\.$/ }).first().boundingBox(), list = await page.locator('.cm-tooltip-autocomplete').boundingBox()
   is('a keyboard as in Safari: the page went down', scrolled > 0, scrolled)
   is('the line is above it', at && at.y >= 0 && at.y + at.height <= left, JSON.stringify(at))
@@ -270,7 +274,7 @@ if (kind !== 'firefox') { // The page goes on a little when the list of Monaco i
   // As Safari does: offsetTop has the scroll in it, and has it a moment late.
   await page.context().addInitScript(() => { let late = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight }, get pageTop() { return scrollY }, pageLeft: 0, get offsetTop() { return window.isSafari ? late : 0 }, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); addEventListener('scroll', () => setTimeout(() => { late = scrollY }, 50)) })
   await page.goto(start); await page.waitForSelector('.writer .cm-line'); await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line')
-  await page.click('.view-line >> nth=2'); await page.keyboard.press('End'); await page.keyboard.type('\ngame.', { delay: 30 }); await page.waitForSelector(words); await page.waitForTimeout(400)
+  await page.click('.view-line >> nth=2'); await end(page); await page.keyboard.type('\ngame.', { delay: 30 }); await page.waitForSelector(words); await page.waitForTimeout(400)
   const line = page.locator('.view-line', { hasText: /^\s*game\.$/ }).first(), apart = async () => { const at = await line.boundingBox(), list = await page.locator('.suggest-widget.visible').boundingBox(); return Math.round(list.y > at.y ? list.y - at.y - at.height : at.y - list.y - list.height) }
   const before = await apart(); await page.evaluate(() => scrollBy(0, 11)); await page.waitForTimeout(400); const after = await apart()
   is('the list of Monaco stays at its line when the page goes on', after === before && await page.evaluate(() => scrollY) >= 11, [before, after])

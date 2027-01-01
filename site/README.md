@@ -56,6 +56,14 @@ An address of before, `/#js=...`, goes to `/play/` with its script.
 - `node site/links.mjs out/site`: the same for a whole folder.
 - `node site/test.mjs out/site`: the folder in Chromium with [Playwright](https://playwright.dev): each page on a phone and a computer, light and dark, how strong the letters are, the way from each page through all tabs, with the same head at the same place everywhere, the button for light and dark, the game and its form, the game on the whole screen and on its side, what a phone needs for its home screen, the script, old addresses, the search, the page without JavaScript, and how much a first visit loads. A second folder behind it gets pictures.
 
+**What no test here sees: Safari on an iPhone,** 26 and later. In the iPhone simulator or on a phone, each in light and in dark:
+
+1. `/`, `/docs/scripts/`, `/events/`, `/game/`, `/play/` and a wrong address such as `/docs/none/`: the status bar and the ground behind the buttons below are the blue of the head, at the top, in the middle and at the end of the page, and do not change while one scrolls.
+2. Pull the page down at its top and up at its end: blue both times, no white.
+3. Press the button for light and dark, then go to another page: the bars follow at once, and no page shows the other colour first. Open the menu *All guides* in a guide and close it: the bars are blue again.
+4. `/game/` and `/events/`: *Full screen*, turn the phone, turn it back, *Close*. The game fills the window, its picture is not stretched, and the page stands where it stood.
+5. `/game/`: choose a game, *Share > Add to Home Screen*, and open it from there: it begins with that game, without the bar of the browser, and nothing is hidden behind the status bar.
+
 ## Another place
 
 `BASE=/some/folder/` in front of `node site/build.mjs` builds the site for that address. Each one but `/pocketwasm/` is for a look, and its pages ask search engines to leave them alone. [How to publish](../docs/publish-page.md).

@@ -26,7 +26,7 @@ const worker = fs.readFileSync(path.join(root, 'index.html'), 'utf8').match(/dat
 const open = async (address, options = {}, before) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
   context.on('request', r => { if (!r.url().startsWith(home) && !/^(blob|data):/.test(r.url()) && !(worker && r.url().startsWith(worker))) outside.push(r.url()) })
-  page.on('pageerror', e => errors.push(`${address}: ${e}`)); page.on('console', m => { if (m.type() === 'error') errors.push(`${address}: ${m.text()}`) })
+  page.on('pageerror', e => errors.push(`${address}: ${e}`)); page.on('console', m => { if (m.type() === 'error') errors.push(`${address}: ${m.text()} ${m.location().url}`) })
   page.setDefaultTimeout(30000); await before?.(page); await page.goto(home + address); return page
 }
 let right = 0, wrong = 0
@@ -70,13 +70,22 @@ const weak = page => page.evaluate(() => {
   const tabs = { Events: 'events/', Games: 'game/', Code: 'play/', Docs: 'docs/' }, from = ['', ...Object.values(tabs).filter(one => fs.existsSync(path.join(root, one, 'index.html'))), 'docs/scripts/', 'panel/', '404.html'].filter(one => fs.existsSync(path.join(root, one.replace(/\/$|^$/, '/index.html'))))
   const head = page => page.evaluate(() => { const at = e => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(n => Math.round(n * 10) / 10) }, one = s => document.querySelector(s); return { head: at(one('.look-head')), logo: at(one('.look-head .look-name svg')), name: at(one('.look-head .look-name')), tabs: [...document.querySelectorAll('.look-tabs a')].map(a => [a.textContent, a.pathname, ...at(a)]), wide: document.documentElement.clientWidth, light: at(one('.look-light')), back: [one('html'), document.body, one('.look-head'), one('.foot')].map(e => getComputedStyle(e).backgroundColor), edge: document.querySelector('meta[name=theme-color]').content, letters: getComputedStyle(one('.look-tabs')).font, scheme: getComputedStyle(document.documentElement).colorScheme, sky: getComputedStyle(one('.hero, .lost')).backgroundImage } }), here = page => page.evaluate(() => [...document.querySelectorAll('.look-tabs [aria-current]')].map(a => a.textContent).join())
   for (const [what, options] of [['a computer', {}], ['a tablet', { viewport: { width: 768, height: 1024 } }], ['a phone', phone], ['a small phone', { ...phone, viewport: { width: 360, height: 640 } }]]) for (const colorScheme of ['light', 'dark']) {
-    const page = await open('', { ...options, colorScheme, reducedMotion: 'reduce' }), first = JSON.stringify(await head(page))
+    const page = await open('404.html', { ...options, colorScheme, reducedMotion: 'reduce' }), all = await head(page), first = JSON.stringify(all), cover = what.endsWith('phone')
+    // The front page of a phone has Docs and GitHub alone in one row of 52, and the other three behind a button in their part. Logo and switch stand where they do on all others.
+    if (cover) {
+      await page.goto(home); const { head: at, logo, name, light, tabs: some, back, scheme } = await head(page), seen = await page.evaluate(() => [...document.querySelectorAll('.look-head a, .look-head button')].filter(e => e.checkVisibility()).map(e => { const { left, right, top, bottom } = e.getBoundingClientRect(); return { text: e.textContent, left, right, fits: left >= 0 && right <= innerWidth && top >= 0 && bottom <= 52 } }))
+      is(`${what}, ${colorScheme}: the front page has one row, with the logo and the switch at their places`, at[3] === 52 && JSON.stringify([logo, name.slice(0, 2), light, back, scheme]) === JSON.stringify([all.logo, all.name.slice(0, 2), all.light, all.back, all.scheme]), JSON.stringify([at, logo, light]) + first)
+      is(`${what}, ${colorScheme}: Docs and GitHub beside them, and nothing over another`, seen.map(one => one.text).join() === 'PocketWasm,Docs,GitHub,' && seen.every((one, i) => one.fits && (!i || one.left >= seen[i - 1].right)), JSON.stringify(seen))
+      for (const [part, to] of [['#events', 'events/'], ['#games', 'game/'], ['#write', 'play/']]) if (fs.existsSync(path.join(root, to, 'index.html'))) { await page.goto(home); await page.tap(`${part} a.btn[href^="${base}${to}"]`); await page.waitForURL(url => url.pathname === base + to); is(`${what}, ${colorScheme}: the button in ${part} leads to ${to}`, await here(page) === Object.keys(tabs).find(name => tabs[name] === to), page.url()) }
+      await page.goto(home + '404.html')
+    }
     is(`${what}, ${colorScheme}: all tabs are there, in order, and inside the screen`, await page.evaluate(() => [...document.querySelectorAll('.look-tabs a')].map(a => a.textContent).join()) === 'Events,Games,Code,Docs,GitHub' && await page.evaluate(() => [...document.querySelectorAll('.look-head a')].every(a => { const r = a.getBoundingClientRect(); return a.checkVisibility() && r.left >= 0 && r.right <= innerWidth && r.height >= 30 })), first)
     for (const one of from) {
-      if (one) { await page.goto(home + one); is(`${what}, ${colorScheme}: ${one} has the same head`, JSON.stringify(await head(page)) === first, JSON.stringify(await head(page)) + '\n' + first) }
+      if (one || !cover) { await page.goto(home + one); is(`${what}, ${colorScheme}: ${one || 'the front page'} has the same head`, JSON.stringify(await head(page)) === first, JSON.stringify(await head(page)) + '\n' + first) }
+      else await page.goto(home)
       const mark = Object.keys(tabs).find(name => one.startsWith(tabs[name])) ?? (one === 'panel/' ? 'Events' : ''); is(`${what}, ${colorScheme}: ${one || 'the front page'} says where one is`, await here(page) === mark, await here(page))
       // Each tab by a click, once for each page is enough.
-      if (colorScheme === 'light' && what !== 'a tablet') for (const [name, to] of Object.entries(tabs)) if (fs.existsSync(path.join(root, to, 'index.html'))) { await page.goto(home + one, { waitUntil: 'commit' }); await page.click(`.look-tabs >> text="${name}"`); await page.waitForURL(home + to, { waitUntil: 'commit' }); await page.waitForSelector('.look-tabs a >> nth=4'); is(`${what}: from ${one || 'the front page'} to ${name}`, await here(page) === name, page.url()) }
+      if (colorScheme === 'light' && what !== 'a tablet') for (const [name, to] of Object.entries(tabs)) if (fs.existsSync(path.join(root, to, 'index.html')) && (one || !cover || name === 'Docs')) { await page.goto(home + one, { waitUntil: 'commit' }); await page.click(`.look-tabs >> text="${name}"`); await page.waitForURL(home + to, { waitUntil: 'commit' }); await page.waitForSelector('.look-tabs a >> nth=4'); is(`${what}: from ${one || 'the front page'} to ${name}`, await here(page) === name, page.url()) }
     }
     await page.context().close()
   }
@@ -170,6 +179,12 @@ if (hasEngine) { // The field for a script.
 }
 await page.context().close()
 
+if (hasEngine) { // The letters of the editor come late, and the ones before them are narrow: the lines of Monaco end inside of the field all the same.
+  const late = await open('play/', {}, async page => { await page.addInitScript(() => { localStorage.setItem('pocketwasm.editor', 'monaco'); new MutationObserver((_, all) => { if (document.head) { all.disconnect(); document.head.append(Object.assign(document.createElement('style'), { textContent: ":root { --look-code: 'JetBrains Mono', 'Liberation Serif', serif !important; }" })) } }).observe(document, { childList: true, subtree: true }) }); await page.route('**/jetbrains-mono.woff2', async r => { await new Promise(then => setTimeout(then, 4000)); await r.continue() }) })
+  await late.waitForSelector('.monaco-editor .view-line', { timeout: 60000 }); await late.evaluate(() => document.fonts.load('14px "JetBrains Mono"')); await late.click('.view-line >> nth=2'); await late.keyboard.press('End'); await late.keyboard.type(' // ' + 'word '.repeat(60)); await late.waitForTimeout(600)
+  const [wide, field] = await late.evaluate(() => [Math.max(...[...document.querySelectorAll('.view-line')].map(l => l.firstElementChild.getBoundingClientRect().right)), document.querySelector('.monaco-editor').getBoundingClientRect().right]); is('the editor of VS Code measures the letters that it has in the end', wide < field, [wide, field]); await late.context().close()
+}
+
 { // On a phone.
   const small = await open('', phone); await small.waitForLoadState('networkidle'); is('a phone: nothing beside the screen', await wide(small) <= 0, await wide(small)); const high = await small.evaluate(() => document.documentElement.scrollHeight / innerHeight); console.log(`the front page is ${high.toFixed(1)} screens of a phone`)
   if (hasGame) { is('a phone: the game waits for the button', await small.locator('iframe').count() === 0 && await small.isVisible(live('play')), 'it loads'); await small.tap(live('play')); await plays(small); await set(small, 40); await small.waitForFunction(() => / ms$/.test(document.querySelector('[data-live=took]').textContent)); is('a phone: and then it plays', await small.isVisible('iframe'), 'no') }
@@ -180,7 +195,7 @@ if (hasGame) { // The whole screen, in both ways: as the browser gives it, and t
   const ways = { 'the browser': undefined, 'an iPhone': page => page.addInitScript(() => { delete Element.prototype.requestFullscreen; Object.defineProperty(document, 'fullscreenEnabled', { get: () => false }) }) }
   for (const [way, before] of Object.entries(ways)) for (const [name, address, box] of [['the events', 'events/', '.screen'], ['the games', 'game/?game=arena.js', '#screen'], ['the front page', '', live('screen')]]) {
     const page = await open(address, { ...phone, viewport: { width: 390, height: 780 } }, before), its = `the whole screen by ${way}, ${name}`; if (!address) { await page.tap(live('play')); await plays(page) } else await page.waitForFunction(() => !document.querySelector('.loads') && (document.querySelector('.ev') || /front/.test(document.getElementById('message').textContent)), null, { timeout: 120000 })
-    const button = page.locator('.look-fill'); await button.scrollIntoViewIfNeeded(); const at = await page.evaluate(() => scrollY), small = await page.locator(box).boundingBox(); await button.tap(); await page.waitForSelector(box + '.look-full'); await page.waitForTimeout(400)
+    const button = page.locator('.look-fill'); await button.scrollIntoViewIfNeeded(); const small = await page.locator(box).boundingBox(); await button.tap(); await page.waitForSelector(box + '.look-full'); await page.waitForTimeout(400)
     /** [the box fills the screen, the game stands below or beside the bar and fills the rest, its picture has the same shape, nothing behind it moves] */
     const state = () => page.evaluate(async box => {
       const e = document.querySelector(box), game = e.querySelector('canvas, iframe'), r = e.getBoundingClientRect(), g = game.getBoundingClientRect(), b = e.querySelector('.look-bar').getBoundingClientRect()
@@ -192,7 +207,7 @@ if (hasGame) { // The whole screen, in both ways: as the browser gives it, and t
     const upright = await state(); is(its, good(upright), JSON.stringify(upright))
     await turn(780, 390); const turned = await state(); is(`${its}: and with the phone on its side`, good(turned), JSON.stringify(turned)); await turn(390, 780); const back = await state(); is(`${its}: and upright again`, good(back), JSON.stringify(back))
     if (way === 'an iPhone' && name === 'the games') await page.keyboard.press('Escape'); else await page.locator('.look-bar button').tap(); await page.waitForSelector(box + ':not(.look-full)'); await page.waitForTimeout(500); const after = await page.locator(box).boundingBox()
-    is(`${its}: Close brings the page back as it was`, Math.abs(after.width - small.width) < 2 && Math.abs(after.height - small.height) < 2 && Math.abs(await page.evaluate(() => scrollY) - at) < 2 && !await page.evaluate(() => !!document.fullscreenElement || document.documentElement.classList.contains('look-still')) && await button.isVisible(), JSON.stringify([small, after])); await page.context().close()
+    is(`${its}: Close brings the page back as it was`, Math.abs(after.width - small.width) < 2 && Math.abs(after.height - small.height) < 2 && Math.abs(after.y - small.y) < 2 && !await page.evaluate(() => !!document.fullscreenElement || document.documentElement.classList.contains('look-still')) && await button.isVisible(), JSON.stringify([small, after, await page.evaluate(() => [!!document.fullscreenElement, document.documentElement.className])])); await page.context().close()
   }
 }
 if (hasGame) { // The home screen of a phone: one quiet line says how, and each game begins with itself.

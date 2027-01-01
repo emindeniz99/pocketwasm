@@ -10,14 +10,14 @@ const { GAME_SIZE: game, ENGINE_SIZE: engine, SERVER: server = '' } = process.en
 const to = (link: string) => /^(https:|#)/.test(link) ? link : base + link, picture = (name: string) => `${base}pictures/${name}.avif`, { top } = w
 const title = 'PocketWasm: change your Unity game without an app update'
 ---
-<Page title={title} about={top.lead} canonical={address} server={server}>
+<Page cover title={title} about={top.lead} canonical={address} server={server}>
 <main id="main">
 
 <section class="hero">
   <span class="sun"></span><Fragment set:html={cloud('a') + cloud('b')} />
   <div class="wrap">
     <p class="who"><Fragment set:html={signs.square} />{top.kicker}</p>
-    <h1>{top.title[0]} <br>{top.title[1]}<span class="dot" aria-hidden="true"></span><span class="unseen">.</span></h1>
+    <h1>{top.title[0]} <br>{top.title[1].replace(/ \S+$/, ' ')}<span class="whole">{top.title[1].split(' ').at(-1)}<span class="dot" aria-hidden="true"></span><span class="unseen">.</span></span></h1>
     <div class="hero-top"><p class="lead">{top.lead}</p>
       <div class="hero-side"><div class="acts"><a class="btn" href="#install">Install in Unity<Fragment set:html={signs.arrow} /></a><a class="btn line" href={base + 'events/'}>The whole demo</a></div><p class="small">{top.note}</p></div></div>
 
@@ -80,9 +80,9 @@ const title = 'PocketWasm: change your Unity game without an app update'
 
 <section class="part tint" id="write"><div class="wrap">
   <div class="part-head"><p class="who"><Fragment set:html={signs.square} />{w.write.who}</p><h2>{w.write.title}</h2><p class="lead">{w.write.lead} {server && w.write.compare}</p></div>
-  <div class="two" data-try="box" data-files={base} data-play={base + 'play/index.html'} data-server={server} data-size={engine}>
+  <div class="two" data-try="box" data-files={base} data-play={base + 'play/'} data-server={server} data-size={engine}>
     <div class="stack"><div class="code"><span class="tab">JavaScript</span><textarea data-try="script" rows="4" readonly spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your script, in JavaScript" set:text={w.write.script} /></div>
-      <div class="acts">{engine && <button class="btn" data-try="run" hidden>Run<Fragment set:html={signs.arrow} /></button>}{engine && server && <button class="btn line" data-try="too" hidden>Run it on a server too</button>}<a class="hard" data-try="larger" href={base + 'play/index.html'}>Open it in the large editor</a></div></div>
+      <div class="acts">{engine && <button class="btn" data-try="run" hidden>Run<Fragment set:html={signs.arrow} /></button>}{engine && server && <button class="btn line" data-try="too" hidden>Run it on a server too</button>}<a class="btn line" data-try="larger" href={base + 'play/'}>Open it in the large editor</a></div></div>
     <div class="panel"><div class="out"><div><p class="small">{server ? 'In your browser' : 'The engine says'}</p><ul data-try="here" aria-live="polite"><li class="prints">{w.write.says[0]}</li><li class="result">{w.write.says[1]}</li></ul></div>{server && <div><p class="small">On a server of Cloudflare</p><ul data-try="there" aria-live="polite"></ul></div>}</div><p data-try="state" role="status"></p><p class="small">{server ? w.write.except : w.write.stays}</p></div>
   </div>
 </div></section>

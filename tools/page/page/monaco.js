@@ -39,6 +39,9 @@ export function monaco(parent, label, changed, ask, language) {
     lineNumbersMinChars: 3, folding: false, glyphMargin: false, stickyScroll: { enabled: false }, wordBasedSuggestions: 'off', overviewRulerLanes: 0, scrollbar: { alwaysConsumeMouseWheel: false }, unicodeHighlight: { ambiguousCharacters: false },
   })
 
+  // It measures the letters once. When those of the page come later, its lines would be wider than the field.
+  document.fonts.load(`${style.fontSize} ${style.fontFamily}`).then(() => editor.remeasureFonts(), () => { })
+
   // Monaco looks for room below a line with the place of the line in the whole page. Far down in a page it finds none, and puts the list above, where it lies over the line when there is no room either. Then it goes below.
   let lists, over
   const watch = new MutationObserver(() => {
