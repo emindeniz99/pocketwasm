@@ -225,12 +225,18 @@ at('undo').onclick = () => { editor.text = kit.script; change() }
 
 // ---- the keyboard of a phone, which lies over the page. The game gets smaller, and stays above the field that somebody writes in
 
-const isPhone = matchMedia('(max-width: 48rem)'), view = window.visualViewport
-let full = view?.height, settled
+const isPhone = matchMedia('(max-width: 48rem)'), view = window.visualViewport, root = document.documentElement
+let full = view?.height, settled, isOver = false, down = 0
+
+/** Keeps the game at the upper edge of what is seen. Safari moves the page under the keyboard without telling "sticky" all of it, and it counts its own scroll in offsetTop too, so this measures. */
+function stay() {
+  const was = down; down = isOver ? Math.max(0, Math.round(view.pageTop - scrollY - at('play').getBoundingClientRect().top + was)) : 0
+  if (down !== was) root.style.setProperty('--down', `${down}px`)
+}
+
 function keyboard() {
-  full = Math.max(full, view.height)
-  const isOver = isPhone.matches && view.scale < 1.01 && full - view.height > 120, root = document.documentElement
-  root.style.setProperty('--seen', isOver ? `${view.height}px` : ''); root.style.setProperty('--down', isOver ? `${Math.max(0, view.offsetTop)}px` : '')
+  full = Math.max(full, view.height); isOver = isPhone.matches && view.scale < 1.01 && full - view.height > 120
+  root.style.setProperty('--seen', isOver ? `${view.height}px` : ''); stay()
   // The script wants all of the room.
   const writes = isOver && at('script').contains(document.activeElement)
   root.classList.toggle('writes', writes); clearTimeout(settled)
@@ -238,11 +244,12 @@ function keyboard() {
   // In the event itself Safari still scrolls by itself.
   settled = setTimeout(() => {
     // The game is right below the upper edge as soon as the page has gone down a little.
-    const field = document.activeElement.getBoundingClientRect(), above = view.offsetTop + at('play').offsetHeight, below = view.offsetTop + view.height
+    const field = document.activeElement.getBoundingClientRect(), from = view.pageTop - scrollY, above = from + at('play').offsetHeight, below = from + view.height
     if (field.top < above || field.bottom > below) scrollBy(0, field.top - above - Math.max(8, (below - above - field.height) / 2))
+    stay()
   }, 120)
 }
-view?.addEventListener('resize', keyboard); view?.addEventListener('scroll', keyboard)
+view?.addEventListener('resize', keyboard); view?.addEventListener('scroll', stay); addEventListener('scroll', stay, { passive: true })
 isPhone.addEventListener('change', () => { full = view?.height })
 
 fill(); forget(); show(); at('bytes').textContent = number(size(JSON.stringify(values)))
