@@ -1,9 +1,13 @@
 // An example to copy: a Worker of Cloudflare that runs a script or an event in PocketWasm and says what came out. README.md has the questions and the answers.
+import { env as settings } from 'cloudflare:workers'
 import module from './engine.wasm'
 import { claim } from './claim.mjs'
 import { PocketWasm } from './pocketwasm.mjs'
+import { visitor } from './visitor.mjs'
 
-const pocket = new PocketWasm(module)
+// SECRET, 16 signs of 0 to 9 and a to f, comes with the publishing. Without it the engine works, and a stranger can know how its tables of names are ordered and make them slow.
+const secret = /^[0-9a-f]{16}$/.test(settings.SECRET) ? [0, 8].map(at => parseInt(settings.SECRET.slice(at, at + 8), 16)) : undefined
+const pocket = new PocketWasm(module, secret)
 // The start of a Worker has a second of its own, and a request on the free plan 10 ms. So both engines for scripts start here, with a script that uses much of what others will use: the first visitor then waits half as long.
 const warm = {
   js: 'class A { f(x) { return [...x].map(y => y * 1.5).sort((a, b) => a - b) } } const m = new Map([[1, "a"]]); for (const [k, v] of m) try { null.x } catch (e) { console.log(`${e.message} ${k}${v}`, JSON.stringify(new A().f([1, 2])), new Date(0).toISOString(), "ab".replace(/b/, "c"), Math.random(), Object.keys({ a: 1 }), game.bag()) } game.gold; null.x',
@@ -56,7 +60,7 @@ async function answer(request, env) {
   const act = does[new URL(request.url).pathname]
   check(act, 'there is nothing here: send a POST to / or to /claim', 404)
   check(request.method === 'POST', 'send a POST', 405)
-  check(!env.VISITORS || (await env.VISITORS.limit({ key: request.headers.get('cf-connecting-ip') ?? '' })).success, 'too many requests from you: wait a minute', 429)
+  check(!env.VISITORS || (await env.VISITORS.limit({ key: visitor(request.headers.get('cf-connecting-ip') ?? '') })).success, 'too many requests from you: wait a minute', 429)
   check(!env.EVERYBODY || (await env.EVERYBODY.limit({ key: 'all' })).success, 'too many requests from all visitors together: wait a minute', 429)
   const given = await read(request)
   let said
