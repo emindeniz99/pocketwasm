@@ -655,6 +655,24 @@ static partial class Program
         TapJar(other);
         Is("a second tap puts it back", Run("chosen"), "null");
 
+        // One colour on another, where there is room; and back twice, each pour by itself.
+        Run("begin(1) state.jars = { { 1, 1, 2, 0 }, { 2, 0, 0, 0 }, { 1, 0, 0, 0 } } build()");
+        TapJar(0);
+        TapJar(2);
+        Is("red does not go on blue", Run("#state.pours") + Run("chosen"), "03");
+        TapJar(2);
+        foreach (int to in new[] { 1, 2 })
+        {
+            TapJar(0);
+            TapJar(to);
+            Frames(80);
+        }
+        Is("each on its own", Run("state.jars"), "[[0,0,0,0],[2,2,0,0],[1,1,1,0]]");
+        Tap(-29, -55);
+        Is("one back", Run("state.jars"), "[[1,1,0,0],[2,2,0,0],[1,0,0,0]]");
+        Tap(-29, -55);
+        Is("and the other one", Run("state.jars"), "[[1,1,2,0],[2,0,0,0],[1,0,0,0]]");
+
         // Who is fast: the next jar pours while the heap in it still sinks.
         Run(
             "begin(1) state.jars = { { 1, 1, 1, 0 }, { 2, 2, 2, 1 }, { 2, 0, 0, 0 }, { 0, 0, 0, 0 }, { 0, 0, 0, 0 } } build()"
@@ -755,6 +773,8 @@ static partial class Program
         New("sand.lua");
         var wrong = new List<int>();
         int longest = 0;
+        // The same on each phone, or the proof below is one for this machine.
+        Is("the first level", Run("deal(1)"), "[[2,3,2,3],[2,2,1,1],[3,1,3,1],[0,0,0,0],[0,0,0,0]]");
         for (int level = 1; level <= 200; level++)
         {
             Run("state.jars = deal(" + level + ")");

@@ -131,16 +131,8 @@ sealed class Falls : IPhysics
                     Place(b);
                 continue;
             }
-            if (unity.isKinematic && b.In.MotionType != MotionType.Kinematic)
-                b.In.MotionType = MotionType.Kinematic;
-            if (!unity.isKinematic && Math.Abs(b.In.Mass - unity.mass) > unity.mass * 0.001f)
+            if (Math.Abs(b.In.Mass - unity.mass) > unity.mass * 0.001f)
                 b.In.SetMassInertia(unity.mass);
-            if (unity.isKinematic)
-            {
-                // To the place in one step, as MovePosition does.
-                b.In.Velocity = (To(b.Of.transform.localPosition) - b.In.Position) * 60;
-                continue;
-            }
             if (!Same(b.At, b.Of.transform.localPosition) || !Same(b.Turn, b.Of.transform.localRotation))
                 Place(b);
             if (!Same(b.Speed, unity.velocity) || !Same(b.Spin, unity.angularVelocity))

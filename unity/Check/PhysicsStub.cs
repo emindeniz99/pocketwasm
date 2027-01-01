@@ -152,11 +152,6 @@ namespace UnityEngine
         }
         public Vector3 angularVelocity { get; set; }
 
-        public void MovePosition(Vector3 position)
-        {
-            transform.localPosition = position;
-        }
-
         public bool IsSleeping()
         {
             return IsAsleep;

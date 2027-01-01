@@ -208,6 +208,7 @@ function build()
     form({ -200, board - 0.7, 200, board - 0.7, 200, board + 2.2, -200, board + 2.2 }, { "#d09f6e", "#d09f6e", "#e0b588", "#e0b588" }, -17)
   end
   title = stage.text("Level " .. state.level, 0, 57, 7, "#6b4a2f")
+  stage.layer(title, 1)      -- behind a jar that pours
   undoButton = stage.button("Undo", -29, -55, 26, 11, "#a8744a")
   jarButton = stage.button("One jar more", 0, -55, 28, 11, state.hasMore and "#cdb896" or "#a8744a")
   local again = stage.button("Again", 29, -55, 26, 11, "#a8744a")

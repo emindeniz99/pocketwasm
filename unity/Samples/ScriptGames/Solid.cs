@@ -73,12 +73,9 @@ namespace PocketWasm.Samples.Games
             IsLeaving,
             IsGone,
             IsAsleep,
-            HasMoved = true, // the script put it somewhere else
+            HasMoved = true, // from a kept moment, or new
             HasSpeed = true; // the script made it faster
-        public Tween MoveX,
-            MoveY,
-            MoveZ,
-            Scales;
+        public Tween Scales;
 
         // What SolidView made for it.
         public object Body;
@@ -86,9 +83,6 @@ namespace PocketWasm.Samples.Games
         public Solid Copy()
         {
             var s = (Solid)MemberwiseClone();
-            s.MoveX = MoveX?.Copy();
-            s.MoveY = MoveY?.Copy();
-            s.MoveZ = MoveZ?.Copy();
             s.Scales = Scales?.Copy();
             s.Body = null;
             s.HasMoved = s.HasSpeed = true;

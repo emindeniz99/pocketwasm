@@ -77,13 +77,6 @@ namespace PocketWasm.Samples.Games
                     one.Scale = one.Scales.Step(seconds);
                     one.IsGone |= one.Scales.IsDone;
                 }
-                if (one.MoveX == null)
-                    continue;
-                one.X = one.MoveX.Step(seconds);
-                one.Y = one.MoveY.Step(seconds);
-                one.Z = one.MoveZ.Step(seconds);
-                if (one.MoveX.IsDone)
-                    one.MoveX = one.MoveY = one.MoveZ = null;
             }
             if (seconds > 0)
                 Falls?.Invoke(seconds);
@@ -269,20 +262,6 @@ namespace PocketWasm.Samples.Games
         {
             if (Space.Find(thing) is Solid s)
                 s.Group = name.Length > 40 ? name.Substring(0, 40) : name;
-        }
-
-        /// <summary>Goes there in so many seconds. One that is fixed pushes away what stands in its way.</summary>
-        public void Move(int thing, double x, double y, double z, double seconds = 0, Way way = Way.Smooth)
-        {
-            float toX = Number(x),
-                toY = Number(y),
-                toZ = Number(z);
-            if (!(Space.Find(thing) is Solid s) || s.Whole != 0)
-                return;
-            s.MoveX = To(ref s.X, toX, seconds, way);
-            s.MoveY = To(ref s.Y, toY, seconds, way);
-            s.MoveZ = To(ref s.Z, toZ, seconds, way);
-            s.HasMoved |= seconds <= 0;
         }
 
         /// <summary>Makes a thing faster by so many metres in a second.</summary>

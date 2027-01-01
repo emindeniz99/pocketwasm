@@ -48,8 +48,9 @@ Shader "PocketWasm/Solid"
 				float3 c = lerp(_Color.rgb, float3(0.23, 0.24, 0.28), i.grain.z);
 				float wood = _Kind == 1 ? 1 : 0, stone = _Kind == 2 ? 1 : 0, glass = _Kind == 3 ? 1 : 0, metal = _Kind == 4 ? 1 : i.grain.z;
 				c *= 1 + wood * (1 - i.grain.z) * (0.07 * sin(i.grain.y * 46 + 1.6 * sin(i.grain.x * 2.7)) + 0.03 * sin(i.grain.y * 131 + i.grain.x * 3));
-				float3 cell = floor(i.own * 15);
-				c *= 1 + stone * 0.13 * (frac(sin(dot(cell, float3(12.9898, 78.233, 37.719))) * 43758.5453) - 0.5);
+				// Soft clouds, from waves that bend each other.
+				float3 p = i.own * 6 + 1.7 * sin(i.own.yzx * 9);
+				c *= 1 + stone * 0.09 * (sin(p.x * 1.3 + p.z) * sin(p.y * 1.7 - p.x) + 0.5 * sin(p.x * 4.1 + p.y * 3.3) * sin(p.z * 4.7));
 				float key = saturate(dot(n, sun)), up = n.y * 0.5 + 0.5;
 				float3 light = lerp(float3(0.42, 0.40, 0.46), float3(0.62, 0.68, 0.78), up) + key * float3(0.58, 0.52, 0.42);
 				// It is darker where things stand on the table.

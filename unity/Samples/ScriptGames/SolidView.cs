@@ -192,15 +192,13 @@ namespace PocketWasm.Samples.Games
                 b.At.transform.localRotation = To(s.PartTurn);
                 return;
             }
-            // One that is fixed gets a body when it moves for the first time.
-            if (b.Falls == null && (!s.IsFixed || s.MoveX != null))
+            if (b.Falls == null && !s.IsFixed)
             {
                 b.Falls = b.At.AddComponent<Rigidbody>();
-                b.Falls.isKinematic = s.IsFixed;
                 // More than Unity's own number: a tower of ten floors stands.
                 b.Falls.solverIterations = 12;
                 b.Falls.maxAngularVelocity = 30;
-                if (s.Form == SolidForm.Ball && !s.IsFixed)
+                if (s.Form == SolidForm.Ball)
                     b.Falls.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
                 isNew = true;
             }
@@ -214,14 +212,7 @@ namespace PocketWasm.Samples.Games
                 b.At.transform.localRotation = b.LastTurn;
                 s.HasMoved = false;
             }
-            else if (s.MoveX != null && b.Falls != null)
-            {
-                if (s.IsFixed)
-                    b.Falls.MovePosition(new Vector3(s.X, s.Y, s.Z));
-                else
-                    b.At.transform.localPosition = new Vector3(s.X, s.Y, s.Z);
-            }
-            if (!s.HasSpeed || b.Falls == null || s.IsFixed)
+            if (!s.HasSpeed || b.Falls == null)
                 return;
             s.HasSpeed = false;
 #if UNITY_6000_0_OR_NEWER
@@ -317,7 +308,7 @@ namespace PocketWasm.Samples.Games
                 }
                 return;
             }
-            if (b.Falls == null || s.IsFixed || s.MoveX != null || s.IsAsleep && b.Falls.IsSleeping())
+            if (b.Falls == null || s.IsAsleep && b.Falls.IsSleeping())
                 return;
             s.IsAsleep = b.Falls.IsSleeping();
             Vector3 v = b.At.transform.localPosition;
