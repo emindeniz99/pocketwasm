@@ -715,6 +715,38 @@ static class Program
         Has("an endless loop in arrived", Said(), "in arrived: stopped after");
     }
 
+    // To look for pairs costs a script the same for two things and for a million pairs. 3,300 such calls, within the steps of a frame, took 11 seconds.
+    static void Hits()
+    {
+        New(null);
+        Do(
+            "script",
+            "a.js",
+            "function start() { for (const name of ['a', 'b']) for (let i = 0; i < 400; i++) stage.group(stage.add('circle', i * 2, name === 'a' ? 0 : 50, 1), name) } let most = 0; function many(n) { for (most = 0; most < n; most++) stage.hits('a', 'b'); return most } function frame() { if (every) many(every) } let every = 0",
+            true
+        );
+        Is("400 things against 400 others, three times", Run("many(3)"), "3");
+        Has("and once more", Run("stage.hits('a', 'b')"), "stage.hits compares 500000 pairs in a frame at most");
+        Is("a pair less is fine in the next frame", Frame(1) + Run("many(1)"), "1");
+        Run("every = 3000");
+        Frames(1);
+        Has("in frame the script hears it too", Said(), "in frame: a.js:1:");
+        Is("and it stopped there", Run("most"), "3");
+        Run("every = 0");
+        Frames(1);
+        Has(
+            "to look through all things for groups that nobody has is work too",
+            Run("for (let i = 0; i < 1000; i++) stage.hits('x', 'y')"),
+            "stage.hits compares"
+        );
+    }
+
+    static string Frame(int count)
+    {
+        Frames(count);
+        return "";
+    }
+
     // The towers of docs and more: towers.js has to be winnable by a player who builds.
     static void Towers()
     {
@@ -1293,6 +1325,7 @@ static class Program
                         Stages,
                         Keeps,
                         Arrivals,
+                        Hits,
                         Arena,
                         Steering,
                         Rates,

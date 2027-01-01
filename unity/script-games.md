@@ -120,6 +120,7 @@ An editor of your own can come in the same way: `scriptPage` in `index.html` say
 ## Limits
 
 - A script may take 5 million steps in a frame, *Million Steps* of the component, and five times as many while it is read. All calls of `arrived` in a frame share the steps of one: what is left over comes in the next frame, in its order, and 1,500 can wait. An endless loop holds the game up for that long: 10 to 25 ms on a PC, and more than 0.1 s on a cheap phone.
+- `stage.hits` compares 500,000 pairs in a frame at most, all its calls together, and each call counts the things on the screen too. That is 700 shots against 700 monsters; the five games need some 150. More is an error in the script.
 - When a loop begins in the middle of a game, the game goes on from a second ago at most.
 - An endless loop has no line in its message, only the function of yours in which it ran.
 - One finger, no camera that follows, no physics.

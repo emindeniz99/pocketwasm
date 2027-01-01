@@ -24,7 +24,8 @@ namespace PocketWasm.Samples.Games
     {
         const int MostThings = 1500,
             MostLetters = 500,
-            MostSounds = 8; // in a frame
+            MostSounds = 8, // in a frame
+            MostPairs = 500000; // that Hits compares in a frame, for no step of the script counts them
 
         internal World World { get; private set; } = new World();
 
@@ -47,6 +48,7 @@ namespace PocketWasm.Samples.Games
             held = ring = knob = 0;
             StickX = StickY = 0;
             Arrived.Clear();
+            pairs = 0;
         }
 
         /// <summary>The texts that one game keeps on the device.</summary>
@@ -62,7 +64,8 @@ namespace PocketWasm.Samples.Games
 
         /// <summary>Pitch, last pitch, seconds.</summary>
         internal Action<float, float, float, Tone> Plays;
-        int sounds;
+        int sounds,
+            pairs;
 
         readonly List<int> found = new List<int>();
         readonly List<Thing> some = new List<Thing>(),
@@ -348,6 +351,14 @@ namespace PocketWasm.Samples.Games
         {
             All(first, some);
             All(second, others);
+            // To find the groups is work too.
+            int count =
+                World.Things.Count + (first == second ? some.Count * (some.Count - 1) / 2 : some.Count * others.Count);
+            if (count > MostPairs - pairs)
+                throw new InvalidOperationException(
+                    "stage.hits compares " + MostPairs + " pairs in a frame at most: make the groups smaller"
+                );
+            pairs += count;
             found.Clear();
             for (int i = 0; i < some.Count; i++)
             for (int k = first == second ? i + 1 : 0; k < others.Count; k++)
@@ -508,7 +519,7 @@ namespace PocketWasm.Samples.Games
         /// <summary>One frame: everything goes on by so many seconds.</summary>
         internal void Step(float seconds)
         {
-            sounds = 0;
+            sounds = pairs = 0;
             float game = seconds * World.Pace;
             if (World.ShakeTime > 0)
                 World.ShakeTime -= seconds;
