@@ -39,7 +39,7 @@ tools/scripts/docs/after-release.md | git pull | release/team.mjs of test/Attack
 tools/scripts/docs/programmer.md | public class LiveEvents | samples/scripts/host/run.sh compiles it with Unity's compiler, and test/Month plays the class behind it
 tools/scripts/docs/programmer.md | node tools/scripts/reports.mjs | mcp/test.mjs runs it with reports of its own
 tools/scripts/docs/programmer.md | node tools/scripts/mcp/approve.mjs | mcp/test.mjs runs it; it asks at a terminal
-tools/page/README.md | pnpm --dir tools/scripts install | long.yml builds the page and runs its test; the server is one of Python
+tools/page/README.md | pnpm --dir tools/scripts install | page.yml builds the website and runs its tests; the server is one of Python
 tools/to-csharp/README.md | dotnet build -c Release | pages.py runs both with another module
 tools/to-csharp/README.md | test/run.sh net limits | the project's own tests
 unity/MAC.md | unity/Trial/make.sh ~/wasm-trial/project | needs a Mac with Unity

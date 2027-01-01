@@ -1,4 +1,4 @@
-// node test.mjs FOLDER [PICTURES]: the page that build.mjs made, in Chromium by Playwright, or BROWSER=firefox or webkit where they are installed. PICTURES: a folder for pictures of it, on a desktop and on a phone, light and dark.
+// node test.mjs FOLDER [PICTURES]: the pages to try it in the folder that site/build.mjs made, in Chromium by Playwright, or BROWSER=firefox or webkit where they are installed. PICTURES: a folder for pictures of it, on a desktop and on a phone, light and dark.
 // The editor beside the games is tried with a game that only answers, and, when FOLDER has the games from Unity, with those too.
 import fs from 'node:fs'
 import http from 'node:http'
@@ -8,6 +8,7 @@ import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { fakeBuild } from '../../test/ScriptGames/fake.mjs'
 import { named } from '../../site/names.mjs'
+import { base } from '../../site/where.mjs'
 import { apps, games, withEditor } from './template.mjs'
 
 const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], { at, point } = named(root)
@@ -18,17 +19,16 @@ process.on('exit', () => fs.rmSync(stand, { recursive: true }))
 page_('game', { 'arena.js': '// older' }, page => point(withEditor(page, texts), 'game/index.html'))
 apps(stand, texts, false)
 page_('own', { 'shop.lua': 'local gold = 1\n' }, page => page.replace('</head>', () => /```html\n(<link[^]*?)```/.exec(fs.readFileSync(new URL('../../unity/script-games.md', import.meta.url), 'utf8'))[1] + '</head>'))
-// The page is the first one of the folder, or lies in play/ below another: build.mjs --under.
-const kit = JSON.parse(fs.readFileSync(path.join(root, at('kit.json')), 'utf8')), under = fs.existsSync(path.join(root, 'play/index.html')) ? 'play/' : ''
-// Under a folder, as on a page of a project on GitHub: page is FOLDER, and game-page the same with those games.
+const kit = JSON.parse(fs.readFileSync(path.join(root, at('kit.json')), 'utf8'))
+// FOLDER where it stands on GitHub, and game-page the same with those games.
 const server = http.createServer((q, r) => {
-  const [, first, rest] = /^\/(page|game-page|own)\/([^?]*)/.exec(decodeURIComponent(q.url)) ?? [], name = path.normalize('/' + (!rest || rest.endsWith('/') ? (rest ?? '') + 'index.html' : rest))
-  const file = first === 'own' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : first === 'game-page' && name.startsWith('/game/') ? path.join(stand, name) : path.join(root, first === 'own' ? at(name.slice(1)) : name)
+  const [, first, rest] = new RegExp(`^(${base}|/game-page/|/own/)([^?]*)`).exec(decodeURIComponent(q.url)) ?? [], name = path.normalize('/' + (!rest || rest.endsWith('/') ? (rest ?? '') + 'index.html' : rest))
+  const file = first === '/own/' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : first === '/game-page/' && name.startsWith('/game/') ? path.join(stand, name) : path.join(root, first === '/own/' ? at(name.slice(1)) : name)
   if (!first || !fs.existsSync(file)) return r.writeHead(404).end()
-  r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(first === 'game-page' && name === '/' + at('kit.json') ? JSON.stringify({ ...kit, games: true, events: true }) : fs.readFileSync(file))
+  r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
 })
 await new Promise(yes => server.listen(0, '127.0.0.1', yes))
-const site = `http://127.0.0.1:${server.address().port}/`, home = site + 'page/', start = home + under, browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {}), outside = [], errors = []
+const site = `http://127.0.0.1:${server.address().port}/`, home = site + base.slice(1), start = home + 'play/', browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {}), outside = [], errors = []
 const visit = async (address, options = {}) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
   context.on('request', r => { if (!r.url().startsWith(site) && !/^(blob|data):/.test(r.url())) outside.push(r.url()) })
@@ -45,8 +45,7 @@ const marked = (page) => page.evaluate(() => [...document.querySelectorAll('#scr
 const t0 = performance.now(), page = await visit(start), first = await run(page)
 console.log(`the first result after ${Math.round(performance.now() - t0)} ms, from an empty cache and a server on this machine, with a load of ${os.loadavg()[0].toFixed(1)} on ${os.cpus().length} cores`)
 is('the first example runs before anybody waits for the engine', first.includes('Ada has level 7') && /result\s+50\n/.test(first) && /cost\s+\d+ steps, \d+ KB of memory/.test(first), first)
-const tabs = page => page.locator('.look-tabs a').evaluateAll(all => Object.fromEntries(all.map(a => [a.textContent, a.getAttribute('href')])))
-is('no link to games that are not there', !!(await tabs(page)).Games === kit.games, 'a link'); is('nor to the event demo', !!(await tabs(page)).Events === kit.events, 'a link'); is('its own two tabs, and nothing of the head once more', (await page.locator('.tool [role=tab]').allInnerTexts()).join() === 'A script,Your plugin', await page.locator('.tool [role=tab]').allInnerTexts())
+is('its own two tabs, and nothing of the head once more', (await page.locator('.tool [role=tab]').allInnerTexts()).join() === 'A script,Your plugin', await page.locator('.tool [role=tab]').allInnerTexts())
 
 const says = {
   'A price for a player': ['Ada has level 7', /result\s+50\n/],
@@ -119,11 +118,7 @@ await page.setInputFiles('#choose', path.join(root, at('loot.wasm'))); await pag
 await page.click('#to-write'); await drop('#script .cm-content', 'mine.lua', Buffer.from('return 6 * 7')); await page.waitForFunction(() => document.querySelector('#script .cm-content').textContent === 'return 6 * 7'); is('a script that somebody drops', /result\s+42/.test(await run(page)), await page.innerText('#said'))
 
 // The panel in the same folder, and back.
-await page.goto(home + 'panel/index.html'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel, with the head of all pages', (await page.innerText('h1')).startsWith('Write an event') && await page.locator('#start').isEnabled(), await page.innerText('h1')); { const back = await page.locator('.look-name').first().evaluate(a => a.pathname); is('and the way back', back === (under ? '/page/' : '/page/index.html'), back) } /* The front page itself stands at another address, and site/test.mjs goes there. */
-
-{ // With games beside it.
-  const with_ = await visit(site + 'game-page/' + under); is('the way to the event demo', (await tabs(with_)).Events === (under && '../') + 'events/', 'no link'); await with_.click('.look-tabs >> text=Games'); await with_.waitForURL('**/game/'); await with_.waitForSelector('#tabs [role=tab]'); is('the games', await with_.title() === 'Games', with_.url()); await with_.context().close()
-}
+await page.goto(home + 'panel/index.html'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel, with the head of all pages', (await page.innerText('h1')).startsWith('Write an event') && await page.locator('#start').isEnabled(), await page.innerText('h1'));
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, ...kind === 'firefox' ? {} : { isMobile: true } }
 {
@@ -243,14 +238,14 @@ async function play(name, address, isReal, options = {}) {
 }
 await play('the games', site + 'game-page/game/index.html', false)
 await play('the games on a phone', site + 'game-page/game/index.html', false, phone)
-if (kit.games) await play('the games from Unity', home + 'game/index.html', true)
+if (fs.existsSync(path.join(root, 'game/index.html'))) await play('the games from Unity', home + 'game/index.html', true)
 
 { // The folder editor beside the build of somebody else.
   const page = await visit(site + 'own/'); await page.waitForSelector('#tabs [role=tab]'); await page.click('.cm-line >> nth=1'); await type(page, 'stage.'); await page.waitForSelector('.cm-tooltip-autocomplete li')
   is('a build of somebody else keeps its scripts, and has the editor', await page.locator('#tabs').innerText() === 'shop.lua' && (await page.evaluate(() => scriptPage.read())) === 'local gold = 1\nstage.', await page.evaluate(() => scriptPage.read())); await page.context().close()
 }
 for (const editor of kind === 'firefox' ? [] : ['plain', 'monaco']) { // The keyboard of a phone lies over the page, and only visualViewport hears of it. There is none here, so the test takes its place.
-  const page = await visit(site + 'game-page/' + under, { ...phone, viewport: { width: 390, height: 664 } }), left = 374
+  const page = await visit(start, { ...phone, viewport: { width: 390, height: 664 } }), left = 374
   await page.context().addInitScript(() => { let hidden = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight - hidden }, get pageTop() { return scrollY }, get pageLeft() { return scrollX }, offsetTop: 0, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (height) => { hidden = height; v.dispatchEvent(new Event('resize')) } })
   await page.goto(site + 'game-page/game/index.html?game=arena.js'); await page.waitForSelector('#tabs [role=tab]'); if (editor === 'monaco') { await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line') }
   await behind(page, 'function nextWave'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(300); await type(page, 'stage.'); await page.waitForSelector(inside[editor].words); await page.waitForTimeout(500)

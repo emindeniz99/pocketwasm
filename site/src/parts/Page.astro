@@ -1,25 +1,24 @@
 ---
-// The front of a page that is no guide: the front page, and the one for a wrong address.
+// The frame of each page that is no guide. What one of them needs in its head besides comes with slot="head".
 import { createHash } from 'node:crypto'
-import '../front.css'
 import w from '../words.json'
 import { foot } from '../band.mjs'
 import { head } from '../head.mjs'
 import { address, base, isTrial, to } from '../../where.mjs'
 
-const { title, about, canonical, here, cover, server = '' } = Astro.props
+const { title, about, canonical, here, look, server = '' } = Astro.props
 // The page with scripts was at the top once, and an address that somebody shared has the script behind its #.
 const old = `if (/^#[\\w.-]+=/.test(location.hash)) location.replace('${base}play/' + location.hash)`, hash = createHash('sha256').update(old).digest('base64')
 const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256-${hash}'; connect-src 'self' ${server}; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'`
 ---
 <!doctype html>
-<html lang="en" class={cover && 'look-cover'}>
+<html lang="en" class={look && 'look-' + look}>
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta http-equiv="Content-Security-Policy" content={policy}>
   <meta name="referrer" content="no-referrer">
-  {canonical && <script is:inline set:html={old} />}
+  {canonical === address && <script is:inline set:html={old} />}
   <title>{title}</title>
   <meta name="description" content={about}>
   {canonical && <link rel="canonical" href={canonical}>}
@@ -32,6 +31,7 @@ const policy = `default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'sha256
   <link rel="preload" as="font" type="font/woff2" crossorigin href={base + 'look/fonts/rubik.woff2'}>
   <link rel="stylesheet" href={base + 'look/look.css'}><link rel="stylesheet" href={base + 'look/head.css'}><link rel="stylesheet" href={base + 'look/page.css'}>
   <script is:inline src={base + 'look/light.js'}></script>
+  <slot name="head" />
 </head>
 <body>
 <Fragment set:html={head(to, here)} />

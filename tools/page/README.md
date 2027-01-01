@@ -1,6 +1,6 @@
-# The page to try PocketWasm
+# The pages to try PocketWasm
 
-A page on which visitors run a script or a plugin in PocketWasm, in their browser, without installing anything. It is a folder of plain files for any web server. The engine is the one of this repository, compiled to WebAssembly by .NET, in a worker. Nothing that a visitor writes leaves the browser.
+Pages of [the website](../../site/README.md) on which visitors run a script or a plugin in PocketWasm, in their browser, without installing anything. Here is what runs on them, and Astro writes the pages from `site/src/pages`. The engine is the one of this repository, compiled to WebAssembly by .NET, in a worker. Nothing that a visitor writes leaves the browser.
 
 You need Node 22 or newer, pnpm 12 and the SDK of .NET 10, in the root of the repository:
 
@@ -8,13 +8,14 @@ You need Node 22 or newer, pnpm 12 and the SDK of .NET 10, in the root of the re
 pnpm --dir tools/scripts install --frozen-lockfile         # once
 pnpm --dir tools/scripts/panel install --frozen-lockfile   # once
 pnpm --dir tools/page install --frozen-lockfile            # once
-node tools/page/build.mjs -o out/page
-python3 -m http.server 8080 --bind 127.0.0.1 --directory out/page
+pnpm --dir site install --frozen-lockfile                  # once
+node site/build.mjs -o out/site/pocketwasm
+python3 -m http.server 8080 --bind 127.0.0.1 --directory out/site
 ```
 
-Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet workload install wasm-tools` once: the engine then runs [eight to nine times as fast](../scripts/README.md#the-panel).
+Open `http://127.0.0.1:8080/pocketwasm/play/`. For a public page add `--aot`, which needs `dotnet workload install wasm-tools` once: the engine then runs [eight to nine times as fast](../scripts/README.md#the-panel).
 
-| On the page | |
+| In the website | |
 |---|---|
 | A script | JavaScript, TypeScript or Lua, with what [tools/run](../run/README.md) says of it: the page calls the same program. An error is marked in its line. `engine/Game.cs` is the game that scripts see |
 | Your plugin | a `.wasm` file, what it wants and has, and a call. A `.js`, `.ts` or `.lua` file that somebody drops opens as a script |
@@ -27,7 +28,7 @@ Open `http://127.0.0.1:8080`. For a public page add `--aot`, which needs `dotnet
 - **Limits:** 20 million steps at first, which the visitor can change, and 64 MB. *Stop* ends a long run and starts the engine anew.
 - **Licences** of all parts are in `licences.txt`. Leave it in the folder.
 
-**Under a front page:** `--under play` puts the page into the folder `play`, and all else stays where it is. [The website](../../site/README.md) is built that way. The head, the sky, the hill and the foot of each page come from `site/src/head.mjs` and `site/src/band.mjs`, and colours and letters from `site/public/look`. `template.mjs` has the words around each tool.
+**The look:** the head, the sky, the hill and the foot of each page come from `site/src/head.mjs` and `site/src/band.mjs`, and colours and letters from `site/public/look`. `site/src/parts/Tool.astro` puts them around a tool.
 
 ## The editor
 
@@ -70,12 +71,12 @@ The page `events/`: a form, what goes to the players, and a small game in which 
 - **The build puts `pages.json` beside its `index.html`.** Without that file there is no page `events/` and no link to it.
 - **The game alone** is in `events/game/`, for a page that holds it in a frame and talks to it. The front page of the website does.
 - **The script, the values and the pictures** are those of the sample in the repository now. Only a change of C# needs a new build.
-- **To try it without Unity:** `node tools/page/test-events.mjs out/page serve` prints an address. The C# of the sample then runs in .NET on a stand-in for Unity, and the page shows what that draws, ten times a second.
+- **To try it without Unity:** `node tools/page/test-events.mjs out/site/pocketwasm serve` prints an address. The C# of the sample then runs in .NET on a stand-in for Unity, and the page shows what that draws, ten times a second.
 
 ## Test
 
-`node tools/page/test.mjs out/page` opens the page in Chromium with [Playwright](https://playwright.dev): each example, stops, marked lines, shared addresses, plugins, the panel, both editors in all three languages, a phone with its keyboard, and that nothing asks another address. The games are played twice: with one that only answers, and with those from Unity when the folder has them. A second folder behind it gets pictures. The numbers in [the report](../../docs/research/2026-12-31-a-page-to-try-it.md) come from there.
+`node tools/page/test.mjs out/site/pocketwasm` opens the pages in Chromium with [Playwright](https://playwright.dev): each example, stops, marked lines, shared addresses, plugins, the panel, both editors in all three languages, a phone with its keyboard, and that nothing asks another address. The games are played twice: with one that only answers, and with those from Unity when the folder has them. A second folder behind it gets pictures. The numbers in [the report](../../docs/research/2026-12-31-a-page-to-try-it.md) come from there.
 
-`node tools/page/test-events.mjs out/page` plays [the page with the event demo](#change-a-game-that-is-in-the-store) in the same way: each of its parts, a phone with its keyboard, scripts that fail, and the build from Unity when the folder has one with the demo.
+`node tools/page/test-events.mjs out/site/pocketwasm` plays [the page with the event demo](#change-a-game-that-is-in-the-store) in the same way: each of its parts, a phone with its keyboard, scripts that fail, and the build from Unity when the folder has one with the demo.
 
 [How to publish it](../../docs/publish-page.md) on GitHub Pages.

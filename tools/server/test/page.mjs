@@ -2,20 +2,20 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-export default async function ({ is, all, address, home, apart, ours, theirs, most, pictures, playwright }) {
+export default async function ({ is, all, address, home, at, apart, ours, theirs, most, pictures, playwright }) {
   const browser = await playwright.chromium.launch(), outside = [], errors = []
   const visit = async (options = {}) => {
     const context = await browser.newContext({ viewport: { width: 1280, height: 1000 }, ...options }), page = await context.newPage()
     context.on('request', r => { if (!r.url().startsWith(home) && !/^(blob|data):/.test(r.url())) outside.push(r.url()) }); page.on('pageerror', e => errors.push(String(e)))
-    page.setDefaultTimeout(60000); await page.goto(home + '/'); return page
+    page.setDefaultTimeout(60000); await page.goto(home + 'play/'); return page
   }
 
   // ---- the two engines of the page: for scripts, and that of the panel for events. They get what the page gives them.
-  const page = await visit(), engines = await page.evaluateHandle(() => {
+  const page = await visit(), engines = await page.evaluateHandle(files => {
     const open = (file) => { const w = new Worker(file, { type: 'module' }); return { w, ready: new Promise(yes => w.addEventListener('message', ({ data }) => data.ready && yes())) } }
-    const both = { script: open('engine.js'), event: open('panel/engine.js') }
+    const both = { script: open(files[0]), event: open(files[1]) }
     return { ask: async (which, job) => { const { w, ready } = both[which]; await ready; return new Promise(yes => { w.addEventListener('message', function one({ data }) { if (data.id === job.id) { w.removeEventListener('message', one); yes(data) } }); w.postMessage(job) }) } }
-  })
+  }, [at('engine.js'), at('panel/engine.js')].map(f => home + f))
   const lines = (facts) => facts.map(f => `${f.name}: ${f.text}`).join('\n')
   // As page.js makes facts of it. A line without a word goes on with the one before.
   const facts = (said) => { const r = []; for (const line of said.replace(/\n$/, '').split('\n')) { const [, name, text] = /^(prints|calls|result|cost|error|wrong|waits|wants|has): (.*)$/s.exec(line) ?? []; if (name) r.push({ name, text }); else if (r.length) r.at(-1).text += '\n' + line; else r.push({ name: 'error', text: line }) } return r }
@@ -28,7 +28,7 @@ export default async function ({ is, all, address, home, apart, ours, theirs, mo
       const got = await engines.evaluate((e, [id, event, plan, fuel, bytes]) => e.ask('event', { id, do: 'play', plan, wasm: Uint8Array.from(atob(event), x => x.charCodeAt(0)), fuel, bytes }), [id, c.event, c.tests, c.at.steps, c.at.megabytes << 20])
       const want = net.lines ?? '!' + net.error; is(`${c.name}: the panel gives the bytes of .NET`, got.lines === want, apart(want, got.lines ?? JSON.stringify(got)))
     } else {
-      const { said, error } = await engines.evaluate((e, job) => e.ask('script', job), { id, name: 'script.' + c.language, file: c.script, engine: `engines/${c.language === 'js' ? 'quickjs' : 'lua'}.wasm`, words: ['-steps', String(c.at.steps / 1e6), '-memory', String(c.at.megabytes), '-clock', String(c.clock), '-seed', String(c.seed)] })
+      const { said, error } = await engines.evaluate((e, job) => e.ask('script', job), { id, name: 'script.' + c.language, file: c.script, engine: c.language === 'js' ? 'quickjs' : 'lua', words: ['-steps', String(c.at.steps / 1e6), '-memory', String(c.at.megabytes), '-clock', String(c.clock), '-seed', String(c.seed)] })
       const want = lines(theirs(net)), got = error ?? lines(ours(facts(said), net)); is(`${c.name}: the page gives the bytes of .NET`, got === want, apart(want, got))
     }
   }

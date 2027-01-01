@@ -162,7 +162,7 @@ Import the sample *Script games*. In a new scene put *Script Games* and *Live Li
 5. The time below, with and without the box *the browser runs the scripts*. Write both down for each game and browser: no real build has said it yet.
 6. The loop once more with the box on. Then change the script 150 times by hand or with `for (let i = 0; i < 150; i++) { document.getElementById("again").click() }` in the console: nothing says that there is no room for an engine.
 7. The line in the corner: does it say 120 on a screen of 120, in each browser? *Screen, 60, 30* below the game: does the line follow?
-8. `node tools/page/build.mjs -o out/page --game ~/script-games/web`, and that folder on a server: *Games made of scripts* opens the page, and the way back works.
+8. `node site/build.mjs -o out/site/pocketwasm --game ~/script-games/web`, and `out/site` on a server: *Games* opens the page, and the way back works.
 9. Sounds come after the first click. The size of `Build` with and without the sample.
 
 **4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for each game, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. What does the line in the corner say: 60, 90, 120? On an iPhone with 120 once with *Enable ProMotion Support* and once without. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
@@ -258,9 +258,9 @@ One build has the games made of scripts and the sample *Event demo*, for two pag
 tools/page/unity/make.sh ~/demo-page
 "$UNITY" -batchmode -quit -buildTarget WebGL -projectPath ~/demo-page -executeMethod DemoBuild.Prepare
 "$UNITY" -batchmode -quit -buildTarget WebGL -projectPath ~/demo-page -executeMethod DemoBuild.Build
-node tools/page/build.mjs -o out/page --aot --game ~/demo-page/web
-node tools/page/test-events.mjs out/page
-node tools/page/test.mjs out/page
+node site/build.mjs -o out/site/pocketwasm --aot --game ~/demo-page/web
+node tools/page/test-events.mjs out/site/pocketwasm
+node tools/page/test.mjs out/site/pocketwasm
 ```
 
 [`DemoBuild.cs`](../tools/page/unity/Editor/DemoBuild.cs) has all settings. It ran in 6000.6; for another version write `UNITY_VERSION=` in front of `make.sh` too. `test-events.mjs` plays the build too: its lines with *Unity* have to be right.
