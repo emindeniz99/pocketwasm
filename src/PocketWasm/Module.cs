@@ -650,6 +650,11 @@ namespace PocketWasm
             return s;
         }
 
+#if WASM_BROWSER && !WASM_NO_GC
+        // Whether a constant makes an object, for Counter.
+        internal bool MakesObjects;
+#endif
+
         // Works out a constant. Without an instance it only finds its end and the functions in it.
         internal long Constant(Reader r, Instance instance)
         {
@@ -724,6 +729,10 @@ namespace PocketWasm
                         break;
 #if !WASM_NO_GC
                     case 0xFB:
+#if WASM_BROWSER
+                        // All but ref.i31 and the two that only change the type.
+                        MakesObjects |= r.Peek() < 26 || r.Peek() > 28;
+#endif
                         n = r.Object(instance, v, high, n);
                         break;
 #else

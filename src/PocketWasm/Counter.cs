@@ -312,10 +312,27 @@ namespace PocketWasm
                 if (one.Shared)
                     No("its memory is shared");
 #endif
-            // An exception that is kept takes some hundred bytes or more in the browser, which nobody counts.
+#if !WASM_NO_GC
+            if (m.MakesObjects)
+                No(MakesObjects);
+#endif
+            // An exception that is kept takes some hundred bytes or more in the browser, which nobody counts. The variables of functions can keep as many as the browser's stack has room for, some 100,000 of up to 1 KB. So none may keep another one, and none may be larger.
             foreach (Item one in m.Items[1])
                 if (!IsHarmless(one.Type))
                     No("it has a table of exceptions or objects");
+#if !WASM_NO_EXCEPTIONS
+            foreach (Item one in m.Items[3])
+                if (IsException(one.Type))
+                    No("it has a variable with an exception");
+            foreach (Item one in m.Items[4])
+            {
+                if (one.Function.Params.Length > 16)
+                    No("an exception has more than 16 values");
+                foreach (var t in one.Function.Params)
+                    if (IsException(t))
+                        No("an exception holds another one");
+            }
+#endif
             foreach (Item one in m.Imports)
                 Numbers(one.Function);
             foreach (Item one in m.Exports)
@@ -335,10 +352,20 @@ namespace PocketWasm
         {
             return Type.Family(t) == Type.Func || Type.Family(t) == Type.Extern;
         }
+
+        static bool IsException(int t)
+        {
+            return Type.IsReference(t) && Type.Family(t) == Type.Exn;
+        }
 #else
         static bool IsHarmless(int t)
         {
             return t == Type.Func || t == Type.Extern;
+        }
+
+        static bool IsException(int t)
+        {
+            return t == Type.Exn;
         }
 #endif
 
@@ -724,18 +751,20 @@ namespace PocketWasm
             Skip();
         }
 
+        const string MakesObjects = "it makes objects, whose memory no browser lets anybody limit";
+
         void Objects()
         {
             int op = U();
-            // struct.new, array.new and their kinds.
-            if (op <= 1 || op >= 6 && op <= 10)
-                No("it makes objects, whose memory no browser lets anybody limit");
-            if (op <= 5 || op == 17 || op == 18 || op == 19)
+            // struct.new, array.new and their kinds. And array.fill, copy and init, which take as long as the array is long: where nobody makes one they have nothing to do.
+            if (op <= 1 || op >= 6 && op <= 10 || op >= 16 && op <= 19)
+                No(MakesObjects);
+            if (op <= 5)
             {
                 Skip();
                 Skip();
             }
-            else if (op >= 11 && op <= 14 || op == 16 || op >= 20 && op <= 23)
+            else if (op >= 11 && op <= 14 || op >= 20 && op <= 23)
                 Skip();
             else if (op == 24 || op == 25)
             {

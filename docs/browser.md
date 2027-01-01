@@ -107,7 +107,7 @@ Results, errors and questions that wait are the same ([measured](research/2026-1
 `TryUse` says `false`, and why, for a module that
 
 - imports a memory, a table, a variable or a tag, or has several memories, addresses of 64 bits, small pages or a shared memory;
-- makes objects (GC): no browser lets a page limit their memory. A table of exceptions is refused for the same reason;
+- makes objects (GC), in its code or in the first value of a variable, a table or a segment: no browser lets a page limit their memory. For the same reason no table and no variable of the module may keep an exception, and none may hold another one or more than 16 values. Variables of functions may;
 - takes or gives references or vectors in a function that C# sees, or has such a variable with a name that changes;
 - writes code for itself with `Joiner`, uses `Stacks`, or was made by [tools/lower](../tools/lower/README.md): its collector has to see the variables of all functions;
 - is too large for the browser, more than 8 MB in Chrome, or uses something that the browser does not know.

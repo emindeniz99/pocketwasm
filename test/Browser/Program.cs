@@ -272,6 +272,8 @@ static class Program
         "makes objects",
         " a reference or a vector",
         "a family of types",
+        " an exception",
+        "an exception h",
     };
 
     static void Look(string name, Module m, bool compare, Random random)
