@@ -18,7 +18,7 @@ namespace PocketWasm.Samples.Games
         public WasmFile Lua;
 
         [Tooltip("The games, by their names in Resources, without .txt at the end. The first one begins")]
-        public string[] Games = { "arena.js", "board.lua", "towers.js", "weather.lua", "quiz.js" };
+        public string[] Games = { "arena.js", "board.lua", "towers.js", "weather.lua", "quiz.js", "topple.js", "sand.lua" };
 
         [Tooltip(
             "What a script may take of a frame, in millions of steps. An endless loop ends there. To read a new script it may take five times as many"
