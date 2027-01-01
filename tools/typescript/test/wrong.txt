@@ -11,3 +11,6 @@ const a: = 5
 let a = 1\nif (a {
 class A { @log b() {} }
 const x = <b>text</b>
+import { type A } from './日本'; export {}; let x = 1
+import { type A } from './ö'; export {}; import { type B } from './😀'; export {}; let y: number = 1
+import { type A } from '😀'; enum Kind { sword }

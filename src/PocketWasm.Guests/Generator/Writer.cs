@@ -146,9 +146,10 @@ namespace PocketWasm.Guests.Generator
             Line("#endif");
         }
 
-        static string Quote(string s)
+        /// <summary>A text as C# writes it, on one line: a line of its own could begin with #endif, and end what stands around it.</summary>
+        public static string Quote(string s)
         {
-            return "\"" + s.Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\n", "\\n") + "\"";
+            return Microsoft.CodeAnalysis.CSharp.SymbolDisplay.FormatLiteral(s, true);
         }
 
         void TypeText(string root, string lines, string above, IEnumerable<string> uses, bool hides)

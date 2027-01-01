@@ -12,3 +12,10 @@ const same = (what, got, wanted) => { if (got !== wanted) { console.log(`WRONG $
 same('the mark and the line ends of Windows', strip('\ufefflet a: number = 1\r\nlet b: string\r\n'), 'let a         = 1\r\nlet b        \r\n')
 same('nothing', strip(''), '')
 same('names', ['a.ts', 'a.TS.txt', 'a.d.ts', 'game.d.ts.txt', 'a.js'].map(isTypeScript).join(), 'true,true,false,false,false')
+// What goes away leaves blanks, as many as JavaScript counts letters: each place behind it stays, also beside letters that are more than one byte.
+for (const name of ['shop', 'ö', '日本', '😀', 'sh\u2028op']) {
+  const text = `import { type A } from './${name}'; /* ${name} */ export {}; let x: number = 1; export {}\nimport {\n  type B } from '${name}'; export {}; const last = 2`, script = strip(text, 'a.ts'), lines = script.split(/[\n\u2028]/)
+  same(`the length beside ${name}`, lines.map(l => l.length).join(), text.split(/[\n\u2028]/).map(l => l.length).join())
+  for (const part of ['let x', '= 1;', 'const last = 2']) same(`${part} beside ${name}`, script.indexOf(part), text.indexOf(part))
+  same(`nothing else beside ${name}`, script.replaceAll(name, '').replace(/[\s;]/g, ''), '/**/letx=1constlast=2')
+}

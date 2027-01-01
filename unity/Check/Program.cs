@@ -3447,6 +3447,24 @@ static class Program
         File.WriteAllText("scripts/mine.d.ts", "declare const mine: number;");
         WasmGuests.Compiled();
         Is("says it once", Lines(), "");
+        // A file of the same name that somebody wrote stays, and the others come.
+        foreach (string one in new[] { "store.d.ts", "store.pyi" })
+            File.WriteAllText("scripts/" + one, "declare const store: any;");
+        File.Delete("scripts/store.wit");
+        for (int i = 0; i < 2; i++)
+            WasmGuests.Compiled();
+        Is(
+            "a file that somebody wrote",
+            Lines()
+                + " "
+                + File.ReadAllText("scripts/store.d.ts")
+                + File.ReadAllText("scripts/store.pyi")
+                + File.Exists("scripts/store.wit"),
+            "Error: WebAssembly: store.d.ts, store.pyi in scripts are not from Unity, for \"Made from\" does not stand at their top, so they stay as they are. Give yours other names, and choose Tools > WebAssembly > Write Files For Guests"
+                + " | WebAssembly: your classes have changed, and so have store.wit in scripts declare const store: any;declare const store: any;True"
+        );
+        File.Delete("scripts/store.d.ts");
+        File.Delete("scripts/store.pyi");
         foreach (int i in places)
             all[i] = all[i].Replace("store.", "shop.");
         all[at] = before;
@@ -3655,6 +3673,14 @@ static class Program
             "2.1/good.lua 2.1/typed.js 2.2/good.lua 2.2/shop.js 2.2/typed.js 2.3/good.lua 2.3/shop.js 2.3/typed.js"
         );
         Is("TypeScript is JavaScript", File.ReadAllText("upload/2.1/typed.js"), "const n         = 5\nshop.gift(n)\n");
+        File.WriteAllText(folder + "/typed.js", "shop.gift(5)\n");
+        WasmApps.WriteScripts();
+        Is(
+            "two that would be one file",
+            Lines(),
+            "Error: WebAssembly: typed.js and typed.ts would be one file for the game, typed.js. Give one of them another name"
+        );
+        File.Delete(folder + "/typed.js");
         // The page of settings.
         Func<string, string, int, string> page = (press, list, choice) =>
         {

@@ -33,7 +33,7 @@ def notice(fault):
     """None when the test sees nothing wrong, else what it said."""
     name, file, old, new = fault
     copy = Path(tempfile.mkdtemp(dir=folder))
-    for one in ["src", "tools/apps", "tools/typescript", "test/Guests/expected"]:
+    for one in ["src", "tools/apps", "tools/typescript", "test/Guests/expected", "docs", "unity/Samples", "samples/one-game", "samples/two-engines", "samples/try", "tools/page/examples", "tools/page/games"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin", "target"))
     code = (copy / file).read_text(encoding="utf-8")
     if code.count(old) != 1:

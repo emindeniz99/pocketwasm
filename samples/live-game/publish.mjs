@@ -36,23 +36,26 @@ for (const [option, field, , whole] of kinds) {
 // What x wants and y does not.
 const lacks = (x, y) => (x.needs ?? []).filter(one => !y?.needs?.includes(one))
 const mine = name ? plan.plugins.filter(x => x.name === name) : [], others = plan.plugins.filter(x => x.name !== name)
-let lines = mine
+let lines = mine, said = '', write = () => {}
 
 if (module) {
   const number = Number(version), to = `${name}.${number}.wasm`
   if (!Number.isInteger(number) || number < 1) stop('a version is a whole number from 1 on')
   if (fs.existsSync(path.join(live, to))) stop(`${to} is there already. Phones and a CDN keep the old one: take the next number`)
-  fs.mkdirSync(live, { recursive: true })
   const sign = process.env.SIGN ?? fileURLToPath(new URL('../../tools/sign.mjs', import.meta.url))
   const tools = path.join(path.dirname(path.resolve(sign)), 'scripts'), { needs, asks } = await import(pathToFileURL(path.join(tools, 'lower.mjs')))
   let wants, asked
   try { const both = [fs.readFileSync(path.join(tools, 'lower.wasm')), fs.readFileSync(module)]; wants = needs(...both); asked = asks(...both) } catch (e) { stop(`${module}: ${e.message.split('\n')[0]}`) }
-  const r = spawnSync(process.execPath, [sign, values.key ?? 'about', name, String(number), module, path.join(live, to)], { encoding: 'utf8' })
-  if (r.status !== 0) stop(r.stderr || r.stdout)
+  // When all else is right: a file that stays behind takes its number away.
+  write = () => {
+    fs.mkdirSync(live, { recursive: true })
+    const r = spawnSync(process.execPath, [sign, values.key ?? 'about', name, String(number), module, path.join(live, to)], { encoding: 'utf8' })
+    if (r.status !== 0) stop(r.stderr || r.stdout)
+  }
   // Below it everything stays, up to the first version that all players have: that is the way back. With what an older app lacks it is not for all, and the one for that app stays too.
   const goes = mine.filter((x, i) => mine.slice(0, i).some(y => y.percent === 100 && lacks(y, x).length === 0))
   lines = [{ name, version: number, file: to, percent, off: false, ...limits, needs: [...only, ...wants.filter(one => !only.includes(one))] }, ...mine.filter(x => !goes.includes(x))]
-  if (asked.length) console.log(`${name} ${number} asks before it uses ${asked.join(', ')}: an app without can have it too`)
+  said = asked.length ? `${name} ${number} asks before it uses ${asked.join(', ')}: an app without can have it too` : ''
 } else if (name) {
   if (!mine.length) stop(`no plugin is called ${name}`)
   // The newest one, when nobody says which.
@@ -69,6 +72,8 @@ if (module) {
 plan.plugins = [...others, ...lines]
 const text = JSON.stringify(plan, null, 2) + '\n'
 if (text.length > 100000) stop(`${file} would have ${text.length} letters, and a phone takes 100,000`)
+write()
+if (said) console.log(said)
 if (name || values.off || values.on) fs.writeFileSync(file, text)
 if (plan.off) console.log('ALL PLUGINS ARE OFF')
 plan.plugins.forEach((x, i, all) => {

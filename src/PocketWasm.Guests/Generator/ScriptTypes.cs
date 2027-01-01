@@ -141,9 +141,11 @@ namespace PocketWasm.Guests.Generator
         public override string ToString()
         {
             var r = new StringBuilder(
-                "# What scripts can use of "
+                "# Made from "
+                    + Class
+                    + " in C#. Change it there. What scripts can use of "
                     + Name
-                    + ". Files for apps of different ages are made of it: do not change it.\n"
+                    + ", for the files for apps of different ages.\n"
             );
             Write(r, "", Said);
             r.Append("game ").Append(Name).Append(": ").Append(Class).Append(Flags(false, false, Since)).Append('\n');
@@ -227,6 +229,9 @@ namespace PocketWasm.Guests.Generator
                     {
                         int colon = rest.IndexOf(": ", StringComparison.Ordinal);
                         api.Name = rest.Substring(0, colon);
+                        // It becomes the name of a file.
+                        if (api.Name == "" || !api.Name.All(c => char.IsLetterOrDigit(c) || c == '_'))
+                            throw new ArgumentException();
                         api.Class = rest.Substring(colon + 2);
                         api.Said = said.ToArray();
                         api.Since = since;
@@ -337,6 +342,15 @@ namespace PocketWasm.Guests.Generator
             var one = new ScriptTypes(api);
             one.Python();
             return one.text.ToString();
+        }
+
+        /// <summary>Whether a file with this text is from here. Nobody writes over another one. GuestFiles.Write looks in the same way.</summary>
+        public static bool IsMade(string text)
+        {
+            return text.Trim() == ""
+                || text.Split(new[] { '\n' }, 5)
+                    .Take(4)
+                    .Any(l => l.Contains("Made from ") && l.Contains(" in C#. Change it there."));
         }
 
         void Line(string line)
@@ -738,7 +752,7 @@ namespace PocketWasm.Guests.Generator
         /// <summary>What __builtins__.pyi has, so that scripts in Python import nothing.</summary>
         public static string Builtins(IEnumerable<string> roots)
         {
-            return "# Pylance and pyright read this for all scripts of the folder.\n"
+            return "# Made from the classes of the game in C#. Change it there. Pylance and pyright read this for all scripts of the folder.\n"
                 + string.Concat(roots.Select(r => "from " + PythonName(r) + " import *\n"));
         }
 
@@ -840,7 +854,8 @@ namespace PocketWasm.Guests.Generator
                 said = said.Concat(new[] { more }).ToArray();
             if (said.Length == 0)
                 return false;
-            string all = string.Join("\n" + before, said).Replace("\\", "\\\\").Replace("\"\"\"", "\"\" \"");
+            // Three quotes end the text, and of five the last three do.
+            string all = string.Join("\n" + before, said).Replace("\\", "\\\\").Replace("\"\"", "\\\"\\\"");
             Line(before + "\"\"\"" + all + (all.EndsWith("\"", StringComparison.Ordinal) ? " " : "") + "\"\"\"");
             return true;
         }

@@ -1,4 +1,4 @@
-# What scripts can use of scene. Files for apps of different ages are made of it: do not change it.
+# Made from Scene in C#. Change it there. What scripts can use of scene, for the files for apps of different ages.
 game scene: Scene
     get nearest: @Foe
     call find(): @Foe

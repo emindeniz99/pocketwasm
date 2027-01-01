@@ -10,6 +10,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 - [The editor of the demo page in Safari](2027-01-01-the-editor-in-safari.md)
 - [The event demo in a real Unity](2027-01-01-the-event-demo-in-unity.md)
 - [The third look before the release](2027-01-01-the-third-look-before-the-release.md)
+- [Tools that said "fine" and had not looked](2027-01-01-tools-that-say-fine.md)
 
 ## 2026-12-31
 

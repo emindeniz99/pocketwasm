@@ -1,4 +1,4 @@
-# What scripts can use of kinds. Files for apps of different ages are made of it: do not change it.
+# Made from Kinds in C#. Change it there. What scripts can use of kinds, for the files for apps of different ages.
 /// Gives back what it gets.
 game kinds: Kinds
     call back2(n: s32, x: list<string>): string

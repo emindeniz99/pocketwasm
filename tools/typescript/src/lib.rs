@@ -50,7 +50,15 @@ impl Emitter for Lines {
 }
 
 fn add(files: &SourceMap, to: &mut String, at: BytePos, what: &str) {
-    let (line, column) = if at.0 == 0 { (1, 1) } else { let p = files.lookup_char_pos(at); (p.line, p.col.0 + 1) };
+    let (line, column) = if at.0 == 0 {
+        (1, 1)
+    } else {
+        let p = files.lookup_char_pos(at);
+        // For JavaScript a letter of four bytes is two.
+        let begin = p.file.analyze().lines[p.line - 1];
+        let wide = p.file.analyze().multibyte_chars.iter().filter(|c| c.bytes == 4 && begin <= c.pos && c.pos < at).count();
+        (p.line, p.col.0 + 1 + wide)
+    };
     to.push_str(&format!("{line}:{column}: {what}\n"));
 }
 
@@ -80,14 +88,19 @@ fn javascript(mut text: String) -> Result<String, String> {
     if text.contains("import") || text.contains("export") {
         let file = files.new_source_file(FileName::Anon.into(), text.clone());
         let read = Parser::new_from(Lexer::new(syntax(), Default::default(), StringInput::from(&*file), None)).parse_module();
+        let mut code = Vec::new();
         // A mistake in the text itself is said below.
-        for item in read.iter().flat_map(|m| &m.body) {
+        // From the last one to the first: what goes away can become shorter, and then all behind it has another place.
+        for item in read.iter().flat_map(|m| &m.body).rev() {
             let ModuleItem::ModuleDecl(one) = item else { continue };
             match way(one) {
                 Way::Type => {}
                 Way::Nothing => blank(&mut text, one.span(), file.start_pos),
-                Way::Code => add(&files, &mut wrong, one.span().lo, FILES),
+                Way::Code => code.push(one.span().lo),
             }
+        }
+        for at in code.into_iter().rev() {
+            add(&files, &mut wrong, at, FILES);
         }
     }
     if !wrong.is_empty() {
@@ -137,9 +150,15 @@ fn way(one: &ModuleDecl) -> Way {
     }
 }
 
-// Each line stays, and what follows stays a line of its own.
+// Each line stays, and what follows stays a line of its own. As many blanks as JavaScript counts letters, so each column stays too.
 fn blank(text: &mut String, span: Span, start: BytePos) {
     let (from, to) = ((span.lo - start).0 as usize, (span.hi - start).0 as usize);
-    let made: String = text[from..to].chars().enumerate().map(|(i, c)| if c == '\n' || c == '\r' { c } else if i == 0 { ';' } else { ' ' }).collect();
+    let mut made = String::from(";");
+    for c in text[from..to].chars().skip(1) {
+        match c {
+            '\n' | '\r' | '\u{2028}' | '\u{2029}' => made.push(c),
+            _ => made.extend(std::iter::repeat_n(' ', c.len_utf16())),
+        }
+    }
     text.replace_range(from..to, &made);
 }

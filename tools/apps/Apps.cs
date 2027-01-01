@@ -222,6 +222,11 @@ namespace PocketWasm.Guests.Generator
         /// <exception cref="FormatException">A file of an app is no such file.</exception>
         public List<AppApi> Of(string root, IDictionary<string, string> files, string version)
         {
+            // It is the name of a folder in the upload.
+            if (Oldest != null && Oldest != Name(Oldest))
+                throw new FormatException(
+                    "apps.json says \"oldest\": \"" + Oldest + "\", and that is no version, such as 1.2"
+                );
             string today = Today(files, version);
             ScriptApi now = files.TryGetValue(root + ScriptApi.End, out string text) ? ScriptApi.Parse(text) : null;
             var r = new List<AppApi>();
@@ -382,13 +387,34 @@ namespace PocketWasm.Guests.Generator
                 .OrderBy(g => g.Key)
                 .Select(g =>
                     script
-                    + ":"
-                    + g.Key.Line
-                    + ":"
-                    + g.Key.Column
+                    // One that nobody could look at has no place.
+                    + (g.Key.Line == 0 ? "" : ":" + g.Key.Line + ":" + g.Key.Column)
                     + ": "
                     + Say(g.Key.Text, g.Select(x => x.App).Distinct().ToList())
                 );
+        }
+
+        /// <summary>What is wrong with the names of scripts that go to a server together, or null: two that the game asks for by one name, and one that is not in the folder.</summary>
+        public static string Mix(List<string> scripts)
+        {
+            if (
+                scripts.FirstOrDefault(s => s.StartsWith("../", StringComparison.Ordinal) || Path.IsPathRooted(s))
+                is string outside
+            )
+                return outside
+                    + " is not in the folder of your scripts. Put it there: its place in the folder is its place on the server";
+            // Some disks take shop.js and Shop.js for one.
+            List<string> same = scripts
+                .GroupBy(Uploaded, StringComparer.OrdinalIgnoreCase)
+                .Where(g => g.Count() > 1)
+                .Select(g => g.ToList())
+                .FirstOrDefault();
+            return same == null
+                ? null
+                : string.Join(" and ", same)
+                    + " would be one file for the game, "
+                    + Uploaded(same[0])
+                    + ". Give one of them another name";
         }
 
         /// <summary>Says for which apps each script is, and gives it to these: to/2.1/shop.js. Gives whether each script has an app and nothing was stopped.</summary>
@@ -411,6 +437,7 @@ namespace PocketWasm.Guests.Generator
             bool isStopped = OlderApps == "stop" && fails.Values.Any(f => f.Count > 0),
                 isWarned = OlderApps == "warn",
                 isGood = !isStopped;
+            var writes = new List<(string At, string Text)>();
             foreach (string script in scripts)
             {
                 string name = Uploaded(script);
@@ -456,11 +483,11 @@ namespace PocketWasm.Guests.Generator
                     foreach (string v in isWarned ? versions : yes)
                     {
                         string at = Path.Combine(to, v, name);
-                        Directory.CreateDirectory(Path.GetDirectoryName(at));
                         if (!File.Exists(at) || File.ReadAllText(at) != made[script])
-                            File.WriteAllText(at, made[script]);
+                            writes.Add((at, made[script]));
                     }
             }
+            Write(writes);
             if (isStopped)
                 say(
                     "stopped: "
@@ -470,6 +497,34 @@ namespace PocketWasm.Guests.Generator
             else if (to != null)
                 say("written: " + to.Replace('\\', '/').TrimEnd('/') + "/" + string.Join(", ", versions));
             return isGood;
+        }
+
+        // All of them beside the old ones first, and in their places when each is there: a full disk leaves no app with half of the new scripts.
+        static void Write(List<(string At, string Text)> files)
+        {
+            const string Before = ".new";
+            try
+            {
+                foreach ((string at, string text) in files)
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(at));
+                    if (Directory.Exists(at))
+                        throw new IOException(at + " is a folder, and a script has to be there");
+                    File.WriteAllText(at + Before, text);
+                }
+            }
+            catch
+            {
+                foreach ((string at, string _) in files)
+                    if (File.Exists(at + Before))
+                        File.Delete(at + Before);
+                throw;
+            }
+            foreach ((string at, string _) in files)
+                if (File.Exists(at))
+                    File.Replace(at + Before, at, null);
+                else
+                    File.Move(at + Before, at);
         }
 
         // shop.ts is shop.js for the game, and shop.lua.txt shop.lua.
@@ -522,24 +577,6 @@ namespace PocketWasm.Guests.Generator
             foreach (string root in Roots(files))
                 r.AddRange(look.Look(Of(root, files, version), app));
             return r.OrderBy(p => p.Line).ThenBy(p => p.Column).ToList();
-        }
-
-        /// <summary>The words of enums that one app does not know, where a script uses them.</summary>
-        public List<Problem> Cases(
-            string script,
-            string text,
-            string app,
-            IDictionary<string, string> files,
-            string version
-        )
-        {
-            var look = new ScriptLook(ScriptLook.LanguageOf(script), text);
-            return Roots(files)
-                .Select(root => Of(root, files, version))
-                .Select(apps => (All: ScriptAges.Join(apps), Own: apps.First(a => a.Version == app).Api))
-                .Where(x => x.Own != null)
-                .SelectMany(x => look.Cases(x.All, x.Own))
-                .ToList();
         }
     }
 }
