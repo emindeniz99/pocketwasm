@@ -6,8 +6,11 @@
   "preview_urls": false,
   "send_metrics": false,
   "rules": [{ "type": "Text", "globs": ["**/*.lua"], "fallthrough": true }],
-  // How often one visitor may ask, by the address, in each place of Cloudflare.
-  "ratelimits": [{ "name": "VISITORS", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } }],
+  // How often one visitor may ask, by the address, in each place of Cloudflare, and how often all of them together: somebody can have many addresses. Another Worker of the account with one of these two numbers would count into the same.
+  "ratelimits": [
+    { "name": "VISITORS", "namespace_id": "7301", "simple": { "limit": 30, "period": 60 } },
+    { "name": "EVERYBODY", "namespace_id": "7302", "simple": { "limit": 300, "period": 60 } }
+  ],
   // Nothing of what visitors send is kept: no logs of requests.
   "observability": { "enabled": false },
   "vars": {

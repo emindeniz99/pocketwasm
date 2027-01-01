@@ -43,7 +43,7 @@ export default async function ({ is, post, ask, all, home, most }) {
   }
   { const got = await ask(tests(1, { tests: Array(3).fill({ name: 'x', game: { coins: [7] }, steps: [{ call: 'visit', with: ['prints'] }] }) })); is('tests that write without an end', got.length < 1e5 && got.includes('all tests together write too much'), got.length + got.slice(-200)) }
 
-  { const r = JSON.parse(await ask({ language: 'lua', script: 'return ("x"):rep(1100000)' })); is('a value of more than 1 MB is an error that says so', r.error === 'script: the script was stopped: the answer takes more than 1048576 bytes', JSON.stringify(r).slice(0, 300)) }
+  { const r = JSON.parse(await ask({ language: 'lua', script: 'return ("x"):rep(1100000)' })); is('a value of more than 1 MB is an error that says so, or that the steps ended before it', r.error === 'script: the script was stopped: ' + (most.steps >= 1e7 ? 'the answer takes more than 1048576 bytes' : 'out of fuel: more steps than Limits.Fuel. An endless loop?'), JSON.stringify(r).slice(0, 300)) }
 
   // Nothing stays from one call to the next.
   const secret = 'a word that nobody else may see'

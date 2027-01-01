@@ -79,7 +79,7 @@ The answer has `lines`: what the script asked the game and what it gave, the sam
 | a request or an answer without an end | 300,000 bytes in. Out at most 65,536 characters of what a script prints, as many of its result, and 1 MB for one value between script and engine |
 | to read what another visitor sent | each script gets a new store with new memory; nothing is kept or logged |
 | to ask from another web page | `PAGE`, the one page that may. A program that is no browser can say what it likes |
-| to ask all day | `ratelimits`: 30 requests a minute for one address, in each place of Cloudflare |
+| to ask all day | `ratelimits`: 30 requests a minute for one address, and 300 for all addresses together, in each place of Cloudflare |
 
 **There is no login.** For your own server put one in front, and take out the general `POST /` when you only need your own rules.
 

@@ -36,12 +36,21 @@ const site = http.createServer((q, r) => {
 await new Promise(yes => site.listen(0, '127.0.0.1', yes))
 const home = `http://127.0.0.1:${site.address().port}`
 let worker
+// together: how many requests all visitors together have in a minute. The cases here are more than the Worker allows. Each start counts for itself, for wrangler remembers.
+async function start(together) {
+  const settings = path.join(work, 'wrangler.jsonc'), text = fs.readFileSync(path.join(sample, 'wrangler.jsonc'), 'utf8').replace('"main": "', `"main": "${sample}/`)
+  fs.writeFileSync(settings, text.replace(/("EVERYBODY", "namespace_id": )"\d+"(.*"limit": )\d+/, `$1"${1e5 + Math.floor(Math.random() * 1e9)}"$2${together}`))
+  worker = spawn(process.execPath, [path.join(sample, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--config', settings, '--ip', '127.0.0.1', '--port', port, '--var', `PAGE:${home}`, 'STEPS:' + values.steps, '--show-interactive-dev-session=false'], { cwd: sample, detached: true, stdio: ['ignore', fs.openSync(path.join(work, 'worker.txt'), 'w'), 'ignore'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' } })
+  for (let i = 0; ; i++) { try { await fetch(address); break } catch { if (i > 240) throw new Error('the Worker does not start:\n' + fs.readFileSync(path.join(work, 'worker.txt'), 'utf8')); await wait(250) } }
+}
+async function stop() {
+  process.kill(-worker.pid); await new Promise(yes => worker.exitCode === null && worker.signalCode === null ? worker.on('exit', yes) : yes()); worker = null
+}
 if (!values.worker) {
   // One of before would answer for this one.
   if (await fetch(address).catch(() => null)) throw new Error(`somebody answers at ${address} already`)
   fs.copyFileSync(path.join(out, 'engine.wasm'), path.join(sample, 'engine.wasm'))
-  worker = spawn(process.execPath, [path.join(sample, 'node_modules/wrangler/bin/wrangler.js'), 'dev', '--ip', '127.0.0.1', '--port', port, '--var', `PAGE:${home}`, 'STEPS:' + values.steps, '--show-interactive-dev-session=false'], { cwd: sample, detached: true, stdio: ['ignore', fs.openSync(path.join(work, 'worker.txt'), 'w'), 'ignore'], env: { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false', WRANGLER_HIDE_BANNER: 'true' } })
-  for (let i = 0; ; i++) { try { await fetch(address); break } catch { if (i > 240) throw new Error('the Worker does not start:\n' + fs.readFileSync(path.join(work, 'worker.txt'), 'utf8')); await wait(250) } }
+  await start(1e6)
 }
 // Cloudflare writes the address of who asks into this header. Here each request comes from somebody else, so that nobody asks too often.
 let people = 0
@@ -76,9 +85,14 @@ try {
   console.log(`${all.length} cases in .NET and in ${values.worker ?? 'workerd'}: ${right} right, ${wrong} wrong`)
   if (!values.worker) await import('./worker.mjs').then(m => m.default({ is, post, ask, all, home, most }))
   if (values.page) browser = await import('./page.mjs').then(m => m.default({ is, all, address, home, apart, ours, theirs, most, pictures: values.pictures, playwright: createRequire(import.meta.url)('playwright') }))
+  if (worker) { // Many visitors at once, each with an address of its own.
+    await stop(); await start(5)
+    const got = []; for (let i = 0; i < 8; i++) got.push((await post({ language: 'js', script: '1' })).status)
+    is('all visitors together have an end too', got.slice(0, 4).every(s => s === 200) && got.at(-1) === 429, got)
+  }
 } finally {
   await browser?.close(); site.close()
-  if (worker) { process.kill(-worker.pid); await new Promise(yes => worker.exitCode === null && worker.signalCode === null ? worker.on('exit', yes) : yes()) }
+  if (worker) await stop()
   fs.rmSync(work, { recursive: true })
 }
 console.log(`server: ${right} right, ${wrong} wrong`)

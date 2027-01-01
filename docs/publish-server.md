@@ -14,7 +14,9 @@ For the maintainer. [The demo page](publish-page.md) can run a script a second t
 
 [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) and [limits](https://developers.cloudflare.com/workers/platform/limits/), read on 2026-12-31. **Begin with the free plan.** The settings in the repository are for it.
 
-**On the paid plan somebody can run up a bill.** A million requests with 20 million steps each, the worst that one can ask, cost about 3 dollars. One address may ask 30 times a minute in each place of Cloudflare, and somebody can have many addresses. So set [a spending limit](https://developers.cloudflare.com/workers/platform/spend-management/), such as 5 dollars: *Billing > Spend Management*. It stops all Workers of the account, and it is not exact.
+**On the paid plan a stranger can cost you something.** All visitors together may ask 300 times a minute in each place of Cloudflare, `EVERYBODY` in [wrangler.jsonc](../samples/server/worker/wrangler.jsonc). Somebody who does that all day in one place, with the worst scripts there are, costs some 0.20 dollars a day with 500,000 steps, and some 1.50 with 20 million, once the 5 dollars of the month are used up. In ten places it is ten times as much.
+
+**Cloudflare's [spending limit](https://developers.cloudflare.com/workers/platform/spend-management/) stops all Workers of the account,** and it is not exact. So set it only in an account that has nothing else in it. Where your site lives in the same account, take a notification by mail in its place: *Notifications > Add > Usage Based Billing*.
 
 ## Once
 

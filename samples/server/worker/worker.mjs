@@ -57,6 +57,7 @@ async function answer(request, env) {
   check(act, 'there is nothing here: send a POST to / or to /claim', 404)
   check(request.method === 'POST', 'send a POST', 405)
   check(!env.VISITORS || (await env.VISITORS.limit({ key: request.headers.get('cf-connecting-ip') ?? '' })).success, 'too many requests from you: wait a minute', 429)
+  check(!env.EVERYBODY || (await env.EVERYBODY.limit({ key: 'all' })).success, 'too many requests from all visitors together: wait a minute', 429)
   const given = await read(request)
   let said
   try { said = act(given, env) } catch (e) {
