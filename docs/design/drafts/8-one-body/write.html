@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Write · PocketWasm</title>
+<link rel="stylesheet" href="../7-the-mix/tokens.css"><link rel="stylesheet" href="../7-the-mix/site.css"><link rel="stylesheet" href="inner.css"></head><body><svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <!-- The logo: the square of WebAssembly with its round notch is a pocket, and one gold cube drops in. -->
+  <symbol id="logo" viewBox="0 0 64 64">
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+    <rect fill="var(--square,#ffc42e)" x="21.5" y="5.5" width="21" height="21" rx="4.2" transform="rotate(-12 32 16)"/>
+  </symbol>
+  <!-- The pocket alone: a stop on the way of a change. The cube is put in by the page. -->
+  <symbol id="pocket" viewBox="0 0 64 64">
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+  </symbol>
+  <!-- The mascot: the same pocket, and a larger cube sits in it and looks out. Only in a few places, never as the sign. -->
+  <symbol id="mascot" viewBox="0 0 64 64">
+    <g transform="translate(0 5) rotate(-10 32 18)">
+      <rect fill="var(--square,#ffc42e)" x="18" y="2" width="28" height="29" rx="6"/>
+      <rect fill="#12261e" x="23.4" y="10" width="6.8" height="10.6" rx="3.4"/><rect fill="#12261e" x="33.8" y="10" width="6.8" height="10.6" rx="3.4"/><circle fill="#fff" cx="28.1" cy="13.1" r="1.5"/><circle fill="#fff" cx="38.5" cy="13.1" r="1.5"/>
+    </g>
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+  </symbol>
+  <!-- The scene: two hills, a cloud, the sun. Flat, round, in the hand of the logo. They stretch with the page. -->
+  <symbol id="hills" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <path fill="var(--hill-far)" d="M0 120C240 40 470 30 720 86s520 40 720-46v280H0z"/>
+    <path fill="var(--hill)" d="M0 196c260-84 520-66 760-22s470 34 680-40v186H0z"/>
+  </symbol>
+  <symbol id="cloud" viewBox="0 0 120 48"><path fill="var(--cloud)" d="M20 48a20 20 0 0 1 4-39.6A26 26 0 0 1 72 12a18 18 0 0 1 28 36z"/></symbol>
+  <symbol id="square" viewBox="0 0 24 24"><rect fill="currentColor" x="2" y="2" width="20" height="20" rx="4.5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="yes" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="no" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="m7 7 10 10M17 7 7 17"/></symbol>
+</svg>
+
+<header class="head"><div class="wrap">
+  <a class="brand" href="index.html" aria-label="PocketWasm, home"><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</a>
+  <nav class="tabs" aria-label="Pages"><a href="events.html">Events</a><a href="games.html">Games</a><a href="write.html" aria-current="page">Write</a><a href="guide.html">Docs</a><a href="https://github.com/emindeniz99/pocketwasm">GitHub</a></nav>
+</div></header>
+<main id="main"><section class="hero inner" style="--sun-x:82%">
+  <span class="sun" aria-hidden="true"></span><svg class="cloud a" aria-hidden="true"><use href="#cloud"/></svg><svg class="cloud b" aria-hidden="true"><use href="#cloud"/></svg>
+  <div class="wrap"><p class="kicker"><svg class="i" aria-hidden="true"><use href="#square"/></svg>If you want to try it now</p><h1>Write a script here. The engine of the game answers.</h1><p class="lead">All of it runs in your browser, in the same engine that a Unity game gets. Nothing that you write leaves it, except when you press “Run it on a server too”.</p>
+    <div class="tool"><div class="top"><div class="seg"><b>A script</b><span>Your plugin</span></div><div class="chips"><b>A price for a player</b><span>Different players</span><span>A class of the game</span><span>An endless loop</span><span>Too much memory</span><span>A mistake</span><span>Lua</span></div></div>
+<div class="cols wr">
+  <div class="c1"><div class="edit"><div class="bar"><span>JavaScript &#9662;</span><span>Stops after 20 million steps</span></div><pre><span class="no">1</span><span><span class="c">// A price for a player.</span></span><span class="no">2</span><span><span class="c">// "game" is an object of the game, written in C#.</span></span><span class="no">3</span><span><span class="k">function</span> price(level) {</span><span class="no">4</span><span>  <span class="k">const</span> full = <span class="n">100</span></span><span class="no">5</span><span>  <span class="k">return</span> level &lt; <span class="n">10</span> ? full / <span class="n">2</span> : full</span><span class="no">6</span><span>}</span><span class="no">7</span><span> </span><span class="no">8</span><span>console.log(<span class="s">`${game.player} has level ${game.level}`</span>)</span><span class="no">9</span><span>price(game.level)</span></pre></div>
+    <div class="run"><a class="btn small">Run<svg class="i" aria-hidden="true"><use href="#arrow"/></svg></a><a class="btn small line">Run it on a server too</a></div></div>
+  <div class="c2"><div class="says"><h3>What the engine says</h3><pre>Ada has level 7
+50</pre><div class="same"><div><small>In your browser</small>50</div><div><small>On a server of Cloudflare</small>50</div></div>
+    <p class="log"><b>Equal,</b> to the last letter and after the same 205,321 steps.</p></div></div>
+</div></div></div>
+  <div class="ground"><svg class="hills" aria-hidden="true"><use href="#hills"/></svg><div class="wrap"><div class="notes3"><div><h3>The same on a server</h3><p>Equal to the last letter, and after the same number of steps.</p></div><div><h3>Limits that you set</h3><p>Too many steps or too much memory is an error, not a frozen game.</p></div><div><h3>Do it in Unity</h3><p><a href="#">Your first script</a>, without a compiler.</p></div></div></div></div>
+</section></main>
+<footer class="foot"><div class="wrap"><a class="brand" href="index.html"><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</a><p class="small">MIT licence. Nobody counts visitors here.</p></div></footer>
+</body></html>

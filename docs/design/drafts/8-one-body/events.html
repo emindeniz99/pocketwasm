@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Events · PocketWasm</title>
+<link rel="stylesheet" href="../7-the-mix/tokens.css"><link rel="stylesheet" href="../7-the-mix/site.css"><link rel="stylesheet" href="inner.css"></head><body><svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+  <!-- The logo: the square of WebAssembly with its round notch is a pocket, and one gold cube drops in. -->
+  <symbol id="logo" viewBox="0 0 64 64">
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+    <rect fill="var(--square,#ffc42e)" x="21.5" y="5.5" width="21" height="21" rx="4.2" transform="rotate(-12 32 16)"/>
+  </symbol>
+  <!-- The pocket alone: a stop on the way of a change. The cube is put in by the page. -->
+  <symbol id="pocket" viewBox="0 0 64 64">
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+  </symbol>
+  <!-- The mascot: the same pocket, and a larger cube sits in it and looks out. Only in a few places, never as the sign. -->
+  <symbol id="mascot" viewBox="0 0 64 64">
+    <g transform="translate(0 5) rotate(-10 32 18)">
+      <rect fill="var(--square,#ffc42e)" x="18" y="2" width="28" height="29" rx="6"/>
+      <rect fill="#12261e" x="23.4" y="10" width="6.8" height="10.6" rx="3.4"/><rect fill="#12261e" x="33.8" y="10" width="6.8" height="10.6" rx="3.4"/><circle fill="#fff" cx="28.1" cy="13.1" r="1.5"/><circle fill="#fff" cx="38.5" cy="13.1" r="1.5"/>
+    </g>
+    <path fill="var(--pocket,#4236d9)" d="M6 25h9.5a16.5 16.5 0 0 0 33 0H58v15a20 20 0 0 1-20 20H26A20 20 0 0 1 6 40z"/>
+  </symbol>
+  <!-- The scene: two hills, a cloud, the sun. Flat, round, in the hand of the logo. They stretch with the page. -->
+  <symbol id="hills" viewBox="0 0 1440 320" preserveAspectRatio="none">
+    <path fill="var(--hill-far)" d="M0 120C240 40 470 30 720 86s520 40 720-46v280H0z"/>
+    <path fill="var(--hill)" d="M0 196c260-84 520-66 760-22s470 34 680-40v186H0z"/>
+  </symbol>
+  <symbol id="cloud" viewBox="0 0 120 48"><path fill="var(--cloud)" d="M20 48a20 20 0 0 1 4-39.6A26 26 0 0 1 72 12a18 18 0 0 1 28 36z"/></symbol>
+  <symbol id="square" viewBox="0 0 24 24"><rect fill="currentColor" x="2" y="2" width="20" height="20" rx="4.5"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="yes" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="no" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" d="m7 7 10 10M17 7 7 17"/></symbol>
+</svg>
+
+<header class="head"><div class="wrap">
+  <a class="brand" href="index.html" aria-label="PocketWasm, home"><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</a>
+  <nav class="tabs" aria-label="Pages"><a href="events.html" aria-current="page">Events</a><a href="games.html">Games</a><a href="write.html">Write</a><a href="guide.html">Docs</a><a href="https://github.com/emindeniz99/pocketwasm">GitHub</a></nav>
+</div></header>
+<main id="main"><section class="hero inner" style="--sun-x:58%">
+  <span class="sun" aria-hidden="true"></span><svg class="cloud a" aria-hidden="true"><use href="#cloud"/></svg><svg class="cloud b" aria-hidden="true"><use href="#cloud"/></svg>
+  <div class="wrap"><p class="kicker"><svg class="i" aria-hidden="true"><use href="#square"/></svg>If you plan events</p><h1>Change a game that is already in the store.</h1><p class="lead">Players have this game on their phones. Change the offer, and they see the new one at once, without a new version of the app.</p>
+    <div class="tool"><div class="cols ev">
+  <div class="c1"><span class="lab">Who plays</span><div class="seg"><b>A new player</b><span>A big spender</span></div>
+    <span class="lab" style="margin-top:16px">What you change</span><div class="seg"><b>Offer</b><span>Daily rewards</span><span>Lucky wheel</span></div>
+    <div class="field"><label for="p">The full price, in coins</label><div class="pull"><input id="p" type="range" min="30" max="120" value="120" style="--fill:100%"><output class="box" style="display:grid;align-items:center">120</output></div></div>
+    <div class="field hide-s"><span class="lab" style="margin:0">Title</span><span class="box" style="display:grid;align-items:center;font-weight:500">Spring flowers</span></div>
+    <div class="field hide-s"><span class="lab" style="margin:0">Runs out in</span><div class="seg"><span>10 seconds</span><b>1 hour</b><span>2 days</span></div></div></div>
+  <div class="c2"><h3>Your server sends a script</h3>
+    <div class="code sent" style="margin-top:10px"><span class="tab">event.js</span><pre><code><span class="k">let</span> price
+
+<span class="k">function</span> onEvent() {
+  <span class="c">// Few coins? Pay less.</span>
+  price = garden.coins &lt; <mark>1000</mark> ? <mark>60</mark> : <mark>120</mark>
+<button class="fold" type="button">12 more lines: the window and the buy button</button></code></pre></div>
+    <p class="bytes" style="margin-top:12px"><b>427 bytes</b><span class="small">on the screen after 18 ms</span></p>
+    <p class="st-say">When only a price changes, it sends the new values alone. <a class="hard" href="#">Show the values</a></p></div>
+  <div class="c3"><div class="phone"><div class="screen"><img class="base" src="../7-the-mix/pictures/game-offer.webp" alt="The demo game shows the offer for 120 coins"><img class="price" src="../7-the-mix/pictures/price-120.webp" alt=""></div></div>
+    <p class="log"><b>The game reports:</b> nothing yet. Buy the tulips in the game.</p></div>
+</div></div></div>
+  <div class="ground"><svg class="hills" aria-hidden="true"><use href="#hills"/></svg><div class="wrap"><div class="notes3"><div><h3>The app did not change</h3><p>From its first day it has the garden, the coins and three empty windows.</p></div><div><h3>No real money</h3><p>The coins are those of the demo. Buy, take or spin: the game reports it here.</p></div><div><h3>Do it in your game</h3><p><a href="#">From an idea to a phone</a>, step by step.</p></div></div></div></div>
+</section></main>
+<footer class="foot"><div class="wrap"><a class="brand" href="index.html"><svg class="" aria-hidden="true"><use href="#logo"/></svg>PocketWasm</a><p class="small">MIT licence. Nobody counts visitors here.</p></div></footer>
+</body></html>
