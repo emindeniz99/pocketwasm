@@ -629,7 +629,7 @@ namespace PocketWasm.Guests.Generator
 
         static string CallOf(Member m, string on, List<string> names)
         {
-            if (m.IsCovered)
+            if (m.IsInherited)
                 on = "((" + Shapes.CodeOf(m.Symbol.ContainingType) + ")" + on + ")";
             string member = on + "." + Shapes.Id(m.Symbol.Name);
             return m.Use == Use.Get ? member

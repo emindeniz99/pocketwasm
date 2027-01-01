@@ -55,6 +55,15 @@ namespace Tests
     public partial class Giant : Foe
     {
         public int Height() => 9;
+
+        // No guest sees these. C# takes them first where it has a Giant, also in the code of the generator: guests have those of Foe.
+        [GuestHidden]
+        public new int Hp { get; set; } = -1;
+
+        private int Hit(long by) => -1;
+
+        [GuestHidden]
+        public int Hits() => Hit(1);
     }
 
     [Guest]
@@ -177,6 +186,18 @@ namespace Tests
                 run("scene.take(foe)");
                 Same(scene.Got, "a destroyed one", l.Name + ", a destroyed foe as an argument");
             }
+            // What a class below hides stays hidden.
+            var giant = new Giant();
+            scene.Next = giant;
+            run("foe = scene.find()");
+            Same(run("foe.hp == 100"), true, l.Name + ", reads what the class below hides");
+            run("foe.hp = 50");
+            Same(
+                run(l.Of("foe.hit(1) == 49", "foe:hit(1) == 49", "foe.hit(1) == 49")),
+                true,
+                l.Name + ", calls what the class below hides"
+            );
+            Same(((Foe)giant).Hp + " " + giant.Hp, "49 -1", l.Name + ", writes what the class below hides");
             scene.Next = new Foe();
             Same(
                 run(l.Of("scene.find() !== null", "scene.find() ~= nil", "scene.find() is not None")),
