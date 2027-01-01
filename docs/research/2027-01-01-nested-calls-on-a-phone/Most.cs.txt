@@ -1,0 +1,232 @@
+// The classes of Program.cs, and the same measurements with a clock, on the phone itself. Was: PART FILES...: what scripts of a whole game cost through ScriptHost, in steps of the engine. Steps are the same on each device and under any load; run.sh says what each part needs.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using PocketWasm;
+
+[Guest]
+public sealed partial class Hero
+{
+    public int Hp { get; private set; } = 40;
+
+    public int Heal(int points) => Hp += points;
+}
+
+[Guest]
+public partial struct Row
+{
+    public string Text;
+    public int Count;
+    public bool On;
+}
+
+// One part of a window.
+[Guest]
+public sealed partial class Part
+{
+    public string Text { get; set; } = "";
+    public string Picture { get; set; } = "";
+    public bool Visible { get; set; } = true;
+    [GuestHidden] public double X, Y;
+    [GuestHidden] public int Pressed;
+
+    public void Place(double x, double y) => (X, Y) = (x, y);
+
+    // The number under which the script keeps its function.
+    public void OnPress(int number) => Pressed = number;
+}
+
+[Guest("game")]
+public sealed partial class Game
+{
+    [GuestHidden] public ScriptHost Scripts;
+    [GuestHidden] public string Text = "";
+    [GuestHidden] public readonly Part[] Parts = Enumerable.Range(0, 100).Select(i => new Part()).ToArray();
+    [GuestHidden] public TaskCompletionSource<bool> Next = new TaskCompletionSource<bool>();
+    [GuestHidden] public double Sum;
+
+    public Hero Hero { get; } = new Hero();
+
+    public double Add(double a, double b) => a + b;
+
+    public Part Part(int i) => Parts[i];
+
+    public void SetTexts(string[] texts)
+    {
+        for (int i = 0; i < texts.Length; i++)
+            Parts[i].Text = texts[i];
+    }
+
+    public void Fill(Row[] rows) => Sum += rows.Length;
+
+    public void Move(byte[] places)
+    {
+        foreach (float x in System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(places))
+            Sum += x;
+    }
+
+    public void MoveList(double[] places) => Sum += places.Length;
+
+    // A list asks the script for the rows that come into sight.
+    public void Refresh(int from, int to)
+    {
+        for (int i = from; i < to; i++)
+            Sum += ((Dictionary<string, object>)Scripts.Call("row", i)).Count;
+    }
+
+    // The table, or one row of it, as JSON.
+    public string Table() => Text;
+
+    public string Row(int i) => Tables.Json(i, i + 1).Trim('[', ']');
+
+    public Task NextFrame() => Next.Task;
+}
+
+[Guest("taker")]
+public sealed partial class Taker
+{
+    public int Take(Row row) => row.Count;
+    public int Left = 5;
+    public int Buy() => Left < 10 ? throw new System.InvalidOperationException("not enough gold") : 1;
+    public int Fine() => Left;
+    public void Ask() => Host.Call("row", 1);
+    [GuestHidden] public ScriptHost Host;
+}
+
+sealed class One
+{
+    public readonly Game Game = new Game();
+    public Taker Taker;
+    public readonly ScriptHost Scripts;
+    public readonly Store Store;
+    public readonly Instance Engine;
+
+    public One(string file, long fuel = long.MaxValue / 8, int nesting = 250, int most = 0)
+    {
+        Store = new Store(new Limits { Bytes = 1L << 29, Fuel = fuel, Nesting = nesting });
+        Scripts = Game.Scripts = new ScriptHost().Add(Game).Add(Taker = new Taker());
+        Taker.Host = Scripts;
+#if true
+        if (most > 0)
+            Scripts.MaxNested = most;
+#endif
+        Engine = new Instance(new Module(Q19.Bytes(file)), Scripts.AddTo(new Imports()), Store);
+        if (Engine.Export("_initialize") != null)
+            Engine.Call("_initialize");
+        Scripts.Start(Engine);
+    }
+
+    // How long the last one took.
+    public double Ms;
+
+    public long Run(string script)
+    {
+        long from = Stopwatch.GetTimestamp();
+        Scripts.Run(script, "s");
+        Ms = (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency;
+        return Store.MaxSteps - Store.Fuel;
+    }
+
+    public long Call(string function, params object[] a)
+    {
+        long from = Stopwatch.GetTimestamp();
+        Scripts.Call(function, a);
+        Ms = (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency;
+        return Store.MaxSteps - Store.Fuel;
+    }
+}
+
+static class Tables
+{
+    public static string Json(int from, int to)
+    {
+        var s = new StringBuilder("[");
+        for (int i = from; i < to; i++)
+            s.Append(i == from ? "" : ",").Append($"{{\"id\":\"item_{i}\",\"chain\":{i / 12},\"level\":{i % 12},\"next\":\"item_{i + 1}\",\"price\":{i * 3},\"weight\":0.{i % 97 + 1},\"tags\":[\"a{i % 7}\",\"b{i % 5}\"],\"on\":true}}");
+        return s.Append(']').ToString();
+    }
+
+    public static string Lua(string json) =>
+        "return " + System.Text.RegularExpressions.Regex.Replace(json, "\"(\\w+)\":", "$1=").Replace('[', '{').Replace(']', '}');
+}
+
+public sealed class Q19 : UnityEngine.MonoBehaviour
+{
+    public WasmFile[] Engines;
+    static readonly string[] names = { "before", "original", "fast" };
+
+    public static byte[] Bytes(string name) => UnityEngine.Resources.Load<UnityEngine.TextAsset>(name).bytes;
+
+    static void Say(string text) => UnityEngine.Debug.Log("Q19 " + text);
+
+    static double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
+
+    static string F(double x) => x.ToString(x < 10 ? "0.000" : "0.0", System.Globalization.CultureInfo.InvariantCulture);
+
+    int frames;
+
+    void Update() => frames++;
+
+    static UnityEngine.WaitForSeconds Rest(float s) => new UnityEngine.WaitForSeconds(s);
+
+    System.Collections.IEnumerator Start()
+    {
+        UnityEngine.Application.targetFrameRate = 60;
+        UnityEngine.Screen.sleepTimeout = -1;
+        Say("BEGIN " + UnityEngine.Application.unityVersion + ", " + UnityEngine.SystemInfo.deviceModel + ", debug " + UnityEngine.Debug.isDebugBuild);
+        yield return Rest(2);
+        // First what can end the app: then the rest need not be done again.
+        for (int i = 0; i < 3; i++)
+            Say("name " + names[i] + " = " + new One(names[i]).Scripts.Run("globalThis.console?.engine ?? 'says nothing'"));
+        string[] engines = { "original", "lua" };
+        for (int round = 0; round < 5; round++)
+            foreach (string engine in engines)
+            {
+                bool isLua = engine == "lua";
+                foreach (int most in new[] { 10, 15, 20, 30, 60 })
+                {
+                    var x = new One(engine, 900000000, 250, most);
+                    x.Scripts.Run(isLua ? "n = 0 function row(i) n = n + 1 taker:ask() return { a = 1 } end" : "globalThis.n = 0; globalThis.row = i => { n++; taker.ask(); return { a: 1 } }; 1");
+                    string end;
+                    double t = Now;
+                    try { end = Convert.ToString(x.Scripts.Run(isLua ? "local ok, e = pcall(function() taker:ask() end) return tostring(ok) .. ' ' .. tostring(e):sub(1, 110) .. ' | deep ' .. n" : "let r; try { taker.ask(); r = 'no error' } catch (e) { r = String(e).slice(0, 110) } r + ' | deep ' + n")); }
+                    catch (Exception y) { end = "C# GETS " + y.GetType().Name + " " + y.Message.Split('\n')[0]; }
+                    double all = Now - t;
+                    string after;
+                    try { after = Convert.ToString(x.Scripts.Run(isLua ? "return 6 * 7" : "6 * 7")); }
+                    catch (Exception y) { after = y.Message.Split('\n')[0]; }
+                    // Once more in the same engine, and without a catch in the script.
+                    t = Now;
+                    string second = "no error";
+                    try { x.Scripts.Run("taker" + (isLua ? ":" : ".") + "ask()"); }
+                    catch (Exception y) { second = y.GetType().Name; }
+                    double again = Now - t;
+                    Say("most " + engine + " " + most + ": " + F(all) + " ms, then 6 * 7 = " + after + "; without a catch " + F(again) + " ms, C# gets " + second + " | " + end.Replace('\n', ' '));
+                    yield return null;
+                }
+                var z = new One(engine);
+                z.Scripts.Run(isLua ? "function bad() local n = 0 for i = 1, 100 do if not pcall(taker.buy, taker) then n = n + 1 end end return n end function good() for i = 1, 100 do pcall(taker.fine, taker) end end" : "globalThis.bad = () => { let n = 0; for (let i = 0; i < 100; i++) try { taker.buy() } catch { n++ } return n }; globalThis.good = () => { for (let i = 0; i < 100; i++) try { taker.fine() } catch { } }; 1");
+                for (int i = 0; i < 3; i++) { z.Call("bad"); z.Call("good"); }
+                var bad = new List<double>();
+                var good = new List<double>();
+                for (int i = 0; i < 9; i++) { z.Call("bad"); bad.Add(z.Ms * 10); z.Call("good"); good.Add(z.Ms * 10); }
+                bad.Sort();
+                good.Sort();
+                Say("throw " + engine + ": taker.buy() that throws " + F(bad[4]) + " us each (" + F(bad[0]) + " to " + F(bad[8]) + "), the same call without " + F(good[4]) + " us; caught " + z.Scripts.Call("bad"));
+                yield return null;
+            }
+        // C# alone: what the throw itself takes, at this place in the game.
+        {
+            var own = new Taker();
+            double t = Now;
+            int n = 0;
+            for (int i = 0; i < 1000; i++) try { own.Buy(); } catch (InvalidOperationException) { n++; }
+            Say("throw C# alone: " + F((Now - t)) + " us each, " + n);
+        }
+        Say("END, frames " + frames);
+    }
+}
