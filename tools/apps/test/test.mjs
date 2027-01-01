@@ -298,6 +298,14 @@ for (const v of [...list].reverse()) { fs.mkdirSync(path.join(order, 'apps', v),
 fs.writeFileSync(path.join(order, 'a.js'), 'game.gold')
 has('the order of versions', apps('check', order, ...none).said, `a.js: fits apps ${list.slice(0, -1).join(', ')} and 10.0`)
 
+// ---- what the newest app lacks is marked, also when all others have it
+
+{
+  const at = fresh('gone'), offer = path.join(at, 'game.scripts.txt'), text = 'game game: Game\n    get gold: s32\n'
+  fs.writeFileSync(offer, `${text}    get gems: s32\n`); apps('keep', at, '1.0', '--out'); fs.writeFileSync(offer, text); apps('keep', at, '1.1')
+  has('a member that is gone', read(at, 'game.d.ts'), 'readonly gems?: number')
+}
+
 // ---- a file that somebody wrote stays
 
 {

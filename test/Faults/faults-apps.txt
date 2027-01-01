@@ -97,8 +97,8 @@ tools/apps/Checkers.cs
 
 what is wrong in each app is not said
 tools/apps/Checkers.cs
-- if (Script(scripts, one.File) is string script && ScriptLook.LanguageOf(script) == "ts")
-+ if (Script(scripts, one.File) is string script && ScriptLook.LanguageOf(script) == "")
+- && ScriptLook.LanguageOf(script) == "ts"
++ && ScriptLook.LanguageOf(script) == ""
 
 an app gets a script that does not fit it
 tools/apps/Apps.cs
@@ -149,3 +149,28 @@ the search looks at a long comment again and again
 tools/apps/ScriptLook.cs
 - pattern.Replace(@"\s*", @"\s{0,99}").Replace(@"\s+", @"\s{1,99}")
 + pattern
+
+the search does not look at each use of a name that the script gives
+tools/apps/ScriptLook.cs
+- to.Add(WayOf(m), m.Index);
++ to.Asks = true;
+
+two scripts become one file
+tools/apps/Apps.cs
+- .Where(g => g.Count() > 1)
++ .Where(g => g.Count() > 2)
+
+an upload writes one file after the other
+tools/apps/Apps.cs
+- File.WriteAllText(at + Before, text);
++ File.WriteAllText(at, text); File.WriteAllText(at + Before, text);
+
+a file that somebody wrote is written over
+tools/apps/Program.cs
+- .FirstOrDefault(f => File.Exists(f) && !ScriptTypes.IsMade(File.ReadAllText(f)))
++ .FirstOrDefault(f => !File.Exists(f) && File.Exists(f))
+
+a class can have a way as its name
+src/PocketWasm.Guests/Generator/ScriptTypes.cs
+- if (api.Name == "" || !api.Name.All(c => char.IsLetterOrDigit(c) || c == '_'))
++ if (api.Name == "")
