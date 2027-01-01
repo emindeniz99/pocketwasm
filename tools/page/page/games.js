@@ -1,5 +1,6 @@
 // Beside the games of the sample Script Games: the editor of this page in the place of the plain field, the current texts of the games with one in TypeScript, and a script that somebody shares by its address. It changes scriptPage of WebPage~/index.html, and runs before the games are there.
 import { fromAddress, share } from './address.js'
+import { fills, home, isApp } from './full.js'
 import { writer } from './writer.js'
 
 const page = window.scriptPage, beside = (file) => new URL(file, import.meta.url).href, make = (name, props = {}, ...inside) => { const e = Object.assign(document.createElement(name), props); e.append(...inside); return e }
@@ -14,6 +15,11 @@ paper.classList.add('better')
 // Above the game too, for on a phone the script stands below it.
 document.querySelector('header').append(shared)
 paper.replaceChildren(inside, make('div', { className: 'foot' }, share_, said, script.choice))
+
+// The whole screen, and the home screen of a phone: each game has a manifest of its own, for it begins with the game that was open then, ?game=NAME.
+const view = fills(document.getElementById('screen'), document.querySelector('header'), document.getElementById('message')), manifest = document.querySelector('link[rel=manifest]'), wanted = new URLSearchParams(location.search).get('game')
+home(document.querySelector('footer'))
+if (isApp) view.whole()
 
 // The game whose script came from somebody else and waits for the button. The game's own one plays until then.
 let game, held = null
@@ -31,12 +37,13 @@ async function made(text, name) {
 Object.assign(page, {
   read: () => script.text,
   write(text) { script.text = text },
-  begin(text, name) { game = name; hold(held); script.open(text, language(name)) },
+  begin(text, name) { game = name; if (manifest) manifest.href = `app/${name}.webmanifest`; hold(held); script.open(text, language(name)) },
   mark(line, column, text) { script.mark(line ? [{ line, column: column || script.first(line), level: 'error', text }] : []) },
   show(line, length) { script.at = { line, column: 1, length }; if (matchMedia('(pointer: fine)').matches) script.focus() },
   async games(built) {
     const all = { ...kit.texts, ...built, ...kit.texts }
     Object.assign(page.own, all)
+    if (Object.hasOwn(all, wanted)) page.first = wanted
     if (await take()) page.first = held
     return all
   },

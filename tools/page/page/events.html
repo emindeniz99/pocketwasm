@@ -2,13 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <!-- This server only, no code out of a text but WebAssembly. blob: is for Unity, which unpacks its own files that way. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Change a game that is already in the store</title>
 <meta name="description" content="A small game, and a form beside it. Change an offer, the daily rewards or a lucky wheel, and the game has it at once, without a new version of the app.">
 {{look}}
+<link rel="manifest" href="app.webmanifest">
 <link rel="stylesheet" href="../editor/editor.css">
 <style>
   /* The colours of the site, by the names that the editor of this page asks for. */
@@ -59,7 +60,7 @@
   .screen { position: relative; width: 100%; height: var(--high); border-radius: 18px; overflow: hidden; background: linear-gradient(#7cc8ef, #e4f3fa 58%, #6bb870 58%); box-shadow: 0 0 0 5px light-dark(#12261e, #24382f), var(--look-shadow); }
   /* A finger that plays does not pull the page. */
   canvas { display: block; width: 100%; height: 100%; outline: 0; touch-action: none; } .loads { position: absolute; inset: auto 12% 16%; color: #12352a; text-align: center; font-weight: 600; } progress { width: 100%; accent-color: #11705b; }
-  .below { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .3rem .8rem; width: 100%; } .below .quiet { font-size: .85rem; line-height: 1.35; } .below button { white-space: nowrap; } #message { grid-column: 1 / 3; font-size: .9rem; color: var(--main); overflow-wrap: anywhere; } #message.error { color: var(--bad); } #message:empty { display: none; }
+  .below { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: .3rem .8rem; width: 100%; } .below .quiet { font-size: .85rem; line-height: 1.35; } .below .buttons { flex-wrap: nowrap; } .below button { white-space: nowrap; } #message { grid-column: 1 / 3; font-size: .9rem; color: var(--main); overflow-wrap: anywhere; } #message.error { color: var(--bad); } #message:empty { display: none; }
 
   #made { grid-column: 1 / 3; } #made > summary { cursor: pointer; padding: .8rem 1rem; font-weight: 600; } .inside { padding: 0 1rem 1rem; display: grid; gap: .8rem; }
   #script { height: 30rem; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; } .foot { display: flex; flex-wrap: wrap; gap: .4rem 1rem; align-items: center; } footer { margin-top: 2rem; }
@@ -69,7 +70,7 @@
   @media (max-width: 48rem) {
     body { padding: .5rem .8rem 2rem; } h1 { font-size: 1.3rem; margin: .1rem 0 .1rem; } header { margin-bottom: .35rem; } header p { font-size: .93rem; line-height: 1.4; }
     main { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; gap: .8rem; } main > * { grid-column: 1 !important; grid-row: auto !important; }
-    .look-head { min-height: 0; } .look-head nav { display: none; } #form input[type=range] { height: 2.2rem; } .look-head .look-name { font-size: 1.1rem; gap: .45rem; } .look-head .look-name img { width: 1.5rem; height: 1.5rem; } .below button { grid-column: 2; padding: .4rem .6rem; font-size: .85rem; } #message { grid-column: 1; font-size: .85rem; line-height: 1.35; } #message:not(:empty) + .quiet, #wrong.error { display: none; } #players { order: 2; }
+    .look-head { min-height: 0; } .look-head nav { display: none; } #form input[type=range] { height: 2.2rem; } .look-head .look-name { font-size: 1.1rem; gap: .45rem; } .look-head .look-name img { width: 1.5rem; height: 1.5rem; } .below .buttons { grid-column: 2; } .below button { padding: .4rem .6rem; font-size: .85rem; } .below .look-fill span:last-child { display: none; } #message { grid-column: 1; font-size: .85rem; line-height: 1.35; } #message:not(:empty) + .quiet, #wrong.error { display: none; } #players { order: 2; }
     #play { order: -1; top: 0; z-index: 5; width: auto; margin: 0 -.8rem; padding: 0 .8rem .45rem; background: var(--page); gap: .3rem; justify-items: stretch; transform: translateY(var(--down, 0)); --high: clamp(11rem, calc(var(--seen, 100svh) * .47), 26rem); }
     .screen { border-radius: 12px; box-shadow: none; } .writes #play { position: static; transform: none; }
     #form { padding: .8rem; gap: .8rem; } #form :is(input, select) { font-size: 16px; } #script { height: 24rem; } :is(#form, #made) :is(input, select, button, label) { scroll-margin-top: calc(var(--high) + 4rem); }
@@ -123,7 +124,7 @@
 
   <section id="play" aria-label="The game">
     <div class="screen"><canvas id="unity-canvas" tabindex="-1"></canvas><div class="loads"><progress max="1" value="0"></progress><span id="loads">The game loads</span></div></div>
-    <div class="below"><span id="message" role="status"></span><span class="quiet">No real money: the coins are those of the demo.</span><button type="button" id="begin">Begin again</button></div>
+    <div class="below"><span id="message" role="status"></span><span class="quiet">No real money: the coins are those of the demo.</span><span class="buttons"><button type="button" id="begin">Begin again</button></span></div>
   </section>
 
   <details id="made" class="card">

@@ -43,7 +43,7 @@ export async function look(out) {
   fs.writeFileSync(path.join(out, 'look/logo.svg'), logoFile)
 }
 /** For the head of a page. up: the way from it to the folder of all. */
-const styles = up => `<link rel="icon" href="${up}look/logo.svg">\n<link rel="stylesheet" href="${up}look/look.css">\n<link rel="stylesheet" href="${up}look/head.css">`
+const styles = up => `<link rel="icon" href="${up}look/logo.svg">\n<link rel="apple-touch-icon" href="${up}look/logo-180.png">\n<link rel="stylesheet" href="${up}look/look.css">\n<link rel="stylesheet" href="${up}look/head.css">`
 /** The bar at its top, with the way home. page: where the page with scripts lies, "play/" below a front page of its own, and "" when it is the first page itself. */
 export function top({ up, here, page = '', games = true, events = true }) {
   const link = (name, to, text) => `<a href="${to}"${name === here ? ' aria-current="page"' : ''}>${text}</a>`
@@ -57,15 +57,36 @@ const fill_ = (text, all) => text.replace(/\{\{(\w+)\}\}/g, (_, name) => all[nam
 export function withEditor(page, games, where = {}) {
   const own = createHash('sha256').update(/<script>([^]*?)<\/script>/.exec(page)[1]).digest('base64')
   const line = '<p><span class="wide">Change a number on the left. The game on the right changes while it runs.</span><span class="narrow">Change a number in the script below the game. The game changes while it runs.</span></p>'
-  return page.replace('<html lang="en">', '<html lang="en" class="look-game">').replace('<link rel="icon" href="data:,">\n', '').replace('<body>', () => `<body>\n<div class="look-top">${top({ up: '../', here: 'game', ...where })}${line}</div>`).replace('<meta charset="utf-8">', () => `<meta charset="utf-8">
+  return page.replace('<html lang="en">', '<html lang="en" class="look-game">').replace('<link rel="icon" href="data:,">\n', '').replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"').replace('<body>', () => `<body>\n<div class="look-top">${top({ up: '../', here: 'game', ...where })}${line}</div>`).replace('<meta charset="utf-8">', () => `<meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval' 'sha256-${own}'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="Small Unity games that are one script each. Change a number in the script, and the game changes while you play it.">`).replace('</head>', () => `${styles('../')}
 <link rel="stylesheet" href="../editor/editor.css">
+<link rel="manifest" href="app/${Object.keys(games.texts)[0]}.webmanifest">
 <script type="application/json" id="texts">${JSON.stringify(games).replaceAll('<', '\\u003c')}</script>
 <script type="module" src="../editor/games.js"></script>
 </head>`)
 }
+
+/** What a phone needs to put a game on its home screen: one file for each game, which begins with that game, and one for the event demo. */
+export function apps(out, { texts }, hasEvents) {
+  const write = (file, name, start_url, colour) => {
+    const up = '../'.repeat(file.split('/').length - 1), icons = [192, 512].map(size => ({ src: `${up}look/logo-${size}.png`, sizes: `${size}x${size}`, type: 'image/png', purpose: 'any' }))
+    fs.mkdirSync(path.dirname(path.join(out, file)), { recursive: true }); fs.writeFileSync(path.join(out, file), JSON.stringify({ name: `${name}, a game of PocketWasm`, short_name: name, start_url, scope: path.posix.join(path.posix.dirname(start_url), '/'), display: 'standalone', background_color: colour, theme_color: colour, icons: [...icons, ...icons.map(one => ({ ...one, purpose: 'maskable' }))] }))
+  }
+  for (const file of Object.keys(texts)) { const [name, kind] = file.split('.'); write(`game/app/${file}.webmanifest`, name[0].toUpperCase() + name.slice(1) + (kind === 'ts' ? ' in TypeScript' : ''), `../index.html?game=${file}`, '#0d1914') }
+  if (hasEvents) write('events/app.webmanifest', 'Garden', './index.html', '#0d1914')
+}
+
+/** The event panel of tools/scripts in the look of the site. By itself, on the server of a team, it has its own. */
+export const panel = (page, where) => page.replace('<link rel="icon" href="data:,">\n', '').replace('</head>', () => `${styles('../')}
+<style>
+  :root { font-family: var(--look-words); --line: var(--look-line); --soft: var(--look-soft); --main: var(--look-leaf); --bad: var(--look-bad); --good: var(--look-good); }
+  body { background: var(--look-page); color: var(--look-ink); padding-top: 0; } h1 { font: var(--look-title-weight) 1.6rem/1.15 var(--look-words); letter-spacing: var(--look-title-gap); } h2 { font-weight: 650; } small { opacity: 1; color: var(--look-text); }
+  button, select, input, textarea { background: var(--look-card); border-color: var(--look-edge); border-radius: var(--look-round-small); } button { background: var(--look-soft); } textarea, .cm-editor .cm-scroller { font-family: var(--look-code); }
+  button.main { background: var(--look-button); color: var(--look-on-button); font-weight: 650; box-shadow: 0 3px 0 var(--look-button-low); } #script, fieldset, .parts { border-radius: var(--look-round); } #phone, #dialog { border-radius: var(--look-round-large); }
+</style>
+</head>`).replace('<body>', () => `<body>\n${top({ up: '../', ...where })}`)
 
 /** The page of the event demo, for the build whose names these are. It lies in a folder beside `game` and `editor`. alone: the game and nothing else, for a frame, one folder below. The script, the values and the pictures are those of the sample. */
 export function events(names, { page = '', alone } = {}) {

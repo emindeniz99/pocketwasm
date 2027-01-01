@@ -22,7 +22,7 @@ const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=sw
 { // The logo as files. GitHub and Apple take no SVG.
   const to = path.join(out, '../../logo'), page = await browser.newPage(); fs.mkdirSync(to, { recursive: true }); for (const [name, svg] of Object.entries(files)) fs.writeFileSync(path.join(to, name + '.svg'), svg + '\n')
   const png = async (name, size, file, style = '') => { await page.setViewportSize({ width: size, height: size }); await page.setContent(`<style>body{margin:0}svg{display:block;width:${size}px;height:${size}px;${style}}</style>${files[name]}`); await page.screenshot({ path: file, omitBackground: true }) }
-  await png('avatar', 512, path.join(to, 'avatar.png')); await png('package-icon', 512, path.join(to, 'package-icon.png')); await png('avatar', 180, path.join(out, '../look/logo-180.png')); await page.close()
+  await png('avatar', 512, path.join(to, 'avatar.png')); await png('package-icon', 512, path.join(to, 'package-icon.png')); for (const size of [180, 192, 512]) await png('avatar', size, path.join(out, `../look/logo-${size}.png`)); await page.close()
 }
 // A picture of the look itself: the sky, the hills and what stands before them.
 const draw = async (width, height, scale, style, inside, name) => {

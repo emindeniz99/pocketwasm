@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import { engine, licences, typescript } from '../scripts/panel/parts.mjs'
-import { events, fill, games, look, names, sample, withEditor, write } from './template.mjs'
+import { apps, events, fill, games, look, names, panel as panelPage, sample, withEditor, write } from './template.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../..'), panel = path.join(here, '../scripts/panel')
 const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, under: { type: 'string', default: '' }, aot: { type: 'boolean' } } })
@@ -54,8 +54,9 @@ if (values.game) {
   // A change of a script or of the page needs no new build.
   if (given) {
     hasEvents = fs.existsSync(path.join(values.game, 'pages.json')) && JSON.parse(text(values.game, 'pages.json')).includes('events')
+    const all = await games()
     fs.copyFileSync(path.join(sample, 'WebPage~/style.css'), path.join(out, 'game/style.css'))
-    fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), await games(), { page, events: hasEvents }))
+    fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), all, { page, events: hasEvents })); apps(out, all, hasEvents)
     if (hasEvents) { fs.mkdirSync(path.join(out, 'events/game'), { recursive: true }); fs.writeFileSync(path.join(out, 'events/index.html'), events(given, { page })); fs.writeFileSync(path.join(out, 'events/game/index.html'), events(given, { alone: true })) }
   } else console.error(`${values.game} is no build with the page of the sample Script games, so its page stays as it is`)
 }
@@ -79,6 +80,7 @@ if (values.server) {
   change('All of it runs in your browser, and nothing that you write goes to a server.', 'All of it runs in your browser. Only <em>Run it on a server too</em> sends your script to a server, which keeps nothing of it.')
 }
 await look(out)
+fs.writeFileSync(path.join(out, 'panel/index.html'), panelPage(text(out, 'panel/index.html'), { page, games: !!values.game, events: hasEvents }))
 fs.mkdirSync(path.join(out, page), { recursive: true }); fs.writeFileSync(path.join(out, page, 'index.html'), html)
 const all = fs.readdirSync(out, { recursive: true }).map(f => fs.statSync(path.join(out, f))).filter(s => s.isFile())
 console.log(`${out}: ${all.length} files, ${mb(all.reduce((n, s) => n + s.size, 0))}. A first visit loads ${zipped} zipped, ${plain} if not.`.replaceAll('\u00a0', ' '))

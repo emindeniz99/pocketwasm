@@ -1,4 +1,5 @@
 // The page on which somebody changes the events of a small game: a form, what goes to the players, and the game itself, the sample Event demo built by Unity. The commands are those of EventDemo.cs, class Command.
+import { fills, home, isApp } from './full.js'
 import { garden } from './garden.js'
 import { lines, size, told } from './wire.js'
 
@@ -23,6 +24,10 @@ isReady.then(() => document.querySelector('.loads').remove(), why => { progress.
 function say(text, isError) {
   at('message').textContent = text; at('message').className = isError ? 'error' : ''
 }
+
+const screen_ = fills(document.querySelector('.screen'), document.querySelector('.below .buttons'), at('message'))
+home(document.querySelector('footer'))
+if (isApp) screen_.whole()
 
 // ---- what goes to the players
 

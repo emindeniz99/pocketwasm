@@ -43,7 +43,7 @@ const title = 'PocketWasm: change your Unity game without an app update'
             <img class="price" src={picture('price-60')} width="302" height="104" alt="" data-live="button">
           </div></div>
           <p class="small">{top.has} <span class="hard" data-live="pays" data-words={JSON.stringify(top.pays)}>{top.pays[0]}</span> {top.same}</p>
-          {game && <button class="btn line" data-live="play" hidden>Play it, {game}</button>}<p class="small" data-live="state" role="status"></p>
+          {game && <button class="btn line" data-live="play" hidden>Play it, {game}</button>}<span data-live="full"></span><p class="small" data-live="state" role="status"></p>
         </div></div>
     </div>
   </div>
