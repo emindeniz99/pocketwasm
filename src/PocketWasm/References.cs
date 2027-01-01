@@ -58,11 +58,11 @@ namespace PocketWasm
         int count;
         readonly Dictionary<string, FuncType> groups = new Dictionary<string, FuncType>(NameHash.Compare);
 
-        // Takes a group from another list, whose types have the numbers here that numbers says; the group gets them too.
-        public void Add(FuncType[] from, int start, int end, int[] numbers)
+        // Takes a group from another list, whose types have the numbers here that numbers says; the group gets them too. Gives how many bytes it keeps: none when it is there already.
+        public long Add(FuncType[] from, int start, int end, int[] numbers)
         {
             if (start == end)
-                return;
+                return 0;
             var key = new StringBuilder();
             long bytes = (end - start) * 300L;
             for (int i = start; i < end; i++)
@@ -85,14 +85,15 @@ namespace PocketWasm
             {
                 for (int i = start; i < end; i++)
                     numbers[i] = first.Id + i - start;
-                return;
+                return 0;
             }
             int at = count,
                 most = at + end - start;
             if (most > Reader.Most)
                 Fail.Limit("too many types");
+            bytes += text.Length * 8L;
             if (Store != null)
-                Store.Room(bytes += text.Length * 8L, "types");
+                Store.Room(bytes, "types");
             if (most > All.Length)
                 Array.Resize(ref All, Ints.Max(most, All.Length * 2));
             for (int i = start; i < end; i++)
@@ -113,6 +114,7 @@ namespace PocketWasm
             count = most;
             if (Store != null)
                 Store.Charge(bytes);
+            return bytes;
         }
 
         // A type outside of the group by its number here (kind 1), one inside by its place in the group (kind 2). The other kinds are higher. No part is 0.
@@ -310,7 +312,8 @@ namespace PocketWasm
 #else
                 all[n++] = ReadType(r);
 #endif
-                List.Add(all, start, n, Numbers);
+                // A type can have thousands of parameters or fields.
+                Takes(List.Add(all, start, n, Numbers));
             }
             Array.Resize(ref Numbers, n);
             Types = new FuncType[n];

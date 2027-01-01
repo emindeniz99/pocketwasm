@@ -266,8 +266,7 @@ namespace PocketWasm
             {
                 r.Byte();
                 k = r.Count();
-                if ((left -= k * 400L) < 0)
-                    Fail.Limit("the module has too many parts");
+                Takes(k * 400L);
             }
             if (n + k > all.Length)
             {

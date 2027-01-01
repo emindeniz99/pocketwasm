@@ -189,7 +189,7 @@ namespace PocketWasm
 
         /// <summary>Reads a module.</summary>
         /// <param name="bytes">The file. The module keeps this array and reads each function out of it at its first call, long after the check. So do not change it: when the next download goes into the same array, give a copy.</param>
-        /// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on. A file of a stranger can have millions of them.</param>
+        /// <param name="maxBytes">What the lists that it makes may take, about 100 bytes for each function, import, export and so on, and for a type more with each parameter and field. A file of a stranger can have millions of them.</param>
         /// <param name="check">Whether to check it as the standard asks. Without it a wrong module can disturb other modules of its store, though never C#:
         /// for modules that were checked on the machine that built them and are signed.</param>
         public Module(byte[] bytes, bool check = true, long maxBytes = 256 << 20)
@@ -220,6 +220,12 @@ namespace PocketWasm
 
         // What the lists take, as maxBytes counts it.
         internal readonly long Lists;
+
+        void Takes(long bytes)
+        {
+            if ((left -= bytes) < 0)
+                Fail.Limit("the module has too many parts");
+        }
 
         void Read(Reader r)
         {
@@ -285,8 +291,7 @@ namespace PocketWasm
                 else
                 {
                     int count = r.Count();
-                    if ((left -= count * 100L) < 0)
-                        Fail.Limit("the module has too many parts");
+                    Takes(count * 100L);
                     switch (id)
                     {
 #if !WASM_NO_FUNCTION_REFERENCES
@@ -297,7 +302,7 @@ namespace PocketWasm
                         case 1:
                             Types = new FuncType[count];
                             for (int i = 0; i < count; i++)
-                                Types[i] = ReadType(r);
+                                Takes((Types[i] = ReadType(r)).Key.Length * 8L);
                             break;
 #endif
                         case 2:
@@ -529,8 +534,7 @@ namespace PocketWasm
                     if (form == 0x7E)
                         ReadImport(r);
                     int many = r.Count();
-                    if ((left -= many * 100L) < 0)
-                        Fail.Limit("the module has too many parts");
+                    Takes(many * 100L);
                     for (int k = many; k > 0; k--)
                     {
                         string inner = r.Name();

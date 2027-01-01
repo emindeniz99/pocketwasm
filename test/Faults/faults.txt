@@ -3036,3 +3036,8 @@ exceptions that only a call or a stack that stands still has
 Exceptions.cs
 < (from = RegistersOf(i, used, null, out int size)) != null; i++)
 > (from = RegistersOf(i, used, null, out int size)) != null && i < 1; i++)
+
+a type with many parameters counts as one with none
+Module.cs
+< Takes((Types[i] = ReadType(r)).Key.Length * 8L);
+> Types[i] = ReadType(r);

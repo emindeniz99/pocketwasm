@@ -604,3 +604,8 @@ the collection at a call does not reach the reference the call carries
 Store.cs
 < Collect(end);
 > Collect(at);
+
+a type with many fields counts as one with none
+References.cs
+< Takes(List.Add(all, start, n, Numbers));
+> List.Add(all, start, n, Numbers);

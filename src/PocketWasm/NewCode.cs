@@ -43,8 +43,7 @@ namespace PocketWasm
                 Fail.Malformed("malformed environment: zero byte expected");
             var one = new Environment { Count = r.Count() };
             // An empty one takes room too.
-            if ((left -= (one.Count + 3) * 100L) < 0)
-                Fail.Limit("the module has too many parts");
+            Takes((one.Count + 3) * 100L);
             var counts = new int[6];
             for (int i = one.Count; i > 0; i--)
             {

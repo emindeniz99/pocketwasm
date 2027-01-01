@@ -275,6 +275,22 @@ static class Repairs
             "keeps " + (kept >> 20) + " MB, and the limit is " + (limit >> 20) + " MB"
         );
 #endif
+        // Types with 900 parameters, each another one: 2.6 MB of a file that became 30 MB of lists, and each counted as 100 bytes.
+        var types = new Build();
+        for (int i = 0; i < 3000; i++)
+        {
+            byte[] takes = Repeat(900, I32);
+            for (int k = 0; k < 12; k++)
+                takes[k] = (i >> k & 1) == 0 ? I32 : I64;
+            types.Type(Join(U(900), takes), new byte[] { 0 });
+        }
+        byte[] many = types.Bytes();
+        foreach (int megabytes in new[] { 16, 256 })
+            t.Same(
+                "memory: large types, and maxBytes is " + megabytes + " MB",
+                Misbehave.End(() => new Module(many, true, (long)megabytes << 20)),
+                megabytes == 16 ? "Limit" : "returned"
+            );
 #if !WASM_NO_WASI
         // The names that a module wants of WASI go into the game's own dictionary, and the names that it exports too when another one gets them.
         const string prefix = "22:" + WASI;
