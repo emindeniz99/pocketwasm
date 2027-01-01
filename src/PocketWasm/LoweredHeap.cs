@@ -23,51 +23,6 @@ namespace PocketWasm
         // Whether one of them found no room, for the memory is full.
         bool missed;
 
-        // The arrays with registers of all calls and with the results that they did not take yet, one after the other, and how many of them are in use. Null after the last. Of the stacks that belong to objects of a heap none are.
-        long[] RegistersOf(int i, int used, Memory heap, out int size)
-        {
-            size = used;
-            if (i-- == 0)
-                return Stack;
-#if !WASM_NO_PAUSE
-            if (i < apartCount)
-            {
-                size = apart[i].Size;
-                return apart[i].Registers;
-            }
-            i -= apartCount;
-#endif
-#if !WASM_NO_STACKS
-            if (i < stackCount)
-            {
-                long[] registers = RegistersOf(stacks[i], out size);
-                if (heap != null && stacks[i].Heap == heap)
-                    size = 0;
-                return registers;
-            }
-            i -= stackCount;
-#endif
-#if !WASM_NO_PAUSE
-            long[] results = ResultsOf(i);
-            size = results?.Length ?? 0;
-            return results;
-#else
-            return null;
-#endif
-        }
-#if !WASM_NO_STACKS
-
-        long[] RegistersOf(Stacks.One one, out int size)
-        {
-            // The registers of an open one are among those of the store. One that did not begin has its argument.
-            size =
-                one.First != null ? 1
-                : one.IsOpen ? 0
-                : one.Size;
-            return one.First != null ? new long[] { one.Argument } : one.Registers ?? new long[0];
-        }
-#endif
-
         // at: what the module names. heap: where its first page begins. used: how many registers are in use.
         internal void Clean(Instance home, uint at, uint heap, int used)
         {

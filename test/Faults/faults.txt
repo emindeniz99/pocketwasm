@@ -3031,3 +3031,8 @@ a call behind a block that catches becomes the last of it
 Exceptions.cs
 < last = -1;\n            // A call behind the block would join the copy that is the last of it, and what it throws would be caught here.\n            copyAt = -3;
 > last = -1;
+
+exceptions that only a call or a stack that stands still has
+Exceptions.cs
+< (from = RegistersOf(i, used, null, out int size)) != null; i++)
+> (from = RegistersOf(i, used, null, out int size)) != null && i < 1; i++)
