@@ -44,8 +44,8 @@
     <ProjectReference Include="$(Root)/src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" GlobalPropertiesToRemove="RuntimeIdentifier;SelfContained;PublishTrimmed;For" />
   </ItemGroup>
   <ItemGroup Condition="'$(For)' == 'wasi'">
-    <PackageReference Include="Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26306.1" />
-    <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26306.1" />
+    <PackageReference Include="Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26357.1" />
+    <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26357.1" />
     <!-- The last target wins: the library of C for WASI preview 1. nothing.c, compiled by build.sh, stands before that library. -->
     <LinkerArg Include="-target wasm32-wasip1" />
     <LinkerArg Include="$(Nothing)" />

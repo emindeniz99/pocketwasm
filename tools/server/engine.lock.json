@@ -4,9 +4,9 @@
     "net10.0": {
       "Microsoft.DotNet.ILCompiler.LLVM": {
         "type": "Direct",
-        "requested": "[10.0.0-rc.1.26306.1, )",
-        "resolved": "10.0.0-rc.1.26306.1",
-        "contentHash": "ivY3nUB+uoKDqnJt9De6B2eu1GR+LALm2ub5F7SkRjmgOt3LfMVbGizKZiboiXGWXuAxQx7Q3MIQo1bs6c4VFg=="
+        "requested": "[10.0.0-rc.1.26357.1, )",
+        "resolved": "10.0.0-rc.1.26357.1",
+        "contentHash": "XrIZBfXRkiJX15BQUuMKui65GzhFtS/xfTvt0ueWup0kPvwIma4xXyS9aJJkcqsBrU8vHttcNREOx1rdg/WCKw=="
       },
       "Microsoft.NET.ILLink.Tasks": {
         "type": "Direct",
@@ -16,25 +16,25 @@
       },
       "runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM": {
         "type": "Direct",
-        "requested": "[10.0.0-rc.1.26306.1, )",
-        "resolved": "10.0.0-rc.1.26306.1",
-        "contentHash": "Bxd4OmpsQvrOHUok4nX8B/+W1P8vvTBZumNCF4b17zP/Kq2CfL2YvyDDF2ggBru1dqHGO8KZTPHsH1mNx9QUiQ=="
+        "requested": "[10.0.0-rc.1.26357.1, )",
+        "resolved": "10.0.0-rc.1.26357.1",
+        "contentHash": "t1iJrnQA/65PemG1ZAHtvdGhtdpXe1gtUlPX/dqmbrE4uwIWJAKxvHba59ct2mC0HEaGxWb67PkIk68CMgX4Qg=="
       }
     },
     "net10.0/wasi-wasm": {
       "Microsoft.DotNet.ILCompiler.LLVM": {
         "type": "Direct",
-        "requested": "[10.0.0-rc.1.26306.1, )",
-        "resolved": "10.0.0-rc.1.26306.1",
-        "contentHash": "ivY3nUB+uoKDqnJt9De6B2eu1GR+LALm2ub5F7SkRjmgOt3LfMVbGizKZiboiXGWXuAxQx7Q3MIQo1bs6c4VFg==",
+        "requested": "[10.0.0-rc.1.26357.1, )",
+        "resolved": "10.0.0-rc.1.26357.1",
+        "contentHash": "XrIZBfXRkiJX15BQUuMKui65GzhFtS/xfTvt0ueWup0kPvwIma4xXyS9aJJkcqsBrU8vHttcNREOx1rdg/WCKw==",
         "dependencies": {
-          "runtime.wasi-wasm.Microsoft.DotNet.ILCompiler.LLVM": "10.0.0-rc.1.26306.1"
+          "runtime.wasi-wasm.Microsoft.DotNet.ILCompiler.LLVM": "10.0.0-rc.1.26357.1"
         }
       },
       "runtime.wasi-wasm.Microsoft.DotNet.ILCompiler.LLVM": {
         "type": "Transitive",
-        "resolved": "10.0.0-rc.1.26306.1",
-        "contentHash": "SdrXEFreL7s+ywk66CJwWvsZ170MTaIcBgJb1UPbDlizlbcOhbfZ3rpSuF+HllrGNxpkcZG8C+azBJ3Tp0BbmA=="
+        "resolved": "10.0.0-rc.1.26357.1",
+        "contentHash": "908lXR2VeEZs07PzrZcfBkTFmfeslYen6j/6fKn5pgctxX5XwlTyR7Hm5t+t+DOfyK8wXY4vy/DrkZZIc+OV4Q=="
       }
     }
   }

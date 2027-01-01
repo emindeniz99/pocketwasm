@@ -178,7 +178,7 @@ The compiler is a preview and comes from a feed of Microsoft's for experiments. 
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="BytecodeAlliance.Componentize.DotNet.Wasm.SDK" Version="0.8.0-preview00011" />
-    <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26306.1" />
+    <PackageReference Include="runtime.linux-x64.Microsoft.DotNet.ILCompiler.LLVM" Version="10.0.0-rc.1.26357.1" />
     <Wit Include="../wit/shop.wit" World="plugin" />
   </ItemGroup>
 </Project>
