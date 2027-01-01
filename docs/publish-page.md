@@ -13,7 +13,15 @@ The workflow *page* needs no secret and no other setting.
 
 ## Publish
 
-Push to `main`. The workflow makes the folder, tries it in four browsers at the same time, and publishes it when all tests are right. It does not wait for `check`, which tries the engine: the tests here play the engine in a browser. A push that changes only tests, research or other workflows starts nothing. When one run is still going, the next one waits, and of several only the newest runs.
+Push to `main`. The rest goes by itself:
+
+1. **Plan:** each slow part gets a key, made of the files that go into it: the games that Unity builds, the engine for the browser, and the event panel. [made.sh](../.github/made.sh) has the lists.
+2. **Build:** a part whose key an earlier run built already is taken from there. The others are built at the same time. Unity takes some 12 minutes, each other part two, and a new text or script on the page needs none of them.
+3. **Website:** one job puts all of it together.
+4. **Test:** four browsers play it at the same time.
+5. **Publish,** when all tests are right.
+
+It does not wait for `check`, which tries the engine: the tests here play the engine in a browser. A push that changes only tests, research or other workflows starts nothing. When one run is still going, the next one waits, and of several only the newest runs. The page of a run says under *plan* what it took and what it built.
 
 By hand: *Actions > page > Run workflow*, on `main`. When one test failed for a reason that is not ours, *Re-run failed jobs* plays only that one again, with the folder that is there.
 
@@ -23,21 +31,20 @@ A visitor who was there before can see the old page for some minutes, for Pages 
 
 ## The games made of scripts
 
-The page links to [games](../unity/script-games.md) and to [an event demo](../tools/page/README.md#change-a-game-that-is-in-the-store) that Unity built, both as one build. **The build is not in git:** it is a file in the release `demo-build`, a preview that is no version of the engine. **Each build stays there under a name of its own,** with its day and the beginning of its sum, and `tools/page/games.sum` says which one a commit takes. So an older commit can be published again. It is needed anew only when the C# of the games or of the engine changed. The pages around them, the scripts and the editor come from the repository at each run. **A build from before the event demo has no `pages.json`,** and the page then says nothing of the demo.
+The page links to [games](../unity/script-games.md) and to [an event demo](../tools/page/README.md#change-a-game-that-is-in-the-store) that Unity built, both as one build. **The build is not in git:** it is a file in the release `demo-build`, a preview that is no version of the engine. **Each build stays there,** and its name has its key, `games-KEY.zip`. So an older commit finds its own build again when it is published once more. Files with a day in their name are from before 2027-01-02. The pages around the games, the scripts and the editor come from the repository at each run, and need no new build. **A build from before the event demo has no `pages.json`,** and the page then says nothing of the demo.
 
-**GitHub builds it,** with the workflow [games.yml](../.github/workflows/games.yml):
+**GitHub builds it** when the C# of the games or of the engine changed, or Unity itself: the workflow [games.yml](../.github/workflows/games.yml), which *page* calls.
 
 1. Once: *Settings > Environments*, make one with the name `unity`, and let only `main` use it. It needs three secrets of one Unity account, all of the same: `UNITY_LICENSE`, the text of the file `Unity_lic.ulf`, which is in `/Library/Application Support/Unity` on a Mac, `UNITY_EMAIL` and `UNITY_PASSWORD`. A free Personal licence will do. An account that logs in with Google or Apple needs a password of its own first.
-2. *Actions > games > Run workflow*, on `main`, when `check` is green there. It takes some 12 minutes. At its end the new file lies in the release, and the page of the run has the line for `tools/page/games.sum`.
-3. Commit that line and push it. The workflow *page* takes no other file, and it plays the build before it publishes.
+2. Nothing more. *Actions > games > Run workflow* builds it by hand.
 
 **Or on a computer with Unity** and its WebGL module: [this list](../unity/MAC.md#the-build-for-the-demo-page), which also says what to look at in the editor and on phones. Then:
 
 1. Zip what is inside of the folder, with `index.html` and `pages.json` at the top: `cd ~/demo-page/web && zip -qr -X ../games.zip .`
 2. **Look that no folder of yours is in it.** Unity writes the path of its own into the build, 16 times in messages of its C++, and `DemoBuild.cs` takes it out. `strings` and `grep` over the unpacked files find no `/Applications/Unity`.
-3. Give it its name: `name="games-$(date +%F)-$(sha256sum games.zip | cut -c1-8).zip" && mv games.zip "$name"`, on a Mac with `shasum -a 256`.
-4. `gh release upload demo-build "$name"`. Never overwrite a file that is there. A release that is gone: `gh release create demo-build --prerelease --latest=false --title "Build of the demo page" --notes "The games of the demo page, built by Unity. No version of PocketWasm." "$name"`.
-5. `sha256sum "$name" > tools/page/games.sum`, commit it and push.
+3. Give it its name: `mv games.zip games-KEY.zip`, with the key that `.github/made.sh key games` says for the commit that it was built from, on Linux, or the page of a run under *plan*.
+4. `gh release upload demo-build games-KEY.zip`. Never overwrite a file that is there. A release that is gone: `gh release create demo-build --prerelease --latest=false --title "Build of the demo page" --notes "The games of the demo page, built by Unity. No version of PocketWasm." games-KEY.zip`.
+5. Start the workflow *page*.
 
 ## The button for a server
 
@@ -47,7 +54,7 @@ The page links to [games](../unity/script-games.md) and to [an event demo](../to
 
 | You want | |
 |---|---|
-| the page of before | revert the commit on `main`, wait for `check`, run the workflow again. It takes the games of that commit. *Re-run all jobs* on an older run of `page` also builds its commit anew, for as long as GitHub offers it |
+| the page of before | revert the commit on `main`: the page before comes by itself, with the games of that commit. *Re-run all jobs* on an older run of `page` also builds its commit anew, for as long as GitHub offers it |
 | no page | *Settings > Pages*, the menu with three dots beside the address, *Unpublish site*. The next run of the workflow publishes again |
 | no page, and none by mistake | after that, *Actions > page*, the menu with three dots, *Disable workflow* |
 

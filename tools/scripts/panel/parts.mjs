@@ -20,7 +20,9 @@ export const typescript = {
   } }),
 }
 
-/** Builds the project for the browser into out/_framework and gives the packages of .NET that are in it. */
+const those = (folder) => fs.readdirSync(folder).filter(f => /^(licen[cs]e|third-?party-?notice)/i.test(f)).sort().map(f => text(folder, f))
+
+/** Builds the project for the browser into out/_framework, and gives [name, licence...] for each package of .NET that is in it. */
 export function engine(project, out, aot) {
   // A folder of its own for each build: one that compiles ahead takes the code out of the files that the next one would find.
   const made = fs.mkdtempSync(path.join(fs.realpathSync(process.env.TMPDIR ?? '/tmp'), 'panel-'))
@@ -30,14 +32,14 @@ export function engine(project, out, aot) {
   // Asked while the folder of the build stands: a fresh copy of the repository has no other one that knows the packages.
   const { Items } = JSON.parse(execFileSync('dotnet', ['msbuild', project, '-nologo', '-p:Configuration=Release', `-p:ArtifactsPath=${path.join(made, 'work')}`, '-t:ResolveFrameworkReferences', '-getItem:ResolvedRuntimePack'], { encoding: 'utf8' }))
   fs.rmSync(made, { recursive: true })
-  return Items.ResolvedRuntimePack
+  return Items.ResolvedRuntimePack.map(pack => [`.NET, ${pack.NuGetPackageId} ${pack.NuGetPackageVersion}`, ...those(pack.PackageDirectory)])
 }
 
-/** Whoever puts a folder on a public page passes on the code of others: their licences go with it. metafile: that of esbuild. more: [name, text...] for each part that neither knows. */
+/** Whoever puts a folder on a public page passes on the code of others: their licences go with it. metafile: that of esbuild. packs: what engine() gave. more: [name, text...] for each part that neither knows. */
 export function licences(what, metafile, packs, more = []) {
-  const all = [['pocketwasm', text(root, 'LICENSE'), text(root, 'THIRD-PARTY-NOTICES.md')], ...more], those = (folder) => fs.readdirSync(folder).filter(f => /^(licen[cs]e|third-?party-?notice)/i.test(f)).sort().map(f => text(folder, f))
+  const all = [['pocketwasm', text(root, 'LICENSE'), text(root, 'THIRD-PARTY-NOTICES.md')], ...more]
   for (const folder of [...new Set(Object.keys(metafile.inputs).map(f => /^(.*node_modules\/(?:@[^/]+\/)?[^/]+)\//.exec(path.resolve(f).split(path.sep).join('/'))?.[1]).filter(Boolean))].sort()) { const { name, version } = JSON.parse(text(folder, 'package.json')); if (!all.some(l => l[0] === name + ' ' + version)) all.push([name + ' ' + version, ...those(folder)]) }
-  for (const pack of packs) all.push([`.NET, ${pack.NuGetPackageId} ${pack.NuGetPackageVersion}`, ...those(pack.PackageDirectory)])
+  all.push(...packs)
   const none = all.filter(l => l.length < 2).map(l => l[0])
   if (none.length) throw new Error(`no licence found for ${none.join(', ')}`)
   return `This ${what} holds code of others, and each part keeps its licence.\n\n` + all.map(l => l[0]).join('\n') + '\n' + all.map(([name, ...texts]) => `\n${'='.repeat(80)}\n${name}\n\n${texts.join('\n\n').trim()}\n`).join('')

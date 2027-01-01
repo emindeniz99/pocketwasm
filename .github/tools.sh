@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # tools.sh [long | browser]: what the tests need beside the tools of mise.toml, on GitHub's Ubuntu 24.04. long: also strace, Mono and a browser. browser: that alone.
 set -euo pipefail
-browser() { npm install --prefix "$RUNNER_TEMP" --no-save --no-package-lock --ignore-scripts playwright@1.66.1; "$RUNNER_TEMP/node_modules/.bin/playwright" install --with-deps --only-shell chromium; echo "NODE_PATH=$RUNNER_TEMP/node_modules" >> "$GITHUB_ENV"; }
+# GitHub's computer has Chrome, and with it all that the browser of Playwright needs of Ubuntu. To install those packages again took 18 seconds, and once three minutes.
+browser() { npm install --prefix "$RUNNER_TEMP" --no-save --no-package-lock --ignore-scripts playwright@1.66.1; "$RUNNER_TEMP/node_modules/.bin/playwright" install --only-shell chromium; echo "NODE_PATH=$RUNNER_TEMP/node_modules" >> "$GITHUB_ENV"; }
 [ "${1:-}" != browser ] || { browser; exit; }
 long=(); [ "${1:-}" != long ] || long=(strace mono-runtime libmono-cil-dev)
 sudo apt-get update -q; sudo apt-get install -y -q --no-install-recommends clang-18 lld-18 llvm-18 ${long[@]+"${long[@]}"}

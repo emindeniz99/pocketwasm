@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--under NAME] [--aot]: makes the page on which visitors try PocketWasm, a folder of plain files for any web server, with the event panel in it. FOLDER of --game is a WebGL build with an index.html; without it the page has no link to one. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
+// build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--under NAME] [--panel FOLDER] [--engine FOLDER] [--aot]: makes the page on which visitors try PocketWasm, a folder of plain files for any web server, with the event panel in it. FOLDER of --game is a WebGL build with an index.html; without it the page has no link to one. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
 // --under play: the page lies in the folder play and not at the top, where a site has a front page of its own. site/build.mjs does that.
 // A build that has the file pages.json with "events" in it, which tools/page/unity writes, has the sample Event demo too, and gets a second page, in the folder events, for the same files of Unity.
+// --panel and --engine: what ../scripts/panel/build.mjs and engine.mjs made already. Both are slow, and the workflow page.yml takes them from an earlier run when nothing in them changed.
 // Needs `pnpm install --frozen-lockfile` here, in ../scripts and in ../scripts/panel, and the SDK of .NET 10. --aot, for both engines: ../scripts/README.md says what it brings and needs.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -13,10 +15,11 @@ import { engine, licences, typescript } from '../scripts/panel/parts.mjs'
 import { apps, events, fill, games, look, names, panel as panelPage, sample, withEditor, write } from './template.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../..'), panel = path.join(here, '../scripts/panel')
-const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, under: { type: 'string', default: '' }, aot: { type: 'boolean' } } })
+const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, under: { type: 'string', default: '' }, panel: { type: 'string' }, engine: { type: 'string' }, aot: { type: 'boolean' } } })
 const out = path.resolve(values.output), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
 if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
 for (const [folder, name] of [['tools/page', 'monaco-editor'], ['tools/scripts/panel', 'esbuild'], ['tools/scripts', 'typescript']]) if (!fs.existsSync(path.join(root, folder, 'node_modules', name))) stop(`run pnpm --dir ${folder} install --frozen-lockfile first`)
+for (const [name, file] of [['panel', 'kit.json'], ['engine', 'licences.json']]) if (values[name] && !fs.existsSync(path.join(values[name], file))) stop(`${values[name]} has no ${file}, so it is no ${name}`)
 if (values.game && !fs.existsSync(path.join(values.game, 'index.html'))) stop(`${values.game} has no index.html`)
 // http only for a try on this computer.
 if (values.server && !/^(https:\/\/[a-z0-9.-]+|http:\/\/127\.0\.0\.1:\d+)$/.test(values.server)) stop(`--server is an address such as https://pocketwasm.NAME.workers.dev, with nothing behind it, and not ${values.server}`)
@@ -25,7 +28,10 @@ const page = values.under && values.under + '/', up = page && '../'
 const { build } = await import(path.join(panel, 'node_modules/esbuild/lib/main.js'))
 fs.mkdirSync(path.join(out, 'engines'), { recursive: true })
 
-execFileSync('node', [path.join(panel, 'build.mjs'), '-o', path.join(out, 'panel'), ...values.aot ? ['--aot'] : []], { stdio: ['ignore', 'ignore', 'inherit'] })
+// Beside all that follows: it has an engine of its own, and each of the two takes more than a minute with --aot.
+let beside = null, ended = [0]
+if (values.panel) fs.cpSync(path.resolve(values.panel), path.join(out, 'panel'), { recursive: true })
+else { beside = spawn('node', [path.join(panel, 'build.mjs'), '-o', path.join(out, 'panel'), ...values.aot ? ['--aot'] : []], { stdio: ['ignore', 'ignore', 'inherit'] }); ended = once(beside, 'exit'); process.on('exit', () => beside.kill()) }
 // The folder editor is whole by itself: whoever has another build of the games puts it beside that. page.js and games.js take writer.js from there, which loads the rest when somebody needs it.
 const inputs = {}, at = (f) => path.join(here, 'page', f), bundle = async (folder, files) => Object.assign(inputs, (await build({
   entryPoints: files, outdir: path.join(out, folder), external: ['./writer.js', './editor/writer.js'], nodePaths: ['.', panel].map(p => path.resolve(here, p, 'node_modules')), alias: typescript.alias, plugins: [typescript.plugin('esnext')], loader: { '.d.ts': 'text', '.d.lua': 'text', '.ttf': 'file' },
@@ -59,13 +65,15 @@ if (values.game) {
     if (hasEvents) { fs.mkdirSync(path.join(out, 'events/game'), { recursive: true }); fs.writeFileSync(path.join(out, 'events/index.html'), events(given, { page })); fs.writeFileSync(path.join(out, 'events/game/index.html'), events(given, { alone: true })) }
   } else console.error(`${values.game} is no build with the page of the sample Script games, so its page stays as it is`)
 }
-try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', { inputs }, engine(path.join(here, 'engine'), out, values.aot), [['the script engines', text(engines, 'LICENSES.md')], ['the letters, in look/fonts', text(root, 'site/public/look/fonts/LICENSES.txt')], ['codicon.ttf, the icons in Monaco', 'By Microsoft, https://github.com/microsoft/vscode-codicons. Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode']])) }
+const program = () => { if (!values.engine) return engine(path.join(here, 'engine'), out, values.aot); fs.cpSync(path.resolve(values.engine, '_framework'), path.join(out, '_framework'), { recursive: true }); return JSON.parse(text(values.engine, 'licences.json')) }
+try { fs.writeFileSync(path.join(out, 'licences.txt'), licences('page', { inputs }, program(), [['the script engines', text(engines, 'LICENSES.md')], ['the letters, in look/fonts', text(root, 'site/public/look/fonts/LICENSES.txt')], ['codicon.ttf, the icons in Monaco', 'By Microsoft, https://github.com/microsoft/vscode-codicons. Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/legalcode']])) }
 catch (e) { stop(e.message) }
 
 const examples = fs.readdirSync(path.join(here, 'examples')).sort().map(f => { const all = text(here, 'examples', f).trimEnd(); return { language: path.extname(f).slice(1), title: all.split('\n')[0].replace(/^(\/\/|--) /, ''), text: all } })
 const offered = text(here, 'engine/Game.cs')
 fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ steps: 20, examples, offered: offered.slice(offered.indexOf('[Guest')), games: !!values.game, events: hasEvents }))
 
+{ const [code] = await ended; if (code) stop('the panel was not built') }
 // The same files zipped are for servers that look for them. Pages of GitHub zips by itself.
 for (const f of fs.readdirSync(out, { recursive: true })) if (/\.(br|gz)$/.test(f) && !f.startsWith('game')) fs.rmSync(path.join(out, f))
 // What a first visit loads until the first script can run, as a server sends it that zips.

@@ -1,4 +1,10 @@
-# The website: the front page, the guides and the pages to try PocketWasm. Each push to main that changes something of it makes it from that commit, tries all of it in a browser, and puts it on GitHub Pages in the place of the one before. It does not wait for check.yml, which tries the engine: what is online has to work in a browser, and the tests here play it there.
+# The website: the front page, the guides, the pages to try PocketWasm, and the games that Unity builds. Each push to main that changes something of it goes through all of this by itself:
+#   plan      a key for each slow part, made of the files in it, and whether an earlier run built that one
+#   games     Unity builds the games, and parts: the engine and the event panel for the browser. Each only when its key is new, and all at the same time
+#   website   puts all of it together
+#   test      plays it in four browsers at the same time
+#   publish   puts it on GitHub Pages in the place of the one before
+# It does not wait for check.yml, which tries the engine: what is online has to work in a browser, and the tests here play it there.
 # By hand too: Actions > page > Run workflow. docs/publish-page.md says what to switch on first, and how to go back.
 name: page
 
@@ -23,6 +29,8 @@ on:
       - '!tools/release/**'
       - '!.github/**'
       - .github/workflows/page.yml
+      - .github/workflows/games.yml
+      - .github/made.sh
       - .github/tools.sh
 
 permissions: {}
@@ -32,13 +40,69 @@ concurrency:
   group: page
 
 jobs:
-  build:
-    name: build
+  plan:
+    name: plan
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 5
+    permissions:
+      actions: read # which run made a part
+      contents: read
+    outputs:
+      games: ${{ steps.plan.outputs.games }}
+      parts: ${{ steps.plan.outputs.parts }}
+      build-games: ${{ steps.plan.outputs.build-games }}
+      panel: ${{ steps.plan.outputs.panel }}
+      panel-run: ${{ steps.plan.outputs.panel-run }}
+      engine: ${{ steps.plan.outputs.engine }}
+      engine-run: ${{ steps.plan.outputs.engine-run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.18
+          install_args: node
+          cache: false
+      - run: .github/made.sh -test
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          games="$(.github/made.sh key games)"; there="$(.github/made.sh find games "$games")"
+          echo "games=$games" >> "$GITHUB_OUTPUT"; [ -n "$there" ] || echo "build-games=yes" >> "$GITHUB_OUTPUT"
+          echo "- games $games: ${there:-Unity builds them}" >> "$GITHUB_STEP_SUMMARY"
+          parts=()
+          for part in panel engine; do
+            key="$(.github/made.sh key "$part")"; run="$(.github/made.sh find "$part" "$key")"
+            printf '%s=%s\n%s-run=%s\n' "$part" "$key" "$part" "${run:-$GITHUB_RUN_ID}" >> "$GITHUB_OUTPUT"
+            [ -n "$run" ] || parts+=("\"$part\"")
+            echo "- $part $key: ${run:-built anew}" >> "$GITHUB_STEP_SUMMARY"
+          done
+          echo "parts=[$(IFS=,; echo "${parts[*]}")]" >> "$GITHUB_OUTPUT"
+
+  games:
+    needs: plan
+    if: needs.plan.outputs.build-games == 'yes'
+    permissions:
+      contents: write # a file of the release demo-build
+    uses: ./.github/workflows/games.yml # zizmor: ignore[self-repository]
+
+  parts:
+    name: ${{ matrix.part }}
+    needs: plan
+    if: needs.plan.outputs.parts != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
     permissions:
       contents: read
+    strategy:
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      PART: ${{ matrix.part }}
+      KEY: ${{ matrix.part == 'panel' && needs.plan.outputs.panel || needs.plan.outputs.engine }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,25 +113,61 @@ jobs:
           version: 2026.12.18
           install_args: node dotnet pnpm
           cache: false
-      - name: Tools
-        run: |
-          .github/tools.sh
-          dotnet workload install wasm-tools --version "$(dotnet --version)"
-          pnpm --dir tools/scripts install --frozen-lockfile
-          pnpm --dir tools/scripts/panel install --frozen-lockfile
-          pnpm --dir tools/page install --frozen-lockfile
-          pnpm --dir site install --frozen-lockfile
-      # The games made of scripts, which Unity built with the workflow games. Each build is a file of its own in the release demo-build and not in git; games.sum says which one this commit takes.
+      - run: |
+          [ "$(.github/made.sh key "$PART")" = "$KEY" ]; .github/made.sh only "$PART"
+          .github/tools.sh; dotnet workload install wasm-tools --version "$(dotnet --version)"
+          if [ "$PART" = panel ]; then
+            pnpm --dir tools/scripts install --frozen-lockfile; pnpm --dir tools/scripts/panel install --frozen-lockfile
+            node tools/scripts/panel/build.mjs -o "$RUNNER_TEMP/part" --aot
+          else node tools/page/engine.mjs -o "$RUNNER_TEMP/part" --aot; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ matrix.part }}-${{ env.KEY }}
+          path: ${{ runner.temp }}/part
+          if-no-files-found: error
+          retention-days: 90
+
+  website:
+    name: website
+    needs: [plan, games, parts]
+    if: ${{ !failure() && !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read # the parts of an earlier run
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+        with:
+          version: 2026.12.18
+          install_args: node dotnet pnpm
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: panel-${{ needs.plan.outputs.panel }}
+          path: ${{ runner.temp }}/panel
+          run-id: ${{ needs.plan.outputs.panel-run }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: engine-${{ needs.plan.outputs.engine }}
+          path: ${{ runner.temp }}/engine
+          run-id: ${{ needs.plan.outputs.engine-run }}
+          github-token: ${{ github.token }}
       - name: Games
         env:
           GH_TOKEN: ${{ github.token }}
+          FILE: games-${{ needs.plan.outputs.games }}.zip
         run: |
-          file="$(awk '{ print $2 }' tools/page/games.sum)"
-          gh release download demo-build --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP"
-          (cd "$RUNNER_TEMP" && sha256sum -c "$GITHUB_WORKSPACE/tools/page/games.sum")
-          unzip -q "$RUNNER_TEMP/$file" -d "$RUNNER_TEMP/games"
+          gh release download demo-build --repo "$GITHUB_REPOSITORY" --pattern "$FILE" --dir "$RUNNER_TEMP"
+          unzip -q "$RUNNER_TEMP/$FILE" -d "$RUNNER_TEMP/games"
+      - name: Packages
+        run: for one in tools/scripts tools/scripts/panel tools/page site; do pnpm --dir "$one" install --frozen-lockfile; done
       # SERVER is a variable of the repository, and there only when the Worker is online: docs/publish-server.md.
-      - run: node site/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games" ${SERVER:+--server "$SERVER"}
+      - run: node site/build.mjs -o "$RUNNER_TEMP/page" --panel "$RUNNER_TEMP/panel" --engine "$RUNNER_TEMP/engine" --game "$RUNNER_TEMP/games" ${SERVER:+--server "$SERVER"}
         env:
           SERVER: ${{ vars.SERVER }}
       - run: node site/links.mjs "$RUNNER_TEMP/page"
@@ -78,7 +178,9 @@ jobs:
   # All at the same time, each on a computer of its own. They get the finished folder and can change nothing of it.
   test:
     name: ${{ matrix.name }}
-    needs: build
+    needs: website
+    # A part that was there already is a job that did not run, and without this line nothing behind it would run.
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -87,7 +189,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: the website, run: node site/test.mjs "$PAGE" }
+          - { name: all pages, run: HALF=1 node site/test.mjs "$PAGE" }
+          - { name: what one can do on them, run: HALF=2 node site/test.mjs "$PAGE" }
           - { name: the games and the engine, run: node tools/page/test.mjs "$PAGE" }
           - { name: the event demo, run: node tools/page/test-events.mjs "$PAGE" }
           - { name: the page of the sample, run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template" }
@@ -117,6 +220,7 @@ jobs:
   publish:
     name: publish
     needs: test
+    if: ${{ !failure() && !cancelled() && needs.test.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
