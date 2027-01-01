@@ -16,6 +16,8 @@ For the maintainer. [The demo page](publish-page.md) can run a script a second t
 
 **On the paid plan a stranger can cost you something.** All visitors together may ask 1,000 times a minute in each place of Cloudflare, `EVERYBODY` in [wrangler.jsonc](../samples/server/worker/wrangler.jsonc). Somebody who does that all day in one place, with the worst scripts there are, costs some 0.70 dollars a day with 500,000 steps, some 1.50 with 5 million, and some 5 with 20 million, once the 5 dollars of the month are used up. In ten places it is ten times as much.
 
+**He can also use up the 1,000 for everybody else.** One visitor may ask 120 times a minute, and somebody with IPv6 counts as one with his whole net of 2^64 addresses. Nine such visitors are enough, and who rents a server often gets 65,536 nets. Then the button of the page says *wait a minute*. It costs no more than above, and nobody sees anything of others.
+
 **Cloudflare's [spending limit](https://developers.cloudflare.com/workers/platform/spend-management/) stops all Workers of the account,** and it is not exact. So set it only in an account that has nothing else in it. Where your site lives in the same account, take a [budget alert](https://developers.cloudflare.com/billing/manage/budget-alerts/) in its place: *Manage Account > Billing > Billable Usage > Create budget alert*. It sends one mail when the costs of the month go over an amount, and stops nothing.
 
 ## Once
@@ -36,17 +38,22 @@ For the maintainer. [The demo page](publish-page.md) can run a script a second t
 **From a computer where `wrangler` is logged in,** without a token, also a Mac. Run the workflow with the tick *Publish it* taken away, and then, in the repository at the same commit:
 
 ```sh
-gh run download RUN -n engine -D samples/server/worker
-(cd samples/server/worker && shasum -a 256 -c ../../../tools/server/engine.sum)
+new="$(mktemp -d)"; gh run download RUN -n engine -D "$new"
+(cd "$new" && shasum -a 256 -c "$OLDPWD/tools/server/engine.sum") && cp "$new/engine.wasm" samples/server/worker/
 pnpm --dir samples/server/worker install --frozen-lockfile
-pnpm --dir samples/server/worker exec wrangler deploy
+printf '{"SECRET":"%s"}' "$(openssl rand -hex 8)" > "$new/secret.json"
+pnpm --dir samples/server/worker exec wrangler deploy --secrets-file "$new/secret.json"
 ```
+
+The file comes into a folder of its own, and only `engine.wasm` of it goes on, when it is the one of `engine.sum`. [What the secret is for](../samples/server/worker/README.md#anybody-can-ask-a-public-address).
 
 **From a terminal with a token** in place of the workflow, on Linux:
 
 ```sh
-CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... tools/server/publish.sh
+CLOUDFLARE_ACCOUNT_ID=... tools/server/publish.sh
 ```
+
+It asks for the token when all is built and played.
 
 `tools/server/publish.sh try` does all but the last step and needs no token.
 

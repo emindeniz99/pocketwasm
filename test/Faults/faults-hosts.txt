@@ -82,8 +82,13 @@ signatures/StandardSignature.cs
 
 signatures: the name is not compared
 signatures/StandardSignature.cs
-< Text(file, ref at, sectionEnd) == name
-> Text(file, ref at, sectionEnd) != null
+< signedName == name
+> signedName != ""
+
+signatures: the first of two names counts
+signatures/StandardSignature.cs
+< Check(signedName == null, "the module has two names");
+> if (signedName != null) break;
 
 http: a server of the list with something behind it
 PocketWasm/WasiHttp.cs

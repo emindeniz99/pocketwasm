@@ -16,7 +16,8 @@ const texts = await games(), stand = fs.mkdtempSync(path.join(fs.realpathSync(os
 process.on('exit', () => fs.rmSync(stand, { recursive: true }))
 page_('game', { 'arena.js': '// older' }, page => withEditor(page, texts))
 page_('own', { 'shop.lua': 'local gold = 1\n' }, page => page.replace('</head>', () => /```html\n(<link[^]*?)```/.exec(fs.readFileSync(new URL('../../unity/script-games.md', import.meta.url), 'utf8'))[1] + '</head>'))
-const kit = JSON.parse(fs.readFileSync(path.join(root, 'kit.json'), 'utf8'))
+// The page is the first one of the folder, or lies in play/ below another: build.mjs --under.
+const kit = JSON.parse(fs.readFileSync(path.join(root, 'kit.json'), 'utf8')), under = fs.existsSync(path.join(root, 'play/index.html')) ? 'play/' : ''
 // Under a folder, as on a page of a project on GitHub: page is FOLDER, and game-page the same with those games.
 const server = http.createServer((q, r) => {
   const [, first, rest] = /^\/(page|game-page|own)\/([^?]*)/.exec(decodeURIComponent(q.url)) ?? [], name = path.normalize('/' + (!rest || rest.endsWith('/') ? (rest ?? '') + 'index.html' : rest))
@@ -25,7 +26,7 @@ const server = http.createServer((q, r) => {
   r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(first === 'game-page' && name === '/kit.json' ? JSON.stringify({ ...kit, games: true, events: true }) : fs.readFileSync(file))
 })
 await new Promise(yes => server.listen(0, '127.0.0.1', yes))
-const site = `http://127.0.0.1:${server.address().port}/`, home = site + 'page/', browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {}), outside = [], errors = []
+const site = `http://127.0.0.1:${server.address().port}/`, home = site + 'page/', start = home + under, browser = await engine.launch(kind === 'chromium' ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] } : {}), outside = [], errors = []
 const visit = async (address, options = {}) => {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, ...options }), page = await context.newPage()
   context.on('request', r => { if (!r.url().startsWith(site) && !/^(blob|data):/.test(r.url())) outside.push(r.url()) })
@@ -39,7 +40,7 @@ const run = async (page) => { await page.click('#run'); return ended(page) }
 const write = (page, text) => page.fill('#script .cm-content', text), written = (page) => page.evaluate(() => [...document.querySelectorAll('#script .cm-line')].map(l => l.textContent).join('\n'))
 const marked = (page) => page.evaluate(() => [...document.querySelectorAll('#script .cm-line')].flatMap((l, i) => l.querySelector('.cm-lintRange-error') ? [i + 1] : []))
 
-const t0 = performance.now(), page = await visit(home), first = await run(page)
+const t0 = performance.now(), page = await visit(start), first = await run(page)
 console.log(`the first result after ${Math.round(performance.now() - t0)} ms, from an empty cache and a server on this machine, with a load of ${os.loadavg()[0].toFixed(1)} on ${os.cpus().length} cores`)
 is('the first example runs before anybody waits for the engine', first.includes('Ada has level 7') && /result\s+50\n/.test(first) && /cost\s+\d+ steps, \d+ KB of memory/.test(first), first)
 is('no link to games that are not there', kit.games || await page.locator('#to-games').count() === 0, 'a link'); is('nor to the event demo', kit.events || !await page.isVisible('#to-events'), 'a link')
@@ -78,18 +79,18 @@ await write(page, 'typeof fetch + typeof document + typeof process'); is('a scri
 
 // An address that holds a script.
 const shared = '// ğüş 😀 +/=\nconsole.log("shared")\n'.repeat(40) + 'game.gold'
-await write(page, shared); await page.click('#share'); await page.waitForFunction(() => document.getElementById('shared').textContent); const address = page.url(); is('the address has the script', address.startsWith(home + '#js=') && address.length < 200, address)
+await write(page, shared); await page.click('#share'); await page.waitForFunction(() => document.getElementById('shared').textContent); const address = page.url(); is('the address has the script', address.startsWith(start + '#js=') && address.length < 200, address)
 {
   const other = await visit(address); await other.waitForFunction(() => document.getElementById('shared').textContent.startsWith('Somebody'))
   is('a shared address opens the same script, and does not run it', await other.innerText('#said') === '' && await other.evaluate(() => document.querySelector('#examples [aria-pressed=true]') === null), await other.innerText('#said'))
   const got = await run(other); is('and it runs', got.split('shared').length === 41 && /result\s+120\n/.test(got), got)
   await other.click('#share'); await other.waitForFunction(() => /address/.test(document.getElementById('shared').textContent)); is('all of it is the same', other.url() === address, other.url())
-  for (const bad of ['#js=AAAA', '#lua=%%%', address.slice(home.length, -9)]) { await other.evaluate(h => { document.getElementById('shared').textContent = ''; location.hash = h }, bad); await other.waitForFunction(() => document.getElementById('shared').textContent); is(`a broken address, ${bad.slice(0, 12)}`, (await other.innerText('#shared')).includes('broken'), await other.innerText('#shared')) }
+  for (const bad of ['#js=AAAA', '#lua=%%%', address.slice(start.length, -9)]) { await other.evaluate(h => { document.getElementById('shared').textContent = ''; location.hash = h }, bad); await other.waitForFunction(() => document.getElementById('shared').textContent); is(`a broken address, ${bad.slice(0, 12)}`, (await other.innerText('#shared')).includes('broken'), await other.innerText('#shared')) }
   await other.context().close()
 }
 { // 50 MB of blanks in a short address.
   const bomb = await page.evaluate(async () => { const b = new Uint8Array(await new Response(new Blob([new Uint8Array(5e7)]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer()); let s = ''; for (const x of b) s += String.fromCharCode(x); return '#js=' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') })
-  const other = await visit(home + bomb); await other.waitForFunction(() => document.getElementById('shared').textContent); is('a text without end in an address', (await other.innerText('#shared')).includes('broken'), await other.innerText('#shared')); await other.context().close()
+  const other = await visit(start + bomb); await other.waitForFunction(() => document.getElementById('shared').textContent); is('a text without end in an address', (await other.innerText('#shared')).includes('broken'), await other.innerText('#shared')); await other.context().close()
 }
 
 // The same editor as beside the games, with what this game has.
@@ -118,12 +119,12 @@ await page.click('#to-write'); await drop('#script .cm-content', 'mine.lua', Buf
 await page.click('text="Events for a game"'); await page.waitForFunction(() => document.documentElement.dataset.ready === 'yes', null, { timeout: 60000 }); is('the panel', page.url() === home + 'panel/index.html' && await page.innerText('h1') === 'Events', page.url())
 
 { // With games beside it.
-  const with_ = await visit(site + 'game-page/'); is('the way to the event demo', await with_.getAttribute('#to-events:not([hidden]) a', 'href') === 'events/index.html', 'no link'); await with_.click('#to-games'); await with_.waitForURL('**/game/index.html'); await with_.waitForSelector('#tabs [role=tab]'); is('the games', await with_.title() === 'Games', with_.url()); await with_.context().close()
+  const with_ = await visit(site + 'game-page/' + under); is('the way to the event demo', await with_.getAttribute('#to-events:not([hidden]) a', 'href') === (under && '../') + 'events/index.html', 'no link'); await with_.click('#to-games'); await with_.waitForURL('**/game/index.html'); await with_.waitForSelector('#tabs [role=tab]'); is('the games', await with_.title() === 'Games', with_.url()); await with_.context().close()
 }
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, ...kind === 'firefox' ? {} : { isMobile: true } }
 {
-  const small = await visit(home, phone); await small.tap('#examples >> text="Different players"'); await small.tap('#run'); await ended(small)
+  const small = await visit(start, phone); await small.tap('#examples >> text="Different players"'); await small.tap('#run'); await ended(small)
   is('a phone: the end of a run is in sight', await small.evaluate(() => { const r = document.getElementById('said').getBoundingClientRect(); return r.top >= 0 && r.top < innerHeight - 60 }), 'below the screen')
   for (const tab of ['write', 'plugin']) {
     await small.tap('#to-' + tab); if (tab === 'plugin') { await small.tap('#small'); await small.waitForSelector('#inside:not([hidden])') }
@@ -243,7 +244,7 @@ if (kit.games) await play('the games from Unity', home + 'game/index.html', true
   is('a build of somebody else keeps its scripts, and has the editor', await page.locator('#tabs').innerText() === 'shop.lua' && (await page.evaluate(() => scriptPage.read())) === 'local gold = 1\nstage.', await page.evaluate(() => scriptPage.read())); await page.context().close()
 }
 for (const editor of kind === 'firefox' ? [] : ['plain', 'monaco']) { // The keyboard of a phone lies over the page, and only visualViewport hears of it. There is none here, so the test takes its place.
-  const page = await visit(site + 'game-page/', { ...phone, viewport: { width: 390, height: 664 } }), left = 374
+  const page = await visit(site + 'game-page/' + under, { ...phone, viewport: { width: 390, height: 664 } }), left = 374
   await page.context().addInitScript(() => { let hidden = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight - hidden }, get pageTop() { return scrollY }, get pageLeft() { return scrollX }, offsetTop: 0, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (height) => { hidden = height; v.dispatchEvent(new Event('resize')) } })
   await page.goto(site + 'game-page/game/index.html'); await page.waitForSelector('#tabs [role=tab]'); if (editor === 'monaco') { await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line') }
   await behind(page, 'function nextWave'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(300); await type(page, 'stage.'); await page.waitForSelector(inside[editor].words); await page.waitForTimeout(500)
@@ -254,9 +255,9 @@ for (const editor of kind === 'firefox' ? [] : ['plain', 'monaco']) { // The key
   await page.evaluate(() => { document.activeElement.blur(); keyboard(0) }); is(`${editor}: and without it all is as before`, await page.evaluate(() => document.body.style.marginBottom + document.querySelector('.writer').style.maxHeight) === '', 'a margin'); await page.context().close()
 }
 if (kind !== 'firefox') { // Safari counts the scroll of the page in offsetTop too, while its keyboard is open. An iPad showed no words then.
-  const page = await visit(home, { ...phone, viewport: { width: 390, height: 664 } }), left = 374
+  const page = await visit(start, { ...phone, viewport: { width: 390, height: 664 } }), left = 374
   await page.context().addInitScript(() => { let hidden = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight - hidden }, get pageTop() { return scrollY }, pageLeft: 0, get offsetTop() { return hidden ? scrollY : 0 }, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); window.keyboard = (height) => { hidden = height; v.dispatchEvent(new Event('resize')) } })
-  await page.goto(home); await page.waitForSelector('.writer .cm-line'); await page.click('.cm-line >> nth=2'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(400)
+  await page.goto(start); await page.waitForSelector('.writer .cm-line'); await page.click('.cm-line >> nth=2'); await page.evaluate(h => keyboard(innerHeight - h), left); await page.waitForTimeout(400)
   const scrolled = await page.evaluate(() => scrollY); await page.keyboard.press('End'); await page.keyboard.type('\ngame.', { delay: 30 }); await page.waitForSelector('.cm-tooltip-autocomplete li'); await page.waitForTimeout(400)
   const at = await page.locator('.cm-line', { hasText: /^\s*game\.$/ }).first().boundingBox(), list = await page.locator('.cm-tooltip-autocomplete').boundingBox()
   is('a keyboard as in Safari: the page went down', scrolled > 0, scrolled)
@@ -264,10 +265,10 @@ if (kind !== 'firefox') { // Safari counts the scroll of the page in offsetTop t
   is('and so are the words', list && list.y >= 0 && list.y + list.height <= left + 1, JSON.stringify(list)); await page.context().close()
 }
 if (kind !== 'firefox') { // The page goes on a little when the list of Monaco is there already. An iPad showed it over the line that was written.
-  const page = await visit(home, { ...phone, viewport: { width: 390, height: 664 } }), { words } = inside.monaco
+  const page = await visit(start, { ...phone, viewport: { width: 390, height: 664 } }), { words } = inside.monaco
   // As Safari does: offsetTop has the scroll in it, and has it a moment late.
   await page.context().addInitScript(() => { let late = 0; const v = Object.defineProperties(new EventTarget(), Object.getOwnPropertyDescriptors({ get width() { return innerWidth }, get height() { return innerHeight }, get pageTop() { return scrollY }, pageLeft: 0, get offsetTop() { return window.isSafari ? late : 0 }, offsetLeft: 0, scale: 1 })); Object.defineProperty(window, 'visualViewport', { value: v }); addEventListener('scroll', () => setTimeout(() => { late = scrollY }, 50)) })
-  await page.goto(home); await page.waitForSelector('.writer .cm-line'); await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line')
+  await page.goto(start); await page.waitForSelector('.writer .cm-line'); await page.tap('.choice input'); await page.waitForSelector('.monaco-editor .view-line')
   await page.click('.view-line >> nth=2'); await page.keyboard.press('End'); await page.keyboard.type('\ngame.', { delay: 30 }); await page.waitForSelector(words); await page.waitForTimeout(400)
   const line = page.locator('.view-line', { hasText: /^\s*game\.$/ }).first(), apart = async () => { const at = await line.boundingBox(), list = await page.locator('.suggest-widget.visible').boundingBox(); return Math.round(list.y > at.y ? list.y - at.y - at.height : at.y - list.y - list.height) }
   const before = await apart(); await page.evaluate(() => scrollBy(0, 11)); await page.waitForTimeout(400); const after = await apart()
@@ -294,7 +295,7 @@ if (kind !== 'firefox') { // The page goes on a little when the list of Monaco i
 is('nothing asks another address', outside.length === 0, outside.join(' ')); is('no errors', errors.length === 0, errors.join('\n'))
 
 if (pictures) for (const colorScheme of ['light', 'dark']) for (const [device, options] of [['desktop', {}], ['phone', phone]]) {
-  fs.mkdirSync(pictures, { recursive: true }); const p = await visit(home, { ...options, colorScheme, deviceScaleFactor: 2 }), keep = async (name) => { await p.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0) }); await p.screenshot({ path: path.join(pictures, `${device}-${colorScheme}-${name}.png`), fullPage: true }) }
+  fs.mkdirSync(pictures, { recursive: true }); const p = await visit(start, { ...options, colorScheme, deviceScaleFactor: 2 }), keep = async (name) => { await p.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0) }); await p.screenshot({ path: path.join(pictures, `${device}-${colorScheme}-${name}.png`), fullPage: true }) }
   for (const [name, example] of [['class', 'A class of the game'], ['mistake', 'A mistake'], ['loop', 'An endless loop']]) { await p.click(`#examples >> text="${example}"`); await run(p); await keep(name) }
   await p.click('#to-plugin'); await p.click('#small'); await p.waitForSelector('#inside:not([hidden])'); await p.locator('#arguments input').fill('7'); await p.click('#call'); await ended(p, '#answered'); await keep('plugin'); await p.context().close()
 }

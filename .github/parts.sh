@@ -15,7 +15,7 @@ parts() {
       docs/browser.md | docs/languages.md | docs/lua.md | docs/repairs.md | docs/sql.md) all=1 ;;
       docs/*/*) all=1 ;;
       docs/*.md | unity/*.md | README.md | CONTRIBUTING.md | SECURITY.md) pages=1 ;;
-      test/Pages/* | test/ScriptGames/* | tools/page/* | tools/live/* | unity/Samples/ScriptGames/WebPage~/* | unity/Samples/ScriptGames/Resources/*.txt) pages=1 ;;
+      site/* | test/Pages/* | test/ScriptGames/* | tools/page/* | tools/live/* | unity/Samples/ScriptGames/WebPage~/* | unity/Samples/ScriptGames/Resources/*.txt) pages=1 ;;
       *) all=1 ;;
     esac
   done
@@ -32,7 +32,7 @@ if [ "${1:-}" = -test ]; then
   is "" docs/research/2026-12-31-one.md docs/research/README.md docs/research/one/board.jpg CHANGELOG.md docs/roadmap.md
   is "" ""
   is "pages," docs/use.md docs/research/2026-12-31-one.md
-  is "pages," unity/README.md; is "pages," tools/page/page/page.js; is "pages," 'unity/Samples/ScriptGames/WebPage~/style.css'
+  is "pages," site/guides.mjs; is "pages," unity/README.md; is "pages," tools/page/page/page.js; is "pages," 'unity/Samples/ScriptGames/WebPage~/style.css'
   is "$every" src/PocketWasm/Store.cs CHANGELOG.md; is "$every" docs/use.md src/PocketWasm/Store.cs
   is "$every" docs/research/one/run.sh; is "$every" docs/lua.md; is "$every" tools/scripts/docs/programmer.md; is "$every" plugins/files/README.md
   is "$every" .github/workflows/check.yml; is "$every" .github/parts.sh; is "$every" mise.lock; is "$every" unity/Samples/ScriptGames/Stage.cs

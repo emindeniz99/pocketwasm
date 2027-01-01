@@ -115,7 +115,7 @@ def main():
     folder = tempfile.mkdtemp(prefix="hosts.", dir=cache)
     extism = subprocess.run([project / "test/Extism/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.split()
     last = max(cache.glob("signatures.*/program"), key=lambda p: p.stat().st_mtime).parent
-    signed = [last / "one.public", last / "two.public", *(last / (one + ".wasm") for one in ("ours", "theirs", "split-signed", "both") if (last / (one + ".wasm")).exists())]
+    signed = [last / "one.public", last / "two.public", last / "two.wasm", *(last / (one + ".wasm") for one in ("ours", "again", "theirs", "split-signed", "both") if (last / (one + ".wasm")).exists())]
     http = Path(subprocess.run([project / "test/WasiHttp/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.split()[-1])
     more = subprocess.run([project / "test/WasiMore/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.split()
     todo = [one for one in faults() if wanted in one[0]]

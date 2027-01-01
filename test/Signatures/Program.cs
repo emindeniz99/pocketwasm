@@ -1,4 +1,4 @@
-// Files with signatures of the standard format: signatures PUBLIC OTHER SIGNED.wasm...: each SIGNED is a module "scores" of version 3 that is signed for the key PUBLIC, OTHER is another key; both as wasmsign2 writes them. Ends with 1 when something is wrong.
+// Files with signatures of the standard format: signatures PUBLIC OTHER TWO.wasm SIGNED.wasm...: TWO is signed right and has two names, shop in version 99 and scores in version 3; each SIGNED is a module "scores" of version 3 that is signed for the key PUBLIC, OTHER is another key; both as wasmsign2 writes them. Ends with 1 when something is wrong.
 using System;
 using System.IO;
 using System.Security.Cryptography;
@@ -51,7 +51,10 @@ static class Program
                     "SHA-256 of " + length + " bytes"
                 );
             }
-        for (int i = 2; i < a.Length; i++)
+        byte[] two = File.ReadAllBytes(a[2]);
+        Same(Ask(key, "shop", 99, two), "the module has two names", "two names, asked for the first");
+        Same(Ask(key, "scores", 3, two), "the module has two names", "two names, asked for the second");
+        for (int i = 3; i < a.Length; i++)
         {
             string of = Path.GetFileName(a[i]) + " ";
             byte[] file = File.ReadAllBytes(a[i]);
@@ -68,6 +71,7 @@ static class Program
             Same(Ask(key, "scores", 3, file), "good", of);
             Same(Ask(other, "scores", 3, file), "the signature is wrong", of + "with another key");
             Same(Ask(key, "score", 3, file), "the module is signed for another name", of + "with another name");
+            Same(Ask(key, "shop", 99, file), "the module is signed for another name", of + "with the name that it had");
             Same(Ask(key, "scores", 4, file), "the module is signed for version 3", of + "with another version");
             // Each change of one bit, and each shorter or longer file, is refused in the way that Loader knows.
             for (int round = 0; round < 2000; round++)

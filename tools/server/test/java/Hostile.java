@@ -174,6 +174,7 @@ class Hostile {
     is("the largest that it can", of(() -> engine.run(js("function f(x) { return x }").call("f", 1L << 53)).whole()).equals(1L << 53), "");
     for (Object one : new Object[] {Double.NaN, new Object(), 'c', Thread.currentThread()}) is("a value that no script can get", of(() -> engine.run(js("").call("f", one))) instanceof IllegalArgumentException, one);
     is("a game without the sign", of(() -> engine.run(js("1"), new Object())) instanceof IllegalArgumentException, "");
+    for (Script one : List.of(js("for (;;);").limits(300_000, 8), lua("error('no')"), js("undefined"), js("NaN"), js("true"), js("'540'"), lua("return {540}"))) is("nothing but a number is a number: " + of(() -> engine.json(one, null)), of(() -> engine.run(one).whole()) instanceof RuntimeException && of(() -> engine.run(one).number()) instanceof RuntimeException, "");
     is("half a number is no whole one", of(() -> engine.run(js("1.5")).whole()) instanceof ArithmeticException && of(() -> engine.run(js("'x'")).number()) instanceof ArithmeticException, "");
 
     // An exception of the game that is no Refusal is for the server, and no script sees it.

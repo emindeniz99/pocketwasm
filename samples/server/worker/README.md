@@ -6,6 +6,7 @@ A server of Cloudflare that runs a script or an event in PocketWasm and says wha
 |---|---|
 | `worker.mjs` | the Worker: what may be asked, the limits, an answer for each mistake |
 | `claim.mjs`, `rules.lua` | an example of a real server: did the player earn that? |
+| `visitor.mjs` | which addresses are one visitor |
 | `pocketwasm.mjs` | the engine for JavaScript: `run` a script, `play` an event. It also works in Node |
 | `engine.wasm` | PocketWasm in one file, 3.2 MB. It is not in git: [tools/server](../../../tools/server/README.md) builds it |
 | `wrangler.jsonc` | the name, the limits, and which page may ask |
@@ -79,7 +80,11 @@ The answer has `lines`: what the script asked the game and what it gave, the sam
 | a request or an answer without an end | 300,000 bytes in. Out at most 65,536 characters of what a script prints, as many of its result, and 1 MB for one value between script and engine |
 | to read what another visitor sent | each script gets a new store with new memory; nothing is kept or logged |
 | to ask from another web page | `PAGE`, the one page that may. A program that is no browser can say what it likes |
-| to ask all day | `ratelimits`: 120 requests a minute for one address, and 1,000 for all addresses together, in each place of Cloudflare |
+| to ask all day | `ratelimits`: 120 requests a minute for one address, and 1,000 for all addresses together, in each place of Cloudflare. With IPv6 the first half of the address counts, for a home has 2^64 of them |
+| arguments that take long to read | above 2,000 bytes each byte of the question costs 30 steps, before they are read |
+| names that all land in one place of a table | `SECRET`, 16 signs of 0 to 9 and a to f that you give with `wrangler secret put SECRET` or `wrangler deploy --secrets-file`, as [publish.sh](../../../tools/server/publish.sh) does. Without it a stranger can know the order of the tables. No answer depends on it |
+
+**What remains:** somebody with many nets of addresses can use up the 1,000 of all for everybody else. Put a login in front where that matters.
 
 **There is no login.** For your own server put one in front, and take out the general `POST /` when you only need your own rules.
 

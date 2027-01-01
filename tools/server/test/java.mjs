@@ -55,7 +55,7 @@ try {
       await new Promise((yes, no) => { server.stdout.once('data', yes); server.once('exit', code => no(new Error(`the example ended with ${code}`))) })
       for (const [ask, want] of [
         ['claim?level=12&kills=30&seconds=80&gold=540', '200 {"right":true,"gold":540}'], ['claim?level=12&kills=30&seconds=80&gold=5400', '200 {"right":false,"gold":540}'],
-        ['claim?level=12&kills=3000&seconds=80&gold=1', '422 rules.lua:5: so many are not in this level'], ['claim?level=x', '400 a number is missing'],
+        ['claim?level=12&kills=3000&seconds=80&gold=1', '422 rules.lua:5: so many are not in this level'], ['claim?level=x', '400 a number is missing'], ['claim?level=12&kills=30&seconds=80', '400 a number is missing'], ['claim?level=12&kills=0&seconds=80&gold=', '400 a number is missing'],
         ['buy?thing=potion', '200 {"gold":90}'], ['buy?thing=potion', '200 {"gold":90}'], ['buy?thing=horse', '422 shop.js:4:26: Error: not enough gold for horse'],
       ]) { const r = await fetch('http://127.0.0.1:8791/' + ask), got = `${r.status} ${await r.text()}`; is(`the example: ${ask}`, got === want, got) }
     } finally { server.kill() }

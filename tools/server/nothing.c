@@ -1,4 +1,4 @@
-// What the library of C asks of WASI, answered here: the module then wants nothing from outside but game.call. There are no files, no environment, and what is written goes nowhere. The clock goes a millisecond at each look, so a wait ends, and it is no time that a plugin can use. Random bytes are always the same: .NET takes them for its tables of texts.
+// What the library of C asks of WASI, answered here: the module then wants nothing from outside but game.call. There are no files, no environment, and what is written goes nowhere. The clock goes a millisecond at each look, so a wait ends, and it is no time that a plugin can use. Random bytes begin with what secret got: .NET takes them for its tables of texts, and who knows them can make texts that all land in one place of such a table. No answer depends on them.
 #include <stdint.h>
 #include <string.h>
 #include <wasi/api.h>
@@ -32,7 +32,20 @@ ANSWERS(poll_oneoff)(const __wasi_subscription_t *in, __wasi_event_t *out, int32
 }
 _Noreturn void __imported_wasi_snapshot_preview1_proc_exit(int32_t code) { __builtin_trap(); }
 ANSWERS(sched_yield)(void) { return 0; }
-ANSWERS(random_get)(void *to, int32_t length) { memset(to, 7, length); return 0; }
+
+// The server calls it before _initialize with a number that nobody outside knows. splitmix64 from there.
+static uint64_t secret = 7;
+__attribute__((export_name("secret"))) void set_secret(uint32_t low, uint32_t high) { secret = (uint64_t)high << 32 | low; }
+ANSWERS(random_get)(uint8_t *to, int32_t length) {
+  for (int32_t i = 0; i < length; i += 8) {
+    uint64_t x = secret += 0x9E3779B97F4A7C15;
+    x = (x ^ x >> 30) * 0xBF58476D1CE4E5B9;
+    x = (x ^ x >> 27) * 0x94D049BB133111EB;
+    x ^= x >> 31;
+    memcpy(to + i, &x, length - i < 8 ? length - i : 8);
+  }
+  return 0;
+}
 
 // .NET names it for sockets, which nobody opens here.
 const char *gai_strerror(int code) { return ""; }

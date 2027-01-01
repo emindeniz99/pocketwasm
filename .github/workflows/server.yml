@@ -27,11 +27,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Only a run of main: a pull request can carry the same commit, and it runs with the check.yml that it brings.
       - name: check is green for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
           [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
       # No cache: what another run left there would be in the Worker.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
@@ -72,9 +73,11 @@ jobs:
       - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
         with:
           name: engine
-          path: samples/server/worker
+          path: ${{ runner.temp }}/engine
+      # Beside the checkout, and of it this one file, when it is the one of engine.sum: what built it could have put a worker.mjs beside it.
       - run: |
-          (cd samples/server/worker && sha256sum -c ../../../tools/server/engine.sum)
+          (cd "$RUNNER_TEMP/engine" && sha256sum -c "$GITHUB_WORKSPACE/tools/server/engine.sum")
+          cp "$RUNNER_TEMP/engine/engine.wasm" samples/server/worker/
           pnpm --dir samples/server/worker install --frozen-lockfile
       # wrangler.jsonc is made for the free plan. This Worker is on the paid one: ten times the steps, and the second wall.
       - name: The settings of the paid plan
@@ -82,7 +85,10 @@ jobs:
           file=samples/server/worker/wrangler.jsonc
           sed -i -e 's/"STEPS": 500000,/"STEPS": 5000000,/' -e 's|^  // , "limits":|  , "limits":|' "$file"
           grep '^    "STEPS": 5000000,$' "$file"; grep '^  , "limits": { "cpu_ms": 1000 }$' "$file"
-      - run: pnpm --dir samples/server/worker exec wrangler deploy
+      # With a new secret each time, which no log shows: samples/server/worker/README.md says what it is for.
+      - run: |
+          (umask 077; printf '{"SECRET":"%s"}' "$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')" > "$RUNNER_TEMP/secret.json")
+          pnpm --dir samples/server/worker exec wrangler deploy --secrets-file "$RUNNER_TEMP/secret.json"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }} # no key, and the log is public

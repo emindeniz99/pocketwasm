@@ -13,6 +13,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -406,6 +407,9 @@ public final class PocketWasm implements AutoCloseable {
       // The first one starts both languages, which takes a second. All others begin where it stood then, also those that come when one broke.
       synchronized (PocketWasm.this) {
         if (startedMemory == null) {
+          // Who knows the order of its tables can send names that all land in one place, which takes long. No answer depends on it.
+          var random = new SecureRandom();
+          instance.export("secret").apply(random.nextInt(), random.nextInt());
           instance.export("_initialize").apply();
           for (String name : List.of("start.js", "start.lua")) {
             var start = new Job(new Script(name, "").question());

@@ -1,0 +1,9 @@
+---
+import { logo } from '../art.mjs'
+import { base } from '../../where.mjs'
+---
+<a href={base} class="name" translate="no"><Fragment set:html={logo(32)} />PocketWasm</a>
+<style>
+  .name { display: flex; align-items: center; gap: .6rem; font: 750 1.3rem/1 var(--look-words); letter-spacing: -.02em; color: var(--look-ink); text-decoration: none; white-space: nowrap; }
+  @media (max-width: 24rem) { .name { font-size: 1.15rem; } }
+</style>

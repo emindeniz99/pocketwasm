@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using PocketWasm;
 using PocketWasm.Generated;
 using static Tests.Checks;
@@ -104,6 +105,7 @@ namespace Tests
             GivenUp(l);
             Collects(l);
             Keys(l);
+            Hashes(l);
 #if !WASM_BROWSER || !UNITY_WEBGL
             // An instance in the browser's own engine cannot be saved, so ScriptHost.Checkpoint does not work there.
             Limits(l);
@@ -973,6 +975,89 @@ namespace Tests
         }
 
         // QuickJS-ng 0.18 chose the place of a key in a Map by the last bits of its double, which are 0 in whole numbers: all stood in one row. A script that keeps functions by number had a jerk after some windows.
+        // 2^14 names that a script chose so that Mono has one hash for all: its seed is the same on each computer, and .NET takes another one each time. Without a hash of our own a table of them takes as long as all pairs of them.
+        static void Hashes(Language l)
+        {
+            var one = new StringBuilder();
+            var two = new StringBuilder();
+            uint p = 12874512,
+                q = 0,
+                luck = 1;
+            uint draw() => luck = luck * 1664525 + 1013904223;
+            // Two letters that go as they are into the text of a script.
+            uint letters() => 0x4E00 + draw() % 0x5000 | 0x4E00 + (draw() >> 8) % 0x5000 << 16;
+            bool isGood(uint x) => (x & 0xFFFF) - 0x4E00 < 0x5000 && (x >> 16) - 0x4E00 < 0x5000;
+            uint turn(uint x, int by) => x << by | x >> 32 - by;
+            void mix()
+            {
+                q ^= p;
+                p = turn(p, 20) + q;
+                q = turn(q, 9) ^ p;
+                p = turn(p, 27) + q;
+                q = turn(q, 19);
+            }
+            string text(uint a, uint b) => new string(new[] { (char)a, (char)(a >> 16), (char)b, (char)(b >> 16) });
+            for (int round = 0; round < 14; round++)
+            {
+                // The hash has two halves. Two letters go into one of them, so it takes two pairs that give the same in the other, and two letters more that make up for the difference.
+                uint hadP = p,
+                    hadQ = q;
+                var seen = new Dictionary<uint, (uint Letters, uint Half)>();
+                for (bool isFound = false; !isFound; )
+                {
+                    uint x = letters();
+                    p = hadP + x;
+                    q = hadQ;
+                    mix();
+                    if (!seen.TryGetValue(q, out (uint Letters, uint Half) old))
+                    {
+                        seen.Add(q, (x, p));
+                        continue;
+                    }
+                    for (int i = 0; i < 200 && !isFound && old.Letters != x; i++)
+                    {
+                        uint more = letters(),
+                            other = more + p - old.Half;
+                        if (!isGood(other))
+                            continue;
+                        isFound = true;
+                        string comma = round > 0 ? "," : "";
+                        one.Append(comma).Append(text(x, more));
+                        two.Append(comma).Append(text(old.Letters, other));
+                        p += more;
+                        mix();
+                    }
+                }
+            }
+            string code = l.Of(
+                "var a = 'ONE'.split(','), b = 'TWO'.split(','), k = ['']; for (let i = 0; i < 14; i++) k = k.flatMap(s => [s + a[i], s + b[i]]); var o = {}; for (const s of k) o[s] = 0; o",
+                "local a, b, k = {}, {}, { '' } for s in ('ONE'):gmatch('[^,]+') do a[#a + 1] = s end for s in ('TWO'):gmatch('[^,]+') do b[#b + 1] = s end for i = 1, 14 do local n = {} for _, s in ipairs(k) do n[#n + 1] = s .. a[i] n[#n + 1] = s .. b[i] end k = n end local o = {} for _, s in ipairs(k) do o[s] = 0 end return o",
+                "k = ['']\nfor a, b in zip('ONE'.split(','), 'TWO'.split(',')):\n    k = [s + x for s in k for x in (a, b)]\n{s: 0 for s in k}"
+            );
+            var play = new Play(l);
+            TimeSpan time(string a, string b)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                var all = (Dictionary<string, object>)play.Scripts.Run(code.Replace("ONE", a).Replace("TWO", b));
+                Same(all.Count, 1 << 14, l.Name + ", names that a script chose");
+#if ENABLE_MONO
+                // Another Mono can have another hash, and then this says nothing.
+                if (b == two.ToString())
+                    Same(all.Keys.Select(x => x.GetHashCode()).Distinct().Count(), 1, "their hashes");
+#endif
+                return watch.Elapsed;
+            }
+            // The same work with names that have other hashes.
+            string others = one.ToString().Replace(",", "a,") + "a";
+            time(one.ToString(), others);
+            TimeSpan usual = time(one.ToString(), others),
+                chosen = time(one.ToString(), two.ToString());
+            Is(
+                chosen < usual + usual + TimeSpan.FromSeconds(1),
+                l.Name + ", names with one hash take " + chosen + ", and others " + usual
+            );
+        }
+
         static void Keys(Language l)
         {
             if (l.Name != "JavaScript")

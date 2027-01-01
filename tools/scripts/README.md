@@ -160,7 +160,8 @@ script.Advance(Time.deltaTime * 1000);      // in Update
   JZ has source maps too, but only without its optimizer: such a module is 35 % larger, frees no memory between calls, and does not say where an error came from that the script threw.
 - **Keep the `Module` when a script can start again.** It holds the code that the last start made, so a sample event of three days takes a third of the time at its second start ([measured](../../docs/research/2026-12-27-where-an-event-goes.md)). A loading thread can do that work for the first start too:
   `var module = new Module(file); new JzScript(module, functions).WarmUp();` and then, on the thread of the game, `script = new JzScript(module, functions)`. Nobody starts the one that prepared, and no function of the game runs there.
-- **`script.Steps`** says what an event costs: about one step for each instruction, the same number on each device.
+- **`script.Steps`** says what an event costs: about one step for each instruction, the same number on each device. A long text that the script gives or gets costs a step for each letter, and an error of the game 5,000.
+- **Scripts of strangers, on a server:** set `script.MostSteps` to where `Steps` has to end, and no call gets more than what is left. Making a script costs `script.StepsToMake`.
 - **The code at the top of a script** runs with the first call, or when you call `Start()`. By then the script has its `Log` and `Clock`, and your functions know it.
 - **An answer fits only the script that asked.** One for the script before it, whose dialog is still open, does nothing.
 - **`ScriptException`:** the script threw. It can go on. An error after an `await`, in a timer or in a promise that nobody waits for goes to `Unhandled`. Set it: without it, the call in which such an error happens throws.

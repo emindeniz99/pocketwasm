@@ -1,4 +1,4 @@
-# The page on which visitors try PocketWasm, by hand: Actions > page > Run workflow. It takes main when check is green there, makes and tries the folder of tools/page, and puts it on GitHub Pages in the place of the one before. docs/publish-page.md says what to switch on first, and how to go back.
+# The page on which visitors try PocketWasm, by hand: Actions > page > Run workflow. It takes main when check is green there, makes the website of site/ with the folder of tools/page in it, tries both, and puts them on GitHub Pages in the place of the one before. docs/publish-page.md says what to switch on first, and how to go back.
 name: page
 
 on:
@@ -22,11 +22,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Only a run of main: a pull request can carry the same commit, and it runs with the check.yml that it brings.
       - name: check is green for this commit
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=$GITHUB_SHA&status=success" --jq .total_count)"
           [ "$green" -gt 0 ] || { echo "check is not green for $GITHUB_SHA"; exit 1; }
       # No cache: what another run left there would be on the page.
       - uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
@@ -41,6 +42,7 @@ jobs:
           pnpm --dir tools/scripts install --frozen-lockfile
           pnpm --dir tools/scripts/panel install --frozen-lockfile
           pnpm --dir tools/page install --frozen-lockfile
+          pnpm --dir site install --frozen-lockfile
       # The games made of scripts, which Unity built with the workflow games. Each build is a file of its own in the release demo-build and not in git; games.sum says which one this commit takes.
       - name: Games
         env:
@@ -51,9 +53,11 @@ jobs:
           (cd "$RUNNER_TEMP" && sha256sum -c "$GITHUB_WORKSPACE/tools/page/games.sum")
           unzip -q "$RUNNER_TEMP/$file" -d "$RUNNER_TEMP/games"
       # SERVER is a variable of the repository, and there only when the Worker is online: docs/publish-server.md.
-      - run: node tools/page/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games" ${SERVER:+--server "$SERVER"}
+      - run: node site/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games" ${SERVER:+--server "$SERVER"}
         env:
           SERVER: ${{ vars.SERVER }}
+      - run: node site/links.mjs "$RUNNER_TEMP/page"
+      - run: node site/test.mjs "$RUNNER_TEMP/page"
       - run: node tools/page/test.mjs "$RUNNER_TEMP/page"
       - run: node tools/page/test-events.mjs "$RUNNER_TEMP/page"
       - run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template"

@@ -7,7 +7,8 @@ import { build, bundle } from '../../scripts/disk.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../../..'), text = (...p) => fs.readFileSync(path.join(...p), 'utf8')
 // 2026-12-31T12:11:03.250Z. The page and the Worker take the time of the visitor; here all have this one.
-const clock = 1798719063250, seed = 20261231
+export const clock = 1798719063250
+const seed = 20261231
 
 const js = (name, script, more) => ({ name: 'js ' + name, language: 'js', script, clock, seed, ...more }), lua = (name, script, more) => ({ name: 'lua ' + name, language: 'lua', script, clock, seed, ...more })
 

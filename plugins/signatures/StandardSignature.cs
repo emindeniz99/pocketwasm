@@ -75,22 +75,25 @@ namespace PocketWasm
                 }
                 Check(good, "the signature is wrong");
 
-                // Signed from here on.
+                // Signed from here on. A second name was there before the signer gave his, and nobody knows which is his.
+                string signedName = null;
+                int signedVersion = 0;
                 for (at = end; at < file.Length; )
                 {
                     int id = file[at++],
                         sectionEnd = Part(file, ref at, file.Length);
                     if (id == 0 && Text(file, ref at, sectionEnd) == "about")
                     {
-                        Check(Text(file, ref at, sectionEnd) == name, "the module is signed for another name");
-                        int signedVersion = Number(file, ref at, sectionEnd);
-                        Check(signedVersion == version, "the module is signed for version " + signedVersion);
-                        return true;
+                        Check(signedName == null, "the module has two names");
+                        signedName = Text(file, ref at, sectionEnd);
+                        signedVersion = Number(file, ref at, sectionEnd);
                     }
                     at = sectionEnd;
                 }
-                Check(false, "the module is signed without a name and a version");
-                return false;
+                Check(signedName != null, "the module is signed without a name and a version");
+                Check(signedName == name, "the module is signed for another name");
+                Check(signedVersion == version, "the module is signed for version " + signedVersion);
+                return true;
             };
         }
 

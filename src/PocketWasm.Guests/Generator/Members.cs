@@ -31,8 +31,8 @@ namespace PocketWasm.Guests.Generator
         public bool IsValueTask;
         public bool CanFail;
 
-        // A class below has another member of this name, so the call says of which class it is.
-        public bool IsCovered;
+        // It stands in a class above, so the call says in which. Otherwise C# takes what the class below has of this name, also what guests shall not see: a private one, or one with [GuestHidden].
+        public bool IsInherited;
 
         // The name in the interface file.
         public string Kebab
@@ -122,10 +122,6 @@ namespace PocketWasm.Guests.Generator
                     seen[key] = (m, false);
                     continue;
                 }
-                if (isKnown && old.IsThere)
-                    foreach (Member one in r.Members)
-                        if (SymbolEqualityComparer.Default.Equals(one.Symbol, old.Symbol))
-                            one.IsCovered = true;
                 if (!isMarked)
                 {
                     // Not for classes of others, such as MonoBehaviour: they have dozens.
@@ -148,10 +144,11 @@ namespace PocketWasm.Guests.Generator
                     : isKnown && old.IsThere && Shapes.Given(m) == null
                         ? "guests have the one of "
                             + old.Symbol.ContainingType.Name
-                            + " that it hides; give it another name with [Guest(\"...\")]"
+                            + " that it stands in front of, and use that one also with this class; give it another name with [Guest(\"...\")]"
                     : r.Read(m, shapes, made);
                 foreach (Member one in made)
                 {
+                    one.IsInherited = !SymbolEqualityComparer.Default.Equals(b, t);
                     if (reason == null && !Shapes.IsName(one.Name))
                         reason = "guests cannot write its name; give another one with [Guest(\"...\")]";
                     else if (reason == null && one.Name == "then" && one.Use == Use.Call)

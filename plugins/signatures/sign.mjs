@@ -4,16 +4,15 @@
 //   node sign.mjs public KEY.pem OUT                         writes the public key as wasmsign2 wants it
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { publicKey, section, text } from "../../tools/sign.mjs";
+import { about as named, publicKey, section } from "../../tools/sign.mjs";
 
 const u = n => { const r = []; do { r.push(n > 127 ? n & 127 | 128 : n); n >>>= 7; } while (n); return Buffer.from(r); };
 const sized = b => Buffer.concat([u(b.length), b]);
 
 function about(name, version, module) {
-	if (!/^[a-z0-9-]+$/.test(name)) throw new Error("a name has small letters, digits and -");
 	if (!/^\d{1,8}$/.test(version)) throw new Error("a version is a whole number");
-	if (module.readUInt32LE(0) !== 0x6D736100 || module.readUInt32LE(4) !== 1) throw new Error("no WebAssembly module of version 1");
-	return Buffer.concat([module, section("about", Buffer.concat([text(name), u(Number(version))]))]);
+	// It takes out the name and the signatures that the module brings: whoever wrote it could have given it the name of another one.
+	return named(name, version, module);
 }
 
 export function sign(key, name, version, module) {

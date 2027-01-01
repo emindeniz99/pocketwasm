@@ -17,7 +17,7 @@ jobs:
   long:
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 240 # the planted faults alone take more than 90
     strategy:
       fail-fast: false
       matrix:

@@ -75,6 +75,10 @@ public class Server {
         send(exchange, 503, "too many at once");
       } catch (NumberFormatException e) {
         send(exchange, 400, "a number is missing");
+      } catch (RuntimeException e) {
+        // Such as rules that gave no number. Whatever it was: nobody gets a yes.
+        e.printStackTrace();
+        send(exchange, 500, "a fault of this server");
       }
     });
   }

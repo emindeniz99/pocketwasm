@@ -36,7 +36,7 @@ curl "http://127.0.0.1:8080/claim?level=12&kills=30&seconds=80&gold=5400"    # {
 curl "http://127.0.0.1:8080/buy?thing=horse"                                 # shop.js:4:26: Error: not enough gold for horse
 ```
 
-**The rules lie on your server.** Never take the script from the player. What the server can prove that way, and what not: [did the player earn that?](../worker/README.md#did-the-player-earn-that)
+**The rules lie on your server.** Never take the script from the player. Rules that fail or come to a limit are an exception, so such a claim is never right. What the server can prove that way, and what not: [did the player earn that?](../worker/README.md#did-the-player-earn-that)
 
 ## Put it into your server
 
@@ -59,7 +59,7 @@ class Scripts {
 
 @RestController
 class Claims {
-  record Claim(int level, int kills, int seconds, long gold) {}
+  record Claim(int level, int kills, int seconds, Long gold) {}
   final PocketWasm engine;
   final Script rules;
 
@@ -69,7 +69,10 @@ class Claims {
   }
 
   @PostMapping("/claim")
-  boolean claim(@RequestBody Claim c) { return engine.run(rules.call("reward", c.level(), c.kills(), c.seconds())).whole() == c.gold(); }
+  boolean claim(@RequestBody Claim c) {
+    long gold = engine.run(rules.call("reward", c.level(), c.kills(), c.seconds())).whole();
+    return c.gold() != null && c.gold() == gold;
+  }
 }
 ```
 
@@ -107,6 +110,7 @@ The other way is the class in C# that your game has: `GAME=path/to/Game.cs` in p
 
 - **One `PocketWasm` is for all threads,** virtual ones too. It has a thread for each processor, each with an engine of its own, and who comes later waits. So scripts never take more than these threads.
 - **Nothing stays from one run to the next:** each script gets new memory.
+- **Arguments of more than 2,000 bytes cost steps,** 30 for each byte more.
 - **The same again:** the answer has `clock` and `seed`. With `script.clock(...)` and `seed(...)` the same comes out. [What the game sends home for that](../../../docs/script-host.md#run-it-again-on-a-server).
 - **A method of the game that calls `run` itself** needs a second engine. When all are in such a method, they wait for each other until the time is over.
 - `json(script, game)` gives the answer as the JSON of [the Worker](../worker/README.md#what-you-can-ask), and `play(...)` plays an event with its tests before it goes to players.

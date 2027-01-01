@@ -13,30 +13,31 @@ static class Check
     static int Main(string[] a)
     {
         JsonNode plan = JsonNode.Parse(File.ReadAllText(a[1]));
-        Func<Dictionary<string, Func<object[], object>>, Script> start;
+        Func<Dictionary<string, Func<object[], object>>, long, Script> start;
         if (a[0] == "core")
         {
             var module = new Module(File.ReadAllBytes(a[2]));
             if (Array.IndexOf(module.ImportNames, "scriptc") >= 0)
-                start = game => new ScriptcScript(module, game);
+                start = (game, _) => new ScriptcScript(module, game);
             else
             {
                 // Those of the game, when the plan says them.
                 JsonNode most = plan["limits"];
-                start = game => new JzScript(
-                    module,
-                    game,
-                    most == null
-                        ? null
-                        : new Limits { Fuel = (long)most["steps"], Bytes = (long)most["megabytes"] << 20 }
-                );
+                start = (game, _) =>
+                    new JzScript(
+                        module,
+                        game,
+                        most == null
+                            ? null
+                            : new Limits { Fuel = (long)most["steps"], Bytes = (long)most["megabytes"] << 20 }
+                    );
             }
         }
         else
         {
 #if OWN_ENGINE
             JsonNode modules = JsonNode.Parse(File.ReadAllText(a[2]));
-            start = game => new EngineScript(modules, (string)plan["prelude"], game);
+            start = (game, _) => new EngineScript(modules, (string)plan["prelude"], game);
 #else
             Console.Error.WriteLine("this program was built without the JavaScript engine");
             return 2;
