@@ -12,7 +12,7 @@ namespace PocketWasm
         readonly string folder;
         readonly FileCheck check;
 
-        /// <summary>Whether the validator checks a module that the game took. It does so once: a file that <see cref="Keep"/> checked is only compared with its sum by <see cref="Find"/>. False: not at all, for modules that the machine that built them has checked.</summary>
+        /// <summary>Whether the validator checks a module that the game took. It does so once: a file that <see cref="Keep"/> checked is only compared with its sum by <see cref="Find"/>, and whoever can write into the folder can say so of another file, which a check with a signature finds. False: not at all, for modules that the machine that built them has checked.</summary>
         public bool Validate = true;
 
         /// <param name="folder">Where the files are, such as Application.persistentDataPath. It has to be there.</param>
