@@ -139,7 +139,7 @@ const inside = { plain: { text: '.cm-content', words: '.cm-tooltip-autocomplete 
 const which = (page) => page.evaluate(() => document.querySelector('.monaco-editor') ? 'monaco' : 'plain'), its = async (page) => inside[await which(page)]
 const seen = async (page, what) => (await page.locator((await its(page))[what]).allInnerTexts()).map(t => t.replaceAll('\u00a0', ' ').replace(/^[^\w-]+\n?|\n[^]*/g, '').trim())
 // Begins a line below this one, which has to be short: on a phone a long one stands on two. First into sight, for an editor has only those lines in the page.
-const behind = async (page, line) => { await page.evaluate(t => scriptPage.show(scriptPage.read().split('\n').findIndex(l => l.startsWith(t)) + 1, 0), line); const one = page.locator((await its(page)).line, { hasText: line }).first(); await one.click({ position: { x: 3, y: 8 } }); await page.keyboard.press('End'); await page.keyboard.press('Enter') }
+const behind = async (page, line) => { await page.evaluate(t => scriptPage.show(scriptPage.read().split('\n').findIndex(l => l.startsWith(t)) + 1, 0), line); const one = page.locator((await its(page)).line, { hasText: line }).first(); await one.click({ position: { x: 3, y: 8 } }); await page.keyboard.press('End'); await page.keyboard.press('End') /* the first one ends at the edge of a phone, where the line goes on below */; await page.keyboard.press('Enter') }
 const until = (page, what, is, value, timeout = 20000) => page.waitForFunction(new Function('v', `return (${is})(v)`), value, { timeout }).then(() => true, () => { throw new Error('never: ' + what) })
 const type = (page, text) => page.keyboard.type(text, { delay: 25 })
 

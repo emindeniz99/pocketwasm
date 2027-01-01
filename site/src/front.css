@@ -4,11 +4,11 @@
   --h2: clamp(1.7rem, 1.2rem + 2vw, 2.75rem); --h3: clamp(1.35rem, 1rem + 1.2vw, 1.85rem);
 }
 
-html { scroll-behavior: smooth; } .tint .who { background: var(--look-card); }
+html { scroll-behavior: smooth; } .whole { white-space: nowrap; } .tint .who { background: var(--look-card); }
 h2 { max-width: 20ch; font: var(--look-title-weight) var(--h2)/1.05 var(--look-words); letter-spacing: var(--look-title-gap); text-wrap: balance; }
 
 /* Letters */
-h1 { font: 800 clamp(2.4rem, .8rem + 6.4vw, 5.25rem)/.98 var(--look-words); letter-spacing: -.035em; text-wrap: balance; }
+h1 { font: 800 clamp(2rem, .8rem + 6.4vw, 5.25rem)/.98 var(--look-words); letter-spacing: -.035em; text-wrap: balance; }
 .lead { max-width: 54ch; font-size: var(--lead); line-height: 1.5; color: var(--look-text); text-wrap: pretty; } .small { font-size: var(--small); line-height: 1.5; color: var(--look-text); } .hard { font-weight: 600; color: var(--look-ink); }
 
 /* The first screen: sky, sun, two clouds, and the hill with four numbers */
@@ -71,4 +71,5 @@ h1 { font: 800 clamp(2.4rem, .8rem + 6.4vw, 5.25rem)/.98 var(--look-words); lett
   .tiles { gap: 10px; } .tiles p { font-size: .75rem; line-height: 1.3; } .code textarea { font-size: 16px; line-height: 1.5; } .rows li { padding: 11px 0; } .rows p { font-size: .95rem; line-height: 1.5; } .fit { gap: 12px; margin-top: 24px; } .band .wrap { grid-template-columns: minmax(0, 1fr); gap: 12px; padding-block: 12px 32px; } .band .wrap svg { width: 84px; } .band p { margin-top: 12px; font-size: .95rem; } .reads { grid-template-columns: minmax(0, 1fr); } .reads a { padding: 8px 0; } .foot .wrap { padding-block: 16px; }
   .lost .wrap { grid-template-columns: minmax(0, 1fr); gap: 20px; align-content: center; padding-block: 90px 60px; }
 }
+@media (max-width: 23.5rem) { .hero .btn { padding: 0 11px; font-size: .94rem; } }
 @media (min-width: 901px) { .stage pre { font-size: .75rem; } }

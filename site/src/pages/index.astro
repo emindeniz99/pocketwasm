@@ -17,7 +17,7 @@ const title = 'PocketWasm: change your Unity game without an app update'
   <span class="sun"></span><Fragment set:html={cloud('a') + cloud('b')} />
   <div class="wrap">
     <p class="who"><Fragment set:html={signs.square} />{top.kicker}</p>
-    <h1>{top.title[0]} <br>{top.title[1]}<span class="dot" aria-hidden="true"></span><span class="unseen">.</span></h1>
+    <h1>{top.title[0]} <br>{top.title[1].replace(/ \S+$/, ' ')}<span class="whole">{top.title[1].split(' ').at(-1)}<span class="dot" aria-hidden="true"></span><span class="unseen">.</span></span></h1>
     <div class="hero-top"><p class="lead">{top.lead}</p>
       <div class="hero-side"><div class="acts"><a class="btn" href="#install">Install in Unity<Fragment set:html={signs.arrow} /></a><a class="btn line" href={base + 'events/'}>The whole demo</a></div><p class="small">{top.note}</p></div></div>
 
