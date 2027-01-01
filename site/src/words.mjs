@@ -18,7 +18,7 @@ export const numbers = {
   tests: find('docs/README.md', /about the binary format, ([\d,]+) of them/, readme),
   loop: find('docs/README.md', /The game goes on after (\d+ ms)/, readme),
   often: find('docs/live-game.md', /asks for it at the start, when the player comes back, and every (\w+ minutes)/),
-  unity: find('unity/README.md', /For Unity ([\d., and]+ and later)/),
+  unity: find('unity/README.md', /latest version of each line: Unity ([\d., ]+ and later)/),
 }
 
 // ---- code
@@ -95,7 +95,7 @@ export const words = {
   code: {
     who: 'If you write the C#', title: 'Scripts get one class of your game, and nothing else.', lead: 'You mark it with [Guest]. Scripts see its public members, and not the rest of your game.',
     shop: coloured(shop), greets: coloured(greets), install: `git clone https://github.com/emindeniz99/pocketwasm\n${install.replace('node unity/', 'node pocketwasm/unity/')}`,
-    need: `For Unity ${numbers.unity}. You need Node 18 or later. Close Unity, and write the path of your project in place of MyGame.`, go: ['Your first script, step by step', 'docs/first-script/'],
+    need: `For the latest version of each line: Unity ${numbers.unity}. You need Node 18 or later. Close Unity, and write the path of your project in place of MyGame.`, go: ['Your first script, step by step', 'docs/first-script/'],
   },
   write: {
     who: 'If you want to try it now', title: 'Write a script here.', lead: 'The engine that runs in the game answers.', compare: 'Run it on a server too, and compare.',
