@@ -47,7 +47,7 @@ A saved state does not hold open files. Save between two runs, or when the progr
 
 | ARM64, `-Os`, zipped, what a game saves without it ([sizes](../../docs/sizes.md)) | Stripping Minimal and High |
 |---|---:|
-| `Wasi`: arguments, time, random numbers, streams | 5 to 7 KB |
+| `Wasi`: arguments, time, random numbers, streams | 4 to 6 KB |
 | `Services` without files: the same, for this plugin | 28 to 32 KB |
 | Files for programs, a tick of their own | 11 to 12 KB |
 
