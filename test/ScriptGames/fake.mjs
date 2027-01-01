@@ -17,7 +17,7 @@ function fill(template, names) {
   }).join("\n").replace(/\{\{\{ (.*?) \}\}\}/g, (_, code) => new Function(...Object.keys(names), `return ${code}`)(...Object.values(names)))
 }
 
-/** What the page then says of its build. */
+/** The same as the page of the website has it. */
 export const files = { loader: "g.loader.js", data: "g.data", framework: "g.framework.js", code: "g.wasm", company: 'Me "and" you', product: "Games", version: "1" };
 
 /** Writes the build into the folder and gives its page. games: { "arena.js": "..." }. What the game got stands in window.got. */

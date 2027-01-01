@@ -10,8 +10,11 @@ import { address, to } from '../../site/where.mjs'
 const here = path.dirname(fileURLToPath(import.meta.url)), sampleOfEvents = path.join(here, '../../unity/Samples/EventDemo')
 export const sample = path.join(here, '../../unity/Samples/ScriptGames')
 
-/** What the page of a build says of it: the names of Unity's files, and of the game. Null for a page that is not of this sample. */
-export const build = page => JSON.parse(/<script type="application\/json" id="build">([^]*?)<\/script>/.exec(page)?.[1] ?? 'null')
+/** The files of a build of the games, by what they are, and what Unity calls the game: the saved games of a visitor lie under these names, and unity/Editor/DemoBuild.cs has the same. */
+export function build(folder) {
+  const all = fs.readdirSync(folder), one = what => all.find(f => new RegExp(`\\.${what}(\\.\\w+)?$`).test(f))
+  return { loader: one('loader\\.js'), data: one('data'), framework: one('framework\\.js'), code: one('wasm'), company: 'PocketWasm', product: 'Games made of scripts', version: '1.0' }
+}
 
 /** What a game is called on the home screen of a phone, as a manifest has it. The page says the same. */
 const home = name => ({ name: `${name}, a game of PocketWasm`, short_name: name })

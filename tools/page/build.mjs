@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--panel FOLDER] [--engine FOLDER] [--aot]: makes what the pages of the website need on which visitors try PocketWasm: their scripts, the engine, the editor, the event panel and the games. site/build.mjs calls it, and Astro writes the pages. FOLDER of --game is a WebGL build with an index.html. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
+// build.mjs [-o FOLDER] [--game FOLDER] [--server ADDRESS] [--panel FOLDER] [--engine FOLDER] [--aot]: makes what the pages of the website need on which visitors try PocketWasm: their scripts, the engine, the editor, the event panel and the games. site/build.mjs calls it, and Astro writes the pages. FOLDER of --game is a WebGL build, of which only the folder Build is taken. A build of the sample Script games gets the page and the texts of games that are in this repository now, and the editor. ADDRESS is that of the Worker of samples/server/worker, https://NAME: the page then runs a script there too, and may ask this address and no other.
 // --panel and --engine: what ../scripts/panel/build.mjs and engine.mjs made already. Both are slow, and the workflow page.yml takes them from an earlier run when nothing in them changed.
 // Needs `pnpm install --frozen-lockfile` here, in ../scripts and in ../scripts/panel, and the SDK of .NET 10. --aot, for both engines: ../scripts/README.md says what it brings and needs.
 import { execFileSync, spawn } from 'node:child_process'
@@ -17,7 +17,7 @@ const out = path.resolve(values.output), text = (...p) => fs.readFileSync(path.j
 if (fs.existsSync(out) && fs.readdirSync(out).length) stop(`${out} is not empty: name a new folder with -o`)
 for (const [folder, name] of [['tools/page', 'monaco-editor'], ['tools/scripts/panel', 'esbuild'], ['tools/scripts', 'typescript']]) if (!fs.existsSync(path.join(root, folder, 'node_modules', name))) stop(`run pnpm --dir ${folder} install --frozen-lockfile first`)
 for (const [name, file] of [['panel', 'kit.json'], ['engine', 'licences.json']]) if (values[name] && !fs.existsSync(path.join(values[name], file))) stop(`${values[name]} has no ${file}, so it is no ${name}`)
-if (values.game && !fs.existsSync(path.join(values.game, 'index.html'))) stop(`${values.game} has no index.html`)
+if (values.game && !fs.existsSync(path.join(values.game, 'Build'))) stop(`${values.game} has no folder Build`)
 // http only for a try on this computer.
 if (values.server && !/^(https:\/\/[a-z0-9.-]+|http:\/\/127\.0\.0\.1:\d+)$/.test(values.server)) stop(`--server is an address such as https://pocketwasm.NAME.workers.dev, with nothing behind it, and not ${values.server}`)
 const { build } = await import(path.join(panel, 'node_modules/esbuild/lib/main.js'))
@@ -50,9 +50,7 @@ for (const f of ['quickjs.wasm', 'lua.wasm']) fs.copyFileSync(path.join(engines,
 fs.copyFileSync(path.join(root, 'samples/try/loot.wasm'), path.join(out, 'loot.wasm'))
 const samples = { ...demo(), games: await games() }
 if (values.game) {
-  samples.build = build_(text(values.game, 'index.html'))
-  if (!samples.build) stop(`${values.game} is no build with the page of the sample Script games`)
-  fs.cpSync(path.join(values.game, 'Build'), path.join(out, 'game/Build'), { recursive: true })
+  samples.build = build_(path.join(values.game, 'Build')); fs.cpSync(path.join(values.game, 'Build'), path.join(out, 'game/Build'), { recursive: true })
 }
 // The script of the page comes from here and not from the build, so a change of it needs no new one.
 fs.mkdirSync(path.join(out, 'game'), { recursive: true }); fs.copyFileSync(path.join(sample, 'WebPage~/page.js'), path.join(out, 'game/page.js'))
