@@ -2937,6 +2937,11 @@ Imports.cs
 < name.IndexOf("HAS-", StringComparison.Ordinal) != at
 > name.IndexOf("HAS-", StringComparison.Ordinal) < 0
 
+asks: a global with the name of a question is an error of C#
+Imports.cs
+< one.Function?.Key != ":\x7F"
+> one.Function.Key != ":\x7F"
+
 asks: a question of a later day gets an answer
 Imports.cs
 < one.Function?.Key != ":\x7F"
@@ -2969,7 +2974,7 @@ Imports.cs
 
 asks: a search for a question costs nothing
 Imports.cs
-< store.Spend(module.Imports.Length * 16L);
+< store.Spend(all.Length * 16L);
 > ;
 
 asks: a call of what is not here goes on

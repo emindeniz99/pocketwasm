@@ -119,6 +119,6 @@ A list of the questions, made once for each start, was some 100 bytes of machine
 
 ## How it was tried
 
-[test/Ages](../../test/Ages/run.sh) has one game at two ages and one plugin in five languages. Each file plays in both apps, on .NET and as il2cpp code for x64, with all parts and with those of *Tiny*. `test/Branches` has the rule itself, `test/Guests/shapes.sh` the structs, `samples/live-game/run.sh` the kit with an old and a new app, and `test/AttackGuests2` a class whose names get in the way, for all compilers. 19 planted faults stand in `test/Faults`, and the tests notice each one.
+[test/Ages](../../test/Ages/run.sh) has one game at two ages and one plugin in five languages. Each file plays in both apps, on .NET and as il2cpp code for x64, with all parts and with those of *Tiny*. `test/Branches` has the rule itself, `test/Guests/shapes.sh` the structs, `samples/live-game/run.sh` the kit with an old and a new app, and `test/AttackGuests2` a class whose names get in the way, for all compilers. 20 planted faults stand in `test/Faults`, and the tests notice each one.
 
 **Not tried:** on a phone, in a browser, and in Unity itself.

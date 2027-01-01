@@ -1427,6 +1427,10 @@ static class Program
             new Build().Type("", "i").Add(2, "own", "HAS-m", 0, 0).Add(2, "own", "m", 2, 0, 1).Bytes()
         );
         Begins(End(() => new Instance(memory, old())), unknown + "m", "only a function may be missing");
+        var global = new Module(
+            new Build().Type("", "").Add(2, "own", "gift", 0, 0).Add(2, "own", "HAS-gift", 3, I32, 0).Bytes()
+        );
+        Begins(End(() => new Instance(global, old())), unknown + "gift", "a global is no question");
         // A game that looks before it loads one hears what it gives, and samples/live-game thinks of the rest.
         Same(
             old().CanImport("own", "[method]boss-object.hit") || old().CanImport("own", "HAS-gift", ":i"),
