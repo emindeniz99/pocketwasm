@@ -37,7 +37,7 @@ scripts.Update(); // in each frame: answers that came
 
 ## Errors and limits
 
-**Errors.** A script's error is a `ScriptError`. Its message begins with the place, such as `shop:2:8: TypeError: not a function`, and `Calls` has the functions on the way there. *Out of memory* means the store's `Bytes`, *Memory Megabytes* in Unity. A member that your class does not have is `undefined` in JavaScript and no error, so let [your editor](#in-an-editor) check the names. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
+**Errors.** A script's error is a `ScriptError`. Its message begins with the place, such as `shop:2:8: TypeError: not a function`, and `Calls` has the functions on the way there. An error that comes through your C# out of another call of a script keeps the place where it began. *Out of memory* means the store's `Bytes`, *Memory Megabytes* in Unity. A member that your class does not have is `undefined` in JavaScript and no error, so let [your editor](#in-an-editor) check the names. `Printed` has what a script prints, and `Failed` the errors after an `await`, which belong to no call. Without a listener for `Failed`, the first of them comes out of the `Run`, `Call` or `Update` in which it happened. So does an exception of your own listener. The other scripts go on.
 
 **A script runs to its end** or to its first `await`, and is not cut into slices: the engine has one heap for all scripts. Set the store's `Fuel` to what a frame can bear. A script that has much to do [waits for the next frame](#a-script-that-has-much-to-do) by itself.
 
@@ -64,6 +64,7 @@ What your class did stays done. A script that keeps "has the reward" in a variab
 What scripts or their engine do wrong is never another exception than these two:
 
 - **`ScriptError`** out of `Run`, `Call` and `Update`: an error of a script, a stop, scripts that hold more than `MaxObjects` objects of your game, also when it is your call that gives one more, and each script after a stop without `Checkpoint()`. **A script and your game that call each other inside of each other,** without an end, are an error after 30 times, `MaxNested`. The script can catch it, and the engine goes on.
+- **An exception of your method costs a cheap phone half a millisecond** when a script catches it, and the same call without one 7 to 13 µs ([measured](research/2027-01-01-nested-calls-on-a-phone.md)). A purchase that fails may throw. What happens in each frame gives back `false` or `null`.
 - **`WasmTrap`** out of `Start`, `StartFor` and `StartRestored`: a file that is no script engine, or an engine that was started for another version of your game. `Start` with another instance works after that one.
 
 An `ArgumentException` or an `InvalidOperationException` is a mistake in your C#, such as a script before `Start`.

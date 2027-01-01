@@ -1330,3 +1330,13 @@ scripts: one call less inside of each other than the game wants
 src/PocketWasm.Guests/ScriptHost.cs
 - if (depth >= MaxNested)
 + if (depth >= MaxNested - 1)
+
+scripts: each script on the way puts its place in front of an error
+src/PocketWasm.Guests/ScriptHost.cs
+- one.Calls.Length > 0 && IsPlace(
++ false && IsPlace(
+
+scripts: what a script says to an error on its way is lost
+src/PocketWasm.Guests/ScriptHost.cs
+- one.Calls.Length > 0 && IsPlace(message, message.Length - one.Message.Length)
++ one.Calls.Length > 0

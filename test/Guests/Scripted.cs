@@ -802,6 +802,25 @@ namespace Tests
                 l.Name + ", C# and scripts by turns without end: " + ended
             );
             Same(turns, 31, l.Name + ", as often as it may");
+            // The log of a phone cuts long lines off, and thirty places in front of the reason are one.
+            Same(
+                ended.Message,
+                l.Of("script:1:39: Error: ", "script:1: ", "script:1: ") + nested,
+                l.Name + ", the place where it began, once"
+            );
+            play.Scripts.Run(
+                l.Of(
+                    "function own(n) { try { return n ? kinds.back3(n - 1) : kinds.back2(1, 5) } catch (e) { throw new Error('own: ' + e.message) } }",
+                    "function own(n) local ok, e = pcall(n > 0 and kinds.back2 or error, n > 0 and 1 or 'deep', {}) error('own: ' .. tostring(e)) end",
+                    "def own(n):\n  try: kinds.back2(1, [])\n  except Exception as e: raise ValueError(f'own: {e}')"
+                ),
+                "words"
+            );
+            string words = Error(() => play.Scripts.Call("own", 1))?.Message ?? "";
+            Is(
+                words.StartsWith("words:") && words.Contains("own: "),
+                l.Name + ", what a script says to an error on its way stays: " + words
+            );
             Same(
                 Show(
                     play.Scripts.Run(

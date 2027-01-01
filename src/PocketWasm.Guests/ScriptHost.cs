@@ -836,6 +836,16 @@ namespace PocketWasm
             throw Error(error);
         }
 
+        // Whether an engine wrote the beginning of a message and the script nothing: "Error: " of JavaScript, "shop:2: " of Lua and Python.
+        static bool IsPlace(string message, int length)
+        {
+            int number = length - 3;
+            while (number > 0 && message[number] >= '0' && message[number] <= '9')
+                number--;
+            return string.CompareOrdinal(message, 0, "Error: ", 0, 7) == 0 && length == 7
+                || number > 0 && number < length - 3 && message[number] == ':' && message.IndexOf(' ') == length - 1;
+        }
+
         // The message, and in further lines the calls.
         ScriptError Error(string text)
         {
@@ -844,6 +854,13 @@ namespace PocketWasm
                 calls = line < 0 ? "" : text.Substring(line + 1);
             Exception cause = last != null && message.EndsWith(last.Message, StringComparison.Ordinal) ? last : null;
             last = null;
+            // It went through a script on its way, which a method of the game had called, and has the place where it began. Each script between would put its own in front, and the reason came last.
+            if (
+                cause is ScriptError one
+                && one.Calls.Length > 0
+                && IsPlace(message, message.Length - one.Message.Length)
+            )
+                return new ScriptError(one.Message, calls, cause);
             // "    at open (shop:2:8)": JavaScript says the place here only, and the log of a phone often has the message only. So it stands in front, as Lua and Python have it.
             for (int i = 0, end; i < calls.Length && string.CompareOrdinal(calls, i, "    at ", 0, 7) == 0; i = end + 1)
             {
