@@ -2929,12 +2929,12 @@ SavedStart.cs
 
 asks: a question is a function like others
 Imports.cs
-< name.IndexOf("HAS-", StringComparison.Ordinal) != at
+< string.CompareOrdinal(name, at, "HAS-", 0, 4) != 0
 > name.Length >= 0
 
 asks: HAS- in the middle of a name is a question
 Imports.cs
-< name.IndexOf("HAS-", StringComparison.Ordinal) != at
+< string.CompareOrdinal(name, at, "HAS-", 0, 4) != 0
 > name.IndexOf("HAS-", StringComparison.Ordinal) < 0
 
 asks: a global with the name of a question is an error of C#
@@ -2974,8 +2974,18 @@ Imports.cs
 
 asks: a search for a question costs nothing
 Imports.cs
-< store.Spend(all.Length * 16L);
+< store.Spend(16L + one.Module.Length + one.Name.Length);
 > ;
+
+asks: a name of a million letters costs as much as a short one
+Imports.cs
+< store.Spend(16L + one.Module.Length + one.Name.Length);
+> store.Spend(16L + one.Module.Length);
+
+asks: the letters of a module's name cost nothing
+Imports.cs
+< store.Spend(16L + one.Module.Length + one.Name.Length);
+> store.Spend(16L + one.Name.Length);
 
 asks: a call of what is not here goes on
 Imports.cs

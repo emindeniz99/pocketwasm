@@ -1446,6 +1446,18 @@ static class Program
         Begins(End(() => new Instance(large, old(), new Store(limits))), "Limit: out of fuel", "a search without end");
         limits.Fuel = 1000000000;
         Same(End(() => new Instance(large, old(), new Store(limits)) + "").Length > 0, true, "2,000 questions");
+        // And how long their names are, which are read and copied for each that is missing: here 400 MB of letters.
+        string letters = new string('x', 200000);
+        var wordy = new Build().Type("", "i");
+        for (int i = 0; i < 1000; i++)
+            wordy.Add(2, "own", "[method]hero.f" + i, 0, 0);
+        wordy.Add(2, "own", "HAS-" + letters, 0, 0).Add(2, letters, "HAS-f", 0, 0);
+        limits.Fuel = 300000000;
+        Begins(
+            End(() => new Instance(new Module(wordy.Bytes()), old(), new Store(limits))),
+            "Limit: out of fuel",
+            "names without end"
+        );
     }
 
     static void Linked()

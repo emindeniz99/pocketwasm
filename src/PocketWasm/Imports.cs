@@ -263,7 +263,7 @@ namespace PocketWasm
             string name = one.Name;
             bool isMethod = name.StartsWith("[static]", StringComparison.Ordinal);
             int at = isMethod ? name.IndexOf('.') + 1 : 0;
-            if (name.IndexOf("HAS-", StringComparison.Ordinal) != at || one.Function?.Key != ":\x7F")
+            if (string.CompareOrdinal(name, at, "HAS-", 0, 4) != 0 || one.Function?.Key != ":\x7F")
                 return null;
             name = name.Remove(at, 4);
             return Key(one.Module, isMethod ? "[method]" + name.Substring(8) : name);
@@ -327,9 +327,10 @@ namespace PocketWasm
                     bool isOfNobody =
                         of.StartsWith(drop, StringComparison.Ordinal) && !items.ContainsKey(Key(wanted.Module, of));
                     // For each function that is missing. A list of the questions, made once, was no smaller.
-                    store.Spend(all.Length * 16L);
                     foreach (Item one in all)
                     {
+                        // The names too, for they are copied: a name can have as many letters as the file.
+                        store.Spend(16L + one.Module.Length + one.Name.Length);
                         its = Asked(one);
                         if (its != null && (isOfNobody || its == key))
                             says = 2;

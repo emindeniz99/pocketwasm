@@ -125,6 +125,8 @@ Version 2 of your app has a new function, `Gift`. Half of the players still have
 - **Whoever asks says that the plugin can do without it.** Nothing else has to be written down. A function that the plugin calls and never asks for is needed: an app without it does not start the plugin, and the error names the function.
 - **A call without a look at the answer ends the plugin** in an old app: `nothing gives the function guest:game/game.gift. A plugin can ask for it first`. The compiler does not remind you, so try the plugin in the old app too.
 - **A function of an object:** `Hero::has_fly()` in Rust, `guest_game_game_static_hero_has_fly()` in C, `game::Hero::HasFly()` in C++, `game.HeroHasFly()` in Go, `Hero.hasFly()` in Kotlin. It needs no object.
+- **Do not add a member `HasGift` to a class that has `Gift`.** The plugin's `has_gift()` is then your function and no longer the question, and still compiles.
+- **Compile the plugin as you release it,** with `-Os` or `--release`. Without that, a linker can leave all questions in the file, and then nearly every function counts as one that may be missing.
 - **A whole new class:** ask for the function that gives the object, `has_boss()`. What the boss can do needs no question then.
 - **Not a struct and not an enum.** With a new field in `Offer` the plugin does not start in an old app, whether it asks or not. Give the new thing a function and a struct of its own, `OffersWithPictures()`, and ask for that. [What each change does](new-version.md#a-new-version-of-the-app)
 - **A class with both `Gift` and `HasGift`** has no question for `Gift`, because its name is taken. The `.wit` file says so. Import [`HAS-gift` by hand](doors.md#what-a-module-asks-the-app), or choose another name for the new one.

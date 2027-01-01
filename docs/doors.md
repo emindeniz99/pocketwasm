@@ -33,7 +33,7 @@ if (has_gift()) gift(5);
 - **A call of a function that is not there ends the plugin,** with `nothing gives the function game.gift. A plugin can ask for it first`. Of the modules `app` and `http` it gives -52, as rule 3 says.
 - **An object of the game:** `[static]hero.HAS-fly` asks for `[method]hero.fly`, for a `.wit` file can write that name. The functions of a class that the app does not know may be missing in a module that asks for anything: nobody can have such an object. Ask for what gives it.
 - **The answer is about the name.** The same name with other types is an error at the start, as always.
-- **It stays the same for as long as the plugin runs.**
+- **It stays the same for as long as the plugin runs.** `Instance.Link` changes no answer: it refuses a module with a question, unless the other module exports a function `HAS-gift` of its own.
 - **With another type,** `HAS-gift` is a function that no app of today has. So a later kind of question is refused, and never answered wrongly.
 
 A plugin with `game.wit` or `game.kt` writes none of this by hand: [`if game::has_gift()`](compiled-plugins.md#one-plugin-for-apps-of-different-ages). [Why it is this rule](research/2026-12-31-plugins-that-ask.md)
