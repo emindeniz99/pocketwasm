@@ -188,8 +188,6 @@ app.MapPost("/{name}", async (string name, HttpContext http) =>
         app.Logger.LogWarning("{Plugin}: {Report}", name, trap.Report());
         return Results.Text(trap.Kind + ": " + trap.Message, statusCode: 422);
     }
-    // The plugin's function takes more or fewer numbers. One that is not there is a WasmTrap.
-    catch (ArgumentException wrong) { return Results.Text(wrong.Message, statusCode: 422); }
     finally { customer.Turn.Release(); }
 });
 app.Run();
