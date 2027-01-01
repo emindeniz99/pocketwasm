@@ -8,7 +8,7 @@
 | Lua, ms | 17 | 25 | 37 | **67** | 195 |
 | JavaScript, nobody in the script catches it, ms | 14 | 23 | 35 | **64** | 197 |
 
-**In each of the 100 cases the engine goes on:** `6 * 7` is 42 after it, and the same script can try again. C# gets a `ScriptError` when the script catches nothing.
+**The engine goes on, 50 times of 50:** `6 * 7` is 42 after the error was caught, and the same script can try again. C# gets a `ScriptError` when the script catches nothing.
 
 **30 stays well below a tenth of a second,** and 60 would do too. It is not the depth times itself any more, but still more than in step with it: 60 takes three times as long as 30.
 
