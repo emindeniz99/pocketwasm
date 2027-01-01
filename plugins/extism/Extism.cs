@@ -64,8 +64,12 @@ namespace PocketWasm.Extism
                 Config.TryGetValue(Take(c.Long(0)), out string value) ? New(value) : 0
             );
             imports.Add(Env, "var_get", "l:l", c =>
-                Variables.TryGetValue(Take(c.Long(0)), out byte[] value) ? New(value) : 0
-            );
+            {
+                string name = Take(c.Long(0));
+                // On Mono a plugin knows which names the table puts in one place, and then this looks at each.
+                c.Spend(Variables.Count);
+                return Variables.TryGetValue(name, out byte[] value) ? New(value) : 0;
+            });
             imports.Add(Env, "var_set", "ll:", c =>
             {
                 string name = Take(c.Long(0));

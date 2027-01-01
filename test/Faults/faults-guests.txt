@@ -1345,3 +1345,13 @@ scripts: what a script says to an error on its way is lost
 src/PocketWasm.Guests/ScriptHost.cs
 - one.Calls.Length > 0 && IsPlace(message, message.Length - one.Message.Length)
 + one.Calls.Length > 0
+
+a member that the class below hides
+src/PocketWasm.Guests/Generator/Writer.cs
+- if (m.IsInherited)
++ if (m.IsInherited && m.Use == Use.Call && m.CanFail)
+
+a list as long as the file says
+src/PocketWasm.Guests/GuestShapes.cs
+- var s = new Scope();
++ var s = new Scope(); s.Words.Capacity = n;
