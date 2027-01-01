@@ -78,8 +78,13 @@ Counter.cs
 
 objects are taken, though no browser limits them
 Counter.cs
-< if (op <= 1 || op >= 6 && op <= 10)
-> if (op <= 1 || op >= 7 && op <= 10)
+< if (op <= 1 || op >= 6 && op <= 10 || op >= 16 && op <= 19)
+> if (op <= 1 || op >= 7 && op <= 10 || op >= 16 && op <= 19)
+
+instructions for whole arrays are taken
+Counter.cs
+< if (op <= 1 || op >= 6 && op <= 10 || op >= 16 && op <= 19)
+> if (op <= 1 || op >= 6 && op <= 10)
 
 a table may keep exceptions
 Counter.cs
