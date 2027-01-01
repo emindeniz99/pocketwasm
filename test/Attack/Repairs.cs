@@ -582,6 +582,38 @@ static class Repairs
         names = Join("name", 0, 2, "m", 1, 7, 2, 1, "a", 0, "b", 1, 4, 1, 0, "c");
         one = new Instance(new Module(Join(module, 0, U(names.Length), names, 0, 2, "x")));
         t.Same("the name of a function", Text(one), "b");
+
+        // Two functions of 1 MB that call each other until it is too deep, and a list of 1 MB with their names at its end. The text has 64 lines, and for each of them the function was translated and the list read anew.
+        var two = new Build().Type();
+        for (int i = 0; i < 2; i++)
+            two.Function(0, none, 0x10, 1 - i, Repeat(300000, 0x41, 1, 0x1A));
+        names = Join(U(250002), Repeat(250000, 9, "xy"), 0, "first", 1, "second");
+        names = Join("name", 1, U(names.Length), names);
+        one = new Instance(new Module(Join(two.Export("f", 0, 0).Bytes(), 0, U(names.Length), names)));
+        WasmTrap deep = null;
+        try
+        {
+            one.Call("f");
+        }
+        catch (WasmTrap e)
+        {
+            deep = e;
+        }
+        ms = Misbehave.Milliseconds(() => text = deep.ToString());
+        string[] lines = text.Substring(text.IndexOf("    at first") is int at && at >= 0 ? at : 0).Split('\n');
+        int right = 0;
+        foreach (string line in lines)
+            if (
+                line.StartsWith("    at first (wasm:wasm-function[0]:0x")
+                || line.StartsWith("    at second (wasm:wasm-function[1]:0x")
+            )
+                right++;
+        t.Check(
+            "a text with 64 lines of two large functions",
+            right >= 63 && ms < 500 * Misbehave.Slower,
+            right + " lines after " + ms + " ms: " + lines[0]
+        );
+        t.Note("  the text of a trap in two functions of 1 MB: " + ms + " ms");
     }
 
     // The function that the text of its trap names.

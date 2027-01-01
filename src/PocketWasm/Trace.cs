@@ -176,8 +176,9 @@ namespace PocketWasm
                 return text;
             var r = new StringBuilder();
             long cut = Ints.Max(0, count - First - Last);
-            Function known = null;
-            int[] offsets = null;
+            // Two functions that call each other fill all lines. To translate one and to look for its name take as long as the function and the file, so each is done once.
+            var names = new string[First + Last];
+            var offsets = new int[First + Last][];
             for (long i = 0; i < count; i++)
             {
                 if (i == First && cut > 0)
@@ -193,10 +194,14 @@ namespace PocketWasm
                     continue;
                 }
                 Module module = f.Home.Module;
-                int number = module.Number(f.Start);
-                string name = module.NameOf(number);
+                int number = module.Number(f.Start),
+                    at = 0;
+                while (functions[at] != f)
+                    at++;
+                // Empty: it has none.
+                string name = names[at] = names[at] ?? module.NameOf(number) ?? "";
                 r.Append("    at ");
-                if (name != null)
+                if (name != "")
                     r.Append(name).Append(" (");
                 r.Append(module.Name ?? "wasm");
                 // Code that func.new made has no number.
@@ -204,16 +209,16 @@ namespace PocketWasm
                     r.Append(":wasm-function[").Append(number).Append(']');
                 if (places[k] >= 0)
                 {
-                    // A recursion is the same function again and again.
-                    if (f != known)
-                        offsets = f.Code != null && places[k] > 0 ? f.Store.Places(f) : null;
-                    known = places[k] > 0 ? f : null;
                     if (places[k] == 0)
                         r.Append(":0x").Append(f.Start.ToString("x"));
-                    else if (offsets != null)
-                        r.Append(":0x").Append(offsets[places[k] - 1].ToString("x"));
+                    else if (f.Code != null)
+                    {
+                        int[] all = offsets[at] = offsets[at] ?? f.Store.Places(f) ?? new int[0];
+                        if (all.Length > 0)
+                            r.Append(":0x").Append(all[places[k] - 1].ToString("x"));
+                    }
                 }
-                if (name != null)
+                if (name != "")
                     r.Append(')');
                 r.Append('\n');
             }
