@@ -207,6 +207,10 @@ namespace UnityEngine
         {
             get { return (float)watch.Elapsed.TotalSeconds; }
         }
+        public static double realtimeSinceStartupAsDouble
+        {
+            get { return watch.Elapsed.TotalSeconds; }
+        }
 
         internal static void Next()
         {
@@ -605,6 +609,12 @@ namespace UnityEngine.Networking
         public Result result { get; private set; }
         public long responseCode { get; private set; }
         public string error { get; private set; }
+
+        // An answer comes as a whole here.
+        public ulong downloadedBytes
+        {
+            get { return (ulong)(all?.Length ?? 0); }
+        }
 
         public UnityWebRequest(string url, string method)
         {

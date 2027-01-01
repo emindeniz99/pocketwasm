@@ -1989,7 +1989,9 @@ namespace UnityEngine.UI
             Left,
         }
 
+#if !TRIAL
         public Sprite sprite { get; set; }
+#endif
         public Type type { get; set; }
         public float pixelsPerUnitMultiplier { get; set; } = 1;
         public FillMethod fillMethod { get; set; } = FillMethod.Radial360;

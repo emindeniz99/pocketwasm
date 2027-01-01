@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # check.sh [PART...]: all tests on .NET, as many at a time as there are cores, or some parts of them. Ends with 1 when one fails.
-#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, and with each two parts together or not, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, arrays that find no memory, what fuzzers kept, and what goes into modules for a browser
+#   core        the form of the C#, the checks of arrays that WebGL needs, the links of the pages, the files in plugins/components/made, builds with each part taken out, and with each two parts together or not, lines of traps, WASI, signatures, QuickJS, Lua and a program of 3 MB, random modules against V8, arrays that find no memory, whether the app of unity/Trial compiles, what fuzzers kept, and what goes into modules for a browser
 #   spec        the official tests: 2.0, 3.0, proposals, in slices, the smallest build
 #   components  the Component Model, its programs and attacks, wasi:http and the like
 #   guests      classes with [Guest]: plugins, one of them for apps of two ages, scripts, the types for editors, a sample in five languages, and attacks on all of it
@@ -37,6 +37,8 @@ if part core; then
   if [ -d "$here/../tools/scripts/node_modules/jz" ] && command -v cargo > /dev/null; then start lower-file env CHECK=1 "$here/../tools/scripts/lower.sh"
   else echo "NOT TRIED lower-file: pnpm --dir tools/scripts install --frozen-lockfile, and cargo"; fi
   start grows "$here/grows.sh"
+  # unity/Trial/check.sh needs Unity's files, which GitHub does not have, and twice its stand-in for Unity did not compile any more before somebody saw it. This part needs none of them.
+  start trial-compiles dotnet build "$here/../unity/Trial/StandIn.csproj" -c Release -v q -nologo -clp:NoSummary
   python3 "$here/../tools/sizes.py" check > "$out/sizes" 2>&1 || echo "note   $(sed 's/^WRONG: //' "$out/sizes")"
   start links python3 "$here/../tools/links.py"
   start research python3 "$here/../tools/research.py" -check
