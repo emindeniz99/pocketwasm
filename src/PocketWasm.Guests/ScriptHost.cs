@@ -466,8 +466,17 @@ namespace PocketWasm
         bool HasStarted()
         {
             one[0] = 0;
-            if (room.Call(one) == 0)
-                return false;
+            try
+            {
+                if (room.Call(one) == 0)
+                    return false;
+            }
+            catch
+            {
+                // Nothing in it has started, so no script may go there.
+                Leave();
+                throw;
+            }
             int sum = Forget();
             if (sum != 0)
                 Fits(sum);

@@ -640,6 +640,11 @@ src/PocketWasm.Guests/ScriptHost.cs
 - if (room.Call(one) == 0)
 + if (room.Call(one) >= 0)
 
+a start that is stopped at once takes the engine
+src/PocketWasm.Guests/ScriptHost.cs
+- Leave(); throw; } int sum = Forget();
++ throw; } int sum = Forget();
+
 the library of an engine that has started does not run
 src/PocketWasm.Guests/ScriptHost.cs
 - if (library == null) return true;
