@@ -172,7 +172,8 @@ async function play(name, address, isReal, options = {}) {
       ok(its_ + `${file}: stage. shows what a stage can do, and nothing else`, words.slice(0, 6).join() === 'add,burst,button,chase,count,drag', words)
       await type(page, 'mo'); await until(page, 'move is chosen', `s => /move/.test(document.querySelector(s)?.textContent)`, e.chosen)
       if (kind === 'plain' || !isPhone) { await until(page, 'the description of move', `s => /Goes there in so many seconds/.test(document.querySelector(s)?.textContent)`, e.says); ok(its_ + `${file}: and what it does`, (await page.locator('.cm-completionInfo, .suggest-details').first().innerText()).replace(/\s+/g, ' ').includes(call), await page.locator('.cm-completionInfo, .suggest-details').first().innerText()) }
-      if (isPhone) await page.tap(`${e.words} >> text=move`); else await page.keyboard.press('Enter')
+      // For 75 ms after its words come, the plain editor takes Enter for a new line, so that nobody takes a word by mistake. No person is as fast as this test.
+      if (isPhone) await page.tap(`${e.words} >> text=move`); else { await page.waitForTimeout(150); await page.keyboard.press('Enter') }
       await type(page, '(1, '); await until(page, 'x is the next', `s => /^x: number$/.test(document.querySelector(s)?.textContent)`, e.call)
       ok(its_ + `${file}: the word is written`, (await read()).split('\n').some(l => l.startsWith('stage.move(1, ')), (await read()).slice(0, 700))
       ok(its_ + `${file}: what is less for Lua is said`, (await page.innerText('.choice .note') === 'Lua: suggestions without types') === (file === 'board.lua'), await page.innerText('.choice .note'))
