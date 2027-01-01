@@ -76,6 +76,12 @@ jobs:
       - run: |
           (cd samples/server/worker && sha256sum -c ../../../tools/server/engine.sum)
           pnpm --dir samples/server/worker install --frozen-lockfile
+      # wrangler.jsonc is made for the free plan. This Worker is on the paid one: ten times the steps, and the second wall.
+      - name: The settings of the paid plan
+        run: |
+          file=samples/server/worker/wrangler.jsonc
+          sed -i -e 's/"STEPS": 500000,/"STEPS": 5000000,/' -e 's|^  // , "limits":|  , "limits":|' "$file"
+          grep '^    "STEPS": 5000000,$' "$file"; grep '^  , "limits": { "cpu_ms": 1000 }$' "$file"
       - run: pnpm --dir samples/server/worker exec wrangler deploy
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
