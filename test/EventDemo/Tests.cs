@@ -890,6 +890,22 @@ static class Program
             Frames(1);
         }
         Is("its names are forgotten", made.Count, before);
+        // Each name of a button made six objects of Unity, which stayed when the button went.
+        Do(
+            "script",
+            "",
+            "function onEvent() {}\nfunction onSecond() {}\nlet n = 0\nfunction next() { garden.removeButton('b' + n++); garden.button('b' + n, 'gift', 'b' + n) }"
+        );
+        Do("call", "next");
+        Frames(1);
+        before = Scene.Made.Count;
+        for (int i = 0; i < 20; i++)
+        {
+            Do("call", "next");
+            Frames(1);
+        }
+        Is("a button that is gone leaves nothing", Scene.Made.Count, before);
+        Is("and the one that is there", OnHome("b21") != null && Touch(OnHome("b21")), true);
     }
 
     // One build for the page of the games and for this one.

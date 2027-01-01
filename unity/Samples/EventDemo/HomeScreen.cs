@@ -169,9 +169,12 @@ namespace PocketWasm.Samples.Events
 
         void ShowButtons()
         {
-            foreach (KeyValuePair<string, Shown> one in buttons)
-                if (!game.Buttons.Exists(b => b.Name == one.Key))
-                    one.Value.At.gameObject.SetActive(false);
+            // A script can think of any number of names.
+            while (Gone() is string name)
+            {
+                UnityEngine.Object.Destroy(buttons[name].At.gameObject);
+                buttons.Remove(name);
+            }
             foreach (Garden.EventButton b in game.Buttons)
             {
                 if (!buttons.TryGetValue(b.Name, out Shown s))
@@ -191,6 +194,14 @@ namespace PocketWasm.Samples.Events
                 Write(s.Words, b.Text);
                 s.Point.SetActive(b.Waits);
             }
+        }
+
+        string Gone()
+        {
+            foreach (KeyValuePair<string, Shown> one in buttons)
+                if (!game.Buttons.Exists(b => b.Name == one.Key))
+                    return one.Key;
+            return null;
         }
 
         bool IsTaken(int slot)
