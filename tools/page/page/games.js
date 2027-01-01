@@ -1,4 +1,4 @@
-// Beside the games of the sample Script Games: the editor of this page in the place of the plain field, the current texts of the games with one in TypeScript, and a script that somebody shares by its address. It changes scriptPage of WebPage~/index.html, and runs before the games are there.
+// Beside the games of the sample Script Games: the editor of this page in the place of the plain field, the current texts of the games with one in TypeScript, and a script that somebody shares by its address. It changes scriptPage of WebPage~/page.js, and runs before the games are there.
 import { fromAddress, share } from './address.js'
 import { fills, home, isApp } from './full.js'
 import { writer } from './writer.js'

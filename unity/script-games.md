@@ -142,7 +142,7 @@ The folder `WebPage~` of the sample is a template: the script on the left, the g
 <script type="module" src="editor/games.js"></script>
 ```
 
-An editor of your own can come in the same way: `scriptPage` in `index.html` says what the page asks of it.
+An editor of your own can come in the same way: `scriptPage` in `page.js` says what the page asks of it.
 
 **At first PocketWasm runs the scripts there, as on a phone.** The box gives them to the browser's own engine, which a phone does not have. The page shows the time of both. For a game that you ship for browsers, take [the browser's engine](settings.md#webgl).
 

@@ -1,0 +1,36 @@
+---
+// The games that are one script each, built by Unity. What stands here has the names that the script of the sample asks for, unity/Samples/ScriptGames/WebPage~/page.js, and the editor comes from tools/page.
+import { base } from '../../where.mjs'
+import samples from '../samples.json'
+import Tool from '../parts/Tool.astro'
+
+const { games = { texts: {} }, build } = samples, json = (what: unknown) => JSON.stringify(what).replaceAll('<', '\\u003c')
+---
+<Tool here="game" title={build?.product ?? 'Games'} about="Small Unity games that are one script each. Change a number in the script, and the game changes while you play it." look="game" unity
+  sun="70%" who="If you make games" head="Change a number, and the game changes while you play." lead="Each of these games is one script. Change a line, and what you have played so far stays."
+  notes={[['Each file is a whole game', 'In JavaScript, TypeScript or Lua, on the engine that a Unity game has on a phone.'], ['A mistake stays small', 'Write an endless loop: it is stopped, and the game goes on.'], ['Do it in your game', `<a href="${base}docs/script-games/">Games made of scripts</a>, step by step.`]]}>
+<Fragment slot="head">
+  <link rel="stylesheet" href={base + 'editor/editor.css'}><link rel="stylesheet" href={base + 'editor/game.css'}>
+  <link rel="manifest" href={`app/${Object.keys(games.texts)[0]}.webmanifest`}>
+  <script is:inline type="application/json" id="texts" set:html={json(games)} />
+  <script is:inline type="module" src={base + 'editor/games.js'}></script>
+</Fragment>
+<div class="top"><div class="chips" id="tabs" role="tablist"></div><span id="time"></span></div>
+<div class="gm">
+  <div class="script">
+    <div class="edit" id="paper"><pre id="numbers" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="The script of the game"></textarea></div>
+    <div class="under">
+      <button class="btn line slim" id="back" title="The text as it came">Change back</button>
+      <button class="btn line slim" id="again" title="The game begins from the front">From the front</button>
+      <button class="btn line slim" id="loop" title="Writes a loop without an end into the script">Write an endless loop</button>
+    </div>
+  </div>
+  <div class="plays"><div id="screen"><canvas id="unity-canvas" tabindex="-1"></canvas></div><div class="says"><span id="message" role="status">The game loads.</span></div></div>
+</div>
+<details class="more"><summary>More to try</summary><p>
+  <label title="A phone has the interpreter only"><input type="checkbox" id="engine"> the browser runs the scripts, and not PocketWasm</label>
+  <label>frames <select id="rate"><option value="0">Screen</option><option>60</option><option>30</option></select></label>
+</p></details>
+<script is:inline type="application/json" id="build" set:html={json(build ?? {})} />
+<script is:inline src={base + 'game/page.js'}></script>
+</Tool>

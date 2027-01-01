@@ -53,7 +53,7 @@ The page with scripts and the games have the same one, `page/writer.js`. The bui
 
 `--game FOLDER` copies a WebGL build into the folder `game`, and the page has a link to its `index.html`. The build of the sample [Script games](../../unity/script-games.md#on-a-web-page) has a page of its own: small games, each with its script beside it.
 
-**That build gets what is in the repository now:** the page around the games, their scripts, and the editor. Only a change of C# needs a new one. `games/arena.ts.txt` is the arena with types; a test says when it is no longer the same game as `arena.js`.
+**Of that build the website takes the folder `Build` alone.** The page around the games, `site/src/pages/game.astro`, its script `WebPage~/page.js`, the games and the editor are those in the repository now. Only a change of C# needs a new one. `games/arena.ts.txt` is the arena with types; a test says when it is no longer the same game as `arena.js`.
 
 *Share* works as on the page with scripts. A script that somebody shared is shown, and the game plays its own until the visitor presses *Play it*.
 

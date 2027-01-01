@@ -3,6 +3,8 @@
 import { base } from '../../../where.mjs'
 import samples from '../../samples.json'
 import Tool from '../../parts/Tool.astro'
+
+const { games, ...kit } = samples
 ---
 <Tool here="events" title="Change a game that is already in the store" about="A small game, and a form beside it. Change an offer, the daily rewards or a lucky wheel, and the game has it at once, without a new version of the app." unity keyboard="interactive-widget=resizes-content"
   sun="58%" who="If you plan events" head="Change a game that is already in the store." lead="Players have this game on their phones. Change the offer, and they see the new one at once, without a new version of the app."
@@ -10,7 +12,7 @@ import Tool from '../../parts/Tool.astro'
 <Fragment slot="head">
   <link rel="manifest" href="app.webmanifest">
   <link rel="stylesheet" href={base + 'editor/editor.css'}>
-  <script is:inline type="application/json" id="kit" set:html={JSON.stringify(samples).replaceAll('<', '\\u003c')} />
+  <script is:inline type="application/json" id="kit" set:html={JSON.stringify(kit).replaceAll('<', '\\u003c')} />
   <script is:inline type="module" src={base + 'editor/events.js'}></script>
 </Fragment>
 <div class="ev">

@@ -1,4 +1,4 @@
-/* The page with the games made of scripts, in the look of the site. Its parts are those of WebPage~/index.html of the sample, in the order that withEditor of template.mjs gives them. */
+/* The page with the games made of scripts, in the look of the site. Its parts have the names of those in WebPage~/index.html of the sample, and site/src/pages/game.astro has them in their order. */
 .gm { --high: clamp(24rem, calc(100dvh - 25rem), 40rem); display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px var(--gap); } .script { display: flex; flex-direction: column; min-width: 0; } .under { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
 .top .chips { flex: 1; } .top .chips button { font-family: var(--look-code); font-weight: 500; font-size: .8rem; } #time { font-size: var(--small); color: var(--look-text); font-variant-numeric: tabular-nums; } #time:empty::before { content: '\00a0'; }
 #paper { height: var(--high); } #paper > .writer { flex: 1 1 0; } #numbers { display: none; } #code { width: 100%; height: 100%; }

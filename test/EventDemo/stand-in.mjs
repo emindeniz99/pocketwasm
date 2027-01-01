@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../..')
 
 /** The names that Unity would put into its page. */
-export const theirs = { LOADER_FILENAME: 'g.loader.js', DATA_FILENAME: 'g.data', FRAMEWORK_FILENAME: 'g.framework.js', CODE_FILENAME: 'g.wasm', SYMBOLS_FILENAME: '', COMPANY_NAME: 'Me "and" you', PRODUCT_NAME: 'Games', PRODUCT_VERSION: '1' }
+export const theirs = { loader: 'g.loader.js', data: 'g.data', framework: 'g.framework.js', code: 'g.wasm', company: 'Me "and" you', product: 'Games', version: '1' }
 
 /** The file of a build that a page loads first. Each browser has a game of its own, which keeps its data. */
 export const loader = `window.got = []

@@ -9,7 +9,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { engine, licences, typescript } from '../scripts/panel/parts.mjs'
-import { apps, demo, files, fill, games, look, names, panel as panelPage, sample, withEditor } from './template.mjs'
+import { build as build_, demo, games, look, panel as panelPage, sample } from './template.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), root = path.join(here, '../..'), panel = path.join(here, '../scripts/panel')
 const { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/page') }, game: { type: 'string' }, server: { type: 'string', default: '' }, panel: { type: 'string' }, engine: { type: 'string' }, aot: { type: 'boolean' } } })
@@ -48,15 +48,14 @@ for (const f of ['state.d.ts', 'state.d.lua']) fs.copyFileSync(at(f), path.join(
 const engines = path.join(root, 'plugins/guests/engines')
 for (const f of ['quickjs.wasm', 'lua.wasm']) fs.copyFileSync(path.join(engines, f), path.join(out, 'engines', f))
 fs.copyFileSync(path.join(root, 'samples/try/loot.wasm'), path.join(out, 'loot.wasm'))
-const samples = demo()
+const samples = { ...demo(), games: await games() }
 if (values.game) {
-  fs.cpSync(values.game, path.join(out, 'game'), { recursive: true })
-  const given = names(text(values.game, 'index.html')), all = await games()
-  if (!given) stop(`${values.game} is no build with the page of the sample Script games`)
-  // A change of a script or of the page needs no new build.
-  samples.build = files(given)
-  fs.writeFileSync(path.join(out, 'game/index.html'), withEditor(fill(text(sample, 'WebPage~/index.html'), given), all)); apps(out, all)
+  samples.build = build_(text(values.game, 'index.html'))
+  if (!samples.build) stop(`${values.game} is no build with the page of the sample Script games`)
+  fs.cpSync(path.join(values.game, 'Build'), path.join(out, 'game/Build'), { recursive: true })
 }
+// The script of the page comes from here and not from the build, so a change of it needs no new one.
+fs.mkdirSync(path.join(out, 'game'), { recursive: true }); fs.copyFileSync(path.join(sample, 'WebPage~/page.js'), path.join(out, 'game/page.js'))
 // What the pages have from the samples. site/build.mjs gives it to Astro.
 fs.writeFileSync(path.join(out, 'samples.json'), JSON.stringify(samples))
 const program = () => { if (!values.engine) return engine(path.join(here, 'engine'), out, values.aot); fs.cpSync(path.resolve(values.engine, '_framework'), path.join(out, '_framework'), { recursive: true }); return JSON.parse(text(values.engine, 'licences.json')) }

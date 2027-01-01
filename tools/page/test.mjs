@@ -6,24 +6,23 @@ import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
-import { fakeBuild } from '../../test/ScriptGames/fake.mjs'
+import { fakeBuild, files } from '../../test/ScriptGames/fake.mjs'
 import { named } from '../../site/names.mjs'
 import { base } from '../../site/where.mjs'
-import { apps, games, withEditor } from './template.mjs'
+import { games } from './template.mjs'
 
-const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], { at, point } = named(root)
+const kind = process.env.BROWSER ?? 'chromium', { [kind]: engine } = createRequire(import.meta.url)('playwright'), root = path.resolve(process.argv[2]), pictures = process.argv[3], { at } = named(root)
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.webmanifest': 'application/manifest+json' }
 // In the place of the games from Unity one that only answers. Its build has one game, and the page brings the others. And a build of somebody else, with the folder editor beside it and the lines of unity/script-games.md.
 const texts = await games(), stand = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'games-')), page_ = (folder, games, change) => fs.writeFileSync(path.join(stand, folder, 'index.html'), change(fakeBuild(path.join(stand, folder), games)))
 process.on('exit', () => fs.rmSync(stand, { recursive: true }))
-page_('game', { 'arena.js': '// older' }, page => point(withEditor(page, texts), 'game/index.html'))
-apps(stand, texts, false)
+page_('game', { 'arena.js': '// older' }, () => fs.readFileSync(path.join(root, 'game/index.html'), 'utf8').replace(/(id="build">).*?(?=<\/script>)/, (_, begin) => begin + JSON.stringify(files)))
 page_('own', { 'shop.lua': 'local gold = 1\n' }, page => page.replace('</head>', () => /```html\n(<link[^]*?)```/.exec(fs.readFileSync(new URL('../../unity/script-games.md', import.meta.url), 'utf8'))[1] + '</head>'))
 const kit = JSON.parse(fs.readFileSync(path.join(root, at('kit.json')), 'utf8'))
 // FOLDER where it stands on GitHub, and game-page the same with those games.
 const server = http.createServer((q, r) => {
   const [, first, rest] = new RegExp(`^(${base}|/game-page/|/own/)([^?]*)`).exec(decodeURIComponent(q.url)) ?? [], name = path.normalize('/' + (!rest || rest.endsWith('/') ? (rest ?? '') + 'index.html' : rest))
-  const file = first === '/own/' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : first === '/game-page/' && name.startsWith('/game/') ? path.join(stand, name) : path.join(root, first === '/own/' ? at(name.slice(1)) : name)
+  const file = first === '/own/' && !name.startsWith('/editor/') ? path.join(stand, 'own', name) : first === '/game-page/' && fs.existsSync(path.join(stand, name)) ? path.join(stand, name) : path.join(root, first === '/own/' ? at(name.slice(1)) : name)
   if (!first || !fs.existsSync(file)) return r.writeHead(404).end()
   r.writeHead(200, { 'content-type': types[path.extname(file)] ?? 'application/octet-stream' }).end(fs.readFileSync(file))
 })
@@ -238,7 +237,7 @@ async function play(name, address, isReal, options = {}) {
 }
 await play('the games', site + 'game-page/game/index.html', false)
 await play('the games on a phone', site + 'game-page/game/index.html', false, phone)
-if (fs.existsSync(path.join(root, 'game/index.html'))) await play('the games from Unity', home + 'game/index.html', true)
+if (fs.existsSync(path.join(root, 'game/Build'))) await play('the games from Unity', home + 'game/index.html', true)
 
 { // The folder editor beside the build of somebody else.
   const page = await visit(site + 'own/'); await page.waitForSelector('#tabs [role=tab]'); await page.click('.cm-line >> nth=1'); await type(page, 'stage.'); await page.waitForSelector('.cm-tooltip-autocomplete li')

@@ -8,14 +8,13 @@ import os from 'node:os'
 import path from 'node:path'
 import { loader, standIn, theirs } from '../../test/EventDemo/stand-in.mjs'
 import { base } from '../../site/where.mjs'
-import { files } from './template.mjs'
 
 const root = path.resolve(process.argv[2]), pictures = process.argv[3], work = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), 'events-'))
 process.on('exit', () => fs.rmSync(work, { recursive: true, force: true })); process.on('SIGINT', () => process.exit()); process.on('SIGTERM', () => process.exit())
 const game = standIn(work), types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm', '.json': 'application/json', '.txt': 'text/plain' }
 // The page of the event demo in FOLDER, for a build with other names. It asks for the files of the game beside itself, and for all else where the website stands.
-const made = fs.readFileSync(path.join(root, 'events/index.html'), 'utf8'), kit = JSON.parse(/id="kit">(.*?)<\/script>/.exec(made)[1]), page_ = names => made.replace(JSON.stringify(kit.build), () => JSON.stringify(files(names)))
-const own = { '/page/events/index.html': page_(theirs), '/page/game/Build/g.loader.js': loader, '/page/broken/index.html': page_({ ...theirs, LOADER_FILENAME: 'none.js' }) }
+const made = fs.readFileSync(path.join(root, 'events/index.html'), 'utf8'), kit = JSON.parse(/id="kit">(.*?)<\/script>/.exec(made)[1]), page_ = names => made.replace(JSON.stringify(kit.build), () => JSON.stringify(names))
+const own = { '/page/events/index.html': page_(theirs), '/page/game/Build/g.loader.js': loader, '/page/broken/index.html': page_({ ...theirs, loader: 'none.js' }) }
 // FOLDER where it stands on GitHub, and page with the stand-in.
 const server = http.createServer((q, r) => {
   if (q.url.startsWith('/stand-in/')) return void game.answer(q, r)

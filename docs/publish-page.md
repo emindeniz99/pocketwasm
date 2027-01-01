@@ -42,7 +42,7 @@ The page links to [games](../unity/script-games.md) and to [an event demo](../to
 
 **Or on a computer with Unity** and its WebGL module: [this list](../unity/MAC.md#the-build-for-the-demo-page), which also says what to look at in the editor and on phones. Then:
 
-1. Zip what is inside of the folder, with `index.html` and `pages.json` at the top: `cd ~/demo-page/web && zip -qr -X ../games.zip .`
+1. Zip what is inside of the folder, with `index.html` and `Build` at the top: `cd ~/demo-page/web && zip -qr -X ../games.zip .`
 2. **Look that no folder of yours is in it.** Unity writes the path of its own into the build, 16 times in messages of its C++, and `DemoBuild.cs` takes it out. `strings` and `grep` over the unpacked files find no `/Applications/Unity`.
 3. Give it its name: `mv games.zip games-KEY.zip`, with the key that `.github/made.sh key games` says for the commit that it was built from, on Linux, or the page of a run under *plan*.
 4. `gh release upload demo-build games-KEY.zip`. Never overwrite a file that is there. A release that is gone: `gh release create demo-build --prerelease --latest=false --title "Build of the demo page" --notes "The games of the demo page, built by Unity. No version of PocketWasm." games-KEY.zip`.

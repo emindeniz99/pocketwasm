@@ -4,8 +4,8 @@ import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { createRequire, stripTypeScriptTypes } from "node:module";
-import { names, sample } from "../../tools/page/template.mjs";
-import { fakeBuild, theirs } from "./fake.mjs";
+import { build, sample } from "../../tools/page/template.mjs";
+import { fakeBuild, files } from "./fake.mjs";
 
 const [folder, picture] = process.argv.slice(2);
 const { chromium } = createRequire(path.join(process.env.NODE_PATH || "/usr/lib/node_modules", "x"))("playwright");
@@ -14,7 +14,7 @@ const is = (what, got, wanted) => { if (got === wanted) return void good++; bad+
 
 const games = Object.fromEntries(["arena.js", "board.lua"].map(name => [name, fs.readFileSync(path.join(sample, "Resources", name + ".txt"), "utf8")]));
 const built = fakeBuild(folder, games);
-is("the names of a build can be read from its page", JSON.stringify(names(built)), JSON.stringify(theirs));
+is("the names of a build can be read from its page", JSON.stringify(build(built)), JSON.stringify(files));
 const server = http.createServer((q, r) => {
   const file = path.join(folder, q.url === "/" ? "index.html" : q.url);
   if (!fs.existsSync(file)) return r.writeHead(404).end();
