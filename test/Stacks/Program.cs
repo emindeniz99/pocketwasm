@@ -341,7 +341,6 @@ static class Program
     // A module chooses how many stacks there are, how many wait, how deep it is and how wide a function. A step must not take longer for it.
     static void Many(Module module)
     {
-        long time = 0;
         // The steps for the last argument, which says how often.
         long steps(string name, params long[] x)
         {
@@ -356,9 +355,7 @@ static class Program
                     x[x.Length - 1] = 1000;
                 one.Call("wide", 0);
                 Execution call = one.Begin(name, x);
-                var watch = System.Diagnostics.Stopwatch.StartNew();
                 Check(call.Run(long.MaxValue / 4), name + " comes to its end");
-                time = watch.ElapsedMilliseconds;
                 with = i == 1 ? -call.Steps : with + call.Steps;
             }
             return with / 1000;
@@ -366,8 +363,10 @@ static class Program
         long few = steps("look", 10, 1, 1000),
             many = steps("look", 200000, 1, 1000);
         Check(few == many && few < 60, "stacks that do not wait cost nothing: " + few + " and " + many + " steps");
-        // To make them takes some 50 ms. Going through all of them each time took a second more.
-        Check(time < 600, "and no time: " + time + " ms");
+        // And no time: 2,000 looks at the one that waits are nothing beside making the others. A look at all of them each time takes some 50 times as long as making them, on a fast machine too.
+        long alone = Fastest(module, 0),
+            looked = Fastest(module, 2000);
+        Check(looked < 5 * alone, "nor time: " + alone + " ticks without looks, and " + looked + " with them");
         few = steps("look", 0, 2000, 1000);
         Check(few >= 2000 && few < 2100, "those that wait cost a step each: " + few);
         few = steps("wide", 1000);
@@ -391,6 +390,20 @@ static class Program
         var last = Ready(module);
         Execution next = last.Begin("next");
         Check(next.Run(100000) && next.Result == 2, "waits behind one that was given up: " + next.Result);
+    }
+
+    // The shortest of three runs: 200,000 stacks that do not wait, and so many looks beside them.
+    static long Fastest(Module module, long looks)
+    {
+        long r = long.MaxValue;
+        for (int i = 0; i < 3; i++)
+        {
+            Execution call = Ready(module).Begin("look", 200000, 1, looks);
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Check(call.Run(long.MaxValue / 4), "so many looks come to their end: " + looks);
+            r = Math.Min(r, watch.ElapsedTicks);
+        }
+        return r;
     }
 
     static Instance Ready(Module module)
