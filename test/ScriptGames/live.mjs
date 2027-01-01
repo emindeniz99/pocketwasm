@@ -7,6 +7,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { draw } from "../../tools/live/draw.mjs";
 
 const tool = path.join(path.dirname(fileURLToPath(import.meta.url)), "../../tools/live/live.mjs"), [dll, engines, resources, folder] = process.argv.slice(2);
 let bad = 0, good = 0;
@@ -50,6 +51,10 @@ try {
   a = await live("look", file("look.svg"));
   has("the state in the look", a.text, 'state: {"n":');
   has("the picture", fs.readFileSync(file("look.svg"), "utf8"), "Then 5</text>");
+  // What a game says stands in a file that somebody opens in a browser: nothing of it may become a tag or an attribute.
+  const bad = '#f00" onload="x()"><script>', thing = { id: 1, look: "box", x: 0, y: 0, width: 4, height: 4, color: bad, alpha: bad, layer: 0, words: bad };
+  const drawn = ["box", "ring", "star", "round", ""].map(look => draw({ width: bad, height: bad, back: bad, pictures: {}, things: [{ ...thing, look }] })).join("");
+  has("a picture without a word of the game in its tags", String(!/<script|" onload/.test(drawn)), "true");
   fs.writeFileSync(file("bad.js"), "function build() {\n  stage.oops()\n}");
   a = await live("send", file("bad.js"));
   is("an error has its line, and the end is 1", a.code + " " + a.text, "1 bad.js, in build: bad.js:2:9: TypeError: not a function");
