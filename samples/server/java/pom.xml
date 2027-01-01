@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>pocketwasm</groupId>
+  <artifactId>pocketwasm-server</artifactId>
+  <version>0</version>
+
+  <properties>
+    <!-- As Endive. -->
+    <maven.compiler.release>11</maven.compiler.release>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <project.build.outputTimestamp>2027-01-01T00:00:00Z</project.build.outputTimestamp>
+    <endive.version>1.3.1</endive.version>
+  </properties>
+
+  <!-- Endive runs WebAssembly in plain Java, Apache 2.0. Its compiler makes JVM code of it, and brings ASM 9.11.1, BSD. -->
+  <dependencies>
+    <dependency>
+      <groupId>run.endive</groupId>
+      <artifactId>runtime</artifactId>
+      <version>${endive.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>run.endive</groupId>
+      <artifactId>compiler</artifactId>
+      <version>${endive.version}</version>
+    </dependency>
+  </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <artifactId>maven-resources-plugin</artifactId>
+        <version>3.5.0</version>
+      </plugin>
+      <plugin>
+        <artifactId>maven-compiler-plugin</artifactId>
+        <version>3.16.0</version>
+      </plugin>
+      <plugin>
+        <artifactId>maven-surefire-plugin</artifactId>
+        <version>3.7.0</version>
+      </plugin>
+      <plugin>
+        <artifactId>maven-jar-plugin</artifactId>
+        <version>3.5.1</version>
+      </plugin>
+      <plugin>
+        <!-- mvn package also puts the jars of Endive into target/lib, for a start without Maven. -->
+        <artifactId>maven-dependency-plugin</artifactId>
+        <version>3.11.0</version>
+        <executions>
+          <execution>
+            <phase>package</phase>
+            <goals><goal>copy-dependencies</goal></goals>
+            <configuration>
+              <includeScope>runtime</includeScope>
+              <outputDirectory>${project.build.directory}/lib</outputDirectory>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
+
+  <profiles>
+    <!-- mvn -Pahead package: makes the classes of engine.wasm now and not at each start of the server. .mvn/jvm.config says how long a method may be. -->
+    <profile>
+      <id>ahead</id>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>run.endive</groupId>
+            <artifactId>endive-compiler-maven-plugin</artifactId>
+            <version>${endive.version}</version>
+            <executions>
+              <execution>
+                <goals><goal>compile</goal></goals>
+                <configuration>
+                  <wasmFile>src/main/resources/engine.wasm</wasmFile>
+                  <name>pocketwasm.Engine</name>
+                  <methodSplitting>true</methodSplitting>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
+</project>

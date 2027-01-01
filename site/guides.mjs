@@ -83,6 +83,7 @@ export const groups = [
     { slug: 'to-csharp', source: 'tools/to-csharp/README.md', title: 'A module as C#', about: 'Turn a module that the game has when it is built into C#, so that it runs as machine code.' },
     { slug: 'started', source: 'tools/started/README.md', title: 'A module that has started', about: 'Do the long start of a module once, on your computer, and ship the state after it.' },
     { slug: 'server-engine', source: 'tools/server/README.md', title: 'The engine for a server', about: 'PocketWasm with QuickJS and Lua as one file for servers that are not .NET.' },
+    { slug: 'java', source: 'samples/server/java/README.md', title: 'Scripts in Java', about: 'A class for a backend in Java that runs a script of your game and gives the same bytes as the game.' },
     { slug: 'worker', source: 'samples/server/worker/README.md', title: 'Scripts on Cloudflare', about: 'A Worker that runs a script of your game and gives the same bytes as the game.' },
     { slug: 'page', source: 'tools/page/README.md', title: 'Your own page to try it', about: 'Make the page on which visitors run scripts, plugins and games in their browser.' },
   ] },

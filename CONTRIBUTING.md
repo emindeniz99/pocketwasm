@@ -36,7 +36,7 @@ The part `languages` takes up to 10 GB below `~/.cache/pocketwasm-tests`; the ot
 | `test/Faults/branches.py` | does a test notice when such a branch goes the wrong way? [What it found](proof/coverage.md) |
 | `proof` | proofs about Tiny with Z3, for all inputs: [what is proven and what is not](proof/numbers.md). After a change of the compiler, the main loop, the numbers, the memory or the validator |
 | `test/Sanitizers/run.sh`, `test/Fuzz/run.sh TARGET`, `test/Faults/memory.py` | clang's sanitizers over the machine code of Unity, an hour of fuzzing for one target, faults on a device without memory: [proof/tools.md](proof/tools.md) |
-| `test/Faults/plant.py`, `hosts.py`, `components.py`, `browser.py` | do the tests notice faults? The first takes an hour, the second needs go. Nothing beside them, for a slow test looks like one that noticed something |
+| `test/Faults/plant.py`, `hosts.py`, `components.py`, `browser.py`, `java.py` | do the tests notice faults? The first takes an hour, the second needs go. Nothing beside them, for a slow test looks like one that noticed something |
 | `test/Faults/table.py` | which tests notice which fault, all of them: before you join or drop a test. Hours. [What it said](docs/research/2026-12-28-fewer-tests.md) |
 | `tools/scripts/test/run.sh` | events in TypeScript and the panel; after `pnpm install --frozen-lockfile` in `tools/scripts`, and in its `panel` with [Playwright](https://playwright.dev) |
 | `tools/page/test.mjs` | [the page to try it](tools/page/README.md#test), in a browser |

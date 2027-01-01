@@ -136,6 +136,15 @@ samples/server/worker/README.md | curl http://127.0.0.1:8787/ -d | tools/server/
 samples/server/worker/README.md | {"prints":["Ada"] | the answer to that, copied by hand on 2026-12-31
 samples/server/worker/README.md | curl http://127.0.0.1:8787/claim | tools/server/test/worker.mjs asks for the same claims
 samples/server/worker/README.md | GAME=path/to/Game.cs | tried by hand on 2026-12-31, with another class
+samples/server/java/README.md | PocketWasm engine = | tools/server/test/java/Hostile.java calls the same, and example/Server.java the same rules
+samples/server/java/README.md | GAME=tools/server/Door.cs | tools/server/test/java.mjs builds the sample so and starts the example
+samples/server/java/README.md | curl "http://127.0.0.1:8080 | java.mjs asks the example so
+samples/server/java/README.md | <dependency> | the two of pom.xml
+samples/server/java/README.md | @Configuration | ran by hand on 2027-01-01 with Spring Boot 4.1.1: one claim right, one wrong
+samples/server/java/README.md | @Guest("game") | example/Server.java has this interface, and java.mjs asks it
+samples/server/java/README.md | mvn -Pahead package | java.mjs does it
+samples/server/java/README.md | node tools/server/test/java.mjs | long.yml runs it once a week
+tools/server/README.md | GAME=tools/server/Door.cs | long.yml runs both once a week
 tools/server/README.md | tools/server/build.sh out/server | takes a minute and 250 MB; long.yml builds it once a week
 tools/server/README.md | pnpm --dir tools/scripts install | long.yml runs this test once a week
 tools/server/README.md | {"language":"js","name" | two lines to read: pocketwasm.mjs writes such ones

@@ -1,0 +1,91 @@
+Mistakes that java.py plants in samples/server/java, one after the other: a name, the file, the text, and what stands there in its place. Hostile.java or the cases have to notice each.
+
+a script goes on when its time is over
+PocketWasm.java
+< if (thread != null && !isOver) thread.interrupt();
+> 
+
+an interrupt reaches the one who comes next
+PocketWasm.java
+< if (thread != null && !isOver) thread.interrupt();
+> if (thread != null) thread.interrupt();
+
+an engine that broke answers again
+PocketWasm.java
+<         engine = null;
+> 
+
+a script sees each exception of the game
+PocketWasm.java
+< if (why instanceof Refusal) return
+> if (why instanceof RuntimeException) return
+
+a script sees all methods of the class
+PocketWasm.java
+< Method[] all = shown.getMethods();
+> Method[] all = java.util.Arrays.stream(type.getMethods()).filter(m -> m.getDeclaringClass() == type).toArray(Method[]::new);
+
+the methods of the first game answer for all
+PocketWasm.java
+< members.answer(game, ((Call) said).question)
+> members.answer(FIRST.computeIfAbsent(members, x -> game), ((Call) said).question)
+
+another seed than the one that was given
+PocketWasm.java
+< seed != null ? seed : Thread
+> seed != null ? seed + 1 : Thread
+
+another time than the one that was given
+PocketWasm.java
+< double now = clock != null ? clock : System
+> double now = clock != null ? clock + 1 : System
+
+each script has all steps
+PocketWasm.java
+< q.put("steps", steps);
+> q.put("steps", 20_000_000);
+
+the line is that of the first number in the message
+PocketWasm.java
+< Pattern.compile("^" + Pattern.quote(script) + ":(\\d{1,9}):")
+> Pattern.compile(":(\\d{1,9})")
+
+too much memory is a mistake like others
+PocketWasm.java
+< getMessage().endsWith("InternalError: out of memory")
+> false
+
+each new engine begins with an empty memory
+PocketWasm.java
+<       memory.write(0, startedMemory);
+> 
+
+the one who waits is not told of the end
+PocketWasm.java
+< answer = isClosed ? new CancellationException("the engine was closed") : new
+> answer = new
+
+an answer that does not fit is cut
+PocketWasm.java
+< return new long[] {last.length};
+> return new long[] {Math.min(room, last.length)};
+
+a large number loses its last digits
+PocketWasm.java
+< Math.abs((Long) one) > 1L << 53
+> one.equals(7L)
+
+nobody free is an answer that comes late
+PocketWasm.java
+< if (waiting.remove(job)) throw
+> if (waiting.contains(null)) throw
+
+a method of the game gets half a number
+Json.java
+<       case "-0": return -0.0;
+> 
+
+a sign in a text gets lost
+Json.java
+< else if (c < ' ') s.append(String.format("\\u%04x", (int) c));
+> else if (c < ' ') s.append(' ');
