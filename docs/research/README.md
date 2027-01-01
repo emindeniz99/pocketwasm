@@ -5,6 +5,7 @@ Each page is true for its day and is not changed when the code goes on. What hol
 ## 2027-01-01
 
 - [Scripts of a whole game, on a phone](2027-01-01-a-whole-game-on-a-phone.md)
+- [QuickJS-ng 0.19 on a phone](2027-01-01-quickjs-0.19-on-a-phone.md)
 - [The editor of the demo page in Safari](2027-01-01-the-editor-in-safari.md)
 
 ## 2026-12-31
