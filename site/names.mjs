@@ -68,12 +68,6 @@ export async function keep(root, from) {
   const list = path.join(root, 'builds.json'), [own] = JSON.parse(fs.readFileSync(list, 'utf8')), kept = [], not = []; let count = 0
   const get = async f => { const r = await fetch(new URL(f, from)); if (!r.ok) throw new Error(`${r.status} for ${f}`); return Buffer.from(await r.arrayBuffer()) }
   const builds = await get('builds.json').then(JSON.parse, e => { not.push(e.message); return [] })
-  // The version of 2027-01-01 had no such list and plain names, so its files stay under those, once. .NET and Astro have names of their own, which dotnet.js and the pages say. From the next version on this does nothing, and can go.
-  if (!builds.length) {
-    const plain = async f => { const all = await get(f).catch(() => null); if (!all) return; fs.mkdirSync(path.dirname(path.join(root, f)), { recursive: true }); fs.writeFileSync(path.join(root, f), all); count++; if (basename(f) === 'dotnet.js') await Promise.all([...new Set(all.toString().match(/[\w.]+\.[a-z0-9]{10}\.(?:js|wasm)(?=")/g))].map(one => join(dirname(f), one)).filter(one => !fs.existsSync(path.join(root, one))).map(plain)) }
-    for (const f of ['index.html', 'docs/scripts/index.html']) await Promise.all([...new Set((await get(f).catch(() => '')).toString().match(/_astro\/[\w.-]+\.(?:js|css)/g))].map(plain))
-    await Promise.all(Object.entries(own.names).flatMap(([was, now]) => Object.keys(own.files).filter(f => f === now || f.startsWith(now + '/')).map(f => plain(was + f.slice(now.length)))))
-  }
   for (const build of builds.slice(0, BEFORE)) try {
     const all = Object.entries(build.files), got = [], wanted = all.filter(([f]) => !fs.existsSync(path.join(root, f)))
     for (const [f] of all) if (stays(f) || join('/', f) !== '/' + f) throw new Error(`no name for such a file: ${f}`)
