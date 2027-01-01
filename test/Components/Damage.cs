@@ -211,11 +211,6 @@ static class Damage
                         {
                             instance.Call(p[2], new Program.Values(p[3]).All());
                         }
-                        // The damage changed what the function takes.
-                        catch (ArgumentException)
-                        {
-                            break;
-                        }
                         catch (InvalidOperationException e)
                             when (e.Message.StartsWith("the component waits", StringComparison.Ordinal))
                         {

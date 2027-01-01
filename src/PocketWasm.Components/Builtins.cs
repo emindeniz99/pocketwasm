@@ -793,8 +793,7 @@ namespace PocketWasm
                 // A function of C# may hear of it. What it still gives does not count.
                 if (one.Host != null)
                 {
-                    one.Host.WasGivenUp = true;
-                    Tasks.GivenUp.Add(one.Host);
+                    Tasks.GiveUp(one.Host);
                     one.Host = null;
                 }
                 one.Change(SubtaskState.CancelledBeforeReturned);

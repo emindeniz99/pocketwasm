@@ -228,15 +228,15 @@ static class Tasks_
         {
             var w = new World(many);
             string hears = End(() => Rest(w.One.Begin("late", "text"))).Split(':')[0];
-            Same("a call with a wrong argument", hears, "NO TRAP, ArgumentException");
+            Same("a call with a wrong argument", hears, "Trap");
 #if WASM_CONVERTED
             // Something that no component can have: C# sees that by itself, and the module everything else.
             Same(
                 "a call with a date",
-                End(() => w.One.Call("add", new DateTime(2026, 1, 1))).Split(',')[0]
+                End(() => w.One.Call("add", new DateTime(2026, 1, 1))).Split(':')[0]
                     + " "
                     + End(() => w.One.Call("add", 1u)),
-                "NO TRAP 2"
+                "Trap 2"
             );
 #endif
             // The loader hears of it when the call begins to run, and then all is over.
@@ -748,11 +748,7 @@ static class Tasks_
             object box = two[0].Call("[constructor]box", 12345u);
             Same("a box in its own component", End(() => two[0].Call("[method]box.number", box)), 12345);
             two[1].Call("[constructor]box", 7u);
-            Same(
-                "a box of another component",
-                End(() => two[1].Call("[method]box.number", box)).Split(':')[0],
-                "NO TRAP, ArgumentException"
-            );
+            Same("a box of another component", End(() => two[1].Call("[method]box.number", box)).Split(':')[0], "Trap");
             Same(
                 "the end of a box in another component",
                 End(() =>

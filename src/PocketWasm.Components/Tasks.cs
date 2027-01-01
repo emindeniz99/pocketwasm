@@ -170,19 +170,28 @@ namespace PocketWasm
         public int Open;
 
         // The calls that a component gave up. The game has their arguments until it answers, or knows that nobody wants the result.
-        public readonly List<HostCall> GivenUp = new List<HostCall>();
+        readonly List<HostCall> givenUp = new List<HostCall>();
+
+        public void GiveUp(HostCall one)
+        {
+            one.WasGivenUp = true;
+            givenUp.Add(one);
+            // What is left of such a call: the object and the arguments.
+            one.Held -= 800;
+            Store.Charge(-800);
+        }
 
         // What counted for those that the game is through with.
         void GiveBack()
         {
-            for (int i = GivenUp.Count - 1; i >= 0; i--)
+            for (int i = givenUp.Count - 1; i >= 0; i--)
             {
-                HostCall one = GivenUp[i];
+                HostCall one = givenUp[i];
                 if (!one.IsDone && !one.IsHeard)
                     continue;
                 Store.Charge(-one.Held);
-                GivenUp[i] = GivenUp[GivenUp.Count - 1];
-                GivenUp.RemoveAt(GivenUp.Count - 1);
+                givenUp[i] = givenUp[givenUp.Count - 1];
+                givenUp.RemoveAt(givenUp.Count - 1);
             }
         }
 #endif
@@ -544,10 +553,10 @@ namespace PocketWasm
 #endif
                 throw trap;
             }
-            // A wrong argument is a mistake of the game too.
-            catch (Exception e) when (!InGame && !(e is WasmTrap) && !(e is ArgumentException))
+            catch (Exception e) when (!InGame && !(e is WasmTrap))
             {
-                throw Store.Converted(e);
+                // .NET says so of an array that no component can have, such as one of dates.
+                throw e is ArgumentException ? new WasmTrap(TrapKind.Trap, e.Message, e) : Store.Converted(e);
             }
             finally
             {

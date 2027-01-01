@@ -115,7 +115,7 @@ A function has the name of its interface, `#` and its own name; one that stands 
 | a resource of your game | your own object. `imports.AddResource(interface, name, dropped)` tells you when the component lets go of it |
 | `stream`, `future` | `ComponentStream`, with `Read`, `Write` and `Close`; nothing in it waits |
 
-When you give a wrong type or too few arguments, you get an `ArgumentException`. The component cannot be called after that, as after every error: make a new one. Only a name that is not there does no harm: that is a `WasmTrap`, and the component goes on.
+When you give a wrong type or too few arguments, in a call or as the result of your function, that is a `WasmTrap` too. The component says itself which types its functions have, so nobody can tell whether the game is wrong or a stranger's component, and one `catch` is enough for both. The component cannot be called after that, as after every error: make a new one. Only a name that is not there does no harm, and the component goes on.
 
 ## Functions that take their time
 
@@ -234,7 +234,7 @@ A player can change what is on the device. Keep values that are worth something 
 - A wrong or damaged file ends in a `WasmTrap`, as with modules. `new ComponentFile(bytes, maxBytes: ...)` limits what the lists of a small file with millions of parts may take.
 - `new Limits { Fuel = ..., Bytes = ... }` in a `Store` counts for all modules, tasks and handles of the components in it. Work that a value makes, such as a copy of a text, takes fuel too.
 - **After an error nothing in that store runs any more**, because nobody knows in which state the component stopped. Give each stranger a store of its own; `Start` makes one.
-- The same holds for an exception of your own function, which passes through the component unchanged.
+- The same holds for an exception of your own function, which passes through the component unchanged. Only an `InvalidCastException` becomes a `WasmTrap`: a component can say that it gives `log` a number, and then `(string)c[0]` fails. Where it says `option`, a value can be `null`.
 - `trap.Report()` counts from the module inside of the component. For [the line of the source](net.md#a-server-with-plugins-of-customers), give `addr2line` the `.wasm` from before `wasm-tools component new`.
 - C# and components can call each other 62 times inside of each other with the usual `Limits.Nesting` of 250, and 12 times in a build with -O0, where it is 50: each time takes about 2 KB of the thread's stack. All components of a thread count together, also those with stores of their own.
 - Types may stand in each other 100 deep, as in wasmtime.

@@ -78,6 +78,10 @@ for f in (folder / f'{name}.wasm' for name in ('many', 'pair', 'cross')):
         door = number('>t:t/h#[resource-drop]door') + 1
         aims('door', f'(local.set $d {new}) (drop {asks(7, "(local.get $d)", number("<t:t/h#make-door"), 0)}) (drop {asks(3, "(local.get $d)")}) (local.set $d (i32.wrap_i64 {asks(6, 0, 2, door)})) (i32.store8 (i32.const 4096) (i32.const 14)) (i64.store (i32.const 4097) (i64.const 1)) (i32.store8 (i32.const 4105) (i32.const 29)) (i32.store (i32.const 4106) (local.get $d)) (i32.store (i32.const 4110) (i32.const {door}))'
             + f'(drop {asks(7, new, number("<t:t/h#slow-open"), 4096 | 18 << 32)}) (drop {asks(8, "(local.get $d)", door)})')
+        # An object that C# gave as a result, asked for as one that a call of C# lends.
+        aims('loan', f'(local.set $d {new}) (drop {asks(7, "(local.get $d)", number("<t:t/h#make-door"), 0)}) (drop {asks(3, "(local.get $d)")}) (drop {asks(6, 0, 3, door)})')
+        # A stream that brings something in the start function, when nothing has a memory yet.
+        write('task aims start', f'(func $lie (i32.store8 (i32.const 4096) (i32.const 13)) (drop {asks(4, f"(i32.wrap_i64 {asks(6, 0, 7)})", 0, 4096 | 9 << 32)})) (start $lie)', 'task', index)
     else:
         # A stream that brings 100 bytes whatever C# asked for, when C# lets the module look for the nth time.
         for k in range(1, 7):

@@ -179,7 +179,7 @@ static class ValueTests
             all[place] = value;
             Same(
                 Error(() => one.Call("echo", new object[] { all })).Split(':')[0],
-                "ArgumentException",
+                "Trap",
                 "a value that does not fit at " + place
             );
         }
@@ -187,7 +187,7 @@ static class ValueTests
         one.Call("echo", new object[] { All() });
         Same(
             Error(() => one.Call("echo", new object[] { All().Take(All().Length - 1).ToArray() })).Split(':')[0],
-            "ArgumentException",
+            "Trap",
             "a record without its last value"
         );
     }
@@ -221,7 +221,7 @@ static class ValueTests
         one.Drop(box);
         Same(Show(one.Call("gone")), "UInt32 11", "it hears that C# let go");
         Same(Error(() => one.Drop(box)).Split(':')[0], "InvalidOperationException", "twice");
-        Same(Error(() => one.Call("[method]box.number", box)).Split(':')[0], "ArgumentException", "one that is gone");
+        Same(Error(() => one.Call("[method]box.number", box)).Split(':')[0], "Trap", "one that is gone");
         box = (ComponentResource)one.Call("[constructor]box", 5u);
         one.Call("[static]box.eat", box);
         Same(Show(one.Call("gone")), "UInt32 16", "one that C# gave away");
@@ -243,11 +243,11 @@ static class ValueTests
         add = c => "a text";
         Same(
             Error(() => one.Call("add", 1u, 1u)).Split(':')[0],
-            "ArgumentException",
+            "Trap",
             "a result of another type than the interface says"
         );
         one = Make(component);
-        Same(Error(() => one.Call("add", 1u)).Split(':')[0], "ArgumentException", "too few arguments");
+        Same(Error(() => one.Call("add", 1u)).Split(':')[0], "Trap", "too few arguments");
         Same(
             Error(() => one.Call("nothing")),
             "Unlinkable: the component exports no function nothing",
@@ -302,7 +302,7 @@ static class ValueTests
         Same(Error(() => one.Call("throws", 1u)).Split(':')[0], "Trap", "one that it does not catch");
     }
 
-    // The types that stand in a module, damaged: somebody may send a module that no converter made. ArgumentException is what C# gets for a value that does not fit them.
+    // The types that stand in a module, damaged: somebody may send a module that no converter made.
     static void Damaged(byte[] made)
     {
         // They are the last data of the module, before the 16 bytes that say what it was made of.
@@ -336,11 +336,7 @@ static class ValueTests
                     continue;
                 stopped++;
                 string kind = got.Split(':')[0];
-                bool isRight =
-                    kind == "ArgumentException"
-                    || kind == "InvalidCastException"
-                    || Array.IndexOf(Enum.GetNames(typeof(TrapKind)), kind) >= 0;
-                if (!isRight)
+                if (Array.IndexOf(Enum.GetNames(typeof(TrapKind)), kind) < 0)
                     Same(got, "a WasmTrap", "damaged types " + i + ", " + name);
             }
         }

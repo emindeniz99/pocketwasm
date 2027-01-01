@@ -292,11 +292,35 @@ static class Host
         add = c => "a text";
         Same(
             Error(() => one.Call("add", 1u, 1u)).Split(':')[0],
-            "ArgumentException",
+            "Trap",
             "a result of another type than the interface says"
         );
+        // A component of a stranger says itself which types its functions have. So a game that catches WasmTrap has to have caught everything.
         one = Make(component);
-        Same(Error(() => one.Call("add", 1u)).Split(':')[0], "ArgumentException", "too few arguments");
+        add = c => null;
+        Same(Error(() => one.Call("add", 1u, 1u)).Split(':')[0], "Trap", "no result");
+        one = Make(component);
+        add = c => (string)c[0];
+        Same(
+            Error(() => one.Call("add", 1u, 1u)).Split('.')[0],
+            "Trap: a C# function wants other values than the component gives: Unable to cast object of type 'System",
+            "a C# function that wants other values"
+        );
+        one = Make(component);
+        add = c => c.Stream(-1, out writer);
+        Same(
+            Error(() => one.Call("add", 1u, 1u)),
+            "Trap: the type there is no stream and no future",
+            "a C# function that gives a stream where none is wanted"
+        );
+        foreach (int i in new[] { 0, 7 })
+            Same(
+                Error(() => Make(component).Stream("add", i, out _)),
+                "Trap: the type there is no stream and no future",
+                "a parameter that is no stream, or not there: " + i
+            );
+        one = Make(component);
+        Same(Error(() => one.Call("add", 1u)).Split(':')[0], "Trap", "too few arguments");
         one = Make(component);
         Same(
             Error(() => one.Call("nothing")),

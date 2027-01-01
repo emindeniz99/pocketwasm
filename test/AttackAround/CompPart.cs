@@ -809,7 +809,7 @@ static class CompPart
         calls[0].Done("no number");
         end = End(() => call.Run(1000));
         then = End(() => one.Call("peek", 1u));
-        t.Check("an answer of a wrong type is an error of the game", end.StartsWith("ArgumentException"), end);
+        t.Check("an answer of a wrong type", end.StartsWith("Trap"), end);
         t.Note("after it: " + then);
         New();
         end = End(() => one.Call("throws"));
@@ -874,7 +874,7 @@ static class CompPart
         );
         New();
         end = End(() => one.Call("wrong"));
-        t.Check("a result of a wrong type", end.StartsWith("ArgumentException"), end);
+        t.Check("a result of a wrong type", end.StartsWith("Trap"), end);
         // One breaks while others wait.
         New();
         ComponentCall first = one.Begin("aside", 1u),

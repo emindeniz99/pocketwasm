@@ -21,7 +21,13 @@ namespace PocketWasm.Components
         public static ComponentImports AddTo(ComponentImports imports, Dictionary<string, string> settings)
         {
             return imports
-                .Add(Name, "get", c => Case.Ok(settings.TryGetValue((string)c[0], out string value) ? value : null))
+                .Add(Name, "get", c =>
+                {
+                    // A component says itself what it gives.
+                    if (!(c[0] is string key))
+                        throw new WasmTrap(TrapKind.Trap, "wasi:config gets a text");
+                    return Case.Ok(settings.TryGetValue(key, out string value) ? value : null);
+                })
                 .Add(Name, "get-all", c =>
                 {
                     c.Spend(settings.Count * 20L);

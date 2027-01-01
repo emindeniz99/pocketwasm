@@ -1,4 +1,4 @@
-// wasi:config, wasi:keyvalue and wasi:logging with the files of plugins/components/host: wasimore WASI2.wasm KEEPS.wasm KEEPS.txt LIMITS.wasm LIMITS.txt HOARDS.wasm. The programs are those of the folder rust. Ends with 1 when something is wrong.
+// wasi:config, wasi:keyvalue and wasi:logging with the files of plugins/components/host: wasimore WASI2.wasm KEEPS.wasm KEEPS.txt LIMITS.wasm LIMITS.txt HOARDS.wasm LIES. The programs are those of the folder rust, and lies.py makes the folder LIES. Ends with 1 when something is wrong.
 // Also a program for il2cpp, so C# 9 and .NET Standard 2.1 only.
 using System;
 using System.Collections.Generic;
@@ -95,6 +95,25 @@ static class Program
         return more < 20 ? "little" : more + " MB";
     }
 
+    // A component of a stranger says itself which types it gives.
+    static string Lie(string file)
+    {
+        var imports = new ComponentImports();
+        WasiConfig.AddTo(imports, new Dictionary<string, string>());
+        WasiKeyValue.AddTo(imports, new Dictionary<string, WasiValues> { [""] = new WasiValues() });
+        string said = "";
+        new WasiLogging((level, context, line) => said += " the game got level " + level).AddTo(imports);
+        try
+        {
+            Start(file, imports).Call("run");
+            return "no error" + said;
+        }
+        catch (Exception e)
+        {
+            return e.GetType().Name + said;
+        }
+    }
+
     static int Main(string[] a)
     {
         // The texts were checked by hand against the drafts: wasmtime 52 has an older one of wasi:keyvalue.
@@ -160,6 +179,8 @@ static class Program
         Same(Run(a[0], a[3], imports) + string.Join("|", log), File.ReadAllText(a[4]), "limits");
         Same(Hoards(a[5], "values"), "little", "old values that a program keeps");
         Same(Hoards(a[5], "keys"), "little", "long keys that a program keeps");
+        foreach (string file in Directory.GetFiles(a[6]))
+            Same(Lie(file), "WasmTrap", "other types than the draft has: " + Path.GetFileName(file));
         Console.WriteLine("config, values and log: " + tests + " tests, " + wrong + " wrong");
         return wrong == 0 ? 0 : 1;
     }

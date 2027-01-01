@@ -526,8 +526,13 @@ namespace PocketWasm.Converted
             One.Tasks.Free(Id);
             // The component gave it up. The answer may be there already, and it does not know that yet.
             isCancelled = what != 0 && !isDone;
-            if (isCancelled)
+            if (isCancelled && Held > 0)
+            {
                 One.Tasks.GivenUp.Add(this);
+                // What is left of such a call: this and the arguments.
+                Held -= 800;
+                One.Store.Charge(-800, null);
+            }
             else
                 GiveBack();
             if (what != 0)
@@ -634,9 +639,9 @@ namespace PocketWasm.Converted
         ComponentCall begins;
 
         // What was wrong with the last value.
-        Exception wrong;
+        WasmTrap wrong;
 
-        internal Exception Wrong()
+        internal WasmTrap Wrong()
         {
             return wrong ?? ComponentTasks.Lie();
         }
@@ -798,6 +803,11 @@ namespace PocketWasm.Converted
                 gave = f(call);
                 isRight = true;
             }
+            // (string)c[0], where the component says that it gives a number.
+            catch (InvalidCastException e)
+            {
+                throw ComponentTasks.Trap("a C# function wants other values than the component gives: " + e.Message);
+            }
             finally
             {
                 turns--;
@@ -864,7 +874,7 @@ namespace PocketWasm.Converted
             Tasks.MustLive();
             int its = words == 0 ? 0 : (int)type.Call(words, isResult, i);
             if (its == 0)
-                throw new ArgumentException("the type there is no stream and no future");
+                throw ComponentTasks.Trap("the type there is no stream and no future");
             var reader = new ComponentStream(this, true, its < 0);
             writer = new ComponentStream(this, false, its < 0);
             Tasks.Want(3, reader.Id, its);
@@ -936,6 +946,9 @@ namespace PocketWasm.Converted
             }
             if (how == 7)
                 return new ComponentStream(this, true, its != 0).Id;
+            // A module that lies asks in a call that it makes itself, where nothing of the game goes into it.
+            if ((how == 1 || how == 3) && begins == null)
+                throw ComponentTasks.Lie();
             object v = (uint)c.Int(1) < (uint)count ? values[c.Int(1)] : null;
             string why = null;
             if (how == 5)
@@ -983,7 +996,7 @@ namespace PocketWasm.Converted
                     return (uint)given.Thing;
                 }
             }
-            wrong = new ArgumentException(why);
+            wrong = ComponentTasks.Trap(why);
             return -1;
         }
 
@@ -1003,7 +1016,7 @@ namespace PocketWasm.Converted
             catch (Exception e)
             {
                 // Something that no component can have, such as a date.
-                wrong = e;
+                wrong = ComponentTasks.Trap(e.Message);
                 return -1;
             }
         }
@@ -1385,7 +1398,7 @@ namespace PocketWasm.Converted
             if (isClosed)
                 return false;
             if (isFuture && list.Length != 1)
-                throw new ArgumentException("a future has one value");
+                throw ComponentTasks.Trap("a future has one value");
             unsent = list;
             One.Tasks.Want(6, Id, 0);
             return IsBusy || !isClosed;
@@ -1431,6 +1444,9 @@ namespace PocketWasm.Converted
             // The other end can be gone before the game took what came last.
             if (x == 0)
                 return;
+            // Only a module that lies has something to tell in its start function.
+            if (One.Instance == null)
+                throw ComponentTasks.Lie();
             got = One.Hear(One.Instance.Memory, x) as Array;
             if (got == null || got.Length > most)
                 throw ComponentTasks.Lie();

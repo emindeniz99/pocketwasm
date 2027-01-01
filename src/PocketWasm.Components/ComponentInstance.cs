@@ -62,9 +62,21 @@ namespace PocketWasm
         internal object Run(Func<HostCall, object> f)
         {
             tasks.InGame = true;
-            object r = f(this);
-            tasks.InGame = false;
-            return r;
+            try
+            {
+                object r = f(this);
+                tasks.InGame = false;
+                return r;
+            }
+            // (string)c[0], where the component says that it gives a number.
+            catch (InvalidCastException e)
+            {
+                throw new WasmTrap(
+                    TrapKind.Trap,
+                    "a C# function wants other values than the component gives: " + e.Message,
+                    e
+                );
+            }
         }
 
         /// <summary>Says that the result comes later: what the function returns does not count then. Give it with <see cref="Done"/>. The component waits, or goes on with something else.</summary>
@@ -96,7 +108,7 @@ namespace PocketWasm
         /// <param name="at">Where its type stands when the result is a tuple, or -1 when it is the result itself.</param>
         public ComponentStream Stream(int at, out ComponentStream writer)
         {
-            return ComponentStream.Pair(tasks, at < 0 ? type.Result : type.Result.Of[at], out writer);
+            return ComponentStream.Pair(tasks, type.Result, at, out writer);
         }
 #endif
     }
@@ -421,7 +433,7 @@ namespace PocketWasm
             ComponentFunction f = Find(name);
             if (f == null)
                 Fail.Unlinkable("the component exports no function " + name);
-            return ComponentStream.Pair(tasks, f.Type.Of[parameter], out writer);
+            return ComponentStream.Pair(tasks, f.Type, parameter, out writer);
         }
 #endif
 
