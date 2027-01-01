@@ -249,6 +249,15 @@ static class Hostile
                     return said.Trim();
                 })
             );
+        one("giver", () =>
+            Try("a resource that two components name and the game does not", "5", 2, 20, () =>
+            {
+                var store = new Store();
+                ComponentImports imports = new ComponentImports().Add("game:host/things@1.0.0", "make", c => "a");
+                imports.Add(new ComponentInstance(Read("taker"), imports, store));
+                return new ComponentInstance(Read("giver"), imports, store).Call("run").ToString();
+            })
+        );
         one("long-import", () =>
             Try("a long name that modules import often", "Limit", 2, 20, () => Starts("long-import"))
         );

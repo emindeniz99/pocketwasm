@@ -194,7 +194,7 @@ namespace PocketWasm
             {
                 if (wanted.Own == null)
                     return wanted;
-                return new Thing(Sort.Type, CType.For(found as Resource ?? new Resource { Dropped = Fixed.Nothing }));
+                return new Thing(Sort.Type, CType.For(Its(name, found, tasks)));
             }
             if (wanted.Sort != Sort.Instance)
             {
@@ -214,10 +214,9 @@ namespace PocketWasm
                     || known[type.Resource] != null
                 )
                     continue;
-                items.TryGetValue(Key(name, one), out object its);
-                if (!(its is Resource))
-                    items[Key(name, one)] = its = new Resource { Dropped = Fixed.Nothing };
-                known[type.Resource] = its;
+                string key = Key(name, one);
+                items.TryGetValue(key, out object its);
+                known[type.Resource] = Its(key, its, tasks);
             }
             var all = new Bag();
             Bag types = new Copy(known, null).Of(wanted.Type.Exports);
@@ -235,6 +234,21 @@ namespace PocketWasm
                 );
             }
             return new Thing(Sort.Instance, CType.Giving(all));
+        }
+
+        // The resource that the game gave by this name. One of which it said nothing is the same for all components of a store, and nothing of it gets into this list: other stores have it too.
+        static Resource Its(string key, object found, Tasks tasks)
+        {
+            if (found != null)
+            {
+                if (!(found is Resource))
+                    Fail.Unlinkable("the game gives something else than a resource with the name " + key);
+                return (Resource)found;
+            }
+            Thing one = tasks.Resources.Find(key);
+            if (one == null)
+                tasks.Resources.Add(key, one = new Thing(Sort.Type, null, new Resource { Dropped = Fixed.Nothing }));
+            return (Resource)one.Real;
         }
 
         Thing Function(string where, string name, CType type, Tasks tasks)

@@ -187,6 +187,9 @@ namespace PocketWasm
         }
 #endif
 
+        // Those that components name and the game does not.
+        public readonly Bag Resources = new Bag();
+
         // After an error of a component nothing in the store runs any more: nobody knows in which state it stopped.
         public bool IsDead;
 

@@ -117,9 +117,20 @@ files = {
 (func (export "run") (canon lift (core func $x "f"))))""",
     "thief": """(component (import "game:host/log@1.0.0" (instance (export "say" (type (sub resource))))))""",
     "thief-alone": """(component (import "say" (type (sub resource))))""",
-    # Two components of one store that name a resource of which the game says nothing. One makes it, the other one takes it.
-    "maker": """(component (import "game:host/things@1.0.0" (instance $h (export "thing" (type $t (sub resource))) (export "make" (func (result (own $t))))))
-(alias export $h "thing" (type $t)) (export "make" (func $h "make")))""",
+    # Two honest components of one store that name a resource of which the game says nothing. One gets it from the game and gives it to the other one.
+    "taker": """(component (import "game:host/things@1.0.0" (instance $h (export "thing" (type $t (sub resource)))))
+(alias export $h "thing" (type $t))
+(core func $drop (canon resource.drop $t))
+(core module $m (import "h" "d" (func (param i32))) (func (export "f") (param i32) (result i32) (call 0 (local.get 0)) (i32.const 5)))
+(core instance $x (instantiate $m (with "h" (instance (export "d" (func $drop))))))
+(func (export "take") (param "x" (own $t)) (result u32) (canon lift (core func $x "f"))))""",
+    "giver": """(component (import "game:host/things@1.0.0" (instance $h (export "thing" (type $t (sub resource))) (export "make" (func (result (own $t))))))
+(alias export $h "thing" (type $t))
+(import "take" (func $take (param "x" (own $t)) (result u32)))
+(core func $make (canon lower (func $h "make"))) (core func $take (canon lower (func $take)))
+(core module $m (import "h" "make" (func (result i32))) (import "h" "take" (func (param i32) (result i32))) (func (export "f") (result i32) (call 1 (call 0))))
+(core instance $x (instantiate $m (with "h" (instance (export "make" (func $make)) (export "take" (func $take))))))
+(func (export "run") (result u32) (canon lift (core func $x "f"))))""",
 }
 
 
