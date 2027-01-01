@@ -30,6 +30,9 @@ Saving Killed_ | - | the system ends the app
 Saving Dark | - | the battery dies
 
 Loader Start | src/PocketWasm/Loader.cs | const int Parts = 0
+Loader FindOne | src/PocketWasm/TwoPlaces.cs | b = Read(path, 1, writes, out versionB, out markB);
+Loader FindOther | src/PocketWasm/TwoPlaces.cs | a = Read(path, 0, writes, out versionA, out markA);
+Loader FindAgain | src/PocketWasm/TwoPlaces.cs | while (a == null && (b == null || Read(path, 1, writes, out int now, out int mark) == null || now != versionB) && ++looks < 10);
 Loader FindIt | src/PocketWasm/Loader.cs | if (found < version || found > last) return false;
 Loader FindIt | src/PocketWasm/Loader.cs | module = Read(name, found, file, Validate && mark != Checked);
 Loader FindIt | src/PocketWasm/TwoPlaces.cs | place = b == null || a != null && versionA > versionB ? 0 : 1;

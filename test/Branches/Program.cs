@@ -2318,6 +2318,55 @@ static class Program
             TwoPlaces.Write(both, 4, 40, module, (version, mark, b) => true, 5);
             Same(TwoPlaces.Find(both, (version, mark, b) => version == 4) == null, true, "4 does not come beside a 5");
         }
+        // Somebody keeps a newer file in one place while this looks at the other, and the next one begins to write there. A pipe is that other place: it lets nobody read on before the newer file is there, and then has the half of one.
+        if (!OperatingSystem.IsWindows())
+            foreach (int kind in new[] { 0, 1, 2 })
+            {
+                // The third time the newer file goes to the place of the pipe, and the older one goes away.
+                int first = Math.Min(kind, 1);
+                string moves = Path.Combine(own, "moves" + kind);
+                KeptFile.Write(moves + "." + first, 4, 0, module);
+                System.Diagnostics.Process.Start("mkfifo", moves + "." + (1 - first)).WaitForExit();
+                int newest = 0;
+                var others = new System.Threading.Thread(() =>
+                {
+                    // Again and again, because Find may look again.
+                    for (int i = 0; i == 0 || kind < 2 && newest == 0; i++)
+                    {
+                        using (
+                            var pipe = new FileStream(
+                                moves + "." + (1 - first),
+                                FileMode.Open,
+                                FileAccess.Write,
+                                FileShare.ReadWrite
+                            )
+                        )
+                        {
+                            if (kind == 2)
+                            {
+                                File.Delete(moves + ".0");
+                                File.Delete(moves + ".1");
+                                KeptFile.Write(moves + ".0", 6, 0, module);
+                            }
+                            else if (i == 0)
+                                KeptFile.Write(moves + "." + first, 6, 0, module);
+                            pipe.Write(module, 0, module.Length / 2);
+                        }
+                        // Until Find has closed it.
+                        System.Threading.Thread.Sleep(20);
+                    }
+                })
+                {
+                    IsBackground = true,
+                };
+                others.Start();
+                TwoPlaces.Find(moves, (version, mark, b) =>
+                {
+                    newest = version;
+                    return true;
+                });
+                Same(newest, 6, "a file that another process kept meanwhile, " + kind);
+            }
         // An empty place is no version 0, which would be newer than one below it.
         TwoPlaces.Write(Path.Combine(own, "below"), -1, 0, module, (version, mark, b) => true, 9);
         Same(File.Exists(Path.Combine(own, "below.0")), true, "the version -1");
