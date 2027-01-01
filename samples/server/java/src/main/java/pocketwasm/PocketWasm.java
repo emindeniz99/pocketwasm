@@ -33,6 +33,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import run.endive.compiler.InterpreterFallback;
 import run.endive.compiler.MachineFactoryCompiler;
 import run.endive.runtime.CompiledModule;
@@ -125,7 +126,7 @@ public final class PocketWasm implements AutoCloseable {
 
     /** How much it may use: steps, 20 million without this, and megabytes, 32. They end the script at the same place as in the game. */
     public Script limits(long steps, int megabytes) {
-      if (steps < 1 || megabytes < 1 || megabytes > 64) throw new IllegalArgumentException("a script has 1 step or more, and 1 to 64 megabytes");
+      if (steps < 1 || megabytes < 1 || megabytes > 32) throw new IllegalArgumentException("a script has 1 step or more, and 1 to 32 megabytes");
       var s = copy();
       s.steps = steps;
       s.megabytes = megabytes;
@@ -284,6 +285,8 @@ public final class PocketWasm implements AutoCloseable {
   private final List<Thread> threads = new ArrayList<>();
   private final BlockingQueue<Job> waiting = new LinkedBlockingQueue<>();
   private volatile boolean isClosed;
+  private byte[] startedMemory;
+  private long[] startedGlobals;
 
   /** One question. The thread that asks sleeps at "said", and gets questions of the script there too. */
   private static final class Job {
@@ -392,7 +395,23 @@ public final class PocketWasm implements AutoCloseable {
       var builder = Instance.builder(module).withStart(false).withMachineFactory(machine);
       instance = (hasDoor ? builder.withImportValues(ImportValues.builder().addFunction(door).build()) : builder).build();
       memory = instance.memory();
-      instance.export("_initialize").apply();
+      // The first one starts both languages, which takes a second. All others begin where it stood then, also those that come when one broke.
+      synchronized (PocketWasm.this) {
+        if (startedMemory == null) {
+          instance.export("_initialize").apply();
+          for (String name : List.of("start.js", "start.lua")) {
+            var start = new Job(new Script(name, "").question());
+            start.answers.add(Members.NONE.text);
+            ask(start);
+          }
+          startedGlobals = IntStream.range(0, instance.globalCount()).mapToLong(i -> instance.global(i).getValue()).toArray();
+          startedMemory = memory.readBytes(0, memory.pages() * Memory.PAGE_SIZE);
+          return;
+        }
+      }
+      for (int i = 0; i < startedGlobals.length; i++) instance.global(i).setValue(startedGlobals[i]);
+      memory.grow(startedMemory.length / Memory.PAGE_SIZE - memory.pages());
+      memory.write(0, startedMemory);
     }
 
     // tools/server/README.md has what the file understands.

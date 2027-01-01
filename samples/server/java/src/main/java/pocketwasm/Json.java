@@ -51,6 +51,7 @@ final class Json {
       case "null": return null;
       case "true": return true;
       case "false": return false;
+      case "-0": return -0.0;
       default:
         try {
           return Long.valueOf(word);
