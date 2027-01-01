@@ -274,6 +274,17 @@ for (const v of [...list].reverse()) { fs.mkdirSync(path.join(order, 'apps', v),
 fs.writeFileSync(path.join(order, 'a.js'), 'game.gold')
 has('the order of versions', apps('check', order, ...none).said, `a.js: fits apps ${list.slice(0, -1).join(', ')} and 10.0`)
 
+// ---- a file that somebody wrote stays
+
+{
+  const at = fresh('mine'), offer = path.join(at, 'game.scripts.txt'), before = 'game game: Game\n    get gold: s32\n'
+  fs.writeFileSync(offer, before); apps('keep', at, '1.0', '--out')
+  fs.writeFileSync(offer, `${before}    get gems: s32\n`); fs.writeFileSync(path.join(at, 'game.d.ts'), 'declare const game: any\n')
+  const { said, status } = apps('keep', at, '1.1')
+  is('a file that somebody wrote', `${status} ${read(at, 'game.d.ts')}${fs.existsSync(path.join(at, 'apps/1.1'))}`, '2 declare const game: any\nfalse'); has('it says which, and what to do', said, 'game.d.ts is a file of yours')
+  fs.rmSync(path.join(at, 'game.d.ts')); is('without it', apps('keep', at, '1.1').status, 0); is('again', apps('keep', at, '1.1').status, 0)
+}
+
 // ---- [Since] for apps of before the first folder
 
 const since = fresh('since'), offer = 'game game: Game\n    get gold: s32\n    get gems: s32; since 1.3\nobject Hero; since 1.3\n    call fly(); since 1.4\n'

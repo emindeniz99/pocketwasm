@@ -325,10 +325,7 @@ sealed class Checkers
 
     static bool IsMade(string file)
     {
-        return Regex.IsMatch(file, @"\.d\.(ts|lua)$|\.pyi$")
-            && File.ReadLines(file)
-                .Take(4)
-                .Any(l => l.Contains("Made from ") && l.Contains(" in C#. Change it there."));
+        return Regex.IsMatch(file, @"\.d\.(ts|lua)$|\.pyi$") && ScriptTypes.IsMade(File.ReadAllText(file));
     }
 
     static string Plain(string script)

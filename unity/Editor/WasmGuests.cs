@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using PocketWasm.Guests.Generator;
 using UnityEditor;
 using UnityEngine;
 
@@ -97,10 +98,11 @@ namespace PocketWasm.Editor
                 return;
             }
             bool isBuilt = IsBuilt(folder);
-            var written = new List<string>();
+            List<string> written = new List<string>(),
+                mine = new List<string>();
             try
             {
-                files = WasmApps.Types(folder, files, Once);
+                files = WasmApps.Types(folder, files, text => Once(text));
                 // Unity takes a .kt file below Assets for a part of an Android app.
                 foreach (
                     string one in files
@@ -109,8 +111,13 @@ namespace PocketWasm.Editor
                 )
                     files.Remove(one);
                 foreach (KeyValuePair<string, string> one in files)
-                    if (Put(Path.Combine(folder, one.Key), one.Value))
+                {
+                    string at = Path.Combine(folder, one.Key);
+                    if (File.Exists(at) && !ScriptTypes.IsMade(File.ReadAllText(at)))
+                        mine.Add(one.Key);
+                    else if (Put(at, one.Value))
                         written.Add(one.Key);
+                }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
@@ -120,6 +127,19 @@ namespace PocketWasm.Editor
                         + ". Is one of them read-only? Then allow writing, and choose Tools > WebAssembly > Write Files For Guests"
                 );
             }
+            if (mine.Count > 0)
+                Once(
+                    string.Join(", ", mine)
+                        + " in "
+                        + folder
+                        + (
+                            mine.Count == 1
+                                ? " is not from Unity, for \"Made from\" does not stand at its top, so it stays as it is. Give yours another name"
+                                : " are not from Unity, for \"Made from\" does not stand at their top, so they stay as they are. Give yours other names"
+                        )
+                        + ", and choose Tools > WebAssembly > Write Files For Guests",
+                    true
+                );
             string left = string.Join(", ", Left(folder, files));
             if (left != "")
                 Once(
@@ -193,12 +213,7 @@ namespace PocketWasm.Editor
         {
             return new[] { "*.d.lua", "*.d.ts", "*.kt", "*.pyi", "*.wit" }
                 .SelectMany(end => Directory.GetFiles(folder, end).OrderBy(at => at, StringComparer.Ordinal))
-                .Where(at =>
-                    !files.ContainsKey(Path.GetFileName(at))
-                    && File.ReadLines(at)
-                        .Take(4)
-                        .Any(l => l.Contains("Made from ") && l.Contains(" in C#. Change it there."))
-                )
+                .Where(at => !files.ContainsKey(Path.GetFileName(at)) && ScriptTypes.IsMade(File.ReadAllText(at)))
                 .Select(Path.GetFileName);
         }
 
@@ -226,12 +241,15 @@ namespace PocketWasm.Editor
         }
 
         // Once in each start of the editor: a line after each compile is one that nobody reads.
-        static void Once(string text)
+        static void Once(string text, bool isError = false)
         {
             if (SessionState.GetBool(text, false))
                 return;
             SessionState.SetBool(text, true);
-            Debug.LogWarning("WebAssembly: " + text);
+            if (isError)
+                Debug.LogError("WebAssembly: " + text);
+            else
+                Debug.LogWarning("WebAssembly: " + text);
         }
 
         /// <summary>Its part of Project Settings > WebAssembly.</summary>

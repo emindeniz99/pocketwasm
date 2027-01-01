@@ -74,6 +74,17 @@ static class Program
                     + ". Let your game write them first: PocketWasm.Generated.GuestFiles.Write(folder), with the define GUEST_FILES"
             );
         List<string> breaks = apps.Breaks(files, version);
+        if (
+            apps.Types(files, version)
+                .Keys.Where(f => !files.ContainsKey(f))
+                .Select(f => Path.Combine(apps.Folder, f))
+                .FirstOrDefault(f => File.Exists(f) && !ScriptTypes.IsMade(File.ReadAllText(f)))
+            is string mine
+        )
+            return Wrong(
+                mine
+                    + " is a file of yours, for \"Made from\" does not stand at its top, and nothing is written over it. Give it another name"
+            );
         if (apps.AddSettings())
             Console.WriteLine(
                 "tsconfig.json: new, so that an editor for TypeScript and JavaScript reads the types beside it"

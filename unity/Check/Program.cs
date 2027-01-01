@@ -3447,6 +3447,24 @@ static class Program
         File.WriteAllText("scripts/mine.d.ts", "declare const mine: number;");
         WasmGuests.Compiled();
         Is("says it once", Lines(), "");
+        // A file of the same name that somebody wrote stays, and the others come.
+        foreach (string one in new[] { "store.d.ts", "store.pyi" })
+            File.WriteAllText("scripts/" + one, "declare const store: any;");
+        File.Delete("scripts/store.wit");
+        for (int i = 0; i < 2; i++)
+            WasmGuests.Compiled();
+        Is(
+            "a file that somebody wrote",
+            Lines()
+                + " "
+                + File.ReadAllText("scripts/store.d.ts")
+                + File.ReadAllText("scripts/store.pyi")
+                + File.Exists("scripts/store.wit"),
+            "Error: WebAssembly: store.d.ts, store.pyi in scripts are not from Unity, for \"Made from\" does not stand at their top, so they stay as they are. Give yours other names, and choose Tools > WebAssembly > Write Files For Guests"
+                + " | WebAssembly: your classes have changed, and so have store.wit in scripts declare const store: any;declare const store: any;True"
+        );
+        File.Delete("scripts/store.d.ts");
+        File.Delete("scripts/store.pyi");
         foreach (int i in places)
             all[i] = all[i].Replace("store.", "shop.");
         all[at] = before;

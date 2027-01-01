@@ -72,6 +72,23 @@ namespace PocketWasm.Guests.Generator
             r.Append("            \"guest.kt\",\n");
             r.Append("            " + Writer.Quote(Kotlin.Shared) + ",\n");
             r.Append("        };\n\n        public static void Write(string folder)\n        {\n");
+            // As ScriptTypes.IsMade: nobody loses a file, and nothing is written when one is in the way.
+            r.Append("            for (int i = 0; i < All.Length; i += 2)\n            {\n");
+            r.Append("                string at = global::System.IO.Path.Combine(folder, All[i]);\n");
+            r.Append(
+                "                if (All[i] == \"__builtins__.pyi\" || !global::System.IO.File.Exists(at))\n                    continue;\n"
+            );
+            r.Append("                string text = global::System.IO.File.ReadAllText(at);\n");
+            r.Append("                string[] lines = text.Split('\\n');\n");
+            r.Append("                bool isMade = text.Trim() == \"\";\n");
+            r.Append("                for (int k = 0; k < lines.Length && k < 4; k++)\n");
+            r.Append(
+                "                    isMade |= lines[k].Contains(\"Made from \") && lines[k].Contains(\" in C#. Change it there.\");\n"
+            );
+            r.Append("                if (!isMade)\n");
+            r.Append(
+                "                    throw new global::System.IO.IOException(at + \" is a file of yours, for \\\"Made from\\\" does not stand at its top, and nothing is written over it. Give it another name, or choose another folder\");\n            }\n"
+            );
             r.Append("            for (int i = 0; i < All.Length; i += 2)\n            {\n");
             r.Append(
                 "                string at = global::System.IO.Path.Combine(folder, All[i]), text = All[i + 1];\n"
