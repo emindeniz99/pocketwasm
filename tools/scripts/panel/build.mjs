@@ -10,7 +10,7 @@ import { build, bundle, show } from '../disk.mjs'
 import { check, player } from '../check.mjs'
 import { defaults, limited, mistakes } from '../settings.mjs'
 import { languages, untranslated } from './languages.mjs'
-import { engine, licences } from './parts.mjs'
+import { engine, licences, typescript } from './parts.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url)), { values } = parseArgs({ options: { output: { type: 'string', short: 'o', default: path.join(here, 'bin/panel') }, game: { type: 'string', default: path.join(here, '../../../samples/scripts') }, aot: { type: 'boolean' } } })
 const out = path.resolve(values.output), from = path.resolve(values.game), text = (...p) => fs.readFileSync(path.join(...p), 'utf8'), stop = (why) => { console.error(why); process.exit(1) }
@@ -43,20 +43,11 @@ fs.writeFileSync(path.join(out, 'kit.json'), JSON.stringify({ oldest: apps.oldes
 
 for (const [name, texts] of Object.entries(untranslated(from))) if (texts.length) console.error(`languages/${name}.json has nothing for: ${texts.map(t => JSON.stringify(t)).join(', ')}`)
 
-const types = path.join(here, '../node_modules/typescript/lib')
 const { metafile } = await esbuild({
   metafile: true, entryPoints: ['tools.js', 'engine.js', 'browser.js', 'page.js'].map(f => path.join(here, 'page', f)), outdir: out, bundle: true, minify: true, format: 'esm', target: 'es2024', legalComments: 'none', logLevel: 'warning',
-  alias: { typescript: path.join(types, 'typescript.js'), preview: path.join(from, 'preview.mjs'), rules: path.join(from, 'rules.mjs'), jz: path.join(here, '../node_modules/jz/index.js'), 'jz/interop': path.join(here, '../node_modules/jz/instantiate.js') },
+  alias: { ...typescript.alias, preview: path.join(from, 'preview.mjs'), rules: path.join(from, 'rules.mjs'), jz: path.join(here, '../node_modules/jz/index.js'), 'jz/interop': path.join(here, '../node_modules/jz/instantiate.js') },
   loader: { '.d.ts': 'text' },
-  plugins: [{ name: 'text of types', setup(b) {
-    b.onLoad({ filter: /globals\.d\.ts$/ }, () => ({ contents: text(here, '../globals.d.ts'), loader: 'text' }))
-    b.onResolve({ filter: /^typescript-libs$/ }, () => ({ path: 'typescript-libs', namespace: 'made' }))
-    b.onLoad({ filter: /.*/, namespace: 'made' }, () => {
-      const libs = {}, add = (name) => { const file = `lib.${name}.d.ts`; if (libs['/lib/' + file] !== undefined) return; libs['/lib/' + file] = text(types, file); for (const [, more] of libs['/lib/' + file].matchAll(/reference lib="([^"]+)"/g)) add(more) }
-      add('es2023')
-      return { contents: JSON.stringify(libs), loader: 'json' }
-    })
-  } }],
+  plugins: [typescript.plugin('es2023')],
 })
 fs.copyFileSync(path.join(here, '../lower.wasm'), path.join(out, 'lower.wasm'))
 for (const f of ['index.html', 'frame.html']) fs.copyFileSync(path.join(here, 'page', f), path.join(out, f))

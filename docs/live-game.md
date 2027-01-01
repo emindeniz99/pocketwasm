@@ -165,11 +165,20 @@ shop 6: 1 percent. An app without game gift i: has version 5, shop 5: 100 percen
 
 - **Give all functions in `Prepare`.** The kit looks there, before it asks for the file. With a `Make` of your own it cannot know, so it tries the file as before.
 - **The tool keeps the version for the old apps** in the plan for as long as every newer one wants more.
-- **A plugin that can live without the function** asks first: put it behind [`Imports.AddUnknown`](doors.md) or a `has(name)` of the game, and one file is right for all apps.
+- **A plugin that can live without the function asks first,** [`if game::has_gift()`](compiled-plugins.md#one-plugin-for-apps-of-different-ages), and one file is right for all apps. What it asks for is not in `needs`, and what it calls without asking is. The tool says both:
+
+```text
+shop 6 asks before it uses guest:game/game gift: an app without can have it too
+shop 6: 1 percent
+shop 5: 100 percent
+```
+
+- **It asks and calls all the same?** The old app starts it, the plugin ends at that call, and the phone goes back to the version before, as for any plugin that breaks. The report has the name of the function: `Trap, nothing gives the function guest:game/game.gift`.
+- **An app that has the class and lacks one of its functions** keeps the version before, when the plugin does not ask for that function. One that does not know the class at all gets the file.
 
 **A folder for each app is still better** when one of these is true:
 
-- **The old app needs another file, not only an older one.** You repair shop 5 for the old app as shop 7. Then the new app takes shop 7 too and loses the gift. With two folders each app has its own newest version.
+- **The old app needs another file, not only an older one,** and the plugin does not ask. You repair shop 5 for the old app as shop 7. Then the new app takes shop 7 too and loses the gift. With two folders each app has its own newest version, and with a plugin that asks there is one file to repair.
 - **A function has a new meaning with the same types,** or two arguments of the same type changed places. No list shows that.
 - **A struct or an enum of a `[Guest]` class changed.** The types of the functions can be the same, so the old app loads the file, and says only then that the struct is another one. That counts as a failure.
 - **You want other percents or another switch** for each app.
@@ -216,7 +225,7 @@ Each line was played: [`samples/live-game/run.sh`](../samples/live-game/run.sh) 
 | The new `.wasm` is not there, or damaged | the version before | a report `Load, HTTP/1.1 404 Not Found` with the address, or `Malformed` | upload it. It does not count against the version |
 | The disk is full | the plugin all the same, loaded at each start | a warning in the Console | nothing |
 | A file that your key did not sign | the version before | a report `Malformed, the module is not signed` | find out who put it there |
-| An app of three years ago gets a plugin for the new one | the version before. The new one is not even downloaded | nothing: it is no failure | [nothing, or a folder for each app](#apps-of-different-ages) |
+| An app of three years ago gets a plugin for the new one | the version before. The new one is not even downloaded. When the plugin asks first, the new one, without what this app lacks | nothing: it is no failure | [nothing, or let the plugin ask](#apps-of-different-ages) |
 | It breaks in one version of your app, or on iOS alone | the version that you give these phones | reports that name the app and the phone | [a version for them](#only-one-app-breaks) |
 | The clock of the player is wrong | nothing: the kit uses it for the three reports of a day only | | |
 | A bad version is live | has it until the game looks again | your support | `{"off":true}`, then `--back`, and upload |
@@ -288,6 +297,8 @@ That is an example. The command ends with 1 when one failure came more often tha
 - [ ] The key lies in two places, and two people know where. Who loses it needs a new app to change a plugin.
 - [ ] Look through the ticks: [what your app does not have on this day, no download brings later](../unity/settings.md#the-smallest-app).
 - [ ] Read [the rules of the stores](../README.md#the-rules-of-the-stores) and [the day for security](security-check.md).
+- [ ] Keep the `game.wit` of this app beside its source, with the version. Later you see in it what this app has, and [`grown.sh`](guests.md#leave-room-for-later) says whether a new one breaks a plugin.
+- [ ] Nothing to build, only to know: a plugin of a later year [asks what this app has](compiled-plugins.md#one-plugin-for-apps-of-different-ages), and the engine answers by the names of your functions. So from this day on a function keeps its name, its types and its meaning, and something new gets a new name.
 - [ ] Read [what can never be changed](#what-you-cannot-change-later), with the address and the names in front of you.
 
 ## The day
@@ -299,7 +310,7 @@ That is an example. The command ends with 1 when one failure came more often tha
 
 ## The years after
 
-- [ ] Before a new app with other functions for plugins: does it need [a folder of its own](#apps-of-different-ages)? The old folder stays as long as players have the old app.
+- [ ] Before a new app with other functions for plugins: only add, and let plugins ask for what is new. Try them in the oldest app that you still support. Does it need [a folder of its own](#apps-of-different-ages) all the same? Then the old folder stays as long as players have the old app.
 - [ ] You update this package: [what happens to old files, and five steps](new-version.md#you-update-this-package).
 - [ ] Twice a year: try the switch again, send a report by hand, and look whether both people still find the key.
 - [ ] Twice a year: ask your server with the oldest phone that you support. It has the certificates and the encryption of its year, and the kit follows no redirect. So the old address has to answer such a phone by itself.
@@ -328,6 +339,7 @@ A plugin of a later day can use what your game gives today. Go through this list
 - [ ] **The next frame:** [`nextFrame`](script-host.md#a-script-that-has-much-to-do), some ten lines. A long script takes breaks with it, and no download can bring it later. Compiled plugins need nothing: the engine pauses them by itself.
 - [ ] **Your server:** a request over the connection that the game has, with the player's session. If you have a connection that stays open, `send` and `received` too.
 - [ ] **Numbers for you:** send a name and some values to your analytics.
+- [ ] **Which engine runs,** for scripts in JavaScript: put `console.engine` into each report of an error. Begin with `quickjs.wasm`. [The faster one](script-host.md#the-faster-quickjs) is worth it when scripts make thousands of small objects in most frames: nine small games take 205 ms with it on a cheap phone, calculated, and 250 with the original. An app takes either, so this can wait until after the release.
 - [ ] **The phone:** language, battery, network, the player's time zone, open an address, copy a text, vibrate. [Phone.cs](../unity/Samples/JavaScript/Phone.cs) has these seven for plugins and scripts, in Unity's own C#. For a window to share, reminders, a rating, an ad and a finer vibration, call what your game has for them.
 - [ ] **What happens later:** a number for a function of the script in each method that reports more than once, and [one function that C# calls with it](script-host.md#one-function-for-all-that-happens).
 - [ ] **Time:** a call in each frame with its seconds, one each second, and a wait for so many seconds.

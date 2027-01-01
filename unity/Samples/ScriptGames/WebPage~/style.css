@@ -6,7 +6,7 @@ header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: cente
 button { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 button:hover { border-color: var(--quiet); }
 button[aria-selected=true] { background: var(--mark); border-color: var(--mark); color: #1a1c2c; }
-#tabs { display: flex; gap: 6px; }
+#tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 #loop { margin-left: auto; border-color: var(--bad); }
 #paper { display: grid; grid-template-columns: auto 1fr; min-height: 0; margin-left: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 #numbers, #code { margin: 0; padding: 10px 0; font: 13px/19px ui-monospace, Menlo, Consolas, monospace; tab-size: 2; }
@@ -20,6 +20,11 @@ footer { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: cente
 #message { flex: 1 1 40ch; color: var(--good); overflow-wrap: anywhere; }
 #message.error { color: var(--bad); }
 #time, label { color: var(--quiet); }
-/* A phone: the game, what it says, and the script last. Safari zooms in on a field with smaller letters. */
-@media (max-width: 760px) { body { grid-template: auto 55vh auto 60vh / minmax(0, 1fr); height: auto; } #paper { margin: 0 14px 14px; order: 1; } #numbers, #code { font-size: 16px; } #message { flex-basis: 100%; } }
+/* A phone: the game upright, as most games there are, what it says, and the script last. So much lower than the screen that a finger finds a place beside the game to go on to the script. The names of the games slide. Safari zooms in on a field with smaller letters. */
+@media (max-width: 760px) {
+  body { grid-template: auto auto auto 60vh / minmax(0, 1fr); height: auto; }
+  canvas { height: auto; aspect-ratio: 7 / 10; max-height: 72vh; max-height: 72svh; }
+  #tabs { flex-wrap: nowrap; flex: 1 0 100%; margin: 0 -14px; padding: 0 14px; width: calc(100% + 28px); overflow-x: auto; scrollbar-width: none; } #tabs button { flex: none; padding: 6px 10px; }
+  #paper { margin: 0 14px 14px; order: 1; } #numbers, #code { font-size: 16px; } #message { flex-basis: 100%; }
+}
 select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }

@@ -1,0 +1,373 @@
+// The classes of Program.cs, and the same measurements with a clock, on the phone itself. Was: PART FILES...: what scripts of a whole game cost through ScriptHost, in steps of the engine. Steps are the same on each device and under any load; run.sh says what each part needs.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using PocketWasm;
+
+[Guest]
+public sealed partial class Hero
+{
+    public int Hp { get; private set; } = 40;
+
+    public int Heal(int points) => Hp += points;
+}
+
+[Guest]
+public partial struct Row
+{
+    public string Text;
+    public int Count;
+    public bool On;
+}
+
+// One part of a window.
+[Guest]
+public sealed partial class Part
+{
+    public string Text { get; set; } = "";
+    public string Picture { get; set; } = "";
+    public bool Visible { get; set; } = true;
+    [GuestHidden] public double X, Y;
+    [GuestHidden] public int Pressed;
+
+    public void Place(double x, double y) => (X, Y) = (x, y);
+
+    // The number under which the script keeps its function.
+    public void OnPress(int number) => Pressed = number;
+}
+
+[Guest("game")]
+public sealed partial class Game
+{
+    [GuestHidden] public ScriptHost Scripts;
+    [GuestHidden] public string Text = "";
+    [GuestHidden] public readonly Part[] Parts = Enumerable.Range(0, 100).Select(i => new Part()).ToArray();
+    [GuestHidden] public TaskCompletionSource<bool> Next = new TaskCompletionSource<bool>();
+    [GuestHidden] public double Sum;
+
+    public Hero Hero { get; } = new Hero();
+
+    public double Add(double a, double b) => a + b;
+
+    public Part Part(int i) => Parts[i];
+
+    public void SetTexts(string[] texts)
+    {
+        for (int i = 0; i < texts.Length; i++)
+            Parts[i].Text = texts[i];
+    }
+
+    public void Fill(Row[] rows) => Sum += rows.Length;
+
+    public void Move(byte[] places)
+    {
+        foreach (float x in System.Runtime.InteropServices.MemoryMarshal.Cast<byte, float>(places))
+            Sum += x;
+    }
+
+    public void MoveList(double[] places) => Sum += places.Length;
+
+    // A list asks the script for the rows that come into sight.
+    public void Refresh(int from, int to)
+    {
+        for (int i = from; i < to; i++)
+            Sum += ((Dictionary<string, object>)Scripts.Call("row", i)).Count;
+    }
+
+    // The table, or one row of it, as JSON.
+    public string Table() => Text;
+
+    public string Row(int i) => Tables.Json(i, i + 1).Trim('[', ']');
+
+    public Task NextFrame() => Next.Task;
+}
+
+sealed class One
+{
+    public readonly Game Game = new Game();
+    public readonly ScriptHost Scripts;
+    public readonly Store Store = new Store(new Limits { Bytes = 1L << 30, Fuel = long.MaxValue / 8 });
+    public readonly Instance Engine;
+
+    public One(string file)
+    {
+        Scripts = Game.Scripts = new ScriptHost().Add(Game);
+        Engine = new Instance(new Module(Whole.Bytes(file)), Scripts.AddTo(new Imports()), Store);
+        if (Engine.Export("_initialize") != null)
+            Engine.Call("_initialize");
+        Scripts.Start(Engine);
+    }
+
+    // How long the last one took.
+    public double Ms;
+
+    public long Run(string script)
+    {
+        long from = Stopwatch.GetTimestamp();
+        Scripts.Run(script, "s");
+        Ms = (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency;
+        return Store.MaxSteps - Store.Fuel;
+    }
+
+    public long Call(string function, params object[] a)
+    {
+        long from = Stopwatch.GetTimestamp();
+        Scripts.Call(function, a);
+        Ms = (Stopwatch.GetTimestamp() - from) * 1000.0 / Stopwatch.Frequency;
+        return Store.MaxSteps - Store.Fuel;
+    }
+}
+
+static class Tables
+{
+    public static string Json(int from, int to)
+    {
+        var s = new StringBuilder("[");
+        for (int i = from; i < to; i++)
+            s.Append(i == from ? "" : ",").Append($"{{\"id\":\"item_{i}\",\"chain\":{i / 12},\"level\":{i % 12},\"next\":\"item_{i + 1}\",\"price\":{i * 3},\"weight\":0.{i % 97 + 1},\"tags\":[\"a{i % 7}\",\"b{i % 5}\"],\"on\":true}}");
+        return s.Append(']').ToString();
+    }
+
+    public static string Lua(string json) =>
+        "return " + System.Text.RegularExpressions.Regex.Replace(json, "\"(\\w+)\":", "$1=").Replace('[', '{').Replace(']', '}');
+}
+
+public sealed class Whole : UnityEngine.MonoBehaviour
+{
+    public static byte[] Bytes(string name) => UnityEngine.Resources.Load<UnityEngine.TextAsset>(name).bytes;
+
+    static void Say(string text) => UnityEngine.Debug.Log("WHOLE " + text);
+
+    static double Now => Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
+
+    static string F(double x) => x.ToString(x < 10 ? "0.00" : x < 100 ? "0.0" : "0", System.Globalization.CultureInfo.InvariantCulture);
+
+    static double Middle(List<double> all) { all.Sort(); return all[all.Count / 2]; }
+
+    const string Circles = "const a = []; for (let i = 0; i < 40; i++) { const o = { x: i }; o.self = o; a.push(o) } return a.length";
+
+    System.Collections.IEnumerator Start()
+    {
+        UnityEngine.Application.targetFrameRate = 60;
+        UnityEngine.Screen.sleepTimeout = -1;
+        Say("BEGIN " + UnityEngine.Application.unityVersion + ", " + UnityEngine.SystemInfo.deviceModel + ", " + UnityEngine.SystemInfo.processorType + ", debug " + UnityEngine.Debug.isDebugBuild);
+        yield return new UnityEngine.WaitForSeconds(2);
+        foreach (Action one in new Action[] { Scripts, Calls, Window, () => Large(1000), () => Large(5000), () => Large(25000), () => Held("quickjs"), () => Held("lua") })
+        {
+            try { one(); }
+            catch (Exception e) { Say("BROKE " + e); }
+            yield return null;
+            yield return new UnityEngine.WaitForSeconds(1);
+        }
+        Say("END");
+    }
+
+    static void Scripts()
+    {
+        var texts = Enumerable.Range(0, 5).Select(i => UnityEngine.Resources.Load<UnityEngine.TextAsset>("part" + i).text).ToArray();
+        byte[] file = Bytes("started"), plain = Bytes("quickjs");
+        for (int i = 0; i < 6; i++)
+        {
+            double t0 = Now;
+            var other = new Module(plain);
+            double t1 = Now;
+            var scripts = new ScriptHost().Add(new Game());
+            var engine = new Instance(other, scripts.AddTo(new Imports()), new Store(new Limits { Bytes = 1L << 30, Fuel = long.MaxValue / 8 }));
+            engine.Call("_initialize");
+            scripts.Start(engine);
+            double t2 = Now;
+            foreach (string text in texts)
+                scripts.Run(text);
+            double t3 = Now;
+            var module = new Module(file);
+            double t4 = Now;
+            scripts = new ScriptHost().Add(new Game());
+            scripts.Start(new Instance(module, scripts.AddTo(new Imports()), new Store(new Limits { Bytes = 1L << 30, Fuel = long.MaxValue / 8 })));
+            double t5 = Now;
+            object first = scripts.Run("typeof part0 + ' ' + typeof part4");
+            double t6 = Now;
+            Say("scripts " + (i == 0 ? "COLD" : "again") + ": engine read " + F(t1 - t0) + ", started " + F(t2 - t1) + ", five scripts as text " + F(t3 - t2) + " | started file read " + F(t4 - t3) + ", started " + F(t5 - t4) + ", first script " + F(t6 - t5) + " ms, gives " + first);
+        }
+    }
+
+    static void Calls()
+    {
+        var one = new One("quickjs");
+        one.Run(
+            "var n = game.part(3), hero, rows = Array.from({ length: 100 }, (_, i) => ({ text: 'line ' + i, count: i, on: true })), texts = rows.map(r => r.text), f = new Float32Array(200), bytes = new Uint8Array(f.buffer), list = [...f];"
+                + "globalThis.row = i => ({ text: 'line ' + i, count: i, on: true }); globalThis.tick = dt => {}; globalThis.drag = (x, y) => {};"
+                + "const functions = new Map([[7, () => {}]]); globalThis.fire = (number, ...a) => functions.get(number)?.(...a)"
+        );
+        foreach (
+            (string what, string body, int count) in new[]
+            {
+                ("game.add(2, 3)", "game.add(2, 3)", 200),
+                ("game.hero.heal(1): reads hero, calls heal, lets hero go", "game.hero.heal(1)", 200),
+                ("hero.heal(1), with hero in a variable", "(hero ??= game.hero).heal(1)", 200),
+                ("n.text = 'line 12'", "n.text = 'line 12'", 200),
+                ("n.visible = true", "n.visible = true", 200),
+                ("n.place(1.5, 2)", "n.place(1.5, 2)", 200),
+                ("game.part(5).text = 'line 12'", "game.part(5).text = 'line 12'", 200),
+                ("100 texts in one call", "game.setTexts(texts)", 20),
+                ("100 records of three fields in one call", "game.fill(rows)", 5),
+                ("200 numbers as a list", "game.moveList(list)", 20),
+                ("200 numbers as the bytes of a Float32Array", "game.move(bytes)", 50),
+                ("a list asks for 12 rows", "game.refresh(0, 12)", 5),
+                ("one row of a table that C# keeps, as JSON", "JSON.parse(game.row(5))", 20),
+            }
+        )
+        {
+            one.Run("globalThis.go = () => { for (let i = 0; i < " + count + "; i++) { " + body + " } }");
+            for (int i = 0; i < 4; i++)
+                one.Call("go");
+            var all = new List<double>();
+            long steps = 0;
+            for (int i = 0; i < 25; i++)
+            {
+                steps = one.Call("go");
+                all.Add(one.Ms * 1000 / count);
+            }
+            double middle = Middle(all);
+            Say("calls " + what + ": " + F(middle) + " us, best " + F(all[0]) + ", " + steps / count + " steps, " + F(middle * 1000 / (steps / (double)count)) + " ns a step");
+        }
+        foreach ((string f, object[] x) in new[] { ("tick", new object[] { 0.016 }), ("drag", new object[] { 100.5, 20.25 }), ("fire", new object[] { 7, 1 }), ("row", new object[] { 5 }) })
+        {
+            var all = new List<double>();
+            long steps = 0;
+            for (int i = 0; i < 500; i++)
+            {
+                steps = one.Call(f, x);
+                all.Add(one.Ms * 1000);
+            }
+            Say("calls C# calls " + f + ": " + F(Middle(all)) + " us, best " + F(all[0]) + ", " + steps + " steps");
+        }
+    }
+
+    static void Window()
+    {
+        string keeps = "const functions = new Map(); let last = 0; const on = f => { functions.set(++last, f); return last };";
+        foreach (
+            (string what, string start, string open) in new[]
+            {
+                (
+                    "parts and functions kept",
+                    keeps + "const all = Array.from({ length: 100 }, (_, i) => { const p = game.part(i); p.onPress(on(() => i)); return p });",
+                    "all.forEach((p, i) => { p.text = 'line ' + i; p.picture = 'icon' + i % 7; p.place(i, 2); p.visible = true })"
+                ),
+                (
+                    "parts fetched anew, functions forgotten",
+                    keeps + "let mine = [];",
+                    "for (const n of mine) functions.delete(n); mine = []; for (let i = 0; i < 100; i++) { const p = game.part(i); p.text = 'line ' + i; p.picture = 'icon' + i % 7; p.place(i, 2); p.visible = true; const n = on(() => i); mine.push(n); p.onPress(n) }"
+                ),
+                (
+                    "parts fetched anew, no function forgotten",
+                    keeps,
+                    "for (let i = 0; i < 100; i++) { const p = game.part(i); p.text = 'line ' + i; p.picture = 'icon' + i % 7; p.place(i, 2); p.visible = true; p.onPress(on(() => i)) }"
+                ),
+                ("100 texts in one call", "", "game.setTexts(Array.from({ length: 100 }, (_, i) => 'line ' + i))"),
+                ("100 records in one call", "", "game.fill(Array.from({ length: 100 }, (_, i) => ({ text: 'line ' + i, count: i, on: true })))"),
+            }
+        )
+        {
+            var one = new One("quickjs");
+            one.Run(start + "globalThis.open = () => { " + open + " }");
+            long steps = one.Call("open");
+            double first = one.Ms;
+            var all = new List<double>();
+            for (int i = 1; i < 40; i++)
+            {
+                steps = one.Call("open");
+                all.Add(one.Ms);
+            }
+            Say("window " + what + ": first " + F(first) + ", then " + F(Middle(all)) + " ms, " + steps + " steps");
+        }
+    }
+
+    static void Large(int rows)
+    {
+        string json = Tables.Json(0, rows);
+        var one = new One("quickjs");
+        one.Game.Text = json;
+        long steps = one.Run("var table = JSON.parse(game.table()); 1");
+        Say("tables " + rows + " rows, " + json.Length / 1000 + " KB: JSON.parse " + F(one.Ms) + " ms, " + steps + " steps");
+        var collects = new List<double>();
+        for (int i = 0; i < 7; i++)
+        {
+            double t = Now;
+            one.Scripts.Collect();
+            t = Now - t;
+            if (i == 0)
+                Say("tables " + rows + " rows: first Collect() " + F(t) + " ms, " + (one.Store.MaxSteps - one.Store.Fuel) + " steps");
+            else
+                collects.Add(t);
+        }
+        Say("tables " + rows + " rows: Collect() again " + F(Middle(collects)) + " ms");
+        one.Run("globalThis.frame = () => { " + Circles + " }; globalThis.plain = i => { const a = []; for (let k = 0; k < 40; k++) a.push({ x: k, f: () => k, s: 'n' + k }); return a.length }");
+        Worst(one, rows, "frames with 40 circles", "frame", 0);
+        one.Scripts.Collect();
+        Worst(one, rows, "the same with Collect() every 1,500", "frame", 1500);
+        Worst(one, rows, "frames without circles", "plain", 0);
+        var lua = new One("lua");
+        lua.Game.Text = Tables.Lua(json);
+        steps = lua.Run("rows = load(game.table())() assert(#rows == " + rows + ")");
+        Say("tables " + rows + " rows, Lua: load " + F(lua.Ms) + " ms, " + steps + " steps");
+        lua.Run("function frame() local a = {} for i = 1, 40 do local o = { x = i } o.self = o a[#a + 1] = o end return #a end");
+        Worst(lua, rows, "Lua, frames with 40 circles", "frame", 0);
+    }
+
+    // The worst call is that with the most steps: the time of another one can be from the phone itself.
+    static void Worst(One one, int rows, string what, string f, int every)
+    {
+        const int Frames = 6000;
+        long most = 0, all = 0;
+        double ofMost = 0, longest = 0, sum = 0;
+        for (int i = 0; i < Frames; i++)
+        {
+            long steps = one.Call(f, i);
+            all += steps;
+            sum += one.Ms;
+            longest = Math.Max(longest, one.Ms);
+            if (steps > most)
+                (most, ofMost) = (steps, one.Ms);
+            if (every > 0 && i % every == every - 1)
+                one.Scripts.Collect();
+        }
+        Say("tables " + rows + " rows, " + what + ": mean " + F(sum / Frames) + " ms, the one with most steps " + F(ofMost) + " ms (" + most + "), the longest " + F(longest) + " ms, " + F(sum * 1e6 / all) + " ns a step");
+    }
+
+    static double Process()
+    {
+        foreach (string line in File.ReadAllLines("/proc/self/status"))
+            if (line.StartsWith("VmRSS"))
+                return double.Parse(line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries)[1]) / 1024;
+        return 0;
+    }
+
+    static void Held(string file)
+    {
+        bool isLua = file == "lua";
+        string row = isLua ? "{ id = 'item' .. i, chain = i, level = i % 12, next = 'item' .. (i + 1), tags = { 'a' .. i % 7, 'b' } }" : "{ id: 'item' + i, chain: i, level: i % 12, next: 'item' + (i + 1), tags: ['a' + i % 7, 'b'] }";
+        string many = isLua ? "do local t = {} for i = 1, 60000 do t[i] = " + row + " end end" : "{ const t = []; for (let i = 0; i < 60000; i++) { t.push(" + row + ") } } 0";
+        var one = new One(file);
+        for (int i = 0; i < 10; i++) GC.Collect();
+        double start = Process();
+        one.Run(many);
+        double made = one.Ms;
+        long before = one.Engine.Memory.BytesHeld;
+        GC.Collect();
+        double all = Process(), t = Now;
+        one.Scripts.Collect();
+        double first = Now - t;
+        GC.Collect();
+        double left = Process();
+        for (int i = 0; i < 10; i++) GC.Collect();
+        double later = Process();
+        t = Now;
+        one.Scripts.Collect();
+        Say("memory " + file + ": 60,000 rows made in " + F(made) + " ms; the engine held " + F(before / 1048576.0) + " MB, after Collect() " + F(one.Engine.Memory.BytesHeld / 1048576.0) + "; the process " + F(start) + ", with the rows " + F(all) + ", after Collect() " + F(left) + ", after ten collections of C# " + F(later) + " MB; the first Collect() " + F(first) + " ms, one more " + F(Now - t));
+    }
+}

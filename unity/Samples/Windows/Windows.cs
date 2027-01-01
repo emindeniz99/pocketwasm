@@ -63,11 +63,13 @@ namespace PocketWasm.Samples
         sealed class Parts
         {
             public readonly GameObject Root;
+            public readonly Part Whole; // the same one each time, for it knows where it was placed
             public readonly Dictionary<string, Part> Known = new Dictionary<string, Part>();
 
             public Parts(WindowParts from)
             {
                 Root = from.gameObject;
+                Whole = new Part(Root);
                 foreach (WindowParts.Part p in from.Parts)
                     if (p.Object != null && !Known.ContainsKey(p.Name))
                         Known.Add(p.Name, new Part(p.Object));
@@ -79,7 +81,6 @@ namespace PocketWasm.Samples
             public int Id;
             public string Name = "";
             public Parts Parts = null!;
-            public Part Whole = null!;
             public bool Dims,
                 GoesBack;
         }
@@ -148,7 +149,6 @@ namespace PocketWasm.Samples
                 Id = ++last,
                 Name = name,
                 Parts = new Parts(list),
-                Whole = new Part(root),
                 Dims = list.Dims,
                 GoesBack = list.GoesBack,
             };
@@ -284,6 +284,41 @@ namespace PocketWasm.Samples
             graphic.enabled = sprite != null;
         }
 
+        /// <summary>Colours a part: its picture, or its text when it is none. White shows a picture as it was drawn.</summary>
+        /// <param name="color">As on a web page: #ff8800, or #ff880080 to let half of what lies behind through.</param>
+        public void Color(int window, string part, string color)
+        {
+            Part p = Find(window, part);
+            var graphic = p.Object.GetComponent<Graphic>();
+            if (graphic == null)
+                graphic = p.Words;
+#if WASM_SAMPLE_TMP
+            if (graphic == null)
+                graphic = p.Letters;
+#endif
+            if (graphic == null)
+                throw new InvalidOperationException("the part " + part + " has nothing to colour");
+            if (
+                (color.Length != 7 && color.Length != 9)
+                || color[0] != '#'
+                || !uint.TryParse(
+                    color.Substring(1),
+                    NumberStyles.AllowHexSpecifier,
+                    CultureInfo.InvariantCulture,
+                    out uint c
+                )
+            )
+                throw new InvalidOperationException("the colour " + color + " is not written as #ff8800 or #ff880080");
+            if (color.Length == 7)
+                c = c << 8 | 255;
+            graphic.color = new Color(
+                (c >> 24) / 255f,
+                (c >> 16 & 255) / 255f,
+                (c >> 8 & 255) / 255f,
+                (c & 255) / 255f
+            );
+        }
+
         /// <summary>Shows a part, or hides it.</summary>
         public void Show(int window, string part, bool on = true)
         {
@@ -402,7 +437,7 @@ namespace PocketWasm.Samples
         {
             Window w = Get(window);
             if (part.Length == 0)
-                return w.Whole;
+                return w.Parts.Whole;
             int slash = part.IndexOf('/');
             if (slash < 0)
                 return In(w.Parts, part, w, "");
@@ -419,7 +454,7 @@ namespace PocketWasm.Samples
             if (list.Rows[row].Root == null)
                 throw Gone(part, w);
             return second < 0
-                ? new Part(list.Rows[row].Root)
+                ? list.Rows[row].Whole
                 : In(list.Rows[row], part.Substring(second + 1), w, part.Substring(0, second + 1));
         }
 

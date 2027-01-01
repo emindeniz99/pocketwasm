@@ -1,4 +1,4 @@
-// run FILE [FUNCTION [ARGUMENT...]] [-steps MILLIONS] [-memory MB]: calls one function of a plugin or a script and says what happened, one fact in a line. README.md has examples.
+// run FILE [FUNCTION [ARGUMENT...]] [-steps MILLIONS] [-memory MB] [-clock MILLISECONDS] [-seed NUMBER]: calls one function of a plugin or a script and says what happened, one fact in a line. README.md has examples.
 // FILE is a module, .wasm, or a script, .js, .ts or .lua. TypeScript loses its types first, and nobody checks them here. Without FUNCTION: what is in the file, and nothing runs but the text of a script. Functions of the game that a module wants are written down and give 0.
 // Ends with 0, with 1 when the module or the script failed, with 2 when the question was wrong.
 using System;
@@ -16,6 +16,10 @@ static partial class Program
     static long steps = 100_000_000;
     static int megabytes = 64;
 
+    // What a script needs to do the same again: without them, the clock of this device and others each time.
+    static double? clock;
+    static int? seed;
+
     static int Main(string[] a)
     {
         CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -25,12 +29,16 @@ static partial class Program
                 (steps, i) = ((long)(millions * 1e6), i + 1);
             else if (a[i] == "-memory" && i + 1 < a.Length && int.TryParse(a[i + 1], out int most))
                 (megabytes, i) = (most, i + 1);
+            else if (a[i] == "-clock" && i + 1 < a.Length && double.TryParse(a[i + 1], out double time))
+                (clock, i) = (time, i + 1);
+            else if (a[i] == "-seed" && i + 1 < a.Length && int.TryParse(a[i + 1], out int first))
+                (seed, i) = (first, i + 1);
             else
                 words.Add(a[i]);
         if (words.Count == 0 || !File.Exists(words[0]))
             return Wrong(
                 words.Count == 0
-                    ? "run FILE.wasm|FILE.js|FILE.ts|FILE.lua [FUNCTION [ARGUMENT...]] [-steps MILLIONS] [-memory MB]"
+                    ? "run FILE.wasm|FILE.js|FILE.ts|FILE.lua [FUNCTION [ARGUMENT...]] [-steps MILLIONS] [-memory MB] [-clock MILLISECONDS] [-seed NUMBER]"
                     : "there is no file " + words[0]
             );
         string function = words.Count > 1 ? words[1] : null;
@@ -61,9 +69,9 @@ static partial class Program
         return 2;
     }
 
-    static Store Room()
+    static Limits Room(long steps)
     {
-        return new Store(new Limits { Fuel = steps, Bytes = (long)megabytes << 20 });
+        return new Limits { Fuel = steps, Bytes = (long)megabytes << 20 };
     }
 
     static int Plugin(string file, string function, string[] arguments)
@@ -96,7 +104,7 @@ static partial class Program
         foreach (Item one in module.Imports.Where(x => x.Kind == ExternKind.Function))
             if (!imports.CanImport(one.Module, one.Name))
                 imports.Add(one.Module, one.Name, null, c => Told(one, c));
-        var instance = new Instance(module, imports, Room());
+        var instance = new Instance(module, imports, new Store(Room(steps)));
         if (function != "_initialize" && function != "_start" && instance.Export("_initialize") != null)
             instance.Call("_initialize");
         if (function == "_start")
@@ -126,16 +134,21 @@ static partial class Program
             text = File.ReadAllText(file);
         if (TypeScript.Is(name))
             text = new TypeScript(File.ReadAllBytes(Path.Combine(engines, "typescript.wasm"))).Strip(text, name);
-        var scripts = new ScriptHost();
+        var scripts = new ScriptHost { Seed = seed };
+        if (clock != null)
+            scripts.Clock = () => clock.Value;
         Give(scripts);
         scripts.Printed += text => Print(text.EndsWith('\n') ? text : text + "\n");
+        // The start of the engine is not the script's: QuickJS takes 0.7 million steps for it.
+        Limits limits = Room(100_000_000);
         var engine = new Instance(
             new Module(File.ReadAllBytes(Path.Combine(engines, engineFile))),
             scripts.AddTo(new Imports()),
-            Room()
+            new Store(limits)
         );
         engine.Call("_initialize");
         scripts.Start(engine);
+        limits.Fuel = steps;
         object result = scripts.Run(text, name);
         if (function != null)
         {

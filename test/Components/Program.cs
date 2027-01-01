@@ -50,7 +50,7 @@ static class Program
 #endif
 #if !WASM_NO_ASYNC
         if (a[0] == "host")
-            return Host.Run(File.ReadAllBytes(a[1]));
+            return Host.Run(a[1]);
         if (a[0] == "turns")
         {
             Console.WriteLine(

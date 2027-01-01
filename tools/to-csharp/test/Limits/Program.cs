@@ -335,7 +335,7 @@ static class Program
         Is("attached", Late.Attach(late), true);
         var store = new Store();
         Instance l = new Instance(late, new Imports { MissingFunctionsTrap = true }, store);
-        Is("before", Try(l, "f"), "Trap: nothing gives the function x.g");
+        Is("before", Try(l, "f"), "Trap: nothing gives the function x.g. A plugin can ask for it first");
         l.Link("x", new Instance(new Module(File.ReadAllBytes(a[3])), null, store));
         Is("after", Try(l, "f"), "7");
         way = "another file";

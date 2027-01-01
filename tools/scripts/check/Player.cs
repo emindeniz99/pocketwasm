@@ -10,6 +10,18 @@ sealed class Player
 {
     readonly List<string> lines = new List<string>();
 
+    // What is left for all tests together: steps, and characters of what they write. Who plays tests of strangers gives both an end.
+    long steps;
+    int room;
+
+    sealed class Enough : Exception { }
+
+    void Spend(long more)
+    {
+        if ((steps -= more) < 0 || room < 0)
+            throw new Enough();
+    }
+
     static JsonNode Wire(object v)
     {
         if (v is double d)
@@ -67,8 +79,23 @@ sealed class Player
     {
         var all = new JsonArray { (JsonNode)what };
         foreach (object v in values)
+        {
+            // Before it is copied: a script can give a text as large as its memory.
+            if (
+                (
+                    v is string s ? s.Length
+                    : v is byte[] b ? b.Length
+                    : 0
+                ) > room
+            )
+                room = -1;
+            if (room < 0)
+                return;
             all.Add(Wire(v));
-        lines.Add(all.ToJsonString());
+        }
+        string line = all.ToJsonString();
+        if ((room -= line.Length + 1) >= 0)
+            lines.Add(line);
     }
 
     // Where the script was: compare.mjs knows the names of the files.
@@ -80,11 +107,29 @@ sealed class Player
 
     /// <summary>Plays all tests and gives the lines.</summary>
     /// <param name="start">Makes a new script for these functions of the game.</param>
-    public static string Play(JsonNode plan, Func<Dictionary<string, Func<object[], object>>, Script> start)
+    /// <param name="steps">The steps for all tests together. The call that goes over it runs to its end.</param>
+    /// <param name="room">The characters for all lines together.</param>
+    public static string Play(
+        JsonNode plan,
+        Func<Dictionary<string, Func<object[], object>>, Script> start,
+        long steps = long.MaxValue,
+        int room = int.MaxValue
+    )
     {
-        var p = new Player();
-        foreach (JsonNode test in plan["tests"].AsArray())
-            p.Play(plan, test, start);
+        var p = new Player { steps = steps, room = room };
+        try
+        {
+            foreach (JsonNode test in plan["tests"].AsArray())
+                p.Play(plan, test, start);
+        }
+        catch (Enough)
+        {
+            p.lines.Add(
+                "[\"breaks\",\"Limit\",\"all tests together "
+                    + (p.room < 0 ? "write too much" : "take too many steps")
+                    + "\"]"
+            );
+        }
         return string.Join("\n", p.lines);
     }
 
@@ -116,8 +161,10 @@ sealed class Player
                 return Plain(r);
             };
         }
-        Script script = null;
-        long steps = 0;
+        Script script = null,
+            made = null;
+        long before = 0,
+            stopped = 0;
         double clock = (double)plan["clock"];
         void Try(Func<object> act)
         {
@@ -135,20 +182,26 @@ sealed class Player
             {
                 Write("breaks", e.Kind.ToString(), e.Message);
                 Where(script?.Place);
+                // Nobody counted the steps of the call that ended here, nor those of the question for its place.
+                stopped = 2 * (made?.MaxSteps ?? 0);
             }
             catch (InvalidOperationException e)
             {
                 Write("breaks", "Stopped", e.Message);
             }
-            if (script == null || script.Steps == steps)
-                return;
-            Write("steps", (double)(script.Steps - steps));
-            steps = script.Steps;
+            long took = (script?.Steps ?? 0) - before;
+            if (took != 0)
+                Write("steps", (double)took);
+            before += took;
+            // And something for C#, also where no script runs.
+            Spend(took + stopped + 1000);
+            stopped = 0;
         }
+        Spend(100000);
         Write("test", (string)test["name"]);
         Try(() =>
         {
-            Script one = start(game);
+            Script one = made = start(game);
             one.Log = (level, line) => Write("log", level, line);
             one.Unhandled = e =>
             {
@@ -156,6 +209,7 @@ sealed class Player
                 Where(e.Place);
             };
             one.Clock = () => clock + one.Time;
+            one.Seed = (int?)plan["seed"];
             one.Start();
             script = one;
             return null;
@@ -177,7 +231,10 @@ sealed class Player
                 {
                     double end = script.Time + (double)step["wait"];
                     while (script.Time < end)
+                    {
+                        Spend(1000);
                         script.Advance(Math.Min(1000, end - script.Time));
+                    }
                     return null;
                 });
             else if (asked.Count == 0)

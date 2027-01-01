@@ -39,6 +39,12 @@ namespace PocketWasm.Guests.Generator
         {
             get { return (Use == Use.Set ? "set-" : "") + Shapes.Kebab(Name); }
         }
+
+        /// <summary>What a compiled plugin imports to ask whether the app has this member. The core answers, Imports.Asked, and wit-bindgen makes has_gift or HasGift of it. No member has a name with large letters, so an old app never takes a function that it lacks for a question.</summary>
+        public string Question
+        {
+            get { return "HAS-" + Kebab; }
+        }
     }
 
     /// <summary>A class with [Guest] and what guests see of it.</summary>
@@ -52,6 +58,14 @@ namespace PocketWasm.Guests.Generator
 
         // Types with [Guest] that its members name.
         public List<Shape> Uses = new List<Shape>();
+
+        /// <summary>Whether a plugin can write the question for a member: has-gift beside gift can be a member itself, or a type of the file.</summary>
+        /// <param name="types">The other names of the interface, or null for a class whose names stand alone.</param>
+        public bool CanAsk(Member m, IEnumerable<string> types)
+        {
+            string name = "has-" + m.Kebab;
+            return !Members.Any(o => o.Kebab == name) && types?.Contains(name) != true;
+        }
 
         public static Class Of(
             INamedTypeSymbol t,

@@ -43,6 +43,11 @@
       "path": "Samples~/Windows"
     },
     {
+      "displayName": "Event demo",
+      "description": "The home screen of a small game with an offer that runs out, rewards for seven days and a lucky wheel, all of them one script. Import the sample Windows too, which it uses: without it the compiler does not find Windows. Needs the tick One class for all guests and the package Unity UI. Add EventDemo to an empty object and press Play.",
+      "path": "Samples~/EventDemo"
+    },
+    {
       "displayName": "Open door, small",
       "description": "A file to copy, no scene: your own plugins and scripts find the classes of your game by their names, also years later. Read docs/open-door.md of the repository first. Needs the tick One class for all guests.",
       "path": "Samples~/OpenDoor"

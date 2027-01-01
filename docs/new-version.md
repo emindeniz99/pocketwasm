@@ -182,7 +182,8 @@ Version 2 of your app has a class with one more method. Players update for month
 
 | You change | A script in JavaScript or Lua | A compiled plugin |
 |---|---|---|
-| the name of a method, or you take it away | an error when it calls it | does not start, and says which function |
+| the name of a method, or you take it away | an error when it calls it | does not start, and says which function. One that [asks](compiled-plugins.md#one-plugin-for-apps-of-different-ages) starts, and does without it |
+| the name of a class with `[Guest]` | runs | the same as for its methods. One that asks for something else starts, and ends at the first call of such an object |
 | the arguments of a method | an error when it calls it | does not start, when the types are others |
 | the places of two arguments of the same type | **runs, and takes the price for the count** | **the same** |
 | the places of two fields of a struct | runs, for it writes their names | does not start, and names the struct |
@@ -194,7 +195,9 @@ Version 2 of your app has a class with one more method. Players update for month
 
 So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the old one until no player has the old app.
 
-**What needs the new method may not reach the old app.** With [the kit for a live game](live-game.md#apps-of-different-ages) you do nothing: its plan says what each plugin wants, and an old app keeps the version before. Without the kit, or when the old app needs plugins of its own, give each app its own folder on the server:
+**A plugin that asks is right for both apps:** `if game::has_gift() { game::gift(5) }`, in [each language](compiled-plugins.md#one-plugin-for-apps-of-different-ages). There is one file on the server, and you repair a mistake once.
+
+**What cannot do without the new method may not reach the old app.** With [the kit for a live game](live-game.md#apps-of-different-ages) you do nothing: its plan says what each plugin wants, and an old app keeps the version before. Without the kit, or when the old app needs plugins of its own, give each app its own folder on the server:
 
 1. Write a number beside your class, and raise it with each app that adds something for guests: `const int Api = 2;`
 2. Put it into the address **and** into the name: *Place* `https://example.com/2/coins.wasm`, *Signed Name* `coins-2`. The first app goes on asking for `https://example.com/1/coins.wasm` and `coins-1`.
@@ -208,7 +211,7 @@ So give the changed thing a new name, such as `Sell2` or `Bag2`, and keep the ol
 | updates to app 2 | those of folder 2 at the next start, and needs a network for it |
 | installs app 2 | those of folder 2 |
 
-A script as text goes the same way: the number belongs into its address. One script for both apps asks first: `if (game.gift) game.gift(5)`, and in Lua `if game.gift then game.gift(5) end`.
+A script as text goes the same way: the number belongs into its address. One script for both apps asks first too: `if (game.gift) game.gift(5)`, and in Lua `if game.gift then game.gift(5) end`.
 
 **Events of `tools/scripts` need none of this.** An event names the functions that it needs, and a game without one of them does not begin it. [New building blocks, and older games](../tools/scripts/docs/building-blocks.md)
 

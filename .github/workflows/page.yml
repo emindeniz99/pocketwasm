@@ -40,18 +40,23 @@ jobs:
           dotnet workload install wasm-tools --version "$(dotnet --version)"
           pnpm --dir tools/scripts install --frozen-lockfile
           pnpm --dir tools/scripts/panel install --frozen-lockfile
-      # The games made of scripts, which Unity built on a Mac. The build is a file of the release demo-build and not in git; games.sum says which file it has to be.
+          pnpm --dir tools/page install --frozen-lockfile
+      # The games made of scripts, which Unity built on a Mac. Each build is a file of its own in the release demo-build and not in git; games.sum says which one this commit takes.
       - name: Games
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download demo-build --repo "$GITHUB_REPOSITORY" --pattern games.zip --dir "$RUNNER_TEMP"
+          file="$(awk '{ print $2 }' tools/page/games.sum)"
+          gh release download demo-build --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$RUNNER_TEMP"
           (cd "$RUNNER_TEMP" && sha256sum -c "$GITHUB_WORKSPACE/tools/page/games.sum")
-          unzip -q "$RUNNER_TEMP/games.zip" -d "$RUNNER_TEMP/games"
-          # Unity copies it as it is, so a change of the look needs no new build.
-          cp "unity/Samples/ScriptGames/WebPage~/style.css" "$RUNNER_TEMP/games/"
-      - run: node tools/page/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games"
+          unzip -q "$RUNNER_TEMP/$file" -d "$RUNNER_TEMP/games"
+      # SERVER is a variable of the repository, and there only when the Worker is online: docs/publish-server.md.
+      - run: node tools/page/build.mjs -o "$RUNNER_TEMP/page" --aot --game "$RUNNER_TEMP/games" ${SERVER:+--server "$SERVER"}
+        env:
+          SERVER: ${{ vars.SERVER }}
       - run: node tools/page/test.mjs "$RUNNER_TEMP/page"
+      - run: node tools/page/test-events.mjs "$RUNNER_TEMP/page"
+      - run: node test/ScriptGames/page.mjs "$RUNNER_TEMP/template"
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: ${{ runner.temp }}/page

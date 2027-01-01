@@ -11,7 +11,6 @@ You need nothing of this folder. It is at work here:
 | Unity | put `shop.ts` into the project. It is a text like `shop.js.txt`, and the text is JavaScript |
 | [tools/run](../run/README.md) | `run shop.ts buy sword` |
 | [tools/live](../../unity/script-games.md#change-a-game-while-it-plays) | save `arena.ts`, and the running game gets it |
-| [the page](../page/README.md) | choose *TypeScript* |
 
 Events of [tools/scripts](../scripts/README.md) had TypeScript before, with the compiler of TypeScript, which checks them.
 

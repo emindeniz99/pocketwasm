@@ -847,8 +847,8 @@ src/PocketWasm.Guests/Generator/Writer.cs
 
 a struct that a plugin offers can be another one
 src/PocketWasm.Guests/GuestCalls.cs
-- if (types != null) GuestShapes.Check(guest.Module, at, types, true);
-+ if (types == "") GuestShapes.Check(guest.Module, at, types, true);
+- if (types != null) GuestShapes.Check(guest.Module, at, types, null);
++ if (types == "") GuestShapes.Check(guest.Module, at, types, null);
 
 a struct counts that the plugin does not use
 src/PocketWasm.Guests/GuestShapes.cs
@@ -1000,36 +1000,6 @@ src/PocketWasm.Guests/GuestMemory.cs
 - places.Add(o, number);
 + 
 
-the patch, a script shortens a list that apply is using
-plugins/guests/quickjs.patch
-- !p->first_weak_ref && 
-+ 
-
-the patch, QuickJS takes the name of a symbol for the same as a text
-plugins/guests/quickjs.patch
-- p1->atom_type == JS_ATOM_TYPE_STRING && p2->atom_type == JS_ATOM_TYPE_STRING
-+ p1->atom_type && p2->atom_type
-
-the patch, QuickJS deletes a field by another hash
-plugins/guests/quickjs.patch
-- +    h = sh->hash_table[h1];
-+ +    h = prop_hash_end(sh)[-h1 - 1];
-
-the patch, a script with deep brackets ends the engine
-plugins/guests/quickjs.patch
-- js_take_stack(512)
-+ js_take_stack(8)
-
-the patch, a deep chain ends the engine where the stack is looked at
-plugins/guests/quickjs.patch
-- ({ js_take_stack(64);
-+ ({ js_take_stack(8);
-
-the patch, for of does not ask whose next it is
-plugins/guests/quickjs.patch
-- !JS_IsCFunction(ctx, method, next.generic, 0)
-+ 0
-
 the patch, QuickJS spreads by a next that a script has changed
 plugins/guests/quickjs.patch
 - return prs && !(prs->flags & JS_PROP_TMASK) && JS_IsCFunction(ctx, pr->u.value, next.generic, 0);
@@ -1037,18 +1007,8 @@ plugins/guests/quickjs.patch
 
 the patch, QuickJS spreads by an iterator that a script has changed
 plugins/guests/quickjs.patch
-- !JS_IsCFunction(ctx, pr->u.value, make.generic, JS_ITERATOR_KIND_VALUE)
+- !JS_IsCFunction(ctx, pr->u.value, values.generic, JS_ITERATOR_KIND_VALUE)
 + 0
-
-the patch, a literal has a field twice
-plugins/guests/quickjs.patch
-- !find_own_property(&pr, p1, atom)
-+ 1
-
-the patch, a number with a fraction is compared as a whole one
-plugins/guests/quickjs.patch
-- ? JS_VALUE_GET_INT(a) : JS_VALUE_GET_FLOAT64(a)
-+ ? JS_VALUE_GET_INT(a) : (int)JS_VALUE_GET_FLOAT64(a)
 
 
 again, an answer that a script had comes once more after a stop
@@ -1161,11 +1121,6 @@ src/PocketWasm.Guests/ScriptHost.cs
 - engine = null; broken = null; isStopped = false;
 + engine = null; broken = null;
 
-QuickJS asks WASI for the time
-plugins/guests/quickjs.c
-- uint16_t __wasi_clock_time_get(
-+ uint16_t nobody_asks(
-
 the time of scripts is that of another day
 src/PocketWasm.Guests/ScriptHost.cs
 - ? (DateTime.UtcNow.Ticks - 621355968000000000) * 100
@@ -1276,11 +1231,6 @@ plugins/guests/lua-settings.h
 - return n == n ? n : __builtin_fabs(n);
 + return n;
 
-whole numbers stand in one row of a Map
-plugins/guests/quickjs.patch
-- return h ^ h >> 16;
-+ return h;
-
 what a script uses is given back
 plugins/guests/heap.h
 - if (!(head & 2) && from < to)
@@ -1290,3 +1240,83 @@ free memory stays with the engine
 plugins/guests/heap.h
 - given += to - from; }
 + break; }
+
+the clock of the game loses a millisecond
+src/PocketWasm.Guests/ScriptHost.cs
+- return whole * 1000000 + (long)((milliseconds - whole) * 1000000);
++ return (long)(milliseconds * 1000000);
+
+the patch, the prototype of a class stays when garbage is collected
+plugins/guests/quickjs.patch
+- +    js_drop_kept_shapes(rt);
++ +
+
+the patch, a prototype stays with the shape of an object that went
+plugins/guests/quickjs.patch
+- !find_own_property1(sh->proto, JS_ATOM_constructor)
++ 0
+
+the patch, each new name of a large object copies all before it
+plugins/guests/quickjs.patch
+- sh->prop_count > 8
++ 0
+
+the patch, QuickJS spreads a list that is longer than its elements
+plugins/guests/quickjs.patch
+- JS_VALUE_GET_INT(p->prop[0].u.value) != p->u.array.count
++ 0
+
+a script with deep brackets ends the engine
+plugins/guests/quickjs-settings.h
+- static int DEEP js_parse_expr_binary(
++ static int js_parse_expr_binary(
+
+a deep chain ends the engine where the stack is looked at
+plugins/guests/quickjs-settings.h
+- char room[64];
++ char room[1];
+
+a deep chain of proxies ends the engine
+plugins/guests/quickjs-settings.h
+- static int DEEP js_proxy_has(
++ static int js_proxy_has(
+
+QuickJS asks WASI for the time
+plugins/guests/quickjs-settings.h
+- #define QJS_DISABLE_OS_CLOCK
++ 
+
+QuickJS asks WASI for random bytes
+plugins/guests/quickjs-settings.h
+- #define getentropy(to, size) (-1)
++ 
+
+random numbers of QuickJS do not begin with the time
+plugins/guests/quickjs.c
+- if (!state) state = guest_time(0);
++ if (!state) state = 1;
+
+QuickJS does not say which one it is
+plugins/guests/quickjs.c
+- TEXT(QJS_VERSION_PATCH) ", " ENGINE), 0);
++ TEXT(QJS_VERSION_PATCH)), 0);
+
+the patch, a list goes over the holes before it
+plugins/guests/quickjs.patch
+- to->u.array.count == pos && 
++ 
+
+asks: a struct of a function that the app does not have holds a plugin back
+src/PocketWasm.Guests/GuestShapes.cs
+- if (gives == null || gives.Has(f.Module, f.Name))
++ if (true)
+
+asks: a question has the name of another member
+src/PocketWasm.Guests/Generator/Members.cs
+- return !Members.Any(o => o.Kebab == name) && types?.Contains(name) != true;
++ return types?.Contains(name) != true;
+
+asks: a question has the name of a type
+src/PocketWasm.Guests/Generator/Members.cs
+- return !Members.Any(o => o.Kebab == name) && types?.Contains(name) != true;
++ return !Members.Any(o => o.Kebab == name);

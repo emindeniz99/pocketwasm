@@ -101,6 +101,11 @@ namespace PocketWasm.Samples.Games
             messageTime = 7;
         }
 
+        public void Hush()
+        {
+            messageTime = 0;
+        }
+
         /// <summary>The line in the upper left corner, or an empty one. Games have their buttons at the lower edge.</summary>
         public void Speed(string text)
         {

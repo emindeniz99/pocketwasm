@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Writes what a script can use, as Tools > WebAssembly > Write Files For Guests does in Unity: stage.d.ts and stage.d.lua of the sample Script Games, windows.d.ts and garden.d.ts of the samples Windows and Event demo, game.d.ts and game.d.lua of ../engine/Game.cs. ../build.mjs runs it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <DefineConstants>$(DefineConstants);WASM_GUESTS;GUEST_FILES;WASM_SAMPLE_UI</DefineConstants>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Program.cs;../engine/Game.cs;../../../unity/Samples/ScriptGames/Stage.cs;../../../unity/Samples/ScriptGames/Thing.cs;../../../unity/Samples/ScriptGames/Tween.cs;../../../unity/Samples/ScriptGames/Json.cs" />
+    <Compile Include="../../../unity/Samples/EventDemo/Garden.cs;../../../unity/Samples/Windows/WindowParts.cs;../../../unity/Samples/Windows/Windows.cs;../../../unity/Samples/Windows/WindowLoads.cs;../../../unity/Samples/Windows/WindowMoves.cs;../../../unity/Check/UnityStub.cs" />
+    <Compile Include="../../../src/PocketWasm/*.cs;../../../src/PocketWasm.Guests/*.cs" />
+    <ProjectReference Include="../../../src/PocketWasm.Guests/Generator/PocketWasm.Guests.Generator.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+</Project>

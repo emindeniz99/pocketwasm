@@ -54,7 +54,7 @@ In Lua it is the same without `await`: `windows.load` and `windows.play` wait by
 |---|---|
 | `load(name)`, `forget(name)` | gets a window ready, and lets go of its file |
 | `open(name, now)`, `close(window)`, `isOpen(window)` | with `now` it comes over the others |
-| `text`, `picture`, `show`, `enable`, `number` | one part. `number` is for a switch, a slider or a bar |
+| `text`, `picture`, `color`, `show`, `enable`, `number` | one part. `number` is for a switch, a slider or a bar |
 | `fill(window, parts, values)` | many parts in one call |
 | `rows(window, list, parts, values)` | a whole list in one call: the values of the first row, then those of the second |
 | `typed(window, part)` | what the player wrote into a field |
@@ -67,6 +67,7 @@ In Lua it is the same without `await`: `windows.load` and `windows.play` wait by
 - **To wait,** play a step without a movement: `await windows.play(offer, [{ seconds: 1 }])`. There is no `setTimeout`.
 - **`onWindow` hears** `buy` and 0 for a button, `offers/buy` and 2 for the button in the third row, `sound` and 1 for a switch, and `opened` and `closed` for the window. In Lua write it above the first line that waits.
 - **Pictures** come from the window's file, then from `Resources`. For an atlas of your game set `Windows.Pictures`.
+- **A colour** is written as on a web page, `#ff8800`, or `#ff880080` to let half of what lies behind through. `#ffffff` shows a picture as it was drawn. On a button it is the button: its words need a name of their own.
 - **Prices, goods and gold belong into a class of your game,** beside `windows`: `new ScriptHost().Add(Windows).Add(shop)`. A player can change what a script keeps.
 
 A wrong name is an error in the script that lists the right ones, and the game goes on. When the script ends, breaks at a limit or is replaced, all its windows go.
@@ -128,7 +129,7 @@ BuildPipeline.BuildAssetBundles("out/windows/web", new[] { file }, BuildAssetBun
 
 ## What it costs
 
-- **67 KB** of code in the app, zipped, beside the 308 KB of QuickJS or the 108 of Lua. `link.xml` keeps more of Unity UI.
+- **67 KB** of code in the app, zipped, beside the 300 KB of QuickJS or the 108 of Lua. `link.xml` keeps more of Unity UI.
 - **A window with 100 texts and pictures** is two calls, `open` and `fill`, and 49,000 steps of JavaScript or 34,000 of Lua. A cheap phone does 20 million in about half a second, so this is a thousandth of a second or two. With a call for each part it is 100 calls and two to four times the steps.
 - **A movement** is one call. After that the script does nothing until the end.
 
@@ -151,6 +152,21 @@ const first = windows.open('offer-2')
 await windows.play(first, [{ seconds: 0.1 }])     // Unity has to draw it once
 windows.close(first)
 ```
+
+## A small game that does it
+
+The sample *Event demo* is a home screen with three events. [The page to try PocketWasm](../tools/page/README.md#change-a-game-that-is-in-the-store) has it too, with a form beside it. Import *Windows* and *Event demo*, put the component *Event Demo* on an empty object and press Play. After two seconds an offer flies in.
+
+| File | What you take from it |
+|---|---|
+| `events.js` | all three events, 223 lines: who gets which offer, when it runs out, which day comes next, where the wheel stops |
+| `events.json` | what changes from week to week: texts, prices, rewards, chances. Your server sends it alone, some 400 bytes |
+| `Garden.cs` | what scripts may do in the game: ask for coins, pay, give, keep a text, put a button on the home screen. **The coins stay in C#** |
+| `EventScript.cs` | runs one script with its windows, and ends it when it never stops |
+| `EventDemo.cs` | starts a new script and keeps the old one until the new one has shown its window. After an endless loop the one before goes on |
+| the others | the pictures, the garden and the three windows, made in code. In your game a designer makes them |
+
+**For a real game change three things:** take the time from your server and not from the phone, keep the start of the offer too, or it begins anew with the app, and let your server work out what the wheel gave. The same seed gives the same spins there.
 
 ## Limits
 

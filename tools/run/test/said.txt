@@ -44,6 +44,12 @@ has: div(i32, i32) -> i32
 has: forever()
 wrong: no function nope
 (2)
+$ run asks.wasm play
+calls: guest:game/game.HAS-gift(), and gets 0
+calls: guest:game/game.[method]hero.hp(7), and gets 0
+result: 0
+cost: N steps, N KB of memory
+(0)
 $ run greeting.wasm _start
 prints: Hello from greeting, in the year YEAR
 result: exit code 0

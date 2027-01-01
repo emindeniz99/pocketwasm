@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# test262.sh [FOLDER of test262]: the official tests of JavaScript over the QuickJS of plugins/guests, with its patch and without it, by QuickJS's own runner on this computer. Both must end with the same line. 90 seconds with 4 cores, and 264 MB the first time.
+# test262.sh [FOLDER of test262]: the official tests of JavaScript over the QuickJS of plugins/guests, the original and the one with our patch, by QuickJS's own runner on this computer. Both must end with the same line. The commit is the one that this version of QuickJS names. 90 seconds with 4 cores, and 264 MB the first time.
 # SAFE=1: the patched one with AddressSanitizer, an hour. GC=1: it collects garbage at each allocation too. ONLY: a part of the folder test/, such as language/expressions/object.
 set -euo pipefail
-here="$(cd "$(dirname "$0")" && pwd)"; guests="$here/../../../../plugins/guests"; . "$guests/tools.sh"; commit=5ef1e5723be95296f36afb0386676fed0205869c
+here="$(cd "$(dirname "$0")" && pwd)"; guests="$here/../../../../plugins/guests"; . "$guests/tools.sh"; commit=e4fbf57745c6aae3d1f12f181ecef78b1665d812
 tests="$(realpath -m "${1:-$tools/test262}")"; [ -d "$tests/harness" ] || { git init -q "$tests"; git -C "$tests" fetch -q --depth 1 https://github.com/tc39/test262 $commit; git -C "$tests" checkout -q FETCH_HEAD; }
 work="$(mktemp -d "${TMPDIR:-/tmp}/test262.XXXX")"
 one() { # NAME, options for gcc

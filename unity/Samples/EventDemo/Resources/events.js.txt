@@ -1,0 +1,223 @@
+// The events of the garden: an offer that runs out, rewards for seven days, and a lucky wheel. The app knows none of them.
+// A server sends this script once. Whoever changes a price, a reward or a chance sends only the values again.
+
+let event                                 // the values
+let offer = 0, days = 0, wheel = 0        // the windows, by their numbers
+let first = 0, isOver = false             // when this player saw the offer, and whether it is bought or too late
+let hasCome = false, isSpinning = false
+const begin = garden.now
+
+// What stays when the player closes the game. For a real offer keep first and isOver too.
+const kept = { taken: 0, day: 0, spins: 0, ...JSON.parse(garden.load() || '{}') }
+const keep = changes => garden.save(JSON.stringify(Object.assign(kept, changes)))
+
+// ---- what the game calls
+
+function onEvent(values) {                // from the server: at the start, and after each change
+  const before = event && mine()
+  event = JSON.parse(values)
+  const isNew = JSON.stringify(before) !== JSON.stringify(mine())
+  // Another offer is a new one, also for who bought the last one or came too late.
+  if (isNew && (isOver || before?.seconds !== mine().seconds)) {
+    if (isOver) windows.close(offer)
+    first = Math.floor(garden.now)
+    isOver = false
+  }
+  if (windows.isOpen(offer) && !isOver) fillOffer()
+  if (windows.isOpen(days)) fillDays()
+  if (windows.isOpen(wheel)) fillWheel()
+  buttons()
+}
+
+function onButton(name) {                 // the player wants to see one of them
+  if (name === 'offer' && !isOver) showOffer()
+  if (name === 'days') showDays()
+  if (name === 'wheel') showWheel()
+}
+
+function onSecond() {
+  if (!isOver && left() <= 0) tooLate()
+  if (!isOver && windows.isOpen(offer)) windows.text(offer, 'time', clock(left()))
+  // The offer comes by itself, once.
+  if (!isOver && !hasCome && garden.now >= begin + 2 && ![offer, days, wheel].some(one => windows.isOpen(one))) showOffer()
+  buttons()
+}
+
+function onWindow(window, part) {         // what the player does in a window
+  if (part === 'buy') return buy()
+  if (part === 'take') return take()
+  if (part === 'spin') return spin()
+}
+
+function buttons() {                      // on the home screen, with a red point where something waits
+  const { done, isReady } = week()
+  if (isOver) garden.removeButton('offer')
+  else garden.button('offer', mine().picture, clock(left()), true)
+  garden.button('days', event.days[done % 7][0], isReady ? `Day ${done + 1}` : 'Tomorrow', isReady)
+  garden.button('wheel', 'wheel', 'Wheel')
+}
+
+function show(name) {                     // one window at a time, and it comes up from below
+  for (const one of [offer, days, wheel]) windows.close(one)
+  const window = windows.open(name)
+  windows.move(window, [{ y: -1700 }, { y: 0, seconds: 0.45, ease: 'over' }])
+  return window
+}
+
+async function poor(window, part) {       // too few coins: the button shakes its head
+  windows.text(window, part, 'Too few coins')
+  await windows.play(window, [-24, 24, -16, 16, 0].map(x => ({ part, x, seconds: 0.07 })))
+  if (await windows.play(window, [{ seconds: 1 }])) onEvent(JSON.stringify(event))
+}
+
+const some = (count, what) => `${count} ${{ tree: 'apple tree', grapes: 'grape' }[what] ?? what}${count === 1 ? '' : 's'}`
+
+// ---- the offer
+
+// The rule: who has spent a lot gets another one.
+const mine = () => garden.spent >= 5000 ? event.offers.big : event.offers.new
+const left = () => first + mine().seconds - Math.floor(garden.now)
+
+function clock(seconds) {
+  const two = n => String(Math.floor(n)).padStart(2, '0'), hours = Math.floor(seconds / 3600)
+  if (hours >= 24) return `${Math.floor(hours / 24)} d ${two(hours % 24)} h`
+  return (hours ? `${hours}:` : '') + `${two(seconds / 60 % 60)}:${two(seconds % 60)}`
+}
+
+function showOffer() {
+  hasCome = true
+  if (!windows.isOpen(offer)) {
+    offer = show('offer')
+    windows.move(offer, [{ part: 'rays', turn: 360, seconds: 30, ease: 'straight' }], 0)
+    windows.move(offer, [{ part: 'picture', size: 1.08, seconds: 0.6 }, { part: 'picture', size: 1, seconds: 0.6 }], 0)
+  }
+  fillOffer()
+}
+
+function fillOffer() {
+  const { title, picture, count, price } = mine(), coins = String(price).replace(/\B(?=(\d{3})+$)/g, ',')
+  windows.fill(offer, ['title', 'picture', 'count', 'text', 'time', 'buy'],
+    [title, picture, `×${count}`, `${some(count, picture)} for your garden`, clock(left()), coins])
+}
+
+async function buy() {
+  const { title, picture, count, price } = mine()
+  if (isOver) return                      // a second touch
+  if (!garden.pay(price)) return poor(offer, 'buy')
+  isOver = true
+  console.log(`Bought: ${title}, ${some(price, 'coin')}`)
+  windows.enable(offer, 'buy', false)
+  if (await windows.play(offer, [{ part: 'picture', size: 1.5, seconds: 0.2 }, { size: 0.3, alpha: 0, seconds: 0.25 }])) windows.close(offer)
+  garden.give(picture, count)
+}
+
+async function tooLate() {
+  isOver = true
+  console.log('The offer ran out')
+  if (!windows.isOpen(offer)) return
+  windows.enable(offer, 'buy', false)
+  windows.text(offer, 'time', 'Too late')
+  if (await windows.play(offer, [{ part: 'time', size: 1.3, seconds: 0.2 }, { part: 'time', size: 1, seconds: 0.8 }, { y: -1700, seconds: 0.5 }])) windows.close(offer)
+}
+
+// ---- seven days of rewards
+
+// How many are taken, and whether the next one is there. Who misses a day begins again, or goes on: as the values say.
+function week() {
+  const passed = garden.day - kept.day, isLate = passed > 1 && event.missed === 'again'
+  return { isReady: passed > 0, done: isLate || passed > 0 && kept.taken === 7 ? 0 : kept.taken }
+}
+
+function showDays() {
+  if (!windows.isOpen(days)) days = show('days')
+  fillDays()
+}
+
+function fillDays() {
+  const { done, isReady } = week()
+  windows.fill(days, ['title', 'text', 'take'], ['Daily rewards',
+    event.missed === 'again' ? 'Come each day. Who misses one begins again.' : 'Come when you like. Nothing gets lost.',
+    isReady ? `Take day ${done + 1}` : 'Come back tomorrow'])
+  windows.enable(days, 'take', isReady)
+  windows.rows(days, 'days', ['day', 'picture', 'count'], event.days.flatMap(([picture, count], i) => [`Day ${i + 1}`, picture, `×${count}`]))
+  // Four cards, and three below them.
+  windows.move(days, event.days.map((_, i) => ({ part: `days/${i}`, x: (i < 4 ? i - 1.5 : i - 5) * 232, y: i < 4 ? 162 : -162 })))
+  event.days.forEach((_, i) => {
+    windows.show(days, `days/${i}/today`, i === done && isReady)
+    windows.show(days, `days/${i}/tick`, i < done)
+  })
+}
+
+async function take() {
+  const { done, isReady } = week(), part = `days/${done}/picture`
+  if (!isReady) return                    // a second touch
+  const [picture, count] = event.days[done]
+  keep({ taken: done + 1, day: garden.day })
+  console.log(`Day ${done + 1} taken: ${some(count, picture)}`)
+  windows.enable(days, 'take', false)
+  await windows.play(days, [{ part, size: 1.5, seconds: 0.15 }, { part, size: 1, seconds: 0.25 }])
+  garden.give(picture, count)
+  if (windows.isOpen(days)) fillDays()
+}
+
+// ---- the lucky wheel
+
+// 0 to 1, for a spin of this seed. The same two numbers give the same place each time, so a server can check what somebody won.
+function place(seed, spin) {
+  let n = Math.imul(seed + 1, 0x9E3779B1) ^ Math.imul(spin + 1, 0x85EBCA6B)
+  n = Math.imul(n ^ n >>> 16, 0x7FEB352D)
+  n = Math.imul(n ^ n >>> 15, 0x846CA68B)
+  return ((n ^ n >>> 16) >>> 0) / 2 ** 32
+}
+
+function pieces() {                       // where each piece of the wheel begins and how large it is, 0 to 1
+  const all = event.wheel.prizes.reduce((sum, [, , chance]) => sum + chance, 0)
+  let from = 0
+  return event.wheel.prizes.map(([picture, count, chance]) => ({ picture, count, size: chance / all, from: (from += chance / all) - chance / all }))
+}
+const hit = (list, at) => Math.max(0, list.findIndex(one => at < one.from + one.size))
+
+function showWheel() {
+  if (!windows.isOpen(wheel)) wheel = show('wheel')
+  fillWheel()
+}
+
+function fillWheel() {
+  windows.fill(wheel, ['title', 'spin'], ['Lucky wheel', `Spin for ${event.wheel.price}`])
+  pieces().forEach(({ picture, count, from, size }, i) => {
+    const n = i + 1, middle = from + size / 2, angle = middle * 2 * Math.PI
+    windows.number(wheel, `slice${n}`, size)
+    windows.fill(wheel, [`prize${n}`, `sign${n}`, `chance${n}`], [picture, picture, `×${count} · ${Math.round(size * 1000) / 10}%`])
+    windows.move(wheel, [
+      { part: `slice${n}`, turn: -360 * from },
+      { part: `prize${n}`, x: Math.sin(angle) * 190, y: Math.cos(angle) * 190, turn: -360 * middle, size: Math.min(1, size * 7) },
+    ])
+  })
+}
+
+async function spin() {
+  const { price, seed } = event.wheel, spins = kept.seed === seed ? kept.spins : 0
+  if (isSpinning) return
+  if (!garden.pay(price)) return poor(wheel, 'spin')
+  const at = place(seed, spins), list = pieces(), won = hit(list, at), { picture, count } = list[won]
+  keep({ seed, spins: spins + 1 })
+  isSpinning = true
+  windows.enable(wheel, 'spin', false)
+  const isThere = await windows.play(wheel, [{ part: 'disc', turn: 360 * at - 5 * 360, seconds: 3 }])
+  isSpinning = false
+  console.log(`Seed ${seed}, spin ${spins + 1}: ${some(count, picture)}`)
+  garden.give(picture, count)
+  if (!isThere) return
+  windows.enable(wheel, 'spin')
+  windows.move(wheel, [1.2, 1, 1.2, 1].map(size => ({ part: `won${won + 1}`, size, seconds: 0.15 })))
+}
+
+// ---- for the page beside the game
+
+function again() { keep({ spins: 0 }) }   // the same seed from its first spin
+
+function many(count) {                    // how often each prize comes
+  const list = pieces(), won = list.map(() => 0)
+  for (let i = 0; i < count; i++) won[hit(list, place(event.wheel.seed, i))]++
+  return won.join()
+}

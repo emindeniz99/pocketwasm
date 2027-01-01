@@ -59,7 +59,7 @@ all("unity/Samples", "Samples~"); files.delete("Samples~/build.sh");
 for (const one of ["tools/scripts/csharp/Script.cs", "tools/scripts/csharp/JzScript.cs", "src/PocketWasm/Checks.cs"]) put(one, "Samples~/Event/Script/" + path.basename(one));
 for (const one of ["offer.ts", "game.d.ts"]) put(`samples/scripts/${one}`, `Samples~/Event/${one}.txt`);
 // A game for WebGL has no checks of arrays without it, and here a script chooses the numbers.
-for (const one of ["ScriptGames", "Windows"]) put("src/PocketWasm/Checks.cs", `Samples~/${one}/Checks.cs`);
+for (const one of ["ScriptGames", "Windows", "EventDemo"]) put("src/PocketWasm/Checks.cs", `Samples~/${one}/Checks.cs`);
 // How a number gets from one value to another in some time: both samples move things.
 put("unity/Samples/ScriptGames/Tween.cs", "Samples~/Windows/Tween.cs");
 // The large door is the small one and a file more. A project that imports both samples has two of each class, and the compiler says so.
@@ -68,7 +68,7 @@ put("plugins/wasi/wasi.c", "Samples~/Wasi/wasi.c.txt");
 // The file system of the class Services: a game whose programs have files takes this one along, or loads it from a server.
 put("plugins/files/files.wasm", "Files/files.wasm");
 // The engines for scripts. A game has one only when a scene or a script of it refers to it.
-for (const one of ["quickjs.wasm", "lua.wasm", "LICENSES.md"]) put(`plugins/guests/engines/${one}`, `Engines/${one}`);
+for (const one of ["quickjs.wasm", "quickjs-fast.wasm", "lua.wasm", "LICENSES.md"]) put(`plugins/guests/engines/${one}`, `Engines/${one}`);
 
 // Unity 6000.6 warns of each DEVELOPMENT_BUILD, 20 yellow lines when the package comes in. Its new names for it are unknown to older versions. The compiler hears of it beside the assembly, for a #pragma does not reach this warning.
 for (const one of [...files.keys()].filter(one => one.endsWith(".asmdef"))) files.set(path.posix.join(path.posix.dirname(one), "csc.rsp"), Buffer.from("-nowarn:UAC0009\n"));

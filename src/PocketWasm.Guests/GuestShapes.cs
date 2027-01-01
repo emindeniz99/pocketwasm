@@ -47,11 +47,13 @@ namespace PocketWasm.Generated
             game = types.Split('\n');
         }
 
-        public static void Check(Module module, string at, string types, bool exports)
+        /// <summary>gives: what the plugin takes its functions from, or null for the functions that it offers itself. One that is not there is one that the plugin asks for, and its structs can be as new as itself.</summary>
+        public static void Check(Module module, string at, string types, Imports gives)
         {
             var one = new GuestShapes(at, types);
-            foreach (Item f in exports ? module.Exports : module.Imports)
-                one.used[exports ? f.Name : f.Module + "#" + f.Name] = one;
+            foreach (Item f in gives == null ? module.Exports : module.Imports)
+                if (gives == null || gives.Has(f.Module, f.Name))
+                    one.used[gives == null ? f.Name : f.Module + "#" + f.Name] = one;
             var r = new Reader(module.Bytes, 8, module.Bytes.Length);
             while (r.P < r.End)
             {

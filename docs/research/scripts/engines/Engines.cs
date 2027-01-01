@@ -68,7 +68,7 @@ static class Engines
                 Arguments = new List<string>(a).GetRange(5, a.Length - 5).ToArray(),
                 Environment = new[] { "PYTHONHOME=/" },
                 Folder = folder,
-                MostBytes = 1 << 30,
+                MaxBytes = 1 << 30,
                 Write = Say,
             };
             foreach (string one in Directory.GetFiles(a[4], "*", SearchOption.AllDirectories))
@@ -110,7 +110,9 @@ static class Engines
                 .Add("guest", "call", "iiiii:i", c => 0)
                 .Add("guest", "answer", "i:", c => 0)
                 .Add("guest", "leave", "i:", c => 0)
-                .Add("guest", "seed", ":i", c => 1);
+                .Add("guest", "seed", ":i", c => 1)
+                // The same time each time: QuickJS begins its hashes with it, and other hashes are other steps. CLOCK: another one.
+                .Add("guest", "time", "i:l", c => 1700000000000000000 + long.Parse(Environment.GetEnvironmentVariable("CLOCK") ?? "0"));
             var program = new Instance(module, imports, store);
             if (program.Export("guest_run") == null)
                 code = Wasi.Run(program);
@@ -126,7 +128,7 @@ static class Engines
                     Console.WriteLine("  a saved start has " + state.Length / 1024 + " KB");
                     running = store = new Store(limits);
                     watch.Restart();
-                    program = Instance.Continue(state, module, imports, store);
+                    program = Instance.FromState(state, module, imports, store);
                     program.Call("guest_forget");
                     started = watch.Elapsed.TotalMilliseconds;
                 }

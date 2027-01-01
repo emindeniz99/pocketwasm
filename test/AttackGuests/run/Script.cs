@@ -1338,7 +1338,16 @@ static class Script
         }
         tests.Same("errors that nobody waited for", string.Join("|", failed), "");
 
-        // quickjs.patch has short ways for what games do most. Each must end where the long one ends.
+        // quickjs-fast keeps the shapes of small objects for a while, and a shape holds its prototype. An object of the game in there goes when it went before: at once, or for a class with the next collection.
+        s = New(new Game());
+        s.Run("(() => { const o = Object.create({ mine: game.make() }); o.a = 1 })()");
+        tests.Same("an object of the game in a prototype that went", s.Objects, 1);
+        s.Run("(() => { class A { static mine = game.make(); constructor() { this.a = 1 } } new A })()");
+        tests.Same("an object of the game in a class that went", s.Objects, 2);
+        s.Collect();
+        tests.Same("the same after a collection", s.Objects, 1);
+
+        // What games do most, and where an engine takes short ways: quickjs.patch of today, the one of before, or QuickJS itself some day. Each must end where the long one ends.
         foreach (
             (string what, string code, string want) in new[]
             {
@@ -1366,6 +1375,11 @@ static class Script
                     "a list with holes, from its prototype",
                     "Array.prototype[1] = 5; const r = [...[1, , 3]] + ' ' + Math.max(...[1, , 3]); delete Array.prototype[1]; const l = [1, 2]; l.length = 4; r + ' ' + [...[1, , 3]] + ' ' + [...l].length",
                     "1,5,3 5 1,,3 4"
+                ),
+                (
+                    "a list that is put together of holes and other lists",
+                    "const h = [, ...[1, 2]], t = [1, , ...[2, 3], , ...[], ...'ab', ...new Set([4])], many = Array.from({ length: 5000 }, (_, i) => i), all = [...many, ...many, 7]; [h.length, 0 in h, h[2], t.length, 1 in t, t[3], t.at(-1), all.length, all[9999], all.at(-1)].join()",
+                    "3,false,2,8,false,3,4,10001,4999,7"
                 ),
                 (
                     "fields that go and come",

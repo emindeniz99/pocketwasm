@@ -168,9 +168,18 @@ namespace PocketWasm.Samples.Games
         {
             var file = Resources.Load<TextAsset>(name);
             if (file != null)
-                return game.Play(name, file.text, true, out _);
+                return Begin(name, file.text, true, out _);
             Say("error", "Resources has no " + name + ".txt");
             return false;
+        }
+
+        bool Begin(string name, string code, bool isNew, out string message)
+        {
+            if (!game.Play(name, code, isNew, out message))
+                return false;
+            // What was wrong with the script before is over.
+            view.Hush();
+            return true;
         }
 
         void Say(string kind, string text)
@@ -277,7 +286,7 @@ namespace PocketWasm.Samples.Games
                     if (c.code.Length == 0)
                         a.ok = Play(c.name);
                     else
-                        a.ok = game.Play(c.name, c.code, c.on, out a.text);
+                        a.ok = Begin(c.name, c.code, c.on, out a.text);
                     break;
                 case "again":
                     game.Again();

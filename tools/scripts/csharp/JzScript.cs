@@ -185,8 +185,8 @@ namespace PocketWasm.Scripts
             if (arguments.Length > count)
                 throw new ArgumentException(name + " takes " + count + " arguments and got " + arguments.Length);
             bool ended = false;
-            if (depth++ == 0)
-                mark?.Call(-1);
+            if (depth++ == 0 && mark != null)
+                Paid(mark.Call(-1));
             try
             {
                 var a = new long[count];
@@ -325,7 +325,7 @@ namespace PocketWasm.Scripts
         {
             if (compact == null || (++calls & 15) != 0 || Top() - bottom <= 2 * live + 65536)
                 return;
-            long to = (uint)compact.Call(bottom);
+            long to = (uint)Paid(compact.Call(bottom));
             live = Math.Max(to - bottom, cost == null ? 0 : (uint)cost.Value);
         }
 

@@ -2,20 +2,30 @@
 
 Each page is true for its day and is not changed when the code goes on. What holds today stands in [the decisions](../decisions.md), with links to these pages. `tools/research.py` writes this list.
 
+## 2027-01-01
+
+- [Scripts of a whole game, on a phone](2027-01-01-a-whole-game-on-a-phone.md)
+- [The editor of the demo page in Safari](2027-01-01-the-editor-in-safari.md)
+
 ## 2026-12-31
 
+- [A demo that a producer understands in ten seconds](2026-12-31-a-demo-of-events.md)
 - [A game that is made of scripts, and changes while you type](2026-12-31-a-game-made-of-scripts.md)
 - [A page to try PocketWasm in the browser](2026-12-31-a-page-to-try-it.md)
 - [A second look at what cannot come later](2026-12-31-a-second-look-at-later.md)
+- [An editor beside the games, that knows what the game gives](2026-12-31-an-editor-beside-the-games.md)
 - [A plan: one script for apps of different ages](2026-12-31-apps-of-different-ages.md)
 - [The names before the first release](2026-12-31-names-before-the-release.md)
 - [The new names and the open doors on devices](2026-12-31-new-names-and-open-doors-on-devices.md)
 - [On an iPhone](2026-12-31-on-an-iphone.md)
+- [A plugin asks what the app has](2026-12-31-plugins-that-ask.md)
 - [The same script as text and compiled](2026-12-31-scripts-as-text-or-compiled.md)
 - [When a whole game is made of scripts](2026-12-31-scripts-of-a-whole-game.md)
 - [The engine as one file: Java, Node and Cloudflare](2026-12-31-the-engine-as-one-file.md)
 - [The games made of scripts in a real Unity, in the browser](2026-12-31-the-games-in-a-real-unity.md)
+- [The original QuickJS, and what our changes were worth](2026-12-31-the-original-quickjs.md)
 - [The same plugin on a server: Java, Node and Cloudflare](2026-12-31-the-same-plugin-on-a-server.md)
+- [The same script in the browser and on a server](2026-12-31-the-same-result-on-a-server.md)
 - [TypeScript without Node, and types that know old apps](2026-12-31-types-that-know-old-apps.md)
 - [What cannot come later](2026-12-31-what-cannot-come-later.md)
 - [Windows that a server sends after the release](2026-12-31-windows-from-a-server.md)
