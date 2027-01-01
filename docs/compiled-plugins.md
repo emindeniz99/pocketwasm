@@ -29,14 +29,14 @@ plugin.Call("sword");
 
 **The files for who writes the plugin.** Choose a folder once with *Tools > WebAssembly > Write Files For Guests*, and Unity writes `game.wit`, `game.kt`, `guest.kt`, `game.d.ts`, `game.d.lua` and `game.pyi` after each compile that changes them. Below `Assets` it leaves out the two for Kotlin, which Unity would build into an Android app. Elsewhere set the define `GUEST_FILES` and call `PocketWasm.Generated.GuestFiles.Write(folder)`. No finished game has them.
 
-[wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.58 makes the guest's side of `game.wit`:
+[wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) 0.64 makes the guest's side of `game.wit`:
 
 | Language | |
 |---|---|
 | Rust | `wit_bindgen::generate!({ path: "game.wit", world: "guest" });` |
 | C | `wit-bindgen c game.wit`, then compile the files with wasi-sdk |
 | C++ | `wit-bindgen cpp game.wit`, C++23 |
-| Go | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`, and `wasm-tools component embed game.wit go.wasm -o shop.wasm`. Without the last one the game cannot say when a struct has changed. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
+| Go 1.27.1 or newer | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`, and `wasm-tools component embed game.wit go.wasm -o shop.wasm`. Without the last one the game cannot say when a struct has changed. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
 | C#, D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |

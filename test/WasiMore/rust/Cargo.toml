@@ -13,7 +13,7 @@ name = "limits"
 path = "src/limits.rs"
 
 [dependencies]
-wit-bindgen = "0.58"
+wit-bindgen = "0.64.1"
 
 [profile.release]
 opt-level = "s"

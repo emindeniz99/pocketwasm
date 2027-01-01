@@ -53,7 +53,7 @@ The crate [wit-bindgen](https://github.com/bytecodealliance/wit-bindgen) makes R
 
 ```sh run
 cargo new --lib shop
-cargo add --manifest-path shop/Cargo.toml wit-bindgen@0.58.0
+cargo add --manifest-path shop/Cargo.toml wit-bindgen@0.64.1
 printf '\n[lib]\ncrate-type = ["cdylib"]\n' >> shop/Cargo.toml
 printf '\n[profile.release]\nopt-level = "s"\nlto = true\nstrip = true\npanic = "abort"\n' >> shop/Cargo.toml
 ```

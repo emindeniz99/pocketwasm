@@ -10,8 +10,8 @@ crate-type = ["cdylib"]
 busy = []
 
 [dependencies]
-wit-bindgen = { version = "=0.57.1", features = ["async-spawn"] }
-futures = { version = "=0.3.32", default-features = false, features = ["alloc"] }
+wit-bindgen = { version = "=0.64.1", features = ["async-spawn"] }
+futures = { version = "=0.3.34", default-features = false, features = ["alloc", "async-await"] }
 
 [profile.release]
 opt-level = "s"
