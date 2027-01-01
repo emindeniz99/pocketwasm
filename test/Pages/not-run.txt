@@ -59,6 +59,7 @@ unity/windows.md | PocketWasm.Samples.BuildWindows.Build | needs the editor of U
 unity/windows.md | var file = new AssetBundleBuild | the same
 unity/script-games.md | live="node $WASM/tools/live/live.mjs" | test/ScriptGames/live.mjs plays each of these commands
 unity/script-games.md | <link rel="stylesheet" href="editor/editor.css"> | tools/page/test.mjs takes these lines from the page and writes in a game with them
+unity/script-games.md | world.material('wood', '#dba76a', 'wood') | test/ScriptGames/TwoGames.cs takes this block from the page and plays it
 unity/script-games.md | stage.view(100, 100) | test/ScriptGames/Tests.cs plays the games, which use all of these functions
 unity/MAC.md | export UNITY=/Applications | needs a Mac with Unity
 unity/MAC.md | tools/page/unity/make.sh ~/demo-page | needs a Mac with Unity; test/EventDemo and tools/page/test-events.mjs play the same without it

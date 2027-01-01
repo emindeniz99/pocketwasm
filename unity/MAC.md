@@ -156,7 +156,7 @@ Import the sample *Script games*. In a new scene put *Script Games* and *Live Li
 **3. For the browser.** *File > Build Profiles > Web*, the scene, no *Development Build*, *Publishing Settings > Compression Format: Gzip* with *Decompression Fallback*, *Build* into `~/script-games/web`. Then `npx serve ~/script-games/web`, or `python3 -m http.server -d ~/script-games/web 8000`, and in Chrome, Firefox and Safari:
 
 1. The build has no error about `ScriptGamesTell` or `WebGLInput`.
-2. Five tabs, and the arena on the right. Writing into the text works, and the hero does not run from it.
+2. Seven tabs, and one more for `arena.ts` on the page with the editor, and the arena on the right. Writing into the text works, and the hero does not run from it.
 3. A changed number shows in the game after half a second.
 4. *Write an endless loop*: red words below, and the game plays on. *Change back*, and it is green.
 5. The time below, with and without the box *the browser runs the scripts*. Write both down for each game and browser: no real build has said it yet.
@@ -167,7 +167,20 @@ Import the sample *Script games*. In a new scene put *Script Games* and *Live Li
 
 **4. On a phone.** A *Development Build* with the address and the code that `serve --lan` prints, on an Android phone and an iPhone. An iPhone asks whether the app may see the local network: say yes. Save a file and look. `live.mjs look` says how long scripts take in a frame: write it down for each game, from the tenth wave of the arena too: `live.mjs run "state.wave = 9; nextWave()"`. What does the line in the corner say: 60, 90, 120? On an iPhone with 120 once with *Enable ProMotion Support* and once without. How long does the phone stand still for an endless loop? *Million Steps* should become what holds a Moto for 0.1 s.
 
-**5. A release** of the same scene: `serve --lan` hears nothing of it, and `strings` of the app finds no `X-Live-Sum`.
+**5. Topple and Sand,** which came after the others. Nobody has seen them in Unity: the pictures of their report are drawn by three.js, with the same numbers in the same two shaders. In the editor, in a browser and on a phone:
+
+1. `topple.js`: a round table with a tower in blue and cream light. **Nothing pink, no white tower, shadows on the table and none outside of it, none darker where two lie on each other.** Once in a project with the Built-in and once with the Universal Render Pipeline. With Managed Stripping *High* too.
+2. The red barrel has two dark bands, wood has fibres along its length, and one sees through glass. Things behind glass are not in front of it. The texts, stars and balls stand in front of the tower, and nothing of them is cut off by it.
+3. Pull to the right: the tower turns with the finger. Tap a block: the ball flies there, and not beside it, also near the edge of a wide window.
+4. Play all eight levels. **The physics of the test is another one than PhysX:** does each tower stand by itself for ten seconds, can each be won with five balls, is one too easy? A tower that trembles or falls by itself: `solverIterations` in `SolidView.cs`.
+5. The first hit: does the game stop for a blink, does it feel heavy? Is a sound too loud, or is it one long noise when much falls?
+6. `live.mjs run "world.still()"` some seconds after all lie still: `true`. With `false` the bodies never sleep, and a phone gets warm.
+7. Change `BALL` to 3 while a ball flies. Write an endless loop into `frame`: the tower stands as it was a second before.
+8. `sand.lua`: the sand has fine grains and no squares, the jar is round and not flat, no thin lines between the parts of one jar. Pour: the sand runs out at the lip, falls into the other jar and makes a heap. Level 13 or so, `live.mjs run "begin(13)"`, on a phone: does a finger find each jar?
+9. What the line in the corner says for both, on the cheapest phone there is: `live.mjs look` while a tower falls, and while sand runs. Frames a second too, for nobody has measured what Unity needs to draw them.
+10. The four files in `web/Build` beside those of before: that is what physics and the two games add.
+
+**6. A release** of the same scene: `serve --lan` hears nothing of it, and `strings` of the app finds no `X-Live-Sum`.
 
 ## Windows from a server
 

@@ -12,7 +12,7 @@ for one in ScriptGames Windows EventDemo; do cp -R "$package/Samples~/$one"{,.me
 mv "$to/Assets/Samples/ScriptGames/WebPage~" "$to/Assets/WebGLTemplates/ScriptGames"
 cp "$here/DemoPage.cs" "$to/Assets/"; cp "$here/Editor/DemoBuild.cs" "$to/Assets/Editor/"
 cat > "$to/Packages/manifest.json" <<M
-{ "dependencies": { "com.unity.ugui": "${UGUI:-2.0.0}", "com.unity.modules.animation": "1.0.0", "com.unity.modules.assetbundle": "1.0.0", "com.unity.modules.audio": "1.0.0", "com.unity.modules.imgui": "1.0.0", "com.unity.modules.jsonserialize": "1.0.0", "com.unity.modules.ui": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0" } }
+{ "dependencies": { "com.unity.ugui": "${UGUI:-2.0.0}", "com.unity.modules.animation": "1.0.0", "com.unity.modules.assetbundle": "1.0.0", "com.unity.modules.audio": "1.0.0", "com.unity.modules.imgui": "1.0.0", "com.unity.modules.jsonserialize": "1.0.0", "com.unity.modules.physics": "1.0.0", "com.unity.modules.ui": "1.0.0", "com.unity.modules.unitywebrequest": "1.0.0" } }
 M
 # Without it Unity takes the project for one of long ago and adds its shop, its analytics and all modules: 13 MB in place of 7.
 echo "m_EditorVersion: ${UNITY_VERSION:-6000.6.7f1}" > "$to/ProjectSettings/ProjectVersion.txt"

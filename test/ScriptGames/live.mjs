@@ -53,7 +53,7 @@ try {
   has("the picture", fs.readFileSync(file("look.svg"), "utf8"), "Then 5</text>");
   // What a game says stands in a file that somebody opens in a browser: nothing of it may become a tag or an attribute.
   const bad = '#f00" onload="x()"><script>', thing = { id: 1, look: "box", x: 0, y: 0, width: 4, height: 4, color: bad, alpha: bad, layer: 0, words: bad };
-  const drawn = ["box", "ring", "star", "round", ""].map(look => draw({ width: bad, height: bad, back: bad, pictures: {}, things: [{ ...thing, look }] })).join("");
+  const drawn = ["box", "ring", "star", "round", ""].map(look => draw({ width: bad, height: bad, back: bad, pictures: {}, things: [{ ...thing, look }, { ...thing, look, corners: [bad, 0, 1, 1, 0, 1], colors: [bad, bad, bad], alphas: [bad] }], world: { look: [bad, 1, 1, 1], sky: [bad, bad], solids: [{ form: bad, at: [bad, 0, 0], size: [1, 1, 1], turn: [0, 0, 0, 1], color: bad, kind: bad }, { form: "box", at: [0, 0, 5], size: [1, 1, 1], turn: [0, 0, 0, 1], color: bad, kind: bad }] } })).join("");
   has("a picture without a word of the game in its tags", String(!/<script|" onload/.test(drawn)), "true");
   fs.writeFileSync(file("bad.js"), "function build() {\n  stage.oops()\n}");
   a = await live("send", file("bad.js"));

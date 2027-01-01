@@ -13,6 +13,12 @@
   "precompiledReferences": [],
   "autoReferenced": true,
   "defineConstraints": [],
-  "versionDefines": [],
+  "versionDefines": [
+    {
+      "name": "com.unity.modules.physics",
+      "expression": "",
+      "define": "WASM_SAMPLE_PHYSICS"
+    }
+  ],
   "noEngineReferences": false
 }
