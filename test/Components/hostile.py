@@ -76,21 +76,27 @@ files = {
   (core module $mem (memory (export "m") 64) (func (export "a") (param i32 i32 i32 i32) (result i32) (i32.const 0)))
   (core instance $mem (instantiate $mem))
   (core func $new (canon waitable-set.new)) (core func $make (canon resource.new $own))
-  (core module $w (import "h" "new" (func $new (result i32))) (func (export "f") (param i32 i32) (result i32) (i32.or (i32.const 2) (i32.shl (call $new) (i32.const 4)))) (func (export "cb") (param i32 i32 i32) (result i32) unreachable))
+  (core module $w (import "h" "new" (func $new (result i32))) (func (export "f") (param i32 i32) (result i32) (i32.or (i32.const 2) (i32.shl (call $new) (i32.const 4)))) (func (export "cb") (param i32 i32 i32) (result i32) unreachable) (func (export "g") (param i32 i32)))
   (core instance $w (instantiate $w (with "h" (instance (export "new" (func $new))))))
   (func (export "make") (param "n" u32) (result (own $r)) (canon lift (core func $make)))
-  (func (export "f") async (param "x" (list (borrow $r))) (canon lift (core func $w "f") async (callback (core func $w "cb")) (memory (core memory $mem "m")) (realloc (core func $mem "a")))))
+  (func (export "f") async (param "x" (list (borrow $r))) (canon lift (core func $w "f") async (callback (core func $w "cb")) (memory (core memory $mem "m")) (realloc (core func $mem "a"))))
+  (func (export "g") (param "x" (list (borrow $r))) (canon lift (core func $w "g") (memory (core memory $mem "m")) (realloc (core func $mem "a")))))
 (instance $c (instantiate $callee))
 (core module $mem (memory (export "m") 16))
 (core instance $mem (instantiate $mem))
 (core func $make (canon lower (func $c "make")))
 (core func $f (canon lower (func $c "f") async (memory (core memory $mem "m"))))
-(core module $m (import "h" "make" (func $make (param i32) (result i32))) (import "h" "f" (func $f (param i32 i32) (result i32))) (import "h" "m" (memory 16))
-  (func (export "run") (param i32) (local i32 i32)
-    (local.set 1 (call $make (i32.const 7)))
-    (loop (i32.store (local.get 2) (local.get 1)) (br_if 0 (i32.lt_u (local.tee 2 (i32.add (local.get 2) (i32.const 4))) (i32.const 1000000))))
+(core func $g (canon lower (func $c "g") (memory (core memory $mem "m"))))
+(core module $m (import "h" "make" (func $make (param i32) (result i32))) (import "h" "f" (func $f (param i32 i32) (result i32))) (import "h" "g" (func $g (param i32 i32))) (import "h" "m" (memory 16))
+  (func $fill (local i32 i32)
+    (local.set 0 (call $make (i32.const 7)))
+    (loop (i32.store (local.get 1) (local.get 0)) (br_if 0 (i32.lt_u (local.tee 1 (i32.add (local.get 1) (i32.const 4))) (i32.const 1000000)))))
+  (func (export "lend") (param i32) (call $fill)
+    (loop (call $g (i32.const 0) (i32.const 250000)) (br_if 0 (local.tee 0 (i32.sub (local.get 0) (i32.const 1))))))
+  (func (export "run") (param i32) (call $fill)
     (loop (drop (call $f (i32.const 0) (i32.const 250000))) (br_if 0 (local.tee 0 (i32.sub (local.get 0) (i32.const 1)))))))
-(core instance $x (instantiate $m (with "h" (instance (export "make" (func $make)) (export "f" (func $f)) (export "m" (memory $mem "m"))))))
+(core instance $x (instantiate $m (with "h" (instance (export "make" (func $make)) (export "f" (func $f)) (export "g" (func $g)) (export "m" (memory $mem "m"))))))
+(func (export "lend") (param "n" u32) (canon lift (core func $x "lend")))
 (func (export "run") async (param "n" u32) (canon lift (core func $x "run"))))""",
     # Gives a text of 100,000 letters to a function of the game that answers later, and then: gives the call up, or keeps the call that is over.
     "given-up": """(component
@@ -153,6 +159,11 @@ files["module-types"] = """(component (core type $a (module %s)) (core type $b (
 files["long-start"] = """(component
 (component $c (type $t (enum "%s")))
 %s)""" % (LONG, lines(20000, "(instance (instantiate $c))"))
+# The same for names that a module in it links.
+files["long-link"] = """(component
+(component $c (core module $n (func (export "%s"))) (core module $i (import "m" "%s" (func)))
+  (core instance $n (instantiate $n)) (core instance (instantiate $i (with "m" (instance $n)))))
+%s)""" % (LONG, LONG, lines(20000, "(instance (instantiate $c))"))
 # An interface of 600 types as the import of 600 names, which the instance keeps for each. The check allows more work for a large file, so a module makes it one.
 LARGE = '(core module (memory 5) (data (i32.const 0) "%s"))' % ("x" * 320000)
 files["many-imports"] = """(component (type $i (instance (type $t (func)) %s))

@@ -274,19 +274,24 @@ namespace PocketWasm
         {
             items.TryGetValue(Key(where, name), out object found);
             var f = found as Func<HostCall, object>;
-            string full = where == null ? name : where + "#" + name;
             if (f == null)
             {
                 if (!MissingFunctionsTrap)
-                    Fail.Unlinkable("unknown import: " + full + ". ComponentImports.Add has to give it");
+                    Fail.Unlinkable("unknown import: " + Full(where, name) + ". ComponentImports.Add has to give it");
                 f = c =>
                 {
                     tasks.InGame = false;
-                    Fail.Trap("nothing gives the function " + full);
+                    Fail.Trap("nothing gives the function " + Full(where, name));
                     return null;
                 };
             }
             return new Thing(Sort.Func, type, new ComponentFunction { Type = type, Host = f });
+        }
+
+        // Only for an error: of a thousand functions each would keep the name of its interface.
+        static string Full(string where, string name)
+        {
+            return where == null ? name : where + "#" + name;
         }
 
         Thing Raw(Plain plain, string where, string name, CType type, Tasks tasks)

@@ -247,12 +247,12 @@ components/host/WasiKeyValue.cs
 
 values: the bytes of a value that goes stay counted
 components/host/WasiKeyValue.cs
-< bytes -= Size(key, old);
+< bytes -= Size(key, old.Value);
 > ;
 
 values: a swap overwrites what somebody else wrote
 components/host/WasiKeyValue.cs
-< seen.Of.Get(seen.Key) != seen.Value
+< seen.Of.Find(seen.Key) != seen.Value
 > seen.Of == null
 
 values: a damaged text replaces what was there
@@ -264,6 +264,26 @@ log: a minute has no limit
 components/host/WasiLogging.cs
 < inMinute++ < LinesInMinute
 > inMinute < LinesInMinute
+
+log: a program chooses a level that the game does not know
+components/host/WasiLogging.cs
+< of.Index > 5
+> false
+
+values: a handle keeps a value that is gone
+components/host/WasiKeyValue.cs
+< old.Value = null;
+> ;
+
+values: a handle keeps a key that no value can have
+components/host/WasiKeyValue.cs
+< key.Length > of.LettersInKey
+> false
+
+values: a value of another type is an error of the game
+components/host/WasiKeyValue.cs
+< catch (Exception e) when (!(e is WasmTrap))
+> catch (Exception e) when (e == null)
 
 unity: an address that Unity refuses throws in the call of a module
 unity/Components/UnityHttp.cs

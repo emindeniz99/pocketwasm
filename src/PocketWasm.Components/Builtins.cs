@@ -698,9 +698,9 @@ namespace PocketWasm
             if (IsAsync)
             {
                 Thread waits = tasks.New(null, Inst);
-                // Nothing for a call that was given up. Until this has its turn it must not hold the arguments, so it asks sub and not host.
-                waits.Then = () => sub.Takes(sub.Host?.Result);
-                tasks.Later(waits, () => sub.IsResolved || sub.Host.IsDone);
+                sub.Waits = waits;
+                waits.Then = () => sub.Takes(sub.Host.Result);
+                tasks.Later(waits, () => sub.Host.IsDone);
                 return tasks.Pause(c, () => sub.Begun(null));
             }
 #endif
@@ -793,6 +793,7 @@ namespace PocketWasm
                 // A function of C# may hear of it. What it still gives does not count.
                 if (one.Host != null)
                 {
+                    Tasks.Forget(one.Waits);
                     Tasks.GiveUp(one.Host);
                     one.Host = null;
                 }
@@ -1012,6 +1013,9 @@ namespace PocketWasm
 #if !WASM_NO_ASYNC
         // The other side, when it is a component.
         public Task Task;
+
+        // What waits for a function of C#, when this does not.
+        public Thread Waits;
         public bool IsCancelling;
 #endif
 

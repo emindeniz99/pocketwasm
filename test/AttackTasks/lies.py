@@ -80,6 +80,8 @@ for f in (folder / f'{name}.wasm' for name in ('many', 'pair', 'cross')):
             + f'(drop {asks(7, new, number("<t:t/h#slow-open"), 4096 | 18 << 32)}) (drop {asks(8, "(local.get $d)", door)})')
         # An object that C# gave as a result, asked for as one that a call of C# lends.
         aims('loan', f'(local.set $d {new}) (drop {asks(7, "(local.get $d)", number("<t:t/h#make-door"), 0)}) (drop {asks(3, "(local.get $d)")}) (drop {asks(6, 0, 3, door)})')
+        # Calls that a module gives up before the game said that it answers later.
+        aims('gives up', f'(loop $l (drop {asks(4, new, 2)}) (br_if $l (i32.lt_u (local.tee $d (i32.add (local.get $d) (i32.const 1))) (i32.const 1000000))))')
         # A stream that brings something in the start function, when nothing has a memory yet.
         write('task aims start', f'(func $lie (i32.store8 (i32.const 4096) (i32.const 13)) (drop {asks(4, f"(i32.wrap_i64 {asks(6, 0, 7)})", 0, 4096 | 9 << 32)})) (start $lie)', 'task', index)
     else:

@@ -68,6 +68,7 @@ def judge(name, file, old, new, place=None):
                 ("own", ["components.dll", str(tests) + "-own", "-words"]),
                 ("official", ["components.dll", *official]),
                 ("bombs", ["components.dll", "bombs"]),
+                ("hostile", ["components.dll", "hostile", str(tests) + "-own/hostile"]),
                 ("programs", ["programs.dll", *programs[:4], folder / "files", *programs[5:7], "3-", "rust", "1-c-"]),
                 ("attack", ["attack.dll", project / "test/AttackAround/known.txt", attack, "borders", "strangers", "slow", "hog"])):
             if not run(folder, *command):

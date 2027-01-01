@@ -214,7 +214,7 @@ static class Convert
 
                 string kind = null;
 
-                if (joined.StartsWith("WRONG ArgumentException: the component wants", StringComparison.Ordinal))
+                if (joined.StartsWith("trap: the component wants", StringComparison.Ordinal))
                     continue; // go() has parameters now
 
                 if (

@@ -39,7 +39,7 @@ plugins/components/host/ConvertedComponent.cs
 a wrong argument ends the component
 results
 plugins/components/host/ConvertedComponent.cs
-< wrong = e; return -1;
+< wrong = ComponentTasks.Trap(e.Message); return -1;
 > throw;
 
 a stopped call lets the others go on
@@ -167,3 +167,33 @@ mix
 src/PocketWasm/Pause.cs
 < if (y != null && y != x && !y.Runs)
 > if (y != null && y != x)
+
+an object that C# gave is taken for one of a call
+lies
+plugins/components/host/ConvertedComponent.cs
+< if ((how == 1 || how == 3) && begins == null)
+> if (false)
+
+a stream brings something before the module stands
+lies
+plugins/components/host/ConvertedComponent.cs
+< if (One.Instance == null)
+> if (false)
+
+a module gives calls up that did not wait, and the store counts less each time
+lies
+plugins/components/host/ConvertedComponent.cs
+< if (isCancelled && Held > 0)
+> if (isCancelled)
+
+the game answers a call that was given up, and it counts for ever
+results
+plugins/components/host/ConvertedComponent.cs
+< if (!one.IsThrough)
+> if (true)
+
+a call that was given up counts no more, whatever the game does
+results
+plugins/components/host/ConvertedComponent.cs
+< One.Tasks.GivenUp.Add(this);
+> { GiveBack(); return; }

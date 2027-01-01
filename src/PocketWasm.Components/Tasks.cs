@@ -236,9 +236,10 @@ namespace PocketWasm
                 throw new InvalidOperationException("the component is running");
         }
 
-        // Gives up a call that did not begin yet.
+        // Gives up what stands in the list and did not begin yet.
         public void Forget(Thread one)
         {
+            looked += waiting.Count;
             waiting.Remove(one);
             Store.Charge(-ThreadBytes);
         }

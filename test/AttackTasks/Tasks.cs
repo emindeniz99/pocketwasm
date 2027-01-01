@@ -284,6 +284,25 @@ static class Tasks_
                 c.Done(1u);
             Same("answers that nobody wants", End(() => w.One.Call("add", 1u)), 2);
         }
+        // The game has the arguments of such a call until it answers, or asks and hears that nobody wants the result. So they count until then, and no longer.
+        {
+            var left = new List<long>();
+            foreach (string game in new[] { "forgets", "asks", "answers" })
+            {
+                var w = new World(many);
+                string end = End(() => w.One.Call("again", 10000u));
+                foreach (HostCall c in w.Waits)
+                    if (game == "answers")
+                        c.Done(1u);
+                    else if (game == "asks")
+                        end += c.IsCancelled ? "" : " unheard";
+                w.One.Run(20000);
+                Same("10,000 calls that are given up, and the game " + game, end, 7);
+                left.Add(w.Store.BytesUsed);
+            }
+            Same("those that the game forgets count", left[0] - left[1] >= 2000000, true);
+            Same("those that it asks about or answers do not", left[1] - left[2], 0);
+        }
         // Work of C# that is larger than the slice, and much smaller than what the game allows.
         foreach (long steps in new[] { 100, 1000000 })
         {
@@ -1006,6 +1025,8 @@ static class Tasks_
                     && w.Waits.Any(c => !c.IsCancelled && c.Arguments.FirstOrDefault() is Door d && d.IsGone)
                 )
                     bad = "an object ended while a function of the game has it";
+                else if (w != null && w.Store.BytesUsed < 0)
+                    bad = "the store counts less than nothing";
                 else if ((GC.GetTotalMemory(false) - bytes) >> 20 > 300)
                     bad = "makes more than 300 MB in C#";
                 if (bad != null)

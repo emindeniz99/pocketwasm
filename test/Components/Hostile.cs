@@ -187,6 +187,9 @@ static class Hostile
         one("borrowed", () =>
             Try("handles that waiting calls have on loan", "Limit", 4, 60, () => Fills("borrowed", "run", 200u))
         );
+        one("borrowed", () =>
+            Try("handles that calls have on loan and give back", "done", 4, 20, () => Fills("borrowed", "lend", 30u))
+        );
         // The game forgets the calls, answers them after each slice, or asks whether somebody still wants them.
         foreach (string game in new[] { "forgets", "answers", "asks" })
             one("given-up", () =>
@@ -272,6 +275,11 @@ static class Hostile
         );
         one("long-start", () =>
             Try("a component with a long name, started often", "Limit", 2, 40, () => Starts("long-start"))
+        );
+        one("long-link", () =>
+            Try("a component with a module that links a long name, started often", "Limit", 2, 40, () =>
+                Starts("long-link")
+            )
         );
         one("many-imports", () =>
             Try("a large interface, imported often", "Limit", 3, 60, () => Starts("many-imports"))
