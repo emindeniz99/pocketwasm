@@ -323,9 +323,17 @@ namespace PocketWasm.Samples.Games
                 return;
             long begin = Stopwatch.GetTimestamp();
             Player p = now;
-            // A script that hears of one thing can begin another world.
-            foreach (int thing in stage.Arrived.ToArray())
+            if (!Has(p, Arrive))
+                stage.Arrived.Clear();
+            // All that arrives shares the steps of one call, for a script can send off as much as it likes. The rest comes in the next frame. One that is stopped begins another world, in which nothing has arrived.
+            long spent = 0;
+            while (now == p && stage.Arrived.Count > 0 && spent < p.Limits.Fuel)
+            {
+                int thing = stage.Arrived[0];
+                stage.Arrived.RemoveAt(0);
                 Call(Arrive, thing);
+                spent += p.Limits.Fuel - p.Engine.Store.Fuel;
+            }
             Call(Frames, (double)(seconds * stage.World.Pace));
             if (now == p)
                 now.Scripts.Update();

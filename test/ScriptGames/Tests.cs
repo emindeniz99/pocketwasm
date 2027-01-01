@@ -683,6 +683,38 @@ static class Program
         );
     }
 
+    // A script sends off as many things as there may be, and each that arrives is a call. 1,490 calls below the limit of one held a frame for 12 seconds.
+    static void Arrivals()
+    {
+        New(null);
+        Do(
+            "script",
+            "a.js",
+            "let heard = [], ids = []; function start() { for (let i = 0; i < 60; i++) ids.push(stage.add('circle', i, 0, 1)) } function send() { for (const id of ids) stage.move(id, 0, 0, 0.001) } function arrived(x) { heard.push(x); for (let i = 0; i < 20000; i++); }",
+            true
+        );
+        Run("send()");
+        int most = 0,
+            frames = 0;
+        for (int before = 0; frames < 200 && before < 60; frames++)
+        {
+            Frames(1);
+            int now = int.Parse(Run("heard.length"));
+            most = Math.Max(most, now - before);
+            before = now;
+        }
+        Is("some in each frame, " + most + " at most, in " + frames + " frames", most < 20 && frames > 3, true);
+        Is(
+            "all of them, once, in their order",
+            Run("String(heard) === String(ids)") + Said().Contains("error"),
+            "trueFalse"
+        );
+        // One that is stopped goes on from a second ago, and what had arrived since is over.
+        Run("heard = []; send(); arrived = () => { while (true); }");
+        Frames(3);
+        Has("an endless loop in arrived", Said(), "in arrived: stopped after");
+    }
+
     // The towers of docs and more: towers.js has to be winnable by a player who builds.
     static void Towers()
     {
@@ -1260,6 +1292,7 @@ static class Program
                     {
                         Stages,
                         Keeps,
+                        Arrivals,
                         Arena,
                         Steering,
                         Rates,

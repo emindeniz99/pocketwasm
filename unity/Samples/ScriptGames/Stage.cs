@@ -502,14 +502,13 @@ namespace PocketWasm.Samples.Games
             t.HasChanged = true;
         }
 
-        /// <summary>Things whose way ended in the last Step.</summary>
+        /// <summary>Things whose way ended, and the script has not heard of it yet.</summary>
         internal readonly List<int> Arrived = new List<int>();
 
         /// <summary>One frame: everything goes on by so many seconds.</summary>
         internal void Step(float seconds)
         {
             sounds = 0;
-            Arrived.Clear();
             float game = seconds * World.Pace;
             if (World.ShakeTime > 0)
                 World.ShakeTime -= seconds;
@@ -616,7 +615,7 @@ namespace PocketWasm.Samples.Games
         {
             t.MoveX = t.MoveY = null;
             t.Path = null;
-            if (!t.IsLeaving)
+            if (!t.IsLeaving && Arrived.Count < MostThings)
                 Arrived.Add(t.Id);
         }
 
