@@ -268,6 +268,12 @@ public ref struct OnlyOnStack
     public int A;
 }
 
+public struct Named
+{
+    public Score Score;
+    public string Name;
+}
+
 public struct Score
 {
     public int Points;
@@ -350,6 +356,13 @@ public static class Files
         where T : struct
     {
         return typeof(T).Name + " " + one.Equals(more[1]) + " " + more.Length;
+    }
+
+    // A method may take the address of such a one.
+    public static string Raw<T>(T one)
+        where T : unmanaged
+    {
+        return "raw " + typeof(T).Name;
     }
 
     public static T Least<T>(T a, T b)

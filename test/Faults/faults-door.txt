@@ -369,3 +369,8 @@ large il2cpp: a player goes for a motion in a generic method
 OpenDoorMore.cs
 - if (t == null || !Allows(wanted, t))
 + if (t == null)
+
+large a struct with a text goes where unmanaged is asked for
+OpenDoorMore.cs
+- || isStruct && HasNoReference(t))
++ || isStruct)
