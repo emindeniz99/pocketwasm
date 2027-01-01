@@ -32,7 +32,15 @@ get() {
     mkdir "$T/$1/.done-$3"
   ) 9> "$file.lock"
 }
-npm_get() { [ -d "$T/$1/node_modules" ] || { mkdir -p "$T/$1"; (cd "$T/$1"; echo '{}' > package.json; npm install --silent --no-audit --no-fund "${@:2}"); }; }
+# In a folder beside it first, so that what is there is whole.
+npm_get() {
+  [ ! -d "$T/$1/node_modules" ] || return 0
+  (
+    flock 9; [ ! -d "$T/$1/node_modules" ] || exit 0
+    rm -rf "$T/$1.part"; mkdir -p "$T/$1" "$T/$1.part"; cd "$T/$1.part"; echo '{}' > package.json; npm install --silent --no-audit --no-fund "${@:2}"
+    mv package*.json "$T/$1/"; mv node_modules "$T/$1/"; rmdir "$T/$1.part"
+  ) 9> "$C/dl/$1.lock"
+}
 wasi_sdk() { get wasi-sdk $GH/WebAssembly/wasi-sdk/releases/download/wasi-sdk-35/wasi-sdk-35.0-x86_64-linux.tar.gz 92848e3c1e3ba924d88489232ab916af7e7ff143ae9dd5f0e437ee0ba4e88d72; WASI="$T/wasi-sdk/wasi-sdk-35.0-x86_64-linux"; }
 binaryen() { get binaryen $GH/WebAssembly/binaryen/releases/download/version_134.a/binaryen-version_134.a-x86_64-linux.tar.gz 1d36402f83ccef82f7d53ed5cc4a1f55b73b4e9e141e469397cdcdc33d46f6dd; BINARYEN="$T/binaryen/binaryen-version_134.a/bin"; }
 wasm_tools() { get wasm-tools $GH/bytecodealliance/wasm-tools/releases/download/v1.264.0/wasm-tools-1.264.0-x86_64-linux.tar.gz cd8f0476b2cf39b5ea938b1617cfd26b288323049ba623db111b49da718fd4a1; WASM_TOOLS="$T/wasm-tools/wasm-tools-1.264.0-x86_64-linux/wasm-tools"; }
