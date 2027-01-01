@@ -53,12 +53,14 @@ plugin() { # NAME: the plugin in this language, "damage" of docs/languages.md
 says "# NAME | MODULE | THE MODULE BETWEEN | THE FOLDER IT BEGINS WITH | ARGUMENTS | WHAT TO CALL | WHAT COMES OF IT: Program.cs"
 # Plugins with functions that the game calls.
 cp "$core/samples/try/loot.wasm" "$to/c-plugin.wasm"; says 'c-plugin | c-plugin.wasm | | | | open(3); open(7) | ^\d+ gold \d+ gold 1 sword =>'
-for one in vectors memories wide tasks breaks tomorrow switching; do wasm-tools parse "$here/files/$one.wat" -o "$out/$one.wasm"; small "$out/$one.wasm" "$one"; done
+for one in vectors memories wide tasks breaks tomorrow asks switching; do wasm-tools parse "$here/files/$one.wat" -o "$out/$one.wasm"; small "$out/$one.wasm" "$one"; done
 says 'vectors | vectors.wasm | | | | dot(3); relaxed() | ^=> 210 22$'
 says 'memories | memories.wasm | | | | copy(100) | ^=> 109$'
 says 'wide-addresses | wide.wasm | | | | keep(100) | ^=> 103$'
 says 'breaks | breaks.wasm | | | | breaks() | ^WasmTrap: unreachable *at inner .*\n *at breaks '
 says 'tomorrow | tomorrow.wasm | | | | tries(); asks(1); asks(9) | ^=> -156 34 -8$'
+says 'asks | asks.wasm | | | | asks(); tries() | ^=> 1010 -52$'
+says 'asks-and-forgets | asks.wasm | | | | forgets() | ^WasmTrap: nothing gives the function game\.gift\. A plugin can ask for it first'
 says 'switching | switching.wasm | | | | adds(1000) | ^=> 499500$'
 # What was built for threads brings the memory that it would import.
 wasm-tools parse "$here/files/threads.wat" -o "$out/threads.wasm"; small "$out/threads.wasm" threads -memory

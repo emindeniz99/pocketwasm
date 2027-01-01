@@ -29,4 +29,8 @@ make bad-rarity-kind-other-name kinds rarity i32:i32 's/rarity-value/rarity-kind
 make good-offers echo point "f32 f32:i32"
 make bad-point-value-offers echo point "f32 f32:i32" 's/^        x: f32,$/        w: f32,/'
 make good-offers-unused echo price f64:f64 's/^        x: f32,$/        w: f32,/'
+# A function of a later app with a struct of its own: this app has neither, and the plugin asks. The struct is no reason not to start.
+sed 's/^interface scene {$/&\n    record news { text: string, day: s32 }\n    newest: func() -> news;\n    HAS-newest: func() -> bool;/' "$wit/scene.wit" > "$out/one.wit"
+echo '(module (import "guest:scene/scene" "HAS-newest" (func $has (result i32))) (import "guest:scene/scene" "newest" (func $newest (param i32))) (memory (export "memory") 1) (func (export "cabi_realloc") (param i32 i32 i32 i32) (result i32) i32.const 1024) (func $start call $has if unreachable end return i32.const 0 call $newest) (start $start))' > "$out/one.wat"
+"$tools" parse "$out/one.wat" -o "$out/good-asked.wasm"; "$tools" component embed "$out/one.wit" "$out/good-asked.wasm" -o "$out/good-asked.wasm"; grep -q news "$out/good-asked.wasm"
 rm "$out/one.wat" "$out/one.wit"

@@ -634,7 +634,7 @@ public partial class Boss : Hero
 }
 
 ==== hidden getter
-// has not: password: func() ->
+// has not: password: func() -> string
 [Guest("game")]
 public partial class Game
 {

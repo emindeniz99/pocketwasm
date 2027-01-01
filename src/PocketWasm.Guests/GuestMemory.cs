@@ -91,7 +91,7 @@ namespace PocketWasm.Generated
         /// <summary>Says what the structs and enums of an interface are, so that a plugin with others does not start: GuestShapes.</summary>
         public static void Know(Imports imports, string at, string types)
         {
-            imports.Looks += module => GuestShapes.Check(module, at, types, false);
+            imports.Looks += module => GuestShapes.Check(module, at, types, imports);
         }
 
         /// <summary>A guest called: from now on this is about its memory.</summary>

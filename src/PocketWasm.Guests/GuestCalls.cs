@@ -19,7 +19,7 @@ namespace PocketWasm.Generated
         {
             this.guest = guest;
             if (types != null)
-                GuestShapes.Check(guest.Module, at, types, true);
+                GuestShapes.Check(guest.Module, at, types, null);
             // Not the one for the functions that the game gives: the guest can call the game while the game calls it.
             memory = new GuestMemory(host ?? new GuestHost());
             names = list.Split('\n');

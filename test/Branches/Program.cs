@@ -104,6 +104,7 @@ static class Program
                     Grows,
                     Refused,
                     Unknown,
+                    Asks,
                     MemoryOf,
                     NoRoom,
                     Reference,
@@ -217,7 +218,7 @@ static class Program
         );
         Same(
             call(new Imports { MissingFunctionsTrap = true }, "tries"),
-            "Trap: nothing gives the function own.tomorrow",
+            "Trap: nothing gives the function own.tomorrow. A plugin can ask for it first",
             "without the answer it is a trap"
         );
         var both = new Imports { MissingFunctionsTrap = true }.AddUnknown("own");
@@ -1318,6 +1319,147 @@ static class Program
         );
     }
 
+    // One file for an old app and a new one: asks.wat.
+    static void Asks()
+    {
+        Module module = Read("asks");
+        string seen = "";
+        Func<Imports> old = () => new Imports().Add("own", "gold", ":i", c => 100);
+        Func<Imports> newer = () =>
+            old()
+                .Add("own", "gift", "i:", c => (seen += "gift " + c.Int(0) + " ").Length)
+                .Add("own", "[method]hero.fly", "ii:", c => (seen += "fly " + c.Int(1) + " ").Length)
+                .Add("own", "[resource-drop]hero", "i:", c => 0)
+                .Add("own", "a.b", ":", c => (seen += "point ").Length)
+                .Add("own", "boss", ":i", c => 7)
+                .Add("own", "[method]boss-object.hit", "i:i", c => (seen += "hit " + c.Int(0) + " ").Length)
+                .Add("own", "[resource-drop]boss-object", "i:", c => (seen += "drop ").Length);
+        Func<Imports, string, string> call = (imports, name) => End(() => new Instance(module, imports).Call(name));
+        Same(call(old(), "asks"), 10000, "an old app says that it has one of six");
+        Same(call(old(), "guarded"), 100, "and the plugin goes on without the others");
+        Same(call(newer(), "asks"), 110111, "a new app has all but one");
+        Same(call(newer(), "guarded") + ": " + seen, "100: gift 5 fly 2 hit 7 drop ", "and the plugin calls them");
+        // It says that it asks, and calls all the same.
+        const string none = "Trap: nothing gives the function own.";
+        const string first = ". A plugin can ask for it first";
+        Same(call(old(), "gift"), none + "gift" + first, "a call without a look at the answer");
+        Same(call(old(), "point"), none + "a.b" + first, "one whose name has a point");
+        Same(call(old(), "hit"), none + "[method]boss-object.hit" + first, "a method of a class that is not here");
+        // Somebody gave the class another name, and what gives the object stayed.
+        Same(
+            call(old().Add("own", "boss", ":i", c => 7), "guarded"),
+            none + "[method]boss-object.hit" + first,
+            "an object of a class with another name here"
+        );
+        // The answer is that of the start.
+        Imports later = old();
+        var early = new Instance(module, later);
+        later.Add("own", "gift", "i:", c => 0);
+        Same(early.Call("asks"), 10000, "a function that the game gives to others later");
+        // Its class is here, so somebody can have such an object, and nobody asked for hit.
+        const string unknown = "Unlinkable: unknown import: own.";
+        Begins(
+            call(old().Add("own", "[resource-drop]boss-object", "i:", c => 0), "asks"),
+            unknown + "[method]boss-object.hit",
+            "a method that nobody asked for, of a class that the app has"
+        );
+        // What the game says itself goes before.
+        Same(call(old().Add("own", "HAS-gift", ":i", c => 3), "asks"), 310000, "an answer of the game");
+        Begins(
+            call(newer().Add("own", "gift", "l:", c => 0), "asks"),
+            "Unlinkable: incompatible import type: own.gift",
+            "one of another type is no older app"
+        );
+        Same(call(old().AddUnknown("own"), "asks"), 10000, "the answer where what is missing gives -52");
+
+        // PARAMETERS:RESULTS and names, all of them imports of "own".
+        Func<string, Module> wants = list =>
+        {
+            var b = new Build();
+            string[] all = list.Split(' ');
+            foreach (string one in all)
+                b.Type(one.Split('/')[1].Split(':')[0], one.Split('/')[1].Split(':')[1]);
+            for (int i = 0; i < all.Length; i++)
+                b.Add(2, "own", all[i].Split('/')[0], 0, i);
+            return new Module(b.Bytes());
+        };
+        Func<Imports, string, string> starts = (imports, list) =>
+            End(() =>
+            {
+                new Instance(wants(list), imports);
+                return "starts";
+            });
+        foreach (
+            string one in new[]
+            {
+                "HAS-gift/:i gift/: = starts",
+                "gift/: HAS-gift/:i = starts",
+                "HAS-gift/:i = starts",
+                "HAS-gift/:i pay/: = pay",
+                "gift/: = gift",
+                // Asking for one thing says nothing of another one.
+                "HAS-gift/:i gift/: [method]hero.fly/i: = starts",
+                "HAS-gold/:i [resource-drop]hero/i: = starts",
+                "HAS-gold/:i [constructor]hero/:i = [constructor]hero",
+                "HAS-gold/:i [static]hero.make/:i = [static]hero.make",
+                "HAS-gold/:i hero.fly/: = hero.fly",
+                "[method]hero.fly/i: = [method]hero.fly",
+                "[resource-drop]hero/i: = [resource-drop]hero",
+                // A question of a later day, and names that only look like one.
+                "HAS-gift/i:i gift/: = HAS-gift",
+                "HAS-gift/: gift/: = HAS-gift",
+                "HAS-gift/:l gift/: = HAS-gift",
+                "has-gift/:i gift/: = has-gift",
+                "THIS-HAS-gift/:i gift/: = THIS-HAS-gift",
+                "[static]hero/:i = [static]hero",
+                "[static]hero.fly/:i = [static]hero.fly",
+                "HAS/:i = HAS",
+                // By hand, for what a .wit file cannot name.
+                "HAS-[method]hero.fly/:i = starts",
+                "HAS-[constructor]hero/:i [constructor]hero/:i = starts",
+            }
+        )
+        {
+            string[] line = one.Split(" = ");
+            Begins(starts(old(), line[0]), line[1] == "starts" ? "starts" : unknown + line[1], line[0]);
+        }
+        var memory = new Module(
+            new Build().Type("", "i").Add(2, "own", "HAS-m", 0, 0).Add(2, "own", "m", 2, 0, 1).Bytes()
+        );
+        Begins(End(() => new Instance(memory, old())), unknown + "m", "only a function may be missing");
+        var global = new Module(
+            new Build().Type("", "").Add(2, "own", "gift", 0, 0).Add(2, "own", "HAS-gift", 3, I32, 0).Bytes()
+        );
+        Begins(End(() => new Instance(global, old())), unknown + "gift", "a global is no question");
+        // A game that looks before it loads one hears what it gives, and samples/live-game thinks of the rest.
+        Same(
+            old().CanImport("own", "[method]boss-object.hit") || old().CanImport("own", "HAS-gift", ":i"),
+            false,
+            "what nobody gives"
+        );
+        // The module chooses how many are missing and how many it asks for.
+        var many = new Build().Type("", "i");
+        for (int i = 0; i < 2000; i++)
+            many.Add(2, "own", "f" + i, 0, 0).Add(2, "own", "HAS-f" + i, 0, 0);
+        var large = new Module(many.Bytes());
+        var limits = new Limits { Fuel = 10000000 };
+        Begins(End(() => new Instance(large, old(), new Store(limits))), "Limit: out of fuel", "a search without end");
+        limits.Fuel = 1000000000;
+        Same(End(() => new Instance(large, old(), new Store(limits)) + "").Length > 0, true, "2,000 questions");
+        // And how long their names are, which are read and copied for each that is missing: here 400 MB of letters.
+        string letters = new string('x', 200000);
+        var wordy = new Build().Type("", "i");
+        for (int i = 0; i < 1000; i++)
+            wordy.Add(2, "own", "[method]hero.f" + i, 0, 0);
+        wordy.Add(2, "own", "HAS-" + letters, 0, 0).Add(2, letters, "HAS-f", 0, 0);
+        limits.Fuel = 300000000;
+        Begins(
+            End(() => new Instance(new Module(wordy.Bytes()), old(), new Store(limits))),
+            "Limit: out of fuel",
+            "names without end"
+        );
+    }
+
     static void Linked()
     {
         // Only a function may be missing.
@@ -1335,7 +1477,7 @@ static class Program
         var store = new Store();
         imports.Add("m", "g", new Global(store, 'i', 30));
         var one = new Instance(module, imports, store);
-        Same(End(() => one.Call("f")), "Trap: nothing gives the function m.f", "before the link");
+        Begins(End(() => one.Call("f")), "Trap: nothing gives the function m.f", "before the link");
         byte[] gives = new Build().Type("", "i").Function(0, null, 0x41, 4).Export("f", 0, 0).Bytes();
         one.Link("m", new Instance(new Module(gives), null, store));
         Same(one.Call("f"), 34, "after it");

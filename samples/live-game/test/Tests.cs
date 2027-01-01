@@ -917,6 +917,65 @@ static class Tests
         Is("a Make of the game", With(none), "5, asked 1 ");
         hasMake = false;
 
+        // One file for both apps, for it asks before it calls.
+        Fresh();
+        had = sent.Count;
+        New(1, "good");
+        Is(
+            "publish says what a file asks for, and every app can have it",
+            New(2, "asks"),
+            "shop 2 asks before it uses game gift, game [method]hero.fly: an app without can have it too, shop 2: 100 percent, shop 1: 100 percent"
+        );
+        With(none);
+        Is("the old app, with the file that asks", With(none), "40, asked 1 ");
+        Is("the new app, with the same file", With(gift), "50, asked 1 ");
+        Is("one with a method more", With(x => x.Add("game", "[method]hero.fly", "i:", c => 0)), "51, asked 1 ");
+        Is("no app reports it", sent.Count - had, 0);
+        // It asks and does not look at the answer.
+        New(3, "hasty");
+        With(gift);
+        Is("a file that calls all the same, in the new app", With(gift), "50, asked 2 ");
+        string old = With(none);
+        Is(
+            "and in the old one, which goes back",
+            old.Split(". A plugin")[0],
+            "40, asked 2 Error: WebAssembly: shop.3.wasm: could not call start: Trap: nothing gives the function game.gift"
+        );
+        Is(
+            "the team reads which function it was",
+            System.Text.Json.JsonDocument.Parse(sent.Last()).RootElement.GetProperty("report").GetString().Split('\n')[
+                0
+            ],
+            "error: Trap, nothing gives the function game.gift. A plugin can ask for it first"
+        );
+        // To ask for what gives a boss is enough, until an app has a boss that lacks something.
+        Fresh();
+        New(1, "good");
+        Is(
+            "a class that is new",
+            New(2, "boss"),
+            "shop 2 asks before it uses game boss: an app without can have it too, shop 2: 100 percent. An app that has the class without game [method]boss.hit i: has version 1, shop 1: 100 percent"
+        );
+        Action<Imports> boss = x =>
+            x.Add("game", "boss", ":i", c => 7).Add("game", "[resource-drop]boss", "i:", c => 0);
+        With(none);
+        Is("an app without the class", With(none), "41, asked 1 ");
+        Is(
+            "an app whose boss cannot do it",
+            With(boss),
+            "100, asked 2 " + says.Replace("game gift :", "game [method]boss.hit i:")
+        );
+        Is(
+            "an app that has all",
+            With(x =>
+            {
+                boss(x);
+                x.Add("game", "[method]boss.hit", "i:", c => 0);
+            }),
+            "60, asked 2 "
+        );
+        had = sent.Count;
+
         // Parts of the engine, and what a plan of later says.
         Fresh();
         New(1, "good");
@@ -943,7 +1002,7 @@ static class Tests
         Fresh();
         New(1, "wants");
         Is("a new game in an old app", With(none), "none, asked 1 " + says.Replace("shop.2", "shop.1"));
-        Is("and nothing counts", PlayerPrefs.All.ContainsKey("live.failed") + " " + (sent.Count - had), "False 1");
+        Is("and nothing counts", PlayerPrefs.All.ContainsKey("live.failed") + " " + (sent.Count - had), "False 0");
         New(2, "good", "--percent 0");
         New(3, "good");
         Is(

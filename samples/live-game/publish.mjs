@@ -8,7 +8,7 @@
 //   node publish.mjs LIVE shop --off | --on                                 this plugin, for everybody
 //   node publish.mjs LIVE --off | --on                                      all plugins
 //   node publish.mjs LIVE                                                   says what it is now
-// A line also says what the file needs of an app, so that an older app keeps the version before. Nobody writes that: it stands in the file.
+// A line also says what the file needs of an app, so that an older app keeps the version before. Nobody writes that: it stands in the file. What a plugin asks for before it calls it, has_gift(), it does not need.
 // Needs Node 18, and tools of the repository, or SIGN=PATH of its tools/sign.mjs.
 import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -44,14 +44,15 @@ if (module) {
   if (fs.existsSync(path.join(live, to))) stop(`${to} is there already. Phones and a CDN keep the old one: take the next number`)
   fs.mkdirSync(live, { recursive: true })
   const sign = process.env.SIGN ?? fileURLToPath(new URL('../../tools/sign.mjs', import.meta.url))
-  const tools = path.join(path.dirname(path.resolve(sign)), 'scripts'), { needs } = await import(pathToFileURL(path.join(tools, 'lower.mjs')))
-  let wants
-  try { wants = needs(fs.readFileSync(path.join(tools, 'lower.wasm')), fs.readFileSync(module)) } catch (e) { stop(`${module}: ${e.message.split('\n')[0]}`) }
+  const tools = path.join(path.dirname(path.resolve(sign)), 'scripts'), { needs, asks } = await import(pathToFileURL(path.join(tools, 'lower.mjs')))
+  let wants, asked
+  try { const both = [fs.readFileSync(path.join(tools, 'lower.wasm')), fs.readFileSync(module)]; wants = needs(...both); asked = asks(...both) } catch (e) { stop(`${module}: ${e.message.split('\n')[0]}`) }
   const r = spawnSync(process.execPath, [sign, values.key ?? 'about', name, String(number), module, path.join(live, to)], { encoding: 'utf8' })
   if (r.status !== 0) stop(r.stderr || r.stdout)
   // Below it everything stays, up to the first version that all players have: that is the way back. With what an older app lacks it is not for all, and the one for that app stays too.
   const goes = mine.filter((x, i) => mine.slice(0, i).some(y => y.percent === 100 && lacks(y, x).length === 0))
   lines = [{ name, version: number, file: to, percent, off: false, ...limits, needs: [...only, ...wants.filter(one => !only.includes(one))] }, ...mine.filter(x => !goes.includes(x))]
+  if (asked.length) console.log(`${name} ${number} asks before it uses ${asked.join(', ')}: an app without can have it too`)
 } else if (name) {
   if (!mine.length) stop(`no plugin is called ${name}`)
   // The newest one, when nobody says which.
@@ -71,9 +72,10 @@ if (text.length > 100000) stop(`${file} would have ${text.length} letters, and a
 if (name || values.off || values.on) fs.writeFileSync(file, text)
 if (plan.off) console.log('ALL PLUGINS ARE OFF')
 plan.plugins.forEach((x, i, all) => {
-  // A word is about the phone, and what has a blank is a function.
-  const below = all[i + 1]?.name === x.name ? all[i + 1] : null, more = lacks(x, below), words = more.filter(one => !one.includes(' '))
+  // A word is about the phone, and what has a blank is a function. An app that does not know the class of a method takes the file all the same: nobody can have such an object there.
+  const below = all[i + 1]?.name === x.name ? all[i + 1] : null, more = lacks(x, below), words = more.filter(one => !one.includes(' ')), methods = more.filter(one => one.includes(' [method]')), functions = more.filter(one => !one.includes(' [method]') && !one.includes(' [resource-drop]'))
   const own = kinds.filter(([, field]) => x[field]).map(([, field, unit]) => `${x[field]} ${unit}`)
   console.log(`${x.name} ${x.version}: ${x.off ? 'OFF' : `${x.percent} percent`}${own.length ? `, with ${own.join(' and ')}` : ''}${words.length ? `, only for phones with ${words.join(' and ')}. The others have ${below ? 'version ' + below.version : 'no ' + x.name}`
-    : more.length && below ? `. An app without ${more.join(', ')} has version ${below.version}` : ''}`)
+    : functions.length && below ? `. An app without ${functions.concat(methods).join(', ')} has version ${below.version}`
+    : methods.length && below ? `. An app that has the class without ${methods.join(', ')} has version ${below.version}` : ''}`)
 })

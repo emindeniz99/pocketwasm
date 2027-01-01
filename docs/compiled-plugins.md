@@ -8,6 +8,7 @@ Plugins in Rust, C, C++, Go and Kotlin use [a class of your game](guests.md) as 
 | the files and the tool for your language | [In the plugin](#in-the-plugin), [Kotlin](#kotlin) |
 | to call functions of the plugin with texts and lists | [Call what a plugin offers](#call-what-a-plugin-offers) |
 | a method whose answer comes later | [Calls that wait](#calls-that-wait) |
+| one plugin for players who have an old version of your app | [One plugin for apps of different ages](#one-plugin-for-apps-of-different-ages) |
 | what is left of a plugin after an error | [After an error](#after-an-error) |
 
 ## In the game
@@ -106,6 +107,32 @@ fun main() { market = Shop }
 ```
 
 Let the game run `main` before the first call, with `Wasi.Run(plugin)`. Without it the trap says that `market` has not been initialized.
+
+## One plugin for apps of different ages
+
+Version 2 of your app has a new function, `Gift`. Half of the players still have version 1. The plugin asks before it calls, and one file is right for both:
+
+| | |
+|---|---|
+| Rust | `if game::has_gift() { game::gift(5) }` |
+| C | `if (guest_game_game_has_gift()) guest_game_game_gift(5);` |
+| C++ | `if (game::HasGift()) game::Gift(5);` |
+| Go | `if game.HasGift() { game.Gift(5) }` |
+| Kotlin | `if (game.hasGift()) game.gift(5)` |
+
+`game.wit` and `game.kt` have such a question for each member, and nobody writes them in C#. Make the plugin with the files of the newest app.
+
+- **Whoever asks says that the plugin can do without it.** Nothing else has to be written down. A function that the plugin calls and never asks for is needed: an app without it does not start the plugin, and the error names the function.
+- **A call without a look at the answer ends the plugin** in an old app: `nothing gives the function guest:game/game.gift. A plugin can ask for it first`. The compiler does not remind you, so try the plugin in the old app too.
+- **A function of an object:** `Hero::has_fly()` in Rust, `guest_game_game_static_hero_has_fly()` in C, `game::Hero::HasFly()` in C++, `game.HeroHasFly()` in Go, `Hero.hasFly()` in Kotlin. It needs no object.
+- **Do not add a member `HasGift` to a class that has `Gift`.** The plugin's `has_gift()` is then your function and no longer the question, and still compiles.
+- **Compile the plugin as you release it,** with `-Os` or `--release`. Without that, a linker can leave all questions in the file, and then nearly every function counts as one that may be missing.
+- **A whole new class:** ask for the function that gives the object, `has_boss()`. What the boss can do needs no question then.
+- **Not a struct and not an enum.** With a new field in `Offer` the plugin does not start in an old app, whether it asks or not. Give the new thing a function and a struct of its own, `OffersWithPictures()`, and ask for that. [What each change does](new-version.md#a-new-version-of-the-app)
+- **A class with both `Gift` and `HasGift`** has no question for `Gift`, because its name is taken. The `.wit` file says so. Import [`HAS-gift` by hand](doors.md#what-a-module-asks-the-app), or choose another name for the new one.
+- **Ask where you need it,** and do not keep the answer in a saved state: the next app may say yes.
+
+[The plugin of the tests](../test/Ages/rust/src/lib.rs) asks for one thing of each kind, and stands there in five languages.
 
 ## Who lets go of an object
 

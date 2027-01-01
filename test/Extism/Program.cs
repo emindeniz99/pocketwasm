@@ -194,6 +194,25 @@ static class Program
             before = plugin.Instance.Store.Fuel;
         plugin.Bytes(handle);
         Same((before - plugin.Instance.Store.Fuel >= 10000).ToString(), "True", "a text costs fuel");
+        // It asks whether the game has a function: HAS-gift for gift, docs/doors.md. 3 is its answer for a game without it.
+        var asks = new Module(
+            new Build()
+                .Type("", "i")
+                .Type("l")
+                .Add(2, "extism:host/user", "HAS-gift", 0, 0)
+                .Add(2, "extism:host/user", "gift", 0, 1)
+                .Function(0, null, 0x10, 0, 0x04, 0x7F, 0x42, 5, 0x10, 1, 0x41, 0, 0x05, 0x41, 3, 0x0B)
+                .Export("go", 0, 2)
+                .Bytes()
+        );
+        long gifts = 0;
+        Same(
+            Try(() => new ExtismPlugin(kernel, asks).Call("go", "x")),
+            "Exception 3: the plugin ended with 3",
+            "a game without the function"
+        );
+        new ExtismPlugin(kernel, asks).Add("gift", "l:", c => gifts = c.Long(0)).Call("go", "x");
+        Same(gifts.ToString(), "5", "a game that has it");
     }
 
     // Modules that call the functions of the host with any number.

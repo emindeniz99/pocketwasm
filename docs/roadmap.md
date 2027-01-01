@@ -6,7 +6,7 @@ As of 2026-12-31. The order can change, and [an issue](https://github.com/eminde
 
 There is no hurry: it comes when it is good.
 
-1. **What no later version can bring into an app that players have:** windows from a server on real phones, [a question of a plugin whether the app has a function](research/2026-12-31-apps-of-different-ages.md), and large collections of scripts that start fast.
+1. **What no later version can bring into an app that players have:** windows from a server on real phones, and large collections of scripts that start fast. [A question of a plugin whether the app has a function](compiled-plugins.md#one-plugin-for-apps-of-different-ages) is in, and has to run on a phone once.
 2. [The demo](https://emindeniz99.github.io/pocketwasm/) shows what the engine is for: more games, a better editor beside them, an event with a window.
 3. All checks green on GitHub, and on a phone with Android and one with iOS.
 4. Somebody installs it from the public address as a stranger would, in Unity and in .NET.
@@ -42,7 +42,7 @@ All of them have to work from a terminal, so that an AI agent can use them as we
 
 - **Save, and see it in the running game,** on the phone too: [tools/live](../unity/script-games.md#change-a-game-while-it-plays) does it for the sample *Script games*, and no real phone has tried it yet.
 - **Windows from a server in a real app:** [the sample](../unity/windows.md) runs on a stand-in for Unity. [A Mac and two phones](../unity/MAC.md#windows-from-a-server) have to load the first real file, also with stripping *High*.
-- **One script for all ages of an app:** [the plan](research/2026-12-31-apps-of-different-ages.md). Type files that write themselves, that know what an old app lacks, and a check before an upload.
+- **One script for all ages of an app:** [the plan](research/2026-12-31-apps-of-different-ages.md). Type files that write themselves, that know what an old app lacks, and a check before an upload. Compiled plugins can ask already; that somebody reminds them is not planned yet.
 - **Scripts in TypeScript,** which Unity and the tools turn into JavaScript, and perhaps the phone.
 - **Which functions take how much time.**
 - **Faster scripts as text:** a server could join a script with its engine into one file. [Research](research/2026-12-28-eighteen-ideas-for-speed.md), and nobody knows yet what it brings.

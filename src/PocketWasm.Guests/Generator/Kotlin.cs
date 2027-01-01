@@ -85,6 +85,9 @@ namespace PocketWasm.Guests.Generator
                     Line("class " + type + " internal constructor(number: Int) : GuestObject(number) {");
                     Line("    override fun drop_0(number: Int) = " + drop + "(number)");
                     Members(reach.ClassOf(s), "[method]" + reach.NamesOf(c)[s.Code].Wit + ".");
+                    Line("    companion object {");
+                    Questions(reach.ClassOf(s), null, "        ", "[static]" + reach.NamesOf(c)[s.Code].Wit + ".");
+                    Line("    }");
                     Line("}");
                 }
             }
@@ -94,6 +97,7 @@ namespace PocketWasm.Guests.Generator
             {
                 Line("object " + own + " {");
                 Members(c, null);
+                Questions(c, reach.NamesOf(c).Values.Select(n => n.Wit), "    ", "");
                 Line("}");
             }
             else
@@ -426,6 +430,22 @@ namespace PocketWasm.Guests.Generator
                 else
                     Body("    " + Head(m, method != null), m, method);
             }
+        }
+
+        void Questions(Class c, IEnumerable<string> types, string before, string at)
+        {
+            Line(before + "// Whether this app has it. A plugin that asks starts in an older app too.");
+            foreach (Member m in c.Members)
+                if (c.CanAsk(m, types))
+                    Line(
+                        before
+                            + "fun has"
+                            + (m.Use == Use.Set ? "Set" : "")
+                            + Upper(m.Name)
+                            + "(): Boolean = "
+                            + Import(at + m.Question, "", "i")
+                            + "() != 0"
+                    );
         }
 
         void Say(Member m)
