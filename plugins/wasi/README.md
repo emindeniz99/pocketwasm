@@ -47,8 +47,8 @@ A saved state does not hold open files. Save between two runs, or when the progr
 
 | ARM64, `-Os`, zipped, what a game saves without it ([sizes](../../docs/sizes.md)) | Stripping Minimal and High |
 |---|---:|
-| `Wasi`: arguments, time, random numbers, streams | 4 to 6 KB |
-| `Services` without files: the same, for this plugin | 28 to 32 KB |
+| `Wasi`: arguments, time, random numbers, streams | 4 to 7 KB |
+| `Services` without files: the same, for this plugin | 28 to 31 KB |
 | Files for programs, a tick of their own | 11 to 12 KB |
 
 A program that needs no files runs with `Wasi` and without the plugin. Take the other one out with `WASM_NO_WASI` or `WASM_NO_SERVICES`. A game with the stripping level High already has nothing of what it does not use.
