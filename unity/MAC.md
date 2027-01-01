@@ -92,7 +92,7 @@ A thread that asks for 512 KB gets that on iOS only: IL2CPP passes the size on t
 
 ## The files for scripts, and old apps
 
-Ten minutes in an editor, 2022.3 and 6000.3, with an empty project. No real Unity has seen this yet: a stand-in played all of it, and the code was compiled against the DLLs of 6000.0.
+Ten minutes in an editor, with an empty project. On 2027-01-01 a script played all ten steps in 6000.6 and 2022.3 without a window, and each came out as it stands here. **Nobody has looked at the windows yet:** the sign and the Inspector in step 3, the page of settings in 4, the click in 6, and the two questions for a folder.
 
 ```sh
 "$UNITY" -batchmode -quit -createProject ~/old-apps
@@ -110,8 +110,8 @@ CS
 ```
 
 1. Tick *One class for all guests*, *Apply*. *Tools > WebAssembly > Write Files For Guests*, and choose `Assets/Scripts`. **Look:** `game.d.ts`, `game.d.lua`, `game.pyi`, `tsconfig.json`, `apps.json` and `apps/0.1` (or the number of the project) are there without a click into Unity, and no `.kt`. The Console has two lines and no warning.
-2. Add `public void Gift(int count) => Gold += count;` and go back to Unity. **Look:** one line in the Console names the three files that changed. Compile once more without a change: no line.
-3. Write `Assets/Scripts/shop.ts`: `const n: number = 5` and below it `game.gift(n)`. **Look:** the file has the sign of a text, the Inspector shows JavaScript, and a field for a `TextAsset` takes it. With `enum Kind { sword }` in it the Console has an error with the line, and the import does not hang. Does another package in your projects also import `.ts`? Then Unity says that two importers want it: write down what it says.
+2. Add `public void Gift(int count) => Gold += count;` and go back to Unity. **Look:** one line in the Console names the four files that changed. Compile once more without a change: no line.
+3. Write `Assets/Scripts/shop.ts`: `const n: number = 5` and below it `game.gift(n)`. **Look:** the file has the sign of a text, the Inspector shows JavaScript, and a field for a `TextAsset` takes it. With `enum Kind { sword }` in it the Console has an error with the line, and the import does not hang. When another package also imports `.ts`, Unity says *Multiple scripted importers are targeting the extension 'ts' and have all been rejected*, and neither of the two works.
 4. *Project Settings > WebAssembly.* **Look:** the line *No app of this project is out yet. App 0.1 is still being made*, the button *App 0.1 is out* and two lists. Press the button: the Console says so, and `apps.json` has `"open": null`.
 5. Add `public void Fly() { }`. **Look:** a warning asks for a new number. Write `0.2` into *Project Settings > Player > Version*, and change a line of `Game.cs`, for Unity looks only after a compile. **Look:** `apps/0.2` is there, and `game.d.ts` has `fly?()` with *Not every app has it*.
 6. Write `Assets/Scripts/up.js.txt` with `game.fly()`. **Look:** a warning with the line, *app 0.1 does not have game.fly*. A click on it shows the file.
