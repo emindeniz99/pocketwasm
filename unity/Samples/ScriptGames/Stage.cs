@@ -49,9 +49,16 @@ namespace PocketWasm.Samples.Games
             Arrived.Clear();
         }
 
-        // The texts of the game that are saved on the device.
-        internal Func<string, string> Loads;
-        internal Action<string, string> Saves;
+        /// <summary>The texts that one game keeps on the device.</summary>
+        internal sealed class KeptTexts
+        {
+            public string Game = "";
+            public readonly Dictionary<string, string> Texts = new Dictionary<string, string>();
+            public bool HasChanged;
+        }
+
+        /// <summary>Those of the script that runs. ScriptGame brings them, and writes them to the device when they have changed.</summary>
+        internal KeptTexts Kept = new KeptTexts();
 
         /// <summary>Pitch, last pitch, seconds.</summary>
         internal Action<float, float, float, Tone> Plays;
@@ -399,13 +406,14 @@ namespace PocketWasm.Samples.Games
         {
             if (name.Length > 40 || text.Length > 10000)
                 throw new ArgumentException("a name of 40 letters and a text of 10000 are the most");
-            Saves?.Invoke(name, text);
+            Kept.Texts[name] = text;
+            Kept.HasChanged = true;
         }
 
         /// <summary>The text that was kept, or an empty one.</summary>
         public string Load(string name)
         {
-            return Loads?.Invoke(name) ?? "";
+            return Kept.Texts.TryGetValue(name, out string text) ? text : "";
         }
 
         // ---- the host's side

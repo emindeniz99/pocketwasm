@@ -599,10 +599,11 @@ static class Program
         Run("stage.remove(a); stage.move(a, 1, 1, 1); stage.flash(a); stage.label(a, 'x')");
         Is("one that is gone", Run("stage.place(a).length"), 0);
         Run("stage.save('best', '12')");
+        Frames(1);
         Is(
             "what is kept",
-            Run("stage.load('best') + stage.load('other')") + PlayerPrefs.All["script-games/a.js/best"],
-            "\"12\"12"
+            Run("stage.load('best') + stage.load('other')") + PlayerPrefs.All["script-games/a.js"],
+            "\"12\"{\"names\":[\"best\"],\"texts\":[\"12\"]}"
         );
         int before = Scene.Made.Count;
         for (int i = 0; i < 20; i++)
@@ -630,6 +631,56 @@ static class Program
             "text: argument 1 should be a text and is null"
         );
         Is("no such command", Do("jump").text, "no command jump");
+    }
+
+    // Each game has its own texts on the device, from its first line on, and a script that the game refuses has written nothing.
+    static void Keeps()
+    {
+        New(null);
+        const string first =
+            "function start() { n = Number(stage.load('best')) + 1; stage.save('best', String(n)) } let n; function read() { return stage.load('best') }";
+        bool play(string name, string code) => Do("script", name, code, true).ok;
+        Is("a game that keeps something in its start", play("first.js", first), true);
+        Is("has it then", Run("read()"), "\"1\"");
+        Is("and in its next start", play("first.js", first) + Run("read()"), "True\"2\"");
+        Is(
+            "another game does not see it",
+            play("second.js", first.Replace("String(n)", "'second ' + n")) + Run("read()"),
+            "True\"second 1\""
+        );
+        Frames(1);
+        Is("nor the first one that of the other", play("first.js", first) + Run("read()"), "True\"3\"");
+        // Refused: another game, and another version of the one that plays.
+        string wrong = "const was = stage.load('best'); stage.save('best', 'wrong'); function start() { null.x }";
+        foreach (string name in new[] { "second.js", "first.js" })
+        {
+            Is("a script with a mistake, " + name, play(name, wrong), false);
+            Frames(2);
+            Is("the one that plays has its text", Run("read()"), "\"3\"");
+        }
+        Is(
+            "the refused one left nothing",
+            play("second.js", first.Replace("Number(stage.load('best')) + 1", "stage.load('best')")) + Run("read()"),
+            "True\"second 1\""
+        );
+        Run("stage.save('best', '9')");
+        Frames(1);
+        PlayerPrefs.IsFull = true;
+        Said();
+        Run("stage.save('best', '8')");
+        Frames(1);
+        PlayerPrefs.IsFull = false;
+        Has("a device without room", Said(), "error: second.js: its texts are not kept: Could not store");
+        game = new GameObject().AddComponent<ScriptGames>(g =>
+        {
+            g.JavaScript = Engine("quickjs.wasm");
+            g.Games = new string[0];
+        });
+        Is(
+            "the app starts again",
+            play("second.js", first.Replace("String(n)", "'second ' + n")) + Run("read()"),
+            "True\"second 10\""
+        );
     }
 
     // The towers of docs and more: towers.js has to be winnable by a player who builds.
@@ -931,8 +982,8 @@ static class Program
         Has("the end", Seen(), "8 of 8 are right");
         Is(
             "the points are kept as the best",
-            Seen().Contains("Your best round") + PlayerPrefs.All["script-games/quiz.js/best"],
-            "True" + score
+            Seen().Contains("Your best round") + PlayerPrefs.All["script-games/quiz.js"],
+            "True{\"names\":[\"best\"],\"texts\":[\"" + score + "\"]}"
         );
         Tap(0, -51);
         Is("the next round goes on in the list", Run("[state.at, state.score, state.results.length]"), "[8,0,0]");
@@ -1208,6 +1259,7 @@ static class Program
                     Action test in new Action[]
                     {
                         Stages,
+                        Keeps,
                         Arena,
                         Steering,
                         Rates,

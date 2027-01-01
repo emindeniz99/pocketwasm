@@ -95,16 +95,18 @@ namespace PocketWasm.Samples.Games
             if (JavaScript == null || Lua == null)
                 Reset();
 #endif
-            stage = new Stage
-            {
-                Loads = key => PlayerPrefs.GetString(Key(key), ""),
-                Saves = (key, text) => PlayerPrefs.SetString(Key(key), text),
-            };
+            stage = new Stage();
             view = new StageView(stage);
             vSync = QualitySettings.vSyncCount;
             if (FrameRate > 0 || IsPhone)
                 SetRate(FrameRate);
-            game = new ScriptGame(stage, Engine) { MillionSteps = MillionSteps, Said = Say };
+            game = new ScriptGame(stage, Engine)
+            {
+                MillionSteps = MillionSteps,
+                Said = Say,
+                Loads = Loads,
+                Saves = Saves,
+            };
         }
 
         static bool IsPhone
@@ -129,9 +131,32 @@ namespace PocketWasm.Samples.Games
             Application.targetFrameRate = rate > 0 ? rate : -1;
         }
 
-        string Key(string key)
+        // What a game keeps is one text in PlayerPrefs, whatever names its script thinks of: a phone reads them all when the app starts.
+        [Serializable]
+        sealed class OnDevice
         {
-            return "script-games/" + game.Name + "/" + key;
+            public string[] names,
+                texts;
+        }
+
+        static Stage.KeptTexts Loads(string name)
+        {
+            var kept = new Stage.KeptTexts { Game = name };
+            string json = PlayerPrefs.GetString("script-games/" + name, "");
+            if (json.Length == 0)
+                return kept;
+            var all = JsonUtility.FromJson<OnDevice>(json);
+            for (int i = 0; i < all.names.Length; i++)
+                kept.Texts[all.names[i]] = all.texts[i];
+            return kept;
+        }
+
+        static void Saves(Stage.KeptTexts kept)
+        {
+            var all = new OnDevice { names = new string[kept.Texts.Count], texts = new string[kept.Texts.Count] };
+            kept.Texts.Keys.CopyTo(all.names, 0);
+            kept.Texts.Values.CopyTo(all.texts, 0);
+            PlayerPrefs.SetString("script-games/" + kept.Game, JsonUtility.ToJson(all));
         }
 
         // The engine for a language. It is read once, and it keeps the code that its first start made.
