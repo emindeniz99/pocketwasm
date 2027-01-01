@@ -72,7 +72,11 @@ namespace PocketWasm.Samples.Games
             camera.orthographicSize = 5;
             camera.clearFlags = CameraClearFlags.SolidColor;
             speaker = root.AddComponent<AudioSource>();
+#if UNITY_2022_3_OR_NEWER
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+#else
+            font = Resources.GetBuiltinResource<Font>("Arial.ttf"); // the same font, by its name in 2021.3
+#endif
             stage.Plays = Play;
             message = NewBody();
             speed = NewBody();

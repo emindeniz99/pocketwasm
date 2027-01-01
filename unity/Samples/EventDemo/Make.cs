@@ -68,7 +68,11 @@ namespace PocketWasm.Samples.Events
         public static Text Words(RectTransform at, int size, int color, bool hasShadow = false)
         {
             var t = at.gameObject.AddComponent<Text>();
+#if UNITY_2022_3_OR_NEWER
             t.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+#else
+            t.font = Resources.GetBuiltinResource<Font>("Arial.ttf"); // the same font, by its name in 2021.3
+#endif
             t.fontStyle = FontStyle.Bold;
             t.fontSize = t.resizeTextMaxSize = size;
             t.resizeTextMinSize = 12;

@@ -32,8 +32,10 @@ public static class TrialBuild
         PlayerSettings.SetApplicationIdentifier(named, Name);
         PlayerSettings.SetScriptingBackend(named, ScriptingImplementation.IL2CPP);
         PlayerSettings.SetManagedStrippingLevel(named, ManagedStrippingLevel.High);
-        // The server of the app has no TLS.
+#if UNITY_2022_3_OR_NEWER
+        // The server of the app has no TLS. 2021.3 never asks.
         PlayerSettings.insecureHttpOption = InsecureHttpOption.AlwaysAllowed;
+#endif
         const string scene = "Assets/Trial/Empty.unity";
         EditorSceneManager.SaveScene(
             EditorSceneManager.NewScene(NewSceneSetup.DefaultGameObjects, NewSceneMode.Single),
