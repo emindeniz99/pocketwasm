@@ -707,9 +707,11 @@ static class Program
         Is("a third kind", Call("open", 3, 4), -10022);
         Is("a version 5", Call("open", 1, 5), -10022);
         Is("a fourth way to close", Call("shutdown", s, 3), -10022);
-        Check("not connected", Call("receive", s, 0, 1, 0, 0) == -10057 && Call("ready", s, 2, 0) == -10057);
+        Is("not connected, for receive", Call("receive", s, 0, 1, 0, 0), -10057);
+        Is("not connected, for ready", Call("ready", s, 2, 0), -10057);
         Is("no addresses of a socket", Call("addresses", s, 0, 1), -10038);
-        Check("accept where nobody listens", Call("accept", s) < -10000);
+        int nobody = Call("accept", s);
+        Check("accept where nobody listens", nobody < -10000, nobody);
 
         // Any numbers: a number or a WasmTrap comes back, and nothing else, and soon.
         sockets.Hosts = new[] { "127.0.0.1" };

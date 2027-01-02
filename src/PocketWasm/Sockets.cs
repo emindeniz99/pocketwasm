@@ -37,10 +37,11 @@ namespace PocketWasm
             }
             object socket;
 
-            // IsStream: a connection of TCP, and not UDP or what listens. IsDeaf: the program reads no more.
+            // IsStream: a connection of TCP, and not UDP or what listens. IsDeaf: the program reads no more. IsMute: it sends no more.
             public bool IsStream,
                 IsConnecting,
-                IsDeaf;
+                IsDeaf,
+                IsMute;
 
             // Why a connection is over. The system says it once.
             public int Error;
@@ -160,6 +161,7 @@ namespace PocketWasm
                     s.Shutdown((SocketShutdown)c.Int(1));
                     // Systems do not agree what one reads then. Unity's library calls it an error.
                     one.IsDeaf |= c.Int(1) != 1;
+                    one.IsMute |= c.Int(1) != 0;
                     return 0;
                 case 6:
                     s?.Close();
@@ -259,6 +261,9 @@ namespace PocketWasm
             s.Blocking = false;
             if (isTcp)
                 s.NoDelay = true;
+            // Apple's systems send no packet larger than 9 KB before one asks for more room.
+            else if (s.SendBufferSize < 65536)
+                s.SendBufferSize = 65536;
             return s;
         }
 
@@ -384,6 +389,9 @@ namespace PocketWasm
                 SocketFlags.None,
                 out SocketError e
             );
+            // After a reset Apple's systems say to a send that it is shut down, as if the program had done that.
+            if (e == SocketError.Shutdown && !one.IsMute)
+                e = SocketError.ConnectionReset;
             return Came(one, sent, e);
         }
 
