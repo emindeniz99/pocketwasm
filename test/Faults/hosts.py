@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""hosts.py [-name TEXT]: plants the faults of faults-hosts.txt in copies of plugins/languages, plugins/extism, plugins/signatures, of http in plugins/components and of the component in unity/Components and looks whether their tests on .NET notice them. Ends with 1 when one gets through.
+"""hosts.py [-name TEXT]: plants the faults of faults-hosts.txt in copies of plugins/languages, plugins/extism, plugins/signatures, of http and sockets in plugins/components and of the component in unity/Components and looks whether their tests on .NET notice them. Ends with 1 when one gets through.
 
-Needs what test/Languages/run.sh, its parts hostile and libraries, test/Extism/run.sh, test/Signatures/run.sh, test/WasiHttp/run.sh and test/WasiMore/run.sh have built: run test/check.sh and test/Extism/run.sh first, and not at the same time, because they write these files anew. Half a minute. plant.py does the same for the core.
+Needs what test/Languages/run.sh, its parts hostile and libraries, test/Extism/run.sh, test/Signatures/run.sh, test/WasiHttp/run.sh, test/Sockets/run.sh, test/ComponentPrograms/run.sh and test/WasiMore/run.sh have built: run test/check.sh and test/Extism/run.sh first, and not at the same time, because they write these files anew. Half a minute. plant.py does the same for the core.
 """
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -33,6 +33,11 @@ def commands(kind, program, copy):
         return [[program, *signed]]
     if kind == "more":
         return [[program, *more]]
+    if kind == "sockets":
+        # Where the machine has no IPv6, version 4 stands for it. The official tests come last, for they take longest.
+        return [[project / "test/Sockets/six.sh", "dotnet", program, "door", sockets / "door.wasm"],
+                [project / "test/Sockets/six.sh", "dotnet", program, "run", project / "test/Sockets/programs/talks.txt", sockets / "talks.wasm", sockets / "wasi2.wasm", sockets / "wasi3.wasm", copy / "sockets3.wasm"],
+                [project / "test/Sockets/six.sh", "dotnet", copy / "official/programs.dll", programs[0], programs[1], copy / "wasi3.wasm", programs[3], copy / "files", "3-sockets-"]]
     if kind == "components":
         two, three, wanted = [copy / "wasi2http.wasm"], [http / "wasi2.wasm", http / "wasi3.wasm", copy / "http3.wasm"], project / "test/WasiHttp/programs/rust/asks.txt"
         return [[program, "rules"], *([program, "run", "fake", http / ("http-%s.wasm" % one), http / "nothing.txt", *three] for one in ("fields", "request", "response")),
@@ -73,15 +78,24 @@ def notice_unity(fault, folder):
         return "noticed"
 
 
+def kind_of(fault):
+    name, file, *_ = fault
+    if (file or name).startswith("unity"):
+        return "unity"
+    if name.startswith("sockets"):
+        return "sockets"
+    if file.endswith(("WasiKeyValue.cs", "WasiLogging.cs", "WasiConfig.cs")):
+        return "more"
+    return "components" if file == "PocketWasm/WasiHttp.cs" else file.split("/")[0] if file else name
+
+
 def notice(fault, folder):
     name, file, old, new = fault
-    if (file or name).startswith("unity"):
+    kind = kind_of(fault)
+    if kind == "unity":
         return notice_unity(fault, folder)
-    kind = "components" if file == "PocketWasm/WasiHttp.cs" else file.split("/")[0] if file else fault[0]
-    if file.endswith(("WasiKeyValue.cs", "WasiLogging.cs", "WasiConfig.cs")):
-        kind = "more"
     copy = Path(tempfile.mkdtemp(dir=folder))
-    for one in ["src", "plugins", "test/Languages", "test/Extism", "test/Signatures", "test/WasiHttp", "test/WasiMore", "test/Safety"]:
+    for one in ["src", "plugins", "test/Languages", "test/Extism", "test/Signatures", "test/WasiHttp", "test/WasiMore", "test/Safety", "test/Sockets", "test/ComponentPrograms", "test/Wasi"]:
         shutil.copytree(project / one, copy / one, ignore=shutil.ignore_patterns("obj", "bin"))
     if old:
         path = copy / "plugins" / file if (copy / "plugins" / file).exists() else copy / "src" / file
@@ -96,13 +110,19 @@ def notice(fault, folder):
             made = subprocess.run([copy / "plugins/components/build.sh", one, copy / (one + ".wasm")], capture_output=True, text=True)
             if made.returncode:
                 return "does not compile: " + made.stderr[:300]
-    test = {"languages": "Languages", "extism": "Extism", "signatures": "Signatures", "components": "WasiHttp", "more": "WasiMore"}[kind]
+    if kind == "sockets":
+        shutil.copy(sockets / "wasi3.wasm", copy)
+        for command in ([copy / "plugins/components/build.sh", "sockets3", copy / "sockets3.wasm"], ["dotnet", "build", copy / "test/ComponentPrograms", "-c", "Release", "-v", "q", "-nologo", "-o", copy / "official"]):
+            made = subprocess.run(command, capture_output=True, text=True)
+            if made.returncode:
+                return "does not compile: " + (made.stderr or made.stdout)[:300]
+    test = {"languages": "Languages", "extism": "Extism", "signatures": "Signatures", "components": "WasiHttp", "more": "WasiMore", "sockets": "Sockets"}[kind]
     made = subprocess.run(["dotnet", "build", copy / "test" / test, "-c", "Release", "-v", "q", "-nologo", "-o", copy / "bin"], capture_output=True, text=True)
     if made.returncode:
         return "does not compile: " + next((l for l in made.stdout.split("\n") if "error" in l), "")
     for one in commands(kind, copy / "bin" / (test.lower() + ".dll"), copy):
         try:
-            if subprocess.run(["dotnet", *one], capture_output=True, timeout=120).returncode:
+            if subprocess.run(one if kind == "sockets" else ["dotnet", *one], capture_output=True, timeout=120).returncode:
                 return "noticed"
         except subprocess.TimeoutExpired:
             return "noticed"
@@ -110,19 +130,28 @@ def notice(fault, folder):
 
 
 def main():
-    global extism, signed, http, more, unity
+    global extism, signed, http, more, unity, sockets, programs
     wanted = sys.argv[2] if sys.argv[1:2] == ["-name"] else ""
     folder = tempfile.mkdtemp(prefix="hosts.", dir=cache)
-    extism = subprocess.run([project / "test/Extism/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.split()
-    last = max(cache.glob("signatures.*/program"), key=lambda p: p.stat().st_mtime).parent
-    signed = [last / "one.public", last / "two.public", last / "two.wasm", *(last / (one + ".wasm") for one in ("ours", "again", "theirs", "split-signed", "both") if (last / (one + ".wasm")).exists())]
-    http = Path(subprocess.run([project / "test/WasiHttp/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.split()[-1])
-    more = subprocess.run([project / "test/WasiMore/run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.split()
     todo = [one for one in faults() if wanted in one[0]]
-    unity = unity_ready(folder)
+    kinds = {kind_of(one) for one in todo}
+    printed = lambda test: subprocess.run([project / "test" / test / "run.sh"], env={**os.environ, "FILL": "1"}, capture_output=True, text=True, check=True).stdout.split()
+    if "extism" in kinds:
+        extism = printed("Extism")
+    if "signatures" in kinds:
+        last = max(cache.glob("signatures.*/program"), key=lambda p: p.stat().st_mtime).parent
+        signed = [last / "one.public", last / "two.public", last / "two.wasm", *(last / (one + ".wasm") for one in ("ours", "again", "theirs", "split-signed", "both") if (last / (one + ".wasm")).exists())]
+    if "components" in kinds:
+        http = Path(printed("WasiHttp")[-1])
+    if "sockets" in kinds:
+        sockets, programs = Path(printed("Sockets")[-1]), [Path(one) for one in printed("ComponentPrograms")]
+    if "more" in kinds:
+        more = printed("WasiMore")
+    if "unity" in kinds:
+        unity = unity_ready(folder)
     with ThreadPoolExecutor(4) as pool:
         # Without a fault the tests have to pass, or what they notice says nothing.
-        clean = list(pool.map(lambda kind: (kind, notice((kind, "", "", ""), folder)), ["languages", "extism", "signatures", "components", "more", "unity"]))
+        clean = list(pool.map(lambda kind: (kind, notice((kind, "", "", ""), folder)), sorted(kinds)))
         said = list(pool.map(lambda one: (one[0], notice(one, folder)), todo))
     bad = [one for one in clean if one[1] != "nobody noticed"] + [one for one in said if one[1] != "noticed"]
     for name, what in bad:

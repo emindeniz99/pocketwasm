@@ -47,6 +47,14 @@ fn main() -> std::io::Result<()> {
     print!("{text}");
     println!("the guest: {}", from == guest.local_addr()?);
 
+    // Somebody waits for an answer, gives up and goes. The other side hears it, though nothing ever came.
+    let guest = TcpStream::connect(listens.local_addr()?)?;
+    let (mut host, _) = listens.accept()?;
+    guest.set_read_timeout(Some(Duration::from_millis(50)))?;
+    println!("gives up: {:?}", (&guest).read(&mut [0]).unwrap_err().kind());
+    drop(guest);
+    println!("and goes: {:?}", host.read(&mut [0])?);
+
     let packets = UdpSocket::bind("127.0.0.1:0")?;
     packets.send_to(b"a packet", udp)?;
     let mut b = [0; 2000];

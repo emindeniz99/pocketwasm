@@ -12,6 +12,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Threading;
 using PocketWasm;
+using Thread = System.Threading.Thread;
 #if WASM_CONVERTED
 using PocketWasm.Converted;
 #endif
@@ -231,10 +232,14 @@ static class Program
         return all.ToString();
     }
 
-    static void Start(byte[] file, Sockets with = null)
+    static void Start(byte[] file, Sockets with = null, long fuel = 100000000)
     {
         sockets = with ?? new Sockets();
-        door = new Instance(new Module(file), sockets.AddTo(new Imports()));
+        door = new Instance(
+            new Module(file),
+            sockets.AddTo(new Imports()),
+            new Store(new PocketWasm.Limits { Fuel = fuel })
+        );
     }
 
     static void Streams(Server server, bool isSix)
@@ -536,6 +541,15 @@ static class Program
         sockets.Clear();
         Is("connections that nobody closed", Until(() => server.Ended - ended == 5 ? 5 : -1), 5);
         Traps("and their numbers are gone", "no socket has this number", () => Call("receive", 1, 0, 1, 0, 0));
+
+        // A call costs more than its few instructions, and bytes cost for each.
+        Start(file, null, 900);
+        Traps("a call without fuel", "out of fuel", () => Call("open", 2, 4));
+        Start(file, null, 9000);
+        int u = Call("open", 2, 4);
+        Is("a small packet", Call("send", u, Out, 10, 0, Put(0, Here(server.Udp))), 10);
+        Traps("a large one without fuel for it", "out of fuel", () => Call("send", u, Out, 60000, 0, 6));
+        sockets.Clear();
 
         // Nobody can take a question back, so one that the program gave up counts until its answer is there.
         Start(file, new Sockets { MaxSockets = 1 });

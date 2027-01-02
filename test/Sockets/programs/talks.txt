@@ -9,5 +9,7 @@ nobody listens: ConnectionRefused
 no such name: true
 welcome
 the guest: true
+gives up: TimedOut
+and goes: 0
 a packet from there: true
 1400
