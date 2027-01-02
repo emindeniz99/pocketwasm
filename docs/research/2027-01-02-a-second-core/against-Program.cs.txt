@@ -1,0 +1,145 @@
+// Small tries for the paper against threads. Nothing here is a part of the product. .NET 10 on x64; a phone would say other numbers.
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using PocketWasm;
+
+static class Program
+{
+    static string modules;
+
+    static byte[] File_(string name) { return File.ReadAllBytes(Path.Combine(modules, name + ".wasm")); }
+
+    // The same loop as work.wasm, as the game's own C#.
+    static long Native(long n, Func<int, int> gold)
+    {
+        long s = 0;
+        for (long i = 0; i < n; i++)
+        {
+            s += i;
+            if ((i & 16777215) == 0)
+                s += (uint)gold((int)(i >> 20));
+        }
+        return s;
+    }
+
+    static int Main(string[] a)
+    {
+        modules = a[0];
+        const long rounds = 125_000_000;
+        var unlimited = new Limits { Fuel = long.MaxValue };
+
+        // A. In the plugin, and as C# of the game.
+        var imports = new Imports().Add("game", "gold", "i:i", c => c.Int(0) + 1);
+        var work = new Instance(new Module(File_("work")), imports, new Store(unlimited));
+        work.Call("work", 1_000_000);
+        var watch = Stopwatch.StartNew();
+        long sum = work.Call("work", rounds);
+        double whole = watch.Elapsed.TotalMilliseconds;
+        Native(1_000_000, x => x + 1);
+        watch.Restart();
+        long same = Native(rounds, x => x + 1);
+        double native = watch.Elapsed.TotalMilliseconds;
+        Console.WriteLine("A. 500 million steps in the plugin, in one go: " + whole.ToString("0") + " ms. The same loop as C# of the game: " + native.ToString("0") + " ms, " + (whole / native).ToString("0") + " times faster, result " + (same == sum ? "the same" : "ANOTHER"));
+
+        // B. Begin with more of each frame. A frame of 60 a second has 16.7 ms.
+        foreach (double ms in new double[] { 2, 4, 8, 12 })
+        {
+            Execution x = work.Begin("work", rounds);
+            int frames = 0;
+            watch.Restart();
+            double spent = 0;
+            while (true)
+            {
+                frames++;
+                var one = Stopwatch.StartNew();
+                bool done = x.RunFor(ms);
+                spent += one.Elapsed.TotalMilliseconds;
+                if (done)
+                    break;
+            }
+            Console.WriteLine("B. Begin with " + ms + " ms of each frame: " + frames + " frames, " + (frames / 60.0).ToString("0.0") + " s at 60 a second, " + (frames / 30.0).ToString("0.0") + " s at 30. The plugin had " + spent.ToString("0") + " ms, result " + (x.Result == sum ? "the same" : "ANOTHER"));
+        }
+
+        // C. A plugin that asks the game often, such as for each square of a map.
+        foreach (int asks in new[] { 300, 100_000 })
+        {
+            int[] map = new int[1 << 17];
+            for (int i = 0; i < map.Length; i++)
+                map[i] = i & 3;
+            var here = new Imports().Add("game", "wall", "i:i", c => map[c.Int(0) & 131071]);
+            var chatty = new Instance(new Module(File_("chatty")), here, new Store(unlimited));
+            chatty.Call("walk", 1000);
+            watch.Restart();
+            long want = chatty.Call("walk", asks);
+            double onMain = watch.Elapsed.TotalMilliseconds;
+            Console.WriteLine("C. " + asks + " questions to the game, on the thread of the game: " + onMain.ToString("0.000") + " ms, " + (onMain * 1e6 / asks).ToString("0") + " ns each");
+            if (asks > 1000)
+            {
+                Console.WriteLine("   on another thread each answer waits for the next frame: " + asks + " frames, " + (asks / 60.0 / 60).ToString("0") + " minutes at 60 a second (calculated from the run with 300)");
+                continue;
+            }
+            // The same on another thread: the game answers in its next frame, for Unity may only be asked there.
+            var forMain = new ConcurrentQueue<Action>();
+            int main = Environment.CurrentManagedThreadId, hops = 0;
+            var there = new Imports().Add("game", "wall", "i:i", c =>
+            {
+                Pending later = c.Later();
+                int at = c.Int(0);
+                forMain.Enqueue(() => { if (Environment.CurrentManagedThreadId != main) throw new Exception("wrong thread"); hops++; later.Done(map[at & 131071]); });
+                return 0;
+            });
+            var instance = new Instance(new Module(File_("chatty")), there, new Store(unlimited));
+            Execution other = instance.Begin("walk", asks);
+            bool ended = false;
+            var thread = new Thread(() =>
+            {
+                while (!other.Run(1_000_000))
+                    if (other.IsWaiting)
+                        Thread.Sleep(0);
+                ended = true;
+            });
+            watch.Restart();
+            thread.Start();
+            int frames = 0;
+            while (!ended)
+            {
+                while (forMain.TryDequeue(out Action act))
+                    act();
+                Thread.Sleep(16);
+                frames++;
+            }
+            thread.Join();
+            Console.WriteLine("   on another thread, the game answers in its next frame: " + watch.Elapsed.TotalMilliseconds.ToString("0") + " ms, " + frames + " frames, " + hops + " answers, " + (watch.Elapsed.TotalMilliseconds / onMain).ToString("0") + " times slower, result " + (other.Result == want ? "the same" : "ANOTHER"));
+        }
+
+        // D. A plugin of 2029 that asks an app of today for a worker.
+        var app = new Services().AddTo(new Imports());
+        var asksFirst = new Instance(new Module(File_("asks")), app, new Store());
+        Console.WriteLine("D. app.HAS-worker in an engine of today: " + asksFirst.Call("has") + " (0: not here). app.worker(0, 0): " + (int)asksFirst.Call("try"));
+        try
+        {
+            var blind = new Instance(new Module(File_("blind")), new Services().AddTo(new Imports()), new Store());
+            Console.WriteLine("   a plugin that imports app.worker and never asks: it starts, and app.worker(0, 0) gives " + (int)blind.Call("try"));
+        }
+        catch (Exception e) { Console.WriteLine("   a plugin that imports app.worker and never asks: " + e.GetType().Name + ": " + e.Message); }
+        Console.WriteLine("   Module.Parts: " + Module.Parts);
+
+        // E. What a second instance of one plugin costs in memory, when each has written 16 MB.
+        long before = GC.GetTotalMemory(true);
+        var big = new Module(Wat16());
+        var first = new Instance(big, null, new Store());
+        first.Call("fill");
+        long one_ = GC.GetTotalMemory(true);
+        var second = new Instance(big, null, new Store());
+        second.Call("fill");
+        long two = GC.GetTotalMemory(true);
+        Console.WriteLine("E. one instance that wrote 16 MB: " + ((one_ - before) / 1048576.0).ToString("0.0") + " MB of C#. A second one of the same module: " + ((two - one_) / 1048576.0).ToString("0.0") + " MB more");
+        GC.KeepAlive(first); GC.KeepAlive(second);
+        return 0;
+    }
+
+    static byte[] Wat16() { return File_("fill"); }
+}

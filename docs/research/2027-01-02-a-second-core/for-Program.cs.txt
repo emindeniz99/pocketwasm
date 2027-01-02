@@ -1,0 +1,179 @@
+// What a plugin that computes gets today, and what a second core would give. The core alone, .NET, no Unity and no phone.
+using System;
+using System.Collections.Concurrent;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using PocketWasm;
+
+static class Program
+{
+    static string modules;
+
+    static Module Read(string name) => new Module(File.ReadAllBytes(Path.Combine(modules, name + ".wasm")));
+
+    static Instance Make(Module module) => new Instance(module, new Imports(), new Store(new Limits { Fuel = long.MaxValue, Bytes = 1L << 31 }));
+
+    static double Ms(Stopwatch w) => w.Elapsed.TotalMilliseconds;
+
+    // The game's own work of a frame: always the same arithmetic, so its time shows what the plugin beside it costs.
+    static double GameFrame()
+    {
+        var w = Stopwatch.StartNew();
+        double x = 1;
+        for (int i = 0; i < 1_500_000; i++)
+            x = x * 1.0000001 + Math.Sqrt(i);
+        if (x < 0)
+            Console.WriteLine();
+        return Ms(w);
+    }
+
+    static (double median, double worst) Frames(Func<bool> goOn)
+    {
+        var times = new System.Collections.Generic.List<double>();
+        while (goOn() || times.Count < 60)
+        {
+            var frame = Stopwatch.StartNew();
+            times.Add(GameFrame());
+            double left = 16.67 - Ms(frame);
+            if (left > 1)
+                Thread.Sleep((int)left);
+            if (times.Count > 5000)
+                break;
+        }
+        times.Sort();
+        return (times[times.Count / 2], times[times.Count - 1]);
+    }
+
+    static void Work(string name, string what, long argument)
+    {
+        Module module = Read(name);
+        // In one go.
+        double whole = double.MaxValue;
+        long result = 0, steps = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            Execution x = Make(module).Begin("work", argument);
+            var w = Stopwatch.StartNew();
+            while (!x.Run(long.MaxValue / 4)) { }
+            whole = Math.Min(whole, Ms(w));
+            result = x.Result;
+            steps = x.Steps;
+        }
+        // In slices of 2 ms, one for each frame.
+        Execution sliced = Make(module).Begin("work", argument);
+        int frames = 1;
+        var inSlices = Stopwatch.StartNew();
+        while (!sliced.RunFor(2))
+            frames++;
+        double used = Ms(inSlices);
+        // On another thread, while the game plays its frames.
+        (double quiet, double quietWorst) = Frames(() => false);
+        Execution other = Make(module).Begin("work", argument);
+        bool ended = false;
+        double beside = 0;
+        var thread = new Thread(() =>
+        {
+            var w = Stopwatch.StartNew();
+            while (!other.Run(1_000_000)) { }
+            beside = Ms(w);
+            ended = true;
+        });
+        thread.Start();
+        (double busy, double busyWorst) = Frames(() => !ended);
+        thread.Join();
+        bool same = sliced.Result == result && other.Result == result;
+        Console.WriteLine(name + ": " + what);
+        Console.WriteLine("  steps: " + (steps / 1e6).ToString("0") + " million" + (same ? "" : "  WRONG RESULT"));
+        Console.WriteLine("  in one go, the game stands still: " + whole.ToString("0") + " ms");
+        Console.WriteLine("  slices of 2 ms: " + frames + " frames, " + (frames / 60.0).ToString("0.0") + " s at 60 frames a second, " + (frames / 30.0).ToString("0.0") + " s at 30 (the slices themselves: " + used.ToString("0") + " ms)");
+        Console.WriteLine("  on another thread: " + beside.ToString("0") + " ms. A frame of the game, median and worst: " + quiet.ToString("0.00") + " and " + quietWorst.ToString("0.00") + " ms alone, " + busy.ToString("0.00") + " and " + busyWorst.ToString("0.00") + " ms beside it");
+    }
+
+    // Design b: workers with a memory each, messages by copy. The seven first moves of the AI, dealt to n workers.
+    static void Workers(int depth)
+    {
+        Module module = Read("ai");
+        Console.WriteLine("workers: the AI's seven first moves, " + depth + " moves ahead, a worker with its own store and memory for each thread");
+        long[] alone = null;
+        for (int n = 1; n <= 3; n++)
+        {
+            var columns = new ConcurrentQueue<int>(new[] { 0, 1, 2, 3, 4, 5, 6 });
+            var values = new long[7];
+            var threads = new Thread[n];
+            var w = Stopwatch.StartNew();
+            for (int t = 0; t < n; t++)
+            {
+                threads[t] = new Thread(() =>
+                {
+                    Instance worker = Make(module); // a memory of its own
+                    while (columns.TryDequeue(out int c))
+                        values[c] = worker.Call("part", c, depth);
+                });
+                threads[t].Start();
+            }
+            foreach (Thread t in threads)
+                t.Join();
+            double ms = Ms(w);
+            if (alone == null)
+                alone = (long[])values.Clone();
+            bool same = true;
+            for (int c = 0; c < 7; c++)
+                same &= values[c] == alone[c];
+            Console.WriteLine("  " + n + " worker" + (n > 1 ? "s" : "") + ": " + ms.ToString("0") + " ms" + (same ? "" : "  WRONG RESULT"));
+        }
+        var start = Stopwatch.StartNew();
+        for (int i = 0; i < 100; i++)
+            Make(module);
+        Console.WriteLine("  a new worker of a module that is read already (3.8 KB, 128 KB of memory): " + (Ms(start) * 10).ToString("0") + " microseconds");
+    }
+
+    // Design c: a copy of a running plugin with its memory, by the saved state that the core has.
+    static void Fork()
+    {
+        Console.WriteLine("fork: Save and FromState of a plugin whose memory is written full");
+        Module big = Read("big");
+        foreach (int mb in new[] { 1, 4, 16, 64 })
+        {
+            Instance one = Make(big);
+            one.Call("fill", mb << 20);
+            double save = double.MaxValue, restore = double.MaxValue;
+            byte[] state = null;
+            Instance copy = null;
+            for (int i = 0; i < 3; i++)
+            {
+                var w = Stopwatch.StartNew();
+                state = one.Save();
+                save = Math.Min(save, Ms(w));
+                w.Restart();
+                copy = Instance.FromState(state, big, new Imports(), new Store(new Limits { Fuel = long.MaxValue, Bytes = 1L << 31 }));
+                restore = Math.Min(restore, Ms(w));
+            }
+            copy.Call("poke", 1000, 7);
+            bool apart = one.Call("peek", 1000) != 7 && copy.Call("peek", 1000) == 7 && copy.Call("peek", 2000) == one.Call("peek", 2000);
+            Console.WriteLine("  " + mb + " MB: save " + save.ToString("0.0") + " ms, a copy from it " + restore.ToString("0.0") + " ms, the state has " + (state.Length / 1048576.0).ToString("0.0") + " MB" + (apart ? ", the copy changes alone" : "  WRONG"));
+        }
+        Module ai = Read("ai");
+        Instance game = Make(ai);
+        game.Call("part", 3, 4);
+        var all = Stopwatch.StartNew();
+        for (int i = 0; i < 200; i++)
+            Instance.FromState(game.Save(), ai, new Imports(), new Store(new Limits { Fuel = long.MaxValue }));
+        Console.WriteLine("  the AI in the middle of a game (128 KB of memory): a fork takes " + (Ms(all) * 5).ToString("0") + " microseconds");
+    }
+
+    static void Main(string[] args)
+    {
+        modules = args[0];
+        Console.WriteLine(".NET " + Environment.Version + ", " + Environment.ProcessorCount + " cores, " + System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture);
+        // Once without a word, so that .NET has made its machine code.
+        Make(Read("path")).Call("work", 3);
+        for (int i = 0; i < 50; i++)
+            GameFrame();
+        Work("path", args[1] + " flow fields over a map of 256 x 256 (a tower defence after each wall)", long.Parse(args[1]));
+        Work("ai", "the next move in Connect Four, " + args[2] + " moves ahead", long.Parse(args[2]));
+        Work("level", args[3] + " caves of 384 x 384, 12 rounds and the largest region", long.Parse(args[3]));
+        Workers(int.Parse(args[2]));
+        Fork();
+    }
+}

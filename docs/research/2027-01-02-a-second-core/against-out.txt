@@ -1,0 +1,13 @@
+A. 500 million steps in the plugin, in one go: 1382 ms. The same loop as C# of the game: 136 ms, 10 times faster, result the same
+B. Begin with 2 ms of each frame: 696 frames, 11.6 s at 60 a second, 23.2 s at 30. The plugin had 1438 ms, result the same
+B. Begin with 4 ms of each frame: 344 frames, 5.7 s at 60 a second, 11.5 s at 30. The plugin had 1383 ms, result the same
+B. Begin with 8 ms of each frame: 172 frames, 2.9 s at 60 a second, 5.7 s at 30. The plugin had 1378 ms, result the same
+B. Begin with 12 ms of each frame: 117 frames, 2.0 s at 60 a second, 3.9 s at 30. The plugin had 1396 ms, result the same
+C. 300 questions to the game, on the thread of the game: 0.010 ms, 34 ns each
+   on another thread, the game answers in its next frame: 4840 ms, 299 frames, 300 answers, 469950 times slower, result the same
+C. 100000 questions to the game, on the thread of the game: 4.999 ms, 50 ns each
+   on another thread each answer waits for the next frame: 100000 frames, 28 minutes at 60 a second (calculated from the run with 300)
+D. app.HAS-worker in an engine of today: 0 (0: not here). app.worker(0, 0): -52
+   a plugin that imports app.worker and never asks: it starts, and app.worker(0, 0) gives -52
+   Module.Parts: 0.1.0 simd relaxed-simd exceptions tail-calls function-references gc memories lower pause stacks-1 join app files http wasi_snapshot_preview1
+E. one instance that wrote 16 MB: 16.1 MB of C#. A second one of the same module: 16.1 MB more

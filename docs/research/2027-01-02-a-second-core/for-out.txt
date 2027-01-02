@@ -1,0 +1,27 @@
+.NET 10.0.16, 4 cores, X64
+path: 40 flow fields over a map of 256 x 256 (a tower defence after each wall)
+  steps: 78 million
+  in one go, the game stands still: 253 ms
+  slices of 2 ms: 125 frames, 2.1 s at 60 frames a second, 4.2 s at 30 (the slices themselves: 253 ms)
+  on another thread: 250 ms. A frame of the game, median and worst: 6.44 and 7.15 ms alone, 6.45 and 6.76 ms beside it
+ai: the next move in Connect Four, 8 moves ahead
+  steps: 166 million
+  in one go, the game stands still: 410 ms
+  slices of 2 ms: 204 frames, 3.4 s at 60 frames a second, 6.8 s at 30 (the slices themselves: 411 ms)
+  on another thread: 412 ms. A frame of the game, median and worst: 6.51 and 7.18 ms alone, 6.46 and 7.11 ms beside it
+level: 4 caves of 384 x 384, 12 rounds and the largest region
+  steps: 468 million
+  in one go, the game stands still: 995 ms
+  slices of 2 ms: 498 frames, 8.3 s at 60 frames a second, 16.6 s at 30 (the slices themselves: 1005 ms)
+  on another thread: 1150 ms. A frame of the game, median and worst: 6.45 and 6.80 ms alone, 6.49 and 6.87 ms beside it
+workers: the AI's seven first moves, 8 moves ahead, a worker with its own store and memory for each thread
+  1 worker: 414 ms
+  2 workers: 232 ms
+  3 workers: 152 ms
+  a new worker of a module that is read already (3.8 KB, 128 KB of memory): 54 microseconds
+fork: Save and FromState of a plugin whose memory is written full
+  1 MB: save 2.4 ms, a copy from it 0.4 ms, the state has 1.0 MB, the copy changes alone
+  4 MB: save 9.7 ms, a copy from it 0.6 ms, the state has 4.0 MB, the copy changes alone
+  16 MB: save 38.4 ms, a copy from it 7.5 ms, the state has 16.0 MB, the copy changes alone
+  64 MB: save 152.3 ms, a copy from it 12.9 ms, the state has 64.0 MB, the copy changes alone
+  the AI in the middle of a game (128 KB of memory): a fork takes 138 microseconds

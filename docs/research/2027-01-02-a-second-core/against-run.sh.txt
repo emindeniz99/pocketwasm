@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# run.sh: the small tries of threads-against.md. REPO is a clone of pocketwasm, which stays as it is: its core is copied. Needs the SDK of .NET 10 and wasm-tools. A minute.
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"; repo="${REPO:?a clone of pocketwasm}"; out="${OUT:-$(mktemp -d)}"
+mkdir -p "$out/core" "$out/modules" "$out/try"
+cp "$repo"/src/PocketWasm/*.cs "$repo/src/PocketWasm/PocketWasm.csproj" "$out/core/"
+cp "$here/Program.cs.txt" "$out/try/Program.cs"; cp "$here/try.csproj.txt" "$out/try/try.csproj"
+m() { wasm-tools parse -o "$out/modules/$1.wasm" -; }
+# Work without an end in sight, which asks the game something now and then: the module of the fifth look.
+m work <<'M'
+(module (import "game" "gold" (func $gold (param i32) (result i32)))
+  (func (export "work") (param $n i64) (result i64) (local $i i64) (local $s i64)
+    (loop $more
+      (local.set $s (i64.add (local.get $s) (local.get $i)))
+      (if (i64.eqz (i64.and (local.get $i) (i64.const 16777215))) (then (local.set $s (i64.add (local.get $s) (i64.extend_i32_u (call $gold (i32.wrap_i64 (i64.shr_u (local.get $i) (i64.const 20)))))))))
+      (br_if $more (i64.lt_u (local.tee $i (i64.add (local.get $i) (i64.const 1))) (local.get $n))))
+    (local.get $s)))
+M
+# A plugin that asks the game at each step, such as for each square of a map.
+m chatty <<'M'
+(module (import "game" "wall" (func $wall (param i32) (result i32)))
+  (func (export "walk") (param $n i32) (result i32) (local $i i32) (local $s i32)
+    (loop $more
+      (local.set $s (i32.add (local.get $s) (call $wall (local.get $i))))
+      (br_if $more (i32.lt_u (local.tee $i (i32.add (local.get $i) (i32.const 1))) (local.get $n))))
+    (local.get $s)))
+M
+# A plugin of a later year that asks for a worker first, and one that does not ask.
+m asks <<'M'
+(module (import "app" "HAS-worker" (func $has (result i32))) (import "app" "worker" (func $worker (param i32 i32) (result i32)))
+  (func (export "has") (result i32) (call $has))
+  (func (export "try") (result i32) (call $worker (i32.const 0) (i32.const 0))))
+M
+m blind <<'M'
+(module (import "app" "worker" (func $worker (param i32 i32) (result i32)))
+  (func (export "try") (result i32) (call $worker (i32.const 0) (i32.const 0))))
+M
+m fill <<'M'
+(module (memory 256)
+  (func (export "fill") (memory.fill (i32.const 0) (i32.const 7) (i32.const 16777216))))
+M
+dotnet build "$out/try" -c Release -v q -nologo -clp:NoSummary -o "$out/bin" > "$out/build.txt" || { grep -m 10 error "$out/build.txt" | sort -u >&2; exit 1; }
+dotnet "$out/bin/try.dll" "$out/modules"
