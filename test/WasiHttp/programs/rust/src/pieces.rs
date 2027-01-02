@@ -11,13 +11,13 @@ async fn open(client: &Client, url: &str) -> Result<(u16, Body), Error> {
     Ok((answer.status().as_u16(), answer.into_body().into_boxed_body()))
 }
 
-// The next piece, which is a line here.
+// The next piece, which is a line here. A space alone is none: Unity tells of the headers only with a byte behind them.
 async fn next(body: &mut Body) -> String {
     loop {
         match body.frame().await {
             Some(Ok(frame)) => match frame.data_ref() {
-                Some(bytes) => return String::from_utf8_lossy(bytes).trim().replace('\n', " "),
-                None => continue,
+                Some(bytes) if !bytes.trim_ascii().is_empty() => return String::from_utf8_lossy(bytes).trim().replace('\n', " "),
+                _ => continue,
             },
             Some(Err(e)) => return format!("error {}", if format!("{e:?}").contains("Terminated") || format!("{e:?}").contains("error 08") { "terminated" } else if format!("{e:?}").contains("ReadTimeout") || format!("{e:?}").contains("error 10") { "no byte" } else { "?" }),
             None => return "end".into(),
@@ -41,7 +41,7 @@ fn blocking(home: &str) -> String {
         (stream, body)
     };
     let (stream, _body) = ask("/tardy");
-    let early = stream.read(100).unwrap().len();
+    let early = stream.read(100).unwrap().trim_ascii().len();
     let one = stream.blocking_read(100).unwrap();
     let two = stream.blocking_skip(100).unwrap();
     let three = stream.blocking_read(2).unwrap().len() + stream.blocking_read(100).unwrap().len();
