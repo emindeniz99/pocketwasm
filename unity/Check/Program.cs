@@ -1924,6 +1924,34 @@ static class Program
                     + "; ; "
             );
         }
+        // Nothing in the first frame, and then the head and its body at once.
+        UnityWebRequest.Live = new Queue<byte[]>();
+        UnityWebRequest.IsSilent = true;
+        string atOnce = "";
+        net.Send(
+            new WasiRequest
+            {
+                Method = "GET",
+                Url = "https://api.example.com/gold",
+                Headers = new string[0],
+                MaxBytes = 100,
+                Seconds = 5,
+                Part = x =>
+                {
+                    atOnce += x.Status + ":" + x.Body.Length + " ";
+                    return true;
+                },
+            },
+            x => atOnce += x.Error
+        );
+        Frames(2);
+        atOnce += "| ";
+        UnityWebRequest.IsSilent = false;
+        UnityWebRequest.Live.Enqueue(new byte[3]);
+        Frames(1);
+        UnityWebRequest.Live = null;
+        Frames(1);
+        Is("the head and the body in one frame", atOnce, "| 200:0 0:3 None");
         UnityWebRequest.Headers.Clear();
         net.Http.Refused("this");
         Is("what the rules refuse", Lines(), "Warning: a plugin may not send this: this");
