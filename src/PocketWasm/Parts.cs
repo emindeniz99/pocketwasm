@@ -50,6 +50,9 @@ namespace PocketWasm
 #if !WASM_NO_STACKS
                     + " stacks-1"
 #endif
+#if !WASM_NO_JOIN
+                    + " join"
+#endif
 #if !WASM_NO_SERVICES
                     + " app"
 #endif

@@ -111,6 +111,13 @@ namespace PocketWasm
         )]
         public int LinesPerFrame = 100;
 
+#if !WASM_NO_JOIN
+        [Tooltip(
+            "Whether the module may make WebAssembly while it runs and join it to itself, such as a language that translates its programs on the phone. What it makes is checked as any other module, can use what this one can, and counts against the same memory and steps. Set it before the first start"
+        )]
+        public bool Joins = true;
+#endif
+
         readonly Limits limits = new Limits();
         readonly long[] seconds = new long[1],
             nothing = new long[0];
@@ -1218,6 +1225,11 @@ namespace PocketWasm
 #if !WASM_NO_STACKS
             // For a plugin that brings tasks. A game that is out cannot be told later that a module wants them.
             new Stacks(store).AddTo(Imports);
+#endif
+#if !WASM_NO_JOIN
+            // For a language of a later day that translates its programs on the phone. A new one for each store: it forgets what the last one joined.
+            if (Joins)
+                new Joiner { Imports = Imports }.AddTo(Imports);
 #endif
 #if !WASM_NO_LOWERED && !WASM_NO_PIECES
             Lowered.AddTo(Imports);

@@ -188,6 +188,7 @@ static class Program
                 Happens,
                 Parts,
                 Translated,
+                Joins,
                 Later,
                 Continues,
                 Anew,
@@ -2192,6 +2193,171 @@ static class Program
     }
 
     // A game loads a module again.
+    // A module that makes code while it runs, in a game without a line of C# for it.
+    static void Joins()
+    {
+        WasmBehaviour make(string frame = "", string start = "")
+        {
+            WasmBehaviour one = Make("joins1", frame, start);
+            one.Imports.Add("game", "ask", ":i", c => 41);
+            return one;
+        }
+        WasmBehaviour b = make();
+        Frames(1);
+#if WASM_NO_JOIN
+        Is("without the part a module hears that", b.Call("has") + " " + (int)b.Call("plus") + Lines(), "0 -52");
+#else
+        Is("a module that joins one", b.Call("has") + " " + b.Call("plus") + " " + b.Call("call", 3, 10), "1 1 15");
+        Is("and what it joined uses the functions of the game", b.Call("asks") + " " + b.Call("call", 4, 0), "2 42");
+        Is("and lets go", b.Call("leave", 1) + Ends(() => b.Call("call", 3, 10)) + b.Call("call", 4, 0), "0Trap42");
+        b = make();
+        b.Joins = false;
+        Frames(1);
+        Is("the switch of the component", b.Call("has") + " " + (int)b.Call("plus") + Lines(), "0 -52");
+
+        // In each frame, for an hour at 60: nothing stays.
+        b = make("frame");
+        Scene.Frame();
+        Frames(10);
+        long sum = b.Call("sum"),
+            used = b.Instance.Store.BytesUsed;
+        const int hour = 216000;
+        for (int i = 0; i < hour; i++)
+            Scene.Frame();
+        Is(
+            "a module that joins in each frame for an hour",
+            (b.Instance.Store.BytesUsed - used) + " " + (b.Call("sum") - sum) + b.Error,
+            "0 " + hour * 5
+        );
+
+        // A second load begins anew, also in the middle of a function that was joined.
+        int asked = 0;
+        b = make("", "prepare");
+        b.Imports.Add("game", "ask", ":i", c =>
+        {
+            if (++asked == 1)
+                b.Load();
+            return 41;
+        });
+        Frames(1);
+        b.Call("asks");
+        Instance before = b.Instance;
+        Is("a joined function in which the game loads another module", b.Call("call", 4, 0), 42);
+        Frames(1);
+        Is(
+            "that one begins anew",
+            (b.Instance != before) + " " + b.Call("asks") + " " + b.Call("call", 4, 0) + b.Error,
+            "True 2 42"
+        );
+
+#if !WASM_NO_PAUSE
+        // One that waits for the game in a joined function while the function for each frame joins others, and lets go of it.
+        b = make("frame");
+        Pending answer = null;
+        b.Imports.Add("game", "ask", ":i", c =>
+        {
+            answer = c.Later();
+            return 0;
+        });
+        Frames(1);
+        long id = b.Call("asks");
+        string got = "";
+        b.Begin("call", (call, error) => got += error == null ? call.Result + "" : error.Message, 4, 0);
+        Frames(3);
+        Is("a joined function that waits stays", b.Call("leave", id), 1);
+        sum = b.Call("sum");
+        Frames(50);
+        answer.Done(41);
+        Frames(2);
+        Is(
+            "and goes on with its own code",
+            got + " " + (b.Call("sum") - sum) + " " + b.Call("leave", 0) + b.Error,
+            "42 260 0"
+        );
+        // The same, and its component goes: nobody goes on.
+        foreach (bool isLoaded in new[] { true, false })
+        {
+            b.Call("asks");
+            got = "";
+            b.Begin("call", (call, error) => got += error == null ? call.Result + "" : error.Message, 4, 0);
+            Frames(2);
+            Pending old = answer;
+            if (isLoaded)
+                Loads(b);
+            else
+                UnityEngine.Object.Destroy(b.gameObject);
+            Frames(2);
+            string late = "";
+            try
+            {
+                old.Done(41);
+            }
+            catch (Exception e)
+            {
+                late = e.GetType().Name;
+            }
+            Is(
+                "a module that ends while a joined function waits, " + isLoaded,
+                got + " " + late,
+                "joins1 " + (isLoaded ? "is loaded anew" : "is gone") + " " + late
+            );
+        }
+#endif
+
+#if !WASM_NO_SNAPSHOTS && !WASM_NO_SAVED_START
+        // The first start joined something, and a state has none of it: so each start is a first one, and says why.
+        for (int i = 0; i < 2; i++)
+        {
+            b = make();
+            var s = b.gameObject.AddComponent<WasmSavedStart>();
+            s.Functions = new[] { "prepare" };
+            Frames(1);
+            Is(
+                "a saved start of a module that joined something, " + i,
+                s.WasRestored + " " + b.Call("call", 3, 10) + Lines(),
+                "False 15Warning: WebAssembly: joins1: could not save its start, so the next one takes as long: the module joined others to itself, and a state has only its own things. It has to let them go first"
+            );
+        }
+#endif
+#if !WASM_NO_URL && !WASM_NO_LOADER
+        // A new version joins in its first frame and ends, so the one before starts in its place, with nothing of it.
+        const string url = "https://example.com/joins.wasm";
+        foreach (int version in new[] { 1, 2 })
+        {
+            UnityWebRequest.Server[url] = File.ReadAllBytes(Path.Combine(modules, "joins" + version + ".wasm"));
+            Scene.Clear();
+            Lines();
+            b = From(WasmSource.Url, url, "", "joins", version);
+            b.Imports.Add("game", "ask", ":i", c => 41);
+            Frames(version == 1 ? 3 : 5);
+        }
+        Is(
+            "a version that joined something and ended, and the one before",
+            b.Call("plus")
+                + " "
+                + b.Call("call", 3, 10)
+                + " "
+                + Lines().Contains("version 2 did not start, so version 1 runs"),
+            "1 15 True"
+        );
+#endif
+#endif
+        Lines();
+    }
+
+    static string Ends(Action a)
+    {
+        try
+        {
+            a();
+            return "";
+        }
+        catch (WasmTrap e)
+        {
+            return e.Kind + "";
+        }
+    }
+
     static void Anew()
     {
         Scene.Clear();
@@ -3404,7 +3570,7 @@ static class Program
     static void Page()
     {
         const string tiny =
-            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_JOIN WASM_NO_SOCKETS";
+            "WASM_NO_SIMD WASM_NO_RELAXED_SIMD WASM_NO_EXCEPTIONS WASM_NO_TAIL_CALLS WASM_NO_FUNCTION_REFERENCES WASM_NO_GC WASM_NO_MEMORIES WASM_NO_WASI WASM_NO_SNAPSHOTS WASM_NO_SAVED_START WASM_NO_SOCKETS";
         // The line that makes Tiny the choice of a new project, turned and not turned. One that has chosen keeps it, also when that was Full.
         Directory.CreateDirectory("ProjectSettings");
         Func<bool, string> begins = isTiny =>
