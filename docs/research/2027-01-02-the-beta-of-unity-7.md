@@ -41,7 +41,7 @@ The trial with the sockets of 17590c0e ended by itself twice on the iPad, in the
 
 On the Moto the plain write gives a `SocketException` with the beta too. The option is for Apple's systems only: on the Moto the app did not get past the line that sets it.
 
-**It touches the package:** in such an app a plugin with sockets can end the game when its server goes away, and so can each other use of a socket in the game. The option above is the way out as long as Unity does not repair it. Nothing was changed for a beta. `UnityWebRequest` uses curl and not .NET's sockets; in `network` it was the small server of the test that wrote.
+**It touches the package:** in such an app a plugin with sockets can end the game when its server goes away, and so can each other use of a socket in the game. The option above is the way out as long as Unity does not repair it, and `Sockets.cs` sets it in Unity 7 on Apple's devices, for an app that is out cannot get that line later. No device ran it in the package yet. `UnityWebRequest` uses curl and not .NET's sockets; in `network` it was the small server of the test that wrote.
 
 ## What else is other than in Unity 6
 

@@ -88,11 +88,11 @@ head-waits | Android, iOS
   docs/components.md tells servers to write a line at once. That sentence can go when this is gone.
 
 pieces-held | iOS to 6000.4
-  Small pieces of an answer without a type, or with text/plain, are held back to its end. Seen with 6000.3.31f1 on an iPad, and 6000.7.1f1 was right. It is Apple's code, which Unity uses up to 6000.4.
+  Small pieces of an answer without a type, or with text/plain, are held back to its end. Seen with 2021.3.45f2, 2022.3.62f3 and 6000.3.31f1 on an iPad, and 6000.7.1f1 was right. It is Apple's code, which Unity uses up to 6000.4.
   docs/components.md tells servers to say what they send.
 
 cut-is-whole | iOS to 6000.4
-  An answer in chunks that breaks off looks like a whole one. Seen with 6000.3.31f1 on an iPad. One that says its length is an error there too, and the part "streams" looks for that.
+  An answer in chunks that breaks off looks like a whole one. Seen with 2021.3.45f2, 2022.3.62f3 and 6000.3.31f1 on an iPad. One that says its length is an error there too, and the part "streams" looks for that.
   docs/components.md tells people to let the server say the length, or to look for an end: docs/research/2027-01-02-what-the-phones-found.md
 
 answer-letters | iOS to 6000.4
@@ -115,7 +115,7 @@ pair-waits | Android from 6000.3, iOS from 6000.5
   Of two requests in one frame to one https server with HTTP/1.1 the second waits for the first. Seen with 6000.3.31f1 and 6000.7.1f1 on a Moto, and with 6000.7.1f1 on an iPad. Right in 2021.3.45f2 and 2022.3.62f3 on both. 6000.0 was not looked at.
   docs/components.md has the line with httpForcedVersion: docs/research/2027-01-02-two-requests-in-one-frame.md
 
-beside-open | Android from 6000.0, iOS from 6000.5
+beside-open | Android from 6000.3, iOS from 6000.5
   While an answer stays open, two requests to the same server go one after the other, also without TLS. Seen with 6000.3.31f1 and 6000.7.1f1 on a Moto, and with 6000.7.1f1 on an iPad. 6000.0 was not looked at.
   The same line of docs/components.md.
 
@@ -140,6 +140,10 @@ lock-of-a-file | by hand: desktop
 flush-is-silent | by hand
   A Flush(true) that the disk refuses is no error in C#. Looking takes a disk that fails: proof/test/disk.c.
   proof/README.md says what that costs a player.
+
+write-ends-app | by hand: iOS from 7000.0
+  Sending into a connection whose other side is gone ends the whole app with SIGPIPE, where .NET gives an error. A check would end the trial. Seen with 7000.0.0b2 on an iPad: docs/research/2027-01-02-the-beta-of-unity-7.md, with a program that shows it.
+  Sockets.cs sets SO_NOSIGPIPE. A game's own sockets need the same line.
 
 no-picture | by hand: from 7000.0
   A project without a render pipeline draws nothing. Seen with 7000.0.0b2. The pictures of the events are empty then, and the trial does not look at them.

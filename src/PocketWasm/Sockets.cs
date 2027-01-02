@@ -259,6 +259,10 @@ namespace PocketWasm
         static Socket Ours(Socket s, bool isTcp)
         {
             s.Blocking = false;
+#if UNITY_7000_0_OR_NEWER && (UNITY_IOS || UNITY_TVOS || UNITY_VISIONOS) && !UNITY_EDITOR
+            // SO_NOSIGPIPE. Unity 7.0.0b2 does not set it, and then sending to somebody who went away ends the app in place of giving an error: docs/research/2027-01-02-the-beta-of-unity-7.md
+            s.SetRawSocketOption(0xFFFF, 0x1022, BitConverter.GetBytes(1));
+#endif
             if (isTcp)
                 s.NoDelay = true;
             // Apple's systems send no packet larger than 9 KB before one asks for more room.
