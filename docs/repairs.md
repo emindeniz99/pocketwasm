@@ -97,5 +97,5 @@ As IL2CPP code on a PC, one argument there and one back:
 - **A look at the call by the compiler.** Nothing says that a mark is missing in `new Repairs(...)`, or that a repair has the wrong types. The first call says it.
 - **A repair without a line in the app,** as xLua has it. That needs a tool that changes the assemblies in Unity's build.
 - **The result of the app's code is not kept** for a repair that fails after it.
-- **A way to the players for the text of a script.** [The kit](live-game.md) brings compiled plugins with a signature. A text needs your own download, and a signature with it: who can change it changes your prices.
+- **A way to the players for the text of a script.** [The kit for a live game](live-game.md#scripts-as-text) is that way, for plugins and for scripts. Who can write on your server changes your prices, unless the app has a key.
 - More than three arguments: give an object with `[Guest]`. Or copy one more `Takes`.

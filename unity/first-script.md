@@ -104,7 +104,9 @@ You cannot pull `shop.ts` onto *Script*? Then another package of your project ta
 node -p 'require("module").stripTypeScriptTypes(require("fs").readFileSync("Assets/shop.ts", "utf8"))' > shop.js
 ```
 
-**In the game** it is a text as any other: load it with `UnityWebRequest` and give it to `Run`. The engine can come from there too, as [a module from a server](server.md): it needs no part that a new project does not have. **Such a script has no switch:** to turn a bad one off, or to go back to the one before, your game has to ask your server, and that is C# that no download brings later. [What to think of before the release](../docs/live-game.md#the-week-before-the-release).
+**In a game with players** take [the kit for a live game](../docs/live-game.md#scripts-as-text), four files of C# to copy. `publish.mjs` puts `shop.ts` on your server as JavaScript, for 1 percent of your players first, and `Live.UseText` gives your game the text. You can turn the script off and go back to the one before, and a phone on which it failed twice leaves it alone. Put it in before the release: no download brings C# later.
+
+**Without the kit** it is a text as any other: load it with `UnityWebRequest` and give it to `Run`. Such a script has no switch and no way back, and when the download breaks off you may get half of it. The engine can come from your server too, as [a module](server.md): it needs no part that a new project does not have.
 
 ## In another language
 

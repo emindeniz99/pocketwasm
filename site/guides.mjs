@@ -39,7 +39,7 @@ export const groups = [
     { slug: 'open-door', source: 'docs/open-door.md', title: 'The open door', about: 'Let plugins of your own team find all classes of the game by their names, also years after the release.' },
   ] },
   { label: 'When players have it', guides: [
-    { slug: 'live-game', source: 'docs/live-game.md', title: 'A live game', about: 'A switch to turn a plugin off, new versions for 1 percent of players first, reports, and check lists for the release.' },
+    { slug: 'live-game', source: 'docs/live-game.md', title: 'A live game', about: 'A switch to turn a plugin or a script off, new versions for 1 percent of players first, reports, and check lists for the release.' },
     { slug: 'server', source: 'unity/server.md', title: 'Modules from a server', about: 'Load a module from a file or a server in Unity, keep what was downloaded, and check who signed it.' },
     { slug: 'new-version', source: 'docs/new-version.md', title: 'A new version', about: 'A new plugin, a new app or a new version of this package, while players still have the one before.' },
     { slug: 'repairs', source: 'docs/repairs.md', title: 'Repair a function', about: 'Mark functions of your game before the release, and a script can answer for one that turns out to be wrong.' },

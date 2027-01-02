@@ -5,6 +5,7 @@ docs/README.md | A game that asks no server at all saves another 550 to 620 KB |
 docs/browser.md | A WebGL build grows by 24 KB | docs/research/2026-12-27-the-size-in-webgl.md
 docs/browser.md | *Tiny* adds 129 KB to a WebGL build | docs/research/2026-12-27-later-on-the-web.md
 docs/how-it-works.md | `WASM_NO_MEMORIES` | no size of a game: a page of memory has 64 KB
+docs/live-game.md | **Its size** has no limit in the app | no size of a game: how long a phone reads 100 KB of a script, docs/research/2026-12-31-scripts-of-a-whole-game.md
 docs/lua.md | 119 KB, and the module of 108 KB | docs/research/2026-12-26-lua.md, and gzip -9 of plugins/guests/engines/lua.wasm
 docs/publish-component.md | or 20 KB for functions of any type | bench/converter.sh
 docs/ready-components.md | reads any of them and adds 20 KB to the app | bench/converter.sh
