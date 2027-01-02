@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# run.sh: the rule on the front page of the website, site/src/rule, in each language that the page shows, and in Rust. All of them run in the sample Event demo on the stand-in for Unity, with the parts of the smallest app. Each window has to show the same words, and a press on its button to cost and to give the same, for other numbers in the form and other players too.
-# TypeScript is also checked with its compiler, and the types that the game writes. site/src/rule/sizes.json has how large the two plugins are, for the page: the test fails when one is 5 % larger or smaller now, and UPDATE=1 writes it.
+# run.sh: the rule on the front page of the website, site/src/rule, in each language that the page shows, and in the others of docs/languages.md. All of them run in the sample Event demo on the stand-in for Unity, with the parts of the smallest app. Each window has to show the same words, and a press on its button to cost and to give the same, for other numbers in the form and other players too.
+# TypeScript is also checked with its compiler, and the types that the game writes. site/src/rule/sizes.json has how large the plugins are, for the page: the test fails when one is 5 % larger or smaller now, and UPDATE=1 writes it.
 # Python needs the engine that WITH_PYTHON=1 builds once, and C# 370 MB of packages of .NET the first time: WITH_CSHARP=1 allows them. What is not there is LEFT OUT, in the last line too.
-# Needs the SDK of .NET 10, node, and cargo with the target wasm32-unknown-unknown.
+# Needs the SDK of .NET 10, node, and cargo with the target wasm32-unknown-unknown. Go and Kotlin are played where there is go and java.
 set -euo pipefail
 [ $# = 0 ] || { sed -n '2,/^set/s/^# \?//p' "$0" | sed '$d'; exit 2; }
 here="$(cd "$(dirname "$0")" && pwd)"; core="$here/../.."; texts="$core/site/src/rule"; cache="${TESTS:-$HOME/.cache/pocketwasm-tests}"; mkdir -p "$cache"; out="$(mktemp -d "$cache/rule.XXXX")"; trap 'rm -rf "$out"' EXIT; out_of=()
@@ -35,7 +35,22 @@ csharp() {
   WASI_SDK_PATH="$tools/tools/wasi-sdk-29/wasi-sdk-29.0-x86_64-linux" dotnet publish "$out/csharp" -c Release -v q -nologo -clp:NoSummary -o "$out/csharp/out" > "$out/csharp.txt" || { grep -m 10 error "$out/csharp.txt" | sort -u >&2; return 1; }
   "$WASM_TOOLS" strip --all "$out/csharp/out/plugin.wasm" -o "$out/component.wasm"; node "$core/plugins/components/join/join.mjs" --known "$core/plugins/components/made/join.wasm" "$out/component.wasm" "$core/plugins/components/made/wasi2.wasm" "$out/cs.$1-$2.wasm"
 }
-. "$core/plugins/guests/tools.sh"; packages="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
+. "$core/plugins/guests/tools.sh"
+# C, C++, Go and Kotlin with the functions that are written out of the class of the game. The smallest app runs them behind the two tools that docs/compiled-plugins.md names.
+"$core/plugins/languages/alone/build.sh" "$out/alone" > /dev/null; "$core/tools/lower/build.sh" "$out/lower" > /dev/null
+small() { node "$out/alone/alone.mjs" "$1" "$out/alone.wasm" > /dev/null; node "$out/lower/lower.mjs" "$out/alone.wasm" "$2" > /dev/null; }
+for one in c cpp go; do "$WIT_BINDGEN" "$one" "$out/wit" -w plugin --out-dir "$out/$one" > "$out/$one.txt" 2>&1 || { cat "$out/$one.txt"; exit 1; }; done
+c() { sed "s/1000/$1/; s/\b60\b/$2/" "$texts/event.c" > "$out/c/event.c"; cp "$here/around.h" "$out/c/"; "$WASI/bin/clang" --target=wasm32-wasip1 -mexec-model=reactor -Os -s -I "$out/c" "$out/c"/{event,plugin}.c "$out/c/plugin_component_type.o" -o "$out/one.wasm"; small "$out/one.wasm" "$out/c.$1-$2.wasm"; }
+cpp() { sed "s/1000/$1/; s/\b60\b/$2/" "$texts/event.cpp" > "$out/cpp/event.cpp"; "$WASI/bin/clang++" --target=wasm32-wasip1 -mexec-model=reactor -std=c++23 -Os -s -fno-exceptions -I "$out/cpp" "$out/cpp"/{event,plugin}.cpp "$out/cpp/plugin_component_type.o" -o "$out/one.wasm"; small "$out/one.wasm" "$out/cpp.$1-$2.wasm"; }
+each c; each cpp; play+=(C - "$out/c.UNDER.wasm" C++ - "$out/cpp.UNDER.wasm")
+go_() {
+  mkdir -p "$out/go/export_guest_event_event"; sed "s/1000/$1/; s/\b60\b/$2/" "$texts/event.go" > "$out/go/export_guest_event_event/event.go"
+  GOFLAGS=-mod=mod GOOS=wasip1 GOARCH=wasm go -C "$out/go" build -buildmode=c-shared "-ldflags=-s -checklinkname=0" -o "$out/one.wasm" . 2> "$out/go.txt" || { cat "$out/go.txt"; return 1; }; small "$out/one.wasm" "$out/go.$1-$2.wasm"
+}
+if command -v go > /dev/null; then each go_; play+=(Go - "$out/go.UNDER.wasm"); else out_of+=("Go: no go"); fi
+kotlin() { mkdir -p "$out/kotlin"; sed "s/1000/$1/; s/\b60\b/$2/" "$texts/event.kt" > "$out/kotlin/event.kt"; "$core/plugins/guests/kotlin.sh" "$out/one.wasm" "$out/types"/{garden,windows,event,guest}.kt "$out/kotlin/event.kt"; small "$out/one.wasm" "$out/kt.$1-$2.wasm"; }
+if command -v java > /dev/null; then each kotlin; play+=(Kotlin - "$out/kt.UNDER.wasm"); else out_of+=("Kotlin: no java"); fi
+packages="${NUGET_PACKAGES:-$HOME/.nuget/packages}"
 if [ -n "${WITH_CSHARP:-}" ] || [ -d "$packages/runtime.wasi-wasm.microsoft.dotnet.ilcompiler.llvm/10.0.0-rc.1.26357.1" ]; then
   # The LLVM of .NET wants this older one.
   bring wasi-sdk-29 https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-29/wasi-sdk-29.0-x86_64-linux.tar.gz 87d1d1a2879d139cdc624b968efad3d4a97b8078cdff95e63ac88ecafd1a0171
@@ -48,7 +63,7 @@ node --input-type=module - "$texts/sizes.json" "$out" "${UPDATE:-}" << 'JS'
 import fs from 'node:fs'
 import { gzipSync } from 'node:zlib'
 const [, , list, out, update] = process.argv, said = fs.existsSync(list) ? JSON.parse(fs.readFileSync(list)) : {}, now = { ...said }
-for (const [kind, name] of [['rs', 'rust'], ['cs', 'cs']]) if (fs.existsSync(`${out}/${name}.1000-60.wasm`)) { const all = fs.readFileSync(`${out}/${name}.1000-60.wasm`); now[kind] = { bytes: all.length, zipped: gzipSync(all, { level: 9 }).length } }
+for (const [kind, name] of [['rs', 'rust'], ['cs', 'cs'], ['c', 'c'], ['cpp', 'cpp'], ['go', 'go'], ['kt', 'kt']]) if (fs.existsSync(`${out}/${name}.1000-60.wasm`)) { const all = fs.readFileSync(`${out}/${name}.1000-60.wasm`); now[kind] = { bytes: all.length, zipped: gzipSync(all, { level: 9 }).length } }
 if (update) fs.writeFileSync(list, JSON.stringify(now, null, 1) + '\n')
 else for (const [kind, sizes] of Object.entries(now)) for (const [what, n] of Object.entries(sizes)) if (!(Math.abs(n / said[kind]?.[what] - 1) <= .05)) { console.error(`WRONG the plugin in ${kind} has ${n} ${what}, and the page says ${said[kind]?.[what]}: UPDATE=1 test/Rule/run.sh`); process.exitCode = 1 }
 JS

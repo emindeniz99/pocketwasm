@@ -118,7 +118,9 @@ static class Program
             windows.Give(one.name, one);
         // As the component WebAssembly gives a plugin what it asks for.
         var host = new GuestHost();
-        Imports imports = new Services().AddTo(garden.AddTo(windows.AddTo(new Imports(), host), host));
+        Imports imports = Lowered.AddTo(
+            new Services().AddTo(garden.AddTo(windows.AddTo(new Imports(), host), host))
+        );
         var plugin = new Instance(
             new Module(File.ReadAllBytes(file)),
             imports,
@@ -126,6 +128,9 @@ static class Program
         );
         if (plugin.Export("_initialize") != null)
             plugin.Call("_initialize");
+        // Of Kotlin, which says there what the game can call.
+        if (plugin.Export("_start") != null)
+            Services.Run(plugin);
         var calls = new EventPlugin(plugin);
         calls.OnEvent();
         string shows = Seen();

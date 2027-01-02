@@ -5,6 +5,22 @@
  },
  "cs": {
   "bytes": 661247,
-  "zipped": 239258
+  "zipped": 239259
+ },
+ "c": {
+  "bytes": 30241,
+  "zipped": 13530
+ },
+ "cpp": {
+  "bytes": 33148,
+  "zipped": 14969
+ },
+ "go": {
+  "bytes": 2465596,
+  "zipped": 713590
+ },
+ "kt": {
+  "bytes": 59271,
+  "zipped": 19462
  }
 }

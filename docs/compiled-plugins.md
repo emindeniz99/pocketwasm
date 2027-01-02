@@ -1,11 +1,11 @@
 # Your class in a compiled plugin
 
-Plugins in Rust, C, C++, Go and Kotlin use [a class of your game](guests.md) as if it were one of theirs. A tool writes their side, so nobody counts bytes. This page is for the programmer of the game and for who writes the plugin.
+Plugins in Rust, C, C++, C#, Go and Kotlin use [a class of your game](guests.md) as if it were one of theirs. A tool writes their side, so nobody counts bytes. This page is for the programmer of the game and for who writes the plugin.
 
 | You want | |
 |---|---|
 | to start a plugin with your class | [In the game](#in-the-game) |
-| the files and the tool for your language | [In the plugin](#in-the-plugin), [Kotlin](#kotlin) |
+| the files and the tool for your language | [In the plugin](#in-the-plugin), [Kotlin](#kotlin), [C#](#c-sharp) |
 | to call functions of the plugin with texts and lists | [Call what a plugin offers](#call-what-a-plugin-offers) |
 | a method whose answer comes later | [Calls that wait](#calls-that-wait) |
 | one plugin for players who have an old version of your app | [One plugin for apps of different ages](#one-plugin-for-apps-of-different-ages) |
@@ -37,7 +37,8 @@ plugin.Call("sword");
 | C | `wit-bindgen c game.wit`, then compile the files with wasi-sdk |
 | C++ | `wit-bindgen cpp game.wit`, C++23 |
 | Go 1.27.1 or newer | `wit-bindgen go game.wit`, then `go build -buildmode=c-shared "-ldflags=-checklinkname=0"` for `wasip1`, and `wasm-tools component embed game.wit go.wasm -o shop.wasm`. Without the last one the game cannot say when a struct has changed. The plugin of the sample has 2.5 MB; Rust's has 21 KB, and C++'s 37 KB |
-| C#, D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
+| C# | `wit-bindgen csharp game.wit -r native-aot`, and [a compiler that is a release candidate](#c-sharp) |
+| D, Zig, MoonBit | wit-bindgen has or names generators. Not tried here |
 | AssemblyScript | wit-bindgen has no generator. A function that takes and gives only numbers needs one line by hand: `@external("guest:game/game", "gold") declare function gold(): i32;`. Not tried here |
 | TypeScript with JZ | no generator either. It has [a build and a class `Script` of its own](../tools/scripts), or run the same script in QuickJS |
 
@@ -107,6 +108,17 @@ fun main() { market = Shop }
 ```
 
 Let the game run `main` before the first call, with `Wasi.Run(plugin)`. Without it the trap says that `market` has not been initialized.
+
+## C sharp
+
+[The rule of the website](../site/src/rule/event.cs) as a plugin in C# is 661 KB, 239 zipped, and runs in the smallest app. **Its compiler, NativeAOT-LLVM, is a release candidate** and comes from .NET's own server for experiments, 370 MB. Nobody has tried such a plugin on a phone. For a live game take a script or Rust.
+
+1. Write the files for guests, and let `wit-bindgen csharp game.wit -r native-aot --out-dir plugin` make the C# of them.
+2. Put your class beside them, and the project from [test/Rule/csharp](../test/Rule/csharp): `plugin.csproj` names the compiler, and `Join.cs` gives the long names short ones.
+3. `dotnet publish` makes a component. It wants wasi-sdk 29, in `WASI_SDK_PATH`.
+4. [join.wasm](../plugins/components/join/README.md#without-this-class) makes an ordinary module of it: `node join.mjs --known join.wasm plugin.wasm wasi2.wasm shop.wasm`.
+
+[test/Rule/run.sh](../test/Rule/run.sh) does these steps one after the other. **Give it 64 MB,** `Bytes` of its `Limits`, or *Memory Megabytes* in Unity: with 32 it ends at its start, though it holds only 1 MB.
 
 ## One plugin for apps of different ages
 
