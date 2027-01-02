@@ -129,6 +129,15 @@ def notice(fault, folder):
     return "nobody noticed"
 
 
+def tried(fault, folder):
+    """A fault that is noticed leaves nothing behind: each copy takes 8 MB."""
+    own = tempfile.mkdtemp(dir=folder)
+    what = notice(fault, own)
+    if what == ("noticed" if fault[1] else "nobody noticed"):
+        shutil.rmtree(own)
+    return fault[0], what
+
+
 def main():
     global extism, signed, http, more, unity, sockets, programs
     wanted = sys.argv[2] if sys.argv[1:2] == ["-name"] else ""
@@ -151,12 +160,14 @@ def main():
         unity = unity_ready(folder)
     with ThreadPoolExecutor(4) as pool:
         # Without a fault the tests have to pass, or what they notice says nothing.
-        clean = list(pool.map(lambda kind: (kind, notice((kind, "", "", ""), folder)), sorted(kinds)))
-        said = list(pool.map(lambda one: (one[0], notice(one, folder)), todo))
+        clean = list(pool.map(lambda kind: tried((kind, "", "", ""), folder), sorted(kinds)))
+        said = list(pool.map(lambda one: tried(one, folder), todo))
     bad = [one for one in clean if one[1] != "nobody noticed"] + [one for one in said if one[1] != "noticed"]
     for name, what in bad:
         print("%s: %s" % (name, what))
     print("%d faults in the host files, %d noticed" % (len(said), sum(what == "noticed" for _, what in said)))
+    if not bad:
+        shutil.rmtree(folder)
     sys.exit(bool(bad))
 
 
