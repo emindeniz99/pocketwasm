@@ -522,7 +522,7 @@ PocketWasm/Sockets.cs
 
 sockets: a question that was given up does not count
 PocketWasm/Sockets.cs
-< return one == null || one.IsClosed && one.Lookup.IsCompleted;
+< return one == null || one.IsClosed && (one.Lookup == null || one.Lookup.IsCompleted);
 > return one == null || one.IsClosed;
 
 sockets: a guest more than the limit
