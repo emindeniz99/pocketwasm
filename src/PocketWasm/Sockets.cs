@@ -445,6 +445,9 @@ namespace PocketWasm
             if (one.Found == null)
             {
                 IPAddress[] all = Dns.EndGetHostAddresses(one.Lookup);
+                // Android gives each phone the name localhost, and Unity's library then says the addresses of its network.
+                if (one.Name == "localhost" && !Array.Exists(all, IPAddress.IsLoopback))
+                    all = new[] { IPAddress.Loopback };
                 // Not as a List of bytes, which would bring 15 KB of .NET into the app.
                 var found = new byte[all.Length * 23];
                 int end = 0;
