@@ -134,7 +134,7 @@ static partial class Program
         {
             if (!isBegun)
                 isBegun = Send(
-                    "HTTP/1.1 200 X\r\nConnection: close\r\nX-Way: pieces\r\nCache-Control: no-store\r\nTransfer-Encoding: chunked\r\n\r\n"
+                    "HTTP/1.1 200 X\r\nConnection: close\r\nX-Way: pieces\r\nCache-Control: no-store\r\nContent-Type: text/event-stream\r\nTransfer-Encoding: chunked\r\n\r\n"
                 );
             // Who only asks looks whether the other side closed: then there is something to read, and it is nothing.
             if (bytes == null)
