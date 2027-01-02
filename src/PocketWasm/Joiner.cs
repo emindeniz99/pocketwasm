@@ -107,8 +107,8 @@ namespace PocketWasm
                 store.Join(module, known, one);
                 return id + 1;
             }
-            catch (WasmTrap e)
-                when (!one.Starts && (e.Kind <= TrapKind.Unlinkable || e.Kind == TrapKind.Limit && store.Fuel >= 0))
+            // When the steps are over the call ends behind this, whatever it gives.
+            catch (WasmTrap e) when (!one.Starts && (e.Kind <= TrapKind.Unlinkable || e.Kind == TrapKind.Limit))
             {
                 error = e.Message;
                 Go(id, store, c.Caller);

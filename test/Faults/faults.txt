@@ -1602,13 +1602,8 @@ Stacks.cs
 
 a full limit ends a module that joins another one
 Joiner.cs
-< || e.Kind == TrapKind.Limit && store.Fuel >= 0
-> 
-
-a join without steps is an answer
-Joiner.cs
-< && store.Fuel >= 0
-> 
+< || e.Kind == TrapKind.Limit)
+> )
 
 what the start function of a joined module runs into is an answer
 Joiner.cs

@@ -155,6 +155,13 @@ static class JoinDoor
             End(() => one.Call("notes", 1000, 300)) == "Limit" && one.Memory.ReadInt(0) == 0,
             "and nobody hears an answer"
         );
+#if !WASM_NO_PAUSE
+        Execution slow = one.Begin("notes", 1000, 300);
+        check(
+            End(() => slow.Run(1500)) == "Limit" && one.Memory.ReadInt(0) == 0,
+            "nor in a call over many frames, at once"
+        );
+#endif
 
         // What a start function runs into is an error of the plugin, and no answer.
         one = Make(null);
