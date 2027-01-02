@@ -135,7 +135,7 @@ namespace WasmTrial
 
             var o = new GameObject("Network");
             UnityHttp net = UnityHttp.Make(o, new HttpRules { Hosts = new[] { home } });
-            // An answer that says nothing for more than a minute, beside all else.
+            // An answer that says nothing for more than a minute, beside all else. Under another name, for in Unity 6 two requests to one server wait for each other while an answer of it is open.
             var minute = new List<string>();
             float began = Time.realtimeSinceStartup,
                 line = 0;
@@ -143,7 +143,7 @@ namespace WasmTrial
                 new WasiRequest
                 {
                     Method = "GET",
-                    Url = home + "/minute",
+                    Url = home.Replace("127.0.0.1", "localhost") + "/minute",
                     Headers = new string[0],
                     MaxBytes = 1000,
                     Part = x =>
