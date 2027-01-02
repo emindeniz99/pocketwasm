@@ -30,7 +30,7 @@ const made = fs.readdirSync(path.join(root, 'unity/Samples/ScriptGames/Resources
 for (const { name } of made) if (!GAMES[name] || !fs.existsSync(path.join(root, `site/public/pictures/${name}.avif`))) throw new Error(`the game ${name} has no words in site/src/words.mjs, or no picture site/public/pictures/${name}.avif of 540 by 540`)
 const tiles = made.filter(({ name }) => GAMES[name].length).sort((a, b) => Object.keys(GAMES).indexOf(a.name) - Object.keys(GAMES).indexOf(b.name)).map(({ name, kind }) => [name, `${GAMES[name][0]}, in ${kind === 'js' ? 'JavaScript' : 'Lua'}`, GAMES[name][1], `${name}.${kind}`])
 const many = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'][made.length] ?? made.length
-const arena = ['RANGE', 'SHOTS_PER_SECOND'].map(name => find('unity/Samples/ScriptGames/Resources/arena.js.txt', new RegExp(`^(const ${name} = [\\d.]+)`, 'm')))
+const arena = ['RANGE', 'SHOTS_PER_SECOND'].map(name => find('tools/page/games/arena.ts.txt', new RegExp(`^(const ${name}: number = [\\d.]+)`, 'm')))
 const shop = block('unity/first-script.md', 'Assets/ShopGame.cs').replace(/^using.*\n|\n\tpublic void Pay[^]*?\n\t\}\n/gm, '').trim().replace(/\n\n/g, '\n').replace(/\t/g, '  ')
 const greets = find('unity/first-script.md', /```ts Assets\/shop\.ts\n(shop\.log.*)/)
 const install = find('unity/README.md', /```sh\n(node unity\/stage\.mjs [^\n]+)/)
@@ -90,7 +90,7 @@ export const words = {
   },
   games: {
     who: 'If you make games', title: 'Change a number, and the game changes while you play.', lead: `Each of these ${many} games is one script. Your gold, the monsters and the hero stay when you change a line.`,
-    file: 'arena.js', code: coloured(arena.join('\n').replace(/SECOND = ([\d.]+)/, 'SECOND = [[25]]')), was: /SECOND = ([\d.]+)/.exec(arena.join())[1],
+    file: 'arena.ts', code: coloured(arena.join('\n').replace(/SECOND: number = ([\d.]+)/, 'SECOND: number = [[25]]')), was: /SECOND: number = ([\d.]+)/.exec(arena.join())[1],
     list: tiles, go: [`Play all ${many}`, 'game/'],
   },
   code: {

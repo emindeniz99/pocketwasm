@@ -4,19 +4,19 @@
 
 TypeScript comes first in these guides, because your editor helps while you type, and because [the event panel](../tools/scripts/docs/idea-to-phone.md) speaks it too. All the same, take the one that you know.
 
-| | Your server sends | A player also downloads, once | Guide |
+| | Your server sends | Its engine, once | Guide |
 |---|---:|---:|---|
-| [TypeScript](../site/src/rule/event.ts), JavaScript | 450 bytes | the engine for it, 300 KB | [Your first script](../unity/first-script.md) |
-| [Lua](../site/src/rule/event.lua) | 449 bytes | the engine for it, 108 KB | [The same in Lua](../unity/first-script.md#in-another-language), [from MoonSharp or xLua](lua.md) |
-| [Python](../site/src/rule/event.py) | 468 bytes | the engine for it, 3 MB | [Python](script-host.md#python) |
-| [Rust](../site/src/rule/event.rs) | 8 KB | nothing | [Your first plugin](../unity/first-plugin.md), [without the game](rust-plugin.md) |
-| [C](../site/src/rule/event.c) | 14 KB | nothing | [Your first plugin](../unity/first-plugin.md) |
-| [C++](../site/src/rule/event.cpp) | 15 KB | nothing | [In the plugin](compiled-plugins.md#in-the-plugin) |
-| [Kotlin](../site/src/rule/event.kt) | 19 KB | nothing | [Kotlin](compiled-plugins.md#kotlin) |
-| [C#](../site/src/rule/event.cs) | 239 KB | nothing | [C#](compiled-plugins.md#c-sharp) |
-| [Go](../site/src/rule/event.go) | 714 KB | nothing | [In the plugin](compiled-plugins.md#in-the-plugin) |
+| [TypeScript](../site/src/rule/event.ts), JavaScript | 450 bytes | 300 KB | [Your first script](../unity/first-script.md) |
+| [Lua](../site/src/rule/event.lua) | 449 bytes | 108 KB | [The same in Lua](../unity/first-script.md#in-another-language), [from MoonSharp or xLua](lua.md) |
+| [Python](../site/src/rule/event.py) | 468 bytes | 3 MB | [Python](script-host.md#python) |
+| [Rust](../site/src/rule/event.rs) | 8 KB | none | [Your first plugin](../unity/first-plugin.md), [without the game](rust-plugin.md) |
+| [C](../site/src/rule/event.c) | 14 KB | none | [Your first plugin](../unity/first-plugin.md) |
+| [C++](../site/src/rule/event.cpp) | 15 KB | none | [In the plugin](compiled-plugins.md#in-the-plugin) |
+| [Kotlin](../site/src/rule/event.kt) | 19 KB | none | [Kotlin](compiled-plugins.md#kotlin) |
+| [C#](../site/src/rule/event.cs) | 239 KB | none | [C#](compiled-plugins.md#c-sharp) |
+| [Go](../site/src/rule/event.go) | 714 KB | none | [In the plugin](compiled-plugins.md#in-the-plugin) |
 
-Each name leads to the whole file: it reads the coins, fills a window, and sells three tulips when the player presses the button. Plugins are zipped. [test/Rule](../test/Rule/run.sh) plays all of them in the smallest app and compares what the player sees, pays and gets.
+Each name leads to the whole file: it reads the coins, fills a window, and sells three tulips when the player presses the button. Plugins and engines are zipped. A player downloads an engine once, and it runs all scripts of its language. [test/Rule](../test/Rule/run.sh) plays all of them in the smallest app and compares what the player sees, pays and gets.
 
 ### Scripts: text, and no compiler
 

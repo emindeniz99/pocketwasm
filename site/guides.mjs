@@ -2,12 +2,6 @@
 // title: the short one for the menu; the page itself has the title of its file. about: one sentence for search engines, for llms.txt and for who chooses a page.
 // Every .md file of the repository is here or in `out`, with a reason. sync.mjs stops for a new one that is in neither.
 export const groups = [
-  { label: 'If you plan events', guides: [
-    { slug: 'idea-to-phone', source: 'tools/scripts/docs/idea-to-phone.md', title: 'From an idea to a phone', about: 'The whole way of an event: from the panel with its forms to the phones of your players.' },
-    { slug: 'designer', source: 'tools/scripts/docs/designer.md', title: 'Events without code', about: 'Six steps for a designer: choose a template, fill in what it says and gives, try it, check it and save it.' },
-    { slug: 'five-events', source: 'tools/scripts/docs/five-events.md', title: 'Events that are ready', about: 'The templates of the panel with pictures: an offer, daily rewards, a wheel of fortune, a questionnaire, a treasure hunt and more.' },
-    { slug: 'after-release', source: 'tools/scripts/docs/after-release.md', title: 'When an event goes wrong', about: 'For the one who has the phone at night: how to end an event now, answer players, and publish without a mistake.' },
-  ] },
   { label: 'Begin', guides: [
     { slug: 'start', source: 'docs/README.md', title: 'What it costs, and all pages', about: 'What PocketWasm adds to a game, how fast it is, what is still a risk, and which page says what.' },
     { slug: 'unity', source: 'unity/README.md', title: 'Install in Unity', about: 'Put the package into a Unity project with one command, and run the samples.' },
@@ -15,6 +9,12 @@ export const groups = [
     { slug: 'first-plugin', source: 'unity/first-plugin.md', title: 'Your first plugin', about: 'A plugin in C or Rust that counts coins and calls your Unity game, and what to do when something is wrong.' },
     { slug: 'net', source: 'docs/net.md', title: 'In a .NET program', about: 'From an empty folder to a .NET program or server that runs plugins.' },
     { slug: 'run', source: 'tools/run/README.md', title: 'Try a file in the terminal', about: 'One command says what is in a plugin or a script, calls a function and tells what happened.' },
+  ] },
+  { label: 'If you plan events', guides: [
+    { slug: 'idea-to-phone', source: 'tools/scripts/docs/idea-to-phone.md', title: 'From an idea to a phone', about: 'The whole way of an event: from the panel with its forms to the phones of your players.' },
+    { slug: 'designer', source: 'tools/scripts/docs/designer.md', title: 'Events without code', about: 'Six steps for a designer: choose a template, fill in what it says and gives, try it, check it and save it.' },
+    { slug: 'five-events', source: 'tools/scripts/docs/five-events.md', title: 'Events that are ready', about: 'The templates of the panel with pictures: an offer, daily rewards, a wheel of fortune, a questionnaire, a treasure hunt and more.' },
+    { slug: 'after-release', source: 'tools/scripts/docs/after-release.md', title: 'When an event goes wrong', about: 'For the one who has the phone at night: how to end an event now, answer players, and publish without a mistake.' },
   ] },
   { label: 'Change a game', guides: [
     { slug: 'script-games', source: 'unity/script-games.md', title: 'Games made of scripts', about: 'Small games that are one script each. Change a line while you play, in the editor, on a phone or on a web page.' },
@@ -26,7 +26,7 @@ export const groups = [
   ] },
   { label: 'Scripts and plugins', guides: [
     { slug: 'scripts', source: 'docs/scripts.md', title: 'Scripts as text', about: 'Run TypeScript, JavaScript, Lua and Python as text, with objects of your game, in C#.' },
-    { slug: 'guests', source: 'docs/guests.md', title: 'One class for every guest', about: 'Mark a class of your game with [Guest], and scripts and plugins in eight languages use it.' },
+    { slug: 'guests', source: 'docs/guests.md', title: 'One class for every guest', about: 'Mark a class of your game with [Guest], and scripts and plugins in ten languages use it.' },
     { slug: 'script-host', source: 'docs/script-host.md', title: 'Scripts in full', about: 'All of ScriptHost: calls, errors, limits, answers that a script waits for, types for your editor, speed.' },
     { slug: 'several-players', source: 'docs/several-players.md', title: 'Several players', about: 'A script sends messages to the other players over the connection that your game has already, with limits.' },
     { slug: 'languages', source: 'docs/languages.md', title: 'Your language', about: 'The same rule in ten languages, what each adds to a download, and the guide for each.' },
